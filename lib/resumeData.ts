@@ -1,0 +1,264 @@
+"use client";
+
+// Resume Studio, slice 1: reads and writes for job descriptions, resume PDFs, base
+// resumes and the Copy as prompt wording. Writes go through the database functions,
+// which log an actions row, so each gets an Undo toast. Errors carry ids and table
+// names only, never a job description or resume text.
+
+import { useCallback, useEffect, useState } from "react";
+import { createClient } from "@/utils/supabase/client";
+import type { Database, Json } from "./database.types";
+import { checkPdf, isSubstringSearch, pdfPath, STARTER_PROMPT } from "./resume";
+import { showToast, undo, useDataChanged } from "./undo";
+
+type ResumeRow = Database["public"]["Tables"]["application_resumes"]["Row"];
+
+export type ResumeWrite = { status: "saved" } | { status: "not_found" } | { status: "invalid"; detail: string } | { status: "failed" };
+
+/** The application (or "to apply" reminder) a job description belongs to. */
+export interface JobTarget {
+  kind: "application" | "reminder";
+  id: string;
+  company: string;
+  position: string;
+  /** Applications: status and applied date. Reminders: null. */
+  status: string | null;
+  date: string | null;
+  jobDescription: string;
+  jobDescriptionUpdatedAt: string | null;
+  /** A reminder that's been applied: the application it became. */
+  applicationId: string | null;
+}
+
+export interface ResumeFile {
+  id: string;
+  name: string;
+  path: string | null;
+  bytes: number | null;
+  created: string;
+  hasTex: boolean;
+}
+
+export interface BaseResume {
+  id: string;
+  name: string;
+  text: string;
+}
+
+const toFile = (r: Pick<ResumeRow, "id" | "pdf_name" | "pdf_path" | "pdf_bytes" | "created_at" | "tex_hash">): ResumeFile => ({
+  id: r.id,
+  name: r.pdf_name ?? (r.pdf_path ? "resume.pdf" : "LaTeX snapshot"),
+  path: r.pdf_path,
+  bytes: r.pdf_bytes,
+  created: r.created_at,
+  hasTex: r.tex_hash != null,
+});
+
+type Load<T> = { data: T | null; state: "loading" | "ready" | "missing" | "failed"; reload: () => Promise<void> };
+
+/** One application or open reminder, with its job description. */
+export function useJobTarget(kind: JobTarget["kind"], id: string): Load<JobTarget> {
+  const [data, setData] = useState<JobTarget | null>(null);
+  const [state, setState] = useState<Load<JobTarget>["state"]>("loading");
+
+  const reload = useCallback(async () => {
+    const db = createClient();
+    if (kind === "application") {
+      const { data: r, error } = await db.from("applications")
+        .select("id, company, position, status, applied_date, job_description, job_description_updated_at")
+        .eq("id", id).is("deleted_at", null).maybeSingle();
+      if (error) return setState("failed");
+      if (!r) return setState("missing");
+      setData({
+        kind, id: r.id, company: r.company, position: r.position, status: r.status, date: r.applied_date,
+        jobDescription: r.job_description ?? "", jobDescriptionUpdatedAt: r.job_description_updated_at, applicationId: r.id,
+      });
+    } else {
+      const { data: r, error } = await db.from("application_reminders")
+        .select("id, company, position, noted_date, application_id, job_description, job_description_updated_at, applications(deleted_at)")
+        .eq("id", id).is("deleted_at", null).maybeSingle();
+      if (error) return setState("failed");
+      if (!r) return setState("missing");
+      const app = r.applications as { deleted_at: string | null } | null;
+      setData({
+        kind, id: r.id, company: r.company, position: r.position, status: null, date: r.noted_date,
+        jobDescription: r.job_description ?? "", jobDescriptionUpdatedAt: r.job_description_updated_at,
+        applicationId: r.application_id && app && !app.deleted_at ? r.application_id : null,
+      });
+    }
+    setState("ready");
+  }, [kind, id]);
+
+  useDataChanged(reload);
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  return { data, state, reload };
+}
+
+/** An application's saved resumes, newest first. */
+export function useResumeFiles(applicationId: string | null): Load<ResumeFile[]> {
+  const [data, setData] = useState<ResumeFile[] | null>(null);
+  const [state, setState] = useState<Load<ResumeFile[]>["state"]>("loading");
+
+  const reload = useCallback(async () => {
+    if (!applicationId) return;
+    const { data: rows, error } = await createClient().from("application_resumes")
+      .select("id, pdf_name, pdf_path, pdf_bytes, created_at, tex_hash")
+      .eq("application_id", applicationId).is("deleted_at", null)
+      .order("created_at", { ascending: false });
+    if (error) return setState("failed");
+    setData(rows.map(toFile));
+    setState("ready");
+  }, [applicationId]);
+
+  useDataChanged(reload);
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  return { data, state, reload };
+}
+
+/** The base resumes (SWE, AI/ML) and the prompt wording, for Copy as prompt and Settings. */
+export function usePromptSources(): Load<{ prompt: string; custom: boolean; bases: BaseResume[] }> {
+  const [data, setData] = useState<{ prompt: string; custom: boolean; bases: BaseResume[] } | null>(null);
+  const [state, setState] = useState<Load<unknown>["state"]>("loading");
+
+  const reload = useCallback(async () => {
+    const db = createClient();
+    const [s, t] = await Promise.all([
+      db.from("settings").select("resume_prompt").eq("id", 1).single(),
+      db.from("resume_templates").select("id, name, base_text").is("deleted_at", null).order("created_at").order("name"),
+    ]);
+    if (s.error || t.error) return setState("failed");
+    setData({
+      prompt: s.data.resume_prompt ?? STARTER_PROMPT,
+      custom: s.data.resume_prompt != null,
+      bases: t.data.map((r) => ({ id: r.id, name: r.name, text: r.base_text ?? "" })),
+    });
+    setState("ready");
+  }, []);
+
+  useDataChanged(reload);
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  return { data, state, reload };
+}
+
+/** Shows "<text> · Undo" for a write that logged an action. */
+function announce(text: string, actionId: string | null | undefined) {
+  if (!actionId) return;
+  showToast({ text, action: { label: "Undo", run: () => undo(actionId) } });
+}
+
+function parse(res: { data: Json | null; error: unknown }, toast?: string): ResumeWrite {
+  const out = res.data as { status?: string; detail?: string; action_id?: string | null } | null;
+  if (res.error || !out) return { status: "failed" };
+  if (out.status === "saved") {
+    if (toast) announce(toast, out.action_id);
+    return { status: "saved" };
+  }
+  if (out.status === "unchanged") return { status: "saved" };
+  if (out.status === "not_found") return { status: "not_found" };
+  if (out.status === "invalid") return { status: "invalid", detail: out.detail ?? "Invalid" };
+  return { status: "failed" };
+}
+
+export interface SearchHit {
+  applicationId: string;
+  company: string;
+  position: string;
+  date: string;
+  snippet: string;
+}
+
+export type SearchResult = { status: "ok"; total: number; matches: number; hits: SearchHit[] } | { status: "failed" };
+
+/** The first bytes of a file, for the "%PDF" check. */
+async function headOf(file: Blob): Promise<Uint8Array> {
+  return new Uint8Array(await file.slice(0, 8).arrayBuffer());
+}
+
+export type UploadResult = { status: "saved" } | { status: "refused"; reason: string } | { status: "failed"; path: string | null };
+
+export const resumeApi = {
+  /** Saved exactly as typed; '' clears it. */
+  setJobDescription: async (target: Pick<JobTarget, "kind" | "id" | "company">, text: string) =>
+    parse(
+      target.kind === "application"
+        ? await createClient().rpc("set_job_description", { p_application_id: target.id, p_text: text })
+        : await createClient().rpc("set_reminder_job_description", { p_reminder_id: target.id, p_text: text }),
+      text.trim() ? `Saved: ${target.company} job description` : `Cleared: ${target.company} job description`,
+    ),
+
+  /**
+   * Checks the file (PDF by type and by its first bytes, at most 5 MB), uploads it to
+   * '<application_id>/<uuid>.pdf' and records it. `uploaded` is a path from a previous try
+   * whose upload worked but whose record didn't: Retry records it without uploading again.
+   */
+  attachPdf: async (applicationId: string, file: File, uploaded: string | null): Promise<UploadResult> => {
+    const check = checkPdf(file, await headOf(file));
+    if (!check.ok) return { status: "refused", reason: check.reason };
+    const db = createClient();
+    let path = uploaded;
+    if (!path) {
+      const next = pdfPath(applicationId, crypto.randomUUID());
+      const up = await db.storage.from("resumes").upload(next, file, { contentType: "application/pdf", upsert: false });
+      if (up.error) return { status: "failed", path: null };
+      path = next;
+    }
+    const res = parse(await db.rpc("attach_resume_pdf", { p_application_id: applicationId, p_path: path, p_name: file.name }), `Saved: resume ${file.name}`);
+    if (res.status === "saved") return { status: "saved" };
+    if (res.status === "invalid") return { status: "refused", reason: res.detail };
+    return { status: "failed", path };
+  },
+
+  /** Soft delete; the file stays, so Undo brings it back. */
+  removeFile: async (file: ResumeFile) =>
+    parse(await createClient().rpc("remove_resume_file", { p_id: file.id }), `Removed: resume ${file.name}`),
+
+  /** A link to the PDF that stops working after 60 seconds. */
+  signedUrl: async (path: string): Promise<string | null> => {
+    const { data, error } = await createClient().storage.from("resumes").createSignedUrl(path, 60);
+    return error || !data ? null : data.signedUrl;
+  },
+
+  setBaseText: async (base: BaseResume, text: string) =>
+    parse(await createClient().rpc("set_template_base_text", { p_id: base.id, p_text: text }), `Saved: ${base.name} base resume`),
+
+  /** '' goes back to the starter wording. */
+  setPrompt: async (text: string) => parse(await createClient().rpc("set_resume_prompt", { p_text: text })),
+
+  search: async (q: string): Promise<SearchResult> => {
+    const { data, error } = await createClient().rpc("search_job_descriptions", { p_q: q, p_substring: isSubstringSearch(q) });
+    const out = data as { total?: number; matches?: number; results?: Record<string, string>[] } | null;
+    if (error || !out || !Array.isArray(out.results)) return { status: "failed" };
+    return {
+      status: "ok",
+      total: out.total ?? 0,
+      matches: out.matches ?? 0,
+      hits: out.results.map((r) => ({
+        applicationId: r.application_id, company: r.company, position: r.position, date: r.applied_date, snippet: r.snippet ?? "",
+      })),
+    };
+  },
+};
+
+/** Remembers which base resume Copy as prompt last used, on this device. */
+const BASE_KEY = "talos.resumeBase";
+export function lastBase(): string | null {
+  try {
+    return localStorage.getItem(BASE_KEY);
+  } catch {
+    return null;
+  }
+}
+export function rememberBase(name: string) {
+  try {
+    localStorage.setItem(BASE_KEY, name);
+  } catch {}
+}

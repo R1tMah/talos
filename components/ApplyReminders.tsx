@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { fmtOpenFor, logicalToday } from "@/lib/date";
 import { remindersApi, useReminders, type Reminder } from "@/lib/remindersData";
@@ -44,13 +45,14 @@ export function ApplyReminders({ variant }: { variant: "banner" | "list" }) {
         ) : (
           rows.map((r) => (
             <div key={r.id} className="reminder-row">
-              <span className="reminder-text">
+              {/* Opens the item's page: job description and Copy as prompt, before applying. */}
+              <Link href={`/tabs/applications/to-apply/${r.id}`} className="reminder-text" style={{ color: "inherit", textDecoration: "none" }}>
                 <span className="cell-main">Apply to {r.company}</span>
                 <span className="reminder-meta">
                   <Tag tone="tag-outline">{fmtOpenFor(r.created)}</Tag>
                   <span className="cell-sub">{r.position}</span>
                 </span>
-              </span>
+              </Link>
               <button type="button" className="icon-btn" aria-label={`Dismiss ${r.company}`} onClick={async () => report(await remindersApi.dismiss(r.id))}>
                 <IconX size={18} />
               </button>

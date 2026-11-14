@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FullScreenEditor } from "@/components/Editor";
 import { FormSheet } from "@/components/FormSheet";
 import { PageSkeleton } from "@/components/Skeleton";
+import { CallbackJob } from "@/components/resume/CallbackJob";
 import { ScreenHeader, SectionTitle, StatusPill } from "@/components/ui";
 import { fmtDay, toHM, toISO } from "@/lib/date";
 import {
@@ -81,6 +82,8 @@ export default function CallbackThreadPage() {
           {row.debrief.trim() ? row.debrief : <span className="faint">No debrief yet. Tap to write one.</span>}
         </button>
       </section>
+
+      <CallbackJob callbackId={row.id} variant="inline" />
 
       {error && (
         <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>
@@ -317,7 +320,12 @@ function DebriefEditor({ row, onDone }: { row: Callback; onDone: () => void }) {
       onChange={setText}
       // Stay in the editor if the save failed, so nothing typed is lost.
       onDone={async () => (await save()) && onDone()}
-      right={error ? <span style={{ color: "var(--danger)", fontSize: "var(--t-sm)", alignSelf: "center" }}>Failed</span> : undefined}
+      right={
+        <>
+          {error && <span style={{ color: "var(--danger)", fontSize: "var(--t-sm)", alignSelf: "center" }}>Failed</span>}
+          <CallbackJob callbackId={row.id} variant="button" />
+        </>
+      }
     />
   );
 }

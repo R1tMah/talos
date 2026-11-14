@@ -23,7 +23,10 @@ export const BASE_STATUSES = ["Applied", "OA Stage", "Interview", "Offer", "Reje
 
 export type WriteResult = { status: "saved" } | { status: "not_found" } | { status: "failed" };
 
-const toEntry = (r: Row): AppEntry => ({
+// Named columns: the list never loads job descriptions (long; read on the application's page).
+const COLUMNS = "id, applied_date, created_at, company, position, status, resume_name";
+
+const toEntry = (r: Pick<Row, "id" | "applied_date" | "created_at" | "company" | "position" | "status" | "resume_name">): AppEntry => ({
   id: r.id,
   date: r.applied_date,
   time: toHM(new Date(r.created_at)),
@@ -41,7 +44,7 @@ export function useApplicationsData() {
   const reload = useCallback(async () => {
     const res = await createClient()
       .from("applications")
-      .select("*")
+      .select(COLUMNS)
       .is("deleted_at", null)
       .order("applied_date", { ascending: false })
       .order("created_at", { ascending: false });

@@ -1,0 +1,143 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { IconX } from "@/components/Icons";
+import { fmtDay, toISO } from "@/lib/date";
+import { fmtBytes } from "@/lib/resume";
+import { resumeApi, useResumeFiles, type ResumeFile } from "@/lib/resumeData";
+import s from "./resume.module.css";
+
+/**
+ * Opens a PDF through a signed link that expires in 60 seconds. The tab is opened during
+ * the tap (before the link is fetched) so mobile Safari doesn't block it as a popup.
+ */
+async function openFile(file: ResumeFile): Promise<boolean> {
+  if (!file.path) return false;
+  const tab = window.open("", "_blank");
+  const url = await resumeApi.signedUrl(file.path);
+  if (!url) {
+    tab?.close();
+    return false;
+  }
+  if (tab) {
+    tab.opener = null;
+    tab.location.href = url;
+  } else {
+    window.location.assign(url);
+  }
+  return true;
+}
+
+/**
+ * The Resume row: what was saved for this application, newest first, each with its name
+ * and date. "Attach PDF" takes a PDF up to 5 MB. A failed upload keeps the chosen file
+ * and offers Retry. `readOnly` hides attach and remove (the callback screen's sheet).
+ */
+export function ResumeFilesSection({ applicationId, readOnly = false }: { applicationId: string; readOnly?: boolean }) {
+  const { data, state, reload } = useResumeFiles(applicationId);
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // The chosen file after a failed upload, and the path if the upload itself worked.
+  const [pending, setPending] = useState<{ file: File; uploaded: string | null } | null>(null);
+
+  const attach = async (file: File, uploaded: string | null) => {
+    setBusy(true);
+    setError(null);
+    const res = await resumeApi.attachPdf(applicationId, file, uploaded);
+    setBusy(false);
+    if (res.status === "saved") {
+      setPending(null);
+      await reload();
+    } else if (res.status === "refused") {
+      setPending(null);
+      setError(res.reason);
+    } else {
+      setPending({ file, uploaded: res.path });
+      setError("Upload failed.");
+    }
+  };
+
+  const open = async (f: ResumeFile) => {
+    setError(null);
+    if (!(await openFile(f))) setError("Couldn't open that file.");
+  };
+
+  const remove = async (f: ResumeFile) => {
+    setError(null);
+    const res = await resumeApi.removeFile(f);
+    if (res.status !== "saved") setError("Failed");
+    await reload();
+  };
+
+  return (
+    <section className={`card pad ${s.section}`} aria-label="Resume">
+      <div className={s.head}>
+        <span className="label">Resume</span>
+        {!readOnly && (
+          <>
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => input.current?.click()}>
+              {busy ? "Uploading…" : "Attach PDF"}
+            </button>
+            <input
+              ref={input}
+              type="file"
+              accept="application/pdf,.pdf"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = ""; // choosing the same file again still fires
+                if (f) attach(f, null);
+              }}
+            />
+          </>
+        )}
+      </div>
+
+      {state === "failed" && !data ? (
+        <p className={s.error} role="alert">
+          Failed to load.{" "}
+          <button type="button" className="btn btn-sm" onClick={reload}>
+            Retry
+          </button>
+        </p>
+      ) : !data ? (
+        <p className={s.note}>Loading…</p>
+      ) : data.length === 0 ? (
+        <p className={s.note}>{readOnly ? "No resume saved." : "No resume saved yet. Attach the PDF you sent."}</p>
+      ) : (
+        <div>
+          {data.map((f) => (
+            <div key={f.id} className={s.fileRow}>
+              <button type="button" className={s.fileOpen} onClick={() => open(f)} disabled={!f.path} aria-label={`Open ${f.name}`}>
+                <span className={s.fileName}>{f.name}</span>
+                <span className={s.meta}>
+                  {fmtDay(toISO(new Date(f.created)))}
+                  {f.bytes != null && ` · ${fmtBytes(f.bytes)}`}
+                </span>
+              </button>
+              {!readOnly && (
+                <button type="button" className="icon-btn" aria-label={`Remove ${f.name}`} onClick={() => remove(f)}>
+                  <IconX size={16} />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {error && (
+        <div className={s.actions}>
+          <p className={s.error} role="alert">
+            {error}
+          </p>
+          {pending && (
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => attach(pending.file, pending.uploaded)}>
+              Retry {pending.file.name}
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

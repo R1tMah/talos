@@ -5,6 +5,9 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { DataTable } from "@/components/DataTable";
 import { ApplyReminders } from "@/components/ApplyReminders";
 import { ExportButton } from "@/components/ExportButton";
+import { IconChevron } from "@/components/Icons";
+import { JdSearch } from "@/components/resume/JdSearch";
+import Link from "next/link";
 import { FormSheet, type Field } from "@/components/FormSheet";
 import { PageSkeleton } from "@/components/Skeleton";
 import { SummaryStrip } from "@/components/StatCard";
@@ -103,6 +106,7 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
       {switcher}
       <ArchivedBar tab="applications" />
       <ApplyReminders variant="list" />
+      <JdSearch />
       <SummaryStrip
         items={[
           { label: "Total", value: rows.length },
@@ -145,6 +149,15 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
             ),
           },
           { key: "status", label: "Status", width: "auto", align: "right", render: (r) => <StatusPill status={r.status} /> },
+          // Opens the application's page (job description, resume, Copy as prompt); the row itself still edits.
+          {
+            key: "open", label: "", width: "32px", align: "right",
+            render: (r) => (
+              <Link href={`/tabs/applications/${r.id}`} className="icon-btn" aria-label={`Open ${r.company} ${r.position}`} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                <IconChevron />
+              </Link>
+            ),
+          },
         ]}
       />
       <Fab onClick={() => setSheet("new")} />

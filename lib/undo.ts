@@ -103,6 +103,10 @@ export function describeRow(table: string, r: Row | null): string {
       return `${r.status === "completed" ? "experience" : "recommendation"} "${str(r.title)}"`;
     case "chess_notes":
       return "chess game note";
+    case "application_resumes":
+      return `resume ${str(r.pdf_name) || "snapshot"}`;
+    case "resume_templates":
+      return `${str(r.name)} base resume`;
     default:
       return table;
   }

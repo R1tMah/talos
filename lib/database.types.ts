@@ -120,6 +120,8 @@ export type Database = {
           created_at: string
           deleted_at: string | null
           id: string
+          job_description: string | null
+          job_description_updated_at: string | null
           noted_date: string
           position: string
         }
@@ -129,6 +131,8 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           id?: string
+          job_description?: string | null
+          job_description_updated_at?: string | null
           noted_date: string
           position: string
         }
@@ -138,6 +142,8 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           id?: string
+          job_description?: string | null
+          job_description_updated_at?: string | null
           noted_date?: string
           position?: string
         }
@@ -151,6 +157,63 @@ export type Database = {
           },
         ]
       }
+      application_resumes: {
+        Row: {
+          application_id: string
+          created_at: string
+          deleted_at: string | null
+          id: string
+          pdf_bytes: number | null
+          pdf_name: string | null
+          pdf_path: string | null
+          selection: Json | null
+          template_id: string | null
+          tex: string | null
+          tex_hash: string | null
+        }
+        Insert: {
+          application_id: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          pdf_bytes?: number | null
+          pdf_name?: string | null
+          pdf_path?: string | null
+          selection?: Json | null
+          template_id?: string | null
+          tex?: string | null
+          tex_hash?: string | null
+        }
+        Update: {
+          application_id?: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          pdf_bytes?: number | null
+          pdf_name?: string | null
+          pdf_path?: string | null
+          selection?: Json | null
+          template_id?: string | null
+          tex?: string | null
+          tex_hash?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_resumes_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "application_resumes_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "resume_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       applications: {
         Row: {
           applied_date: string
@@ -158,6 +221,8 @@ export type Database = {
           created_at: string
           deleted_at: string | null
           id: string
+          job_description: string | null
+          job_description_updated_at: string | null
           position: string
           resume_name: string | null
           status: string
@@ -168,6 +233,8 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           id?: string
+          job_description?: string | null
+          job_description_updated_at?: string | null
           position: string
           resume_name?: string | null
           status: string
@@ -178,6 +245,8 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           id?: string
+          job_description?: string | null
+          job_description_updated_at?: string | null
           position?: string
           resume_name?: string | null
           status?: string
@@ -1316,6 +1385,33 @@ export type Database = {
         }
         Relationships: []
       }
+      resume_templates: {
+        Row: {
+          base_text: string | null
+          created_at: string
+          deleted_at: string | null
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          base_text?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          base_text?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       runs: {
         Row: {
           calories_est: number | null
@@ -1576,6 +1672,7 @@ export type Database = {
           context_blurb: string | null
           id: number
           protein_target_g: number
+          resume_prompt: string | null
           rest_seconds: number
           timezone: string
         }
@@ -1586,6 +1683,7 @@ export type Database = {
           context_blurb?: string | null
           id?: number
           protein_target_g?: number
+          resume_prompt?: string | null
           rest_seconds?: number
           timezone?: string
         }
@@ -1596,6 +1694,7 @@ export type Database = {
           context_blurb?: string | null
           id?: number
           protein_target_g?: number
+          resume_prompt?: string | null
           rest_seconds?: number
           timezone?: string
         }
@@ -2860,6 +2959,28 @@ export type Database = {
       }
       undo_action: { Args: { p_action_id?: string }; Returns: Json }
       undoable_table: { Args: { p_table: string }; Returns: boolean }
+      attach_resume_pdf: {
+        Args: { p_application_id: string; p_name: string; p_path: string; p_tool?: string }
+        Returns: Json
+      }
+      remove_resume_file: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      search_job_descriptions: {
+        Args: { p_q: string; p_substring?: boolean }
+        Returns: Json
+      }
+      set_job_description: {
+        Args: { p_application_id: string; p_text: string; p_tool?: string }
+        Returns: Json
+      }
+      set_reminder_job_description: {
+        Args: { p_reminder_id: string; p_text: string; p_tool?: string }
+        Returns: Json
+      }
+      set_resume_prompt: { Args: { p_text: string; p_tool?: string }; Returns: Json }
+      set_template_base_text: {
+        Args: { p_id: string; p_text: string; p_tool?: string }
+        Returns: Json
+      }
       update_application: {
         Args: {
           p_applied_date: string

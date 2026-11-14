@@ -1435,13 +1435,16 @@ function statusOf(s: unknown): string | null {
   return alias[t] ?? STATUSES.find((x) => x.toLowerCase() === t) ?? s.trim();
 }
 
-type AppRow = Database["public"]["Tables"]["applications"]["Row"];
+// Only these columns: chat never reads an application's job description (see appsFor).
+type AppRow = Pick<Database["public"]["Tables"]["applications"]["Row"], "id" | "company" | "position" | "applied_date" | "status" | "resume_name" | "created_at" | "deleted_at">;
 const appFields = (a: Pick<AppRow, "position" | "applied_date" | "status">): [string, string][] => [
   ["Position", a.position], ["Applied", fmtDay(a.applied_date)], ["Status", a.status],
 ];
 
 async function appsFor(db: Db, company: string) {
-  const { data } = await db.from("applications").select("*").is("deleted_at", null).ilike("company", company.trim())
+  // Named columns: chat never reads job descriptions.
+  const { data } = await db.from("applications").select("id, company, position, applied_date, status, resume_name, created_at, deleted_at")
+    .is("deleted_at", null).ilike("company", company.trim())
     .order("applied_date", { ascending: false });
   return data ?? [];
 }

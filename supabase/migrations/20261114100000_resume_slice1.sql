@@ -235,6 +235,11 @@ begin
   if not found then
     return jsonb_build_object('status', 'not_found');
   end if;
+  -- Applied: the application holds the job description now; edit it there.
+  if v_before.application_id is not null
+     and exists (select 1 from public.applications where id = v_before.application_id and deleted_at is null) then
+    return jsonb_build_object('status', 'invalid', 'detail', 'Already applied: edit the application''s job description.');
+  end if;
   if v_before.job_description is not distinct from p_text then
     return jsonb_build_object('status', 'saved', 'row', to_jsonb(v_before), 'action_id', null);
   end if;
@@ -399,7 +404,8 @@ begin
   insert into public.actions (tool, table_name, row_id, before, after)
   values (p_tool, 'settings', null, to_jsonb(v_before), to_jsonb(v_row));
 
-  return jsonb_build_object('status', 'saved', 'action_id', null);
+  -- The wording it replaced ('' for the starter), so the app's Undo can write it back.
+  return jsonb_build_object('status', 'saved', 'action_id', null, 'previous', coalesce(v_before.resume_prompt, ''));
 end;
 $$;
 

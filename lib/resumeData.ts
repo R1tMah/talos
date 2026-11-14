@@ -232,11 +232,14 @@ export const resumeApi = {
 
   /**
    * '' goes back to the starter wording. Settings rows aren't in the actions-based Undo,
-   * so the toast's Undo writes `previous` back through the same function.
+   * so the toast's Undo writes back the wording this save replaced, as the database
+   * reported it (not what an open editor last saw).
    */
-  setPrompt: async (text: string, previous?: string): Promise<ResumeWrite> => {
-    const res = parse(await createClient().rpc("set_resume_prompt", { p_text: text }));
-    if (res.status === "saved" && previous !== undefined && previous !== text) {
+  setPrompt: async (text: string): Promise<ResumeWrite> => {
+    const raw = await createClient().rpc("set_resume_prompt", { p_text: text });
+    const res = parse(raw);
+    const previous = (raw.data as { previous?: string } | null)?.previous;
+    if (res.status === "saved" && typeof previous === "string") {
       showToast({
         text: "Saved: prompt wording",
         action: {

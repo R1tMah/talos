@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader, StatusPill } from "@/components/ui";
 import { fmtDay } from "@/lib/date";
@@ -20,6 +20,13 @@ const LIST = "/tabs/recruiting?tab=applications";
 export function JobPage({ kind, id }: { kind: JobTarget["kind"]; id: string }) {
   const { data, state, reload } = useJobTarget(kind, id);
   const [editing, setEditing] = useState(false);
+  const router = useRouter();
+  // A reminder that's been applied lives on as its application (which took its job
+  // description): go there, so edits never land on the closed reminder's copy.
+  const appliedAs = kind === "reminder" ? data?.applicationId : null;
+  useEffect(() => {
+    if (appliedAs) router.replace(`/tabs/applications/${appliedAs}`);
+  }, [appliedAs, router]);
 
   if (state === "missing" || state === "failed") {
     return (
@@ -29,7 +36,7 @@ export function JobPage({ kind, id }: { kind: JobTarget["kind"]; id: string }) {
       </main>
     );
   }
-  if (!data) return <PageSkeleton />;
+  if (!data || appliedAs) return <PageSkeleton />;
 
   if (editing) return <JobDescriptionEditor target={data} onDone={() => (setEditing(false), reload())} />;
 
@@ -45,12 +52,6 @@ export function JobPage({ kind, id }: { kind: JobTarget["kind"]; id: string }) {
         </span>
         {data.status && <StatusPill status={data.status} />}
       </section>
-
-      {kind === "reminder" && data.applicationId && (
-        <p className={s.note}>
-          Applied since. <Link href={`/tabs/applications/${data.applicationId}`}>Open the application</Link>
-        </p>
-      )}
 
       <JobDescriptionSection target={data} onEdit={() => setEditing(true)} />
       <CopyPrompt target={data} />

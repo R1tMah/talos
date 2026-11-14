@@ -106,7 +106,7 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
       {switcher}
       <ArchivedBar tab="applications" />
       <ApplyReminders variant="list" />
-      <JdSearch />
+      <JdSearch refresh={data} />
       <SummaryStrip
         items={[
           { label: "Total", value: rows.length },

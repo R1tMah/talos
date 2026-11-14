@@ -206,6 +206,21 @@ describe("Review fixes", () => {
     expect(read("components/resume/CallbackJob.tsx")).toMatch(/<ApplicationJobPanel applicationId=\{appId\} link=\{false\} \/>/);
   });
 
+  it("search reruns whenever the Applications list reloads (a delete or an Undo)", () => {
+    expect(read("components/resume/JdSearch.tsx")).toMatch(/\}, \[q, refresh\]\);/);
+    expect(read("app/tabs/recruiting/ApplicationsScreen.tsx")).toContain("<JdSearch refresh={data} />");
+  });
+
+  it("an applied reminder's page goes to its application, and the database refuses edits to its old copy", () => {
+    expect(read("components/resume/JobPage.tsx")).toMatch(/router\.replace\(`\/tabs\/applications\/\$\{appliedAs\}`\)/);
+    expect(read("supabase/migrations/20261114100000_resume_slice1.sql")).toContain("Already applied: edit the application''s job description.");
+  });
+
+  it("prompt Undo writes back what the database says was replaced", () => {
+    expect(read("supabase/migrations/20261114100000_resume_slice1.sql")).toContain("'previous', coalesce(v_before.resume_prompt, '')");
+    expect(read("lib/resumeData.ts")).toMatch(/p_text: previous/);
+  });
+
   it("older application and reminder actions get the new keys, so their Undo isn't a conflict", () => {
     const sql = read("supabase/migrations/20261114100000_resume_slice1.sql");
     expect(sql).toMatch(/update public\.actions[\s\S]*where table_name in \('applications', 'application_reminders'\)/);

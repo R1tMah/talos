@@ -45,6 +45,8 @@ select pg_temp.put('applied', public.apply_application_reminder(pg_temp.get('rem
 select pg_temp.ok('#J4 marking it applied carries the job description onto the application',
   (pg_temp.get('applied')::jsonb->'row'->>'job_description') = E'Planned posting\nwith PyTorch'
   and (select job_description from public.applications where id = (pg_temp.get('applied')::jsonb->'row'->>'id')::uuid) = E'Planned posting\nwith PyTorch');
+select pg_temp.ok('an applied reminder''s job description can''t be edited (the application holds it)',
+  public.set_reminder_job_description(pg_temp.get('rem')::uuid, 'stale edit')::jsonb->>'status' = 'invalid');
 select pg_temp.ok('#J4 Undo of that application still works (the logged row has the job description)',
   public.undo_action((pg_temp.get('applied')::jsonb->>'action_id')::uuid)->>'status' = 'done');
 
@@ -189,7 +191,8 @@ select pg_temp.ok('Undo restores the previous base resume',
 select public.set_resume_prompt('Mine: {{company}} {{job_description}}');
 select pg_temp.ok('#P7 the prompt wording saves',
   (select resume_prompt = 'Mine: {{company}} {{job_description}}' from public.settings where id = 1));
-select public.set_resume_prompt('');
+select pg_temp.ok('saving reports the wording it replaced, for Undo',
+  public.set_resume_prompt('')->>'previous' = 'Mine: {{company}} {{job_description}}');
 select pg_temp.ok('#P7 clearing it goes back to the starter wording (stored as none)',
   (select resume_prompt is null from public.settings where id = 1));
 

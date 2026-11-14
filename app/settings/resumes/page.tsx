@@ -17,8 +17,7 @@ function TextEditor({
   title: string;
   initial: string;
   placeholder: string;
-  /** `previous` is the text as last saved, for Undo. */
-  save: (text: string, previous: string) => Promise<ResumeWrite>;
+  save: (text: string) => Promise<ResumeWrite>;
   onDone: () => void;
   left?: (set: (t: string) => void) => React.ReactNode;
 }) {
@@ -28,7 +27,7 @@ function TextEditor({
 
   const flush = useCallback(async () => {
     if (text === saved.current) return true;
-    const res = await save(text, saved.current);
+    const res = await save(text);
     if (res.status !== "saved") {
       setError(true);
       return false;
@@ -89,7 +88,7 @@ export default function ResumeSettingsPage() {
         initial={data.prompt}
         placeholder="Wording for Copy as prompt"
         // Saving the starter wording unchanged keeps following it (stored as none).
-        save={(t, prev) => resumeApi.setPrompt(t === STARTER_PROMPT ? "" : t, prev === STARTER_PROMPT ? "" : prev)}
+        save={(t) => resumeApi.setPrompt(t === STARTER_PROMPT ? "" : t)}
         onDone={done}
         left={(set) => (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => set(STARTER_PROMPT)}>

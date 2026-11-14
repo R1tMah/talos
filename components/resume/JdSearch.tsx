@@ -29,12 +29,13 @@ export function Snippet({ text }: { text: string }) {
  * snippet, plus "n of m applications mention …". Nothing is summarized or ranked; the
  * newest come first.
  */
-export function JdSearch() {
+export function JdSearch({ refresh }: { refresh?: unknown }) {
   const [q, setQ] = useState("");
   const [result, setResult] = useState<{ q: string; out: SearchResult } | null>(null);
   const seq = useRef(0);
 
-  // Searches 300 ms after typing stops; only the latest answer is shown.
+  // Searches 300 ms after typing stops; only the latest answer is shown. `refresh` changes
+  // whenever the Applications list reloads (a write, an Undo), so results never go stale.
   useEffect(() => {
     const term = q.trim();
     if (!term) {
@@ -47,7 +48,7 @@ export function JdSearch() {
       if (n === seq.current) setResult({ q: term, out });
     }, 300);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, refresh]);
 
   return (
     <section className={s.section} aria-label="Search job descriptions">

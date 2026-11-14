@@ -20,7 +20,7 @@ function useCallbackApplication(callbackId: string) {
 }
 
 /** The job description and resume files of one application, read-only, with a link to edit them. */
-export function ApplicationJobPanel({ applicationId }: { applicationId: string }) {
+export function ApplicationJobPanel({ applicationId, link = true }: { applicationId: string; link?: boolean }) {
   const { data, state } = useJobTarget("application", applicationId);
   if (state === "missing") return <p className={s.note}>The application was deleted.</p>;
   if (state === "failed") return <p className={s.error}>Failed to load.</p>;
@@ -29,9 +29,11 @@ export function ApplicationJobPanel({ applicationId }: { applicationId: string }
     <div className={s.section}>
       <JobDescriptionSection target={data} />
       <ResumeFilesSection applicationId={applicationId} readOnly />
-      <Link href={`/tabs/applications/${applicationId}`} className="btn btn-sm" style={{ alignSelf: "flex-start" }}>
-        Open application
-      </Link>
+      {link && (
+        <Link href={`/tabs/applications/${applicationId}`} className="btn btn-sm" style={{ alignSelf: "flex-start" }}>
+          Open application
+        </Link>
+      )}
     </div>
   );
 }
@@ -53,7 +55,8 @@ export function CallbackJob({ callbackId, variant }: { callbackId: string; varia
       </button>
       {open && (
         <Sheet title="Job description and resume" onClose={() => setOpen(false)}>
-          <ApplicationJobPanel applicationId={appId} />
+          {/* No link away from here: the debrief under this sheet saves on Done, not on navigation. */}
+          <ApplicationJobPanel applicationId={appId} link={false} />
         </Sheet>
       )}
     </>

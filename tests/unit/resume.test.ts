@@ -201,6 +201,19 @@ describe("Privacy and security (X)", () => {
   });
 });
 
+describe("Review fixes", () => {
+  it("the callback debrief's Job sheet has no link away (the debrief saves on Done, not on navigation)", () => {
+    expect(read("components/resume/CallbackJob.tsx")).toMatch(/<ApplicationJobPanel applicationId=\{appId\} link=\{false\} \/>/);
+  });
+
+  it("older application and reminder actions get the new keys, so their Undo isn't a conflict", () => {
+    const sql = read("supabase/migrations/20261114100000_resume_slice1.sql");
+    expect(sql).toMatch(/update public\.actions[\s\S]*where table_name in \('applications', 'application_reminders'\)/);
+    // It runs after both tables have the columns.
+    expect(sql.indexOf("update public.actions")).toBeGreaterThan(sql.indexOf("alter table public.application_reminders"));
+  });
+});
+
 describe("Undo list", () => {
   // undoable_table is redefined in full whenever a table is added. A copy made from an old
   // definition silently drops tables (it happened once: 20261013193755_undoable_tables_fix).

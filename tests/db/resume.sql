@@ -126,8 +126,10 @@ select pg_temp.ok('#F1 attaching a PDF records its name, size and date',
 select pg_temp.ok('#F7 a PDF attached with no .tex is a valid row with a null tex',
   (select tex is null and tex_hash is null and pdf_path = pg_temp.get('path')
      from public.application_resumes where id = (pg_temp.get('f1')::jsonb->'row'->>'id')::uuid));
-select pg_temp.ok('the same file can''t be attached twice',
-  public.attach_resume_pdf(pg_temp.get('app')::uuid, pg_temp.get('path'), 'again.pdf')::jsonb->>'status' = 'invalid');
+select pg_temp.ok('a retry of the same attach (lost response) reports saved without a second row or action',
+  (select r->>'status' = 'saved' and r->>'action_id' is null and r->'row'->>'id' = pg_temp.get('f1')::jsonb->'row'->>'id'
+     from (select public.attach_resume_pdf(pg_temp.get('app')::uuid, pg_temp.get('path'), 'again.pdf')::jsonb as r) x)
+  and (select count(*) from public.application_resumes where pdf_path = pg_temp.get('path')) = 1);
 
 -- #F2 Refusals the database makes (the app also checks %PDF before uploading).
 select pg_temp.put('big', pg_temp.get('app') || '/' || gen_random_uuid()::text || '.pdf');
@@ -265,6 +267,12 @@ select pg_temp.ok('#X60 resume files can''t be deleted from the bucket',
     delete from storage.objects where bucket_id = 'resumes' and name = %L;
     if exists (select 1 from storage.objects where bucket_id = 'resumes' and name = %L) then raise exception 'kept' using errcode = '42501'; end if;
   end $x$$$, pg_temp.get('path'), pg_temp.get('path'))) is not null);
+
+-- Older application and reminder actions got the new keys, so Undo doesn't see them as conflicts.
+select pg_temp.ok('every logged application and reminder row carries job_description, so older Undo still works',
+  not exists (select 1 from public.actions
+              where table_name in ('applications', 'application_reminders')
+                and ((after is not null and not after ? 'job_description') or (before is not null and not before ? 'job_description'))));
 
 -- Undo covers the new tables, and still covers EOD answers and callback updates.
 select pg_temp.ok('undo covers application_resumes, resume_templates, eod_answers and callback_updates',

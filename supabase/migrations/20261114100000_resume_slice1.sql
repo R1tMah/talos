@@ -26,6 +26,18 @@ alter table public.application_reminders
   add column job_description text,
   add column job_description_updated_at timestamptz;
 
+-- Undo compares the live row with the action's logged row as a whole. Rows logged before
+-- these columns existed lack the two keys, so without this every older application and
+-- reminder action would come back as 'conflict'. Adding them as null matches what the
+-- columns hold for those rows.
+update public.actions
+set before = case when before is not null and not before ? 'job_description'
+                  then before || '{"job_description": null, "job_description_updated_at": null}'::jsonb else before end,
+    after = case when after is not null and not after ? 'job_description'
+                 then after || '{"job_description": null, "job_description_updated_at": null}'::jsonb else after end
+where table_name in ('applications', 'application_reminders')
+  and ((before is not null and not before ? 'job_description') or (after is not null and not after ? 'job_description'));
+
 -- ---- Base resumes for Copy as prompt ------------------------------------------------
 -- Minimal for slice 1: a name and the plain text of that base resume. The LaTeX columns
 -- (preamble, header, section order, base selection) arrive with the builder in slice 2.
@@ -276,7 +288,12 @@ begin
   if v_size is null or v_size <= 0 or v_size > 5242880 then
     return jsonb_build_object('status', 'invalid', 'detail', 'The PDF must be at most 5 MB.');
   end if;
-  if exists (select 1 from public.application_resumes where pdf_path = p_path) then
+  -- A retry after a lost response finds its own row: report it saved, with no new action.
+  select * into v_row from public.application_resumes where pdf_path = p_path;
+  if found then
+    if v_row.application_id = p_application_id and v_row.deleted_at is null then
+      return jsonb_build_object('status', 'saved', 'row', to_jsonb(v_row), 'action_id', null);
+    end if;
     return jsonb_build_object('status', 'invalid', 'detail', 'That file is already attached.');
   end if;
 

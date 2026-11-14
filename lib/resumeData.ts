@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Database, Json } from "./database.types";
 import { checkPdf, isSubstringSearch, pdfPath, STARTER_PROMPT } from "./resume";
-import { showToast, undo, useDataChanged } from "./undo";
+import { dataChanged, showToast, undo, useDataChanged } from "./undo";
 
 type ResumeRow = Database["public"]["Tables"]["application_resumes"]["Row"];
 
@@ -230,8 +230,27 @@ export const resumeApi = {
   setBaseText: async (base: BaseResume, text: string) =>
     parse(await createClient().rpc("set_template_base_text", { p_id: base.id, p_text: text }), `Saved: ${base.name} base resume`),
 
-  /** '' goes back to the starter wording. */
-  setPrompt: async (text: string) => parse(await createClient().rpc("set_resume_prompt", { p_text: text })),
+  /**
+   * '' goes back to the starter wording. Settings rows aren't in the actions-based Undo,
+   * so the toast's Undo writes `previous` back through the same function.
+   */
+  setPrompt: async (text: string, previous?: string): Promise<ResumeWrite> => {
+    const res = parse(await createClient().rpc("set_resume_prompt", { p_text: text }));
+    if (res.status === "saved" && previous !== undefined && previous !== text) {
+      showToast({
+        text: "Saved: prompt wording",
+        action: {
+          label: "Undo",
+          run: async () => {
+            const back = parse(await createClient().rpc("set_resume_prompt", { p_text: previous }));
+            dataChanged();
+            showToast(back.status === "saved" ? { text: "Undid: prompt wording" } : { text: "Failed", tone: "error" });
+          },
+        },
+      });
+    }
+    return res;
+  },
 
   search: async (q: string): Promise<SearchResult> => {
     const { data, error } = await createClient().rpc("search_job_descriptions", { p_q: q, p_substring: isSubstringSearch(q) });

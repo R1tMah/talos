@@ -2973,6 +2973,10 @@ export type Database = {
         Args: { p_application_id: string | null; p_path: string; p_reminder_id: string | null; p_tool?: string }
         Returns: Json
       }
+      list_resume_files: {
+        Args: { p_application_id: string | null; p_reminder_id: string | null }
+        Returns: Database["public"]["Tables"]["application_resumes"]["Row"][]
+      }
       remove_resume_file: { Args: { p_id: string; p_tool?: string }; Returns: Json }
       resume_pdf_name: { Args: { p_company: string; p_day: string; p_n?: number }; Returns: string }
       resume_pdf_slug: { Args: { p_company: string }; Returns: string }
@@ -2988,7 +2992,7 @@ export type Database = {
         Args: { p_reminder_id: string; p_text: string; p_tool?: string }
         Returns: Json
       }
-      set_resume_prompt: { Args: { p_text: string; p_tool?: string }; Returns: Json }
+      set_resume_prompt: { Args: { p_text: string; p_tool?: string; p_if_current?: string }; Returns: Json }
       set_template_base_text: {
         Args: { p_id: string; p_text: string; p_tool?: string }
         Returns: Json

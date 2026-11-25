@@ -28,15 +28,10 @@ export interface JobTarget {
   jobDescriptionUpdatedAt: string | null;
   /** A reminder that's been applied: the application it became. */
   applicationId: string | null;
-  /**
-   * A reminder applied before and then undone (or its application deleted): that deleted
-   * application, which still holds the resume files applying moved onto it.
-   */
-  formerApplicationId: string | null;
 }
 
-/** Whose resume files: an application, or a to-apply item (plus its former application's). */
-export type ResumeOwner = Pick<JobTarget, "kind" | "id" | "formerApplicationId">;
+/** Whose resume files: an application or a to-apply item. */
+export type ResumeOwner = Pick<JobTarget, "kind" | "id">;
 
 export interface ResumeFile {
   id: string;
@@ -80,7 +75,6 @@ export function useJobTarget(kind: JobTarget["kind"], id: string): Load<JobTarge
       setData({
         kind, id: r.id, company: r.company, position: r.position, status: r.status, date: r.applied_date,
         jobDescription: r.job_description ?? "", jobDescriptionUpdatedAt: r.job_description_updated_at, applicationId: r.id,
-        formerApplicationId: null,
       });
     } else {
       const { data: r, error } = await db.from("application_reminders")
@@ -90,12 +84,10 @@ export function useJobTarget(kind: JobTarget["kind"], id: string): Load<JobTarge
       if (error) return setState("failed");
       if (!r) return setState("missing");
       const app = r.applications as { deleted_at: string | null } | null;
-      const live = !!(r.application_id && app && !app.deleted_at);
       setData({
         kind, id: r.id, company: r.company, position: r.position, status: null, date: r.noted_date,
         jobDescription: r.job_description ?? "", jobDescriptionUpdatedAt: r.job_description_updated_at,
-        applicationId: live ? r.application_id : null,
-        formerApplicationId: r.application_id && !live ? r.application_id : null,
+        applicationId: r.application_id && app && !app.deleted_at ? r.application_id : null,
       });
     }
     setState("ready");
@@ -110,26 +102,23 @@ export function useJobTarget(kind: JobTarget["kind"], id: string): Load<JobTarge
 }
 
 /**
- * An application's or to-apply item's saved resumes, newest first. A to-apply item that was
- * applied and then undone also lists the files applying moved onto its (now deleted)
- * application, so they stay reachable.
+ * An application's or to-apply item's saved resumes, newest first. The database decides what
+ * belongs to which (list_resume_files), following the item's link to its application either
+ * way, so a file moved by applying, Undo or Redo stays listed.
  */
-export function useResumeFiles({ kind, id, formerApplicationId }: ResumeOwner): Load<ResumeFile[]> {
+export function useResumeFiles({ kind, id }: ResumeOwner): Load<ResumeFile[]> {
   const [data, setData] = useState<ResumeFile[] | null>(null);
   const [state, setState] = useState<Load<ResumeFile[]>["state"]>("loading");
 
   const reload = useCallback(async () => {
-    let q = createClient().from("application_resumes")
-      .select("id, pdf_name, pdf_path, pdf_bytes, created_at, tex_hash")
-      .is("deleted_at", null);
-    if (kind === "application") q = q.eq("application_id", id);
-    else if (formerApplicationId) q = q.or(`reminder_id.eq.${id},application_id.eq.${formerApplicationId}`);
-    else q = q.eq("reminder_id", id);
-    const { data: rows, error } = await q.order("created_at", { ascending: false });
-    if (error) return setState("failed");
+    const { data: rows, error } = await createClient().rpc("list_resume_files", {
+      p_application_id: kind === "application" ? id : null,
+      p_reminder_id: kind === "reminder" ? id : null,
+    });
+    if (error || !rows) return setState("failed");
     setData(rows.map(toFile));
     setState("ready");
-  }, [kind, id, formerApplicationId]);
+  }, [kind, id]);
 
   useDataChanged(reload);
   useEffect(() => {
@@ -227,7 +216,12 @@ export const resumeApi = {
     let path = uploaded;
     if (!path) {
       const next = pdfPath(owner.id, crypto.randomUUID());
-      const up = await db.storage.from("resumes").upload(next, file, { contentType: "application/pdf", upsert: false });
+      const up = await db.storage.from("resumes").upload(next, file, {
+        contentType: "application/pdf",
+        upsert: false,
+        // Not kept in browser or CDN caches, so an opened link doesn't outlive its 60 seconds there.
+        cacheControl: "0",
+      });
       if (up.error) return { status: "failed", path: null };
       path = next;
     }
@@ -275,9 +269,16 @@ export const resumeApi = {
         action: {
           label: "Undo",
           run: async () => {
-            const back = parse(await createClient().rpc("set_resume_prompt", { p_text: previous }));
+            // Only if the wording is still what this save wrote; a later save wins.
+            const raw2 = await createClient().rpc("set_resume_prompt", { p_text: previous, p_if_current: text });
+            const conflict = (raw2.data as { status?: string } | null)?.status === "conflict";
+            const back = parse(raw2);
             dataChanged();
-            showToast(back.status === "saved" ? { text: "Undid: prompt wording" } : { text: "Failed", tone: "error" });
+            showToast(
+              conflict
+                ? { text: "The wording changed since, so it wasn't undone.", tone: "error" }
+                : back.status === "saved" ? { text: "Undid: prompt wording" } : { text: "Failed", tone: "error" },
+            );
           },
         },
       });

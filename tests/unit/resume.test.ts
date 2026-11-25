@@ -227,8 +227,10 @@ describe("Resume files on to-apply items (D67)", () => {
     expect(migration).toMatch(/values \('apply', 'application_resumes', v_before\.id, to_jsonb\(v_before\), to_jsonb\(v_row\)\)/);
   });
 
-  it("an undone application's files stay listed on its to-apply item", () => {
-    expect(read("lib/resumeData.ts")).toContain("q.or(`reminder_id.eq.${id},application_id.eq.${formerApplicationId}`)");
+  it("both pages list files by one database rule that follows the item's link either way", () => {
+    expect(read("lib/resumeData.ts")).toMatch(/rpc\("list_resume_files", \{\s*p_application_id: kind === "application" \? id : null,\s*p_reminder_id: kind === "reminder" \? id : null,/);
+    expect(read("lib/resumeData.ts")).not.toMatch(/from\("application_resumes"\)/);
+    expect(migration).toContain("create function public.list_resume_files(p_application_id uuid, p_reminder_id uuid)");
   });
 
   it("the reminder's application is embedded by its named key (application_resumes links the tables too)", () => {
@@ -308,6 +310,24 @@ describe("Review fixes", () => {
   it("an applied reminder's page goes to its application, and the database refuses edits to its old copy", () => {
     expect(read("components/resume/JobPage.tsx")).toMatch(/router\.replace\(`\/tabs\/applications\/\$\{appliedAs\}`\)/);
     expect(read("supabase/migrations/20261126100000_resume_slice1.sql")).toContain("Already applied: edit the application''s job description.");
+  });
+
+  it("prompt Undo writes back only while the wording is still what that save wrote", () => {
+    expect(read("lib/resumeData.ts")).toContain(`rpc("set_resume_prompt", { p_text: previous, p_if_current: text })`);
+    expect(read("supabase/migrations/20261126100000_resume_slice1.sql")).toContain(
+      "if p_if_current is not null and coalesce(v_before.resume_prompt, '') <> p_if_current then",
+    );
+  });
+
+  it("uploaded PDFs aren't cached past their signed link's 60 seconds", () => {
+    expect(read("lib/resumeData.ts")).toMatch(/upsert: false,[\s\S]{0,200}cacheControl: "0"/);
+  });
+
+  it("the new tables shed inherited default privileges before the grant", () => {
+    const sql = read("supabase/migrations/20261126100000_resume_slice1.sql");
+    const revoke = sql.indexOf("revoke all on public.resume_templates, public.application_resumes from anon, authenticated;");
+    expect(revoke).toBeGreaterThan(-1);
+    expect(revoke).toBeLessThan(sql.indexOf("grant select, insert, update on public.resume_templates, public.application_resumes to authenticated;"));
   });
 
   it("prompt Undo writes back what the database says was replaced", () => {

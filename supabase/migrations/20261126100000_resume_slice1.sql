@@ -90,6 +90,9 @@ create unique index application_resumes_pdf_path on public.application_resumes (
 -- ---- Access: owner only, no DELETE -------------------------------------------------------
 alter table public.resume_templates enable row level security;
 alter table public.application_resumes enable row level security;
+-- Drop whatever the project's default privileges handed out (older Supabase projects give
+-- anon and authenticated everything on new tables), then grant only what's meant.
+revoke all on public.resume_templates, public.application_resumes from anon, authenticated;
 grant select, insert, update on public.resume_templates, public.application_resumes to authenticated;
 create policy owner_all on public.resume_templates for all to authenticated
   using ((select public.is_owner())) with check ((select public.is_owner()));
@@ -409,8 +412,7 @@ $$;
 --
 -- Undoing the application soft-deletes it and the reminder opens again, still linked to
 -- that deleted application. Its moved rows stay on the deleted application, and the
--- to-apply page lists them through that link (rows with reminder_id = the reminder, or
--- application_id = its linked, deleted application), so nothing is lost. Applying again
+-- to-apply page lists them through that link (list_resume_files below), so nothing is lost. Applying again
 -- moves both kinds onto the new application. Undoing one move's own action puts that row
 -- back on the reminder.
 create or replace function public.close_apply_reminders()
@@ -464,6 +466,39 @@ begin
 
   return new;
 end;
+$$;
+
+-- ---- What the Resume row lists -------------------------------------------------------------
+-- One rule for both pages, following the reminder's link to its application either way, so a
+-- file is never stranded whatever order moves, Undo and Redo happen in:
+--   an application: its own files, plus files still on a to-apply item linked to it (one
+--     restored by Undo after applying, or attached before a Redo re-linked the item);
+--   a to-apply item: its own files, plus files on the application it links to while that
+--     application is deleted (applying, then Undo of the application).
+-- Exactly one of the two ids; live rows only, newest first.
+create function public.list_resume_files(p_application_id uuid, p_reminder_id uuid)
+returns setof public.application_resumes
+language sql
+stable
+set search_path = ''
+as $$
+  select f.*
+  from public.application_resumes f
+  where f.deleted_at is null
+    and (p_application_id is null) <> (p_reminder_id is null)
+    and (
+      (p_application_id is not null
+        and (f.application_id = p_application_id
+             or f.reminder_id in (select r.id from public.application_reminders r where r.application_id = p_application_id)))
+      or
+      (p_reminder_id is not null
+        and (f.reminder_id = p_reminder_id
+             or f.application_id in (select r.application_id
+                                     from public.application_reminders r
+                                     join public.applications a on a.id = r.application_id
+                                     where r.id = p_reminder_id and a.deleted_at is not null)))
+    )
+  order by f.created_at desc, f.id
 $$;
 
 -- Soft delete: the row gets deleted_at and the file stays, so Undo brings it back.
@@ -529,7 +564,9 @@ $$;
 
 -- The Copy as prompt wording. '' or null goes back to the starter wording. Logged like
 -- the other settings (an actions row with no row id; settings aren't undoable).
-create function public.set_resume_prompt(p_text text, p_tool text default 'manual')
+-- p_if_current: the app's Undo passes the wording it is undoing; if the wording has changed
+-- since (a later save), nothing is written and 'conflict' comes back.
+create function public.set_resume_prompt(p_text text, p_tool text default 'manual', p_if_current text default null)
 returns jsonb
 language plpgsql
 set search_path = ''
@@ -546,6 +583,9 @@ begin
   select * into v_before from public.settings where id = 1 for update;
   if not found then
     return jsonb_build_object('status', 'not_found');
+  end if;
+  if p_if_current is not null and coalesce(v_before.resume_prompt, '') <> p_if_current then
+    return jsonb_build_object('status', 'conflict');
   end if;
   if v_before.resume_prompt is not distinct from v_text then
     return jsonb_build_object('status', 'unchanged');
@@ -623,8 +663,12 @@ begin
     from (
       select a.id as application_id, a.company, a.position, a.applied_date, a.created_at,
              row_number() over (order by a.applied_date desc, a.created_at desc) as rn,
-             ts_headline('english', translate(a.job_description, v_s || v_e, ''), v_tsq,
-               format('StartSel="%s", StopSel="%s", MaxFragments=2, MaxWords=20, MinWords=8, FragmentDelimiter=" … "', v_s, v_e)) as snippet
+             -- ts_headline's parser drops tag-like text ("List<T>" would lose "<T>"), so < and >
+             -- ride through it as U+E002 and U+E003 and are put back after.
+             translate(
+               ts_headline('english', translate(a.job_description, '<>' || v_s || v_e, chr(57346) || chr(57347)), v_tsq,
+                 format('StartSel="%s", StopSel="%s", MaxFragments=2, MaxWords=20, MinWords=8, FragmentDelimiter=" … "', v_s, v_e)),
+               chr(57346) || chr(57347), '<>') as snippet
       from public.applications a
       where a.deleted_at is null and a.job_description is not null
         and to_tsvector('english', coalesce(a.job_description, '')) @@ v_tsq
@@ -646,9 +690,10 @@ revoke execute on function
   public.attach_resume_pdf(uuid, uuid, text, text),
   public.resume_pdf_slug(text),
   public.resume_pdf_name(text, date, int),
+  public.list_resume_files(uuid, uuid),
   public.remove_resume_file(uuid, text),
   public.set_template_base_text(uuid, text, text),
-  public.set_resume_prompt(text, text),
+  public.set_resume_prompt(text, text, text),
   public.search_job_descriptions(text, boolean)
 from public, anon;
 
@@ -658,8 +703,9 @@ grant execute on function
   public.attach_resume_pdf(uuid, uuid, text, text),
   public.resume_pdf_slug(text),
   public.resume_pdf_name(text, date, int),
+  public.list_resume_files(uuid, uuid),
   public.remove_resume_file(uuid, text),
   public.set_template_base_text(uuid, text, text),
-  public.set_resume_prompt(text, text),
+  public.set_resume_prompt(text, text, text),
   public.search_job_descriptions(text, boolean)
 to authenticated;

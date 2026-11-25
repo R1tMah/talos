@@ -111,6 +111,11 @@ select pg_temp.ok('marker characters inside a job description are stripped from 
   (select bool_and(x->>'snippet' not like '%' || chr(57344) || 'mark%')
      from jsonb_array_elements(public.search_job_descriptions('quokkaflux')->'results') x));
 
+select public.set_job_description(pg_temp.get('newer')::uuid, 'Quokkaflux & List<T> generics, a < b > c');
+select pg_temp.ok('#S5 tag-like text survives in snippets (List<T> keeps its <T>)',
+  (select bool_or(x->>'snippet' like '%List<T>%')
+     from jsonb_array_elements(public.search_job_descriptions('quokkaflux')->'results') x));
+
 select pg_temp.ok('an empty search returns nothing',
   (public.search_job_descriptions('   ')->>'matches')::int = 0);
 
@@ -299,16 +304,19 @@ select pg_temp.ok('#D67 Undo of the application still works',
   public.undo_action((pg_temp.get('ap1')::jsonb->>'action_id')::uuid)->>'status' = 'done');
 select pg_temp.ok('#D67 after that Undo the to-apply item is open again',
   exists (select 1 from public.open_application_reminders where id = pg_temp.get('rem5')::uuid));
-select pg_temp.ok('#D67 its moved files are live, on the undone application the item still links to (the page lists them)',
-  (select count(*) = 2 from public.application_resumes f
-     join public.application_reminders r on r.id = pg_temp.get('rem5')::uuid
-    where f.deleted_at is null and (f.reminder_id = r.id or f.application_id = r.application_id)));
+select pg_temp.ok('#D67 its moved files are live, on the undone application the item still links to, and its page lists them',
+  (select count(*) = 2 from public.list_resume_files(null, pg_temp.get('rem5')::uuid))
+  and (select count(*) = 2 from public.application_resumes where application_id = pg_temp.get('app1')::uuid and deleted_at is null));
+select pg_temp.ok('listing the undone application itself still gives the same two files',
+  (select count(*) = 2 from public.list_resume_files(pg_temp.get('app1')::uuid, null)));
 select pg_temp.ok('#D67 the open item takes files again',
   pg_temp.put('r5c', public.attach_resume_pdf(null, pg_temp.get('rem5')::uuid, pg_temp.pdf(pg_temp.get('rem5')))::text)::jsonb->>'status' = 'saved');
 
 -- #D67 Applying again moves both: the files on the undone application and the new one.
 select pg_temp.put('ap2', public.apply_application_reminder(pg_temp.get('rem5')::uuid, '2099-11-03', null)::text);
 select pg_temp.put('app2', pg_temp.get('ap2')::jsonb->'row'->>'id');
+select pg_temp.ok('#D67 the new application''s page lists all three',
+  (select count(*) = 3 from public.list_resume_files(pg_temp.get('app2')::uuid, null)));
 select pg_temp.ok('#D67 applying again gathers every live file onto the new application',
   (select count(*) = 3 from public.application_resumes where application_id = pg_temp.get('app2')::uuid and deleted_at is null)
   and not exists (select 1 from public.application_resumes
@@ -341,6 +349,35 @@ select pg_temp.ok('an application that closes no item moves no file',
   (select reminder_id = pg_temp.get('rem7')::uuid and application_id is null
      from public.application_resumes where id = (pg_temp.get('r7')::jsonb->'row'->>'id')::uuid));
 
+-- Files never get stranded. Remove a file on an item, apply, then Undo the remove: the
+-- restored row is still on the (now closed) item, and the application's page lists it.
+select pg_temp.put('rem9', (public.add_application_reminder('Zz Resume Strand Co', 'SWE', '2099-11-01')::jsonb->'row'->>'id'));
+select pg_temp.put('r9', public.attach_resume_pdf(null, pg_temp.get('rem9')::uuid, pg_temp.pdf(pg_temp.get('rem9')))::text);
+select pg_temp.put('r9rm', public.remove_resume_file((pg_temp.get('r9')::jsonb->'row'->>'id')::uuid)::text);
+select pg_temp.put('app9', (public.apply_application_reminder(pg_temp.get('rem9')::uuid, '2099-11-02', null)::jsonb->'row'->>'id'));
+select pg_temp.put('u9', public.undo_action((pg_temp.get('r9rm')::jsonb->>'action_id')::uuid)::text);
+select pg_temp.ok('a file restored onto an applied item shows on its application',
+  pg_temp.get('u9')::jsonb->>'status' = 'done'
+  and exists (select 1 from public.list_resume_files(pg_temp.get('app9')::uuid, null) f where f.id = (pg_temp.get('r9')::jsonb->'row'->>'id')::uuid),
+  pg_temp.get('u9'));
+
+-- Apply, Undo, attach on the reopened item, then Redo the application: Redo re-links the
+-- item without moving its new file, and the application's page still lists it.
+select pg_temp.put('rem10', (public.add_application_reminder('Zz Resume Redo Co', 'SWE', '2099-11-01')::jsonb->'row'->>'id'));
+select pg_temp.put('ap10', public.apply_application_reminder(pg_temp.get('rem10')::uuid, '2099-11-02', null)::text);
+select pg_temp.put('u10', public.undo_action((pg_temp.get('ap10')::jsonb->>'action_id')::uuid)::text);
+select pg_temp.put('r10', public.attach_resume_pdf(null, pg_temp.get('rem10')::uuid, pg_temp.pdf(pg_temp.get('rem10')))::text);
+select pg_temp.put('redo10', public.undo_action((pg_temp.get('u10')::jsonb->>'redo_id')::uuid)::text);
+select pg_temp.ok('after Redo of the application, a file attached in between shows on it',
+  pg_temp.get('redo10')::jsonb->>'status' = 'done'
+  and exists (select 1 from public.list_resume_files((pg_temp.get('ap10')::jsonb->'row'->>'id')::uuid, null) f
+              where f.id = (pg_temp.get('r10')::jsonb->'row'->>'id')::uuid),
+  pg_temp.get('redo10'));
+select pg_temp.ok('a removed file isn''t listed, and listing needs exactly one id',
+  not exists (select 1 from public.list_resume_files(null, pg_temp.get('rem5')::uuid) f where f.id = (pg_temp.get('r5b')::jsonb->'row'->>'id')::uuid)
+  and not exists (select 1 from public.list_resume_files(null, null))
+  and not exists (select 1 from public.list_resume_files(pg_temp.get('app2')::uuid, pg_temp.get('rem5')::uuid)));
+
 -- ---- Copy as prompt (P) -----------------------------------------------------------------------
 
 select pg_temp.ok('#P3 the SWE and AI/ML base resumes exist',
@@ -363,6 +400,16 @@ select pg_temp.ok('saving reports the wording it replaced, for Undo',
   public.set_resume_prompt('')->>'previous' = 'Mine: {{company}} {{job_description}}');
 select pg_temp.ok('#P7 clearing it goes back to the starter wording (stored as none)',
   (select resume_prompt is null from public.settings where id = 1));
+
+-- Undo of a prompt save only writes back while the wording is still what that save wrote.
+select public.set_resume_prompt('Wording A');
+select public.set_resume_prompt('Wording B');
+select pg_temp.ok('prompt Undo after a later save is refused, and the later wording stays',
+  public.set_resume_prompt('', 'manual', 'Wording A')->>'status' = 'conflict');
+select pg_temp.ok('... the later wording stays',
+  (select resume_prompt = 'Wording B' from public.settings where id = 1));
+select pg_temp.ok('prompt Undo with nothing saved since goes through',
+  public.set_resume_prompt('Wording A', 'manual', 'Wording B')->>'status' = 'saved');
 
 -- ---- Security (X) --------------------------------------------------------------------------------
 -- pg_temp.as_role and pg_temp.count_as are defined in security.sql's style here as well.

@@ -159,39 +159,42 @@ export type Database = {
       }
       application_resumes: {
         Row: {
-          application_id: string
+          application_id: string | null
           created_at: string
           deleted_at: string | null
           id: string
           pdf_bytes: number | null
           pdf_name: string | null
           pdf_path: string | null
+          reminder_id: string | null
           selection: Json | null
           template_id: string | null
           tex: string | null
           tex_hash: string | null
         }
         Insert: {
-          application_id: string
+          application_id?: string | null
           created_at?: string
           deleted_at?: string | null
           id?: string
           pdf_bytes?: number | null
           pdf_name?: string | null
           pdf_path?: string | null
+          reminder_id?: string | null
           selection?: Json | null
           template_id?: string | null
           tex?: string | null
           tex_hash?: string | null
         }
         Update: {
-          application_id?: string
+          application_id?: string | null
           created_at?: string
           deleted_at?: string | null
           id?: string
           pdf_bytes?: number | null
           pdf_name?: string | null
           pdf_path?: string | null
+          reminder_id?: string | null
           selection?: Json | null
           template_id?: string | null
           tex?: string | null
@@ -203,6 +206,13 @@ export type Database = {
             columns: ["application_id"]
             isOneToOne: false
             referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "application_resumes_reminder_id_fkey"
+            columns: ["reminder_id"]
+            isOneToOne: false
+            referencedRelation: "application_reminders"
             referencedColumns: ["id"]
           },
           {
@@ -2960,10 +2970,12 @@ export type Database = {
       undo_action: { Args: { p_action_id?: string }; Returns: Json }
       undoable_table: { Args: { p_table: string }; Returns: boolean }
       attach_resume_pdf: {
-        Args: { p_application_id: string; p_name: string; p_path: string; p_tool?: string }
+        Args: { p_application_id: string | null; p_path: string; p_reminder_id: string | null; p_tool?: string }
         Returns: Json
       }
       remove_resume_file: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      resume_pdf_name: { Args: { p_company: string; p_day: string; p_n?: number }; Returns: string }
+      resume_pdf_slug: { Args: { p_company: string }; Returns: string }
       search_job_descriptions: {
         Args: { p_q: string; p_substring?: boolean }
         Returns: Json

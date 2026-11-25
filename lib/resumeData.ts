@@ -28,7 +28,15 @@ export interface JobTarget {
   jobDescriptionUpdatedAt: string | null;
   /** A reminder that's been applied: the application it became. */
   applicationId: string | null;
+  /**
+   * A reminder applied before and then undone (or its application deleted): that deleted
+   * application, which still holds the resume files applying moved onto it.
+   */
+  formerApplicationId: string | null;
 }
+
+/** Whose resume files: an application, or a to-apply item (plus its former application's). */
+export type ResumeOwner = Pick<JobTarget, "kind" | "id" | "formerApplicationId">;
 
 export interface ResumeFile {
   id: string;
@@ -72,18 +80,22 @@ export function useJobTarget(kind: JobTarget["kind"], id: string): Load<JobTarge
       setData({
         kind, id: r.id, company: r.company, position: r.position, status: r.status, date: r.applied_date,
         jobDescription: r.job_description ?? "", jobDescriptionUpdatedAt: r.job_description_updated_at, applicationId: r.id,
+        formerApplicationId: null,
       });
     } else {
       const { data: r, error } = await db.from("application_reminders")
-        .select("id, company, position, noted_date, application_id, job_description, job_description_updated_at, applications(deleted_at)")
+        // Named foreign key: application_resumes links the two tables as well.
+        .select("id, company, position, noted_date, application_id, job_description, job_description_updated_at, applications!application_reminders_application_id_fkey(deleted_at)")
         .eq("id", id).is("deleted_at", null).maybeSingle();
       if (error) return setState("failed");
       if (!r) return setState("missing");
       const app = r.applications as { deleted_at: string | null } | null;
+      const live = !!(r.application_id && app && !app.deleted_at);
       setData({
         kind, id: r.id, company: r.company, position: r.position, status: null, date: r.noted_date,
         jobDescription: r.job_description ?? "", jobDescriptionUpdatedAt: r.job_description_updated_at,
-        applicationId: r.application_id && app && !app.deleted_at ? r.application_id : null,
+        applicationId: live ? r.application_id : null,
+        formerApplicationId: r.application_id && !live ? r.application_id : null,
       });
     }
     setState("ready");
@@ -97,21 +109,27 @@ export function useJobTarget(kind: JobTarget["kind"], id: string): Load<JobTarge
   return { data, state, reload };
 }
 
-/** An application's saved resumes, newest first. */
-export function useResumeFiles(applicationId: string | null): Load<ResumeFile[]> {
+/**
+ * An application's or to-apply item's saved resumes, newest first. A to-apply item that was
+ * applied and then undone also lists the files applying moved onto its (now deleted)
+ * application, so they stay reachable.
+ */
+export function useResumeFiles({ kind, id, formerApplicationId }: ResumeOwner): Load<ResumeFile[]> {
   const [data, setData] = useState<ResumeFile[] | null>(null);
   const [state, setState] = useState<Load<ResumeFile[]>["state"]>("loading");
 
   const reload = useCallback(async () => {
-    if (!applicationId) return;
-    const { data: rows, error } = await createClient().from("application_resumes")
+    let q = createClient().from("application_resumes")
       .select("id, pdf_name, pdf_path, pdf_bytes, created_at, tex_hash")
-      .eq("application_id", applicationId).is("deleted_at", null)
-      .order("created_at", { ascending: false });
+      .is("deleted_at", null);
+    if (kind === "application") q = q.eq("application_id", id);
+    else if (formerApplicationId) q = q.or(`reminder_id.eq.${id},application_id.eq.${formerApplicationId}`);
+    else q = q.eq("reminder_id", id);
+    const { data: rows, error } = await q.order("created_at", { ascending: false });
     if (error) return setState("failed");
     setData(rows.map(toFile));
     setState("ready");
-  }, [applicationId]);
+  }, [kind, id, formerApplicationId]);
 
   useDataChanged(reload);
   useEffect(() => {
@@ -197,21 +215,29 @@ export const resumeApi = {
 
   /**
    * Checks the file (PDF by type and by its first bytes, at most 5 MB), uploads it to
-   * '<application_id>/<uuid>.pdf' and records it. `uploaded` is a path from a previous try
-   * whose upload worked but whose record didn't: Retry records it without uploading again.
+   * '<application_id or reminder_id>/<uuid>.pdf' and records it. The database names it
+   * (ritvik_mahapatra_resume_MM_DD_YYYY_<company>.pdf); the file's own name isn't kept.
+   * `uploaded` is a path from a previous try whose upload worked but whose record didn't:
+   * Retry records it without uploading again.
    */
-  attachPdf: async (applicationId: string, file: File, uploaded: string | null): Promise<UploadResult> => {
+  attachPdf: async (owner: Pick<ResumeOwner, "kind" | "id">, file: File, uploaded: string | null): Promise<UploadResult> => {
     const check = checkPdf(file, await headOf(file));
     if (!check.ok) return { status: "refused", reason: check.reason };
     const db = createClient();
     let path = uploaded;
     if (!path) {
-      const next = pdfPath(applicationId, crypto.randomUUID());
+      const next = pdfPath(owner.id, crypto.randomUUID());
       const up = await db.storage.from("resumes").upload(next, file, { contentType: "application/pdf", upsert: false });
       if (up.error) return { status: "failed", path: null };
       path = next;
     }
-    const res = parse(await db.rpc("attach_resume_pdf", { p_application_id: applicationId, p_path: path, p_name: file.name }), `Saved: resume ${file.name}`);
+    const raw = await db.rpc("attach_resume_pdf", {
+      p_application_id: owner.kind === "application" ? owner.id : null,
+      p_reminder_id: owner.kind === "reminder" ? owner.id : null,
+      p_path: path,
+    });
+    const named = (raw.data as { row?: { pdf_name?: string | null } } | null)?.row?.pdf_name;
+    const res = parse(raw, `Saved: resume ${named ?? "PDF"}`);
     if (res.status === "saved") return { status: "saved" };
     if (res.status === "invalid") return { status: "refused", reason: res.detail };
     return { status: "failed", path };
@@ -221,9 +247,13 @@ export const resumeApi = {
   removeFile: async (file: ResumeFile) =>
     parse(await createClient().rpc("remove_resume_file", { p_id: file.id }), `Removed: resume ${file.name}`),
 
-  /** A link to the PDF that stops working after 60 seconds. */
-  signedUrl: async (path: string): Promise<string | null> => {
-    const { data, error } = await createClient().storage.from("resumes").createSignedUrl(path, 60);
+  /**
+   * A link to the PDF that stops working after 60 seconds. With `downloadAs`, the link
+   * downloads the file under that name instead of opening it.
+   */
+  signedUrl: async (path: string, downloadAs?: string): Promise<string | null> => {
+    const { data, error } = await createClient().storage.from("resumes")
+      .createSignedUrl(path, 60, downloadAs ? { download: downloadAs } : undefined);
     return error || !data ? null : data.signedUrl;
   },
 

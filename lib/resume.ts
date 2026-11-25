@@ -103,8 +103,48 @@ export function checkPdf(file: { type: string; size: number }, head: Uint8Array)
   return { ok: true };
 }
 
-/** Where a PDF goes in the 'resumes' bucket. The file's own name never appears in it. */
-export const pdfPath = (applicationId: string, fileId: string) => `${applicationId}/${fileId}.pdf`;
+/**
+ * Where a PDF goes in the 'resumes' bucket: the application's (or to-apply item's) id, then a
+ * fresh uuid. No name the owner chose ever appears in it.
+ */
+export const pdfPath = (parentId: string, fileId: string) => `${parentId}/${fileId}.pdf`;
+
+// ---- PDF names -----------------------------------------------------------------------------
+// The database names each attached PDF (resume_pdf_slug and resume_pdf_name in the slice 1
+// migration, which also picks the _N). These mirror them for the unit tests, which also
+// check that the prefix and accent table here match the migration's.
+
+/** The start of every attached PDF's name. */
+export const PDF_NAME_PREFIX = "ritvik_mahapatra_resume";
+
+/** Accented Latin letters and what they become in a name, as the migration's translate(). */
+export const SLUG_ACCENTS_FROM = "ÀÁÂÃÄÅàáâãäåÇçÈÉÊËèéêëÌÍÎÏìíîïÑñÒÓÔÕÖØòóôõöøÙÚÛÜùúûüÝýÿ";
+export const SLUG_ACCENTS_TO = "AAAAAAaaaaaaCcEEEEeeeeIIIIiiiiNnOOOOOOooooooUUUUuuuuYyy";
+
+/**
+ * A company as part of a file name: accents dropped, every run of anything but ASCII letters
+ * and digits turned into one "_", lowercased, "_" trimmed from both ends, at most 60
+ * characters. "Booz Allen Hamilton" → booz_allen_hamilton, "AT&T" → at_t; none left → company.
+ */
+export function companySlug(company: string): string {
+  const from = [...SLUG_ACCENTS_FROM];
+  const to = [...SLUG_ACCENTS_TO];
+  const plain = [...company].map((c) => {
+    const i = from.indexOf(c);
+    return i < 0 ? c : to[i];
+  }).join("");
+  const trim = (x: string) => x.replace(/^_+|_+$/g, "");
+  return trim(trim(plain.replace(/[^A-Za-z0-9]+/g, "_").toLowerCase()).slice(0, 60)) || "company";
+}
+
+/**
+ * The n-th PDF name for a company on a day ("YYYY-MM-DD", the owner's date):
+ * ritvik_mahapatra_resume_11_25_2026_ramp.pdf, then …_ramp_2.pdf, …_ramp_3.pdf.
+ */
+export function pdfName(company: string, day: string, n = 1): string {
+  const [y, m, d] = day.split("-");
+  return `${PDF_NAME_PREFIX}_${m}_${d}_${y}_${companySlug(company)}${n > 1 ? `_${n}` : ""}.pdf`;
+}
 
 /** "184 KB", "1.2 MB" */
 export function fmtBytes(n: number | null | undefined): string {

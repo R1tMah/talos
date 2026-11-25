@@ -57,22 +57,32 @@ insert into public.resume_templates (name) values ('SWE'), ('AI/ML');
 -- ---- Resumes saved with an application ------------------------------------------------
 -- One row per resume sent or saved. Slice 1 only attaches PDFs; template_id, selection,
 -- tex and tex_hash stay null until the builder (slice 3) saves LaTeX snapshots.
+--
+-- A row belongs to an application, or to a "to apply" item (reminder_id) before it's
+-- applied. Applying moves the reminder's rows onto the new application (see
+-- close_apply_reminders below), so each row always has exactly one of the two.
 create table public.application_resumes (
   id uuid primary key default gen_random_uuid(),
-  application_id uuid not null references public.applications (id),
+  application_id uuid references public.applications (id),
+  reminder_id uuid references public.application_reminders (id),
   template_id uuid references public.resume_templates (id),
   selection jsonb,                     -- frozen copy of what was sent (slice 3)
   tex text,                            -- the exact LaTeX that was copied (slice 3)
   tex_hash text,
-  pdf_path text,                       -- '<application_id>/<uuid>.pdf' in the private 'resumes' bucket
-  pdf_name text,                       -- the file's own name, display only, never part of the path
+  pdf_path text,                       -- '<application_id or reminder_id>/<uuid>.pdf' in the private 'resumes' bucket
+  pdf_name text,                       -- ritvik_mahapatra_resume_MM_DD_YYYY_<company>[_N].pdf, set by attach_resume_pdf;
+                                       -- display and download name only, never part of the path
   pdf_bytes int,
   created_at timestamptz not null default now(),
   deleted_at timestamptz,
-  constraint has_content check (tex is not null or pdf_path is not null)
+  constraint has_content check (tex is not null or pdf_path is not null),
+  constraint one_parent check ((application_id is null) <> (reminder_id is null))
 );
 
 create index application_resumes_app on public.application_resumes (application_id, created_at desc);
+create index application_resumes_reminder on public.application_resumes (reminder_id, created_at desc) where reminder_id is not null;
+-- A PDF's name never repeats, removed rows included (attach_resume_pdf picks the next _N).
+create unique index application_resumes_pdf_name on public.application_resumes (pdf_name) where pdf_name is not null;
 create unique index application_resumes_dedupe on public.application_resumes (application_id, tex_hash)
   where deleted_at is null and tex_hash is not null;
 create unique index application_resumes_pdf_path on public.application_resumes (pdf_path) where pdf_path is not null;
@@ -91,7 +101,8 @@ create policy owner_all on public.application_resumes for all to authenticated
 alter table public.settings add column resume_prompt text;
 
 -- ---- Private file storage -----------------------------------------------------------------
--- PDFs live in a private bucket under '<application_id>/<uuid>.pdf': no public URL, 5 MB
+-- PDFs live in a private bucket under '<application_id>/<uuid>.pdf' (or '<reminder_id>/<uuid>.pdf'
+-- for a to-apply item; the path never changes when applying moves the row): no public URL, 5 MB
 -- and application/pdf enforced by Storage itself, read through 60-second signed links.
 -- Only the owner may read or add files. There is no update or delete policy, so a file
 -- is never replaced or removed: removing a resume soft-deletes its row and keeps the file.
@@ -111,9 +122,9 @@ create policy resumes_owner_insert on storage.objects for insert to authenticate
 
 -- ---- Undo ------------------------------------------------------------------------------------
 -- Full list: start from the latest definition when changing it. This one is the list in
--- 20261113110000_callback_updates (which added 'callback_updates' on top of
--- 20261108100000_eod_custom's 'eod_answers'), plus this slice's two tables. Keep every
--- name, even for a table a branch doesn't have yet: dropping one silently turns off its Undo.
+-- 20261113153000_saved_spends (the latest on main, ending 'chess_notes', 'saved_spends'),
+-- plus this slice's two tables. Keep every name, even for a table a branch doesn't have
+-- yet: dropping one silently turns off its Undo.
 create or replace function public.undoable_table(p_table text)
 returns boolean
 language sql
@@ -124,7 +135,7 @@ as $$
                               'applications', 'foods', 'workouts', 'sets', 'exercises', 'application_reminders', 'runs',
                               'reminders', 'finance_transactions', 'checking_balances', 'vanguard_holdings', 'subscriptions',
                               'seasons', 'season_notes', 'phases', 'spending', 'life_experiences', 'eod_answers',
-                              'callback_updates', 'application_resumes', 'resume_templates'])
+                              'callback_updates', 'chess_notes', 'saved_spends', 'application_resumes', 'resume_templates'])
 $$;
 
 -- ---- Carrying a reminder's job description onto its application -------------------------
@@ -257,27 +268,92 @@ begin
 end;
 $$;
 
--- Records a PDF the app already uploaded to the 'resumes' bucket. The path must be this
--- application's folder plus a uuid file name, and the file must exist there as a PDF of at
--- most 5 MB; its size is taken from Storage, not from the caller. The file name is kept
--- for display only.
-create function public.attach_resume_pdf(p_application_id uuid, p_path text, p_name text, p_tool text default 'manual')
+-- ---- PDF names ---------------------------------------------------------------------------
+-- An attached PDF is named ritvik_mahapatra_resume_MM_DD_YYYY_<company>.pdf: the day it was
+-- attached (the owner's date, owner_today) zero-padded, then the company as a slug. A second
+-- file for the same company on the same day gets _2, _3, ... (attach_resume_pdf picks the
+-- first name no row has used, removed rows included, so a name never repeats).
+-- lib/resume.ts mirrors these two functions for its unit tests; a test checks that the
+-- prefix and the accent table below match it.
+
+-- The company as a file name part: common Latin accents dropped (é -> e), every run of
+-- anything but ASCII letters and digits turned into one underscore, lowercased, underscores
+-- trimmed from both ends, at most 60 characters. 'Booz Allen Hamilton' -> booz_allen_hamilton,
+-- 'AT&T' -> at_t, and a company with no letters or digits -> company.
+create function public.resume_pdf_slug(p_company text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(
+    nullif(btrim(left(btrim(lower(regexp_replace(
+      translate(coalesce(p_company, ''),
+                'ÀÁÂÃÄÅàáâãäåÇçÈÉÊËèéêëÌÍÎÏìíîïÑñÒÓÔÕÖØòóôõöøÙÚÛÜùúûüÝýÿ',
+                'AAAAAAaaaaaaCcEEEEeeeeIIIIiiiiNnOOOOOOooooooUUUUuuuuYyy'),
+      '[^A-Za-z0-9]+', '_', 'g')), '_'), 60), '_'), ''),
+    'company')
+$$;
+
+-- The n-th name for a company on a day (n = 1 has no suffix). The prefix lives only here.
+create function public.resume_pdf_name(p_company text, p_day date, p_n int default 1)
+returns text
+language sql
+stable
+set search_path = ''
+as $$
+  select 'ritvik_mahapatra_resume' || '_' || to_char(p_day, 'MM_DD_YYYY') || '_' || public.resume_pdf_slug(p_company)
+         || case when p_n > 1 then '_' || p_n::text else '' end || '.pdf'
+$$;
+
+-- Records a PDF the app already uploaded to the 'resumes' bucket, for an application or for
+-- a "to apply" item that's still open (exactly one of the two ids). The path must be that
+-- item's folder plus a uuid file name, and the file must exist there as a PDF of at most
+-- 5 MB; its size is taken from Storage, not from the caller. The name is made here (see
+-- resume_pdf_name above) from the item's company and today's date; the uploaded file's own
+-- name isn't kept.
+create function public.attach_resume_pdf(p_application_id uuid, p_reminder_id uuid, p_path text, p_tool text default 'manual')
 returns jsonb
 language plpgsql
 set search_path = ''
 as $$
 declare
+  v_parent uuid := coalesce(p_application_id, p_reminder_id);
+  v_company text;
+  v_applied boolean;
   v_size bigint;
   v_mime text;
-  v_name text := left(btrim(coalesce(p_name, '')), 255);
+  v_day date;
+  v_n int := 1;
+  v_name text;
   v_row public.application_resumes;
   v_action uuid;
 begin
-  if not exists (select 1 from public.applications where id = p_application_id and deleted_at is null) then
-    return jsonb_build_object('status', 'not_found');
+  if (p_application_id is null) = (p_reminder_id is null) then
+    return jsonb_build_object('status', 'invalid', 'detail', 'Attach it to an application or a to-apply item.');
   end if;
+
+  if p_application_id is not null then
+    select a.company into v_company from public.applications a where a.id = p_application_id and a.deleted_at is null;
+    if not found then
+      return jsonb_build_object('status', 'not_found');
+    end if;
+  else
+    select r.company, a.id is not null into v_company, v_applied
+    from public.application_reminders r
+    left join public.applications a on a.id = r.application_id and a.deleted_at is null
+    where r.id = p_reminder_id and r.deleted_at is null;
+    if not found then
+      return jsonb_build_object('status', 'not_found');
+    end if;
+    -- Applied: its files moved to the application; attach there.
+    if v_applied then
+      return jsonb_build_object('status', 'invalid', 'detail', 'Already applied: attach it on the application.');
+    end if;
+  end if;
+
   if p_path is null
-     or p_path !~ ('^' || p_application_id::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf$') then
+     or p_path !~ ('^' || v_parent::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf$') then
     return jsonb_build_object('status', 'invalid', 'detail', 'Bad file path.');
   end if;
 
@@ -293,17 +369,29 @@ begin
   if v_size is null or v_size <= 0 or v_size > 5242880 then
     return jsonb_build_object('status', 'invalid', 'detail', 'The PDF must be at most 5 MB.');
   end if;
+
+  -- One attach at a time, so two at once can't pick the same _N.
+  perform pg_advisory_xact_lock(hashtext('public.application_resumes.pdf_name'));
+
   -- A retry after a lost response finds its own row: report it saved, with no new action.
   select * into v_row from public.application_resumes where pdf_path = p_path;
   if found then
-    if v_row.application_id = p_application_id and v_row.deleted_at is null then
+    if v_row.deleted_at is null
+       and (v_row.application_id is not distinct from p_application_id and v_row.reminder_id is not distinct from p_reminder_id) then
       return jsonb_build_object('status', 'saved', 'row', to_jsonb(v_row), 'action_id', null);
     end if;
     return jsonb_build_object('status', 'invalid', 'detail', 'That file is already attached.');
   end if;
 
-  insert into public.application_resumes (application_id, pdf_path, pdf_name, pdf_bytes)
-  values (p_application_id, p_path, coalesce(nullif(v_name, ''), 'resume.pdf'), v_size::int)
+  v_day := coalesce(public.owner_today(), current_date);
+  loop
+    v_name := public.resume_pdf_name(v_company, v_day, v_n);
+    exit when not exists (select 1 from public.application_resumes where pdf_name = v_name);
+    v_n := v_n + 1;
+  end loop;
+
+  insert into public.application_resumes (application_id, reminder_id, pdf_path, pdf_name, pdf_bytes)
+  values (p_application_id, p_reminder_id, p_path, v_name, v_size::int)
   returning * into v_row;
 
   insert into public.actions (tool, table_name, row_id, before, after)
@@ -311,6 +399,70 @@ begin
   returning id into v_action;
 
   return jsonb_build_object('status', 'saved', 'row', to_jsonb(v_row), 'action_id', v_action);
+end;
+$$;
+
+-- ---- Applying moves a to-apply item's resume files onto the application -------------------
+-- close_apply_reminders (20261025180000) links the open reminders a new application closes.
+-- Same matching, plus: the live resume rows of those reminders move to the new application,
+-- one actions row each (tool 'apply', before and after), so Undo stays consistent.
+--
+-- Undoing the application soft-deletes it and the reminder opens again, still linked to
+-- that deleted application. Its moved rows stay on the deleted application, and the
+-- to-apply page lists them through that link (rows with reminder_id = the reminder, or
+-- application_id = its linked, deleted application), so nothing is lost. Applying again
+-- moves both kinds onto the new application. Undoing one move's own action puts that row
+-- back on the reminder.
+create or replace function public.close_apply_reminders()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_open public.application_reminders[];
+  v_ids uuid[];
+  v_old_apps uuid[];
+  v_before public.application_resumes;
+  v_row public.application_resumes;
+begin
+  select coalesce(array_agg(r), '{}') into v_open
+  from public.application_reminders r
+  left join public.applications a on a.id = r.application_id and a.deleted_at is null
+  where r.deleted_at is null and a.id is null
+    and lower(btrim(r.company)) = lower(btrim(new.company));
+
+  -- Same position, or the only open reminder for that company.
+  select coalesce(array_agg(x.id), '{}'),
+         coalesce(array_agg(x.application_id) filter (where x.application_id is not null), '{}')
+    into v_ids, v_old_apps
+  from unnest(v_open) x
+  where lower(btrim(x.position)) = lower(btrim(coalesce(new.position, ''))) or cardinality(v_open) = 1;
+
+  if cardinality(v_ids) = 0 then
+    return new;
+  end if;
+
+  for v_before in
+    select f.* from public.application_resumes f
+    where f.deleted_at is null
+      and (f.reminder_id = any (v_ids) or f.application_id = any (v_old_apps))
+    order by f.created_at
+    for update
+  loop
+    update public.application_resumes
+    set application_id = new.id, reminder_id = null
+    where id = v_before.id
+    returning * into v_row;
+
+    insert into public.actions (tool, table_name, row_id, before, after)
+    values ('apply', 'application_resumes', v_before.id, to_jsonb(v_before), to_jsonb(v_row));
+  end loop;
+
+  update public.application_reminders r
+  set application_id = new.id
+  where r.id = any (v_ids);
+
+  return new;
 end;
 $$;
 
@@ -491,7 +643,9 @@ $$;
 revoke execute on function
   public.set_job_description(uuid, text, text),
   public.set_reminder_job_description(uuid, text, text),
-  public.attach_resume_pdf(uuid, text, text, text),
+  public.attach_resume_pdf(uuid, uuid, text, text),
+  public.resume_pdf_slug(text),
+  public.resume_pdf_name(text, date, int),
   public.remove_resume_file(uuid, text),
   public.set_template_base_text(uuid, text, text),
   public.set_resume_prompt(text, text),
@@ -501,7 +655,9 @@ from public, anon;
 grant execute on function
   public.set_job_description(uuid, text, text),
   public.set_reminder_job_description(uuid, text, text),
-  public.attach_resume_pdf(uuid, text, text, text),
+  public.attach_resume_pdf(uuid, uuid, text, text),
+  public.resume_pdf_slug(text),
+  public.resume_pdf_name(text, date, int),
   public.remove_resume_file(uuid, text),
   public.set_template_base_text(uuid, text, text),
   public.set_resume_prompt(text, text),

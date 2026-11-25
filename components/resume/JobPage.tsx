@@ -14,8 +14,8 @@ import s from "./resume.module.css";
 const LIST = "/tabs/recruiting?tab=applications";
 
 /**
- * One application or "to apply" item: its job description, resume files (applications
- * only; a PDF is attached once it's been sent) and Copy as prompt. Works on a phone.
+ * One application or "to apply" item: its job description, Copy as prompt and resume files.
+ * A to-apply item's files move to the application when it's marked applied. Works on a phone.
  */
 export function JobPage({ kind, id }: { kind: JobTarget["kind"]; id: string }) {
   const { data, state, reload } = useJobTarget(kind, id);
@@ -55,11 +55,7 @@ export function JobPage({ kind, id }: { kind: JobTarget["kind"]; id: string }) {
 
       <JobDescriptionSection target={data} onEdit={() => setEditing(true)} />
       <CopyPrompt target={data} />
-      {kind === "application" ? (
-        <ResumeFilesSection applicationId={data.id} />
-      ) : (
-        <p className={s.note}>Attach the resume PDF once you&apos;ve applied: mark it applied, then open the application.</p>
-      )}
+      <ResumeFilesSection owner={data} />
     </main>
   );
 }

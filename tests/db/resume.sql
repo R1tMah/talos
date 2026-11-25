@@ -1,6 +1,7 @@
--- Resume Studio, slice 1 (20261114100000_resume_slice1): job descriptions, resume PDF rows,
+-- Resume Studio, slice 1 (20261126100000_resume_slice1): job descriptions, resume PDF rows,
 -- base resumes, the prompt setting and job-description search. Spec tests J1-J5, F1-F7,
--- P1-P7, S1-S4 and X59-X64, the parts the database decides.
+-- P1-P7, S1-S4, X59-X64, D65 (PDF names) and D67 (resume files on to-apply items), the
+-- parts the database decides.
 
 -- ---- Job description (J) ----------------------------------------------------------------
 
@@ -116,13 +117,28 @@ select pg_temp.ok('an empty search returns nothing',
 -- ---- Resume files (F) ------------------------------------------------------------------------
 -- Objects are added straight to storage.objects here (the app uploads through Storage).
 
-select pg_temp.put('path', pg_temp.get('app') || '/' || gen_random_uuid()::text || '.pdf');
-insert into storage.objects (bucket_id, name, metadata)
-values ('resumes', pg_temp.get('path'), '{"size": 184000, "mimetype": "application/pdf"}');
+-- A fresh object under a folder ('<application or reminder id>/<uuid>.pdf'); returns its path.
+create function pg_temp.pdf(p_folder text, p_size bigint default 184000, p_mime text default 'application/pdf') returns text
+language plpgsql as $$
+declare v_path text := p_folder || '/' || gen_random_uuid()::text || '.pdf';
+begin
+  insert into storage.objects (bucket_id, name, metadata)
+  values ('resumes', v_path, jsonb_build_object('size', p_size, 'mimetype', p_mime));
+  return v_path;
+end $$;
 
-select pg_temp.put('f1', public.attach_resume_pdf(pg_temp.get('app')::uuid, pg_temp.get('path'), 'Ramp resume (final).pdf')::text);
+-- The name a file attached today gets, built here by hand (not with resume_pdf_name).
+create function pg_temp.today_name(p_slug text, p_suffix text default '') returns text
+language sql as $$
+  select 'ritvik_mahapatra_resume_' || to_char(public.owner_today(), 'MM_DD_YYYY') || '_' || p_slug || p_suffix || '.pdf'
+$$;
+
+select pg_temp.put('path', pg_temp.pdf(pg_temp.get('app')));
+
+select pg_temp.put('f1', public.attach_resume_pdf(pg_temp.get('app')::uuid, null, pg_temp.get('path'))::text);
 select pg_temp.ok('#F1 attaching a PDF records its name, size and date',
-  (select pdf_name = 'Ramp resume (final).pdf' and pdf_bytes = 184000 and created_at is not null
+  (select pdf_name = pg_temp.today_name('zz_resume_co') and pdf_bytes = 184000 and created_at is not null
+          and application_id = pg_temp.get('app')::uuid and reminder_id is null
      from public.application_resumes where id = (pg_temp.get('f1')::jsonb->'row'->>'id')::uuid),
   pg_temp.get('f1'));
 select pg_temp.ok('#F7 a PDF attached with no .tex is a valid row with a null tex',
@@ -130,29 +146,29 @@ select pg_temp.ok('#F7 a PDF attached with no .tex is a valid row with a null te
      from public.application_resumes where id = (pg_temp.get('f1')::jsonb->'row'->>'id')::uuid));
 select pg_temp.ok('a retry of the same attach (lost response) reports saved without a second row or action',
   (select r->>'status' = 'saved' and r->>'action_id' is null and r->'row'->>'id' = pg_temp.get('f1')::jsonb->'row'->>'id'
-     from (select public.attach_resume_pdf(pg_temp.get('app')::uuid, pg_temp.get('path'), 'again.pdf')::jsonb as r) x)
+     from (select public.attach_resume_pdf(pg_temp.get('app')::uuid, null, pg_temp.get('path'))::jsonb as r) x)
   and (select count(*) from public.application_resumes where pdf_path = pg_temp.get('path')) = 1);
 
 -- #F2 Refusals the database makes (the app also checks %PDF before uploading).
-select pg_temp.put('big', pg_temp.get('app') || '/' || gen_random_uuid()::text || '.pdf');
-insert into storage.objects (bucket_id, name, metadata) values ('resumes', pg_temp.get('big'), '{"size": 5242881, "mimetype": "application/pdf"}');
 select pg_temp.ok('#F2 a file over 5 MB is refused',
-  public.attach_resume_pdf(pg_temp.get('app')::uuid, pg_temp.get('big'), 'big.pdf')::jsonb->>'status' = 'invalid');
-
-select pg_temp.put('txt', pg_temp.get('app') || '/' || gen_random_uuid()::text || '.pdf');
-insert into storage.objects (bucket_id, name, metadata) values ('resumes', pg_temp.get('txt'), '{"size": 120, "mimetype": "text/plain"}');
+  public.attach_resume_pdf(pg_temp.get('app')::uuid, null, pg_temp.pdf(pg_temp.get('app'), 5242881))::jsonb->>'status' = 'invalid');
 select pg_temp.ok('#F2 a file stored as anything but application/pdf is refused',
-  public.attach_resume_pdf(pg_temp.get('app')::uuid, pg_temp.get('txt'), 'notes.pdf')::jsonb->>'status' = 'invalid');
+  public.attach_resume_pdf(pg_temp.get('app')::uuid, null, pg_temp.pdf(pg_temp.get('app'), 120, 'text/plain'))::jsonb->>'status' = 'invalid');
 
 select pg_temp.ok('a path that was never uploaded is refused',
-  public.attach_resume_pdf(pg_temp.get('app')::uuid, pg_temp.get('app') || '/' || gen_random_uuid()::text || '.pdf', 'x.pdf')::jsonb->>'status' = 'invalid');
+  public.attach_resume_pdf(pg_temp.get('app')::uuid, null, pg_temp.get('app') || '/' || gen_random_uuid()::text || '.pdf')::jsonb->>'status' = 'invalid');
 select pg_temp.ok('a path in another application''s folder is refused',
-  public.attach_resume_pdf(pg_temp.get('newer')::uuid, pg_temp.get('path'), 'x.pdf')::jsonb->>'status' = 'invalid');
+  public.attach_resume_pdf(pg_temp.get('newer')::uuid, null, pg_temp.get('path'))::jsonb->>'status' = 'invalid');
 select pg_temp.ok('a path made from the file''s own name is refused',
-  public.attach_resume_pdf(pg_temp.get('app')::uuid, pg_temp.get('app') || '/Ramp resume.pdf', 'Ramp resume.pdf')::jsonb->>'status' = 'invalid');
-select pg_temp.ok('Storage refuses an object name outside <application_id>/<uuid>.pdf',
+  public.attach_resume_pdf(pg_temp.get('app')::uuid, null, pg_temp.get('app') || '/Ramp resume.pdf')::jsonb->>'status' = 'invalid');
+select pg_temp.ok('Storage refuses an object name outside <id>/<uuid>.pdf',
   pg_temp.err(format($$insert into storage.objects (bucket_id, name, metadata) values ('resumes', %L, '{}')$$,
                      pg_temp.get('app') || '/../../evil.pdf')) = '42501');
+select pg_temp.ok('both an application and a to-apply item, or neither, is refused',
+  public.attach_resume_pdf(pg_temp.get('app')::uuid, pg_temp.get('app')::uuid, pg_temp.get('path'))::jsonb->>'status' = 'invalid'
+  and public.attach_resume_pdf(null, null, pg_temp.get('path'))::jsonb->>'status' = 'invalid');
+select pg_temp.ok('a deleted application takes no file',
+  public.attach_resume_pdf(pg_temp.get('gone')::uuid, null, pg_temp.pdf(pg_temp.get('gone')))::jsonb->>'status' = 'not_found');
 
 -- #F5 Remove soft-deletes the row and keeps the file; Undo restores it.
 select pg_temp.put('rm', public.remove_resume_file((pg_temp.get('f1')::jsonb->'row'->>'id')::uuid)::text);
@@ -163,8 +179,6 @@ select pg_temp.ok('#F5 the file stays in the bucket',
 select public.undo_action((pg_temp.get('rm')::jsonb->>'action_id')::uuid);
 select pg_temp.ok('#F5 Undo restores it',
   (select deleted_at is null from public.application_resumes where id = (pg_temp.get('f1')::jsonb->'row'->>'id')::uuid));
-select pg_temp.ok('Undo of an attach soft-deletes the row',
-  public.undo_action((pg_temp.get('f1')::jsonb->>'action_id')::uuid)->>'status' in ('done', 'conflict'));
 
 select pg_temp.ok('a row needs a .tex or a PDF (has_content)',
   pg_temp.err(format($$insert into public.application_resumes (application_id) values (%L)$$, pg_temp.get('app'))) = '23514');
@@ -172,6 +186,160 @@ select pg_temp.ok('a row needs a .tex or a PDF (has_content)',
 -- #F4 The bucket is private: no public URL.
 select pg_temp.ok('#F4 the resumes bucket is private, 5 MB, PDF only',
   (select not public and file_size_limit = 5242880 and allowed_mime_types = array['application/pdf'] from storage.buckets where id = 'resumes'));
+
+-- ---- PDF names (D65) -------------------------------------------------------------------------
+
+select pg_temp.ok('#D65 Ramp on November 25, 2026',
+  public.resume_pdf_name('Ramp', '2026-11-25') = 'ritvik_mahapatra_resume_11_25_2026_ramp.pdf');
+select pg_temp.ok('#D65 March 4 is 03_04',
+  public.resume_pdf_name('Ramp', '2027-03-04') = 'ritvik_mahapatra_resume_03_04_2027_ramp.pdf');
+select pg_temp.ok('#D65 Booz Allen Hamilton and AT&T',
+  public.resume_pdf_slug('Booz Allen Hamilton') = 'booz_allen_hamilton' and public.resume_pdf_slug('AT&T') = 'at_t');
+select pg_temp.ok('runs of punctuation become one underscore, trimmed at both ends',
+  public.resume_pdf_slug('  --Jane Street, LLC.  ') = 'jane_street_llc' and public.resume_pdf_slug('O''Reilly & Sons') = 'o_reilly_sons');
+select pg_temp.ok('accents are dropped as lib/resume.ts drops them',
+  public.resume_pdf_slug('Société Générale') = 'societe_generale');
+select pg_temp.ok('#D65 a company with no letters or digits is "company"',
+  public.resume_pdf_slug('&&& !!') = 'company' and public.resume_pdf_slug('') = 'company' and public.resume_pdf_slug(null) = 'company'
+  and public.resume_pdf_slug('株式会社') = 'company');
+select pg_temp.ok('a long company is cut to 60 characters with no trailing underscore',
+  public.resume_pdf_slug(repeat('a', 59) || ' b') = repeat('a', 59) and length(public.resume_pdf_slug(repeat('x', 80))) = 60);
+select pg_temp.ok('#D65 the n-th name has _n',
+  public.resume_pdf_name('Ramp', '2026-11-25', 2) = 'ritvik_mahapatra_resume_11_25_2026_ramp_2.pdf');
+
+-- Same company, same day: _2, then _3 even after the _2 file is removed, and the count runs
+-- across applications to that company.
+select pg_temp.put('n2', public.attach_resume_pdf(pg_temp.get('app')::uuid, null, pg_temp.pdf(pg_temp.get('app')))::text);
+select pg_temp.ok('#D65 a second file for the same company that day gets _2',
+  (pg_temp.get('n2')::jsonb->'row'->>'pdf_name') = pg_temp.today_name('zz_resume_co', '_2'), pg_temp.get('n2'));
+select public.remove_resume_file((pg_temp.get('n2')::jsonb->'row'->>'id')::uuid);
+select pg_temp.put('n3', public.attach_resume_pdf(pg_temp.get('app')::uuid, null, pg_temp.pdf(pg_temp.get('app')))::text);
+select pg_temp.ok('#D65 a removed file still counts, so names never repeat (_3)',
+  (pg_temp.get('n3')::jsonb->'row'->>'pdf_name') = pg_temp.today_name('zz_resume_co', '_3'), pg_temp.get('n3'));
+select pg_temp.put('app_b', (public.save_application('ZZ  Resume-Co', 'Another role', '2099-11-04', 'Applied', null)::jsonb->'row'->>'id'));
+select pg_temp.ok('#D65 another application to the same company (same slug) continues the count (_4)',
+  (public.attach_resume_pdf(pg_temp.get('app_b')::uuid, null, pg_temp.pdf(pg_temp.get('app_b')))->'row'->>'pdf_name')
+  = pg_temp.today_name('zz_resume_co', '_4'));
+select pg_temp.ok('#D65 a different company that day starts with no suffix',
+  (public.attach_resume_pdf(pg_temp.get('newer')::uuid, null, pg_temp.pdf(pg_temp.get('newer')))->'row'->>'pdf_name')
+  = pg_temp.today_name('zz_newer_co'));
+select pg_temp.ok('the path never carries the name',
+  not exists (select 1 from public.application_resumes where pdf_path like '%ritvik%' or pdf_path like '%zz_%'));
+select pg_temp.ok('a name can''t be stored twice',
+  pg_temp.err(format($$insert into public.application_resumes (application_id, pdf_path, pdf_name) values (%L, %L, %L)$$,
+    pg_temp.get('app'), pg_temp.get('app') || '/' || gen_random_uuid()::text || '.pdf', pg_temp.today_name('zz_resume_co'))) = '23505');
+
+-- (Each Undo below runs in its own statement: a check in the same statement can't see its write.)
+select pg_temp.put('u1', public.undo_action((pg_temp.get('f1')::jsonb->>'action_id')::uuid)::text);
+select pg_temp.ok('Undo of an attach soft-deletes the row',
+  pg_temp.get('u1')::jsonb->>'status' = 'done'
+  and (select deleted_at is not null from public.application_resumes where id = (pg_temp.get('f1')::jsonb->'row'->>'id')::uuid),
+  pg_temp.get('u1'));
+
+-- ---- Resume files on to-apply items (D67) ------------------------------------------------------
+
+select pg_temp.put('rem5', (public.add_application_reminder('Zz Resume Plan Co', 'Backend', '2099-11-01')::jsonb->'row'->>'id'));
+select pg_temp.put('p1', pg_temp.pdf(pg_temp.get('rem5')));
+select pg_temp.put('r5a', public.attach_resume_pdf(null, pg_temp.get('rem5')::uuid, pg_temp.get('p1'))::text);
+select pg_temp.ok('#D67 a to-apply item takes a PDF, named from its company',
+  (select reminder_id = pg_temp.get('rem5')::uuid and application_id is null and pdf_name = pg_temp.today_name('zz_resume_plan_co')
+     from public.application_resumes where id = (pg_temp.get('r5a')::jsonb->'row'->>'id')::uuid),
+  pg_temp.get('r5a'));
+select pg_temp.ok('#D67 the attach logs an actions row',
+  (pg_temp.get('r5a')::jsonb->>'action_id') is not null);
+select pg_temp.ok('a to-apply item''s file must be in its own folder',
+  public.attach_resume_pdf(null, pg_temp.get('rem5')::uuid, pg_temp.pdf(pg_temp.get('app')))::jsonb->>'status' = 'invalid');
+select pg_temp.ok('an application''s id is not a to-apply item',
+  public.attach_resume_pdf(null, pg_temp.get('app')::uuid, pg_temp.pdf(pg_temp.get('app')))::jsonb->>'status' = 'not_found');
+select pg_temp.ok('a row can''t belong to both an application and a to-apply item',
+  pg_temp.err(format($$insert into public.application_resumes (application_id, reminder_id, pdf_path) values (%L, %L, %L)$$,
+    pg_temp.get('app'), pg_temp.get('rem5'), pg_temp.get('rem5') || '/' || gen_random_uuid()::text || '.pdf')) = '23514');
+select pg_temp.ok('a row needs one of the two',
+  pg_temp.err(format($$insert into public.application_resumes (pdf_path) values (%L)$$,
+    pg_temp.get('rem5') || '/' || gen_random_uuid()::text || '.pdf')) = '23514');
+
+-- #D67 Remove and Undo work on a to-apply item's file.
+select pg_temp.put('r5rm', public.remove_resume_file((pg_temp.get('r5a')::jsonb->'row'->>'id')::uuid)::text);
+select pg_temp.put('u2', public.undo_action((pg_temp.get('r5rm')::jsonb->>'action_id')::uuid)::text);
+select pg_temp.ok('#D67 remove on a to-apply item, then Undo, brings it back',
+  pg_temp.get('u2')::jsonb->>'status' = 'done'
+  and (select deleted_at is null from public.application_resumes where id = (pg_temp.get('r5a')::jsonb->'row'->>'id')::uuid),
+  pg_temp.get('u2'));
+
+-- A second file, removed before applying: it stays behind, removed.
+select pg_temp.put('r5b', public.attach_resume_pdf(null, pg_temp.get('rem5')::uuid, pg_temp.pdf(pg_temp.get('rem5')))::text);
+select pg_temp.ok('#D65 the second file that day for the planned company gets _2',
+  (pg_temp.get('r5b')::jsonb->'row'->>'pdf_name') = pg_temp.today_name('zz_resume_plan_co', '_2'));
+select public.remove_resume_file((pg_temp.get('r5b')::jsonb->'row'->>'id')::uuid);
+
+-- #D67 Applying moves the live files onto the application.
+select pg_temp.put('ap1', public.apply_application_reminder(pg_temp.get('rem5')::uuid, '2099-11-02', null)::text);
+select pg_temp.put('app1', pg_temp.get('ap1')::jsonb->'row'->>'id');
+select pg_temp.ok('#D67 applying moves the item''s file to the application, path and name unchanged',
+  (select application_id = pg_temp.get('app1')::uuid and reminder_id is null and deleted_at is null
+          and pdf_path = pg_temp.get('p1') and pdf_name = pg_temp.today_name('zz_resume_plan_co')
+     from public.application_resumes where id = (pg_temp.get('r5a')::jsonb->'row'->>'id')::uuid));
+select pg_temp.ok('#D67 the move is logged: one apply action with before and after',
+  (select count(*) = 1 and bool_and(before->>'reminder_id' = pg_temp.get('rem5') and after->>'application_id' = pg_temp.get('app1')
+                                    and after->'reminder_id' = 'null'::jsonb)
+     from public.actions where table_name = 'application_resumes' and tool = 'apply'
+      and row_id = (pg_temp.get('r5a')::jsonb->'row'->>'id')::uuid));
+select pg_temp.ok('a removed file isn''t moved',
+  (select reminder_id = pg_temp.get('rem5')::uuid and application_id is null and deleted_at is not null
+     from public.application_resumes where id = (pg_temp.get('r5b')::jsonb->'row'->>'id')::uuid));
+select pg_temp.ok('#D67 once applied, the to-apply item takes no more files',
+  public.attach_resume_pdf(null, pg_temp.get('rem5')::uuid, pg_temp.pdf(pg_temp.get('rem5')))::jsonb->>'status' = 'invalid');
+select pg_temp.ok('the application then takes more files',
+  public.attach_resume_pdf(pg_temp.get('app1')::uuid, null, pg_temp.pdf(pg_temp.get('app1')))::jsonb->>'status' = 'saved');
+select pg_temp.ok('Undo of the original attach is refused as changed (the file moved since)',
+  public.undo_action((pg_temp.get('r5a')::jsonb->>'action_id')::uuid)->>'status' = 'conflict');
+
+-- #D67 Undo of the application: the item opens again and the files stay reachable through it.
+select pg_temp.ok('#D67 Undo of the application still works',
+  public.undo_action((pg_temp.get('ap1')::jsonb->>'action_id')::uuid)->>'status' = 'done');
+select pg_temp.ok('#D67 after that Undo the to-apply item is open again',
+  exists (select 1 from public.open_application_reminders where id = pg_temp.get('rem5')::uuid));
+select pg_temp.ok('#D67 its moved files are live, on the undone application the item still links to (the page lists them)',
+  (select count(*) = 2 from public.application_resumes f
+     join public.application_reminders r on r.id = pg_temp.get('rem5')::uuid
+    where f.deleted_at is null and (f.reminder_id = r.id or f.application_id = r.application_id)));
+select pg_temp.ok('#D67 the open item takes files again',
+  pg_temp.put('r5c', public.attach_resume_pdf(null, pg_temp.get('rem5')::uuid, pg_temp.pdf(pg_temp.get('rem5')))::text)::jsonb->>'status' = 'saved');
+
+-- #D67 Applying again moves both: the files on the undone application and the new one.
+select pg_temp.put('ap2', public.apply_application_reminder(pg_temp.get('rem5')::uuid, '2099-11-03', null)::text);
+select pg_temp.put('app2', pg_temp.get('ap2')::jsonb->'row'->>'id');
+select pg_temp.ok('#D67 applying again gathers every live file onto the new application',
+  (select count(*) = 3 from public.application_resumes where application_id = pg_temp.get('app2')::uuid and deleted_at is null)
+  and not exists (select 1 from public.application_resumes
+                  where deleted_at is null and (application_id = pg_temp.get('app1')::uuid or reminder_id = pg_temp.get('rem5')::uuid)));
+
+-- Undo of one move puts that file back on the item.
+select pg_temp.put('u3', public.undo_action((select id from public.actions
+                       where table_name = 'application_resumes' and tool = 'apply'
+                         and row_id = (pg_temp.get('r5c')::jsonb->'row'->>'id')::uuid))::text);
+select pg_temp.ok('Undo of a move puts the file back on the to-apply item',
+  pg_temp.get('u3')::jsonb->>'status' = 'done'
+  and (select reminder_id = pg_temp.get('rem5')::uuid and application_id is null
+         from public.application_resumes where id = (pg_temp.get('r5c')::jsonb->'row'->>'id')::uuid),
+  pg_temp.get('u3'));
+
+-- An application added from the Applications tab (not the item's Apply) moves them too.
+select pg_temp.put('rem6', (public.add_application_reminder('Zz Resume Tab Co', 'SRE', '2099-11-01')::jsonb->'row'->>'id'));
+select pg_temp.put('r6', public.attach_resume_pdf(null, pg_temp.get('rem6')::uuid, pg_temp.pdf(pg_temp.get('rem6')))::text);
+select pg_temp.put('app6', (public.save_application('Zz Resume Tab Co', 'SRE', '2099-11-02', 'Applied', null)::jsonb->'row'->>'id'));
+select pg_temp.ok('#D67 an application added any way moves the matching item''s files',
+  (select application_id = pg_temp.get('app6')::uuid and reminder_id is null
+     from public.application_resumes where id = (pg_temp.get('r6')::jsonb->'row'->>'id')::uuid));
+
+-- Two open items at one company and the position matches neither: nothing moves (as nothing closes).
+select pg_temp.put('rem7', (public.add_application_reminder('Zz Resume Two Co', 'Data', '2099-11-01')::jsonb->'row'->>'id'));
+select pg_temp.put('rem8', (public.add_application_reminder('Zz Resume Two Co', 'Infra', '2099-11-01')::jsonb->'row'->>'id'));
+select pg_temp.put('r7', public.attach_resume_pdf(null, pg_temp.get('rem7')::uuid, pg_temp.pdf(pg_temp.get('rem7')))::text);
+select public.save_application('Zz Resume Two Co', 'Backend', '2099-11-02', 'Applied', null);
+select pg_temp.ok('an application that closes no item moves no file',
+  (select reminder_id = pg_temp.get('rem7')::uuid and application_id is null
+     from public.application_resumes where id = (pg_temp.get('r7')::jsonb->'row'->>'id')::uuid));
 
 -- ---- Copy as prompt (P) -----------------------------------------------------------------------
 
@@ -239,11 +407,11 @@ select pg_temp.ok('#X59 anon cannot search',
 select pg_temp.ok('#X59 anon cannot set a job description',
   pg_temp.as_role('anon', '{}', format($$select public.set_job_description(%L, 'x')$$, pg_temp.get('app'))) = '42501');
 select pg_temp.ok('#X59 anon cannot attach a file',
-  pg_temp.as_role('anon', '{}', format($$select public.attach_resume_pdf(%L, %L, 'x.pdf')$$, pg_temp.get('app'), pg_temp.get('path'))) = '42501');
+  pg_temp.as_role('anon', '{}', format($$select public.attach_resume_pdf(%L, null, %L)$$, pg_temp.get('app'), pg_temp.get('path'))) = '42501');
 select pg_temp.ok('#F4 anon cannot list or read the resumes bucket',
-  coalesce(pg_temp.as_role('anon', '{}', $$do $x$ begin
+  coalesce(pg_temp.as_role('anon', '{}', $q$do $x$ begin
     if exists (select 1 from storage.objects where bucket_id = 'resumes') then raise exception 'visible'; end if;
-  end $x$$$), '42501') = '42501');
+  end $x$$q$), '42501') = '42501');
 select pg_temp.ok('#F4 anon cannot upload to the resumes bucket',
   pg_temp.as_role('anon', '{}', format($$insert into storage.objects (bucket_id, name, metadata) values ('resumes', %L, '{}')$$,
     pg_temp.get('app') || '/' || gen_random_uuid()::text || '.pdf')) is not null);
@@ -266,10 +434,10 @@ select pg_temp.ok('#X60 no hard delete on application_resumes',
 select pg_temp.ok('#X60 no hard delete on resume_templates',
   pg_temp.err($$delete from public.resume_templates where false$$) = '42501');
 select pg_temp.ok('#X60 resume files can''t be deleted from the bucket',
-  pg_temp.err(format($$do $x$ begin
+  pg_temp.err(format($q$do $x$ begin
     delete from storage.objects where bucket_id = 'resumes' and name = %L;
     if exists (select 1 from storage.objects where bucket_id = 'resumes' and name = %L) then raise exception 'kept' using errcode = '42501'; end if;
-  end $x$$$, pg_temp.get('path'), pg_temp.get('path'))) is not null);
+  end $x$$q$, pg_temp.get('path'), pg_temp.get('path'))) is not null);
 
 -- Older application and reminder actions got the new keys, so Undo doesn't see them as conflicts.
 select pg_temp.ok('every logged application and reminder row carries job_description, so older Undo still works',

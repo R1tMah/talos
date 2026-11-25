@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { IconX } from "@/components/Icons";
 import { fmtDay, toISO } from "@/lib/date";
 import { fmtBytes } from "@/lib/resume";
-import { resumeApi, useResumeFiles, type ResumeFile } from "@/lib/resumeData";
+import { resumeApi, useResumeFiles, type ResumeFile, type ResumeOwner } from "@/lib/resumeData";
 import s from "./resume.module.css";
 
 /**
@@ -28,13 +28,23 @@ async function openFile(file: ResumeFile): Promise<boolean> {
   return true;
 }
 
+/** Downloads a PDF under its saved name, through a 60-second signed link. */
+async function downloadFile(file: ResumeFile): Promise<boolean> {
+  if (!file.path) return false;
+  const url = await resumeApi.signedUrl(file.path, file.name);
+  if (!url) return false;
+  window.location.assign(url);
+  return true;
+}
+
 /**
- * The Resume row: what was saved for this application, newest first, each with its name
- * and date. "Attach PDF" takes a PDF up to 5 MB. A failed upload keeps the chosen file
- * and offers Retry. `readOnly` hides attach and remove (the callback screen's sheet).
+ * The Resume row: what was saved for this application or to-apply item, newest first, each
+ * with its name and date. "Attach PDF" takes a PDF up to 5 MB and names it
+ * ritvik_mahapatra_resume_MM_DD_YYYY_<company>.pdf. A failed upload keeps the chosen file
+ * and offers Retry. `readOnly` hides attach and remove (the callback screen).
  */
-export function ResumeFilesSection({ applicationId, readOnly = false }: { applicationId: string; readOnly?: boolean }) {
-  const { data, state, reload } = useResumeFiles(applicationId);
+export function ResumeFilesSection({ owner, readOnly = false }: { owner: ResumeOwner; readOnly?: boolean }) {
+  const { data, state, reload } = useResumeFiles(owner);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +54,7 @@ export function ResumeFilesSection({ applicationId, readOnly = false }: { applic
   const attach = async (file: File, uploaded: string | null) => {
     setBusy(true);
     setError(null);
-    const res = await resumeApi.attachPdf(applicationId, file, uploaded);
+    const res = await resumeApi.attachPdf(owner, file, uploaded);
     setBusy(false);
     if (res.status === "saved") {
       setPending(null);
@@ -61,6 +71,11 @@ export function ResumeFilesSection({ applicationId, readOnly = false }: { applic
   const open = async (f: ResumeFile) => {
     setError(null);
     if (!(await openFile(f))) setError("Couldn't open that file.");
+  };
+
+  const download = async (f: ResumeFile) => {
+    setError(null);
+    if (!(await downloadFile(f))) setError("Couldn't download that file.");
   };
 
   const remove = async (f: ResumeFile) => {
@@ -116,6 +131,11 @@ export function ResumeFilesSection({ applicationId, readOnly = false }: { applic
                   {f.bytes != null && ` · ${fmtBytes(f.bytes)}`}
                 </span>
               </button>
+              {f.path && (
+                <button type="button" className="btn btn-ghost btn-sm" aria-label={`Download ${f.name}`} onClick={() => download(f)}>
+                  Download
+                </button>
+              )}
               {!readOnly && (
                 <button type="button" className="icon-btn" aria-label={`Remove ${f.name}`} onClick={() => remove(f)}>
                   <IconX size={16} />

@@ -28,7 +28,7 @@ export function ApplicationJobPanel({ applicationId, link = true }: { applicatio
   return (
     <div className={s.section}>
       <JobDescriptionSection target={data} />
-      <ResumeFilesSection applicationId={applicationId} readOnly />
+      <ResumeFilesSection owner={{ kind: "application", id: applicationId, formerApplicationId: null }} readOnly />
       {link && (
         <Link href={`/tabs/applications/${applicationId}`} className="btn btn-sm" style={{ alignSelf: "flex-start" }}>
           Open application

@@ -1,7 +1,9 @@
 // Golden check: regenerate a file from its own base selection and compare with the source.
 
 import { generate, generateSections, selectionFromParsed } from "./generate";
+import { resolveSelection, type BankTemplate, type MergeResult } from "./merge";
 import { parse } from "./parse";
+import { stripComments } from "./scan";
 import type { ParsedTemplate, Selection, TemplateTex } from "./types";
 
 /**
@@ -21,13 +23,15 @@ export function normalizeForGolden(tex: string): string {
 }
 
 /**
- * A looser, layout-insensitive form: normalizeForGolden, then every run of whitespace (line
- * breaks and indentation included) becomes one space, and spaces just inside braces are
- * dropped. Two files equal here differ only in layout, never in content. This is what lets a
- * bullet whose closing brace is on the next line, or an indented heading, still match.
+ * A looser, layout-insensitive form of what LaTeX reads: normalizeForGolden, then every `%`
+ * comment removed (so text a comment hides can't hide a difference, and a brace moved onto a
+ * comment line shows as missing), then every run of whitespace (line breaks and indentation
+ * included) becomes one space, and spaces just inside braces are dropped. Two files equal here
+ * differ only in layout. This is what lets a bullet whose closing brace is on the next line,
+ * or an indented heading, still match.
  */
 export function layoutForGolden(tex: string): string {
-  return normalizeForGolden(tex).replace(/\s+/g, " ").replace(/\{ /g, "{").replace(/ \}/g, "}").trim();
+  return stripComments(normalizeForGolden(tex)).replace(/\s+/g, " ").replace(/\{ /g, "{").replace(/ \}/g, "}").trim();
 }
 
 export interface GoldenResult {
@@ -71,8 +75,18 @@ export function compareGolden(sourceTex: string, template: TemplateTex & { hasDo
   return { ok: false, match: "none", diff: { offset: k, source: a.slice(from, k + 30), generated: b.slice(from, k + 30) }, generated };
 }
 
-/** parse → generate from the file's own base selection → compare. Slice 2 runs this after every import. */
+/** parse → generate from the file's own base selection → compare. */
 export function goldenCheck(sourceTex: string): GoldenResult & { parsed: ParsedTemplate } {
   const parsed = parse(sourceTex);
   return { ...compareGolden(sourceTex, parsed, selectionFromParsed(parsed)), parsed };
+}
+
+/**
+ * The import gate: regenerate one merged template from its base selection as resolved against
+ * the merged bank (what slice 2 will store), and compare with that template's source file.
+ * Unlike goldenCheck, this catches a merge that changed the file's content, such as a project
+ * whose link or tech differs between the two files and so kept the first file's.
+ */
+export function goldenCheckMerged(sourceTex: string, template: BankTemplate, bank: Pick<MergeResult, "entries" | "skillLines">): GoldenResult {
+  return compareGolden(sourceTex, template, resolveSelection(bank, template.baseSelection));
 }

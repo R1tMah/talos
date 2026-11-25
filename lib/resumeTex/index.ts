@@ -2,9 +2,9 @@
 // Import from "@/lib/resumeTex".
 
 export * from "./types";
-export { escapePlain, plainToLatex, latexToPlain, nonAsciiWarnings, latexWarnings, unbalancedBraceIndex, ESCAPES, PASS_THROUGH } from "./escape";
+export { escapePlain, plainToLatex, latexToPlain, nonAsciiWarnings, latexWarnings, unbalancedBraceIndex, latexArgumentProblem, endsInComment, endsWithBackslash, escapeUrl, urlProblem, ESCAPES, PASS_THROUGH } from "./escape";
 export type { LatexToPlainResult, NonAsciiWarning, LatexWarning } from "./escape";
-export { parse, sectionKind } from "./parse";
+export { parse, sectionKind, SECTION_ALIASES } from "./parse";
 export {
   generate,
   generateSections,
@@ -22,5 +22,5 @@ export { merge, mergeTagged, resolveSelection, entryKey, matchText } from "./mer
 export type { Tag, TaggedTemplate, BankBullet, BankEntry, BankSkillLine, BaseSelectionRef, BankTemplate, MergeResult } from "./merge";
 export { toPlainText, texToText } from "./plain";
 export { texHash } from "./hash";
-export { normalizeForGolden, layoutForGolden, compareGolden, goldenCheck } from "./golden";
+export { normalizeForGolden, layoutForGolden, compareGolden, goldenCheck, goldenCheckMerged } from "./golden";
 export type { GoldenResult } from "./golden";

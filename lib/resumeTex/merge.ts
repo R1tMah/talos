@@ -1,6 +1,7 @@
 // merge(): combine the parsed SWE and AI/ML files into bank-shaped data with stable synthetic
 // keys, plus each file's base selection, per the spec's "Matching across the two files".
 
+import { endsInComment } from "./escape";
 import { selectionFromParsed } from "./generate";
 import type { Bullet, Entry, EntryKind, ParsedTemplate, ParseWarning, Selection, SelectionEntry, SkillLine, SkippedItem } from "./types";
 
@@ -28,7 +29,7 @@ export interface BankEntry extends Omit<Entry, "bullets"> {
 }
 
 export interface BankSkillLine extends SkillLine {
-  /** Stable synthetic key: `skill|<lowercased category>#<n>`. */
+  /** Stable synthetic key: JSON of ["skill", lowercased category, n], n counting versions of that category. */
   key: string;
   tags: Tag[];
 }
@@ -69,16 +70,26 @@ export interface MergeResult {
 }
 
 /**
- * The entry key, matching the DB's resume_entries_key index:
- * kind | lower(org) | lower(title) | dates, each trimmed.
+ * The entry key, matching the DB's resume_entries_key index on
+ * (kind, lower(org), lower(title), dates), each trimmed. JSON-encoded so a `|` in a field can't
+ * make two different entries collide.
  */
 export function entryKey(e: { kind: EntryKind; org?: string; title?: string; datesText?: string }): string {
-  return [e.kind, (e.org ?? "").trim().toLowerCase(), (e.title ?? "").trim().toLowerCase(), (e.datesText ?? "").trim()].join("|");
+  return JSON.stringify([e.kind, (e.org ?? "").trim().toLowerCase(), (e.title ?? "").trim().toLowerCase(), (e.datesText ?? "").trim()]);
 }
 
-/** A bullet's (or skill list's) match text: whitespace runs collapsed to one space, trimmed. */
+/**
+ * A bullet's (or skill list's) match text: whitespace runs collapsed to one space, trimmed.
+ * A line break that ends a `%` comment is kept, since moving it changes what LaTeX reads.
+ */
 export function matchText(body: string): string {
-  return body.replace(/\s+/g, " ").trim();
+  const lines = body.split("\n").map((l) => l.replace(/\s+/g, " ").trim());
+  let out = "";
+  lines.forEach((l, k) => {
+    if (k > 0) out += endsInComment(lines[k - 1]) ? "\n" : " ";
+    out += l;
+  });
+  return out.replace(/ +/g, " ").trim();
 }
 
 /** Merge any number of tagged inputs (the spec has two). Pure; same inputs give the same output. */
@@ -147,7 +158,7 @@ export function mergeTagged(inputs: TaggedTemplate[]): MergeResult {
       let hit = skillLines.find((x) => x.category.trim().toLowerCase() === cat && matchText(x.body) === matchText(l.body));
       if (!hit) {
         const n = skillLines.filter((x) => x.category.trim().toLowerCase() === cat).length;
-        hit = { key: `skill|${cat}#${n}`, category: l.category, body: l.body, tags: [] };
+        hit = { key: JSON.stringify(["skill", cat, n]), category: l.category, body: l.body, tags: [] };
         skillLines.push(hit);
       }
       addTag(hit.tags, tag);

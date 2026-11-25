@@ -2,16 +2,21 @@
 // Deterministic. Never repairs: anything it can't read exactly is skipped and reported.
 
 import { latexToPlain } from "./escape";
-import { excerpt, inComment, lineIndex, readGroup, readMacro, skipSpace, unwrap } from "./scan";
-import type { Entry, ParsedTemplate, ParseWarning, SectionKey, SkillLine, SkippedItem } from "./types";
+import { excerpt, inComment, lineIndex, readGroup, readMacro, skipSpace, stripComments, unwrap } from "./scan";
+import type { Bullet, Entry,ParsedTemplate, ParseWarning, SectionKey, SkillLine, SkippedItem } from "./types";
 
-/** Map a section title as written to its kind, or null when the parser doesn't know it. */
+/** Section titles the parser knows, lowercased with spaces collapsed. Anything else is unknown. */
+export const SECTION_ALIASES: Readonly<Record<SectionKey, readonly string[]>> = {
+  education: ["education"],
+  experience: ["experience", "work experience", "professional experience", "relevant experience", "employment", "work history"],
+  projects: ["projects", "personal projects", "technical projects", "selected projects", "project experience"],
+  skills: ["skills", "technical skills", "skills & tools", "skills and tools"],
+};
+
+/** Map a section title as written to its kind by exact alias (case and spacing ignored), or null. */
 export function sectionKind(title: string): SectionKey | null {
-  const t = title.toLowerCase();
-  if (t.includes("skill")) return "skills";
-  if (t.includes("project")) return "projects";
-  if (t.includes("educat")) return "education";
-  if (t.includes("experien") || t.includes("employment")) return "experience";
+  const t = title.toLowerCase().replace(/\\&/g, "&").replace(/\s+/g, " ").trim();
+  for (const key of Object.keys(SECTION_ALIASES) as SectionKey[]) if (SECTION_ALIASES[key].includes(t)) return key;
   return null;
 }
 
@@ -168,7 +173,7 @@ function readSkills(tex: string, span: SectionSpan, lineOf: (p: number) => numbe
   for (const rawLine of tex.slice(span.bodyStart, span.end).split("\n")) {
     const line = lineOf(pos);
     pos += rawLine.length + 1;
-    const t = rawLine.trim();
+    const t = stripComments(rawLine).trim();
     if (t === "" || t.startsWith("%") || SKILLS_WRAPPER.some((re) => re.test(t))) continue;
     if (t.startsWith("\\textbf{")) {
       const g = readGroup(t, "\\textbf".length);
@@ -202,6 +207,8 @@ function readEntries(
   let current: Entry | null = null;
   const end = span.end;
   let i = span.bodyStart;
+  // The bullet read last, while no other token has been read since.
+  let lastBullet: { entry: Entry; bullet: Bullet; line: number; start: number } | null = null;
 
   /** Read n groups after index j (spaces and comments allowed between). */
   const readArgs = (j: number, n: number): { ok: true; args: string[]; end: number } | { ok: false; end: number } => {
@@ -220,9 +227,24 @@ function readEntries(
     i = skipSpace(tex, i, end);
     if (i >= end) break;
     const line = lineOf(i);
+    if (tex[i] === "}") {
+      // A closing brace at the top level: the bullet just before it closed too early, so it
+      // is unbalanced. Drop it rather than guess which brace was meant.
+      if (lastBullet && lastBullet.entry.bullets[lastBullet.entry.bullets.length - 1] === lastBullet.bullet) {
+        lastBullet.entry.bullets.pop();
+        skipped.push({ reason: "unbalanced-braces", message: "A bullet whose braces don't balance was skipped, not repaired.", line: lastBullet.line, excerpt: excerpt(tex.slice(lastBullet.start, i + 1)) });
+      } else {
+        skipped.push({ reason: "stray-text", message: "A closing brace outside any known macro was not imported.", line, excerpt: "}" });
+      }
+      lastBullet = null;
+      i++;
+      continue;
+    }
+    lastBullet = null;
     if (tex[i] !== "\\") {
-      const nl = tex.indexOf("\n", i);
-      const stop = nl < 0 || nl > end ? end : nl;
+      // Stray text runs to the next macro, brace or line end, so a valid macro after it still reads.
+      let stop = i;
+      while (stop < end && tex[stop] !== "\\" && tex[stop] !== "}" && tex[stop] !== "\n") stop++;
       skipped.push({ reason: "stray-text", message: "Text outside any known macro was not imported.", line, excerpt: excerpt(tex.slice(i, stop)) });
       i = stop;
       continue;
@@ -253,27 +275,26 @@ function readEntries(
     }
     if (name === "resumeItem") {
       const j = skipSpace(tex, afterName, end);
+      if (tex[j] !== "{") {
+        skipped.push({ reason: "unbalanced-braces", message: "A \\resumeItem with no { argument was skipped.", line, excerpt: excerpt(tex.slice(i, j)) });
+        i = j;
+        continue;
+      }
       const g = readGroup(tex, j, end);
       if (!g.ok) {
         skipped.push({ reason: "unbalanced-braces", message: "A bullet whose braces don't balance was skipped, not repaired.", line, excerpt: excerpt(tex.slice(i, g.end)) });
         i = Math.max(g.end, j + 1);
         continue;
       }
-      // A stray `}` later on the same line means the bullet closed too early: unbalanced.
-      const nl = tex.indexOf("\n", g.end);
-      const restEnd = nl < 0 || nl > end ? end : nl;
-      const rest = tex.slice(g.end, restEnd);
-      if (/(^|[^\\])\}/.test(rest.replace(/%.*$/, ""))) {
-        skipped.push({ reason: "unbalanced-braces", message: "A bullet whose braces don't balance was skipped, not repaired.", line, excerpt: excerpt(tex.slice(i, restEnd)) });
-        i = restEnd;
-        continue;
-      }
+      const itemStart = i;
       i = g.end;
       if (!current) {
         skipped.push({ reason: "item-outside-entry", message: "A bullet before any heading was not imported.", line, excerpt: excerpt(g.inner) });
         continue;
       }
-      current.bullets.push({ body: g.inner.trim(), format: "latex" });
+      const bullet: Bullet = { body: g.inner.trim(), format: "latex" };
+      current.bullets.push(bullet);
+      lastBullet = { entry: current, bullet, line, start: itemStart };
       continue;
     }
     // Unknown macro: report it, and skip its [options] and {arguments} when they balance.

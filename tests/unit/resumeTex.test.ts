@@ -9,6 +9,9 @@ import {
   compareGolden,
   copyLatexBlockers,
   datesToTex,
+  escapeUrl,
+  goldenCheckMerged,
+  sectionKind,
   entryKey,
   escapePlain,
   generate,
@@ -223,11 +226,11 @@ describe("resumeTex: merge", () => {
 
   it("merges skill lines by category the same way", () => {
     expect(m.skillLines.map((l) => [l.key, l.tags])).toEqual([
-      ["skill|languages#0", ["swe", "aiml"]],
-      ["skill|frameworks#0", ["swe"]],
-      ["skill|tools#0", ["swe"]],
-      ["skill|ai/ml#0", ["aiml"]],
-      ["skill|tools#1", ["aiml"]],
+      [JSON.stringify(["skill", "languages", 0]), ["swe", "aiml"]],
+      [JSON.stringify(["skill", "frameworks", 0]), ["swe"]],
+      [JSON.stringify(["skill", "tools", 0]), ["swe"]],
+      [JSON.stringify(["skill", "ai/ml", 0]), ["aiml"]],
+      [JSON.stringify(["skill", "tools", 1]), ["aiml"]],
     ]);
   });
 
@@ -263,8 +266,8 @@ describe("resumeTex: merge", () => {
     const edu = (school: string) => parse(`\\section{Education}\n\\resumeSubHeadingListStart\n\\resumeSubheading{${school}}{X}{Y}{Z}\n\\resumeSubHeadingListEnd\n`);
     const r = merge(edu("Example State University"), edu("Example Tech"));
     expect(r.entries.map((e) => [e.key, e.tags])).toEqual([
-      ["education|||", ["swe"]],
-      ["education||ai/ml|", ["aiml"]],
+      [JSON.stringify(["education", "", "", ""]), ["swe"]],
+      [JSON.stringify(["education", "", "ai/ml", ""]), ["aiml"]],
     ]);
     expect(r.warnings.map((w) => w.code).filter((c) => c !== "no-document")).toEqual(["education-differs"]);
     const aimlSel = resolveSelection(r, r.templates[1].baseSelection);
@@ -517,5 +520,116 @@ describe("resumeTex: golden normalization", () => {
     expect(normalizeForGolden("  a\nb")).not.toBe(normalizeForGolden("a\nb"));
     expect(layoutForGolden("\\resumeItem{text\n    }\n  \\x")).toBe(layoutForGolden("\\resumeItem{text}\n\\x"));
     expect(layoutForGolden("a b")).not.toBe(layoutForGolden("a  c"));
+  });
+
+  it("compares what LaTeX reads: a brace moved onto a comment line is a difference, a comment's own text is not", () => {
+    expect(layoutForGolden("\\resumeItem{a % note\n}")).not.toBe(layoutForGolden("\\resumeItem{a % note}"));
+    expect(layoutForGolden("a % one\nb")).toBe(layoutForGolden("a % two\nb"));
+    expect(layoutForGolden("40\\% off")).not.toBe(layoutForGolden("40\\%"));
+  });
+
+  it("fails when a bullet's content changes", () => {
+    const g = compareGolden(SWE.replace("30 friends", "31 friends"), swe, selectionFromParsed(swe));
+    expect([g.ok, g.match]).toEqual([false, "none"]);
+    expect(g.diff!.source).toContain("31 friends");
+  });
+});
+
+describe("resumeTex: review fixes", () => {
+  const proj = (url: string, tech: string) =>
+    `\\section{Projects}\n\\resumeSubHeadingListStart\n\\resumeProjectHeading{\\textbf{\\href{${url}}{\\underline{Demo}}} $|$ ${tech}}{\\textbf{2025}}\n\\resumeItemListStart\n\\resumeItem{Built it}\n\\resumeItemListEnd\n\\resumeSubHeadingListEnd\n`;
+
+  it("the merged import gate catches a project whose link or tech differs between files", () => {
+    const a = proj("https://example.com/src", "Python");
+    const b = proj("https://example.com/demo", "Python, Go");
+    expect(goldenCheck(b).ok).toBe(true);
+    const r = merge(parse(a), parse(b));
+    expect(r.warnings.filter((w) => w.code === "entry-fields-differ")).toHaveLength(1);
+    expect(goldenCheckMerged(a, r.templates[0], r).ok).toBe(true);
+    expect(goldenCheckMerged(b, r.templates[1], r).ok).toBe(false);
+    const m = merge(swe, aiml);
+    expect(goldenCheckMerged(SWE, m.templates[0], m).ok).toBe(true);
+  });
+
+  it("a raw bullet ending in a % comment gets its closing brace on the next line, and reads back intact", () => {
+    const sel: Selection = { entries: [{ kind: "experience", title: "E", org: "O", bullets: [{ body: "Cut runtime by 40% roughly", format: "latex" }, { body: "Next", format: "latex" }] }], skillLines: [] };
+    const tex = generate({ preambleTex: "", headerTex: "", sectionOrder: ["Experience"] }, sel);
+    expect(tex).toContain("\\resumeItem{Cut runtime by 40% roughly\n}\n\\resumeItem{Next}");
+    expect(parse(tex).sections.experience[0].bullets.map((b) => b.body)).toEqual(["Cut runtime by 40% roughly", "Next"]);
+    expect(copyLatexBlockers(sel)).toEqual([]);
+    expect(latexWarnings(sel.entries[0].bullets[0].body).map((w) => w.code)).toEqual(["unescaped-percent"]);
+  });
+
+  it("a raw bullet ending in a backslash blocks Copy LaTeX, since it would escape the closing brace", () => {
+    const sel: Selection = { entries: [{ kind: "experience", bullets: [{ body: "ends with \\", format: "latex" }, { body: "line break \\\\", format: "latex" }] }], skillLines: [] };
+    expect(copyLatexBlockers(sel).map((b) => [b.bulletIndex, b.message])).toEqual([[0, "It ends with a backslash, which would escape the closing brace."]]);
+    expect(latexWarnings("ends with \\").map((w) => w.code)).toEqual(["unbalanced-braces"]);
+  });
+
+  it("parse recovers at the next macro: two bullets on one line, a \\resumeItem with no argument, an extra } on the next line", () => {
+    const one = parse(frag("\\resumeItem{First} \\resumeItem{Second}"));
+    expect(one.sections.experience[0].bullets.map((b) => b.body)).toEqual(["First", "Second"]);
+    expect(one.skipped).toEqual([]);
+
+    const noArg = parse(frag("\\resumeItem\n\\resumeItem{Next}"));
+    expect(noArg.sections.experience[0].bullets.map((b) => b.body)).toEqual(["Next"]);
+    expect(noArg.skipped.map((s) => [s.reason, s.line])).toEqual([["unbalanced-braces", 7]]);
+
+    const extra = parse(frag("\\resumeItem{Closed early}\n}\n\\resumeItem{Fine}"));
+    expect(extra.sections.experience[0].bullets.map((b) => b.body)).toEqual(["Fine"]);
+    expect(extra.skipped.map((s) => [s.reason, s.line])).toEqual([["unbalanced-braces", 7]]);
+
+    const strayThenItem = parse(frag("junk \\resumeItem{Kept}"));
+    expect(strayThenItem.sections.experience[0].bullets.map((b) => b.body)).toEqual(["Kept"]);
+  });
+
+  it("project links: Entry.url is TeX-ready; escapeUrl makes a typed link safe, and an unsafe one blocks Copy LaTeX", () => {
+    expect(escapeUrl("https://example.com/final%20demo#top")).toBe("https://example.com/final\\%20demo\\#top");
+    expect(escapeUrl("https://example.com/final\\%20demo")).toBe("https://example.com/final\\%20demo");
+    const entry = (url: string): Selection => ({ entries: [{ kind: "project", title: "Demo", url, bullets: [{ body: "x", format: "plain" }] }], skillLines: [] });
+    expect(copyLatexBlockers(entry("https://example.com/final%20demo")).map((b) => b.bulletIndex)).toEqual([null]);
+    const safe = escapeUrl("https://example.com/final%20demo");
+    expect(copyLatexBlockers(entry(safe))).toEqual([]);
+    const tex = generate({ preambleTex: "", headerTex: "", sectionOrder: ["Projects"] }, entry(safe));
+    expect(parse(tex).sections.projects[0].url).toBe(safe);
+  });
+
+  it("a skills line with a trailing comment imports without it", () => {
+    const p = parse("\\section{Skills}\n\\begin{itemize}[leftmargin=0.15in, label={}]\n\\small{\\item{\n\\textbf{Languages:} Python, Go \\\\ % edit next week\n}}\n\\end{itemize}\n");
+    expect(p.sections.skills).toEqual([{ category: "Languages", body: "Python, Go" }]);
+    expect(p.warnings).toEqual([expect.objectContaining({ code: "no-document" })]);
+  });
+
+  it("matchText keeps a line break that ends a comment, so bullets a comment reads differently don't merge", () => {
+    expect(matchText("Built a parser % and\nshipped it")).not.toBe(matchText("Built a parser % and shipped\nit"));
+    expect(matchText("Built  a\n parser")).toBe(matchText("Built a parser"));
+  });
+
+  it("section titles map to a kind by exact alias only", () => {
+    expect(["Education", "EXPERIENCE", "Work  Experience", "Projects", "Technical Skills", "Skills"].map(sectionKind)).toEqual([
+      "education",
+      "experience",
+      "experience",
+      "projects",
+      "skills",
+      "skills",
+    ]);
+    expect(sectionKind("Continuing Education Publications")).toBeNull();
+    const p = parse("\\section{Continuing Education Publications}\nx\n\\section{Education}\nreal\n");
+    expect(p.sectionOrder).toEqual(["Education"]);
+    expect(p.sections.education[0].rawTex).toBe("real");
+    expect(p.skipped.map((s) => s.reason)).toEqual(["unknown-section"]);
+  });
+
+  it("O43: a hyphen between months or years becomes --, other hyphens stay", () => {
+    expect(datesToTex("May-August 2025")).toBe("May--August 2025");
+    expect(datesToTex("Jan.-Mar. 2024")).toBe("Jan.--Mar. 2024");
+    expect(datesToTex("2024-Present")).toBe("2024--Present");
+    expect(datesToTex("Self-paced, 2024")).toBe("Self-paced, 2024");
+    expect(datesToTex("May 2025 -- Present")).toBe("May 2025 -- Present");
+  });
+
+  it("entry keys can't collide through a | in a field", () => {
+    expect(entryKey({ kind: "experience", org: "A|B", title: "C" })).not.toBe(entryKey({ kind: "experience", org: "A", title: "B|C" }));
   });
 });

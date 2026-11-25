@@ -87,6 +87,20 @@ export function inComment(s: string, pos: number): boolean {
   return false;
 }
 
+/** Every line with its `%` comment removed (escape-aware: `\%` is kept), as TeX reads it. */
+export function stripComments(s: string): string {
+  return s
+    .split("\n")
+    .map((line) => {
+      for (let j = 0; j < line.length; j++) {
+        if (line[j] === "\\") j++;
+        else if (line[j] === "%") return line.slice(0, j);
+      }
+      return line;
+    })
+    .join("\n");
+}
+
 /** Index → 1-based line number, via a precomputed table of line starts. */
 export function lineIndex(s: string): (pos: number) => number {
   const starts = [0];

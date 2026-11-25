@@ -127,6 +127,56 @@ export function nonAsciiWarnings(text: string): NonAsciiWarning[] {
   return out;
 }
 
+/** True when `body` ends in an odd run of backslashes, which would escape the `}` written after it. */
+export function endsWithBackslash(body: string): boolean {
+  const m = /\\+$/.exec(body);
+  return !!m && m[0].length % 2 === 1;
+}
+
+/** True when the last line of `body` has an unescaped `%` comment, which would swallow a `}` written on that line. */
+export function endsInComment(body: string): boolean {
+  const last = body.slice(body.lastIndexOf("\n") + 1);
+  for (let j = 0; j < last.length; j++) {
+    if (last[j] === "\\") j++;
+    else if (last[j] === "%") return true;
+  }
+  return false;
+}
+
+/**
+ * Can `body` be written as `{body}` and read back as exactly that argument? Null when yes,
+ * otherwise why not. Copy LaTeX is blocked on any non-null answer for a raw bullet.
+ */
+export function latexArgumentProblem(body: string): string | null {
+  if (unbalancedBraceIndex(body) >= 0) return "The braces { } don't balance.";
+  if (endsWithBackslash(body)) return "It ends with a backslash, which would escape the closing brace.";
+  return null;
+}
+
+/**
+ * A link typed in the builder, made safe for `\href{...}`: an unescaped `%` or `#` gets a
+ * backslash (hyperref reads `\%` and `\#` as the plain characters). Already-escaped ones stay.
+ * Entry.url holds the link as written inside \href{} (TeX-ready), which is what parse() stores.
+ */
+export function escapeUrl(url: string): string {
+  let out = "";
+  for (let i = 0; i < url.length; i++) {
+    const c = url[i];
+    if (c === "\\") {
+      out += c + (url[i + 1] ?? "");
+      i++;
+    } else out += c === "%" || c === "#" ? "\\" + c : c;
+  }
+  return out;
+}
+
+/** Why a url can't go inside `\href{...}` as written, or null when it can. */
+export function urlProblem(url: string): string | null {
+  if (escapeUrl(url) !== url) return "The link has an unescaped % or #; use escapeUrl() on what was typed.";
+  if (unbalancedBraceIndex(url) >= 0 || endsWithBackslash(url)) return "The link's braces or backslashes don't balance.";
+  return null;
+}
+
 export interface LatexWarning {
   code: "unbalanced-braces" | "unescaped-percent";
   message: string;
@@ -167,6 +217,7 @@ export function latexWarnings(body: string): LatexWarning[] {
   const out: LatexWarning[] = [];
   const bad = unbalancedBraceIndex(body);
   if (bad >= 0) out.push({ code: "unbalanced-braces", message: "The braces { } don't balance. Copy LaTeX is blocked until they do.", index: bad });
+  else if (endsWithBackslash(body)) out.push({ code: "unbalanced-braces", message: "It ends with a backslash, which would escape the closing brace. Copy LaTeX is blocked until it doesn't.", index: body.length - 1 });
   for (let i = 0; i < body.length; i++) {
     if (body[i] === "\\") {
       i++;

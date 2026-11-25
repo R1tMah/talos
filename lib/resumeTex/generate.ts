@@ -1,7 +1,7 @@
 // generate(): plain string substitution into the template. The same input always gives the
 // same output, byte for byte. Only the macros shown in the spec's Output section are written.
 
-import { escapePlain, unbalancedBraceIndex } from "./escape";
+import { endsInComment, escapePlain, latexArgumentProblem, urlProblem } from "./escape";
 import { sectionKind } from "./parse";
 import type { ParsedTemplate, SectionKey, Selection, SelectionBullet, SelectionEntry, TemplateTex } from "./types";
 
@@ -26,17 +26,29 @@ export function resolveSection(item: string): { kind: SectionKey; title: string 
   return kind ? { kind, title: item } : null;
 }
 
-/** Dates: escape, then write each en dash, and a spaced or year-to-year hyphen, as `--`. */
+const MONTH = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?";
+const DATE_POINT = `(?:${MONTH}|\\d{4}|Present|Current|Now)`;
+/** A single hyphen (spaced or not) between two month/year endpoints. */
+const DATE_HYPHEN = new RegExp(`(${MONTH}|\\d{4})[ \\t]*-[ \\t]*(?=${DATE_POINT}(?![A-Za-z]))`, "g");
+
+/**
+ * Dates: escape, then write each en dash, and a hyphen between months or years
+ * ("May-August 2025", "2024-2025", "May 2025 - Present"), as `--`. Other hyphens stay.
+ */
 export function datesToTex(d: string): string {
   return escapePlain(d)
     .replace(/\u2013/g, "--")
     .replace(/ - /g, " -- ")
-    .replace(/(\d{4})-(\d{4})/g, "$1--$2");
+    .replace(DATE_HYPHEN, (m, left: string) => left + m.slice(left.length).replace("-", "--"));
 }
 
-/** A bullet's LaTeX: 'latex' verbatim, 'plain' escaped. */
+/**
+ * A bullet's LaTeX: 'latex' verbatim, 'plain' escaped. When a raw body's last line ends in a
+ * `%` comment, a line break follows it so the closing brace written next isn't commented out.
+ */
 export function bulletToTex(b: SelectionBullet): string {
-  return b.format === "latex" ? b.body : escapePlain(b.body);
+  if (b.format !== "latex") return escapePlain(b.body);
+  return endsInComment(b.body) ? b.body + "\n" : b.body;
 }
 
 function itemList(bullets: SelectionBullet[]): string {
@@ -129,19 +141,25 @@ function copyEntry(e: SelectionEntry): SelectionEntry {
 
 export interface CopyBlocker {
   entryIndex: number;
-  bulletIndex: number;
+  /** The bullet's index, or null when the problem is the entry's url. */
+  bulletIndex: number | null;
   message: string;
 }
 
-/** Raw bullets whose braces don't balance. Copy LaTeX is blocked while this is non-empty. */
+/**
+ * What blocks Copy LaTeX: raw bullets that can't be written as one `{...}` argument
+ * (unbalanced braces, or a trailing backslash), and project links that can't go inside
+ * `\href{...}` as written. Copy LaTeX is blocked while this is non-empty.
+ */
 export function copyLatexBlockers(selection: Selection): CopyBlocker[] {
   const out: CopyBlocker[] = [];
-  selection.entries.forEach((e, entryIndex) =>
+  selection.entries.forEach((e, entryIndex) => {
+    const u = e.kind === "project" && e.url ? urlProblem(e.url) : null;
+    if (u) out.push({ entryIndex, bulletIndex: null, message: u });
     e.bullets.forEach((b, bulletIndex) => {
-      if (b.format === "latex" && unbalancedBraceIndex(b.body) >= 0) {
-        out.push({ entryIndex, bulletIndex, message: "This bullet's braces { } don't balance." });
-      }
-    }),
-  );
+      const p = b.format === "latex" ? latexArgumentProblem(b.body) : null;
+      if (p) out.push({ entryIndex, bulletIndex, message: p });
+    });
+  });
   return out;
 }

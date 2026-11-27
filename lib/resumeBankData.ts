@@ -9,7 +9,7 @@ import { createClient } from "@/utils/supabase/client";
 import type { Json } from "./database.types";
 import { isSubstringSearch } from "./resume";
 import { readBaseSelection, type BankBulletRow, type BankEntryRow, type BaseSelection } from "./resumeBank";
-import { showToast, undo, useDataChanged } from "./undo";
+import { dataChanged, showToast, undo, useDataChanged } from "./undo";
 
 export type BankWrite =
   | { status: "saved"; id: string | null }
@@ -102,6 +102,8 @@ function parse(res: { data: Json | null; error: unknown }, toast?: string): Bank
   const id = out.row?.id ?? null;
   if (out.status === "saved") {
     if (toast) announce(toast, out.action_id);
+    // Every open bank view reloads (the same event Undo sends).
+    if (out.action_id) dataChanged();
     return { status: "saved", id };
   }
   if (out.status === "exists") return { status: "exists", id };

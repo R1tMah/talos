@@ -24,6 +24,7 @@ import {
   type EntryKind,
 } from "@/lib/resumeBank";
 import { bankApi, useResumeBank, type BankWrite, type BulletSearch, type EntryFields, type SkillLineRow, type TemplateRow } from "@/lib/resumeBankData";
+import { showToast } from "@/lib/undo";
 import { Snippet } from "./JdSearch";
 import s from "./bank.module.css";
 import r from "./resume.module.css";
@@ -42,6 +43,12 @@ function problemOf(res: BankWrite, existsText = "That's already in the bank."): 
     default:
       return "Failed. Try again.";
   }
+}
+
+/** A removal: its Undo toast comes from the data layer; a failure gets a toast here. */
+async function removing(p: Promise<BankWrite>) {
+  const problem = problemOf(await p);
+  if (problem) showToast({ text: problem, tone: "error" });
 }
 
 function TagChips({ tags }: { tags: string[] }) {
@@ -172,7 +179,7 @@ function BulletItem({ b }: { b: BankBulletRow }) {
       <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditing(true)}>
         Edit
       </button>
-      <button type="button" className="btn btn-sm btn-ghost" aria-label="Remove bullet" onClick={() => bankApi.deleteBullet(b.id)}>
+      <button type="button" className="btn btn-sm btn-ghost" aria-label="Remove bullet" onClick={() => removing(bankApi.deleteBullet(b.id))}>
         Remove
       </button>
     </li>
@@ -288,7 +295,7 @@ function EntryCard({ e }: { e: BankEntryWithBullets }) {
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditing(true)}>
               Edit
             </button>
-            <button type="button" className="btn btn-sm btn-ghost" aria-label={`Remove ${entryLabel(e)}`} onClick={() => bankApi.deleteEntry(e.id)}>
+            <button type="button" className="btn btn-sm btn-ghost" aria-label={`Remove ${entryLabel(e)}`} onClick={() => removing(bankApi.deleteEntry(e.id))}>
               Remove
             </button>
           </div>
@@ -426,7 +433,7 @@ function SkillLineItem({ l }: { l: SkillLineRow }) {
       <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditing(true)}>
         Edit
       </button>
-      <button type="button" className="btn btn-sm btn-ghost" aria-label={`Remove ${l.category} line`} onClick={() => bankApi.deleteSkillLine(l.id)}>
+      <button type="button" className="btn btn-sm btn-ghost" aria-label={`Remove ${l.category} line`} onClick={() => removing(bankApi.deleteSkillLine(l.id))}>
         Remove
       </button>
     </div>

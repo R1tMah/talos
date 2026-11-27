@@ -128,13 +128,32 @@ select pg_temp.ok('#I33 still one row per entry, bullet and skill line',
   and (select count(*) from public.resume_bullets b join public.resume_entries e on e.id = b.entry_id where e.org like 'Zz %' or e.title like 'Zz %') = 5
   and (select count(*) from public.resume_skill_lines where category = 'Zz Languages' and deleted_at is null) = 2);
 
--- Whitespace-only differences in a later run match the same bullet; new tags are added.
-select pg_temp.put('imp3', public.import_resume_bank(jsonb_set(
-  jsonb_set(pg_temp.get('payload')::jsonb, '{entries,1,bullets,0,body}', to_jsonb(E'  Shipped \\{braces\\}   and List<T> parsing across lines '::text)),
-  '{entries,1,bullets,0,tags}', '["swe", "aiml"]'))::text);
-select pg_temp.ok('#I33 a bullet that differs only in whitespace matches its row, and gains the new tag',
+-- A later run with a new tag on the same text adds the tag to that row.
+select pg_temp.put('imp3', public.import_resume_bank(
+  jsonb_set(pg_temp.get('payload')::jsonb, '{entries,1,bullets,0,tags}', '["swe", "aiml"]'))::text);
+select pg_temp.ok('#I33 the same bullet with a new tag keeps its row and gains the tag',
   (pg_temp.get('imp3')::jsonb->'counts') @> '{"bullets_added": 0, "bullets_updated": 1}'
   and (select tags = '{aiml,swe}' from public.resume_bullets where entry_id = pg_temp.get('beta')::uuid), pg_temp.get('imp3'));
+
+-- Text that matches only after collapsing whitespace may render differently (a moved %
+-- comment), so the import stops instead of reusing the other version.
+select pg_temp.ok('a bullet that differs from a bank bullet only in spacing stops the import, with a message naming its key',
+  pg_temp.err(format($$select public.import_resume_bank(%L::jsonb)$$, jsonb_set(pg_temp.get('payload')::jsonb,
+    '{entries,1,bullets,0,body}', to_jsonb(E'Shipped \\{braces\\} and List<T> parsing  across lines'::text)))) = 'P0001'
+  and (select count(*) = 1 from public.resume_bullets where entry_id = pg_temp.get('beta')::uuid));
+select pg_temp.ok('two bullets in one payload that differ only in spacing stop the import',
+  pg_temp.err(format($$select public.import_resume_bank(%L::jsonb)$$, jsonb_set(pg_temp.get('payload')::jsonb,
+    '{entries,2,bullets}', $j$[{"key": "t0", "body": "A % note\nB", "format": "latex", "tags": ["aiml"]},
+                              {"key": "t1", "body": "A % note B", "format": "latex", "tags": ["aiml"]}]$j$::jsonb))) is not null);
+
+-- Dates copied from a .tex (`--`) get the en dash the import stores, so the keys agree.
+select pg_temp.put('dd', public.add_resume_entry('experience', 'Zz Dasher', 'Zz Dash Co', null, 'May 2025 -- Aug. 2025', null, null)::text);
+select pg_temp.ok('a typed -- in dates is stored as an en dash',
+  pg_temp.get('dd')::jsonb->'row'->>'dates_text' = 'May 2025 – Aug. 2025');
+select pg_temp.ok('so the same entry with an en dash is the same key',
+  (public.add_resume_entry('experience', 'Zz Dasher', 'Zz Dash Co', null, 'May 2025 – Aug. 2025', null, null)->>'status') = 'exists');
+select pg_temp.ok('an em dash (---) is left alone',
+  (public.add_resume_entry('experience', 'Zz Dasher', 'Zz Dash Co', null, '2024---2025', null, null)->'row'->>'dates_text') = '2024---2025');
 
 -- A bad payload keeps nothing: the whole import is one transaction.
 select pg_temp.put('actions2', (select count(*)::text from public.actions));
@@ -201,6 +220,18 @@ select pg_temp.ok('deleting a bullet is soft',
 select public.undo_action((pg_temp.get('d1')::jsonb->>'action_id')::uuid);
 select pg_temp.ok('Undo brings a deleted bullet back',
   (select deleted_at is null from public.resume_bullets where id = pg_temp.get('bb')::uuid));
+
+-- Two tabs: remove a bullet in one, save the same text in the other, then Undo the removal.
+select pg_temp.put('d2', public.delete_resume_bullet(pg_temp.get('bb')::uuid)::text);
+select public.save_bullet_to_bank(pg_temp.get('talos')::uuid, 'Personal OS with a bullet bank', 'latex', '{aiml}', 'manual');
+select pg_temp.ok('an Undo that would leave two live copies of one bullet fails and changes nothing',
+  pg_temp.err(format($$select public.undo_action(%L)$$, pg_temp.get('d2')::jsonb->>'action_id')) = '23505'
+  and (select count(*) = 1 from public.resume_bullets where entry_id = pg_temp.get('talos')::uuid and deleted_at is null));
+select pg_temp.ok('skill lines: one live copy per category and list, enforced by the database',
+  pg_temp.err($$insert into public.resume_skill_lines (category, body) values ('ZZ LANGUAGES', ' Go,  C++, Python')$$) = '23505');
+-- Back to the original row for the tests below.
+update public.resume_bullets set deleted_at = now() where entry_id = pg_temp.get('talos')::uuid and deleted_at is null;
+update public.resume_bullets set deleted_at = null where id = pg_temp.get('bb')::uuid;
 
 -- Entries.
 select pg_temp.put('e1', public.add_resume_entry('project', '  Zz Ledger ', null, 'Rust', '2025', null, null, '{swe}')::text);

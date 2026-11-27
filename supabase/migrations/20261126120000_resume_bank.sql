@@ -170,6 +170,23 @@ as $$
   select nullif(btrim(p), '')
 $$;
 
+-- Dates as stored: a field, with each LaTeX `--` (copied from a .tex) as the en dash the
+-- import's parser stores, so a typed entry and an imported one get the same key.
+create function public.resume_dates(p text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select regexp_replace(public.resume_field(p), '(?<!-)--(?!-)', '–', 'g')
+$$;
+
+-- One bullet per entry, format and whitespace-collapsed text; one skill line per category
+-- (any case) and collapsed list. Enforced here so nothing (two tabs, an Undo restoring a
+-- removed row, the import) can leave two live copies: the write that would fails instead.
+create unique index resume_bullets_text on public.resume_bullets (entry_id, format, public.resume_norm_text(body)) where deleted_at is null;
+create unique index resume_skill_lines_text on public.resume_skill_lines (lower(category), public.resume_norm_text(body)) where deleted_at is null;
+
 -- What's wrong with a base_selection, or null when it's well formed and every id it names
 -- exists in the bank (removed rows count: a removed row's id is still that row).
 create function public.resume_selection_problem(p jsonb)
@@ -249,7 +266,7 @@ declare
   v_title text := public.resume_field(p_title);
   v_org text := public.resume_field(p_org);
   v_tech text := public.resume_field(p_tech);
-  v_dates text := public.resume_field(p_dates_text);
+  v_dates text := public.resume_dates(p_dates_text);
   v_url text := public.resume_field(p_url);
   v_raw text := nullif(p_raw_tex, '');
   v_problem text;
@@ -292,7 +309,7 @@ declare
   v_title text := public.resume_field(p_title);
   v_org text := public.resume_field(p_org);
   v_tech text := public.resume_field(p_tech);
-  v_dates text := public.resume_field(p_dates_text);
+  v_dates text := public.resume_dates(p_dates_text);
   v_url text := public.resume_field(p_url);
   v_raw text := nullif(p_raw_tex, '');
   v_tags text[] := public.resume_norm_tags(p_tags);
@@ -554,6 +571,8 @@ begin
   if not public.resume_tags_ok(p_tags) then
     return jsonb_build_object('status', 'invalid', 'detail', 'Tags must be swe or aiml.');
   end if;
+  -- The same lock order as the import: the advisory lock, then the row.
+  perform pg_advisory_xact_lock(hashtext('public.resume_skill_lines'));
   select * into v_before from public.resume_skill_lines where id = p_id and deleted_at is null for update;
   if not found then
     return jsonb_build_object('status', 'not_found');
@@ -561,7 +580,6 @@ begin
   if (v_before.category, v_before.body, v_before.tags) is not distinct from (v_cat, p_body, v_tags) then
     return jsonb_build_object('status', 'saved', 'row', to_jsonb(v_before), 'action_id', null);
   end if;
-  perform pg_advisory_xact_lock(hashtext('public.resume_skill_lines'));
   if exists (select 1 from public.resume_skill_lines
              where deleted_at is null and id <> p_id and lower(category) = lower(v_cat)
                and public.resume_norm_text(body) = public.resume_norm_text(p_body)) then
@@ -809,8 +827,11 @@ $$;
 -- Keys are the script's own (lib/resumeTex's entryKey and bullet keys) and only tie the
 -- payload together; rows are matched as the app matches them:
 --   - an entry by the resume_entries_key fields;
---   - a bullet under its entry by format and whitespace-collapsed text;
---   - a skill line by category (any case) and whitespace-collapsed list.
+--   - a bullet under its entry by format and exact text;
+--   - a skill line by exact category and list.
+-- Text that matches a live row only after collapsing whitespace (or, for a category, case)
+-- stops the import with a message: the bank allows one such row (resume_bullets_text,
+-- resume_skill_lines_text), and reusing it could change what a template renders.
 -- A match keeps its row: tags are added (never removed), and an entry's other fields are set
 -- from the file. A template is found by name (any case) or added; preamble_tex or header_tex
 -- null keeps what it has. Every row added or changed gets an actions row (tool p_tool), so a
@@ -867,7 +888,7 @@ begin
     v_title := public.resume_field(v_e->>'title');
     v_org := public.resume_field(v_e->>'org');
     v_tech := public.resume_field(v_e->>'tech');
-    v_dates := public.resume_field(v_e->>'dates_text');
+    v_dates := public.resume_dates(v_e->>'dates_text');
     v_url := public.resume_field(v_e->>'url');
     v_raw := nullif(v_e->>'raw_tex', '');
     v_problem := public.resume_entry_problem(v_e->>'kind', v_title, v_org, v_tech, v_dates, v_url, v_raw,
@@ -920,6 +941,13 @@ begin
       order by created_at
       limit 1
       for update;
+      -- Reused only when the text is exactly the same. Text that matches only once whitespace
+      -- is collapsed may still render differently (a moved % comment, a paragraph break), so
+      -- the import stops rather than point a template at the other version.
+      if found and v_bullet.body <> v_b->>'body' then
+        raise exception 'import_resume_bank: entries[%].bullets[%] (%) differs only in spacing from a bullet already under that entry; make the two identical, or remove the bank one, then import again',
+          v_i, v_j, v_b->>'key';
+      end if;
       if not found then
         insert into public.resume_bullets (entry_id, body, format, tags, source)
         values (v_entry.id, v_b->>'body', v_b->>'format',
@@ -956,6 +984,10 @@ begin
     order by created_at
     limit 1
     for update;
+    if found and (v_line.body <> v_x->>'body' or v_line.category <> btrim(v_x->>'category')) then
+      raise exception 'import_resume_bank: skill_lines[%] (%) differs only in spacing or case from a skill line already in the bank; make the two identical, or remove the bank one, then import again',
+        v_i, v_x->>'key';
+    end if;
     if not found then
       insert into public.resume_skill_lines (category, body, tags)
       values (btrim(v_x->>'category'), v_x->>'body', public.resume_norm_tags(array(select jsonb_array_elements_text(coalesce(v_x->'tags', '[]')))))

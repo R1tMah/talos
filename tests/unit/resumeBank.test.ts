@@ -18,7 +18,7 @@ import {
   type BankBulletRow,
   type BankEntryRow,
 } from "@/lib/resumeBank";
-import { buildPayload, fieldConflicts, firstDifferentLine, formatReport, planImport } from "@/lib/resumeImport";
+import { buildPayload, fieldConflicts, firstDifferentLine, formatReport, parseImportArgs, planImport, spacingCollisions } from "@/lib/resumeImport";
 import { describeRow } from "@/lib/undo";
 import { merge, parse } from "@/lib/resumeTex";
 
@@ -341,5 +341,46 @@ describe("Undo list (slice 2)", () => {
       return m ? [[...m[1].matchAll(/'(\w+)'/g)].map((x) => x[1])] : [];
     }).at(-1)!;
     for (const t of ["resume_entries", "resume_bullets", "resume_skill_lines", "resume_templates", "application_resumes"]) expect(latest).toContain(t);
+  });
+});
+
+describe("Review fixes (slice 2)", () => {
+  it("the script's arguments are strict: a typo such as --dryrun or --dry-run=true never reaches the write", () => {
+    expect(parseImportArgs(["--swe", "a.tex", "--aiml", "b.tex", "--dry-run"])).toEqual({ swe: "a.tex", aiml: "b.tex", dryRun: true });
+    expect(parseImportArgs(["--aiml", "b.tex", "--swe", "a.tex"])).toEqual({ swe: "a.tex", aiml: "b.tex", dryRun: false });
+    for (const bad of [
+      ["--swe", "a.tex", "--aiml", "b.tex", "--dryrun"],
+      ["--swe", "a.tex", "--aiml", "b.tex", "--dry-run=true"],
+      ["--swe", "a.tex", "--aiml", "b.tex", "extra.tex"],
+      ["--swe", "a.tex", "--aiml"],
+      ["--swe", "--aiml", "b.tex"],
+      ["--swe", "a.tex", "--swe", "c.tex", "--aiml", "b.tex"],
+      ["--swe", "a.tex"],
+    ]) expect(parseImportArgs(bad), bad.join(" ")).toHaveProperty("error");
+    const script = read("scripts/import-resume.mts");
+    expect(script.indexOf("parseImportArgs(process.argv.slice(2))")).toBeLessThan(script.indexOf("readOutside(swePath"));
+  });
+
+  it("the script refuses files in any worktree of this repo (same git common dir)", () => {
+    expect(read("scripts/import-resume.mts")).toMatch(/"rev-parse", "--path-format=absolute", "--git-common-dir"/);
+  });
+
+  it("bullets under one entry that differ only in spacing block the import (they may render differently)", () => {
+    // A % comment ends the line in one and sits mid-line in the other: different LaTeX, same collapsed text.
+    const at = SWE.indexOf("\\resumeItemListEnd", SWE.indexOf("\\section{Experience}"));
+    const withItem = (item: string) => `${SWE.slice(0, at)}\\resumeItem{${item}}\n${SWE.slice(at)}`;
+    const a = withItem("Kept a cache warm %\n  note daily");
+    const b = withItem("Kept a cache warm % note daily\n");
+    const plan = planImport(a, b);
+    expect(spacingCollisions(plan.merged)).toHaveLength(1);
+    expect(plan.problems.some((p) => /differ only in spacing or line breaks/.test(p))).toBe(true);
+    expect(spacingCollisions(planImport(SWE, SWE2).merged)).toEqual([]);
+  });
+
+  it("the bank reloads after every write, and a failed removal says so", () => {
+    expect(read("lib/resumeBankData.ts")).toMatch(/if \(out\.action_id\) dataChanged\(\);/);
+    const ui = read("components/resume/ResumeBank.tsx");
+    expect(ui).not.toMatch(/onClick=\{\(\) => bankApi\.delete/);
+    expect(ui.match(/removing\(bankApi\.delete/g)).toHaveLength(3);
   });
 });

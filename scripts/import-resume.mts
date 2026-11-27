@@ -15,6 +15,7 @@
 // source files so they agree, then run it again.
 // Nothing here prints or logs resume text: counts, keys, line numbers and codes only.
 
+import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { dirname, resolve, sep } from "node:path";
@@ -34,24 +35,29 @@ registerHooks({
 
 // A path in a variable: Node needs the .ts extension, and TypeScript only allows it this way.
 const lib = "../lib/resumeImport.ts";
-const { planImport, formatReport } = (await import(lib)) as typeof import("../lib/resumeImport");
+const { planImport, formatReport, parseImportArgs } = (await import(lib)) as typeof import("../lib/resumeImport");
 
 const usage = "usage: node [--env-file=.env.local] scripts/import-resume.mts --swe <swe.tex> --aiml <aiml.tex> [--dry-run]";
-const args = process.argv.slice(2);
-const opt = (name: string) => {
-  const i = args.indexOf(name);
-  return i >= 0 ? args[i + 1] : undefined;
-};
-const swePath = opt("--swe");
-const aimlPath = opt("--aiml");
-const dryRun = args.includes("--dry-run");
-if (!swePath || !aimlPath || swePath.startsWith("--") || aimlPath.startsWith("--")) {
-  console.error(usage);
+// Strict: any other argument (a typo such as --dryrun) stops before anything is read or written.
+const parsed = parseImportArgs(process.argv.slice(2));
+if ("error" in parsed) {
+  console.error(`${parsed.error}\n${usage}`);
   process.exit(1);
 }
+const { swe: swePath, aiml: aimlPath, dryRun } = parsed;
 
-// Refuse files inside the repo, so a resume never ends up committed.
-const repo = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), ".."));
+// Refuse files inside this repo or any of its worktrees (they share one git directory), so a
+// resume never ends up committed.
+const here = dirname(fileURLToPath(import.meta.url));
+const gitDir = (dir: string): string | null => {
+  try {
+    return realpathSync(execFileSync("git", ["-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim());
+  } catch {
+    return null;
+  }
+};
+const repoGit = gitDir(here);
+const repo = realpathSync(resolve(here, ".."));
 function readOutside(p: string, label: string): string {
   let real: string;
   try {
@@ -60,7 +66,7 @@ function readOutside(p: string, label: string): string {
     console.error(`${label}: file not found.`);
     process.exit(1);
   }
-  if (real === repo || real.startsWith(repo + sep)) {
+  if (real === repo || real.startsWith(repo + sep) || (repoGit && gitDir(dirname(real)) === repoGit)) {
     console.error(`${label}: keep the .tex files outside the repo (the header holds your contact details).`);
     process.exit(1);
   }

@@ -79,6 +79,56 @@ export interface ImportPlan {
 
 const PLACEHOLDER = "your-link-here";
 
+/**
+ * The script's arguments, strictly: --swe <path> and --aiml <path> once each, and --dry-run.
+ * Anything else, a repeat, or a missing value is an error, so a typo never reaches the write.
+ */
+export function parseImportArgs(argv: string[]): { swe: string; aiml: string; dryRun: boolean } | { error: string } {
+  let swe: string | undefined;
+  let aiml: string | undefined;
+  let dryRun = false;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--dry-run") {
+      if (dryRun) return { error: "--dry-run given twice." };
+      dryRun = true;
+    } else if (a === "--swe" || a === "--aiml") {
+      const v = argv[i + 1];
+      if (v === undefined || v.startsWith("--")) return { error: `${a} needs a file path.` };
+      if ((a === "--swe" ? swe : aiml) !== undefined) return { error: `${a} given twice.` };
+      if (a === "--swe") swe = v;
+      else aiml = v;
+      i++;
+    } else {
+      return { error: `Unknown argument: ${a.startsWith("-") ? a : "(a path without --swe or --aiml)"}` };
+    }
+  }
+  if (!swe || !aiml) return { error: "Both --swe and --aiml are needed." };
+  return { swe, aiml, dryRun };
+}
+
+/** Whitespace collapsed, as the database's resume_norm_text. */
+const collapse = (s: string) => s.replace(/\s+/g, " ").trim();
+
+/**
+ * Bullets under one entry (same format) whose text matches only after collapsing whitespace.
+ * The bank keeps one such bullet per entry, and they may render differently, so the import
+ * refuses them (the database refuses them too).
+ */
+export function spacingCollisions(merged: Pick<MergeResult, "entries">): { key: string; bullets: string[] }[] {
+  const out: { key: string; bullets: string[] }[] = [];
+  for (const e of merged.entries) {
+    const seen = new Map<string, string>();
+    for (const b of e.bullets) {
+      const k = `${b.format}\u0000${collapse(b.body)}`;
+      const first = seen.get(k);
+      if (first !== undefined) out.push({ key: e.key, bullets: [first, b.key] });
+      else seen.set(k, b.key);
+    }
+  }
+  return out;
+}
+
 /** Entries in both files with a different url, tech or raw block. merge() keeps the first; we refuse instead. */
 export function fieldConflicts(swe: ParsedTemplate, aiml: ParsedTemplate): FieldConflict[] {
   const byKey = (p: ParsedTemplate) => new Map(selectionFromParsed(p).entries.map((e) => [entryKey(e), e]));
@@ -192,6 +242,9 @@ export function planImport(sweTex: string, aimlTex: string): ImportPlan {
     problems.push(g.match === "none"
       ? `${g.template}: regenerating the file from its base doesn't match the source (first difference at normalized line ${g.sourceLine ?? "?"}).`
       : `${g.template}: the regenerated file matches, but Copy LaTeX would be blocked (${g.blockers.join("; ") || "see the template"}).`);
+  }
+  for (const c of spacingCollisions(merged)) {
+    problems.push(`Entry ${c.key} has two bullets (${c.bullets.join(", ")}) that differ only in spacing or line breaks. Make them identical in the source files, then run the import again.`);
   }
   if (merged.entries.length === 0) problems.push("Neither file has any entries; nothing to import.");
 

@@ -179,7 +179,7 @@ export function toPlainText(template: { sectionOrder: string[] }, selection: Sel
       const kind = s.kind === "projects" ? "project" : s.kind;
       body = selection.entries.filter((e) => e.kind === kind).map(entryText).filter((t) => t !== "");
     }
-    if (body.length) blocks.push(s.title.toUpperCase() + "\n" + body.join("\n\n"));
+    if (body.length) blocks.push(tidy(texToText(s.title)).toUpperCase() + "\n" + body.join("\n\n"));
   }
   return blocks.join("\n\n");
 }

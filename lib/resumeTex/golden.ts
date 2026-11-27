@@ -70,7 +70,7 @@ export function compareGolden(sourceTex: string, template: TemplateTex & { hasDo
     generated = generate(template, selection);
   }
   // A base that Copy LaTeX would refuse (an unsafe link, an unbalanced raw bullet) never passes.
-  const blockers = copyLatexBlockers(selection);
+  const blockers = copyLatexBlockers(selection, template.sectionOrder);
   // Nor does a header holding resume macros: a section command was missed, and the header would echo it.
   const headerProblem = HEADER_CONTENT.test(stripCommentsTeX(template.headerTex)) ? "The header holds \\resume... macros; a section command was probably not recognized." : undefined;
   const pass = blockers.length === 0 && !headerProblem;

@@ -170,10 +170,11 @@ export function texReading(s: string, startDepth = 0, keepComments = false): str
       return;
     }
     const prev = out[out.length - 1] ?? "";
-    // Layout is whitespace after the start or a brace, or before a brace. (After a control word
-    // it's handled above.) After ordinary text, even before a macro (`Alex \textbf{Example}`),
-    // the space is visible and kept.
-    if (prev === "" || prev === "{" || prev === "}" || next === "{" || next === "}") return;
+    // Layout is whitespace at the start, after `{`, before a brace, or between a `}` and the
+    // next macro (between structural macros and their arguments). (After a control word it's
+    // handled above.) Whitespace touching ordinary text on both sides of formatting is visible
+    // and kept: `Alex \textbf{Example}` and `\textbf{Alex} Example`.
+    if (prev === "" || prev === "{" || next === "{" || next === "}" || (prev === "}" && next === "\\")) return;
     out += " ";
   };
   for (let i = 0; i < s.length; i++) {

@@ -797,6 +797,35 @@ describe("resumeTex: review fixes", () => {
     expect(p.warnings.map((w) => w.code)).toContain("starred-section");
   });
 
+  it("after round 5 (19): a comment between \\section and its title doesn't hide the section, and a \\section in the header fails the gate", () => {
+    const commented = SWE.replace("\\section{Technical Skills}", "\\section% begin skills\n{Technical Skills}");
+    const p = parse(commented);
+    expect(p.sectionOrder).toEqual(["Education", "Experience", "Projects", "Technical Skills"]);
+    expect(p.sections.skills).toHaveLength(3);
+    expect(goldenCheck(commented).ok).toBe(true);
+    // Any \section the scan can't read as a boundary, left in the header, fails the gate.
+    const odd = SWE.replace("\\section{Education}", "\\section\\relax{Education}");
+    expect(parse(odd).warnings.map((w) => w.code)).toContain("header-has-content");
+    expect(goldenCheck(odd).ok).toBe(false);
+  });
+
+  it("after round 5 (1): a space after formatting, before ordinary text, is kept", () => {
+    expect(layoutForGolden("\\begin{center}\n\\textbf{Alex} Example\n\\end{center}")).not.toBe(layoutForGolden("\\begin{center}\n\\textbf{Alex}Example\n\\end{center}"));
+    expect(goldenCheck(SWE).ok).toBe(true);
+  });
+
+  it("after round 5 (21): an entry whose kind has no section blocks Copy LaTeX instead of vanishing", () => {
+    const sel: Selection = { sectionOrder: ["Experience"], entries: [{ kind: "project", title: "Course Scheduler", bullets: [] }], skillLines: [] };
+    expect(copyLatexBlockers(sel).map((b) => [b.entryIndex, b.bulletIndex])).toEqual([[0, null]]);
+    expect(copyLatexBlockers({ ...sel, sectionOrder: undefined }, ["Experience", "Projects"])).toEqual([]);
+    expect(copyLatexBlockers({ ...sel, sectionOrder: undefined })).toEqual([]);
+  });
+
+  it("after round 5 (22): a section title's escapes are undone in the prompt heading", () => {
+    const sel: Selection = { entries: [], skillLines: [{ category: "Tools", body: "Git" }] };
+    expect(toPlainText({ sectionOrder: ["Skills \\& Tools"] }, sel)).toBe("SKILLS & TOOLS\nTools: Git");
+  });
+
   it("entry keys can't collide through a | in a field", () => {
     expect(entryKey({ kind: "experience", org: "A|B", title: "C" })).not.toBe(entryKey({ kind: "experience", org: "A", title: "B|C" }));
   });

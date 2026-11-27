@@ -6,7 +6,7 @@ import { excerpt, findUncommented, inComment, lineIndex, readGroup, readMacro, s
 import type { Bullet, Entry, ParsedTemplate, ParseWarning, SectionKey, SkillLine, SkippedItem } from "./types";
 
 /** Resume macros that belong in a section, never in the header. */
-export const HEADER_CONTENT = /\\resume(?:Item|Subheading|ProjectHeading|SubHeadingListStart|ItemListStart)(?![A-Za-z])/;
+export const HEADER_CONTENT = /\\(?:resume(?:Item|Subheading|ProjectHeading|SubHeadingListStart|ItemListStart)|section)(?![A-Za-z])/;
 
 /** Section titles the parser knows, lowercased with spaces collapsed. Anything else is unknown. */
 export const SECTION_ALIASES: Readonly<Record<SectionKey, readonly string[]>> = {
@@ -186,18 +186,19 @@ function findSections(tex: string, from: number, to: number, lineOf: (p: number)
   };
   const trusted = depthScanner()(to) === 0;
   const depthAt = depthScanner();
-  const re = /\\section\*?\s*\{|^[ \t]*section\*?\s*\{/gm;
+  const re = /\\section\*?(?:\s|%[^\n]*\n)*\{|^[ \t]*section\*?(?:\s|%[^\n]*\n)*\{/gm;
   re.lastIndex = from;
   for (let m = re.exec(tex); m && m.index < to; m = re.exec(tex)) {
     if (inComment(tex, m.index)) continue;
     if (trusted && depthAt(m.index) > 0) continue;
     const brace = m.index + m[0].length - 1;
-    const bare = !m[0].includes("\\");
+    // Judge by the command itself, not by any comment between it and its title.
+    const bare = !m[0].trimStart().startsWith("\\");
     const start = bare ? m.index + (m[0].length - m[0].trimStart().length) : m.index;
     if (bare) {
       warnings.push({ code: "missing-backslash", message: "This line starts with section{ and no backslash, which may be a paste cut. It was read as \\section{.", line: lineOf(start) });
     }
-    if (m[0].includes("*")) {
+    if (/^\s*\\?section\*/.test(m[0])) {
       warnings.push({ code: "starred-section", message: "A starred \\section* is read as a section, but the output writes \\section without the star, so the import check will fail.", line: lineOf(start) });
     }
     starts.push({ start, brace });

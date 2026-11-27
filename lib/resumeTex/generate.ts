@@ -141,12 +141,20 @@ export interface CopyBlocker {
 
 /**
  * What blocks Copy LaTeX: raw bullets that can't be written as one `{...}` argument
- * (unbalanced braces, or a trailing backslash), and project links that can't go inside
- * `\href{...}` as written. Copy LaTeX is blocked while this is non-empty.
+ * (unbalanced braces, or a trailing backslash), project links that can't go inside
+ * `\href{...}` as written, and, when a section order is known (selection.sectionOrder, else
+ * `templateSectionOrder`), entries whose kind has no section in it, which would be silently
+ * left out. Copy LaTeX is blocked while this is non-empty.
  */
-export function copyLatexBlockers(selection: Selection): CopyBlocker[] {
+export function copyLatexBlockers(selection: Selection, templateSectionOrder?: string[]): CopyBlocker[] {
   const out: CopyBlocker[] = [];
+  const order = selection.sectionOrder && selection.sectionOrder.length ? selection.sectionOrder : templateSectionOrder;
+  const kinds = order ? new Set(order.map((t) => resolveSection(t)?.kind).filter(Boolean)) : null;
+  const sectionOf = { experience: "experience", project: "projects", education: "education" } as const;
   selection.entries.forEach((e, entryIndex) => {
+    if (kinds && !kinds.has(sectionOf[e.kind])) {
+      out.push({ entryIndex, bulletIndex: null, message: `This resume has no ${sectionOf[e.kind]} section, so this entry would be left out. Add the section first.` });
+    }
     const u = e.kind === "project" && e.url ? urlProblem(e.url) : null;
     if (u) out.push({ entryIndex, bulletIndex: null, message: u });
     e.bullets.forEach((b, bulletIndex) => {

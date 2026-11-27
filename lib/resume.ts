@@ -169,3 +169,14 @@ export function contactDetails(text: string): string[] {
   if (/github\.com\/[\w-]+\/?(?:\s|$)/i.test(text)) found.add("a GitHub profile link");
   return [...found];
 }
+
+/** How long Retry may reuse an upload whose attach failed: well under a purge's one-day cutoff for stray uploads. */
+export const REUSE_UPLOAD_MS = 60 * 60 * 1000;
+
+/**
+ * The uploaded path Retry should record, or null to upload the file again. An upload older
+ * than an hour isn't reused, so a Retry from a tab left open for days can never attach a
+ * file that a purge took for a stray upload and deleted.
+ */
+export const reuseUpload = (path: string | null, uploadedAt: number, now: number): string | null =>
+  path && now - uploadedAt < REUSE_UPLOAD_MS ? path : null;

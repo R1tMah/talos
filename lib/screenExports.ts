@@ -1,7 +1,8 @@
 // Exports built from rows a screen already loaded (the `source` kind of ExportButton).
 // Kept out of the page files so they can be tested; lib/exportLive.ts has the rest.
 
-import type { AppEntry } from "./applicationsData";
+import { loadJobDescriptions, type AppEntry } from "./applicationsData";
+import type { ExportOption } from "./exportTab";
 import { fmtDuration } from "./duration";
 import type { TabExport } from "./exportTab";
 import type { Transaction } from "./finances";
@@ -13,14 +14,39 @@ import { weightLogRows, type LogItem } from "./weightLog";
 /** Miles without trailing zeros: 3, 3.1, 3.25. */
 export const mi = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, ""));
 
-export function applicationsExport(rows: AppEntry[]): TabExport {
+/**
+ * The Applications export. Job descriptions are long and private, so they're in it only
+ * when the owner switches "Include job descriptions" on: then `jds` (application id → text,
+ * fetched only for that) adds a Job description column, which markdown puts under each entry.
+ */
+export function applicationsExport(rows: AppEntry[], jds?: Map<string, string>): TabExport {
   return {
     title: "Applications",
     columns: [
       { key: "date", label: "Date" }, { key: "company", label: "Company" }, { key: "position", label: "Position" },
       { key: "status", label: "Status" }, { key: "resume", label: "Resume" },
+      ...(jds ? [{ key: "job_description", label: "Job description" }] : []),
     ],
-    rows: rows.map((a) => ({ date: a.date, company: a.company, position: a.position, status: a.status, resume: a.resume ?? "" })),
+    rows: rows.map((a) => ({
+      date: a.date, company: a.company, position: a.position, status: a.status, resume: a.resume ?? "",
+      ...(jds ? { job_description: jds.get(a.id) ?? "" } : {}),
+    })),
+    ...(jds ? { body: "job_description" } : {}),
+  };
+}
+
+/**
+ * "Include job descriptions" on the Applications export, off by default. Only switching it
+ * on reads the job_description column (loadJobDescriptions); the screen's own rows never
+ * carry it.
+ */
+export function jdExportOption(rows: AppEntry[], load: () => Promise<Map<string, string> | null> = loadJobDescriptions): ExportOption {
+  return {
+    label: "job descriptions",
+    load: async () => {
+      const jds = await load();
+      return jds ? applicationsExport(rows, jds) : null;
+    },
   };
 }
 

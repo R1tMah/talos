@@ -9,6 +9,8 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Database, Json } from "./database.types";
 import { checkPdf, isSubstringSearch, pdfPath, STARTER_PROMPT } from "./resume";
+import { pageAll } from "./pageAll";
+import type { ZipSource } from "./resumeZip";
 import { dataChanged, showToast, undo, useDataChanged } from "./undo";
 
 type ResumeRow = Database["public"]["Tables"]["application_resumes"]["Row"];
@@ -190,6 +192,83 @@ async function headOf(file: Blob): Promise<Uint8Array> {
   return new Uint8Array(await file.slice(0, 8).arrayBuffer());
 }
 
+export interface PurgeStatus {
+  /**
+   * Removed rows not yet purged, each with its version: what the confirm step offers. A
+   * purge takes only rows still removed at that same version.
+   */
+  removed: number;
+  rows: PurgeRow[];
+  /** Purged rows whose file an earlier purge couldn't delete (already confirmed). */
+  leftover: number;
+  /** Stray uploads no row references, over a day old, and their paths. */
+  orphans: number;
+  orphanPaths: string[];
+  /** How many files a purge would delete. */
+  files: number;
+}
+
+export interface PurgeRow {
+  id: string;
+  /** The row's version when the confirm step showed it (resume_row_version: it moves on every change). */
+  version: number;
+}
+
+/**
+ * How a purge ended. `left` (files still to delete, null if that read failed) comes from
+ * reading the status back afterwards, never from a response that may have been lost.
+ * `skipped` (from the purge's own response, null if it was lost) counts what the owner
+ * confirmed but that had changed since (restored, removed again, already purged from
+ * another tab, or an upload since attached), so this purge left it alone.
+ */
+export type PurgeResult =
+  | { status: "done"; left: 0; skipped: number }
+  | { status: "partial"; left: number; skipped: number }
+  | { status: "unknown"; left: number | null; skipped: null };
+
+/**
+ * What's left of a purge the owner confirmed, from the status read back after it: purged
+ * rows whose file is still stored, confirmed stray uploads still there, and (if the purge's
+ * response was lost) confirmed removals still unpurged. Anything removed since the confirm
+ * step doesn't count; it waits for its own purge.
+ */
+export function purgeOutcome(
+  confirmed: Pick<PurgeStatus, "rows" | "orphanPaths">,
+  begun: { skipped: number } | null,
+  after: PurgeStatus | null,
+): PurgeResult {
+  if (!after) return { status: "unknown", left: null, skipped: null };
+  const orphans = after.orphanPaths.filter((p) => confirmed.orphanPaths.includes(p)).length;
+  const same = (a: PurgeRow, b: PurgeRow) => a.id === b.id && a.version === b.version;
+  const unmarked = after.rows.filter((r) => confirmed.rows.some((c) => same(c, r))).length;
+  const left = after.leftover + orphans + unmarked;
+  if (!begun) return { status: "unknown", left, skipped: null };
+  return left === 0 ? { status: "done", left: 0, skipped: begun.skipped } : { status: "partial", left, skipped: begun.skipped };
+}
+
+/** "2 removed resumes and 1 stray upload no resume uses", for the confirm step. */
+export function purgeWhat(p: Pick<PurgeStatus, "removed" | "leftover" | "orphans">): string {
+  const parts: string[] = [];
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  if (p.removed) parts.push(plural(p.removed, "removed resume", "removed resumes"));
+  if (p.leftover) parts.push(plural(p.leftover, "file left from an earlier purge", "files left from an earlier purge"));
+  if (p.orphans) parts.push(plural(p.orphans, "stray upload no resume uses", "stray uploads no resume uses"));
+  return parts.length <= 1 ? (parts[0] ?? "nothing") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+
+/** What to tell the owner after a purge. Never says a file is gone unless it is. */
+export function purgeMessage(res: PurgeResult): { text: string; error?: boolean } {
+  const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
+  const kept = res.skipped
+    ? ` ${files(res.skipped)} you confirmed had changed since the list was shown (restored, removed again, attached, or purged from another tab), so this purge didn't mark ${res.skipped === 1 ? "it" : "them"}.`
+    : "";
+  if (res.status === "done") return res.skipped ? { text: `Purged the rest.${kept}` } : { text: "Purged. Those files are gone for good." };
+  if (res.status === "partial") return { text: `${files(res.left)} still waiting to be deleted (from this purge or another one). Purge again to retry.${kept}`, error: true };
+  if (res.left == null) return { text: "Couldn't confirm whether the purge finished. Reload this page to see what's left.", error: true };
+  if (res.left === 0) return { text: "Nothing you confirmed is left to delete." };
+  return { text: `Couldn't confirm the purge finished: ${files(res.left)} still waiting to be deleted. Purge again to retry.`, error: true };
+}
+
 export type UploadResult = { status: "saved" } | { status: "refused"; reason: string } | { status: "failed"; path: string | null };
 
 export const resumeApi = {
@@ -237,6 +316,15 @@ export const resumeApi = {
     return { status: "failed", path };
   },
 
+  /**
+   * Whether an uploaded path is already recorded (resume_path_state): "live", "removed"
+   * (attached, then removed), or "none". Null when the read fails.
+   */
+  pathState: async (path: string): Promise<"live" | "removed" | "none" | null> => {
+    const { data, error } = await createClient().rpc("resume_path_state", { p_path: path });
+    return error || (data !== "live" && data !== "removed" && data !== "none") ? null : data;
+  },
+
   /** Soft delete; the file stays, so Undo brings it back. */
   removeFile: async (file: ResumeFile) =>
     parse(await createClient().rpc("remove_resume_file", { p_id: file.id }), `Removed: resume ${file.name}`),
@@ -249,6 +337,69 @@ export const resumeApi = {
     const { data, error } = await createClient().storage.from("resumes")
       .createSignedUrl(path, 60, downloadAs ? { download: downloadAs } : undefined);
     return error || !data ? null : data.signedUrl;
+  },
+
+  /**
+   * Every resume PDF that isn't removed, oldest first, for "Download all resumes".
+   * Null when the read fails.
+   */
+  allPdfs: async (): Promise<ZipSource[] | null> => {
+    // The database decides what counts (list_resume_pdfs), as list_resume_files does per page.
+    // Read in pages: one request returns at most 1,000 rows, and the zip must have them all.
+    const db = createClient();
+    const data = await pageAll(
+      (after, size) => {
+        const q = db.rpc("list_resume_pdfs").order("id").limit(size);
+        return after ? q.gt("id", after) : q;
+      },
+      (r) => r.id,
+    );
+    if (!data) return null;
+    return data
+      .filter((r) => r.pdf_path)
+      .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
+      .map((r) => ({ id: r.id, name: r.pdf_name ?? `resume_${r.id}.pdf`, path: r.pdf_path!, created: r.created_at }));
+  },
+
+  /** One PDF's bytes, through the owner-only Storage read. Null when it fails. */
+  downloadPdf: async (path: string): Promise<Uint8Array | null> => {
+    const { data, error } = await createClient().storage.from("resumes").download(path);
+    if (error || !data) return null;
+    return new Uint8Array(await data.arrayBuffer());
+  },
+
+  /** What "Purge removed files" would delete. Null when the read fails. */
+  purgeStatus: async (): Promise<PurgeStatus | null> => {
+    const { data, error } = await createClient().rpc("resume_purge_status");
+    const out = data as { removed?: number; rows?: PurgeRow[]; leftover?: number; orphans?: number; orphan_paths?: string[]; files?: number } | null;
+    if (error || !out || typeof out.files !== "number") return null;
+    return {
+      removed: out.removed ?? 0, rows: out.rows ?? [], leftover: out.leftover ?? 0,
+      orphans: out.orphans ?? 0, orphanPaths: out.orphan_paths ?? [], files: out.files,
+    };
+  },
+
+  /**
+   * Permanently deletes the removed resume files and stray uploads in `confirmed` (the
+   * status the confirm step showed; anything removed since isn't touched). The database
+   * marks those rows purged (so Undo can never restore them) and lists the files to
+   * delete; Storage then deletes them, allowed only for purged rows and old orphans. The
+   * outcome comes from reading the status back, so a lost response is never reported as
+   * done or as "nothing deleted".
+   */
+  purge: async (confirmed: Pick<PurgeStatus, "rows" | "orphanPaths">): Promise<PurgeResult> => {
+    const db = createClient();
+    const begun = await db.rpc("begin_resume_purge", { p_rows: confirmed.rows as unknown as Json, p_orphans: confirmed.orphanPaths });
+    const out = begun.data as { status?: string; paths?: string[]; skipped?: number } | null;
+    const ok = !begun.error && !!out && (out.status === "saved" || out.status === "unchanged") && Array.isArray(out.paths);
+    if (ok) {
+      for (let i = 0; i < out.paths!.length; i += 100) {
+        // Errors show up in the status read below as files still to delete.
+        await db.storage.from("resumes").remove(out.paths!.slice(i, i + 100));
+      }
+    }
+    dataChanged();
+    return purgeOutcome(confirmed, ok ? { skipped: out!.skipped ?? 0 } : null, await resumeApi.purgeStatus());
   },
 
   setBaseText: async (base: BaseResume, text: string) =>

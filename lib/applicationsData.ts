@@ -5,6 +5,7 @@ import { createClient } from "@/utils/supabase/client";
 import type { Database, Json } from "./database.types";
 import { announceWrite, useDataChanged } from "./undo";
 import { toHM } from "./date";
+import { pageAll } from "./pageAll";
 
 type Row = Database["public"]["Tables"]["applications"]["Row"];
 
@@ -24,7 +25,7 @@ export const BASE_STATUSES = ["Applied", "OA Stage", "Interview", "Offer", "Reje
 export type WriteResult = { status: "saved" } | { status: "not_found" } | { status: "failed" };
 
 // Named columns: the list never loads job descriptions (long; read on the application's page).
-const COLUMNS = "id, applied_date, created_at, company, position, status, resume_name";
+export const COLUMNS = "id, applied_date, created_at, company, position, status, resume_name";
 
 const toEntry = (r: Pick<Row, "id" | "applied_date" | "created_at" | "company" | "position" | "status" | "resume_name">): AppEntry => ({
   id: r.id,
@@ -63,6 +64,24 @@ export function useApplicationsData() {
   }, [reload]);
 
   return { data, failed, reload };
+}
+
+/**
+ * Every live application's job description by id, for the export's "Include job
+ * descriptions" toggle; only called when it's switched on. Null when the read fails.
+ */
+export async function loadJobDescriptions(): Promise<Map<string, string> | null> {
+  const db = createClient();
+  // In pages (one request returns at most 1,000 rows), so no description is left out.
+  const rows = await pageAll(
+    (after, size) => {
+      const q = db.from("applications").select("id, job_description").is("deleted_at", null).order("id").limit(size);
+      return after ? q.gt("id", after) : q;
+    },
+    (r) => r.id,
+  );
+  if (!rows) return null;
+  return new Map(rows.map((r) => [r.id, r.job_description ?? ""]));
 }
 
 function parse(table: string, res: { data: Json | null; error: unknown }): WriteResult {

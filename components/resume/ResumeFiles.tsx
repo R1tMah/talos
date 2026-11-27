@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { IconX } from "@/components/Icons";
 import { fmtDay, toISO } from "@/lib/date";
-import { fmtBytes } from "@/lib/resume";
+import { fmtBytes, reuseUpload } from "@/lib/resume";
 import { resumeApi, useResumeFiles, type ResumeFile, type ResumeOwner } from "@/lib/resumeData";
 import s from "./resume.module.css";
 
@@ -49,7 +49,28 @@ export function ResumeFilesSection({ owner, readOnly = false }: { owner: ResumeO
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The chosen file after a failed upload, and the path if the upload itself worked.
-  const [pending, setPending] = useState<{ file: File; uploaded: string | null } | null>(null);
+  // `at`: when that upload was made. Retry reuses it only for an hour (reuseUpload), well
+  // before a purge may take an unattached upload as a stray one (over a day old).
+  const [pending, setPending] = useState<{ file: File; uploaded: string | null; at: number } | null>(null);
+
+  // Retry. An upload over an hour old isn't reused (reuseUpload); but if its attach did go
+  // through (only the response was lost), it's recorded already, live or since removed, and
+  // uploading again would attach the same PDF twice. Re-upload only when it isn't.
+  const retry = async (p: { file: File; uploaded: string | null; at: number }) => {
+    const reuse = reuseUpload(p.uploaded, p.at, Date.now());
+    if (p.uploaded && !reuse) {
+      setBusy(true);
+      const state = await resumeApi.pathState(p.uploaded);
+      setBusy(false);
+      if (state === null) return setError("Upload failed.");
+      if (state !== "none") {
+        setPending(null);
+        setError(state === "removed" ? "That file was saved, then removed." : null);
+        return reload();
+      }
+    }
+    return attach(p.file, reuse);
+  };
 
   const attach = async (file: File, uploaded: string | null) => {
     setBusy(true);
@@ -63,7 +84,7 @@ export function ResumeFilesSection({ owner, readOnly = false }: { owner: ResumeO
       setPending(null);
       setError(res.reason);
     } else {
-      setPending({ file, uploaded: res.path });
+      setPending({ file, uploaded: res.path, at: uploaded && pending?.uploaded === uploaded ? pending.at : Date.now() });
       setError("Upload failed.");
     }
   };
@@ -152,7 +173,7 @@ export function ResumeFilesSection({ owner, readOnly = false }: { owner: ResumeO
             {error}
           </p>
           {pending && (
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => attach(pending.file, pending.uploaded)}>
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => retry(pending)}>
               Retry {pending.file.name}
             </button>
           )}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FullScreenEditor } from "@/components/Editor";
 import { IconChevron } from "@/components/Icons";
+import { DownloadAllResumes, PurgeRemovedResumes } from "@/components/resume/ResumeArchive";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader } from "@/components/ui";
 import { contactDetails, STARTER_PROMPT } from "@/lib/resume";
@@ -158,6 +159,12 @@ export default function ResumeSettingsPage() {
           <IconChevron />
         </Link>
       </div>
+      <span className="label group-title">Files</span>
+      <DownloadAllResumes />
+      <PurgeRemovedResumes />
+      <p className="faint" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
+        The zip holds every resume PDF that isn&apos;t removed, under its saved name. Purging deletes removed files for good.
+      </p>
     </main>
   );
 }

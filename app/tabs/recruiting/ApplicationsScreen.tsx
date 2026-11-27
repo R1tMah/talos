@@ -16,7 +16,7 @@ import {
   applicationsApi, BASE_STATUSES, useApplicationsData, type AppEntry, type AppInput, type WriteResult,
 } from "@/lib/applicationsData";
 import { fmtDay, logicalToday } from "@/lib/date";
-import { applicationsExport } from "@/lib/screenExports";
+import { applicationsExport, jdExportOption } from "@/lib/screenExports";
 import { countBy } from "@/lib/stats";
 
 function validate(v: Record<string, unknown>) {
@@ -102,7 +102,7 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Recruiting" back="/tabs" right={<><ArchiveButton tab="applications" /><ExportButton tab="applications" source={applicationsExport(rows)} /></>} />
+      <ScreenHeader title="Recruiting" back="/tabs" right={<><ArchiveButton tab="applications" /><ExportButton tab="applications" source={applicationsExport(rows)} option={jdExportOption(rows)} /></>} />
       {switcher}
       <ArchivedBar tab="applications" />
       <ApplyReminders variant="list" />

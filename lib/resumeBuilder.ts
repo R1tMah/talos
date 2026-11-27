@@ -4,7 +4,7 @@
 // edits made in the builder. It lives on the device only (see draft storage below); Copy LaTeX
 // turns it into a frozen Selection, which is what an application keeps.
 
-import { latexToPlain, plainToLatex, toPlainText, type BulletFormat, type EntryKind, type Selection, type SelectionEntry } from "./resumeTex/index";
+import { latexToPlain, plainToLatex, resolveSection, toPlainText, type BulletFormat, type EntryKind, type Selection, type SelectionEntry } from "./resumeTex/index";
 import type { BankBulletRow, BankEntryRow, BaseSelection } from "./resumeBank";
 
 /** The bank rows the builder reads (lib/resumeBankData's Bank, minus templates). */
@@ -237,6 +237,48 @@ export function addEntry(draft: Draft, entry: BankEntryRow, bank: Pick<BuilderBa
   return { ...draft, entries };
 }
 
+/**
+ * The entries as the output groups them: one group per section in the template's order, each
+ * listing its entries' indexes in draft order. Entries whose kind has no section come last, in
+ * one group (Copy LaTeX is blocked while there are any).
+ */
+export function sectionGroups(draft: Pick<Draft, "entries">, sectionOrder: string[]): { kind: string; title: string; indexes: number[] }[] {
+  const kindOf = { experience: "experience", projects: "project", education: "education" } as const;
+  const out: { kind: string; title: string; indexes: number[] }[] = [];
+  const placed = new Set<number>();
+  for (const item of sectionOrder) {
+    const sec = resolveSection(item);
+    if (!sec || sec.kind === "skills") continue;
+    const kind = kindOf[sec.kind];
+    if (out.some((g) => g.kind === kind)) continue;
+    const indexes = draft.entries.flatMap((e, i) => (e.fields.kind === kind ? [i] : []));
+    indexes.forEach((i) => placed.add(i));
+    if (indexes.length) out.push({ kind, title: sec.title, indexes });
+  }
+  const rest = draft.entries.flatMap((_, i) => (placed.has(i) ? [] : [i]));
+  if (rest.length) out.push({ kind: "none", title: "Not in this template's sections", indexes: rest });
+  return out;
+}
+
+/** The nearest entry of the same kind before (-1) or after (+1) entry i, or -1. */
+export function entryNeighbour(entries: Pick<DraftEntry, "fields">[], i: number, dir: -1 | 1): number {
+  for (let j = i + dir; j >= 0 && j < entries.length; j += dir) if (entries[j].fields.kind === entries[i].fields.kind) return j;
+  return -1;
+}
+
+/**
+ * Up/Down on an entry card. The output groups entries by section, so an entry moves past the
+ * next entry of its own kind; moving past another section's entry would change nothing.
+ */
+export function moveEntry(draft: Draft, key: string, dir: -1 | 1): Draft {
+  const i = draft.entries.findIndex((x) => x.key === key);
+  const j = i < 0 ? -1 : entryNeighbour(draft.entries, i, dir);
+  if (j < 0) return draft;
+  const entries = [...draft.entries];
+  [entries[i], entries[j]] = [entries[j], entries[i]];
+  return { ...draft, entries };
+}
+
 // ---- Bullet editor ---------------------------------------------------------------------------
 
 export type EditorMode = "plain" | "raw";
@@ -439,4 +481,38 @@ export function copyToast(company: string, outcome: "saved" | "exists" | "failed
   if (outcome === "saved") return `${lead} · saved with ${company}`;
   if (outcome === "exists") return `${lead} · already saved with ${company}`;
   return `${lead} · not saved with ${company}. Copy again to retry.`;
+}
+
+/** Storage with writes, for carrying drafts over. */
+export interface KeyStoreRW extends KeyStore {
+  setItem(k: string, v: string): void;
+}
+
+/**
+ * Mark applied makes a to-apply item into an application: its drafts (and the base last picked)
+ * carry over to the application, for each template the application has no draft of its own.
+ * The item's own copies stay. Returns how many drafts were copied.
+ */
+export function carryDrafts(store: KeyStoreRW, from: DraftOwner[], to: DraftOwner): number {
+  let n = 0;
+  const keys: string[] = [];
+  for (let i = 0; i < store.length; i++) {
+    const k = store.key(i);
+    if (k) keys.push(k);
+  }
+  for (const src of from) {
+    const prefix = `${DRAFT_PREFIX}${src.kind}:${src.id}:`;
+    for (const k of keys) {
+      if (!k.startsWith(prefix)) continue;
+      const templateId = k.slice(prefix.length);
+      const target = draftKey(to, templateId);
+      const raw = store.getItem(k);
+      if (store.getItem(target) !== null || !readStoredDraft(raw, templateId)) continue;
+      store.setItem(target, raw!);
+      n++;
+    }
+    const pick = store.getItem(pickKey(src));
+    if (pick && store.getItem(pickKey(to)) === null) store.setItem(pickKey(to), pick);
+  }
+  return n;
 }

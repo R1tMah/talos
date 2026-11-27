@@ -22,7 +22,10 @@ import {
   draftFromBase,
   editorFinish,
   editorStart,
+  entryNeighbour,
+  moveEntry,
   newKey,
+  sectionGroups,
   skillEdited,
   templateTag,
   toggleMode,
@@ -34,7 +37,7 @@ import {
   type DraftOwner,
   type EditorMode,
 } from "@/lib/resumeBuilder";
-import { clearDraft, lastPick, loadDraft, rememberPick, saveSnapshot, storeDraft } from "@/lib/resumeBuilderData";
+import { carryReminderDrafts, clearDraft, lastPick, loadDraft, rememberPick, saveSnapshot, storeDraft } from "@/lib/resumeBuilderData";
 import { bankApi, useResumeBank, type Bank, type TemplateRow } from "@/lib/resumeBankData";
 import { useJobTarget, type JobTarget } from "@/lib/resumeData";
 import { copyLatexBlockers, generate, latexToPlain, resolveSection, type CopyBlocker } from "@/lib/resumeTex/index";
@@ -140,7 +143,8 @@ function SaveToBank({ bullet, entryId, bank, tag, onSaved, onClose }: {
   entryId: string;
   bank: Bank;
   tag: string | null;
-  onSaved: (id: string, entryId: string) => void;
+  /** The bank row now holding this text: its id and text (the bank's own, for a match that differed only in spacing). */
+  onSaved: (row: { id: string; entryId: string; body: string; format: string }, submitted: BulletText) => void;
   onClose: () => void;
 }) {
   const choices = bank.entries.filter((e) => e.kind !== "education");
@@ -150,14 +154,22 @@ function SaveToBank({ bullet, entryId, bank, tag, onSaved, onClose }: {
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const save = async () => {
     setBusy(true);
-    const res = await bankApi.saveBullet(target, bullet.body, bullet.format, tags, "bank");
+    const submitted = { body: bullet.body, format: bullet.format };
+    const res = await bankApi.saveBullet(target, submitted.body, submitted.format, tags, "bank");
     setBusy(false);
     if (res.status === "saved") {
-      if (res.id) onSaved(res.id, target);
+      if (res.id) onSaved({ id: res.id, entryId: target, body: submitted.body, format: submitted.format }, submitted);
       onClose();
     } else if (res.status === "exists") {
-      if (res.id) onSaved(res.id, target);
-      setMessage({ text: "That's already in the bank under that entry. Nothing was added." });
+      // The bank matches with whitespace collapsed; use its exact text so this bullet counts as in the bank.
+      const row = res.id ? bank.bullets.find((x) => x.id === res.id) : undefined;
+      if (row) onSaved({ id: row.id, entryId: row.entry_id, body: row.body, format: row.format }, submitted);
+      const spacing = row && row.entry_id === entryId && row.body !== submitted.body;
+      setMessage({
+        text: spacing
+          ? "That's already in the bank under that entry (spacing aside). Nothing was added; this bullet now uses the bank's text."
+          : "That's already in the bank under that entry. Nothing was added.",
+      });
     } else if (res.status === "invalid") setMessage({ text: res.detail, error: true });
     else if (res.status === "not_found") setMessage({ text: "That entry was removed from the bank. Pick another.", error: true });
     else setMessage({ text: "Failed. Try again.", error: true });
@@ -211,7 +223,8 @@ function BulletCard({ entry, bullet, bank, tag, problems, open, setOpen, edit, c
   open: Open;
   setOpen: (o: Open) => void;
   edit: () => void;
-  change: (next: DraftBullet | null) => void;
+  /** Updates this bullet from its latest version (null removes it). */
+  change: (f: (b: DraftBullet) => DraftBullet | null) => void;
 }) {
   const edited = bulletEdited(bullet);
   const saveable = canSaveToBank(bullet, entry.entryId, bank);
@@ -234,7 +247,7 @@ function BulletCard({ entry, bullet, bank, tag, problems, open, setOpen, edit, c
             Swap version
           </button>
           {bullet.origin && edited && (
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => change({ ...bullet, body: bullet.origin!.body, format: bullet.origin!.format, bankId: bullet.origin!.bankId })}>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => change((x) => (x.origin ? { ...x, body: x.origin.body, format: x.origin.format, bankId: x.origin.bankId } : x))}>
               Reset to base
             </button>
           )}
@@ -243,7 +256,7 @@ function BulletCard({ entry, bullet, bank, tag, problems, open, setOpen, edit, c
               Save to bank
             </button>
           )}
-          <button type="button" className="btn btn-sm btn-ghost" aria-label="Remove bullet" onClick={() => change(null)}>
+          <button type="button" className="btn btn-sm btn-ghost" aria-label="Remove bullet" onClick={() => change(() => null)}>
             Remove
           </button>
         </span>
@@ -265,7 +278,7 @@ function BulletCard({ entry, bullet, bank, tag, problems, open, setOpen, edit, c
                 key={o.id}
                 type="button"
                 className={b.pick}
-                onClick={() => (change({ ...bullet, body: o.body, format: o.format === "latex" ? "latex" : "plain", bankId: o.id }), setOpen(null))}
+                onClick={() => (change((x) => ({ ...x, body: o.body, format: o.format === "latex" ? "latex" : "plain", bankId: o.id })), setOpen(null))}
               >
                 <BulletLine x={{ body: o.body, format: o.format === "latex" ? "latex" : "plain" }} />
                 <span className={b.pickMeta}>{o.tags.map((t) => BANK_TAGS.find((x) => x.tag === t)?.label ?? t).join(", ") || "untagged"}</span>
@@ -280,8 +293,12 @@ function BulletCard({ entry, bullet, bank, tag, problems, open, setOpen, edit, c
           entryId={entry.entryId}
           bank={bank}
           tag={tag}
-          onSaved={(id, entryId) => {
-            if (entryId === entry.entryId) change({ ...bullet, bankId: id });
+          onSaved={(row, submitted) => {
+            // Applied to the bullet as it is now, and only if it still has the text that was saved.
+            if (row.entryId !== entry.entryId) return;
+            change((x) =>
+              x.body === submitted.body && x.format === submitted.format ? { ...x, body: row.body, format: row.format === "latex" ? "latex" : "plain", bankId: row.id } : x,
+            );
           }}
           onClose={() => setOpen(null)}
         />
@@ -290,16 +307,17 @@ function BulletCard({ entry, bullet, bank, tag, problems, open, setOpen, edit, c
   );
 }
 
-function EntryCard({ entry, index, total, bank, tag, blockers, open, setOpen, update, move, remove, editBullet }: {
+function EntryCard({ entry, canUp, canDown, bank, tag, blockers, open, setOpen, update, move, remove, editBullet }: {
   entry: DraftEntry;
-  index: number;
-  total: number;
+  canUp: boolean;
+  canDown: boolean;
   bank: Bank;
   tag: string | null;
   blockers: CopyBlocker[];
   open: Open;
   setOpen: (o: Open) => void;
-  update: (e: DraftEntry) => void;
+  /** Updates this entry from its latest version. */
+  update: (f: (e: DraftEntry) => DraftEntry) => void;
   move: (dir: -1 | 1) => void;
   remove: () => void;
   editBullet: (bulletKey: string | null) => void;
@@ -311,8 +329,8 @@ function EntryCard({ entry, index, total, bank, tag, blockers, open, setOpen, up
   const addOpen = open?.kind === "add" && open.key === entry.key;
   const unused = bank.bullets.filter((x) => x.entry_id === entry.entryId && !entry.bullets.some((y) => bankBulletFor(y, entry.entryId, bank)?.id === x.id));
   const entryProblems = blockers.filter((x) => x.bulletIndex === null).map((x) => x.message);
-  const setBullet = (key: string, next: DraftBullet | null) =>
-    update({ ...entry, bullets: next ? entry.bullets.map((x) => (x.key === key ? next : x)) : entry.bullets.filter((x) => x.key !== key) });
+  const setBullet = (key: string, f: (b: DraftBullet) => DraftBullet | null) =>
+    update((e) => ({ ...e, bullets: e.bullets.flatMap((x) => (x.key === key ? (f(x) ?? []) : [x])) }));
   const isEdu = entry.fields.kind === "education";
 
   return (
@@ -326,10 +344,10 @@ function EntryCard({ entry, index, total, bank, tag, blockers, open, setOpen, up
           </div>
         </div>
         <span className={k.row}>
-          <button type="button" className="btn btn-sm btn-ghost" aria-label={`Move ${entryLabel(f)} up`} disabled={index === 0} onClick={() => move(-1)}>
+          <button type="button" className="btn btn-sm btn-ghost" aria-label={`Move ${entryLabel(f)} up`} disabled={!canUp} onClick={() => move(-1)}>
             Up
           </button>
-          <button type="button" className="btn btn-sm btn-ghost" aria-label={`Move ${entryLabel(f)} down`} disabled={index === total - 1} onClick={() => move(1)}>
+          <button type="button" className="btn btn-sm btn-ghost" aria-label={`Move ${entryLabel(f)} down`} disabled={!canDown} onClick={() => move(1)}>
             Down
           </button>
           <button type="button" className="btn btn-sm btn-ghost" aria-label={`Remove ${entryLabel(f)} from this resume`} onClick={remove}>
@@ -360,7 +378,7 @@ function EntryCard({ entry, index, total, bank, tag, blockers, open, setOpen, up
                 open={open}
                 setOpen={setOpen}
                 edit={() => editBullet(x.key)}
-                change={(next) => setBullet(x.key, next)}
+                change={(f) => setBullet(x.key, f)}
               />
             ))}
           </ul>
@@ -385,7 +403,7 @@ function EntryCard({ entry, index, total, bank, tag, blockers, open, setOpen, up
                     type="button"
                     className={b.pick}
                     onClick={() =>
-                      update({ ...entry, bullets: [...entry.bullets, { key: newKey("b"), body: o.body, format: o.format === "latex" ? "latex" : "plain", bankId: o.id, origin: null }] })
+                      update((e) => ({ ...e, bullets: [...e.bullets, { key: newKey("b"), body: o.body, format: o.format === "latex" ? "latex" : "plain", bankId: o.id, origin: null }] }))
                     }
                   >
                     <BulletLine x={{ body: o.body, format: o.format === "latex" ? "latex" : "plain" }} />
@@ -463,6 +481,16 @@ export function ResumeBuilder({ kind, id }: { kind: JobTarget["kind"]; id: strin
   useEffect(() => {
     if (appliedAs) router.replace(`/tabs/applications/${appliedAs}/resume`);
   }, [appliedAs, router]);
+  // An application's builder first takes over drafts from the to-apply item it came from.
+  const [carried, setCarried] = useState(kind !== "application");
+  useEffect(() => {
+    if (kind !== "application") return;
+    let live = true;
+    carryReminderDrafts(id).finally(() => live && setCarried(true));
+    return () => {
+      live = false;
+    };
+  }, [kind, id]);
 
   if (job.state === "missing" || job.state === "failed" || bankLoad.state === "failed") {
     return (
@@ -472,7 +500,7 @@ export function ResumeBuilder({ kind, id }: { kind: JobTarget["kind"]; id: strin
       </main>
     );
   }
-  if (!job.data || !bankLoad.data || appliedAs) return <PageSkeleton />;
+  if (!job.data || !bankLoad.data || appliedAs || !carried) return <PageSkeleton />;
   if (bankLoad.data.templates.length === 0) {
     return (
       <main className={`screen ${b.wide}`}>
@@ -497,22 +525,26 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
   const [copying, setCopying] = useState(false);
   const [stored, setStored] = useState(true);
   const box = useRef<HTMLTextAreaElement>(null);
+  const dirty = useRef(false);
   const tag = templateTag(template.name);
 
-  // Autosave on this device, every change. Nothing goes to the server here.
-  const change = useCallback(
-    (next: Draft) => {
-      const d = { ...next, updatedAt: new Date().toISOString() };
-      setDraft(d);
-      setStored(storeDraft(owner, { draft: d, company: job.company }));
-    },
-    [owner, job.company],
-  );
+  // Every change is made from the latest draft (so a slow Save to bank can't undo a newer edit).
+  const change = useCallback((f: (d: Draft) => Draft) => {
+    dirty.current = true;
+    setDraft((d) => ({ ...f(d), updatedAt: new Date().toISOString() }));
+  }, []);
+
+  // Autosave on this device after each change. Nothing goes to the server here.
+  useEffect(() => {
+    if (!dirty.current) return;
+    setStored(storeDraft(owner, { draft, company: job.company }));
+  }, [draft, owner, job.company]);
 
   const pick = (tid: string) => {
     const t = bank.templates.find((x) => x.id === tid);
     if (!t) return;
     rememberPick(owner, tid);
+    dirty.current = false;
     setTemplateId(tid);
     setDraft(loadDraft(owner, tid)?.draft ?? draftFromBase(t, bank));
     setOpen(null);
@@ -521,6 +553,7 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
 
   const startOver = () => {
     clearDraft(owner, template.id);
+    dirty.current = false;
     setDraft(draftFromBase(template, bank));
     setOpen(null);
   };
@@ -562,14 +595,9 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
     );
   };
 
-  const updateEntry = (e: DraftEntry) => change({ ...draft, entries: draft.entries.map((x) => (x.key === e.key ? e : x)) });
-  const moveEntry = (i: number, dir: -1 | 1) => {
-    const j = i + dir;
-    if (j < 0 || j >= draft.entries.length) return;
-    const entries = [...draft.entries];
-    [entries[i], entries[j]] = [entries[j], entries[i]];
-    change({ ...draft, entries });
-  };
+  const updateEntry = (key: string, f: (e: DraftEntry) => DraftEntry) => change((d) => ({ ...d, entries: d.entries.map((x) => (x.key === key ? f(x) : x)) }));
+  // Entries are output grouped by section, so they move only past entries of their own kind.
+  const move = (key: string, dir: -1 | 1) => change((d) => moveEntry(d, key, dir));
 
   const editingEntry = editing ? draft.entries.find((e) => e.key === editing.entryKey) : null;
   const editingBullet = editing && editingEntry && editing.bulletKey ? (editingEntry.bullets.find((x) => x.key === editing.bulletKey) ?? null) : null;
@@ -584,9 +612,9 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
           if (!next) return;
           if (editingBullet) {
             if (next === editingBullet) return;
-            updateEntry({ ...editingEntry, bullets: editingEntry.bullets.map((x) => (x.key === editingBullet.key ? { ...x, ...next, bankId: x.bankId } : x)) });
+            updateEntry(editingEntry.key, (e) => ({ ...e, bullets: e.bullets.map((x) => (x.key === editingBullet.key ? { ...x, ...next } : x)) }));
           } else {
-            updateEntry({ ...editingEntry, bullets: [...editingEntry.bullets, { key: newKey("b"), ...next, bankId: null, origin: null }] });
+            updateEntry(editingEntry.key, (e) => ({ ...e, bullets: [...e.bullets, { key: newKey("b"), ...next, bankId: null, origin: null }] }));
           }
         }}
       />
@@ -594,6 +622,7 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
   }
 
   const blockerFor = (i: number) => blockers.filter((x) => x.entryIndex === i);
+  const groups = sectionGroups(draft, template.sectionOrder);
   const skillsSection = template.sectionOrder.some((t) => resolveSection(t)?.kind === "skills");
 
   return (
@@ -644,29 +673,37 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
           </section>
 
           {draft.entries.length === 0 && <p className="faint">No entries. Add one from the bank on the right.</p>}
-          {draft.entries.map((e, i) => (
+          {groups.map((g) => (
+            <div key={g.kind} className={b.main} role="group" aria-label={g.title}>
+              <span className="label group-title">{g.title}</span>
+              {g.indexes.map((i) => {
+                const e = draft.entries[i];
+                return (
             <EntryCard
               key={e.key}
               entry={e}
-              index={i}
-              total={draft.entries.length}
+              canUp={entryNeighbour(draft.entries, i, -1) >= 0}
+              canDown={entryNeighbour(draft.entries, i, 1) >= 0}
               bank={bank}
               tag={tag}
               blockers={blockerFor(i)}
               open={open}
               setOpen={setOpen}
-              update={updateEntry}
-              move={(dir) => moveEntry(i, dir)}
-              remove={() => change({ ...draft, entries: draft.entries.filter((x) => x.key !== e.key) })}
+              update={(f) => updateEntry(e.key, f)}
+              move={(dir) => move(e.key, dir)}
+              remove={() => change((d) => ({ ...d, entries: d.entries.filter((x) => x.key !== e.key) }))}
               editBullet={(bulletKey) => setEditing({ entryKey: e.key, bulletKey })}
             />
+                );
+              })}
+            </div>
           ))}
 
           <Skills draft={draft} bank={bank} change={change} hasSection={skillsSection} />
         </div>
 
         <aside className={b.side}>
-          <BankSearch bank={bank} draft={draft} tag={tag} add={(e) => change(addEntry(draft, e, bank, tag))} />
+          <BankSearch bank={bank} draft={draft} tag={tag} add={(e) => change((d) => (d.entries.some((x) => x.entryId === e.id) ? d : addEntry(d, e, bank, tag)))} />
           <section className={`card pad ${r.section}`} aria-label="Base resume">
             <span className="label">{template.name} base</span>
             <p className={r.note} style={{ margin: 0 }}>
@@ -681,10 +718,10 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
   );
 }
 
-function Skills({ draft, bank, change, hasSection }: { draft: Draft; bank: Bank; change: (d: Draft) => void; hasSection: boolean }) {
+function Skills({ draft, bank, change, hasSection }: { draft: Draft; bank: Bank; change: (f: (d: Draft) => Draft) => void; hasSection: boolean }) {
   const [swap, setSwap] = useState<string | null>(null);
   if (draft.skills.length === 0) return null;
-  const set = (key: string, f: (l: Draft["skills"][number]) => Draft["skills"][number]) => change({ ...draft, skills: draft.skills.map((l) => (l.key === key ? f(l) : l)) });
+  const set = (key: string, f: (l: Draft["skills"][number]) => Draft["skills"][number]) => change((d) => ({ ...d, skills: d.skills.map((l) => (l.key === key ? f(l) : l)) }));
   return (
     <section className={`card ${k.entry}`} aria-label="Skills">
       <span className="label">Skills</span>

@@ -7,6 +7,10 @@ import { describe, expect, it } from "vitest";
 import type { BankBulletRow, BankEntryRow } from "@/lib/resumeBank";
 import {
   addEntry,
+  carryDrafts,
+  entryNeighbour,
+  moveEntry,
+  sectionGroups,
   bankBulletFor,
   baseFromDraft,
   baseTextOf,
@@ -20,6 +24,7 @@ import {
   editorFinish,
   editorStart,
   latestDraft,
+  pickKey,
   readStoredDraft,
   templateTag,
   toggleMode,
@@ -28,6 +33,7 @@ import {
   type BuilderTemplate,
   type Draft,
   type KeyStore,
+  type KeyStoreRW,
 } from "@/lib/resumeBuilder";
 import { copyLatexBlockers, generate, texHash } from "@/lib/resumeTex";
 
@@ -299,7 +305,7 @@ describe("Save to bank and Use current resume as base (K54, K55, K57)", () => {
 
   it("#K54 Save to bank goes through save_bullet_to_bank (insert only), and 'exists' says it's already there", () => {
     const ui = read("components/resume/ResumeBuilder.tsx");
-    expect(ui).toMatch(/bankApi\.saveBullet\(target, bullet\.body, bullet\.format, tags, "bank"\)/);
+    expect(ui).toMatch(/bankApi\.saveBullet\(target, submitted\.body, submitted\.format, tags, "bank"\)/);
     expect(ui).toMatch(/already in the bank/);
     expect(ui).not.toMatch(/updateBullet|update_resume_bullet/);
   });
@@ -341,7 +347,7 @@ describe("Save to bank and Use current resume as base (K54, K55, K57)", () => {
 
   it("#K57 Use current resume as base writes base_selection and base_text through update_resume_template, and the header never goes in", () => {
     const ui = read("components/resume/UseAsBase.tsx");
-    expect(ui).toMatch(/bankApi\.updateTemplate\(template, \{ baseSelection: base, baseText: baseTextOf\(selection, template\.sectionOrder\) \}\)/);
+    expect(ui).toMatch(/bankApi\.updateTemplate\(p\.template, \{ baseSelection: p\.base, baseText: baseTextOf\(p\.selection, p\.template\.sectionOrder\) \}\)/);
     const lib = read("lib/resumeBuilder.ts");
     const fn = lib.slice(lib.indexOf("export function baseTextOf"), lib.indexOf("// ---- Draft storage"));
     expect(fn).not.toMatch(/header/i);
@@ -363,6 +369,97 @@ describe("Save to bank and Use current resume as base (K54, K55, K57)", () => {
     expect(got?.company).toBe("Acme");
     expect(got?.owner).toEqual({ kind: "reminder", id: "rem1" });
     expect(latestDraft(store, "nope")).toBeNull();
+  });
+});
+
+describe("Review fixes (slice 3, round 1)", () => {
+  it("(1) every draft change is made from the latest draft, so a slow Save to bank can't undo a newer edit", () => {
+    const ui = read("components/resume/ResumeBuilder.tsx");
+    // No update writes back a whole draft, entry or bullet captured earlier.
+    expect(ui).not.toMatch(/change\(\{/);
+    expect(ui).not.toMatch(/update\(\{/);
+    expect(ui).toMatch(/setDraft\(\(d\) => \(\{ \.\.\.f\(d\)/);
+    // Save to bank marks the bullet only if it still has the text that was saved.
+    expect(ui).toMatch(/x\.body === submitted\.body && x\.format === submitted\.format \?/);
+  });
+
+  it("(2) the base confirmation closes when the template, the draft or the bank changes, and applies only what it listed", () => {
+    const ui = read("components/resume/UseAsBase.tsx");
+    expect(ui).toMatch(/useEffect\(\(\) => setConfirm\(null\), \[template, draft, bank\]\);/);
+    expect(ui).toMatch(/onClick=\{\(\) => apply\(confirm\)\}/);
+    expect(ui).toMatch(/bankApi\.updateTemplate\(p\.template, \{ baseSelection: p\.base/);
+  });
+
+  it("(3) a to-apply item's drafts and picked base carry over to its application, never over the application's own", () => {
+    const { bank, swe, aiml } = fixture();
+    const rem = { kind: "reminder" as const, id: "rem1" };
+    const app = { kind: "application" as const, id: "app1" };
+    const mine = JSON.stringify({ draft: draftFromBase(aiml, bank), company: "Ramp" });
+    const items = new Map<string, string>([
+      [draftKey(rem, "tswe"), JSON.stringify({ draft: draftFromBase(swe, bank), company: "Ramp" })],
+      [draftKey(rem, "taiml"), JSON.stringify({ draft: draftFromBase(aiml, bank), company: "Ramp (old)" })],
+      [draftKey(app, "taiml"), mine],
+      [draftKey({ kind: "reminder", id: "other" }, "tswe"), "x"],
+      [pickKey(rem), "tswe"],
+    ]);
+    const store: KeyStoreRW = {
+      get length() { return items.size; },
+      key: (i) => [...items.keys()][i] ?? null,
+      getItem: (k) => items.get(k) ?? null,
+      setItem: (k, v) => void items.set(k, v),
+    };
+    expect(carryDrafts(store, [rem], app)).toBe(1);
+    expect(readStoredDraft(items.get(draftKey(app, "tswe")) ?? null, "tswe")?.company).toBe("Ramp");
+    expect(items.get(draftKey(app, "taiml"))).toBe(mine);
+    expect(items.get(pickKey(app))).toBe("tswe");
+    expect(items.has(draftKey(rem, "tswe"))).toBe(true);
+    expect(carryDrafts(store, [rem], app)).toBe(0);
+    const ui = read("components/resume/ResumeBuilder.tsx");
+    expect(ui).toMatch(/carryReminderDrafts\(id\)/);
+  });
+
+  it("(4) entries show grouped by output section and move only within their section, so every move changes the output", () => {
+    const { bank, swe, order } = fixture();
+    const talos = bank.entries.find((e) => e.id === "talos")!;
+    const d0 = draftFromBase(swe, bank);
+    // A project inserted between the two experiences in the draft's own list.
+    const withProject = { ...d0, entries: [d0.entries[0], d0.entries[1], addEntry(d0, talos, bank, "aiml").entries.at(-1)!, d0.entries[2]] };
+    expect(sectionGroups(withProject, order).map((g) => [g.title, g.indexes])).toEqual([
+      ["Education", [0]],
+      ["Experience", [1, 3]],
+      ["Projects", [2]],
+    ]);
+    expect(entryNeighbour(withProject.entries, 1, 1)).toBe(3);
+    expect(entryNeighbour(withProject.entries, 2, 1)).toBe(-1);
+    expect(entryNeighbour(withProject.entries, 2, -1)).toBe(-1);
+    const moved = moveEntry(withProject, withProject.entries[1].key, 1);
+    expect(moved.entries.map((e) => e.entryId)).toEqual(["edu", "beta", "talos", "acme"]);
+    const tex = (d: Draft) => generate({ ...preamble, sectionOrder: order }, toSelection(d, bank, order));
+    expect(tex(moved)).not.toBe(tex(withProject));
+    expect(moveEntry(withProject, withProject.entries[2].key, 1)).toBe(withProject);
+    // Entries whose kind the template has no section for come last, in their own group.
+    expect(sectionGroups(withProject, ["Experience"]).map((g) => g.indexes)).toEqual([[1, 3], [0, 2]]);
+  });
+
+  it("(5) Save to bank's 'exists' for text that differs only in spacing switches the bullet to the bank's text", () => {
+    const ui = read("components/resume/ResumeBuilder.tsx");
+    expect(ui).toMatch(/spacing aside/);
+    const { bank, swe } = fixture();
+    const d = draftFromBase(swe, bank);
+    const b = { ...d.entries[1].bullets[0], body: "Built a queue for 12  teams", format: "latex" as const };
+    expect(canSaveToBank(b, "acme", bank)).toBe(true);
+    // After the switch the bullet holds the bank's exact text and counts as in the bank.
+    const switched = { ...b, body: "Built a queue for 12 teams", bankId: "a2" };
+    expect(canSaveToBank(switched, "acme", bank)).toBe(false);
+  });
+
+  it("(6) Mark applied locks the to-apply items before reading their files, and the snapshot save rechecks after its lock", () => {
+    const sql = read("supabase/migrations/20261126130000_resume_builder.sql").replace(/--.*$/gm, "");
+    const trig = sql.slice(sql.indexOf("create or replace function public.close_apply_reminders()"));
+    expect(trig.indexOf("where r.id = any (v_ids) order by r.id for update;")).toBeGreaterThan(-1);
+    expect(trig.indexOf("for update;")).toBeLessThan(trig.indexOf("for v_before in"));
+    const save = sql.slice(sql.indexOf("create function public.save_resume_snapshot("), sql.indexOf("create or replace function public.close_apply_reminders()"));
+    expect(save.indexOf("for share;")).toBeLessThan(save.indexOf("into v_applied;"));
   });
 });
 

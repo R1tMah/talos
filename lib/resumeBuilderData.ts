@@ -7,7 +7,7 @@
 import { createClient } from "@/utils/supabase/client";
 import type { Json } from "./database.types";
 import type { DraftOwner, StoredDraft } from "./resumeBuilder";
-import { draftKey, pickKey, readStoredDraft } from "./resumeBuilder";
+import { carryDrafts, draftKey, pickKey, readStoredDraft } from "./resumeBuilder";
 import { texHash, type Selection } from "./resumeTex/index";
 
 export type SnapshotResult = { status: "saved"; actionId: string | null } | { status: "exists" } | { status: "invalid"; detail: string } | { status: "failed" };
@@ -80,5 +80,17 @@ export function lastPick(owner: DraftOwner): string | null {
 export function rememberPick(owner: DraftOwner, templateId: string) {
   try {
     localStorage.setItem(pickKey(owner), templateId);
+  } catch {}
+}
+
+/**
+ * Before an application's builder opens: drafts made on the to-apply items it came from carry
+ * over (Mark applied moved their files the same way). Reads only the items' ids.
+ */
+export async function carryReminderDrafts(applicationId: string): Promise<void> {
+  const { data, error } = await createClient().from("application_reminders").select("id").eq("application_id", applicationId);
+  if (error || !data?.length) return;
+  try {
+    carryDrafts(localStorage, data.map((r) => ({ kind: "reminder" as const, id: r.id })), { kind: "application", id: applicationId });
   } catch {}
 }

@@ -65,14 +65,16 @@ begin
       return jsonb_build_object('status', 'not_found');
     end if;
   else
-    select a.id is not null into v_applied
-    from public.application_reminders r
-    left join public.applications a on a.id = r.application_id and a.deleted_at is null
-    where r.id = p_reminder_id and r.deleted_at is null
-    for share of r;
+    -- Lock the item first, so a Mark applied running now (its move updates this row) either
+    -- finishes before the check below or waits for this save to commit. The check is its own
+    -- statement, so it sees an application committed while this one waited.
+    perform 1 from public.application_reminders r where r.id = p_reminder_id and r.deleted_at is null for share;
     if not found then
       return jsonb_build_object('status', 'not_found');
     end if;
+    select exists (select 1 from public.application_reminders r
+                   join public.applications a on a.id = r.application_id and a.deleted_at is null
+                   where r.id = p_reminder_id) into v_applied;
     -- Applied: its files moved to the application; save it there.
     if v_applied then
       return jsonb_build_object('status', 'invalid', 'detail', 'Already applied: tailor it on the application.');
@@ -110,8 +112,9 @@ end;
 $$;
 
 -- ---- Applying keeps one live snapshot per hash ----------------------------------------------
--- Slice 1's move (20261126100000), unchanged but for one case: the rows it moves come from the
--- reminders the new application closes and from the deleted applications those were linked to
+-- Slice 1's move (20261126100000), with two changes. It locks the reminders before reading
+-- their files (see below). And the rows it moves come from the reminders the new application
+-- closes and from the deleted applications those were linked to
 -- (applying, Undo, then applying again), so two live snapshots with the same hash can meet on
 -- the new application. The first one moved (oldest) stays live; a later live one with the same
 -- hash moves and is removed in the same step (deleted_at set), so the application's dedupe
@@ -146,6 +149,11 @@ begin
   if cardinality(v_ids) = 0 then
     return new;
   end if;
+
+  -- Lock the reminders before reading their files: a snapshot being saved to one of them right
+  -- now (save_resume_snapshot holds a share lock on it) commits first, and the select below, a
+  -- later statement, then sees and moves it too.
+  perform 1 from public.application_reminders r where r.id = any (v_ids) order by r.id for update;
 
   for v_before in
     select f.* from public.application_resumes f

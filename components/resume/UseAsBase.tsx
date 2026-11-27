@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { baseSummary, entryLabel } from "@/lib/resumeBank";
 import { fmtDay, toISO } from "@/lib/date";
-import { baseFromDraft, baseTextOf, latestDraft, type BuilderBank, type Draft, type DraftOwner, type EntryFieldsTex, type LeftOut, type StoredDraft } from "@/lib/resumeBuilder";
+import { baseFromDraft, baseTextOf, latestDraft, type BuilderBank, type Draft, type DraftOwner, type EntryFieldsTex, type StoredDraft } from "@/lib/resumeBuilder";
 import { bankApi, type TemplateRow } from "@/lib/resumeBankData";
 import r from "./resume.module.css";
 import s from "./bank.module.css";
@@ -23,17 +23,21 @@ export function UseAsBase({ template, bank, draft, label = "Use current resume a
   draft: Draft;
   label?: string;
 }) {
-  const [confirm, setConfirm] = useState<LeftOut[] | null>(null);
+  // The confirmation is for one exact proposal: this template, this draft, this bank. Any change
+  // to them closes it, so it can never approve leaving out something it didn't list.
+  type Proposal = ReturnType<typeof baseFromDraft> & { template: TemplateRow };
+  const [confirm, setConfirm] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  useEffect(() => setConfirm(null), [template, draft, bank]);
+  useEffect(() => setMessage(null), [template.id, draft]);
 
-  const apply = async () => {
-    const { base, selection } = baseFromDraft(draft, bank, template.sectionOrder, fieldsLabel);
+  const apply = async (p: Proposal) => {
     setBusy(true);
-    const res = await bankApi.updateTemplate(template, { baseSelection: base, baseText: baseTextOf(selection, template.sectionOrder) });
+    const res = await bankApi.updateTemplate(p.template, { baseSelection: p.base, baseText: baseTextOf(p.selection, p.template.sectionOrder) });
     setBusy(false);
     setConfirm(null);
-    if (res.status === "saved") setMessage({ text: `${template.name} base set from this resume.` });
+    if (res.status === "saved") setMessage({ text: `${p.template.name} base set from this resume.` });
     else if (res.status === "invalid") setMessage({ text: res.detail, error: true });
     else if (res.status === "not_found") setMessage({ text: "That template was removed. Reload the page.", error: true });
     else setMessage({ text: "Failed. Try again.", error: true });
@@ -41,9 +45,9 @@ export function UseAsBase({ template, bank, draft, label = "Use current resume a
 
   const start = () => {
     setMessage(null);
-    const { leftOut } = baseFromDraft(draft, bank, template.sectionOrder, fieldsLabel);
-    if (leftOut.length) setConfirm(leftOut);
-    else apply();
+    const p = { ...baseFromDraft(draft, bank, template.sectionOrder, fieldsLabel), template };
+    if (p.leftOut.length) setConfirm(p);
+    else apply(p);
   };
 
   return (
@@ -56,11 +60,11 @@ export function UseAsBase({ template, bank, draft, label = "Use current resume a
       {confirm && (
         <div className={s.form} role="alertdialog" aria-label="Left out of the base">
           <p className={r.warn} style={{ margin: 0 }}>
-            {confirm.length === 1 ? "This isn't" : `These ${confirm.length} aren't`} in the bank, so the {template.name} base would leave{" "}
-            {confirm.length === 1 ? "it" : "them"} out. To keep {confirm.length === 1 ? "it" : "them"}, Save to bank first.
+            {confirm.leftOut.length === 1 ? "This isn't" : `These ${confirm.leftOut.length} aren't`} in the bank, so the {confirm.template.name} base would leave{" "}
+            {confirm.leftOut.length === 1 ? "it" : "them"} out. To keep {confirm.leftOut.length === 1 ? "it" : "them"}, Save to bank first.
           </p>
           <ul className={s.bullets}>
-            {confirm.map((x, i) => (
+            {confirm.leftOut.map((x, i) => (
               <li key={i} className={s.bullet}>
                 <p className={s.bulletBody}>
                   <span className="faint">{x.kind === "entry" ? "Removed bank entry" : x.where}: </span>
@@ -70,8 +74,8 @@ export function UseAsBase({ template, bank, draft, label = "Use current resume a
             ))}
           </ul>
           <div className={s.row}>
-            <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={apply}>
-              Set base without {confirm.length === 1 ? "it" : "them"}
+            <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => apply(confirm)}>
+              Set base without {confirm.leftOut.length === 1 ? "it" : "them"}
             </button>
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => setConfirm(null)}>
               Cancel

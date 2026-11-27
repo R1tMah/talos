@@ -127,7 +127,7 @@ select pg_temp.ok('the duplicate moves too, removed, and the application lists t
    from public.application_resumes where id = pg_temp.get('gone')::uuid)
   and (select count(*) from public.list_resume_files(pg_temp.get('app2')::uuid, null) where tex_hash = pg_temp.h(pg_temp.get('tex1'))) = 1);
 select pg_temp.put('goneact', (select id::text from public.actions where table_name = 'application_resumes' and row_id = pg_temp.get('gone')::uuid
-  and tool = 'apply' order by created_at desc limit 1));
+  and tool = 'apply' and after->>'application_id' = pg_temp.get('app2')));
 select pg_temp.put('gonebefore', (select before::text from public.actions where id = pg_temp.get('goneact')::uuid));
 select pg_temp.ok('the duplicate''s move is logged (before and after)',
   (select before->>'deleted_at' is null and after->>'deleted_at' is not null from public.actions where id = pg_temp.get('goneact')::uuid));

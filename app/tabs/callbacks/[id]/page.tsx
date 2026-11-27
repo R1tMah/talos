@@ -83,7 +83,8 @@ export default function CallbackThreadPage() {
         </button>
       </section>
 
-      <CallbackJob callbackId={row.id} variant="inline" />
+      {/* Remounts when a Details edit relinks the callback (company changed), so the panel follows. */}
+      <CallbackJob key={`${row.company}|${row.linked}`} callbackId={row.id} variant="inline" />
 
       {error && (
         <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>

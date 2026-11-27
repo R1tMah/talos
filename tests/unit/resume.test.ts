@@ -302,6 +302,12 @@ describe("Review fixes", () => {
     expect(read("components/resume/CallbackJob.tsx")).toMatch(/<ApplicationJobPanel applicationId=\{appId\} link=\{false\} \/>/);
   });
 
+  it("the callback's Job panel follows a Details edit that relinks the callback", () => {
+    expect(read("app/tabs/callbacks/[id]/page.tsx")).toContain(
+      '<CallbackJob key={`${row.company}|${row.linked}`} callbackId={row.id} variant="inline" />',
+    );
+  });
+
   it("search reruns whenever the Applications list reloads (a delete or an Undo)", () => {
     expect(read("components/resume/JdSearch.tsx")).toMatch(/\}, \[q, refresh\]\);/);
     expect(read("app/tabs/recruiting/ApplicationsScreen.tsx")).toContain("<JdSearch refresh={data} />");

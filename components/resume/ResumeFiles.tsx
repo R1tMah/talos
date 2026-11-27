@@ -65,7 +65,7 @@ export function ResumeFilesSection({ owner, readOnly = false }: { owner: ResumeO
       if (state === null) return setError("Upload failed.");
       if (state !== "none") {
         setPending(null);
-        setError(state === "removed" ? "That file was saved, then removed. Undo the removal to bring it back." : null);
+        setError(state === "removed" ? "That file was saved, then removed." : null);
         return reload();
       }
     }

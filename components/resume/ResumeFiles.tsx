@@ -5,6 +5,7 @@ import { IconX } from "@/components/Icons";
 import { fmtDay, toISO } from "@/lib/date";
 import { fmtBytes, reuseUpload } from "@/lib/resume";
 import { resumeApi, useResumeFiles, type ResumeFile, type ResumeOwner } from "@/lib/resumeData";
+import { TexView } from "./TexView";
 import s from "./resume.module.css";
 
 /**
@@ -52,6 +53,7 @@ export function ResumeFilesSection({ owner, readOnly = false }: { owner: ResumeO
   // `at`: when that upload was made. Retry reuses it only for an hour (reuseUpload), well
   // before a purge may take an unattached upload as a stray one (over a day old).
   const [pending, setPending] = useState<{ file: File; uploaded: string | null; at: number } | null>(null);
+  const [viewing, setViewing] = useState<ResumeFile | null>(null);
 
   // Retry. An upload over an hour old isn't reused (reuseUpload); but if its attach did go
   // through (only the response was lost), it's recorded already, live or since removed, and
@@ -106,6 +108,8 @@ export function ResumeFilesSection({ owner, readOnly = false }: { owner: ResumeO
     await reload();
   };
 
+  if (viewing) return <TexView id={viewing.id} name={viewing.name} onClose={() => setViewing(null)} />;
+
   return (
     <section className={`card pad ${s.section}`} aria-label="Resume">
       <div className={s.head}>
@@ -152,6 +156,11 @@ export function ResumeFilesSection({ owner, readOnly = false }: { owner: ResumeO
                   {f.bytes != null && ` · ${fmtBytes(f.bytes)}`}
                 </span>
               </button>
+              {f.hasTex && (
+                <button type="button" className="btn btn-ghost btn-sm" aria-label={`View .tex of ${f.name}`} onClick={() => setViewing(f)}>
+                  View .tex
+                </button>
+              )}
               {f.path && (
                 <button type="button" className="btn btn-ghost btn-sm" aria-label={`Download ${f.name}`} onClick={() => download(f)}>
                   Download

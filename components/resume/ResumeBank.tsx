@@ -25,9 +25,10 @@ import {
   type EntryKind,
   type TemplateText,
 } from "@/lib/resumeBank";
-import { bankApi, useResumeBank, type BankWrite, type BulletSearch, type EntryFields, type SkillLineRow, type TemplateRow } from "@/lib/resumeBankData";
+import { bankApi, useResumeBank, type Bank, type BankWrite, type BulletSearch, type EntryFields, type SkillLineRow, type TemplateRow } from "@/lib/resumeBankData";
 import { showToast } from "@/lib/undo";
 import { Snippet } from "./JdSearch";
+import { BaseFromBuilder } from "./UseAsBase";
 import s from "./bank.module.css";
 import r from "./resume.module.css";
 
@@ -478,7 +479,7 @@ function SkillLines({ lines }: { lines: SkillLineRow[] }) {
 
 // ---- Templates ------------------------------------------------------------------------------
 
-function TemplateCard({ t }: { t: TemplateRow }) {
+function TemplateCard({ t, bank }: { t: TemplateRow; bank: Bank }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(t.name);
   const [preamble, setPreamble] = useState(t.preambleTex);
@@ -544,8 +545,7 @@ function TemplateCard({ t }: { t: TemplateRow }) {
               Not a known section, so it would be left out: {unknown.join(", ")}
             </p>
           )}
-          {/* Slice 3: "Use current resume as base" (sets base_selection and base_text from the builder) goes here. */}
-          <p className={s.slot}>Base resume: {baseSummary(t.baseSelection)}. Set it from the builder with “Use current resume as base”.</p>
+          <BaseFromBuilder t={t} bank={bank} />
           {error && (
             <p className={r.error} role="alert">
               {error}
@@ -574,7 +574,7 @@ function TemplateCard({ t }: { t: TemplateRow }) {
   );
 }
 
-function Templates({ templates }: { templates: TemplateRow[] }) {
+function Templates({ templates, bank }: { templates: TemplateRow[]; bank: Bank }) {
   const [adding, setAdding] = useState(false);
   const [source, setSource] = useState(templates[0]?.id ?? "");
   const [name, setName] = useState("");
@@ -635,7 +635,7 @@ function Templates({ templates }: { templates: TemplateRow[] }) {
         </div>
       )}
       {templates.map((t) => (
-        <TemplateCard key={t.id} t={t} />
+        <TemplateCard key={t.id} t={t} bank={bank} />
       ))}
     </section>
   );
@@ -722,7 +722,7 @@ export function ResumeBank() {
         <EntryGroup key={g.kind} kind={g.kind} label={g.label} entries={g.entries} />
       ))}
       <SkillLines lines={data.skillLines} />
-      <Templates templates={data.templates} />
+      <Templates templates={data.templates} bank={data} />
     </main>
   );
 }

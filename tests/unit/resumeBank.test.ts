@@ -390,7 +390,7 @@ describe("Review fixes (slice 2)", () => {
     // Compared with what the form opened with, not the latest props (a reload while it is open).
     expect(read("components/resume/ResumeBank.tsx")).toContain("bankApi.updateTemplate(t, templateChanges(opened, {");
     // Keyed by id: a rename in another tab must not remount an open editor and drop its draft.
-    expect(read("components/resume/ResumeBank.tsx")).toContain("<TemplateCard key={t.id} t={t} />");
+    expect(read("components/resume/ResumeBank.tsx")).toContain("<TemplateCard key={t.id} t={t} bank={bank} />");
   });
 
   it("the bank reloads after every write, and a failed removal says so", () => {

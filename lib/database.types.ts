@@ -2572,6 +2572,13 @@ export type Database = {
       }
       add_resume_template: { Args: { p_source_id: string; p_name: string; p_tool?: string }; Returns: Json }
       search_resume_bullets: { Args: { p_q: string; p_substring?: boolean }; Returns: Json }
+      save_resume_snapshot: {
+        Args: {
+          p_application_id: string | null; p_reminder_id: string | null; p_template_id: string | null
+          p_selection: Json; p_tex: string; p_tex_hash: string; p_tool?: string
+        }
+        Returns: Json
+      }
       import_resume_bank: { Args: { p_payload: Json; p_tool?: string }; Returns: Json }
       import_liftoff: { Args: { p_sets: Json; p_tool?: string }; Returns: Json }
       owner_today: { Args: never; Returns: string }

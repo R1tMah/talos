@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
@@ -55,6 +56,15 @@ export function JobPage({ kind, id }: { kind: JobTarget["kind"]; id: string }) {
 
       <JobDescriptionSection target={data} onEdit={() => setEditing(true)} />
       <CopyPrompt target={data} />
+      <section className={`card pad ${s.section}`} aria-label="Tailor resume">
+        <div className={s.head}>
+          <span className="label">Tailor resume</span>
+          <Link className="btn btn-sm" href={kind === "application" ? `/tabs/applications/${data.id}/resume` : `/tabs/applications/to-apply/${data.id}/resume`}>
+            Tailor resume
+          </Link>
+        </div>
+        <p className={s.note}>On a laptop: start from a base, change bullets, pull in bank entries, then Copy LaTeX for Overleaf.</p>
+      </section>
       <ResumeFilesSection owner={data} />
     </main>
   );

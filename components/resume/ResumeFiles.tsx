@@ -53,6 +53,25 @@ export function ResumeFilesSection({ owner, readOnly = false }: { owner: ResumeO
   // before a purge may take an unattached upload as a stray one (over a day old).
   const [pending, setPending] = useState<{ file: File; uploaded: string | null; at: number } | null>(null);
 
+  // Retry. An upload over an hour old isn't reused (reuseUpload); but if its attach did go
+  // through (only the response was lost), it's listed already, and uploading again would
+  // attach the same PDF twice.
+  const retry = async (p: { file: File; uploaded: string | null; at: number }) => {
+    const reuse = reuseUpload(p.uploaded, p.at, Date.now());
+    if (p.uploaded && !reuse) {
+      setBusy(true);
+      const attached = await resumeApi.isAttached(owner, p.uploaded);
+      setBusy(false);
+      if (attached === null) return setError("Upload failed.");
+      if (attached) {
+        setPending(null);
+        setError(null);
+        return reload();
+      }
+    }
+    return attach(p.file, reuse);
+  };
+
   const attach = async (file: File, uploaded: string | null) => {
     setBusy(true);
     setError(null);
@@ -154,7 +173,7 @@ export function ResumeFilesSection({ owner, readOnly = false }: { owner: ResumeO
             {error}
           </p>
           {pending && (
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => attach(pending.file, reuseUpload(pending.uploaded, pending.at, Date.now()))}>
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => retry(pending)}>
               Retry {pending.file.name}
             </button>
           )}

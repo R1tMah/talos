@@ -158,16 +158,16 @@ describe("pageAll (keyset)", () => {
 
 describe("purgeOutcome", () => {
   const status = (s: Partial<PurgeStatus>): PurgeStatus => ({ removed: 0, rows: [], leftover: 0, orphans: 0, orphanPaths: [], files: 0, ...s });
-  const r1 = { id: "r1", deleted_at: "2026-11-27T00:00:00+00:00" };
-  const r2 = { id: "r2", deleted_at: "2026-11-27T00:01:00+00:00" };
+  const r1 = { id: "r1", version: 2 };
+  const r2 = { id: "r2", version: 2 };
   const confirmed = { rows: [r1, r2], orphanPaths: ["o1"] };
 
   it("done when nothing confirmed is left", () => {
     expect(purgeOutcome(confirmed, { skipped: 0 }, status({}))).toEqual({ status: "done", left: 0, skipped: 0 });
   });
   it("a resume removed after the confirm step, or the same one removed again, doesn't count as left over", () => {
-    const again = { id: "r1", deleted_at: "2026-11-27T00:05:00+00:00" };
-    expect(purgeOutcome(confirmed, { skipped: 1 }, status({ removed: 2, rows: [{ id: "new", deleted_at: r1.deleted_at }, again], files: 2 })))
+    const again = { id: "r1", version: 4 };
+    expect(purgeOutcome(confirmed, { skipped: 1 }, status({ removed: 2, rows: [{ id: "new", version: 2 }, again], files: 2 })))
       .toEqual({ status: "done", left: 0, skipped: 1 });
   });
   it("partial when purged files or confirmed orphans are still stored", () => {
@@ -188,7 +188,7 @@ describe("purgeMessage and purgeWhat", () => {
     expect(purgeMessage({ status: "done", left: 0, skipped: 0 }).text).toMatch(/gone for good/);
     const kept = purgeMessage({ status: "done", left: 0, skipped: 1 });
     expect(kept.text).not.toMatch(/gone for good/);
-    expect(kept.text).toMatch(/1 file you confirmed changed since .* so it was kept/);
+    expect(kept.text).toMatch(/1 file you confirmed had changed since .*already purged from another tab.*so this purge left it alone/);
     expect(purgeMessage({ status: "partial", left: 2, skipped: 0 })).toEqual({ text: "2 files couldn't be deleted yet. Purge again to retry.", error: true });
     expect(purgeMessage({ status: "unknown", left: null, skipped: null }).error).toBe(true);
     expect(purgeMessage({ status: "unknown", left: 0, skipped: null }).text).not.toMatch(/gone for good/);

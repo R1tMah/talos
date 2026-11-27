@@ -91,11 +91,24 @@ as $$
   order by o.name
 $$;
 
+-- A resume row's version: how many actions rows it has. Every change to a row (attach,
+-- remove, Undo, Redo, the move when applying) logs one, so the version moves on every
+-- transition, including a Redo that writes back an earlier deleted_at. The confirm step
+-- carries it, and a purge takes a row only at the version the owner saw.
+create function public.resume_row_version(p_id uuid)
+returns int
+language sql
+stable
+set search_path = ''
+as $$
+  select count(*)::int from public.actions a where a.table_name = 'application_resumes' and a.row_id = p_id
+$$;
+
 -- What the "Purge removed files (N)" button offers, so the confirm step names exactly what
--- will go: `rows`, the removed rows not yet purged (`removed` of them), each with the
--- deleted_at of that removal; `orphan_paths`, the stray uploads (`orphans`); `leftover`, purged rows whose file is still stored (an earlier
--- purge's delete failed; already confirmed, so retried without asking again). `files` is
--- how many PDFs a purge would delete.
+-- will go: `rows`, the removed rows not yet purged (`removed` of them), each with its
+-- version; `orphan_paths`, the stray uploads (`orphans`); `leftover`, purged rows whose
+-- file is still stored (an earlier purge's delete failed; already confirmed, so retried
+-- without asking again). `files` is how many PDFs a purge would delete.
 create function public.resume_purge_status()
 returns jsonb
 language sql
@@ -103,7 +116,7 @@ stable
 set search_path = ''
 as $$
   with removed as (
-    select f.id, f.created_at, f.deleted_at,
+    select f.id, f.created_at, public.resume_row_version(f.id) as version,
            exists (select 1 from storage.objects o where o.bucket_id = 'resumes' and o.name = f.pdf_path) as stored
     from public.application_resumes f
     where f.deleted_at is not null and f.pdf_purged_at is null and f.pdf_path is not null
@@ -117,8 +130,8 @@ as $$
   )
   select jsonb_build_object(
     'removed', (select count(*) from removed),
-    'rows', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'deleted_at', r.deleted_at) order by r.created_at, r.id), '[]'::jsonb)
-               from removed r),
+    'rows', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'version', r.version) order by r.created_at, r.id), '[]'::jsonb)
+             from removed r),
     'leftover', (select count(*) from leftover),
     'orphans', (select count(*) from orphans),
     'orphan_paths', (select coalesce(jsonb_agg(o.p order by o.p), '[]'::jsonb) from orphans o),
@@ -127,19 +140,20 @@ as $$
 $$;
 
 -- ---- Purge, step 1: mark the rows ------------------------------------------------------------
--- Purges what the owner confirmed and nothing more, by one rule: p_rows are the removals
--- the confirm step showed (resume_purge_status's `rows`, each id with the deleted_at of
--- that removal) and p_orphans its stray uploads, and only a row still removed by that same
--- removal, or an orphan still an orphan, is purged. A row restored since, or restored and
--- removed again, or removed after the confirm step, or an orphan since attached, is left
--- alone and counted in `skipped`, so the app never reports it gone.
+-- Purges what the owner confirmed and nothing more, by one rule: p_rows are the rows the
+-- confirm step showed (resume_purge_status's `rows`, each id with its version) and
+-- p_orphans its stray uploads; a row is purged only if it's still removed at that same
+-- version, and an orphan only if it's still an orphan. Anything else (restored, restored
+-- and removed again, Undo then Redo, already purged by another tab, an upload since
+-- attached) is left alone and counted in `skipped`. Rows locked first, so a concurrent
+-- change waits or is seen.
 --
--- Marks those rows purged and records one actions row: before and after are the marked
--- rows as arrays, and after also lists the orphan paths. row_id is null, so it's never
--- undoable (undo_action skips it when picking the latest, and refuses it by id), the same
--- way settings writes are logged. Returns every path the app should now delete through
--- Storage: the rows just marked and any earlier purged row whose file is still stored,
--- plus the confirmed orphans. Nothing to mark or delete: 'unchanged', no actions row.
+-- Records one actions row whenever it marks rows or releases files to delete: before and
+-- after are the marked rows as arrays, and after also lists the orphan paths and every
+-- path released (`paths`, which includes earlier purged rows whose file is still stored,
+-- so a retry of a failed delete is logged too). row_id is null, so it's never undoable
+-- (undo_action skips it when picking the latest, and refuses it by id), the same way
+-- settings writes are logged. Nothing to mark or delete: 'unchanged', no actions row.
 create function public.begin_resume_purge(p_rows jsonb, p_orphans text[], p_tool text default 'manual')
 returns jsonb
 language plpgsql
@@ -153,6 +167,7 @@ declare
   v_action uuid;
   v_asked int := 0;
   v_marked int;
+  v_ids uuid[];
 begin
   if p_rows is not null and jsonb_typeof(p_rows) = 'array' then
     v_asked := jsonb_array_length(p_rows);
@@ -161,13 +176,19 @@ begin
   -- One attach or purge at a time (attach_resume_pdf takes the same lock).
   perform pg_advisory_xact_lock(hashtext('public.application_resumes.pdf_name'));
 
+  -- Lock the confirmed rows, then check them as they are now.
+  perform 1 from public.application_resumes f
+  where f.id in (select (x->>'id')::uuid from jsonb_array_elements(case when v_asked > 0 then p_rows else '[]'::jsonb end) x)
+  for update;
+
+  select coalesce(array_agg(f.id), '{}') into v_ids
+  from public.application_resumes f
+  join jsonb_to_recordset(case when v_asked > 0 then p_rows else '[]'::jsonb end) as c(id uuid, version int) on c.id = f.id
+  where f.deleted_at is not null and f.pdf_purged_at is null and f.pdf_path is not null
+    and public.resume_row_version(f.id) = c.version;
+
   with picked as (
-    select f.* from public.application_resumes f
-    join jsonb_to_recordset(case when v_asked > 0 then p_rows else '[]'::jsonb end) as c(id uuid, deleted_at timestamptz)
-      on c.id = f.id and c.deleted_at = f.deleted_at
-    where f.pdf_purged_at is null and f.pdf_path is not null
-    order by f.created_at, f.id
-    for update of f
+    select f.* from public.application_resumes f where f.id = any (v_ids)
   ), marked as (
     update public.application_resumes t
     set pdf_purged_at = now()
@@ -190,15 +211,15 @@ begin
   v_paths := v_paths || v_orphans;
   v_marked := coalesce(jsonb_array_length(v_after), 0);
 
-  if v_after is null and cardinality(v_orphans) = 0 then
-    return jsonb_build_object('status', 'unchanged', 'paths', to_jsonb(v_paths), 'marked', 0,
+  if v_marked = 0 and cardinality(v_paths) = 0 then
+    return jsonb_build_object('status', 'unchanged', 'paths', '[]'::jsonb, 'marked', 0,
                               'skipped', v_asked + coalesce(cardinality(p_orphans), 0), 'action_id', null);
   end if;
 
   insert into public.actions (tool, table_name, row_id, before, after)
   values (p_tool, 'application_resumes', null,
           jsonb_build_object('purge', coalesce(v_before, '[]'::jsonb)),
-          jsonb_build_object('purge', coalesce(v_after, '[]'::jsonb), 'orphans', to_jsonb(v_orphans)))
+          jsonb_build_object('purge', coalesce(v_after, '[]'::jsonb), 'orphans', to_jsonb(v_orphans), 'paths', to_jsonb(v_paths)))
   returning id into v_action;
 
   return jsonb_build_object('status', 'saved', 'paths', to_jsonb(v_paths), 'marked', v_marked,
@@ -228,6 +249,7 @@ create policy resumes_owner_purge on storage.objects for delete to authenticated
 -- ---- Execute rights ---------------------------------------------------------------------------
 revoke execute on function
   public.keep_resume_purged(),
+  public.resume_row_version(uuid),
   public.list_resume_pdfs(),
   public.resume_orphan_paths(),
   public.resume_purge_status(),
@@ -236,6 +258,7 @@ from public, anon;
 
 grant execute on function
   public.list_resume_pdfs(),
+  public.resume_row_version(uuid),
   public.resume_orphan_paths(),
   public.resume_purge_status(),
   public.begin_resume_purge(jsonb, text[], text)

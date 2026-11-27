@@ -194,8 +194,8 @@ async function headOf(file: Blob): Promise<Uint8Array> {
 
 export interface PurgeStatus {
   /**
-   * Removed rows not yet purged, each with the deleted_at of that removal: what the confirm
-   * step offers. A purge takes only rows still removed by that same removal.
+   * Removed rows not yet purged, each with its version: what the confirm step offers. A
+   * purge takes only rows still removed at that same version.
    */
   removed: number;
   rows: PurgeRow[];
@@ -210,16 +210,16 @@ export interface PurgeStatus {
 
 export interface PurgeRow {
   id: string;
-  /** The deleted_at of the removal the confirm step showed, exactly as the database sent it. */
-  deleted_at: string;
+  /** The row's version when the confirm step showed it (resume_row_version: it moves on every change). */
+  version: number;
 }
 
 /**
  * How a purge ended. `left` (files still to delete, null if that read failed) comes from
  * reading the status back afterwards, never from a response that may have been lost.
  * `skipped` (from the purge's own response, null if it was lost) counts what the owner
- * confirmed but that changed since (restored, removed again, or an upload since attached),
- * so it was kept, not deleted.
+ * confirmed but that had changed since (restored, removed again, already purged from
+ * another tab, or an upload since attached), so this purge left it alone.
  */
 export type PurgeResult =
   | { status: "done"; left: 0; skipped: number }
@@ -239,7 +239,7 @@ export function purgeOutcome(
 ): PurgeResult {
   if (!after) return { status: "unknown", left: null, skipped: null };
   const orphans = after.orphanPaths.filter((p) => confirmed.orphanPaths.includes(p)).length;
-  const same = (a: PurgeRow, b: PurgeRow) => a.id === b.id && a.deleted_at === b.deleted_at;
+  const same = (a: PurgeRow, b: PurgeRow) => a.id === b.id && a.version === b.version;
   const unmarked = after.rows.filter((r) => confirmed.rows.some((c) => same(c, r))).length;
   const left = after.leftover + orphans + unmarked;
   if (!begun) return { status: "unknown", left, skipped: null };
@@ -260,7 +260,7 @@ export function purgeWhat(p: Pick<PurgeStatus, "removed" | "leftover" | "orphans
 export function purgeMessage(res: PurgeResult): { text: string; error?: boolean } {
   const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
   const kept = res.skipped
-    ? ` ${files(res.skipped)} you confirmed changed since (restored, removed again, or attached), so ${res.skipped === 1 ? "it was" : "they were"} kept.`
+    ? ` ${files(res.skipped)} you confirmed had changed since (restored, removed again, attached, or already purged from another tab), so this purge left ${res.skipped === 1 ? "it" : "them"} alone.`
     : "";
   if (res.status === "done") return res.skipped ? { text: `Purged the rest.${kept}` } : { text: "Purged. Those files are gone for good." };
   if (res.status === "partial") return { text: `${files(res.left)} couldn't be deleted yet. Purge again to retry.${kept}`, error: true };
@@ -314,6 +314,16 @@ export const resumeApi = {
     if (res.status === "saved") return { status: "saved" };
     if (res.status === "invalid") return { status: "refused", reason: res.detail };
     return { status: "failed", path };
+  },
+
+  /** Whether an uploaded path is already one of this item's live files; null when the read fails. */
+  isAttached: async (owner: Pick<ResumeOwner, "kind" | "id">, path: string): Promise<boolean | null> => {
+    const { data, error } = await createClient().rpc("list_resume_files", {
+      p_application_id: owner.kind === "application" ? owner.id : null,
+      p_reminder_id: owner.kind === "reminder" ? owner.id : null,
+    });
+    if (error || !data) return null;
+    return data.some((r) => r.pdf_path === path);
   },
 
   /** Soft delete; the file stays, so Undo brings it back. */

@@ -18,7 +18,7 @@ const TABLES = [
   "curriculums", "curriculum_modules", "module_messages",
   "mock_sessions", "mock_questions", "mock_answers",
   "life_experiences", "chess_notes",
-  "resume_templates", "application_resumes",
+  "resume_templates", "application_resumes", "resume_entries", "resume_bullets", "resume_skill_lines",
 ] as const satisfies readonly (keyof Database["public"]["Tables"])[];
 
 const PAGE = 1000; // PostgREST returns at most this many rows per request

@@ -1395,29 +1395,160 @@ export type Database = {
         }
         Relationships: []
       }
-      resume_templates: {
+      resume_entries: {
         Row: {
-          base_text: string | null
           created_at: string
+          dates_text: string | null
           deleted_at: string | null
           id: string
-          name: string
+          kind: string
+          org: string | null
+          raw_tex: string | null
+          tags: string[]
+          tech: string | null
+          title: string | null
+          updated_at: string
+          url: string | null
+        }
+        Insert: {
+          created_at?: string
+          dates_text?: string | null
+          deleted_at?: string | null
+          id?: string
+          kind: string
+          org?: string | null
+          raw_tex?: string | null
+          tags?: string[]
+          tech?: string | null
+          title?: string | null
+          updated_at?: string
+          url?: string | null
+        }
+        Update: {
+          created_at?: string
+          dates_text?: string | null
+          deleted_at?: string | null
+          id?: string
+          kind?: string
+          org?: string | null
+          raw_tex?: string | null
+          tags?: string[]
+          tech?: string | null
+          title?: string | null
+          updated_at?: string
+          url?: string | null
+        }
+        Relationships: []
+      }
+      resume_bullets: {
+        Row: {
+          body: string
+          created_at: string
+          deleted_at: string | null
+          entry_id: string
+          format: string
+          id: string
+          source: string
+          tags: string[]
           updated_at: string
         }
         Insert: {
-          base_text?: string | null
+          body: string
           created_at?: string
           deleted_at?: string | null
+          entry_id: string
+          format?: string
           id?: string
-          name: string
+          source?: string
+          tags?: string[]
           updated_at?: string
         }
         Update: {
-          base_text?: string | null
+          body?: string
+          created_at?: string
+          deleted_at?: string | null
+          entry_id?: string
+          format?: string
+          id?: string
+          source?: string
+          tags?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "resume_bullets_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "resume_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      resume_skill_lines: {
+        Row: {
+          body: string
+          category: string
+          created_at: string
+          deleted_at: string | null
+          id: string
+          tags: string[]
+          updated_at: string
+        }
+        Insert: {
+          body: string
+          category: string
           created_at?: string
           deleted_at?: string | null
           id?: string
+          tags?: string[]
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          category?: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          tags?: string[]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      resume_templates: {
+        Row: {
+          base_selection: Json
+          base_text: string | null
+          created_at: string
+          deleted_at: string | null
+          header_tex: string
+          id: string
+          name: string
+          preamble_tex: string
+          section_order: string[]
+          updated_at: string
+        }
+        Insert: {
+          base_selection?: Json
+          base_text?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          header_tex?: string
+          id?: string
+          name: string
+          preamble_tex?: string
+          section_order?: string[]
+          updated_at?: string
+        }
+        Update: {
+          base_selection?: Json
+          base_text?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          header_tex?: string
+          id?: string
           name?: string
+          preamble_tex?: string
+          section_order?: string[]
           updated_at?: string
         }
         Relationships: []
@@ -2405,6 +2536,40 @@ export type Database = {
       }
     }
     Functions: {
+      add_resume_entry: {
+        Args: {
+          p_kind: string; p_title: string | null; p_org: string | null; p_tech: string | null; p_dates_text: string | null
+          p_url: string | null; p_raw_tex: string | null; p_tags?: string[]; p_tool?: string
+        }
+        Returns: Json
+      }
+      update_resume_entry: {
+        Args: {
+          p_id: string; p_title: string | null; p_org: string | null; p_tech: string | null; p_dates_text: string | null
+          p_url: string | null; p_raw_tex: string | null; p_tags: string[]; p_tool?: string
+        }
+        Returns: Json
+      }
+      delete_resume_entry: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      save_bullet_to_bank: {
+        Args: { p_entry_id: string; p_body: string; p_format?: string; p_tags?: string[]; p_source?: string; p_tool?: string }
+        Returns: Json
+      }
+      update_resume_bullet: { Args: { p_id: string; p_body: string; p_format: string; p_tags: string[]; p_tool?: string }; Returns: Json }
+      delete_resume_bullet: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      add_skill_line: { Args: { p_category: string; p_body: string; p_tags?: string[]; p_tool?: string }; Returns: Json }
+      update_skill_line: { Args: { p_id: string; p_category: string; p_body: string; p_tags: string[]; p_tool?: string }; Returns: Json }
+      delete_skill_line: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      update_resume_template: {
+        Args: {
+          p_id: string; p_name?: string | null; p_preamble_tex?: string | null; p_header_tex?: string | null
+          p_section_order?: string[] | null; p_base_selection?: Json | null; p_base_text?: string | null; p_tool?: string
+        }
+        Returns: Json
+      }
+      add_resume_template: { Args: { p_source_id: string; p_name: string; p_tool?: string }; Returns: Json }
+      search_resume_bullets: { Args: { p_q: string; p_substring?: boolean }; Returns: Json }
+      import_resume_bank: { Args: { p_payload: Json; p_tool?: string }; Returns: Json }
       import_liftoff: { Args: { p_sets: Json; p_tool?: string }; Returns: Json }
       owner_today: { Args: never; Returns: string }
       add_callback_update: {

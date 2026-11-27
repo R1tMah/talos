@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FullScreenEditor } from "@/components/Editor";
 import { IconChevron } from "@/components/Icons";
@@ -148,6 +149,15 @@ export default function ResumeSettingsPage() {
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
         Plain text of each base resume, used for {"{{resume}}"}. Leave out your name, email and phone.
       </p>
+
+      <span className="label group-title">LaTeX</span>
+      <div className="card list">
+        <Link className="row" href="/tabs/applications/resume-bank">
+          <span className="row-label">Bullet bank and templates</span>
+          <span className="row-value">Preamble, header, sections</span>
+          <IconChevron />
+        </Link>
+      </div>
     </main>
   );
 }

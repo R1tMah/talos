@@ -635,7 +635,7 @@ function Templates({ templates }: { templates: TemplateRow[] }) {
         </div>
       )}
       {templates.map((t) => (
-        <TemplateCard key={`${t.id}:${t.name}`} t={t} />
+        <TemplateCard key={t.id} t={t} />
       ))}
     </section>
   );

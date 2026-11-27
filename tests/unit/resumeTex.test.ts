@@ -309,7 +309,7 @@ describe("resumeTex: generate", () => {
 
   it("assembles preamble, \\begin{document}, header, sections in order, \\end{document}, with exactly the spec's macros", () => {
     const tex = generate(
-      { preambleTex: "\\documentclass{article}\n\n", headerTex: "\nHEADER\n", sectionOrder: ["projects", "experience", "skills"] },
+      { preambleTex: "\\documentclass{article}\n\n", headerTex: "\nHEADER\n", sectionOrder: ["Projects", "Experience", "Technical Skills"] },
       {
         entries: [
           { kind: "experience", title: "Engineer", org: "AT&T", datesText: "Jan. 2025 \u2013 Present", bullets: [{ body: "Plain 50% & more", format: "plain" }, { body: "\\textbf{Raw}", format: "latex" }] },
@@ -693,6 +693,62 @@ describe("resumeTex: review fixes", () => {
     const sel: Selection = { entries: [{ kind: "experience", title: "E", bullets: [{ body: "Shipped \\textbf{fast % } draft note\n}", format: "latex" }] }], skillLines: [] };
     const text = toPlainText({ sectionOrder: ["Experience"] }, sel);
     expect(text).toBe("EXPERIENCE\nE\n- Shipped fast");
+  });
+
+  it("round 3 (1): text outside braces keeps its word spaces, and a control word keeps its boundary", () => {
+    expect(layoutForGolden("\\begin{center}\nAlex Example\n\\end{center}")).not.toBe(layoutForGolden("\\begin{center}\nAlexExample\n\\end{center}"));
+    expect(layoutForGolden("\\resumeItem{\\TeX%\nfor docs}")).toBe(layoutForGolden("\\resumeItem{\\TeX for docs}"));
+    expect(layoutForGolden("\\resumeItem{\\TeX%\nfor docs}")).not.toBe(layoutForGolden("\\resumeItem{\\TeXfor docs}"));
+    expect(matchText("\\TeX%\nfor docs")).not.toBe(matchText("\\TeXfor docs"));
+    // Layout between structural macros is still ignored.
+    expect(goldenCheck(SWE).ok).toBe(true);
+  });
+
+  it("round 3 (12): plain text keeps the word after a control word ended by a comment", () => {
+    const sel: Selection = { entries: [{ kind: "experience", title: "E", bullets: [{ body: "Wrote \\LaTeX%\nfor docs", format: "latex" }] }], skillLines: [] };
+    expect(toPlainText({ sectionOrder: ["Experience"] }, sel)).toBe("EXPERIENCE\nE\n- Wrote for docs");
+  });
+
+  it("round 3 (14): plain skill lines with a literal % match as plain text", () => {
+    const sk = (list: string) => parse(`\\section{Skills}\n\\textbf{Languages:} ${list} \\\\\n`);
+    const r = merge(sk("Spanish (95\\% reading)"), sk("Spanish (95\\% listening)"));
+    expect(r.skillLines.map((l) => [l.body, l.tags])).toEqual([
+      ["Spanish (95% reading)", ["swe"]],
+      ["Spanish (95% listening)", ["aiml"]],
+    ]);
+    expect(matchText("95% a", "plain")).not.toBe(matchText("95% b", "plain"));
+  });
+
+  it("round 3 (15): a section title is written back as written, lowercase included", () => {
+    const src = frag("\\resumeItem{One}").replace("\\section{Experience}", "\\section{experience}");
+    const g = goldenCheck(src);
+    expect(g.ok).toBe(true);
+    expect(g.generated).toContain("\\section{experience}");
+  });
+
+  it("round 3 (16): an imported link Copy LaTeX would block is reported and fails the gate", () => {
+    const src = proj("https://example.com/demo#overview", "Go");
+    const p = parse(src);
+    expect(p.warnings.map((w) => w.code)).toContain("url-not-safe");
+    const g = goldenCheck(src);
+    expect(g.ok).toBe(false);
+    expect(g.blockers).toHaveLength(1);
+    expect(goldenCheck(proj("https://example.com/demo\\#overview", "Go")).ok).toBe(true);
+  });
+
+  it("round 3 (17): a \\section inside an unknown wrapper is not a section boundary", () => {
+    const src = frag("\\resumeItem{Real}") + "\\draftonly{\n\\section{Projects}\n\\resumeSubHeadingListStart\n\\resumeProjectHeading{\\textbf{Draft}}{}\n\\resumeSubHeadingListEnd\n}\n";
+    const p = parse(src);
+    expect(p.sectionOrder).toEqual(["Experience"]);
+    expect(p.sections.projects).toEqual([]);
+    expect(p.skipped.map((s) => [s.reason, s.name])).toEqual([["unknown-macro", "draftonly"]]);
+  });
+
+  it("round 3 (18): raw bullets that differ only in a comment's note stay separate versions", () => {
+    const v = (body: string) => frag(`\\resumeItem{${body}}`);
+    const r = merge(parse(v("Shipped it % source: Q3 report\n")), parse(v("Shipped it % follow up with Sam\n")));
+    expect(r.entries[0].bullets).toHaveLength(2);
+    expect(matchText("Shipped  it % note\n")).toBe(matchText("Shipped it % note"));
   });
 
   it("entry keys can't collide through a | in a field", () => {

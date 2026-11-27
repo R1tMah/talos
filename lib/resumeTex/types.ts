@@ -55,6 +55,7 @@ export type WarningCode =
   | "no-end-document" // no \end{document}
   | "missing-backslash" // a line starts with `section{` (no backslash); treated as a section
   | "placeholder-url" // a URL contains `your-link-here`
+  | "url-not-safe" // a project link with an unescaped % or # (Copy LaTeX would block it)
   | "heading-shape" // a heading argument doesn't match the spec's shape
   | "skill-line-no-linebreak" // a skills line without the trailing `\\`
   | "entry-fields-differ" // merge: same entry key, different url/tech/raw text across files

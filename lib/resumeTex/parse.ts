@@ -1,7 +1,7 @@
 // parse(): read one resume .tex (Jake's Resume style) into a ParsedTemplate, by counting braces.
 // Deterministic. Never repairs: anything it can't read exactly is skipped and reported.
 
-import { latexToPlain } from "./escape";
+import { latexToPlain, unbalancedBraceIndex, urlProblem } from "./escape";
 import { excerpt, findUncommented, inComment, lineIndex, readGroup, readMacro, skipSpace, stripComments, unwrap } from "./scan";
 import type { Bullet, Entry,ParsedTemplate, ParseWarning, SectionKey, SkillLine, SkippedItem } from "./types";
 
@@ -135,10 +135,29 @@ function flagPlaceholderUrls(tex: string, lineOf: (p: number) => number, warning
 
 function findSections(tex: string, from: number, to: number, lineOf: (p: number) => number, warnings: ParseWarning[]): SectionSpan[] {
   const starts: { start: number; brace: number }[] = [];
+  // Brace depth (escape- and comment-aware) at each position from `from`, so a \section inside
+  // an unknown wrapper macro's argument isn't a boundary. If the body's braces don't balance,
+  // depth can't be trusted, so every \section counts (the unbalanced item is reported anyway).
+  let scanned = from;
+  let depth = 0;
+  const depthAt = (pos: number) => {
+    for (; scanned < pos; scanned++) {
+      const c = tex[scanned];
+      if (c === "\\") scanned++;
+      else if (c === "%") {
+        const nl = tex.indexOf("\n", scanned);
+        scanned = (nl < 0 ? to : nl) - 1;
+      } else if (c === "{") depth++;
+      else if (c === "}") depth = Math.max(0, depth - 1);
+    }
+    return depth;
+  };
+  const balanced = unbalancedBraceIndex(tex.slice(from, to)) < 0;
   const re = /\\section\*?[ \t]*\{|^[ \t]*section\*?[ \t]*\{/gm;
   re.lastIndex = from;
   for (let m = re.exec(tex); m && m.index < to; m = re.exec(tex)) {
     if (inComment(tex, m.index)) continue;
+    if (balanced && depthAt(m.index) > 0) continue;
     const brace = m.index + m[0].length - 1;
     const bare = !m[0].includes("\\");
     const start = bare ? m.index + (m[0].length - m[0].trimStart().length) : m.index;
@@ -366,6 +385,8 @@ function projectEntry(args: string[], line: number, warnings: ParseWarning[]): E
     const gt = gu.ok ? readGroup(n, skipSpace(n, gu.end)) : gu;
     if (gu.ok && gt.ok && n.slice(gt.end).trim() === "") {
       e.url = gu.inner.trim();
+      const problem = urlProblem(e.url);
+      if (problem) warnings.push({ code: "url-not-safe", message: `The link ${e.url} can't be copied as written: ${problem} The import check fails until it's fixed in the source.`, line });
       const under = unwrap(gt.inner, "underline");
       if (under === null) shapeWarning("has a link name without \\underline");
       e.title = field(under ?? gt.inner, "Project name", line, warnings);

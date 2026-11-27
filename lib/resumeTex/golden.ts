@@ -1,6 +1,6 @@
 // Golden check: regenerate a file from its own base selection and compare with the source.
 
-import { generate, generateSections, selectionFromParsed } from "./generate";
+import { copyLatexBlockers, generate, generateSections, selectionFromParsed, type CopyBlocker } from "./generate";
 import { resolveSelection, type BankTemplate, type MergeResult } from "./merge";
 import { parse } from "./parse";
 import { findUncommented, texReading } from "./scan";
@@ -35,7 +35,7 @@ export function layoutForGolden(tex: string): string {
 }
 
 export interface GoldenResult {
-  /** True when the regenerated file matches the source after normalization. */
+  /** True when the regenerated file matches the source after normalization and nothing blocks Copy LaTeX. */
   ok: boolean;
   /**
    * "exact": equal under normalizeForGolden (the spec's rule).
@@ -43,6 +43,8 @@ export interface GoldenResult {
    * "none": content differs; see diff.
    */
   match: "exact" | "layout" | "none";
+  /** Present when Copy LaTeX would refuse this selection; ok is then false even if the text matches. */
+  blockers?: CopyBlocker[];
   /** For "none": about 60 characters around the first difference in the layout form of each. */
   diff?: { offset: number; source: string; generated: string };
   /** What was regenerated (the whole file, or the sections only for a fragment without \begin{document}). */
@@ -65,14 +67,18 @@ export function compareGolden(sourceTex: string, template: TemplateTex & { hasDo
   } else {
     generated = generate(template, selection);
   }
-  if (normalizeForGolden(source) === normalizeForGolden(generated)) return { ok: true, match: "exact", generated };
+  // A base that Copy LaTeX would refuse (an unsafe link, an unbalanced raw bullet) never passes.
+  const blockers = copyLatexBlockers(selection);
+  const pass = blockers.length === 0;
+  const extra = pass ? {} : { blockers };
+  if (normalizeForGolden(source) === normalizeForGolden(generated)) return { ok: pass, match: "exact", generated, ...extra };
   const a = layoutForGolden(source);
   const b = layoutForGolden(generated);
-  if (a === b) return { ok: true, match: "layout", generated };
+  if (a === b) return { ok: pass, match: "layout", generated, ...extra };
   let k = 0;
   while (k < a.length && k < b.length && a[k] === b[k]) k++;
   const from = Math.max(0, k - 30);
-  return { ok: false, match: "none", diff: { offset: k, source: a.slice(from, k + 30), generated: b.slice(from, k + 30) }, generated };
+  return { ok: false, match: "none", diff: { offset: k, source: a.slice(from, k + 30), generated: b.slice(from, k + 30) }, generated, ...extra };
 }
 
 /** parse → generate from the file's own base selection → compare. */

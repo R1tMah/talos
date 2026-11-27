@@ -5,23 +5,17 @@ import { endsInComment, escapePlain, latexArgumentProblem, urlProblem } from "./
 import { sectionKind } from "./parse";
 import type { ParsedTemplate, SectionKey, Selection, SelectionBullet, SelectionEntry, TemplateTex } from "./types";
 
-/** Titles written for a section key when sectionOrder holds the bare key (the DB default). */
-export const DEFAULT_SECTION_TITLES: Readonly<Record<SectionKey, string>> = {
-  education: "Education",
-  experience: "Experience",
-  projects: "Projects",
-  skills: "Technical Skills",
-};
-
 /** The itemize wrapper around the skills lines (Jake's Resume template). */
 export const SKILLS_OPEN = "\\begin{itemize}[leftmargin=0.15in, label={}]\n\\small{\\item{";
 export const SKILLS_CLOSE = "}}\n\\end{itemize}";
 
-const SECTION_KEYS: ReadonlySet<string> = new Set(["education", "experience", "projects", "skills"]);
-
-/** Resolve one sectionOrder item (a title as written, or a bare key) to its kind and the title to write. */
+/**
+ * Resolve one sectionOrder item, a section title as written, to its kind (by sectionKind's
+ * exact aliases). The title is written back verbatim, so `\section{experience}` stays lowercase.
+ * The DB column's default keys ('education', 'experience', 'projects', 'skills') are titles
+ * too, so a template made without an import writes them as they are.
+ */
 export function resolveSection(item: string): { kind: SectionKey; title: string } | null {
-  if (SECTION_KEYS.has(item)) return { kind: item as SectionKey, title: DEFAULT_SECTION_TITLES[item as SectionKey] };
   const kind = sectionKind(item);
   return kind ? { kind, title: item } : null;
 }

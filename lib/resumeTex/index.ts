@@ -13,7 +13,6 @@ export {
   datesToTex,
   bulletToTex,
   resolveSection,
-  DEFAULT_SECTION_TITLES,
   SKILLS_OPEN,
   SKILLS_CLOSE,
 } from "./generate";

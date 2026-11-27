@@ -3,7 +3,7 @@
 
 import { selectionFromParsed } from "./generate";
 import { texReading } from "./scan";
-import type { Bullet, Entry, EntryKind, ParsedTemplate, ParseWarning, Selection, SelectionEntry, SkillLine, SkippedItem } from "./types";
+import type { Bullet, BulletFormat, Entry, EntryKind, ParsedTemplate, ParseWarning, Selection, SelectionEntry, SkillLine, SkippedItem } from "./types";
 
 export type Tag = "swe" | "aiml";
 
@@ -79,13 +79,15 @@ export function entryKey(e: { kind: EntryKind; org?: string; title?: string; dat
 }
 
 /**
- * A bullet's (or skill list's) match text: what LaTeX reads, by the same rule as the golden
- * check (texReading): whitespace runs collapse to one space, a blank line stays a paragraph
- * break, comments go as TeX removes them, and the ends are trimmed. Bullets that LaTeX reads
- * the same merge; the first file's exact text is kept.
+ * The text two bullets (or skill lists) must share to merge, the spec's "identical after
+ * collapsing whitespace":
+ * - plain text (skill lists, plain bullets): whitespace runs collapse to one space, trimmed;
+ *   a `%` is just a character.
+ * - raw LaTeX: texReading with comments kept, so layout whitespace collapses but a paragraph
+ *   break, a comment's text and where a comment ends all still count.
  */
-export function matchText(body: string): string {
-  return texReading(body, 1);
+export function matchText(body: string, format: BulletFormat = "latex"): string {
+  return format === "plain" ? body.replace(/\s+/g, " ").trim() : texReading(body, 1, true);
 }
 
 /** Merge any number of tagged inputs (the spec has two). Pure; same inputs give the same output. */
@@ -138,7 +140,7 @@ export function mergeTagged(inputs: TaggedTemplate[]): MergeResult {
 
       const bulletKeys: string[] = [];
       for (const b of e.bullets) {
-        let hit = bank.bullets.find((x) => x.format === b.format && matchText(x.body) === matchText(b.body));
+        let hit = bank.bullets.find((x) => x.format === b.format && matchText(x.body, b.format) === matchText(b.body, b.format));
         if (!hit) {
           hit = { key: `${key}#b${bank.bullets.length}`, body: b.body, format: b.format, tags: [] };
           bank.bullets.push(hit);
@@ -151,7 +153,7 @@ export function mergeTagged(inputs: TaggedTemplate[]): MergeResult {
 
     for (const l of selection.skillLines) {
       const cat = l.category.trim().toLowerCase();
-      let hit = skillLines.find((x) => x.category.trim().toLowerCase() === cat && matchText(x.body) === matchText(l.body));
+      let hit = skillLines.find((x) => x.category.trim().toLowerCase() === cat && matchText(x.body, "plain") === matchText(l.body, "plain"));
       if (!hit) {
         const n = skillLines.filter((x) => x.category.trim().toLowerCase() === cat).length;
         hit = { key: JSON.stringify(["skill", cat, n]), category: l.category, body: l.body, tags: [] };

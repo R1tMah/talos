@@ -106,7 +106,8 @@ export function stripComments(s: string): string {
 /**
  * Comments removed the way TeX reads them: from an unescaped `%` through the end of the line,
  * the line break, and the next line's leading spaces. So `Type%` then `Script` on the next
- * line reads as `TypeScript`.
+ * line reads as `TypeScript`. A comment right after a control word ends that word, so a space
+ * is left in its place: `\TeX%` then `for` reads as `\TeX for`, not `\TeXfor`.
  */
 export function stripCommentsTeX(s: string): string {
   let out = "";
@@ -116,6 +117,7 @@ export function stripCommentsTeX(s: string): string {
       out += c + (s[i + 1] ?? "");
       i++;
     } else if (c === "%") {
+      if (/\\[A-Za-z]+$/.test(out)) out += " ";
       let j = s.indexOf("\n", i);
       if (j < 0) break;
       j++;
@@ -126,41 +128,90 @@ export function stripCommentsTeX(s: string): string {
   return out;
 }
 
+const isSpace = (c: string) => c === " " || c === "\t" || c === "\n" || c === "\r";
+const STRUCTURAL = new Set(["\\", "{", "}"]);
+
 /**
- * What LaTeX reads, with layout removed. One rule, used for the golden comparison and for
- * matching bullets across files:
- * - comments go as stripCommentsTeX describes;
- * - outside any braces (depth 0: the structural macros) whitespace is layout and dropped;
- * - inside braces, a run of whitespace with a blank line is a paragraph break ("\n\n") and any
- *   other run is one space;
- * - whitespace just inside an argument's outer braces is dropped, as the importer trims bullets.
+ * What LaTeX reads, with layout removed. One tokenizer, used for the golden comparison
+ * (keepComments false) and for matching raw bullets across files (keepComments true):
+ * - a control word (`\name`) is one token; the whitespace or comment that ends it reads as a
+ *   single space, so `\TeX for`, `\TeX  for` and `\TeX%`+newline+`for` read the same, and
+ *   differently from `\TeXfor`;
+ * - comments: dropped as TeX drops them (keepComments false), or kept verbatim up to the line
+ *   end, with that line break, so a different note or a moved comment boundary is a difference
+ *   (keepComments true);
+ * - inside braces, a whitespace run with a blank line is a paragraph break ("\n\n"), any other
+ *   run one space, and whitespace just inside an argument's outer braces is trimmed (as the
+ *   importer trims bullets);
+ * - outside braces (depth 0), whitespace next to a macro or a brace is layout and dropped
+ *   (blank lines between list items, indentation, heading arguments on separate lines), and
+ *   whitespace between two ordinary characters is one space (`Alex Example` ≠ `AlexExample`).
  * `startDepth` 1 reads `s` as the inside of one argument (a bullet body).
  */
-export function texReading(s: string, startDepth = 0): string {
-  const t = stripCommentsTeX(s);
+export function texReading(s: string, startDepth = 0, keepComments = false): string {
   let out = "";
   let depth = startDepth;
-  let pending = "";
+  let pending = ""; // "", " " or "\n\n": whitespace seen since the last token
   let justOpened = startDepth === 1;
-  for (let i = 0; i < t.length; i++) {
-    const c = t[i];
-    if (c === " " || c === "\t" || c === "\n" || c === "\r") {
+  let afterWord = false; // the last token was a control word
+  const emitPending = (next: string) => {
+    const ws = pending;
+    pending = "";
+    if (!ws) return;
+    if (afterWord) {
+      if (depth === 0 && STRUCTURAL.has(next)) return;
+      out += ws === "\n\n" && depth > 0 ? "\n\n" : " ";
+      return;
+    }
+    if (depth > 0) {
+      if (justOpened || (next === "}" && depth === 1)) return;
+      out += ws;
+      return;
+    }
+    const prev = out[out.length - 1] ?? "";
+    if (prev === "" || STRUCTURAL.has(prev) || STRUCTURAL.has(next)) return;
+    out += " ";
+  };
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (isSpace(c)) {
       let j = i;
       let breaks = 0;
-      while (j < t.length && (t[j] === " " || t[j] === "\t" || t[j] === "\n" || t[j] === "\r")) {
-        if (t[j] === "\n") breaks++;
+      while (j < s.length && isSpace(s[j])) {
+        if (s[j] === "\n") breaks++;
         j++;
       }
       i = j - 1;
-      if (depth > 0 && !justOpened) pending = breaks >= 2 || pending === "\n\n" ? "\n\n" : " ";
+      pending = breaks >= 2 || pending === "\n\n" ? "\n\n" : " ";
       continue;
     }
-    if (!(c === "}" && depth === 1)) out += pending;
-    pending = "";
+    if (c === "%") {
+      const nl = s.indexOf("\n", i);
+      const lineEnd = nl < 0 ? s.length : nl;
+      if (keepComments) {
+        emitPending("%");
+        out += s.slice(i, lineEnd).replace(/\s+$/, "") + "\n";
+        afterWord = false;
+        justOpened = false;
+      } else if (afterWord) pending = pending || " ";
+      let j = nl < 0 ? s.length : nl + 1;
+      while (j < s.length && (s[j] === " " || s[j] === "\t")) j++;
+      i = j - 1;
+      continue;
+    }
+    emitPending(c);
     justOpened = false;
+    afterWord = false;
     if (c === "\\") {
-      out += c + (t[i + 1] ?? "");
-      i++;
+      const m = /^[A-Za-z]+/.exec(s.slice(i + 1, i + 65));
+      if (m) {
+        out += "\\" + m[0];
+        i += m[0].length;
+        afterWord = true;
+      } else {
+        out += c + (s[i + 1] ?? "");
+        i++;
+      }
     } else if (c === "{") {
       depth++;
       out += c;

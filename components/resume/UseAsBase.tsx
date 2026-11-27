@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { baseSummary, entryLabel } from "@/lib/resumeBank";
 import { fmtDay, toISO } from "@/lib/date";
-import { baseFromDraft, baseTextOf, latestDraft, type BuilderBank, type Draft, type DraftOwner, type EntryFieldsTex, type StoredDraft } from "@/lib/resumeBuilder";
-import { bankApi, type TemplateRow } from "@/lib/resumeBankData";
+import { baseFromDraft, baseTextOf, latestDraft, sameProposal, type BuilderBank, type Draft, type DraftOwner, type EntryFieldsTex, type StoredDraft } from "@/lib/resumeBuilder";
+import { bankApi, loadBank, type TemplateRow } from "@/lib/resumeBankData";
 import r from "./resume.module.css";
 import s from "./bank.module.css";
 
@@ -32,8 +32,21 @@ export function UseAsBase({ template, bank, draft, label = "Use current resume a
   useEffect(() => setConfirm(null), [template, draft, bank]);
   useEffect(() => setMessage(null), [template.id, draft]);
 
-  const apply = async (p: Proposal) => {
+  const apply = async (shown: Proposal) => {
     setBusy(true);
+    // Built again from the bank as it is now: a bullet removed or edited in another tab since
+    // this page loaded must not reach base_text. If the proposal changed, show it again first.
+    const fresh = await loadBank();
+    if (!fresh) {
+      setBusy(false);
+      return setMessage({ text: "Failed. Try again.", error: true });
+    }
+    const p = { ...baseFromDraft(draft, fresh, shown.template.sectionOrder, fieldsLabel), template: shown.template };
+    if (!sameProposal(p, shown)) {
+      setBusy(false);
+      setConfirm(p.leftOut.length ? p : null);
+      return setMessage({ text: "The bank changed since this page loaded. Check the base again, then set it.", error: true });
+    }
     const res = await bankApi.updateTemplate(p.template, { baseSelection: p.base, baseText: baseTextOf(p.selection, p.template.sectionOrder) });
     setBusy(false);
     setConfirm(null);

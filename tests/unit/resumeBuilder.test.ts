@@ -26,6 +26,7 @@ import {
   latestDraft,
   pickKey,
   readStoredDraft,
+  sameProposal,
   templateTag,
   toggleMode,
   toSelection,
@@ -441,16 +442,15 @@ describe("Review fixes (slice 3, round 1)", () => {
     expect(sectionGroups(withProject, ["Experience"]).map((g) => g.indexes)).toEqual([[1, 3], [0, 2]]);
   });
 
-  it("(5) Save to bank's 'exists' for text that differs only in spacing switches the bullet to the bank's text", () => {
+  it("(5) Save to bank's 'exists' reads the matched row fresh, and offers the bank's spacing instead of switching silently", () => {
     const ui = read("components/resume/ResumeBuilder.tsx");
-    expect(ui).toMatch(/spacing aside/);
-    const { bank, swe } = fixture();
-    const d = draftFromBase(swe, bank);
-    const b = { ...d.entries[1].bullets[0], body: "Built a queue for 12  teams", format: "latex" as const };
-    expect(canSaveToBank(b, "acme", bank)).toBe(true);
-    // After the switch the bullet holds the bank's exact text and counts as in the bank.
-    const switched = { ...b, body: "Built a queue for 12 teams", bankId: "a2" };
-    expect(canSaveToBank(switched, "acme", bank)).toBe(false);
+    const save = ui.slice(ui.indexOf("function SaveToBank("), ui.indexOf("// ---- Entry and bullet cards"));
+    expect(save).toMatch(/const row = res\.id \? await bankBullet\(res\.id\) : null;/);
+    // Only an identical row marks the bullet; a different one waits for "Use the bank's version".
+    expect(save).toMatch(/if \(row && row\.body === submitted\.body && row\.format === submitted\.format\) \{\n\s+onSaved/);
+    expect(save).toMatch(/Use the bank&apos;s version/);
+    expect(save).not.toMatch(/bank\.bullets\.find\(\(x\) => x\.id === res\.id\)/);
+    expect(read("lib/resumeBuilderData.ts")).toMatch(/from\("resume_bullets"\)[\s\S]*\.eq\("id", id\)\.is\("deleted_at", null\)/);
   });
 
   it("(6) Mark applied locks the to-apply items before reading their files, and the snapshot save rechecks after its lock", () => {
@@ -460,6 +460,41 @@ describe("Review fixes (slice 3, round 1)", () => {
     expect(trig.indexOf("for update;")).toBeLessThan(trig.indexOf("for v_before in"));
     const save = sql.slice(sql.indexOf("create function public.save_resume_snapshot("), sql.indexOf("create or replace function public.close_apply_reminders()"));
     expect(save.indexOf("for share;")).toBeLessThan(save.indexOf("into v_applied;"));
+  });
+});
+
+describe("Review fixes (slice 3, round 2)", () => {
+  it("(7) Start over saves the base as the draft, so a carried to-apply draft can't come back", () => {
+    const ui = read("components/resume/ResumeBuilder.tsx");
+    const fn = ui.slice(ui.indexOf("const startOver = () => {"), ui.indexOf("const startOver = () => {") + 200);
+    expect(fn).toMatch(/change\(\(\) => draftFromBase\(template, bank\)\)/);
+    expect(ui).not.toMatch(/clearDraft/);
+  });
+
+  it("(8) Use current resume as base rebuilds the proposal from a fresh bank read and stops if it changed", () => {
+    const { bank, swe, order } = fixture();
+    const d = draftFromBase(swe, bank);
+    const label = () => "";
+    const shown = baseFromDraft(d, bank, order, label);
+    // Another tab removes a bullet the draft uses.
+    const fresh = { ...bank, bullets: bank.bullets.filter((x) => x.id !== "a0") };
+    expect(sameProposal(baseFromDraft(d, fresh, order, label), shown)).toBe(false);
+    expect(sameProposal(baseFromDraft(d, bank, order, label), shown)).toBe(true);
+    // Another tab edits a bullet's text in the bank: the draft's copy no longer matches, so it changes too.
+    const edited = { ...bank, bullets: bank.bullets.map((x) => (x.id === "b0" ? { ...x, body: "Edited elsewhere" } : x)) };
+    expect(sameProposal(baseFromDraft(d, edited, order, label), shown)).toBe(false);
+    const ui = read("components/resume/UseAsBase.tsx");
+    const apply = ui.slice(ui.indexOf("const apply = async"), ui.indexOf("const start = () =>"));
+    expect(apply.indexOf("await loadBank()")).toBeGreaterThan(-1);
+    expect(apply.indexOf("await loadBank()")).toBeLessThan(apply.indexOf("bankApi.updateTemplate("));
+    expect(apply).toMatch(/if \(!sameProposal\(p, shown\)\)/);
+  });
+
+  it("(9) the clipboard fallback box shows only while it holds what Copy LaTeX would produce now", () => {
+    const ui = read("components/resume/ResumeBuilder.tsx");
+    expect(ui).toMatch(/const showFallback = fallback !== null && fallback === texNow;/);
+    expect(ui).toMatch(/\{showFallback && \(/);
+    expect(ui).toMatch(/Changed since the last copy/);
   });
 });
 

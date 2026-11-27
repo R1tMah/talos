@@ -37,7 +37,7 @@ import {
   type DraftOwner,
   type EditorMode,
 } from "@/lib/resumeBuilder";
-import { carryReminderDrafts, clearDraft, lastPick, loadDraft, rememberPick, saveSnapshot, storeDraft } from "@/lib/resumeBuilderData";
+import { bankBullet, carryReminderDrafts, lastPick, loadDraft, rememberPick, saveSnapshot, storeDraft } from "@/lib/resumeBuilderData";
 import { bankApi, useResumeBank, type Bank, type TemplateRow } from "@/lib/resumeBankData";
 import { useJobTarget, type JobTarget } from "@/lib/resumeData";
 import { copyLatexBlockers, generate, latexToPlain, resolveSection, type CopyBlocker } from "@/lib/resumeTex/index";
@@ -152,6 +152,9 @@ function SaveToBank({ bullet, entryId, bank, tag, onSaved, onClose }: {
   const [tags, setTags] = useState<string[]>(tag ? [tag] : []);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  // The bank's version when it matched with different spacing: offered, never applied silently
+  // (in raw LaTeX a moved line break can change what a % comments out).
+  const [stored, setStored] = useState<BankBulletRow | null>(null);
   const save = async () => {
     setBusy(true);
     const submitted = { body: bullet.body, format: bullet.format };
@@ -161,15 +164,19 @@ function SaveToBank({ bullet, entryId, bank, tag, onSaved, onClose }: {
       if (res.id) onSaved({ id: res.id, entryId: target, body: submitted.body, format: submitted.format }, submitted);
       onClose();
     } else if (res.status === "exists") {
-      // The bank matches with whitespace collapsed; use its exact text so this bullet counts as in the bank.
-      const row = res.id ? bank.bullets.find((x) => x.id === res.id) : undefined;
-      if (row) onSaved({ id: row.id, entryId: row.entry_id, body: row.body, format: row.format }, submitted);
-      const spacing = row && row.entry_id === entryId && row.body !== submitted.body;
-      setMessage({
-        text: spacing
-          ? "That's already in the bank under that entry (spacing aside). Nothing was added; this bullet now uses the bank's text."
-          : "That's already in the bank under that entry. Nothing was added.",
-      });
+      // The server matched with whitespace collapsed. Read the row it matched (the cached bank
+      // may predate it), and reload the bank so the builder sees it too.
+      dataChanged();
+      const row = res.id ? await bankBullet(res.id) : null;
+      if (row && row.body === submitted.body && row.format === submitted.format) {
+        onSaved({ id: row.id, entryId: row.entry_id, body: row.body, format: row.format }, submitted);
+        setMessage({ text: "That's already in the bank under that entry. Nothing was added." });
+      } else if (row && row.entry_id === entryId) {
+        setStored(row);
+        setMessage({ text: "The bank already has this bullet under that entry with different spacing. Nothing was added." });
+      } else {
+        setMessage({ text: "That's already in the bank under that entry. Nothing was added." });
+      }
     } else if (res.status === "invalid") setMessage({ text: res.detail, error: true });
     else if (res.status === "not_found") setMessage({ text: "That entry was removed from the bank. Pick another.", error: true });
     else setMessage({ text: "Failed. Try again.", error: true });
@@ -197,6 +204,23 @@ function SaveToBank({ bullet, entryId, bank, tag, onSaved, onClose }: {
         <p className={message.error ? r.error : r.note} role={message.error ? "alert" : "status"}>
           {message.text}
         </p>
+      )}
+      {stored && (
+        <>
+          <p className={`${k.bulletBody} ${stored.format === "latex" ? b.raw : ""}`}>{stored.body}</p>
+          <div className={k.row}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                onSaved({ id: stored.id, entryId: stored.entry_id, body: stored.body, format: stored.format }, { body: bullet.body, format: bullet.format });
+                onClose();
+              }}
+            >
+              Use the bank&apos;s version
+            </button>
+          </div>
+        </>
       )}
       <div className={k.row}>
         <button type="button" className="btn btn-sm btn-primary" disabled={busy || !target} onClick={save}>
@@ -551,10 +575,10 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
     setFallback(null);
   };
 
+  // Saved as this item's draft (not just cleared), so a draft carried over from its to-apply
+  // item can't come back on the next visit.
   const startOver = () => {
-    clearDraft(owner, template.id);
-    dirty.current = false;
-    setDraft(draftFromBase(template, bank));
+    change(() => draftFromBase(template, bank));
     setOpen(null);
   };
 
@@ -564,6 +588,11 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
 
   const selection = useMemo(() => toSelection(draft, bank, template.sectionOrder), [draft, bank, template.sectionOrder]);
   const blockers = useMemo(() => copyLatexBlockers(selection, template.sectionOrder), [selection, template.sectionOrder]);
+  const texNow = useMemo(
+    () => (fallback === null ? null : generate({ preambleTex: template.preambleTex, headerTex: template.headerTex, sectionOrder: template.sectionOrder }, selection)),
+    [fallback, selection, template],
+  );
+  const showFallback = fallback !== null && fallback === texNow;
   const now = counts(selection, template.sectionOrder);
   const base = useMemo(() => counts(toSelection(draftFromBase(template, bank), bank, template.sectionOrder), template.sectionOrder), [template, bank]);
 
@@ -664,10 +693,15 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
                 This browser isn&apos;t saving the draft, so a refresh starts over from the base.
               </p>
             )}
-            {fallback !== null && (
+            {fallback !== null && !showFallback && (
+              <p className={r.note} style={{ margin: 0, padding: "0 var(--s-4) var(--s-3)" }}>
+                Changed since the last copy. Copy LaTeX again for the new version.
+              </p>
+            )}
+            {showFallback && (
               <div style={{ padding: "0 var(--s-4) var(--s-3)" }}>
                 <p className={r.note}>The clipboard is blocked here. The LaTeX is selected below; copy it from there.</p>
-                <textarea ref={box} className={`input ${r.fallback} ${b.raw}`} readOnly value={fallback} onFocus={(e) => e.target.select()} />
+                <textarea ref={box} className={`input ${r.fallback} ${b.raw}`} readOnly value={fallback ?? ""} onFocus={(e) => e.target.select()} />
               </div>
             )}
           </section>

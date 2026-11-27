@@ -6,6 +6,7 @@
 
 import { createClient } from "@/utils/supabase/client";
 import type { Json } from "./database.types";
+import type { BankBulletRow } from "./resumeBank";
 import type { DraftOwner, StoredDraft } from "./resumeBuilder";
 import { carryDrafts, draftKey, pickKey, readStoredDraft } from "./resumeBuilder";
 import { texHash, type Selection } from "./resumeTex/index";
@@ -34,6 +35,13 @@ export async function saveSnapshot(owner: DraftOwner, templateId: string | null,
   return { status: "failed" };
 }
 
+/** One live bank bullet, read fresh (for Save to bank's 'exists'). */
+export async function bankBullet(id: string): Promise<BankBulletRow | null> {
+  const { data, error } = await createClient()
+    .from("resume_bullets").select("id, entry_id, body, format, tags, source, created_at").eq("id", id).is("deleted_at", null).maybeSingle();
+  return error ? null : data;
+}
+
 /** A saved snapshot's .tex, for View .tex. Null when it can't be read. */
 export async function snapshotTex(id: string): Promise<string | null> {
   const { data, error } = await createClient().from("application_resumes").select("tex").eq("id", id).maybeSingle();
@@ -60,12 +68,6 @@ export function storeDraft(owner: DraftOwner, d: StoredDraft): boolean {
   } catch {
     return false;
   }
-}
-
-export function clearDraft(owner: DraftOwner, templateId: string) {
-  try {
-    localStorage.removeItem(draftKey(owner, templateId));
-  } catch {}
 }
 
 /** The base last picked in this item's builder. */

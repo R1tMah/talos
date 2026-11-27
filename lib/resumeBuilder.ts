@@ -378,6 +378,11 @@ export function baseFromDraft(draft: Draft, bank: BuilderBank, sectionOrder: str
   return { base, selection, leftOut };
 }
 
+/** True when two proposals would write the same base: the same ids and the same resolved text. */
+export function sameProposal(a: { base: BaseSelection; selection: Selection; leftOut: LeftOut[] }, b: { base: BaseSelection; selection: Selection; leftOut: LeftOut[] }): boolean {
+  return JSON.stringify([a.base, a.selection, a.leftOut]) === JSON.stringify([b.base, b.selection, b.leftOut]);
+}
+
 /** base_text for Copy as prompt: the plain text of the new base. Never the header. */
 export function baseTextOf(selection: Selection, sectionOrder: string[]): string {
   return toPlainText({ sectionOrder }, selection);

@@ -84,9 +84,16 @@ export function bulletWarnings(body: string, format: string): BulletWarning[] {
   return out;
 }
 
-/** Section order as edited: one title per line. Blank lines dropped, each trimmed. */
-export function parseSectionOrder(text: string): string[] {
-  return text.split("\n").map((s) => s.trim()).filter(Boolean);
+/**
+ * A list with item i moved one place up (-1) or down (+1); unchanged at either end. Section
+ * order is edited this way, as whole titles, so a title written over two lines stays one item.
+ */
+export function moveItem<T>(list: T[], i: number, dir: -1 | 1): T[] {
+  const j = i + dir;
+  if (i < 0 || i >= list.length || j < 0 || j >= list.length) return list;
+  const out = [...list];
+  [out[i], out[j]] = [out[j], out[i]];
+  return out;
 }
 
 /** Titles the generator wouldn't recognize as a section (so they'd be left out of the output). */

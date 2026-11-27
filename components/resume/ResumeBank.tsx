@@ -15,7 +15,7 @@ import {
   bulletWarnings,
   entryLabel,
   groupBank,
-  parseSectionOrder,
+  moveItem,
   tagLabel,
   templateChanges,
   toggleTag,
@@ -23,6 +23,7 @@ import {
   type BankBulletRow,
   type BankEntryWithBullets,
   type EntryKind,
+  type TemplateText,
 } from "@/lib/resumeBank";
 import { bankApi, useResumeBank, type BankWrite, type BulletSearch, type EntryFields, type SkillLineRow, type TemplateRow } from "@/lib/resumeBankData";
 import { showToast } from "@/lib/undo";
@@ -482,14 +483,17 @@ function TemplateCard({ t }: { t: TemplateRow }) {
   const [name, setName] = useState(t.name);
   const [preamble, setPreamble] = useState(t.preambleTex);
   const [header, setHeader] = useState(t.headerTex);
-  const [order, setOrder] = useState(t.sectionOrder.join("\n"));
+  const [order, setOrder] = useState(t.sectionOrder);
+  // What the form opened with: a save sends only what changed since, even if the bank reloads meanwhile.
+  const [opened, setOpened] = useState<TemplateText>(t);
   const [error, setError] = useState<string | null>(null);
-  const unknown = unknownSections(parseSectionOrder(order));
+  const unknown = unknownSections(order);
   const reset = () => {
+    setOpened({ name: t.name, preambleTex: t.preambleTex, headerTex: t.headerTex, sectionOrder: [...t.sectionOrder] });
     setName(t.name);
     setPreamble(t.preambleTex);
     setHeader(t.headerTex);
-    setOrder(t.sectionOrder.join("\n"));
+    setOrder([...t.sectionOrder]);
     setError(null);
   };
   return (
@@ -521,10 +525,20 @@ function TemplateCard({ t }: { t: TemplateRow }) {
             <span className="label">Header (name and contact block), saved exactly as typed and never part of the prompt text</span>
             <textarea className={`input ${s.tex}`} spellCheck={false} value={header} onChange={(e) => setHeader(e.target.value)} />
           </label>
-          <label className="field">
-            <span className="label">Section order, one title per line</span>
-            <textarea className="input" spellCheck={false} value={order} onChange={(e) => setOrder(e.target.value)} />
-          </label>
+          <div className="field" role="group" aria-label="Section order">
+            <span className="label">Section order</span>
+            {order.map((title, i) => (
+              <div key={`${i}:${title}`} className={s.row}>
+                <span className={s.bulletBody}>{title}</span>
+                <button type="button" className="btn btn-sm btn-ghost" aria-label={`Move ${title} up`} disabled={i === 0} onClick={() => setOrder(moveItem(order, i, -1))}>
+                  Up
+                </button>
+                <button type="button" className="btn btn-sm btn-ghost" aria-label={`Move ${title} down`} disabled={i === order.length - 1} onClick={() => setOrder(moveItem(order, i, 1))}>
+                  Down
+                </button>
+              </div>
+            ))}
+          </div>
           {unknown.length > 0 && (
             <p className={r.warn} role="status">
               Not a known section, so it would be left out: {unknown.join(", ")}
@@ -543,7 +557,7 @@ function TemplateCard({ t }: { t: TemplateRow }) {
               className="btn btn-sm btn-primary"
               onClick={async () => {
                 // Only the fields edited here, so a save never writes back another tab's older text.
-                const p = problemOf(await bankApi.updateTemplate(t, templateChanges(t, { name, preambleTex: preamble, headerTex: header, sectionOrder: parseSectionOrder(order) })));
+                const p = problemOf(await bankApi.updateTemplate(t, templateChanges(opened, { name, preambleTex: preamble, headerTex: header, sectionOrder: order })));
                 setError(p);
                 if (!p) setOpen(false);
               }}

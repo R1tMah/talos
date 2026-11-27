@@ -11,7 +11,7 @@ import {
   bulletWarnings,
   entryLabel,
   groupBank,
-  parseSectionOrder,
+  moveItem,
   readBaseSelection,
   templateChanges,
   toggleTag,
@@ -223,8 +223,11 @@ describe("Bank screen helpers", () => {
     expect(bulletWarnings("Café ☃", "plain").map((w) => w.code)).toContain("non-ascii");
   });
 
-  it("reads section order one title per line and flags unknown titles", () => {
-    expect(parseSectionOrder(" Education\n\nExperience \nTechnical Skills\n")).toEqual(["Education", "Experience", "Technical Skills"]);
+  it("moves section titles whole and flags unknown titles", () => {
+    // Whole titles move, so one written over two lines ("Work\nHistory") stays one item.
+    expect(moveItem(["Education", "Work\nHistory", "Skills"], 1, -1)).toEqual(["Work\nHistory", "Education", "Skills"]);
+    expect(moveItem(["a", "b"], 1, 1)).toEqual(["a", "b"]);
+    expect(moveItem(["a", "b"], 0, -1)).toEqual(["a", "b"]);
     expect(unknownSections(["Education", "Publications"])).toEqual(["Publications"]);
   });
 
@@ -384,7 +387,8 @@ describe("Review fixes (slice 2)", () => {
     expect(templateChanges(opened, { ...opened })).toEqual({});
     expect(templateChanges(opened, { ...opened, headerTex: "H ", sectionOrder: ["Experience", "Education"] }))
       .toEqual({ headerTex: "H ", sectionOrder: ["Experience", "Education"] });
-    expect(read("components/resume/ResumeBank.tsx")).toContain("bankApi.updateTemplate(t, templateChanges(t, {");
+    // Compared with what the form opened with, not the latest props (a reload while it is open).
+    expect(read("components/resume/ResumeBank.tsx")).toContain("bankApi.updateTemplate(t, templateChanges(opened, {");
   });
 
   it("the bank reloads after every write, and a failed removal says so", () => {

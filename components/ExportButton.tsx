@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { todayISO } from "@/lib/date";
-import { toCsv, toMarkdown, type ExportTab, type TabExport } from "@/lib/exportTab";
+import { toCsv, toMarkdown, type ExportOption, type ExportTab, type TabExport } from "@/lib/exportTab";
 import { loadExport, type LiveTab } from "@/lib/exportLive";
 import { Sheet } from "./FormSheet";
 import { IconShare } from "./Icons";
@@ -26,7 +26,7 @@ export interface ExportAddon {
 }
 
 export function ExportButton({
-  tab, text, order = "newest first", variant = "icon", addon, ...from
+  tab, text, order = "newest first", variant = "icon", addon, option, ...from
 }: {
   tab: ExportTab;
   /** "icon" for a header, "button" for a full-width Export button at the bottom of a screen. */
@@ -36,6 +36,8 @@ export function ExportButton({
   /** How the rows are ordered, shown under the buttons. */
   order?: string;
   addon?: ExportAddon;
+  /** A switch that swaps in a fuller export (Applications: job descriptions). Off each time the sheet opens. */
+  option?: ExportOption;
 } & ({ source: TabExport; live?: never } | { live: LiveTab; source?: never })) {
   const given = from.source;
   const live = from.live;
@@ -54,6 +56,22 @@ export function ExportButton({
   };
   const added = include && extra && typeof extra === "object" ? extra : null;
 
+  // The option (e.g. "Include job descriptions"): off by default, loaded only when switched on.
+  const [optOn, setOptOn] = useState(false);
+  const [opt, setOpt] = useState<TabExport | "loading" | "failed" | null>(null);
+  const toggleOption = async () => {
+    const on = !optOn;
+    setOptOn(on);
+    if (!on || !option || (opt && opt !== "failed")) return;
+    setOpt("loading");
+    setOpt((await option.load().catch(() => null)) ?? "failed");
+  };
+  const close = () => {
+    setOpen(false);
+    setOptOn(false);
+    setOpt(null);
+  };
+
   useEffect(() => {
     if (!open || !live) return;
     let current = true;
@@ -67,9 +85,11 @@ export function ExportButton({
     };
   }, [open, live]);
 
-  const source = given ?? (fetched && typeof fetched === "object" ? fetched : undefined);
-  const waiting = (!!live && !source) || (include && extra === "loading");
-  const title = source?.title ?? (live ? LIVE_TITLES[live] : "");
+  const base = given ?? (fetched && typeof fetched === "object" ? fetched : undefined);
+  // With the option on, only its fuller export is used; until it loads (or if it fails) nothing is exported.
+  const source = optOn ? (opt && typeof opt === "object" ? opt : undefined) : base;
+  const waiting = (!!live && !base) || (include && extra === "loading") || (optOn && !source);
+  const title = source?.title ?? base?.title ?? (live ? LIVE_TITLES[live] : "");
   const count = source?.rows.length ?? 0;
   const markdown = () => {
     const own = text ?? (source ? toMarkdown(source) : "");
@@ -114,7 +134,15 @@ export function ExportButton({
         </button>
       )}
       {open && (
-        <Sheet title={`Export ${title}`} onClose={() => setOpen(false)}>
+        <Sheet title={`Export ${title}`} onClose={close}>
+          {option && (
+            <div className="card list" style={{ marginBottom: "var(--s-3)" }}>
+              <div className="row">
+                <span className="row-label">Include {option.label}</span>
+                <button type="button" role="switch" className="switch" aria-checked={optOn} aria-label={`Include ${option.label}`} onClick={toggleOption} />
+              </div>
+            </div>
+          )}
           {addon && (
             <div className="card list" style={{ marginBottom: "var(--s-3)" }}>
               <div className="row">
@@ -136,7 +164,9 @@ export function ExportButton({
             </button>
           </div>
           <p className="faint num" style={{ fontSize: "var(--t-xs)", margin: "var(--s-3) var(--s-1) 0" }}>
-            {fetched === "failed" ? (
+            {optOn && opt === "failed" ? (
+              <span style={{ color: "var(--danger)" }}>Couldn&rsquo;t load {option?.label}. Switch it off and on to retry.</span>
+            ) : fetched === "failed" ? (
               <span style={{ color: "var(--danger)" }}>Failed</span>
             ) : waiting ? (
               "Loading…"

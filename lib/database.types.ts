@@ -166,6 +166,7 @@ export type Database = {
           pdf_bytes: number | null
           pdf_name: string | null
           pdf_path: string | null
+          pdf_purged_at: string | null
           reminder_id: string | null
           selection: Json | null
           template_id: string | null
@@ -180,6 +181,7 @@ export type Database = {
           pdf_bytes?: number | null
           pdf_name?: string | null
           pdf_path?: string | null
+          pdf_purged_at?: string | null
           reminder_id?: string | null
           selection?: Json | null
           template_id?: string | null
@@ -194,6 +196,7 @@ export type Database = {
           pdf_bytes?: number | null
           pdf_name?: string | null
           pdf_path?: string | null
+          pdf_purged_at?: string | null
           reminder_id?: string | null
           selection?: Json | null
           template_id?: string | null
@@ -2977,7 +2980,14 @@ export type Database = {
         Args: { p_application_id: string | null; p_reminder_id: string | null }
         Returns: Database["public"]["Tables"]["application_resumes"]["Row"][]
       }
+      begin_resume_purge: { Args: { p_tool?: string }; Returns: Json }
+      list_resume_pdfs: {
+        Args: never
+        Returns: Database["public"]["Tables"]["application_resumes"]["Row"][]
+      }
       remove_resume_file: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      resume_orphan_paths: { Args: never; Returns: string[] }
+      resume_purge_status: { Args: never; Returns: Json }
       resume_pdf_name: { Args: { p_company: string; p_day: string; p_n?: number }; Returns: string }
       resume_pdf_slug: { Args: { p_company: string }; Returns: string }
       search_job_descriptions: {

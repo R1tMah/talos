@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Database, Json } from "./database.types";
 import { checkPdf, isSubstringSearch, pdfPath, STARTER_PROMPT } from "./resume";
+import type { ZipSource } from "./resumeZip";
 import { dataChanged, showToast, undo, useDataChanged } from "./undo";
 
 type ResumeRow = Database["public"]["Tables"]["application_resumes"]["Row"];
@@ -190,7 +191,23 @@ async function headOf(file: Blob): Promise<Uint8Array> {
   return new Uint8Array(await file.slice(0, 8).arrayBuffer());
 }
 
-export type UploadResult = { status: "saved" } | { status: "refused"; reason: string } | { status: "failed"; path: string | null };
+export interface PurgeStatus {
+  /** Removed rows not yet purged. */
+  removed: number;
+  /** Purged rows whose file an earlier purge couldn't delete. */
+  leftover: number;
+  /** Files no row references, over an hour old. */
+  orphans: number;
+  /** How many files a purge would delete. */
+  files: number;
+}
+
+export type PurgeResult =
+  | { status: "done"; deleted: number }
+  | { status: "partial"; deleted: number; left: number | null }
+  | { status: "failed"; left: null };
+
+export type UploadResult ={ status: "saved" } | { status: "refused"; reason: string } | { status: "failed"; path: string | null };
 
 export const resumeApi = {
   /** Saved exactly as typed; '' clears it. */
@@ -249,6 +266,61 @@ export const resumeApi = {
     const { data, error } = await createClient().storage.from("resumes")
       .createSignedUrl(path, 60, downloadAs ? { download: downloadAs } : undefined);
     return error || !data ? null : data.signedUrl;
+  },
+
+  /**
+   * Every resume PDF that isn't removed, oldest first, for "Download all resumes".
+   * Null when the read fails.
+   */
+  allPdfs: async (): Promise<ZipSource[] | null> => {
+    // The database decides what counts (list_resume_pdfs), as list_resume_files does per page.
+    const { data, error } = await createClient().rpc("list_resume_pdfs");
+    if (error || !data) return null;
+    return data
+      .filter((r) => r.pdf_path)
+      .map((r) => ({ id: r.id, name: r.pdf_name ?? `resume_${r.id}.pdf`, path: r.pdf_path!, created: r.created_at }));
+  },
+
+  /** One PDF's bytes, through the owner-only Storage read. Null when it fails. */
+  downloadPdf: async (path: string): Promise<Uint8Array | null> => {
+    const { data, error } = await createClient().storage.from("resumes").download(path);
+    if (error || !data) return null;
+    return new Uint8Array(await data.arrayBuffer());
+  },
+
+  /** What "Purge removed files" would delete. Null when the read fails. */
+  purgeStatus: async (): Promise<PurgeStatus | null> => {
+    const { data, error } = await createClient().rpc("resume_purge_status");
+    const out = data as Partial<PurgeStatus> | null;
+    if (error || !out || typeof out.files !== "number") return null;
+    return { removed: out.removed ?? 0, leftover: out.leftover ?? 0, orphans: out.orphans ?? 0, files: out.files };
+  },
+
+  /**
+   * Permanently deletes removed resume files: the database marks the removed rows purged
+   * (so Undo can never restore them) and lists every file to delete; Storage then deletes
+   * them, allowed only for purged rows and old orphans. Reports how many files are left,
+   * read back afterwards, so a partial delete is never reported as done.
+   */
+  purge: async (): Promise<PurgeResult> => {
+    const db = createClient();
+    const begun = await db.rpc("begin_resume_purge", {});
+    const out = begun.data as { status?: string; paths?: string[] } | null;
+    if (begun.error || !out || (out.status !== "saved" && out.status !== "unchanged") || !Array.isArray(out.paths)) {
+      return { status: "failed", left: null };
+    }
+    let deleted = 0;
+    let failedBatch = false;
+    for (let i = 0; i < out.paths.length; i += 100) {
+      const { data, error } = await db.storage.from("resumes").remove(out.paths.slice(i, i + 100));
+      if (error || !data) failedBatch = true;
+      else deleted += data.length;
+    }
+    dataChanged();
+    const after = await resumeApi.purgeStatus();
+    const left = after ? after.files : null;
+    if (failedBatch || left !== 0) return { status: "partial", deleted, left };
+    return { status: "done", deleted };
   },
 
   setBaseText: async (base: BaseResume, text: string) =>

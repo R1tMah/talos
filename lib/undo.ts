@@ -131,7 +131,14 @@ export async function undo(actionId?: string | null): Promise<UndoResult> {
   const out = data as { status?: string; kind?: string; action?: ActionRow; redo_id?: string | null } | null;
   if (error || !out) return finish({ status: "failed" });
   if (out.status === "nothing") return finish({ status: "nothing" });
-  if (out.status === "conflict") return finish({ status: "conflict" });
+  if (out.status === "conflict") {
+    // A resume whose file was purged can never come back; say so rather than "changed since".
+    if (out.action?.table_name === "application_resumes" && (await isPurged(out.action as ActionRow & { row_id?: string }))) {
+      showToast({ text: "That resume file was purged, so it can't be restored.", tone: "error" });
+      return { status: "conflict" };
+    }
+    return finish({ status: "conflict" });
+  }
   if (out.status !== "done" || !out.action) return finish({ status: "failed" });
   const what = describeAction(out.action);
   // Undoing a set also stops the rest countdown it started.
@@ -153,6 +160,13 @@ export async function undoCalendarEvent(ev: { calendarId: string; eventId: strin
     showToast({ text: "Failed", tone: "error" });
   }
   return false;
+}
+
+/** Whether the resume row an action logged has been purged (its file deleted for good). */
+async function isPurged(a: { row_id?: string }): Promise<boolean> {
+  if (!a.row_id) return false;
+  const { data } = await createClient().from("application_resumes").select("pdf_purged_at").eq("id", a.row_id).maybeSingle();
+  return !!data?.pdf_purged_at;
 }
 
 function finish(r: UndoResult): UndoResult {

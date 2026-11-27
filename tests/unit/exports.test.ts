@@ -3,11 +3,11 @@
 // live exports (Nutrition, LeetCode, Callbacks, the notepads) query Supabase.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppEntry } from "@/lib/applicationsData";
+import { COLUMNS, type AppEntry } from "@/lib/applicationsData";
 import { toHM } from "@/lib/date";
 import { toCsv, toMarkdown, type TabExport } from "@/lib/exportTab";
 import type { Run } from "@/lib/runsData";
-import { applicationsExport, liftsExport, longTermExport, longTermText, runsExport, weightExport } from "@/lib/screenExports";
+import { applicationsExport, jdExportOption, liftsExport, longTermExport, longTermText, runsExport, weightExport } from "@/lib/screenExports";
 import { buildWeightLog, weightLogText } from "@/lib/weightLog";
 
 // ---- A Supabase stand-in that records each query and answers with canned rows ----
@@ -131,6 +131,65 @@ describe("Applications export", () => {
   it("is complete and round-trips through CSV", () => {
     expectComplete(t);
     expectCsvRoundTrip(t);
+  });
+});
+
+describe("Applications export: Include job descriptions", () => {
+  const apps: AppEntry[] = [
+    { id: "a1", date: "2026-10-20", time: "10:00", company: "Acme", position: "SWE", status: "Applied", resume: null },
+    { id: "a2", date: "2026-10-18", time: "09:00", company: "Beta", position: "Intern", status: "Rejected", resume: null },
+  ];
+  const jd = `We build "things", with C++ | Go\nand more.`;
+
+  beforeEach(() => {
+    db.tables = {};
+    db.fail = false;
+    db.calls = [];
+  });
+
+  it("off (the default): no job description column, no job_description read", () => {
+    const t = applicationsExport(apps);
+    expect(t.columns.map((c) => c.key)).not.toContain("job_description");
+    for (const r of t.rows) expect(r).not.toHaveProperty("job_description");
+    expect(t.body).toBeUndefined();
+    expect(toCsv(t).split("\n")[0]).toBe("Date,Company,Position,Status,Resume");
+    // The screen's own list query names its columns and leaves the job description out.
+    expect(COLUMNS).not.toMatch(/job_description/);
+    // Building the option reads nothing until it's switched on.
+    const load = vi.fn(async () => new Map([["a1", jd]]));
+    jdExportOption(apps, load);
+    expect(load).not.toHaveBeenCalled();
+    expect(db.calls).toEqual([]);
+  });
+
+  it("on: a Job description column, empty for an application without one, under each entry in markdown", async () => {
+    const t = await jdExportOption(apps, async () => new Map([["a1", jd]])).load();
+    expect(t).not.toBeNull();
+    expect(t!.columns.at(-1)).toEqual({ key: "job_description", label: "Job description" });
+    expect(t!.rows.map((r) => r.job_description)).toEqual([jd, ""]);
+    expect(t!.body).toBe("job_description");
+    expect(toMarkdown(t!)).toContain(`### Oct 20 · Acme · SWE · Applied\n${jd}`);
+    expectComplete(t!);
+    expectCsvRoundTrip(t!);
+  });
+
+  it("on: reads only id and job_description of live applications", async () => {
+    db.tables.applications = [
+      { id: "a1", job_description: jd, deleted_at: null },
+      { id: "a2", job_description: null, deleted_at: null },
+      { id: "gone", job_description: "deleted", deleted_at: "2026-10-01" },
+    ];
+    const t = await jdExportOption(apps).load();
+    expect(db.calls).toHaveLength(1);
+    expect(db.calls[0].table).toBe("applications");
+    expect(db.calls[0].steps).toContainEqual(["select", "id, job_description"]);
+    expect(db.calls[0].steps).toContainEqual(["is", "deleted_at", null]);
+    expect(t!.rows.map((r) => r.job_description)).toEqual([jd, ""]);
+  });
+
+  it("on: a failed read gives null (the sheet shows the failure instead of exporting without them)", async () => {
+    db.fail = true;
+    expect(await jdExportOption(apps).load()).toBeNull();
   });
 });
 

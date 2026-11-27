@@ -24,7 +24,7 @@ export const BASE_STATUSES = ["Applied", "OA Stage", "Interview", "Offer", "Reje
 export type WriteResult = { status: "saved" } | { status: "not_found" } | { status: "failed" };
 
 // Named columns: the list never loads job descriptions (long; read on the application's page).
-const COLUMNS = "id, applied_date, created_at, company, position, status, resume_name";
+export const COLUMNS = "id, applied_date, created_at, company, position, status, resume_name";
 
 const toEntry = (r: Pick<Row, "id" | "applied_date" | "created_at" | "company" | "position" | "status" | "resume_name">): AppEntry => ({
   id: r.id,
@@ -63,6 +63,16 @@ export function useApplicationsData() {
   }, [reload]);
 
   return { data, failed, reload };
+}
+
+/**
+ * Every live application's job description by id, for the export's "Include job
+ * descriptions" toggle; only called when it's switched on. Null when the read fails.
+ */
+export async function loadJobDescriptions(): Promise<Map<string, string> | null> {
+  const res = await createClient().from("applications").select("id, job_description").is("deleted_at", null);
+  if (res.error || !res.data) return null;
+  return new Map(res.data.map((r) => [r.id, r.job_description ?? ""]));
 }
 
 function parse(table: string, res: { data: Json | null; error: unknown }): WriteResult {

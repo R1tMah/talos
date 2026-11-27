@@ -54,18 +54,18 @@ export function ResumeFilesSection({ owner, readOnly = false }: { owner: ResumeO
   const [pending, setPending] = useState<{ file: File; uploaded: string | null; at: number } | null>(null);
 
   // Retry. An upload over an hour old isn't reused (reuseUpload); but if its attach did go
-  // through (only the response was lost), it's listed already, and uploading again would
-  // attach the same PDF twice.
+  // through (only the response was lost), it's recorded already, live or since removed, and
+  // uploading again would attach the same PDF twice. Re-upload only when it isn't.
   const retry = async (p: { file: File; uploaded: string | null; at: number }) => {
     const reuse = reuseUpload(p.uploaded, p.at, Date.now());
     if (p.uploaded && !reuse) {
       setBusy(true);
-      const attached = await resumeApi.isAttached(owner, p.uploaded);
+      const state = await resumeApi.pathState(p.uploaded);
       setBusy(false);
-      if (attached === null) return setError("Upload failed.");
-      if (attached) {
+      if (state === null) return setError("Upload failed.");
+      if (state !== "none") {
         setPending(null);
-        setError(null);
+        setError(state === "removed" ? "That file was saved, then removed. Undo the removal to bring it back." : null);
         return reload();
       }
     }

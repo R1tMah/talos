@@ -188,8 +188,8 @@ describe("purgeMessage and purgeWhat", () => {
     expect(purgeMessage({ status: "done", left: 0, skipped: 0 }).text).toMatch(/gone for good/);
     const kept = purgeMessage({ status: "done", left: 0, skipped: 1 });
     expect(kept.text).not.toMatch(/gone for good/);
-    expect(kept.text).toMatch(/1 file you confirmed had changed since .*already purged from another tab.*so this purge left it alone/);
-    expect(purgeMessage({ status: "partial", left: 2, skipped: 0 })).toEqual({ text: "2 files couldn't be deleted yet. Purge again to retry.", error: true });
+    expect(kept.text).toMatch(/1 file you confirmed had changed since .*purged from another tab.*so this purge didn't mark it/);
+    expect(purgeMessage({ status: "partial", left: 2, skipped: 0 })).toEqual({ text: "2 files still waiting to be deleted (from this purge or another one). Purge again to retry.", error: true });
     expect(purgeMessage({ status: "unknown", left: null, skipped: null }).error).toBe(true);
     expect(purgeMessage({ status: "unknown", left: 0, skipped: null }).text).not.toMatch(/gone for good/);
   });

@@ -2988,6 +2988,7 @@ export type Database = {
       remove_resume_file: { Args: { p_id: string; p_tool?: string }; Returns: Json }
       resume_orphan_paths: { Args: never; Returns: string[] }
       resume_purge_status: { Args: never; Returns: Json }
+      resume_path_state: { Args: { p_path: string }; Returns: string }
       resume_pdf_name: { Args: { p_company: string; p_day: string; p_n?: number }; Returns: string }
       resume_pdf_slug: { Args: { p_company: string }; Returns: string }
       search_job_descriptions: {

@@ -260,13 +260,13 @@ export function purgeWhat(p: Pick<PurgeStatus, "removed" | "leftover" | "orphans
 export function purgeMessage(res: PurgeResult): { text: string; error?: boolean } {
   const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
   const kept = res.skipped
-    ? ` ${files(res.skipped)} you confirmed had changed since (restored, removed again, attached, or already purged from another tab), so this purge left ${res.skipped === 1 ? "it" : "them"} alone.`
+    ? ` ${files(res.skipped)} you confirmed had changed since the list was shown (restored, removed again, attached, or purged from another tab), so this purge didn't mark ${res.skipped === 1 ? "it" : "them"}.`
     : "";
   if (res.status === "done") return res.skipped ? { text: `Purged the rest.${kept}` } : { text: "Purged. Those files are gone for good." };
-  if (res.status === "partial") return { text: `${files(res.left)} couldn't be deleted yet. Purge again to retry.${kept}`, error: true };
+  if (res.status === "partial") return { text: `${files(res.left)} still waiting to be deleted (from this purge or another one). Purge again to retry.${kept}`, error: true };
   if (res.left == null) return { text: "Couldn't confirm whether the purge finished. Reload this page to see what's left.", error: true };
   if (res.left === 0) return { text: "Nothing you confirmed is left to delete." };
-  return { text: `Couldn't confirm the purge finished: ${files(res.left)} still to delete. Purge again to retry.`, error: true };
+  return { text: `Couldn't confirm the purge finished: ${files(res.left)} still waiting to be deleted. Purge again to retry.`, error: true };
 }
 
 export type UploadResult = { status: "saved" } | { status: "refused"; reason: string } | { status: "failed"; path: string | null };
@@ -316,14 +316,13 @@ export const resumeApi = {
     return { status: "failed", path };
   },
 
-  /** Whether an uploaded path is already one of this item's live files; null when the read fails. */
-  isAttached: async (owner: Pick<ResumeOwner, "kind" | "id">, path: string): Promise<boolean | null> => {
-    const { data, error } = await createClient().rpc("list_resume_files", {
-      p_application_id: owner.kind === "application" ? owner.id : null,
-      p_reminder_id: owner.kind === "reminder" ? owner.id : null,
-    });
-    if (error || !data) return null;
-    return data.some((r) => r.pdf_path === path);
+  /**
+   * Whether an uploaded path is already recorded (resume_path_state): "live", "removed"
+   * (attached, then removed), or "none". Null when the read fails.
+   */
+  pathState: async (path: string): Promise<"live" | "removed" | "none" | null> => {
+    const { data, error } = await createClient().rpc("resume_path_state", { p_path: path });
+    return error || (data !== "live" && data !== "removed" && data !== "none") ? null : data;
   },
 
   /** Soft delete; the file stays, so Undo brings it back. */

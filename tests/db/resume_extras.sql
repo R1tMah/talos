@@ -241,3 +241,14 @@ select pg_temp.ok('no update policy on the resumes bucket (a file is never repla
 select pg_temp.ok('undoable_table still covers application_resumes and resume_templates',
   public.undoable_table('application_resumes') and public.undoable_table('resume_templates'));
 
+
+-- ---- Retry of a lost attach response: is the path already recorded? ----------------------------
+select pg_temp.ok('resume_path_state: live, removed (and purged), and never attached',
+  public.resume_path_state(pg_temp.get('late_path')) = 'live'
+  and public.resume_path_state(pg_temp.get('gone_path')) = 'removed'
+  and public.resume_path_state(pg_temp.get('new_orphan')) = 'none');
+select pg_temp.ok('anon can''t ask resume_path_state',
+  pg_temp.as_role('anon', '{}', format('select public.resume_path_state(%L)', pg_temp.get('late_path'))) = '42501');
+select pg_temp.ok('another signed-in user sees none of the owner''s paths',
+  pg_temp.as_role('authenticated', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}',
+    format('select public.resume_path_state(%L)', pg_temp.get('late_path'))) = 'none');

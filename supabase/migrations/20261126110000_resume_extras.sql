@@ -70,6 +70,20 @@ as $$
   order by f.created_at, f.id
 $$;
 
+-- ---- Retry of an attach whose response was lost ------------------------------------------------
+-- Whether an uploaded path is already recorded: 'live', 'removed' (attached, then removed,
+-- purged or not), or 'none'. The app re-uploads on a stale Retry only for 'none', so a lost
+-- response never ends with the same PDF attached twice.
+create function public.resume_path_state(p_path text)
+returns text
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce((select case when f.deleted_at is null then 'live' else 'removed' end
+                   from public.application_resumes f where f.pdf_path = p_path), 'none')
+$$;
+
 -- ---- What a purge would delete -------------------------------------------------------------
 -- Orphans: objects in the bucket that no row references, named the way the app names
 -- uploads ('<uuid>/<uuid>.pdf', the same shape the insert and delete policies take), and
@@ -249,6 +263,7 @@ create policy resumes_owner_purge on storage.objects for delete to authenticated
 -- ---- Execute rights ---------------------------------------------------------------------------
 revoke execute on function
   public.keep_resume_purged(),
+  public.resume_path_state(text),
   public.resume_row_version(uuid),
   public.list_resume_pdfs(),
   public.resume_orphan_paths(),
@@ -258,6 +273,7 @@ from public, anon;
 
 grant execute on function
   public.list_resume_pdfs(),
+  public.resume_path_state(text),
   public.resume_row_version(uuid),
   public.resume_orphan_paths(),
   public.resume_purge_status(),

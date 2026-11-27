@@ -319,6 +319,20 @@ describe("Review fixes", () => {
     );
   });
 
+  it("search indexes and matches the same text, with < and > as spaces", () => {
+    const sql = read("supabase/migrations/20261126100000_resume_slice1.sql");
+    const expr = "to_tsvector('english', translate(coalesce(job_description, ''), '<>', '  '))";
+    expect(sql).toContain(`using gin (${expr})`);
+    expect(sql).toContain("to_tsvector('english', translate(coalesce(a.job_description, ''), '<>', '  ')) @@ v_tsq");
+  });
+
+  it("Mark applied names its reminder to the job description carry, and applying moves removed files too", () => {
+    const sql = read("supabase/migrations/20261126100000_resume_slice1.sql");
+    expect(sql).toContain("perform set_config('talos.applying_reminder', p_id::text, true);");
+    expect(sql).toContain("perform set_config('talos.applying_reminder', '', true);");
+    expect(sql).toMatch(/where f\.reminder_id = any \(v_ids\) or f\.application_id = any \(v_old_apps\)/);
+  });
+
   it("uploaded PDFs aren't cached past their signed link's 60 seconds", () => {
     expect(read("lib/resumeData.ts")).toMatch(/upsert: false,[\s\S]{0,200}cacheControl: "0"/);
   });

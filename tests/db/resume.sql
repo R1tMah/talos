@@ -64,6 +64,21 @@ select public.set_reminder_job_description(pg_temp.get('rem3')::uuid, 'Data JD')
 select pg_temp.ok('with two reminders and no matching position, no job description is carried',
   (public.save_application('Zz Two Jd Co', 'Backend', '2099-11-02', 'Applied', null)::jsonb->'row'->>'job_description') is null);
 
+-- Two open reminders for one company and role (the first was applied, a second planned,
+-- then the first application undone): Mark applied on each carries its own posting.
+select pg_temp.put('remA', (public.add_application_reminder('Zz Twin Co', 'SWE', '2099-11-01')::jsonb->'row'->>'id'));
+select public.set_reminder_job_description(pg_temp.get('remA')::uuid, 'Posting one');
+select pg_temp.put('apA', public.apply_application_reminder(pg_temp.get('remA')::uuid, '2099-11-02', null)::text);
+select pg_temp.put('remB', (public.add_application_reminder('Zz Twin Co', 'SWE', '2099-11-03')::jsonb->'row'->>'id'));
+select public.set_reminder_job_description(pg_temp.get('remB')::uuid, 'Posting two');
+-- (Newer in real use; one test transaction gives both the same now().)
+update public.application_reminders set created_at = created_at + interval '1 minute' where id = pg_temp.get('remB')::uuid;
+select public.undo_action((pg_temp.get('apA')::jsonb->>'action_id')::uuid);
+select pg_temp.ok('Mark applied on the older of two matching reminders carries its own job description',
+  (public.apply_application_reminder(pg_temp.get('remA')::uuid, '2099-11-04', null)->'row'->>'job_description') = 'Posting one');
+select pg_temp.ok('the setting naming the reminder is cleared after the insert',
+  coalesce(current_setting('talos.applying_reminder', true), '') = '');
+
 -- #J5 Deleting the application soft-deletes it with its text.
 select pg_temp.put('gone', (public.save_application('Zz Gone Co', 'SWE', '2099-11-03', 'Applied', null)::jsonb->'row'->>'id'));
 select public.set_job_description(pg_temp.get('gone')::uuid, 'Quokkaflux at a deleted company');
@@ -111,10 +126,15 @@ select pg_temp.ok('marker characters inside a job description are stripped from 
   (select bool_and(x->>'snippet' not like '%' || chr(57344) || 'mark%')
      from jsonb_array_elements(public.search_job_descriptions('quokkaflux')->'results') x));
 
+select pg_temp.put('app_b2', (public.save_application('Zz Bracket Co', 'Java', '2099-11-05', 'Applied', null)::jsonb->'row'->>'id'));
 select public.set_job_description(pg_temp.get('newer')::uuid, 'Quokkaflux & List<T> generics, a < b > c');
 select pg_temp.ok('#S5 tag-like text survives in snippets (List<T> keeps its <T>)',
   (select bool_or(x->>'snippet' like '%List<T>%')
      from jsonb_array_elements(public.search_job_descriptions('quokkaflux')->'results') x));
+
+select public.set_job_description(pg_temp.get('app_b2')::uuid, 'Uses List<CompletableFuture> heavily');
+select pg_temp.ok('#S1 a word inside <...> is found by keyword search',
+  (select bool_or(x->>'company' = 'Zz Bracket Co') from jsonb_array_elements(public.search_job_descriptions('CompletableFuture')->'results') x));
 
 select pg_temp.ok('an empty search returns nothing',
   (public.search_job_descriptions('   ')->>'matches')::int = 0);
@@ -289,8 +309,8 @@ select pg_temp.ok('#D67 the move is logged: one apply action with before and aft
                                     and after->'reminder_id' = 'null'::jsonb)
      from public.actions where table_name = 'application_resumes' and tool = 'apply'
       and row_id = (pg_temp.get('r5a')::jsonb->'row'->>'id')::uuid));
-select pg_temp.ok('a removed file isn''t moved',
-  (select reminder_id = pg_temp.get('rem5')::uuid and application_id is null and deleted_at is not null
+select pg_temp.ok('a removed file moves too, and stays removed',
+  (select application_id = pg_temp.get('app1')::uuid and reminder_id is null and deleted_at is not null
      from public.application_resumes where id = (pg_temp.get('r5b')::jsonb->'row'->>'id')::uuid));
 select pg_temp.ok('#D67 once applied, the to-apply item takes no more files',
   public.attach_resume_pdf(null, pg_temp.get('rem5')::uuid, pg_temp.pdf(pg_temp.get('rem5')))::jsonb->>'status' = 'invalid');
@@ -350,16 +370,32 @@ select pg_temp.ok('an application that closes no item moves no file',
      from public.application_resumes where id = (pg_temp.get('r7')::jsonb->'row'->>'id')::uuid));
 
 -- Files never get stranded. Remove a file on an item, apply, then Undo the remove: the
--- restored row is still on the (now closed) item, and the application's page lists it.
+-- removed row moved with the others, so the Undo reports a conflict and restores nothing.
 select pg_temp.put('rem9', (public.add_application_reminder('Zz Resume Strand Co', 'SWE', '2099-11-01')::jsonb->'row'->>'id'));
 select pg_temp.put('r9', public.attach_resume_pdf(null, pg_temp.get('rem9')::uuid, pg_temp.pdf(pg_temp.get('rem9')))::text);
 select pg_temp.put('r9rm', public.remove_resume_file((pg_temp.get('r9')::jsonb->'row'->>'id')::uuid)::text);
 select pg_temp.put('app9', (public.apply_application_reminder(pg_temp.get('rem9')::uuid, '2099-11-02', null)::jsonb->'row'->>'id'));
 select pg_temp.put('u9', public.undo_action((pg_temp.get('r9rm')::jsonb->>'action_id')::uuid)::text);
-select pg_temp.ok('a file restored onto an applied item shows on its application',
-  pg_temp.get('u9')::jsonb->>'status' = 'done'
-  and exists (select 1 from public.list_resume_files(pg_temp.get('app9')::uuid, null) f where f.id = (pg_temp.get('r9')::jsonb->'row'->>'id')::uuid),
+select pg_temp.ok('Undo of a removal made before applying is a conflict (the file moved), not a stranded file',
+  pg_temp.get('u9')::jsonb->>'status' = 'conflict'
+  and (select application_id = pg_temp.get('app9')::uuid and deleted_at is not null
+         from public.application_resumes where id = (pg_temp.get('r9')::jsonb->'row'->>'id')::uuid),
   pg_temp.get('u9'));
+
+-- The longer path: attach, apply as A, Undo A, remove the file on the reopened item, apply
+-- as B, then Undo the removal.
+select pg_temp.put('rem11', (public.add_application_reminder('Zz Resume Long Co', 'SWE', '2099-11-01')::jsonb->'row'->>'id'));
+select pg_temp.put('r11', public.attach_resume_pdf(null, pg_temp.get('rem11')::uuid, pg_temp.pdf(pg_temp.get('rem11')))::text);
+select pg_temp.put('ap11a', public.apply_application_reminder(pg_temp.get('rem11')::uuid, '2099-11-02', null)::text);
+select public.undo_action((pg_temp.get('ap11a')::jsonb->>'action_id')::uuid);
+select pg_temp.put('r11rm', public.remove_resume_file((pg_temp.get('r11')::jsonb->'row'->>'id')::uuid)::text);
+select pg_temp.put('ap11b', public.apply_application_reminder(pg_temp.get('rem11')::uuid, '2099-11-03', null)::text);
+select pg_temp.put('u11', public.undo_action((pg_temp.get('r11rm')::jsonb->>'action_id')::uuid)::text);
+select pg_temp.ok('that Undo is a conflict, and the removed file sits on B',
+  pg_temp.get('u11')::jsonb->>'status' = 'conflict'
+  and (select application_id = (pg_temp.get('ap11b')::jsonb->'row'->>'id')::uuid and deleted_at is not null
+         from public.application_resumes where id = (pg_temp.get('r11')::jsonb->'row'->>'id')::uuid),
+  pg_temp.get('u11'));
 
 -- Apply, Undo, attach on the reopened item, then Redo the application: Redo re-links the
 -- item without moving its new file, and the application's page still lists it.
@@ -373,6 +409,16 @@ select pg_temp.ok('after Redo of the application, a file attached in between sho
   and exists (select 1 from public.list_resume_files((pg_temp.get('ap10')::jsonb->'row'->>'id')::uuid, null) f
               where f.id = (pg_temp.get('r10')::jsonb->'row'->>'id')::uuid),
   pg_temp.get('redo10'));
+-- Whatever happened above, every live file is listed on a page that shows: a live
+-- application, or an open to-apply item.
+select pg_temp.ok('no live file is stranded (each is listed by a live application or an open to-apply item)',
+  not exists (
+    select 1 from public.application_resumes f
+    where f.deleted_at is null
+      and not exists (select 1 from public.applications a, public.list_resume_files(a.id, null) l
+                      where a.deleted_at is null and l.id = f.id)
+      and not exists (select 1 from public.open_application_reminders r, public.list_resume_files(null, r.id) l
+                      where l.id = f.id)));
 select pg_temp.ok('a removed file isn''t listed, and listing needs exactly one id',
   not exists (select 1 from public.list_resume_files(null, pg_temp.get('rem5')::uuid) f where f.id = (pg_temp.get('r5b')::jsonb->'row'->>'id')::uuid)
   and not exists (select 1 from public.list_resume_files(null, null))

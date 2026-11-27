@@ -19,8 +19,11 @@ alter table public.applications
   add column job_description text,
   add column job_description_updated_at timestamptz;
 
+-- < and > count as spaces, so a word inside them ("List<CompletableFuture>") is indexed;
+-- the parser would otherwise take <...> for a tag and skip it. search_job_descriptions
+-- matches on this same expression.
 create index applications_jd_fts on public.applications
-  using gin (to_tsvector('english', coalesce(job_description, '')));
+  using gin (to_tsvector('english', translate(coalesce(job_description, ''), '<>', '  ')));
 
 alter table public.application_reminders
   add column job_description text,
@@ -145,8 +148,10 @@ $$;
 -- Before an application is inserted (any way: the Applications tab, a reminder's Apply,
 -- chat, an import), take the job description from the open reminder that the insert will
 -- close, matched exactly as close_apply_reminders matches: same company, and the same
--- position or the only open reminder for that company. Done before the insert, so the
--- row the write function logs in actions already has it and Undo stays consistent.
+-- position or the only open reminder for that company. A reminder's own Mark applied
+-- (apply_application_reminder, below) names its reminder, which wins over that guess.
+-- Done before the insert, so the row the write function logs in actions already has it
+-- and Undo stays consistent.
 create function public.carry_job_description()
 returns trigger
 language plpgsql
@@ -155,6 +160,7 @@ as $$
 declare
   v_open public.application_reminders[];
   v_pick public.application_reminders;
+  v_chosen uuid := nullif(current_setting('talos.applying_reminder', true), '')::uuid;
 begin
   if new.job_description is not null then
     return new;
@@ -166,10 +172,15 @@ begin
   where r.deleted_at is null and a.id is null
     and lower(btrim(r.company)) = lower(btrim(new.company));
 
-  select x.* into v_pick
-  from unnest(v_open) x
-  where lower(btrim(x.position)) = lower(btrim(coalesce(new.position, '')))
-  limit 1;
+  if v_chosen is not null then
+    select x.* into v_pick from unnest(v_open) x where x.id = v_chosen;
+  end if;
+  if v_pick.id is null then
+    select x.* into v_pick
+    from unnest(v_open) x
+    where lower(btrim(x.position)) = lower(btrim(coalesce(new.position, '')))
+    limit 1;
+  end if;
   if v_pick.id is null and cardinality(v_open) = 1 then
     v_pick := v_open[1];
   end if;
@@ -185,6 +196,46 @@ $$;
 create trigger applications_carry_job_description
 before insert on public.applications
 for each row execute function public.carry_job_description();
+
+-- Mark applied on a reminder, as 20261013191216_application_reminders defines it, plus
+-- naming that reminder to carry_job_description for the insert (a transaction-local
+-- setting, cleared right after), so two open reminders for one company and role can't
+-- swap job descriptions.
+create or replace function public.apply_application_reminder(p_id uuid, p_date date, p_resume_name text default null, p_tool text default 'manual')
+returns jsonb
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_rem public.application_reminders;
+  v_app public.applications;
+  v_action uuid;
+begin
+  select r.* into v_rem
+  from public.application_reminders r
+  left join public.applications a on a.id = r.application_id and a.deleted_at is null
+  where r.id = p_id and r.deleted_at is null and a.id is null
+  for update of r;
+  if not found then
+    return jsonb_build_object('status', 'not_found');
+  end if;
+
+  perform set_config('talos.applying_reminder', p_id::text, true);
+  insert into public.applications (company, position, applied_date, status, resume_name)
+  values (v_rem.company, v_rem.position, p_date, 'Applied', nullif(btrim(p_resume_name), ''))
+  returning * into v_app;
+  perform set_config('talos.applying_reminder', '', true);
+
+  insert into public.actions (tool, table_name, row_id, before, after)
+  values (p_tool, 'applications', v_app.id, null, to_jsonb(v_app))
+  returning id into v_action;
+
+  -- The link itself is bookkeeping; it's what "open" is computed from, so no separate action.
+  update public.application_reminders set application_id = v_app.id where id = p_id;
+
+  return jsonb_build_object('status', 'saved', 'row', to_jsonb(v_app), 'action_id', v_action);
+end;
+$$;
 
 -- ---- Write functions ---------------------------------------------------------------------------
 
@@ -407,8 +458,11 @@ $$;
 
 -- ---- Applying moves a to-apply item's resume files onto the application -------------------
 -- close_apply_reminders (20261025180000) links the open reminders a new application closes.
--- Same matching, plus: the live resume rows of those reminders move to the new application,
--- one actions row each (tool 'apply', before and after), so Undo stays consistent.
+-- Same matching, plus: every resume row of those reminders (and of the deleted applications
+-- they were linked to) moves to the new application, removed rows too, one actions row each
+-- (tool 'apply', before and after). Moving removed rows means a later Undo of their
+-- removal finds them changed and reports a conflict, instead of restoring a file onto a
+-- parent that no page lists any more.
 --
 -- Undoing the application soft-deletes it and the reminder opens again, still linked to
 -- that deleted application. Its moved rows stay on the deleted application, and the
@@ -446,8 +500,7 @@ begin
 
   for v_before in
     select f.* from public.application_resumes f
-    where f.deleted_at is null
-      and (f.reminder_id = any (v_ids) or f.application_id = any (v_old_apps))
+    where f.reminder_id = any (v_ids) or f.application_id = any (v_old_apps)
     order by f.created_at
     for update
   loop
@@ -671,7 +724,7 @@ begin
                chr(57346) || chr(57347), '<>') as snippet
       from public.applications a
       where a.deleted_at is null and a.job_description is not null
-        and to_tsvector('english', coalesce(a.job_description, '')) @@ v_tsq
+        and to_tsvector('english', translate(coalesce(a.job_description, ''), '<>', '  ')) @@ v_tsq
     ) r;
   end if;
 

@@ -17,6 +17,7 @@ import {
   groupBank,
   parseSectionOrder,
   tagLabel,
+  templateChanges,
   toggleTag,
   unknownSections,
   type BankBulletRow,
@@ -541,7 +542,8 @@ function TemplateCard({ t }: { t: TemplateRow }) {
               type="button"
               className="btn btn-sm btn-primary"
               onClick={async () => {
-                const p = problemOf(await bankApi.updateTemplate(t, { name, preambleTex: preamble, headerTex: header, sectionOrder: parseSectionOrder(order) }));
+                // Only the fields edited here, so a save never writes back another tab's older text.
+                const p = problemOf(await bankApi.updateTemplate(t, templateChanges(t, { name, preambleTex: preamble, headerTex: header, sectionOrder: parseSectionOrder(order) })));
                 setError(p);
                 if (!p) setOpen(false);
               }}

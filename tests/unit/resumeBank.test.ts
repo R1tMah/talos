@@ -13,6 +13,7 @@ import {
   groupBank,
   parseSectionOrder,
   readBaseSelection,
+  templateChanges,
   toggleTag,
   unknownSections,
   type BankBulletRow,
@@ -375,6 +376,15 @@ describe("Review fixes (slice 2)", () => {
     expect(spacingCollisions(plan.merged)).toHaveLength(1);
     expect(plan.problems.some((p) => /differ only in spacing or line breaks/.test(p))).toBe(true);
     expect(spacingCollisions(planImport(SWE, SWE2).merged)).toEqual([]);
+  });
+
+  it("a template save sends only the fields that editor changed", () => {
+    const opened = { name: "SWE", preambleTex: "P", headerTex: "H", sectionOrder: ["Education", "Experience"] };
+    expect(templateChanges(opened, { ...opened, name: "SWE 2" })).toEqual({ name: "SWE 2" });
+    expect(templateChanges(opened, { ...opened })).toEqual({});
+    expect(templateChanges(opened, { ...opened, headerTex: "H ", sectionOrder: ["Experience", "Education"] }))
+      .toEqual({ headerTex: "H ", sectionOrder: ["Experience", "Education"] });
+    expect(read("components/resume/ResumeBank.tsx")).toContain("bankApi.updateTemplate(t, templateChanges(t, {");
   });
 
   it("the bank reloads after every write, and a failed removal says so", () => {

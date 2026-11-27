@@ -130,6 +130,27 @@ export function baseSummary(sel: BaseSelection): string {
   return `${p(sel.entries.length, "entry").replace("entrys", "entries")} · ${p(bullets, "bullet")} · ${p(sel.skill_lines.length, "skill line")}`;
 }
 
+export interface TemplateText {
+  name: string;
+  preambleTex: string;
+  headerTex: string;
+  sectionOrder: string[];
+}
+
+/**
+ * Only the template fields an editor changed from what it opened with. Unchanged ones are
+ * left out (the database keeps them), so saving a rename in one tab never writes back an
+ * older header another tab has since saved.
+ */
+export function templateChanges(opened: TemplateText, edited: TemplateText): Partial<TemplateText> {
+  const out: Partial<TemplateText> = {};
+  if (edited.name !== opened.name) out.name = edited.name;
+  if (edited.preambleTex !== opened.preambleTex) out.preambleTex = edited.preambleTex;
+  if (edited.headerTex !== opened.headerTex) out.headerTex = edited.headerTex;
+  if (edited.sectionOrder.join("\n") !== opened.sectionOrder.join("\n")) out.sectionOrder = edited.sectionOrder;
+  return out;
+}
+
 /** "3 of 41 bullets mention “kubernetes”" */
 export function bulletCountLine(matches: number, total: number, q: string): string {
   return `${matches} of ${total} ${total === 1 ? "bullet" : "bullets"} ${matches === 1 ? "mentions" : "mention"} “${q.trim()}”`;

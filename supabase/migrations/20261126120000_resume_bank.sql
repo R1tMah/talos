@@ -171,21 +171,22 @@ as $$
 $$;
 
 -- Dates as stored: a field, with each LaTeX `--` (copied from a .tex) as the en dash the
--- import's parser stores, so a typed entry and an imported one get the same key.
+-- import's parser stores (the same rule as its dates(): every `--`, so `---` becomes `–-`),
+-- so a typed entry and an imported one get the same key.
 create function public.resume_dates(p text)
 returns text
 language sql
 immutable
 set search_path = ''
 as $$
-  select regexp_replace(public.resume_field(p), '(?<!-)--(?!-)', '–', 'g')
+  select replace(public.resume_field(p), '--', '–')
 $$;
 
 -- One bullet per entry, format and whitespace-collapsed text; one skill line per category
 -- (any case) and collapsed list. Enforced here so nothing (two tabs, an Undo restoring a
 -- removed row, the import) can leave two live copies: the write that would fails instead.
-create unique index resume_bullets_text on public.resume_bullets (entry_id, format, public.resume_norm_text(body)) where deleted_at is null;
-create unique index resume_skill_lines_text on public.resume_skill_lines (lower(category), public.resume_norm_text(body)) where deleted_at is null;
+create unique index resume_bullets_text on public.resume_bullets (entry_id, format, md5(public.resume_norm_text(body))) where deleted_at is null;
+create unique index resume_skill_lines_text on public.resume_skill_lines (md5(lower(category) || chr(31) || public.resume_norm_text(body))) where deleted_at is null;
 
 -- What's wrong with a base_selection, or null when it's well formed and every id it names
 -- exists in the bank (removed rows count: a removed row's id is still that row).
@@ -844,6 +845,7 @@ set search_path = ''
 as $$
 declare
   v_ids jsonb := '{}';        -- payload key -> row id
+  v_claimed jsonb := '{}';    -- row id -> payload key: two keys must never resolve to one row
   v_e jsonb;
   v_b jsonb;
   v_t jsonb;
@@ -924,6 +926,13 @@ begin
         v_counts := jsonb_set(v_counts, '{entries_updated}', to_jsonb((v_counts->>'entries_updated')::int + 1));
       end if;
     end if;
+    -- Two payload items that the bank matches to one row (case folding that differs between
+    -- JavaScript and Postgres, say) would make one template render the other's text: stop.
+    if v_claimed ? v_entry.id::text then
+      raise exception 'import_resume_bank: % and % match the same bank row; make them identical in the source files, then import again',
+        v_claimed->>(v_entry.id::text), v_e->>'key';
+    end if;
+    v_claimed := v_claimed || jsonb_build_object(v_entry.id::text, v_e->>'key');
     v_ids := v_ids || jsonb_build_object(v_e->>'key', v_entry.id);
 
     v_j := 0;
@@ -964,6 +973,13 @@ begin
           v_counts := jsonb_set(v_counts, '{bullets_updated}', to_jsonb((v_counts->>'bullets_updated')::int + 1));
         end if;
       end if;
+      -- Two payload items that the bank matches to one row (case folding that differs between
+      -- JavaScript and Postgres, say) would make one template render the other's text: stop.
+      if v_claimed ? v_bullet.id::text then
+        raise exception 'import_resume_bank: % and % match the same bank row; make them identical in the source files, then import again',
+          v_claimed->>(v_bullet.id::text), v_b->>'key';
+      end if;
+      v_claimed := v_claimed || jsonb_build_object(v_bullet.id::text, v_b->>'key');
       v_ids := v_ids || jsonb_build_object(v_b->>'key', v_bullet.id);
     end loop;
   end loop;
@@ -1003,6 +1019,13 @@ begin
         v_counts := jsonb_set(v_counts, '{skill_lines_updated}', to_jsonb((v_counts->>'skill_lines_updated')::int + 1));
       end if;
     end if;
+    -- Two payload items that the bank matches to one row (case folding that differs between
+    -- JavaScript and Postgres, say) would make one template render the other's text: stop.
+    if v_claimed ? v_line.id::text then
+      raise exception 'import_resume_bank: % and % match the same bank row; make them identical in the source files, then import again',
+        v_claimed->>(v_line.id::text), v_x->>'key';
+    end if;
+    v_claimed := v_claimed || jsonb_build_object(v_line.id::text, v_x->>'key');
     v_ids := v_ids || jsonb_build_object(v_x->>'key', v_line.id);
   end loop;
 

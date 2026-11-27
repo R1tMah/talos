@@ -145,6 +145,18 @@ select pg_temp.ok('two bullets in one payload that differ only in spacing stop t
   pg_temp.err(format($$select public.import_resume_bank(%L::jsonb)$$, jsonb_set(pg_temp.get('payload')::jsonb,
     '{entries,2,bullets}', $j$[{"key": "t0", "body": "A % note\nB", "format": "latex", "tags": ["aiml"]},
                               {"key": "t1", "body": "A % note B", "format": "latex", "tags": ["aiml"]}]$j$::jsonb))) is not null);
+-- Two payload entries the bank folds to one key (the script's keys differ, as with case
+-- folding that differs between JavaScript and Postgres) stop the import.
+select pg_temp.put('actions3', (select count(*)::text from public.actions));
+select pg_temp.ok('two payload entries that match one bank row stop the import and keep nothing',
+  pg_temp.err(format($$select public.import_resume_bank(%L::jsonb)$$, jsonb_set(pg_temp.get('payload')::jsonb, '{entries}',
+    (pg_temp.get('payload')::jsonb->'entries') || jsonb_build_array(
+      (pg_temp.get('payload')::jsonb->'entries'->0) || '{"key": "acme-folded", "org": "ZZ ACME", "bullets": []}'::jsonb)))) = 'P0001'
+  and (select count(*)::text from public.actions) = pg_temp.get('actions3')
+  and (select org = 'Zz Acme' from public.resume_entries where id = pg_temp.get('acme')::uuid));
+-- A long bullet within the 5,000-character limit fits the unique index (it holds a digest).
+select pg_temp.ok('a 4,900-character bullet saves',
+  (public.save_bullet_to_bank(pg_temp.get('beta')::uuid, (select string_agg(md5(i::text), ' ') from generate_series(1, 148) i), 'plain', '{}')->>'status') = 'saved');
 
 -- Dates copied from a .tex (`--`) get the en dash the import stores, so the keys agree.
 select pg_temp.put('dd', public.add_resume_entry('experience', 'Zz Dasher', 'Zz Dash Co', null, 'May 2025 -- Aug. 2025', null, null)::text);
@@ -152,8 +164,8 @@ select pg_temp.ok('a typed -- in dates is stored as an en dash',
   pg_temp.get('dd')::jsonb->'row'->>'dates_text' = 'May 2025 – Aug. 2025');
 select pg_temp.ok('so the same entry with an en dash is the same key',
   (public.add_resume_entry('experience', 'Zz Dasher', 'Zz Dash Co', null, 'May 2025 – Aug. 2025', null, null)->>'status') = 'exists');
-select pg_temp.ok('an em dash (---) is left alone',
-  (public.add_resume_entry('experience', 'Zz Dasher', 'Zz Dash Co', null, '2024---2025', null, null)->'row'->>'dates_text') = '2024---2025');
+select pg_temp.ok('--- becomes what the parser makes of it (en dash then hyphen)',
+  (public.add_resume_entry('experience', 'Zz Dasher', 'Zz Dash Co', null, '2024---2025', null, null)->'row'->>'dates_text') = '2024–-2025');
 
 -- A bad payload keeps nothing: the whole import is one transaction.
 select pg_temp.put('actions2', (select count(*)::text from public.actions));

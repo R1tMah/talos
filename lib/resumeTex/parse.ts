@@ -1,9 +1,12 @@
 // parse(): read one resume .tex (Jake's Resume style) into a ParsedTemplate, by counting braces.
 // Deterministic. Never repairs: anything it can't read exactly is skipped and reported.
 
-import { latexToPlain, unbalancedBraceIndex, urlProblem } from "./escape";
-import { excerpt, findUncommented, inComment, lineIndex, readGroup, readMacro, skipSpace, stripComments, unwrap } from "./scan";
-import type { Bullet, Entry,ParsedTemplate, ParseWarning, SectionKey, SkillLine, SkippedItem } from "./types";
+import { latexToPlain, urlProblem } from "./escape";
+import { excerpt, findUncommented, inComment, lineIndex, readGroup, readMacro, skipSpace, stripComments, stripCommentsTeX, unwrap } from "./scan";
+import type { Bullet, Entry, ParsedTemplate, ParseWarning, SectionKey, SkillLine, SkippedItem } from "./types";
+
+/** Resume macros that belong in a section, never in the header. */
+export const HEADER_CONTENT = /\\resume(?:Item|Subheading|ProjectHeading|SubHeadingListStart|ItemListStart)(?![A-Za-z])/;
 
 /** Section titles the parser knows, lowercased with spaces collapsed. Anything else is unknown. */
 export const SECTION_ALIASES: Readonly<Record<SectionKey, readonly string[]>> = {
@@ -95,7 +98,12 @@ export function parse(tex: string): ParsedTemplate {
 
   const spans = findSections(tex, bodyStart, bodyEnd, lineOf, warnings);
   const firstSection = spans.length ? spans[0].start : bodyEnd;
-  if (result.hasDocument) result.headerTex = tex.slice(bodyStart, firstSection);
+  if (result.hasDocument) {
+    result.headerTex = tex.slice(bodyStart, firstSection);
+    if (HEADER_CONTENT.test(stripCommentsTeX(result.headerTex))) {
+      warnings.push({ code: "header-has-content", message: "The header holds \\resume... macros, so a section command was probably not recognized. The import check fails until it's fixed.", line: lineOf(bodyStart) });
+    }
+  }
   else if (tex.slice(0, firstSection).trim() !== "") {
     skipped.push({ reason: "stray-text", message: "Text before the first section, with no \\begin{document} to make it a header.", line: 1, excerpt: excerpt(tex.slice(0, firstSection)) });
   }
@@ -135,34 +143,62 @@ function flagPlaceholderUrls(tex: string, lineOf: (p: number) => number, warning
 
 function findSections(tex: string, from: number, to: number, lineOf: (p: number) => number, warnings: ParseWarning[]): SectionSpan[] {
   const starts: { start: number; brace: number }[] = [];
-  // Brace depth (escape- and comment-aware) at each position from `from`, so a \section inside
-  // an unknown wrapper macro's argument isn't a boundary. If the body's braces don't balance,
-  // depth can't be trusted, so every \section counts (the unbalanced item is reported anyway).
-  let scanned = from;
-  let depth = 0;
-  const depthAt = (pos: number) => {
-    for (; scanned < pos; scanned++) {
-      const c = tex[scanned];
-      if (c === "\\") scanned++;
-      else if (c === "%") {
-        const nl = tex.indexOf("\n", scanned);
-        scanned = (nl < 0 ? to : nl) - 1;
-      } else if (c === "{") depth++;
-      else if (c === "}") depth = Math.max(0, depth - 1);
-    }
-    return depth;
+  // Brace depth (escape- and comment-aware) at each position, so a \section inside an unknown
+  // wrapper macro's argument isn't a boundary. A \resumeItem or heading whose argument doesn't
+  // balance is stepped over locally (the same rule parse uses to skip it), so it doesn't throw
+  // off the depth of everything after it. If depth still doesn't come back to 0 by the end,
+  // it can't be trusted, and every \section counts.
+  const depthScanner = () => {
+    let scanned = from;
+    let depth = 0;
+    return (pos: number) => {
+      while (scanned < pos) {
+        const c = tex[scanned];
+        if (c === "\\") {
+          const { name, end: afterName } = readMacro(tex, scanned);
+          if (name === "resumeItem" || name === "resumeSubheading" || name === "resumeProjectHeading") {
+            let j = skipSpace(tex, afterName, to);
+            while (tex[j] === "{") {
+              const g = readGroup(tex, j, to);
+              if (!g.ok) {
+                j = Math.max(g.end, j + 1);
+                break;
+              }
+              j = g.end;
+              if (name === "resumeItem") break;
+              j = skipSpace(tex, j, to);
+            }
+            scanned = j;
+            continue;
+          }
+          scanned = Math.max(afterName, scanned + 2);
+        } else if (c === "%") {
+          const nl = tex.indexOf("\n", scanned);
+          scanned = nl < 0 ? to : nl + 1;
+        } else {
+          if (c === "{") depth++;
+          else if (c === "}") depth = Math.max(0, depth - 1);
+          scanned++;
+        }
+      }
+      return depth;
+    };
   };
-  const balanced = unbalancedBraceIndex(tex.slice(from, to)) < 0;
-  const re = /\\section\*?[ \t]*\{|^[ \t]*section\*?[ \t]*\{/gm;
+  const trusted = depthScanner()(to) === 0;
+  const depthAt = depthScanner();
+  const re = /\\section\*?\s*\{|^[ \t]*section\*?\s*\{/gm;
   re.lastIndex = from;
   for (let m = re.exec(tex); m && m.index < to; m = re.exec(tex)) {
     if (inComment(tex, m.index)) continue;
-    if (balanced && depthAt(m.index) > 0) continue;
+    if (trusted && depthAt(m.index) > 0) continue;
     const brace = m.index + m[0].length - 1;
     const bare = !m[0].includes("\\");
     const start = bare ? m.index + (m[0].length - m[0].trimStart().length) : m.index;
     if (bare) {
       warnings.push({ code: "missing-backslash", message: "This line starts with section{ and no backslash, which may be a paste cut. It was read as \\section{.", line: lineOf(start) });
+    }
+    if (m[0].includes("*")) {
+      warnings.push({ code: "starred-section", message: "A starred \\section* is read as a section, but the output writes \\section without the star, so the import check will fail.", line: lineOf(start) });
     }
     starts.push({ start, brace });
   }
@@ -274,6 +310,8 @@ function readEntries(
     }
     const { name, end: afterName } = readMacro(tex, i);
     if (LIST_MACROS.has(name)) {
+      // A closed item list ends its heading's bullets: a later list needs a recognized heading.
+      if (name === "resumeItemListEnd") current = null;
       i = afterName;
       continue;
     }

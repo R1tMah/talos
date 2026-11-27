@@ -751,6 +751,52 @@ describe("resumeTex: review fixes", () => {
     expect(matchText("Shipped  it % note\n")).toBe(matchText("Shipped it % note"));
   });
 
+  it("round 4 (1): a space between text and a macro outside braces is kept", () => {
+    expect(layoutForGolden("\\begin{center}\nAlex \\textbf{Example}\n\\end{center}")).not.toBe(layoutForGolden("\\begin{center}\nAlex\\textbf{Example}\n\\end{center}"));
+    expect(goldenCheck(SWE).ok).toBe(true);
+  });
+
+  it("round 4 (12): a line break \\\\ before a comment continuation isn't read as a control word", () => {
+    const sel: Selection = { entries: [{ kind: "experience", title: "E", bullets: [{ body: "Tools \\\\Type%\nScript", format: "latex" }] }], skillLines: [] };
+    expect(toPlainText({ sectionOrder: ["Experience"] }, sel)).toBe("EXPERIENCE\nE\n- Tools TypeScript");
+  });
+
+  it("round 4 (17): an unbalanced bullet earlier doesn't expose a wrapped draft section", () => {
+    const src = frag("\\resumeItem{Broken {brace}\n\\resumeItem{Real}") + "\\draftonly{\n\\section{Projects}\n\\resumeSubHeadingListStart\n\\resumeProjectHeading{\\textbf{Draft}}{}\n\\resumeSubHeadingListEnd\n}\n";
+    const p = parse(src);
+    expect(p.sectionOrder).toEqual(["Experience"]);
+    expect(p.sections.projects).toEqual([]);
+    expect(p.sections.experience[0].bullets.map((b) => b.body)).toEqual(["Real"]);
+  });
+
+  it("round 4 (19): \\section with its title on the next line is still a section; a header holding entries fails the gate", () => {
+    const split = SWE.replace("\\section{Experience}", "\\section\n{Experience}");
+    const p = parse(split);
+    expect(p.sectionOrder).toEqual(["Education", "Experience", "Projects", "Technical Skills"]);
+    expect(p.sections.experience).toHaveLength(2);
+    expect(goldenCheck(split).ok).toBe(true);
+    // If a section command is ever missed, the entries land in the header: reported, and the gate fails.
+    const missed = SWE.replace("\\section{Education}", "\\sectionx{Education}").replace("\\section{Experience}", "\\sectionx{Experience}");
+    const m = parse(missed);
+    expect(m.warnings.map((w) => w.code)).toContain("header-has-content");
+    const g = goldenCheck(missed);
+    expect(g.ok).toBe(false);
+    expect(g.reason).toContain("header");
+  });
+
+  it("round 4 (20): bullets after an unknown heading aren't attached to the previous entry", () => {
+    const p = parse(
+      "\\section{Experience}\n\\resumeSubHeadingListStart\n\\resumeSubheading\n{Engineer}{\\textbf{2025}}\n{Org}{}\n\\resumeItemListStart\n\\resumeItem{Mine}\n\\resumeItemListEnd\n\\resumeVolunteerHeading{Volunteer Lead}{Library}\n\\resumeItemListStart\n\\resumeItem{Organized reading groups}\n\\resumeItemListEnd\n\\resumeSubHeadingListEnd\n",
+    );
+    expect(p.sections.experience[0].bullets.map((b) => b.body)).toEqual(["Mine"]);
+    expect(p.skipped.map((s) => s.reason)).toEqual(["unknown-macro", "item-outside-entry"]);
+  });
+
+  it("R2: a starred \\section* is reported", () => {
+    const p = parse(frag("\\resumeItem{One}").replace("\\section{", "\\section*{"));
+    expect(p.warnings.map((w) => w.code)).toContain("starred-section");
+  });
+
   it("entry keys can't collide through a | in a field", () => {
     expect(entryKey({ kind: "experience", org: "A|B", title: "C" })).not.toBe(entryKey({ kind: "experience", org: "A", title: "B|C" }));
   });

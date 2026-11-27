@@ -2,8 +2,8 @@
 
 import { copyLatexBlockers, generate, generateSections, selectionFromParsed, type CopyBlocker } from "./generate";
 import { resolveSelection, type BankTemplate, type MergeResult } from "./merge";
-import { parse } from "./parse";
-import { findUncommented, texReading } from "./scan";
+import { HEADER_CONTENT, parse } from "./parse";
+import { findUncommented, stripCommentsTeX, texReading } from "./scan";
 import type { ParsedTemplate, Selection, TemplateTex } from "./types";
 
 /**
@@ -45,6 +45,8 @@ export interface GoldenResult {
   match: "exact" | "layout" | "none";
   /** Present when Copy LaTeX would refuse this selection; ok is then false even if the text matches. */
   blockers?: CopyBlocker[];
+  /** Present when the template itself can't pass (a header holding resume macros). */
+  reason?: string;
   /** For "none": about 60 characters around the first difference in the layout form of each. */
   diff?: { offset: number; source: string; generated: string };
   /** What was regenerated (the whole file, or the sections only for a fragment without \begin{document}). */
@@ -69,8 +71,10 @@ export function compareGolden(sourceTex: string, template: TemplateTex & { hasDo
   }
   // A base that Copy LaTeX would refuse (an unsafe link, an unbalanced raw bullet) never passes.
   const blockers = copyLatexBlockers(selection);
-  const pass = blockers.length === 0;
-  const extra = pass ? {} : { blockers };
+  // Nor does a header holding resume macros: a section command was missed, and the header would echo it.
+  const headerProblem = HEADER_CONTENT.test(stripCommentsTeX(template.headerTex)) ? "The header holds \\resume... macros; a section command was probably not recognized." : undefined;
+  const pass = blockers.length === 0 && !headerProblem;
+  const extra = { ...(blockers.length ? { blockers } : {}), ...(headerProblem ? { reason: headerProblem } : {}) };
   if (normalizeForGolden(source) === normalizeForGolden(generated)) return { ok: pass, match: "exact", generated, ...extra };
   const a = layoutForGolden(source);
   const b = layoutForGolden(generated);

@@ -55,6 +55,8 @@ export type WarningCode =
   | "no-end-document" // no \end{document}
   | "missing-backslash" // a line starts with `section{` (no backslash); treated as a section
   | "placeholder-url" // a URL contains `your-link-here`
+  | "starred-section" // a \section* (written back without the star)
+  | "header-has-content" // the header holds resume macros, so a section command was probably missed
   | "url-not-safe" // a project link with an unescaped % or # (Copy LaTeX would block it)
   | "heading-shape" // a heading argument doesn't match the spec's shape
   | "skill-line-no-linebreak" // a skills line without the trailing `\\`

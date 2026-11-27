@@ -117,7 +117,8 @@ export function stripCommentsTeX(s: string): string {
       out += c + (s[i + 1] ?? "");
       i++;
     } else if (c === "%") {
-      if (/\\[A-Za-z]+$/.test(out)) out += " ";
+      // A control word only when its backslash isn't itself escaped (`\\Type` is a line break, then text).
+      if (/(?:^|[^\\])(?:\\\\)*\\[A-Za-z]+$/.test(out)) out += " ";
       let j = s.indexOf("\n", i);
       if (j < 0) break;
       j++;
@@ -169,7 +170,10 @@ export function texReading(s: string, startDepth = 0, keepComments = false): str
       return;
     }
     const prev = out[out.length - 1] ?? "";
-    if (prev === "" || STRUCTURAL.has(prev) || STRUCTURAL.has(next)) return;
+    // Layout is whitespace after the start or a brace, or before a brace. (After a control word
+    // it's handled above.) After ordinary text, even before a macro (`Alex \textbf{Example}`),
+    // the space is visible and kept.
+    if (prev === "" || prev === "{" || prev === "}" || next === "{" || next === "}") return;
     out += " ";
   };
   for (let i = 0; i < s.length; i++) {

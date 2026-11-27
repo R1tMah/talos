@@ -25,15 +25,15 @@ vi.mock("@/utils/supabase/client", () => ({
       const call = { table, steps: [] as [string, ...unknown[]][] };
       db.calls.push(call);
       const b: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "is", "order", "range"]) b[m] = (...args: unknown[]) => (call.steps.push([m, ...args]), b);
+      for (const m of ["select", "eq", "is", "order", "gt", "limit"]) b[m] = (...args: unknown[]) => (call.steps.push([m, ...args]), b);
       b.then = (ok: (v: unknown) => void) => {
         let rows = db.tables[table] ?? [];
         for (const [m, c, v] of call.steps) {
           if (m === "eq") rows = rows.filter((r) => r[c as string] === v);
           if (m === "is" && v === null) rows = rows.filter((r) => r[c as string] == null);
+          if (m === "gt") rows = rows.filter((r) => String(r[c as string]) > String(v));
         }
-        const range = call.steps.find(([m]) => m === "range");
-        if (range) rows = rows.slice(range[1] as number, (range[2] as number) + 1);
+        for (const [m, n] of call.steps) if (m === "limit") rows = rows.slice(0, n as number);
         ok(db.fail ? { data: null, error: { message: "boom" } } : { data: rows, error: null });
       };
       return b;
@@ -195,7 +195,8 @@ describe("Applications export: Include job descriptions", () => {
     const last: AppEntry = { id: "x1000", date: "2026-10-01", time: "09:00", company: "Last", position: "SWE", status: "Applied", resume: null };
     const t = await jdExportOption([last]).load();
     expect(db.calls).toHaveLength(2);
-    expect(db.calls.map((c) => c.steps.find(([m]) => m === "range"))).toEqual([["range", 0, 999], ["range", 1000, 1999]]);
+    expect(db.calls.map((c) => c.steps.find(([m]) => m === "gt") ?? null)).toEqual([null, ["gt", "id", "x0999"]]);
+    expect(db.calls[1].steps).toContainEqual(["limit", 1000]);
     expect(db.calls[0].steps).toContainEqual(["order", "id"]);
     expect(t!.rows[0].job_description).toBe("jd 1000");
   });

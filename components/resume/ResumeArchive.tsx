@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { logicalToday } from "@/lib/date";
-import { resumeApi, type PurgeStatus } from "@/lib/resumeData";
+import { purgeMessage, purgeWhat, resumeApi, type PurgeStatus } from "@/lib/resumeData";
 import { buildResumesZip, fetchAll, resumesZipName, type ZipSource } from "@/lib/resumeZip";
 import { useDataChanged } from "@/lib/undo";
 import s from "./resume.module.css";
@@ -21,7 +21,8 @@ type Download =
   | { kind: "working"; done: number; total: number }
   | { kind: "failed-list" }
   | { kind: "partial"; files: ZipSource[]; got: Map<string, Uint8Array>; failed: ZipSource[] }
-  | { kind: "saved"; count: number };
+  | { kind: "saved"; count: number }
+  | { kind: "zip-failed"; tooLarge: boolean };
 
 /**
  * "Download all resumes": every resume PDF that isn't removed, zipped in the browser under
@@ -33,7 +34,12 @@ export function DownloadAllResumes() {
   const [st, setSt] = useState<Download>({ kind: "idle" });
 
   const finish = (files: ZipSource[], got: Map<string, Uint8Array>) => {
-    saveBlob(buildResumesZip(files, got), resumesZipName(logicalToday()));
+    try {
+      saveBlob(buildResumesZip(files, got), resumesZipName(logicalToday()));
+    } catch (e) {
+      // Over what a zip without ZIP64 holds (4 GB), or the browser couldn't hold it in memory.
+      return setSt({ kind: "zip-failed", tooLarge: e instanceof Error && /too (large|many)/.test(e.message) });
+    }
     setSt({ kind: "saved", count: files.filter((f) => got.has(f.id)).length });
   };
 
@@ -68,6 +74,16 @@ export function DownloadAllResumes() {
           Saved {st.count} {st.count === 1 ? "PDF" : "PDFs"} in one zip.
         </p>
       )}
+      {st.kind === "zip-failed" && (
+        <p className={s.error} role="alert">
+          {st.tooLarge
+            ? "Too much to zip in the browser (a zip holds up to 4 GB). Download files from each application instead."
+            : "Couldn&apos;t build the zip in this browser."}{" "}
+          <button type="button" className="btn btn-sm" onClick={start}>
+            Retry
+          </button>
+        </p>
+      )}
       {st.kind === "failed-list" && (
         <p className={s.error} role="alert">
           Couldn&apos;t load the list of resumes.{" "}
@@ -98,15 +114,6 @@ export function DownloadAllResumes() {
   );
 }
 
-/** "2 removed resumes and 1 stray upload", for the confirm step. */
-export function purgeWhat(p: Pick<PurgeStatus, "removed" | "leftover" | "orphans">): string {
-  const parts: string[] = [];
-  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  if (p.removed) parts.push(plural(p.removed, "removed resume", "removed resumes"));
-  if (p.leftover) parts.push(plural(p.leftover, "file left from an earlier purge", "files left from an earlier purge"));
-  if (p.orphans) parts.push(plural(p.orphans, "stray upload no resume uses", "stray uploads no resume uses"));
-  return parts.length <= 1 ? (parts[0] ?? "nothing") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
-}
 
 /**
  * "Purge removed files (N)": permanently deletes the PDFs of removed resumes, and stray
@@ -137,6 +144,7 @@ export function PurgeRemovedResumes() {
     const st = await load();
     setBusy(false);
     if (st && st.files > 0) setConfirming(st);
+    else if (st) setMsg({ text: "Nothing to purge." });
   };
 
   const purge = async (confirmed: PurgeStatus) => {
@@ -145,19 +153,7 @@ export function PurgeRemovedResumes() {
     const res = await resumeApi.purge(confirmed);
     setBusy(false);
     setConfirming(null);
-    const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
-    if (res.status === "done") setMsg({ text: "Purged. Those files are gone for good." });
-    else if (res.status === "partial") setMsg({ text: `${files(res.left)} couldn't be deleted yet. Purge again to retry.`, error: true });
-    else {
-      setMsg({
-        text: res.left == null
-          ? "Couldn't confirm whether the purge finished. Reload this page to see what's left."
-          : res.left === 0
-            ? "Purged. Those files are gone for good."
-            : `Couldn't confirm the purge finished: ${files(res.left)} still to delete. Purge again to retry.`,
-        error: res.left !== 0,
-      });
-    }
+    setMsg(purgeMessage(res));
     await load();
   };
 
@@ -168,7 +164,7 @@ export function PurgeRemovedResumes() {
         <button
           type="button"
           className="row"
-          disabled={busy || n === 0 || status === null}
+          disabled={busy || status === null}
           onClick={() => (status === "failed" ? load() : ask())}
         >
           <span className="row-label" style={n ? { color: "var(--danger)" } : undefined}>

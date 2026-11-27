@@ -65,6 +65,10 @@ select pg_temp.put('new_orphan', pg_temp.pdf(gen_random_uuid()::text, '3 hours')
 -- A third file, removed only after the owner opened the confirm step (another tab).
 select pg_temp.put('late_path', pg_temp.pdf(pg_temp.get('app')));
 select pg_temp.put('late', public.attach_resume_pdf(pg_temp.get('app')::uuid, null, pg_temp.get('late_path'))::jsonb->'row'->>'id');
+-- A fourth, removed before the confirm step, then restored and removed again in another tab.
+select pg_temp.put('again_path', pg_temp.pdf(pg_temp.get('app')));
+select pg_temp.put('again', public.attach_resume_pdf(pg_temp.get('app')::uuid, null, pg_temp.get('again_path'))::jsonb->'row'->>'id');
+select pg_temp.put('rm_again', public.remove_resume_file(pg_temp.get('again')::uuid)::text);
 
 select pg_temp.ok('a new row starts unpurged',
   (select pdf_purged_at is null from public.application_resumes where id = pg_temp.get('live')::uuid));
@@ -104,24 +108,39 @@ select pg_temp.ok('the status counts the removed file and the old orphan',
   (pg_temp.get('st')::jsonb->>'removed')::int >= 1 and (pg_temp.get('st')::jsonb->>'orphans')::int >= 1
   and (pg_temp.get('st')::jsonb->>'files')::int >= 2, pg_temp.get('st'));
 select pg_temp.ok('the status lists the removed row and the old orphan by id and path, for the confirm step',
-  (pg_temp.get('st')::jsonb->'ids') ? pg_temp.get('gone')
+  exists (select 1 from jsonb_array_elements(pg_temp.get('st')::jsonb->'rows') r
+          where r->>'id' = pg_temp.get('gone') and (r->>'deleted_at')::timestamptz = (select deleted_at from public.application_resumes where id = pg_temp.get('gone')::uuid))
   and (pg_temp.get('st')::jsonb->'orphan_paths') ? pg_temp.get('old_orphan')
   and not (pg_temp.get('st')::jsonb->'orphan_paths') ? pg_temp.get('new_orphan'));
 
 -- Removed in another tab after the confirm step was shown.
 select pg_temp.put('rm_late', public.remove_resume_file(pg_temp.get('late')::uuid)::text);
+select public.undo_action((pg_temp.get('rm_again')::jsonb->>'action_id')::uuid);
+select pg_temp.put('rm_again2', public.remove_resume_file(pg_temp.get('again')::uuid)::text);
+-- This file runs in one transaction, where now() never moves; in the app the second removal is
+-- its own later transaction, so its deleted_at is later. Stand that in (and in its logged row,
+-- so its Undo still matches).
+update public.application_resumes set deleted_at = deleted_at + interval '1 second' where id = pg_temp.get('again')::uuid;
+update public.actions set after = jsonb_set(after, '{deleted_at}', (select to_jsonb(deleted_at) from public.application_resumes where id = pg_temp.get('again')::uuid))
+where id = (pg_temp.get('rm_again2')::jsonb->>'action_id')::uuid;
 -- And a stray upload the confirm step didn't list (it turned up since).
 select pg_temp.put('later_orphan', pg_temp.pdf(gen_random_uuid()::text, '3 days'));
 
 -- What the confirm step showed, as the app passes it.
-create function pg_temp.st_ids() returns uuid[] language sql as $$
-  select array(select jsonb_array_elements_text(pg_temp.get('st')::jsonb->'ids'))::uuid[] $$;
+create function pg_temp.st_rows() returns jsonb language sql as $$ select pg_temp.get('st')::jsonb->'rows' $$;
 create function pg_temp.st_orphans() returns text[] language sql as $$
   select array(select jsonb_array_elements_text(pg_temp.get('st')::jsonb->'orphan_paths')) $$;
 
 -- ---- Purge, step 1: mark --------------------------------------------------------------------------
-select pg_temp.put('p', public.begin_resume_purge(pg_temp.st_ids(), pg_temp.st_orphans())::text);
+select pg_temp.put('p', public.begin_resume_purge(pg_temp.st_rows(), pg_temp.st_orphans())::text);
 select pg_temp.ok('purge marks the removed rows and reports saved', pg_temp.get('p')::jsonb->>'status' = 'saved', pg_temp.get('p'));
+select pg_temp.ok('a resume restored and removed again after the confirm step isn''t purged (the confirm named the earlier removal)',
+  (select pdf_purged_at is null and deleted_at is not null from public.application_resumes where id = pg_temp.get('again')::uuid)
+  and not (pg_temp.get('p')::jsonb->'paths') ? pg_temp.get('again_path'));
+select pg_temp.ok('... and the purge reports it skipped, so the app doesn''t call it gone',
+  (pg_temp.get('p')::jsonb->>'skipped')::int = 1, pg_temp.get('p'));
+select pg_temp.ok('... and Undo of its second remove still works',
+  public.undo_action((pg_temp.get('rm_again2')::jsonb->>'action_id')::uuid)->>'status' = 'done');
 select pg_temp.ok('the removed row is purged and still removed',
   (select pdf_purged_at is not null and deleted_at is not null from public.application_resumes where id = pg_temp.get('gone')::uuid));
 select pg_temp.ok('the live row is untouched',
@@ -188,7 +207,7 @@ select pg_temp.ok('... and restores it',
   (select deleted_at is null from public.application_resumes where id = pg_temp.get('live')::uuid));
 
 -- Nothing new to mark: no further rows marked.
-select pg_temp.put('p2', public.begin_resume_purge(pg_temp.st_ids(), pg_temp.st_orphans())::text);
+select pg_temp.put('p2', public.begin_resume_purge(pg_temp.st_rows(), pg_temp.st_orphans())::text);
 select pg_temp.ok('a second purge marks nothing new',
   (pg_temp.get('p2')::jsonb->>'marked')::int = 0
   and not (pg_temp.get('p2')::jsonb->'paths') ? pg_temp.get('gone_path'), pg_temp.get('p2'));
@@ -203,7 +222,8 @@ select pg_temp.ok('anon can''t list orphans',
 select pg_temp.put('rm3', public.remove_resume_file(pg_temp.get('live')::uuid)::text);
 select pg_temp.ok('another signed-in user''s purge marks none of the owner''s rows',
   pg_temp.as_role('authenticated', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}',
-    format('select (public.begin_resume_purge(array[%L]::uuid[], ''{}'')->>''marked'')', pg_temp.get('live'))) = '0'
+    format('select (public.begin_resume_purge(%L::jsonb, ''{}'')->>''marked'')',
+      (select jsonb_build_array(jsonb_build_object('id', id, 'deleted_at', deleted_at)) from public.application_resumes where id = pg_temp.get('live')::uuid))) = '0'
   and (select pdf_purged_at is null from public.application_resumes where id = pg_temp.get('live')::uuid));
 select pg_temp.ok('another signed-in user sees no orphans',
   pg_temp.as_role('authenticated', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}',

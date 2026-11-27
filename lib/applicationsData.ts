@@ -73,8 +73,13 @@ export function useApplicationsData() {
 export async function loadJobDescriptions(): Promise<Map<string, string> | null> {
   const db = createClient();
   // In pages (one request returns at most 1,000 rows), so no description is left out.
-  const rows = await pageAll((from, to) =>
-    db.from("applications").select("id, job_description").is("deleted_at", null).order("id").range(from, to));
+  const rows = await pageAll(
+    (after, size) => {
+      const q = db.from("applications").select("id, job_description").is("deleted_at", null).order("id").limit(size);
+      return after ? q.gt("id", after) : q;
+    },
+    (r) => r.id,
+  );
   if (!rows) return null;
   return new Map(rows.map((r) => [r.id, r.job_description ?? ""]));
 }

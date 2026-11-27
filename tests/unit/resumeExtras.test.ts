@@ -5,11 +5,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { pageAll } from "@/lib/pageAll";
+import { REUSE_UPLOAD_MS, reuseUpload } from "@/lib/resume";
 import { buildResumesZip, fetchAll, resumesZipName, type ZipSource } from "@/lib/resumeZip";
 import { crc32 } from "@/lib/zip";
 
 vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({}) }));
-const { purgeOutcome } = await import("@/lib/resumeData");
+const { purgeMessage, purgeOutcome, purgeWhat } = await import("@/lib/resumeData");
 type PurgeStatus = import("@/lib/resumeData").PurgeStatus;
 
 const enc = new TextEncoder();
@@ -114,44 +115,97 @@ describe("buildResumesZip", () => {
   });
 });
 
-describe("pageAll", () => {
-  it("asks page by page until a short page, and returns every row", async () => {
-    const all = Array.from({ length: 2500 }, (_, i) => i);
-    const asked: [number, number][] = [];
-    const got = await pageAll(async (from, to) => (asked.push([from, to]), { data: all.slice(from, to + 1), error: null }));
-    expect(got).toEqual(all);
-    expect(asked).toEqual([[0, 999], [1000, 1999], [2000, 2999]]);
+describe("pageAll (keyset)", () => {
+  type R = { id: string };
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `k${String(i).padStart(5, "0")}` }));
+  /** A table read by "id > after order by id limit size", like the app's queries. */
+  const reader = (rows: () => R[], asked: (string | null)[]) => async (after: string | null, size: number) => {
+    asked.push(after);
+    return { data: rows().filter((r) => after == null || r.id > after).slice(0, size), error: null };
+  };
+
+  it("asks page by page after the last key until a short page, and returns every row", async () => {
+    const all = ids(2500);
+    const asked: (string | null)[] = [];
+    expect(await pageAll(reader(() => all, asked), (r) => r.id)).toEqual(all);
+    expect(asked).toEqual([null, "k00999", "k01999"]);
   });
+
   it("asks once more after an exactly full page", async () => {
-    const all = Array.from({ length: 1000 }, (_, i) => i);
-    const asked: number[] = [];
-    expect(await pageAll(async (from, to) => (asked.push(from), { data: all.slice(from, to + 1), error: null }))).toHaveLength(1000);
-    expect(asked).toEqual([0, 1000]);
+    const asked: (string | null)[] = [];
+    expect(await pageAll(reader(() => ids(1000), asked), (r) => r.id)).toHaveLength(1000);
+    expect(asked).toEqual([null, "k00999"]);
   });
+
+  it("a row removed from page one before page two is read doesn't make another row disappear", async () => {
+    let rows = ids(1002);
+    const asked: (string | null)[] = [];
+    const read = reader(() => rows, asked);
+    const got = await pageAll(async (after, size) => {
+      const page = await read(after, size);
+      if (after == null) rows = rows.filter((r) => r.id !== "k00005"); // removed in another tab meanwhile
+      return page;
+    }, (r) => r.id);
+    expect(got!.map((r) => r.id)).toContain("k01000");
+    expect(got!.map((r) => r.id)).toContain("k01001");
+    expect(got).toHaveLength(1002);
+  });
+
   it("is null when any page fails (never a silently short list)", async () => {
-    expect(await pageAll(async (from) => (from ? { data: null, error: { message: "x" } } : { data: Array(1000).fill(1), error: null }))).toBeNull();
+    expect(await pageAll(async (after) => (after ? { data: null, error: { message: "x" } } : { data: ids(1000), error: null }), (r) => r.id)).toBeNull();
   });
 });
 
 describe("purgeOutcome", () => {
-  const status = (s: Partial<PurgeStatus>): PurgeStatus => ({ removed: 0, ids: [], leftover: 0, orphans: 0, orphanPaths: [], files: 0, ...s });
-  const confirmed = { ids: ["r1", "r2"], orphanPaths: ["o1"] };
+  const status = (s: Partial<PurgeStatus>): PurgeStatus => ({ removed: 0, rows: [], leftover: 0, orphans: 0, orphanPaths: [], files: 0, ...s });
+  const r1 = { id: "r1", deleted_at: "2026-11-27T00:00:00+00:00" };
+  const r2 = { id: "r2", deleted_at: "2026-11-27T00:01:00+00:00" };
+  const confirmed = { rows: [r1, r2], orphanPaths: ["o1"] };
 
   it("done when nothing confirmed is left", () => {
-    expect(purgeOutcome(confirmed, true, status({}))).toEqual({ status: "done", left: 0 });
+    expect(purgeOutcome(confirmed, { skipped: 0 }, status({}))).toEqual({ status: "done", left: 0, skipped: 0 });
   });
-  it("a resume removed after the confirm step doesn't count as left over", () => {
-    expect(purgeOutcome(confirmed, true, status({ removed: 1, ids: ["new"], files: 1 }))).toEqual({ status: "done", left: 0 });
+  it("a resume removed after the confirm step, or the same one removed again, doesn't count as left over", () => {
+    const again = { id: "r1", deleted_at: "2026-11-27T00:05:00+00:00" };
+    expect(purgeOutcome(confirmed, { skipped: 1 }, status({ removed: 2, rows: [{ id: "new", deleted_at: r1.deleted_at }, again], files: 2 })))
+      .toEqual({ status: "done", left: 0, skipped: 1 });
   });
   it("partial when purged files or confirmed orphans are still stored", () => {
-    expect(purgeOutcome(confirmed, true, status({ leftover: 1, orphans: 1, orphanPaths: ["o1"], files: 2 }))).toEqual({ status: "partial", left: 2 });
+    expect(purgeOutcome(confirmed, { skipped: 0 }, status({ leftover: 1, orphans: 1, orphanPaths: ["o1"], files: 2 })))
+      .toEqual({ status: "partial", left: 2, skipped: 0 });
   });
   it("a lost purge response is unknown, never 'nothing was deleted', and counts what's really left", () => {
     // Marked in the database but the response was lost: the rows now show as leftover.
-    expect(purgeOutcome(confirmed, false, status({ leftover: 2, files: 2 }))).toEqual({ status: "unknown", left: 2 });
-    // Never marked: the confirmed rows are still removed and unpurged.
-    expect(purgeOutcome(confirmed, false, status({ removed: 2, ids: ["r1", "r2"], files: 2 }))).toEqual({ status: "unknown", left: 2 });
-    expect(purgeOutcome(confirmed, false, null)).toEqual({ status: "unknown", left: null });
+    expect(purgeOutcome(confirmed, null, status({ leftover: 2, files: 2 }))).toEqual({ status: "unknown", left: 2, skipped: null });
+    // Never marked: the confirmed removals are still there, unpurged.
+    expect(purgeOutcome(confirmed, null, status({ removed: 2, rows: [r1, r2], files: 2 }))).toEqual({ status: "unknown", left: 2, skipped: null });
+    expect(purgeOutcome(confirmed, null, null)).toEqual({ status: "unknown", left: null, skipped: null });
+  });
+});
+
+describe("purgeMessage and purgeWhat", () => {
+  it("says files are gone only when nothing confirmed was kept or left", () => {
+    expect(purgeMessage({ status: "done", left: 0, skipped: 0 }).text).toMatch(/gone for good/);
+    const kept = purgeMessage({ status: "done", left: 0, skipped: 1 });
+    expect(kept.text).not.toMatch(/gone for good/);
+    expect(kept.text).toMatch(/1 file you confirmed changed since .* so it was kept/);
+    expect(purgeMessage({ status: "partial", left: 2, skipped: 0 })).toEqual({ text: "2 files couldn't be deleted yet. Purge again to retry.", error: true });
+    expect(purgeMessage({ status: "unknown", left: null, skipped: null }).error).toBe(true);
+    expect(purgeMessage({ status: "unknown", left: 0, skipped: null }).text).not.toMatch(/gone for good/);
+  });
+  it("names removed resumes, leftovers and stray uploads separately", () => {
+    expect(purgeWhat({ removed: 1, leftover: 0, orphans: 0 })).toBe("1 removed resume");
+    expect(purgeWhat({ removed: 2, leftover: 1, orphans: 3 }))
+      .toBe("2 removed resumes, 1 file left from an earlier purge and 3 stray uploads no resume uses");
+  });
+});
+
+describe("reuseUpload", () => {
+  it("Retry reuses an upload for an hour, then uploads again (well before a purge takes it as stray)", () => {
+    expect(reuseUpload("a/b.pdf", 0, REUSE_UPLOAD_MS - 1)).toBe("a/b.pdf");
+    expect(reuseUpload("a/b.pdf", 0, REUSE_UPLOAD_MS)).toBeNull();
+    expect(reuseUpload(null, 0, 0)).toBeNull();
+    expect(REUSE_UPLOAD_MS).toBeLessThan(24 * 60 * 60 * 1000);
   });
 });
 

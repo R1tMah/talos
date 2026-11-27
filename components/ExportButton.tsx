@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { todayISO } from "@/lib/date";
 import { toCsv, toMarkdown, type ExportOption, type ExportTab, type TabExport } from "@/lib/exportTab";
 import { loadExport, type LiveTab } from "@/lib/exportLive";
@@ -56,17 +56,23 @@ export function ExportButton({
   };
   const added = include && extra && typeof extra === "object" ? extra : null;
 
-  // The option (e.g. "Include job descriptions"): off by default, loaded only when switched on.
+  // The option (e.g. "Include job descriptions"): off by default, and read fresh every time
+  // it's switched on. A read that finishes after the switch went off or the sheet closed
+  // (a newer `optReq`) is dropped, so it can't fill in stale text later.
   const [optOn, setOptOn] = useState(false);
   const [opt, setOpt] = useState<TabExport | "loading" | "failed" | null>(null);
+  const optReq = useRef(0);
   const toggleOption = async () => {
     const on = !optOn;
+    const req = ++optReq.current;
     setOptOn(on);
-    if (!on || !option || (opt && opt !== "failed")) return;
-    setOpt("loading");
-    setOpt((await option.load().catch(() => null)) ?? "failed");
+    setOpt(on && option ? "loading" : null);
+    if (!on || !option) return;
+    const t = await option.load().catch(() => null);
+    if (req === optReq.current) setOpt(t ?? "failed");
   };
   const close = () => {
+    optReq.current++;
     setOpen(false);
     setOptOn(false);
     setOpt(null);

@@ -71,9 +71,11 @@ as $$
 $$;
 
 -- ---- What a purge would delete -------------------------------------------------------------
--- Orphans: objects in the bucket that no row references, older than an hour so an upload
--- still being attached is never touched. Named with the same '<uuid>/<uuid>.pdf' shape the
--- insert policy allows.
+-- Orphans: objects in the bucket that no row references, named the way the app names
+-- uploads ('<uuid>/<uuid>.pdf', the same shape the insert and delete policies take), and
+-- over a day old. A day, not minutes: an upload whose attach response was lost is retried
+-- from the page it was chosen on, so a stray file that old is never about to be attached.
+-- The delete policy below uses this same rule.
 create function public.resume_orphan_paths()
 returns setof text
 language sql
@@ -83,14 +85,17 @@ as $$
   select o.name
   from storage.objects o
   where o.bucket_id = 'resumes'
-    and o.created_at < now() - interval '1 hour'
+    and o.name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf$'
+    and o.created_at < now() - interval '24 hours'
     and not exists (select 1 from public.application_resumes f where f.pdf_path = o.name)
   order by o.name
 $$;
 
--- Counts for the "Purge removed files (N)" button: removed rows not yet purged, purged rows
--- whose file is still there (an earlier purge's delete failed), and orphans. `files` is how
--- many PDFs a purge would delete.
+-- What the "Purge removed files (N)" button offers, so the confirm step names exactly what
+-- will go: `ids`, the removed rows not yet purged (`removed` of them); `orphan_paths`, the
+-- stray uploads (`orphans`); `leftover`, purged rows whose file is still stored (an earlier
+-- purge's delete failed; already confirmed, so retried without asking again). `files` is
+-- how many PDFs a purge would delete.
 create function public.resume_purge_status()
 returns jsonb
 language sql
@@ -98,7 +103,7 @@ stable
 set search_path = ''
 as $$
   with removed as (
-    select f.pdf_path,
+    select f.id, f.created_at,
            exists (select 1 from storage.objects o where o.bucket_id = 'resumes' and o.name = f.pdf_path) as stored
     from public.application_resumes f
     where f.deleted_at is not null and f.pdf_purged_at is null and f.pdf_path is not null
@@ -112,20 +117,27 @@ as $$
   )
   select jsonb_build_object(
     'removed', (select count(*) from removed),
+    'ids', (select coalesce(jsonb_agg(r.id order by r.created_at, r.id), '[]'::jsonb) from removed r),
     'leftover', (select count(*) from leftover),
     'orphans', (select count(*) from orphans),
+    'orphan_paths', (select coalesce(jsonb_agg(o.p order by o.p), '[]'::jsonb) from orphans o),
     'files', (select count(*) from removed where stored) + (select count(*) from leftover) + (select count(*) from orphans)
   )
 $$;
 
 -- ---- Purge, step 1: mark the rows ------------------------------------------------------------
--- Marks every removed, unpurged row purged and records one actions row: before and after are
--- the marked rows as arrays, and after also lists the orphan paths. row_id is null, so it's
--- never undoable (undo_action skips it when picking the latest, and refuses it by id), the
--- same way settings writes are logged. Returns every path the app should now delete through
--- Storage: the rows just marked, earlier purged rows whose file is still there, and orphans.
--- Nothing to do: 'unchanged', no actions row.
-create function public.begin_resume_purge(p_tool text default 'manual')
+-- Purges what the owner confirmed and nothing more: p_ids are the removed rows and
+-- p_orphans the stray uploads the confirm step showed (from resume_purge_status). A row
+-- restored since, or an orphan since attached, is left alone; one removed since isn't in
+-- the list, so it isn't touched either.
+--
+-- Marks those rows purged and records one actions row: before and after are the marked
+-- rows as arrays, and after also lists the orphan paths. row_id is null, so it's never
+-- undoable (undo_action skips it when picking the latest, and refuses it by id), the same
+-- way settings writes are logged. Returns every path the app should now delete through
+-- Storage: the rows just marked and any earlier purged row whose file is still stored,
+-- plus the confirmed orphans. Nothing to mark or delete: 'unchanged', no actions row.
+create function public.begin_resume_purge(p_ids uuid[], p_orphans text[], p_tool text default 'manual')
 returns jsonb
 language plpgsql
 set search_path = ''
@@ -137,13 +149,12 @@ declare
   v_paths text[];
   v_action uuid;
 begin
-  -- One attach or purge at a time (attach_resume_pdf takes the same lock), so an orphan
-  -- listed here can't be attached meanwhile.
+  -- One attach or purge at a time (attach_resume_pdf takes the same lock).
   perform pg_advisory_xact_lock(hashtext('public.application_resumes.pdf_name'));
 
   with picked as (
     select f.* from public.application_resumes f
-    where f.deleted_at is not null and f.pdf_purged_at is null
+    where f.id = any (coalesce(p_ids, '{}')) and f.deleted_at is not null and f.pdf_purged_at is null and f.pdf_path is not null
     order by f.created_at, f.id
     for update
   ), marked as (
@@ -157,7 +168,9 @@ begin
          (select jsonb_agg(to_jsonb(m) order by m.created_at, m.id) from marked m)
     into v_before, v_after;
 
-  select coalesce(array_agg(p order by p), '{}') into v_orphans from public.resume_orphan_paths() p;
+  select coalesce(array_agg(p order by p), '{}') into v_orphans
+  from public.resume_orphan_paths() p
+  where p = any (coalesce(p_orphans, '{}'));
 
   select coalesce(array_agg(f.pdf_path order by f.pdf_path), '{}') into v_paths
   from public.application_resumes f
@@ -182,8 +195,9 @@ $$;
 
 -- ---- Purge, step 2: Storage may delete only what step 1 released -----------------------------
 -- The owner may delete a resume PDF only when its row is purged, or when no row references
--- it and it's over an hour old (an orphan). A live or merely removed row's file can't be
--- deleted at all, so Undo of a plain remove always finds its file.
+-- it and it's an orphan as resume_orphan_paths defines one (over a day old). A live or
+-- merely removed row's file can't be deleted at all, so Undo of a plain remove always
+-- finds its file.
 create policy resumes_owner_purge on storage.objects for delete to authenticated
   using (
     bucket_id = 'resumes' and (select public.is_owner())
@@ -191,7 +205,7 @@ create policy resumes_owner_purge on storage.objects for delete to authenticated
     and (
       exists (select 1 from public.application_resumes f where f.pdf_path = objects.name and f.pdf_purged_at is not null)
       or (
-        objects.created_at < now() - interval '1 hour'
+        objects.created_at < now() - interval '24 hours'
         and not exists (select 1 from public.application_resumes f where f.pdf_path = objects.name)
       )
     )
@@ -203,12 +217,12 @@ revoke execute on function
   public.list_resume_pdfs(),
   public.resume_orphan_paths(),
   public.resume_purge_status(),
-  public.begin_resume_purge(text)
+  public.begin_resume_purge(uuid[], text[], text)
 from public, anon;
 
 grant execute on function
   public.list_resume_pdfs(),
   public.resume_orphan_paths(),
   public.resume_purge_status(),
-  public.begin_resume_purge(text)
+  public.begin_resume_purge(uuid[], text[], text)
 to authenticated;

@@ -2980,7 +2980,7 @@ export type Database = {
         Args: { p_application_id: string | null; p_reminder_id: string | null }
         Returns: Database["public"]["Tables"]["application_resumes"]["Row"][]
       }
-      begin_resume_purge: { Args: { p_tool?: string }; Returns: Json }
+      begin_resume_purge: { Args: { p_ids: string[]; p_orphans: string[]; p_tool?: string }; Returns: Json }
       list_resume_pdfs: {
         Args: never
         Returns: Database["public"]["Tables"]["application_resumes"]["Row"][]

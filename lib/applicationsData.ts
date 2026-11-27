@@ -5,6 +5,7 @@ import { createClient } from "@/utils/supabase/client";
 import type { Database, Json } from "./database.types";
 import { announceWrite, useDataChanged } from "./undo";
 import { toHM } from "./date";
+import { pageAll } from "./pageAll";
 
 type Row = Database["public"]["Tables"]["applications"]["Row"];
 
@@ -70,9 +71,12 @@ export function useApplicationsData() {
  * descriptions" toggle; only called when it's switched on. Null when the read fails.
  */
 export async function loadJobDescriptions(): Promise<Map<string, string> | null> {
-  const res = await createClient().from("applications").select("id, job_description").is("deleted_at", null);
-  if (res.error || !res.data) return null;
-  return new Map(res.data.map((r) => [r.id, r.job_description ?? ""]));
+  const db = createClient();
+  // In pages (one request returns at most 1,000 rows), so no description is left out.
+  const rows = await pageAll((from, to) =>
+    db.from("applications").select("id, job_description").is("deleted_at", null).order("id").range(from, to));
+  if (!rows) return null;
+  return new Map(rows.map((r) => [r.id, r.job_description ?? ""]));
 }
 
 function parse(table: string, res: { data: Json | null; error: unknown }): WriteResult {

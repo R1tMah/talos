@@ -3,9 +3,14 @@
 // tests/db/resume_extras.sql.
 
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { pageAll } from "@/lib/pageAll";
 import { buildResumesZip, fetchAll, resumesZipName, type ZipSource } from "@/lib/resumeZip";
 import { crc32 } from "@/lib/zip";
+
+vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({}) }));
+const { purgeOutcome } = await import("@/lib/resumeData");
+type PurgeStatus = import("@/lib/resumeData").PurgeStatus;
 
 const enc = new TextEncoder();
 const files: ZipSource[] = [1, 2, 3, 4, 5].map((i) => ({
@@ -109,6 +114,47 @@ describe("buildResumesZip", () => {
   });
 });
 
+describe("pageAll", () => {
+  it("asks page by page until a short page, and returns every row", async () => {
+    const all = Array.from({ length: 2500 }, (_, i) => i);
+    const asked: [number, number][] = [];
+    const got = await pageAll(async (from, to) => (asked.push([from, to]), { data: all.slice(from, to + 1), error: null }));
+    expect(got).toEqual(all);
+    expect(asked).toEqual([[0, 999], [1000, 1999], [2000, 2999]]);
+  });
+  it("asks once more after an exactly full page", async () => {
+    const all = Array.from({ length: 1000 }, (_, i) => i);
+    const asked: number[] = [];
+    expect(await pageAll(async (from, to) => (asked.push(from), { data: all.slice(from, to + 1), error: null }))).toHaveLength(1000);
+    expect(asked).toEqual([0, 1000]);
+  });
+  it("is null when any page fails (never a silently short list)", async () => {
+    expect(await pageAll(async (from) => (from ? { data: null, error: { message: "x" } } : { data: Array(1000).fill(1), error: null }))).toBeNull();
+  });
+});
+
+describe("purgeOutcome", () => {
+  const status = (s: Partial<PurgeStatus>): PurgeStatus => ({ removed: 0, ids: [], leftover: 0, orphans: 0, orphanPaths: [], files: 0, ...s });
+  const confirmed = { ids: ["r1", "r2"], orphanPaths: ["o1"] };
+
+  it("done when nothing confirmed is left", () => {
+    expect(purgeOutcome(confirmed, true, status({}))).toEqual({ status: "done", left: 0 });
+  });
+  it("a resume removed after the confirm step doesn't count as left over", () => {
+    expect(purgeOutcome(confirmed, true, status({ removed: 1, ids: ["new"], files: 1 }))).toEqual({ status: "done", left: 0 });
+  });
+  it("partial when purged files or confirmed orphans are still stored", () => {
+    expect(purgeOutcome(confirmed, true, status({ leftover: 1, orphans: 1, orphanPaths: ["o1"], files: 2 }))).toEqual({ status: "partial", left: 2 });
+  });
+  it("a lost purge response is unknown, never 'nothing was deleted', and counts what's really left", () => {
+    // Marked in the database but the response was lost: the rows now show as leftover.
+    expect(purgeOutcome(confirmed, false, status({ leftover: 2, files: 2 }))).toEqual({ status: "unknown", left: 2 });
+    // Never marked: the confirmed rows are still removed and unpurged.
+    expect(purgeOutcome(confirmed, false, status({ removed: 2, ids: ["r1", "r2"], files: 2 }))).toEqual({ status: "unknown", left: 2 });
+    expect(purgeOutcome(confirmed, false, null)).toEqual({ status: "unknown", left: null });
+  });
+});
+
 describe("purge migration (static)", () => {
   const sql = readFileSync(new URL("../../supabase/migrations/20261126110000_resume_extras.sql", import.meta.url), "utf8");
   const code = sql.replace(/--.*$/gm, "");
@@ -125,7 +171,7 @@ describe("purge migration (static)", () => {
     expect(body).toContain("bucket_id = 'resumes'");
     expect(body).toContain("(select public.is_owner())");
     expect(body).toContain("pdf_purged_at is not null");
-    expect(body).toContain("interval '1 hour'");
+    expect(body).toContain("interval '24 hours'");
     expect(body).toContain("not exists");
   });
 

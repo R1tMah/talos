@@ -98,40 +98,66 @@ export function DownloadAllResumes() {
   );
 }
 
+/** "2 removed resumes and 1 stray upload", for the confirm step. */
+export function purgeWhat(p: Pick<PurgeStatus, "removed" | "leftover" | "orphans">): string {
+  const parts: string[] = [];
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  if (p.removed) parts.push(plural(p.removed, "removed resume", "removed resumes"));
+  if (p.leftover) parts.push(plural(p.leftover, "file left from an earlier purge", "files left from an earlier purge"));
+  if (p.orphans) parts.push(plural(p.orphans, "stray upload no resume uses", "stray uploads no resume uses"));
+  return parts.length <= 1 ? (parts[0] ?? "nothing") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+
 /**
- * "Purge removed files (N)": permanently deletes the PDFs of removed resumes, and files no
- * resume points at (over an hour old). Asks first, since it can't be undone: a purged
- * resume can never be restored by Undo.
+ * "Purge removed files (N)": permanently deletes the PDFs of removed resumes, and stray
+ * uploads no resume points at (over a day old). Asks first, naming what will go, since it
+ * can't be undone: a purged resume can never be restored by Undo. The purge covers exactly
+ * what the confirm step listed; a resume removed meanwhile waits for the next purge.
  */
 export function PurgeRemovedResumes() {
   const [status, setStatus] = useState<PurgeStatus | null | "failed">(null);
-  const [confirming, setConfirming] = useState(false);
+  // The status the confirm step shows, read fresh when Purge is tapped; the purge is limited to it.
+  const [confirming, setConfirming] = useState<PurgeStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
 
   const load = useCallback(async () => {
-    setStatus((await resumeApi.purgeStatus()) ?? "failed");
+    const st = await resumeApi.purgeStatus();
+    setStatus(st ?? "failed");
+    return st;
   }, []);
   useDataChanged(load);
   useEffect(() => {
     load();
   }, [load]);
 
-  const purge = async () => {
+  const ask = async () => {
+    setMsg(null);
+    setBusy(true);
+    const st = await load();
+    setBusy(false);
+    if (st && st.files > 0) setConfirming(st);
+  };
+
+  const purge = async (confirmed: PurgeStatus) => {
     setBusy(true);
     setMsg(null);
-    const res = await resumeApi.purge();
+    const res = await resumeApi.purge(confirmed);
     setBusy(false);
-    setConfirming(false);
-    if (res.status === "done") setMsg({ text: `Purged ${res.deleted} ${res.deleted === 1 ? "file" : "files"}.` });
-    else if (res.status === "partial") {
+    setConfirming(null);
+    const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
+    if (res.status === "done") setMsg({ text: "Purged. Those files are gone for good." });
+    else if (res.status === "partial") setMsg({ text: `${files(res.left)} couldn't be deleted yet. Purge again to retry.`, error: true });
+    else {
       setMsg({
         text: res.left == null
-          ? "Some files may not have been deleted. Try again."
-          : `${res.left} ${res.left === 1 ? "file wasn't" : "files weren't"} deleted. Try again.`,
-        error: true,
+          ? "Couldn't confirm whether the purge finished. Reload this page to see what's left."
+          : res.left === 0
+            ? "Purged. Those files are gone for good."
+            : `Couldn't confirm the purge finished: ${files(res.left)} still to delete. Purge again to retry.`,
+        error: res.left !== 0,
       });
-    } else setMsg({ text: "Failed. Nothing was deleted.", error: true });
+    }
     await load();
   };
 
@@ -143,7 +169,7 @@ export function PurgeRemovedResumes() {
           type="button"
           className="row"
           disabled={busy || n === 0 || status === null}
-          onClick={() => (status === "failed" ? load() : setConfirming(true))}
+          onClick={() => (status === "failed" ? load() : ask())}
         >
           <span className="row-label" style={n ? { color: "var(--danger)" } : undefined}>
             Purge removed files{n != null ? ` (${n})` : ""}
@@ -151,17 +177,16 @@ export function PurgeRemovedResumes() {
           <span className="row-value">{status === "failed" ? "Retry" : status === null ? "…" : n === 0 ? "None" : ""}</span>
         </button>
       </div>
-      {confirming && n != null && n > 0 && (
+      {confirming && (
         <div className={`card pad ${s.section}`} role="alertdialog" aria-label="Confirm purge">
           <p style={{ margin: 0 }}>
-            Permanently delete {n} removed resume {n === 1 ? "file" : "files"}? This can&apos;t be undone, and Undo won&apos;t bring
-            {n === 1 ? " it" : " them"} back.
+            Permanently delete the files of {purgeWhat(confirming)}? This can&apos;t be undone, and Undo won&apos;t bring them back.
           </p>
           <div className={s.actions}>
-            <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={purge}>
+            <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => purge(confirming)}>
               {busy ? "Purging…" : "Purge"}
             </button>
-            <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setConfirming(false)}>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setConfirming(null)}>
               Cancel
             </button>
           </div>

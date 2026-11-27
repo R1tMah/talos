@@ -25,13 +25,15 @@ vi.mock("@/utils/supabase/client", () => ({
       const call = { table, steps: [] as [string, ...unknown[]][] };
       db.calls.push(call);
       const b: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "is", "order"]) b[m] = (...args: unknown[]) => (call.steps.push([m, ...args]), b);
+      for (const m of ["select", "eq", "is", "order", "range"]) b[m] = (...args: unknown[]) => (call.steps.push([m, ...args]), b);
       b.then = (ok: (v: unknown) => void) => {
         let rows = db.tables[table] ?? [];
         for (const [m, c, v] of call.steps) {
           if (m === "eq") rows = rows.filter((r) => r[c as string] === v);
           if (m === "is" && v === null) rows = rows.filter((r) => r[c as string] == null);
         }
+        const range = call.steps.find(([m]) => m === "range");
+        if (range) rows = rows.slice(range[1] as number, (range[2] as number) + 1);
         ok(db.fail ? { data: null, error: { message: "boom" } } : { data: rows, error: null });
       };
       return b;
@@ -185,6 +187,17 @@ describe("Applications export: Include job descriptions", () => {
     expect(db.calls[0].steps).toContainEqual(["select", "id, job_description"]);
     expect(db.calls[0].steps).toContainEqual(["is", "deleted_at", null]);
     expect(t!.rows.map((r) => r.job_description)).toEqual([jd, ""]);
+  });
+
+  it("on: reads past the Data API's 1,000-row cap, in pages, so no description is left blank", async () => {
+    const many = Array.from({ length: 1001 }, (_, i) => ({ id: `x${String(i).padStart(4, "0")}`, job_description: `jd ${i}`, deleted_at: null }));
+    db.tables.applications = many;
+    const last: AppEntry = { id: "x1000", date: "2026-10-01", time: "09:00", company: "Last", position: "SWE", status: "Applied", resume: null };
+    const t = await jdExportOption([last]).load();
+    expect(db.calls).toHaveLength(2);
+    expect(db.calls.map((c) => c.steps.find(([m]) => m === "range"))).toEqual([["range", 0, 999], ["range", 1000, 1999]]);
+    expect(db.calls[0].steps).toContainEqual(["order", "id"]);
+    expect(t!.rows[0].job_description).toBe("jd 1000");
   });
 
   it("on: a failed read gives null (the sheet shows the failure instead of exporting without them)", async () => {

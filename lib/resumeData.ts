@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Database, Json } from "./database.types";
 import { checkPdf, isSubstringSearch, pdfPath, STARTER_PROMPT } from "./resume";
+import { pageAll } from "./pageAll";
 import type { ZipSource } from "./resumeZip";
 import { dataChanged, showToast, undo, useDataChanged } from "./undo";
 
@@ -192,22 +193,47 @@ async function headOf(file: Blob): Promise<Uint8Array> {
 }
 
 export interface PurgeStatus {
-  /** Removed rows not yet purged. */
+  /** Removed rows not yet purged, and their ids (what the confirm step offers). */
   removed: number;
-  /** Purged rows whose file an earlier purge couldn't delete. */
+  ids: string[];
+  /** Purged rows whose file an earlier purge couldn't delete (already confirmed). */
   leftover: number;
-  /** Files no row references, over an hour old. */
+  /** Stray uploads no row references, over a day old, and their paths. */
   orphans: number;
+  orphanPaths: string[];
   /** How many files a purge would delete. */
   files: number;
 }
 
+/**
+ * How a purge ended, judged by reading the status back afterwards (`left`: files still to
+ * delete, null if that read failed too), never by a response that may have been lost.
+ */
 export type PurgeResult =
-  | { status: "done"; deleted: number }
-  | { status: "partial"; deleted: number; left: number | null }
-  | { status: "failed"; left: null };
+  | { status: "done"; left: 0 }
+  | { status: "partial"; left: number }
+  | { status: "unknown"; left: number | null };
 
-export type UploadResult ={ status: "saved" } | { status: "refused"; reason: string } | { status: "failed"; path: string | null };
+/**
+ * What's left of a purge the owner confirmed, from the status read back after it: purged
+ * rows whose file is still stored, confirmed stray uploads still there, and (if marking
+ * didn't come back) confirmed rows still unpurged. Files removed since the confirm step
+ * don't count; they wait for their own purge.
+ */
+export function purgeOutcome(
+  confirmed: Pick<PurgeStatus, "ids" | "orphanPaths">,
+  marked: boolean,
+  after: PurgeStatus | null,
+): PurgeResult {
+  if (!after) return { status: "unknown", left: null };
+  const orphans = after.orphanPaths.filter((p) => confirmed.orphanPaths.includes(p)).length;
+  const unmarked = after.ids.filter((id) => confirmed.ids.includes(id)).length;
+  const left = after.leftover + orphans + unmarked;
+  if (!marked) return { status: "unknown", left };
+  return left === 0 ? { status: "done", left: 0 } : { status: "partial", left };
+}
+
+export type UploadResult = { status: "saved" } | { status: "refused"; reason: string } | { status: "failed"; path: string | null };
 
 export const resumeApi = {
   /** Saved exactly as typed; '' clears it. */
@@ -274,8 +300,10 @@ export const resumeApi = {
    */
   allPdfs: async (): Promise<ZipSource[] | null> => {
     // The database decides what counts (list_resume_pdfs), as list_resume_files does per page.
-    const { data, error } = await createClient().rpc("list_resume_pdfs");
-    if (error || !data) return null;
+    // Read in pages: one request returns at most 1,000 rows, and the zip must have them all.
+    const db = createClient();
+    const data = await pageAll((from, to) => db.rpc("list_resume_pdfs").order("created_at").order("id").range(from, to));
+    if (!data) return null;
     return data
       .filter((r) => r.pdf_path)
       .map((r) => ({ id: r.id, name: r.pdf_name ?? `resume_${r.id}.pdf`, path: r.pdf_path!, created: r.created_at }));
@@ -291,36 +319,35 @@ export const resumeApi = {
   /** What "Purge removed files" would delete. Null when the read fails. */
   purgeStatus: async (): Promise<PurgeStatus | null> => {
     const { data, error } = await createClient().rpc("resume_purge_status");
-    const out = data as Partial<PurgeStatus> | null;
+    const out = data as { removed?: number; ids?: string[]; leftover?: number; orphans?: number; orphan_paths?: string[]; files?: number } | null;
     if (error || !out || typeof out.files !== "number") return null;
-    return { removed: out.removed ?? 0, leftover: out.leftover ?? 0, orphans: out.orphans ?? 0, files: out.files };
+    return {
+      removed: out.removed ?? 0, ids: out.ids ?? [], leftover: out.leftover ?? 0,
+      orphans: out.orphans ?? 0, orphanPaths: out.orphan_paths ?? [], files: out.files,
+    };
   },
 
   /**
-   * Permanently deletes removed resume files: the database marks the removed rows purged
-   * (so Undo can never restore them) and lists every file to delete; Storage then deletes
-   * them, allowed only for purged rows and old orphans. Reports how many files are left,
-   * read back afterwards, so a partial delete is never reported as done.
+   * Permanently deletes the removed resume files and stray uploads in `confirmed` (the
+   * status the confirm step showed; anything removed since isn't touched). The database
+   * marks those rows purged (so Undo can never restore them) and lists the files to
+   * delete; Storage then deletes them, allowed only for purged rows and old orphans. The
+   * outcome comes from reading the status back, so a lost response is never reported as
+   * done or as "nothing deleted".
    */
-  purge: async (): Promise<PurgeResult> => {
+  purge: async (confirmed: Pick<PurgeStatus, "ids" | "orphanPaths">): Promise<PurgeResult> => {
     const db = createClient();
-    const begun = await db.rpc("begin_resume_purge", {});
+    const begun = await db.rpc("begin_resume_purge", { p_ids: confirmed.ids, p_orphans: confirmed.orphanPaths });
     const out = begun.data as { status?: string; paths?: string[] } | null;
-    if (begun.error || !out || (out.status !== "saved" && out.status !== "unchanged") || !Array.isArray(out.paths)) {
-      return { status: "failed", left: null };
-    }
-    let deleted = 0;
-    let failedBatch = false;
-    for (let i = 0; i < out.paths.length; i += 100) {
-      const { data, error } = await db.storage.from("resumes").remove(out.paths.slice(i, i + 100));
-      if (error || !data) failedBatch = true;
-      else deleted += data.length;
+    const marked = !begun.error && !!out && (out.status === "saved" || out.status === "unchanged") && Array.isArray(out.paths);
+    if (marked) {
+      for (let i = 0; i < out.paths!.length; i += 100) {
+        // Errors show up in the status read below as files still to delete.
+        await db.storage.from("resumes").remove(out.paths!.slice(i, i + 100));
+      }
     }
     dataChanged();
-    const after = await resumeApi.purgeStatus();
-    const left = after ? after.files : null;
-    if (failedBatch || left !== 0) return { status: "partial", deleted, left };
-    return { status: "done", deleted };
+    return purgeOutcome(confirmed, marked, await resumeApi.purgeStatus());
   },
 
   setBaseText: async (base: BaseResume, text: string) =>

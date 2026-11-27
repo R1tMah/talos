@@ -629,6 +629,72 @@ describe("resumeTex: review fixes", () => {
     expect(datesToTex("May 2025 -- Present")).toBe("May 2025 -- Present");
   });
 
+  it("round 2 (1): the golden form and matchText follow what TeX reads, ignoring only layout", () => {
+    // A comment eats its line break: "Type%\nScript" reads "TypeScript".
+    expect(layoutForGolden("\\resumeItem{Type%\n  Script}")).not.toBe(layoutForGolden("\\resumeItem{Type Script}"));
+    expect(layoutForGolden("\\resumeItem{Type%\n  Script}")).toBe(layoutForGolden("\\resumeItem{TypeScript}"));
+    // A paragraph break inside a bullet is not a space.
+    expect(layoutForGolden("\\resumeItem{a\n\nb}")).not.toBe(layoutForGolden("\\resumeItem{a b}"));
+    expect(matchText("a\n\nb")).not.toBe(matchText("a b"));
+    // Layout between macros, and spaces just inside an argument, are ignored.
+    expect(layoutForGolden("\\resumeSubheading{a}{b}{c}{}\n\n\n  \\resumeItemListStart")).toBe(layoutForGolden("\\resumeSubheading\n  {a}{b}\n  {c}{}\n\\resumeItemListStart"));
+    expect(layoutForGolden("\\resumeItem{  text\n   }")).toBe(layoutForGolden("\\resumeItem{text}"));
+    // ...but not spaces deeper in: \textbf{a }b reads differently from \textbf{a}b.
+    expect(layoutForGolden("\\resumeItem{\\textbf{a }b}")).not.toBe(layoutForGolden("\\resumeItem{\\textbf{a}b}"));
+    // Two variants differing by a paragraph break stay separate bullets, so the merged gate holds.
+    const v = (body: string) => frag(`\\resumeItem{${body}}`);
+    const r = merge(parse(v("one\n\ntwo")), parse(v("one two")));
+    expect(r.entries[0].bullets).toHaveLength(2);
+    expect(goldenCheckMerged(v("one two"), r.templates[1], r).ok).toBe(true);
+  });
+
+  it("round 2 (3): a backslash inside a trailing comment doesn't block Copy LaTeX", () => {
+    const sel: Selection = { entries: [{ kind: "experience", bullets: [{ body: "Saved logs % to C:\\", format: "latex" }] }], skillLines: [] };
+    expect(copyLatexBlockers(sel)).toEqual([]);
+    const tex = generate({ preambleTex: "", headerTex: "", sectionOrder: ["Experience"] }, sel);
+    expect(parse(tex).sections.experience[0].bullets.map((b) => b.body)).toEqual(["Saved logs % to C:\\"]);
+  });
+
+  it("round 2 (4): a heading missing an argument doesn't swallow the next heading", () => {
+    const p = parse("\\section{Experience}\n\\resumeSubHeadingListStart\n\\resumeSubheading\n{A}{\\textbf{2024}}\n{Org}\n\\resumeSubheading\n{B}{\\textbf{2025}}\n{Org}{}\n\\resumeItemListStart\n\\resumeItem{Kept}\n\\resumeItemListEnd\n\\resumeSubHeadingListEnd\n");
+    expect(p.sections.experience.map((e) => [e.title, e.bullets.map((b) => b.body)])).toEqual([["B", ["Kept"]]]);
+    expect(p.skipped.map((s) => [s.reason, s.line])).toEqual([["unbalanced-braces", 3]]);
+  });
+
+  it("round 2 (6): a heading or skills field that isn't plain text is skipped and reported, never stored raw", () => {
+    const p = parse("\\section{Experience}\n\\resumeSubHeadingListStart\n\\resumeSubheading\n{Engineer (\\emph{contract})}{\\textbf{2025}}\n{Org}{}\n\\resumeItemListStart\n\\resumeItem{Orphan}\n\\resumeItemListEnd\n\\resumeSubHeadingListEnd\n\\section{Skills}\n\\textbf{Languages:} \\emph{Python} \\\\\n\\textbf{Tools:} Git \\\\\n");
+    expect(p.sections.experience).toEqual([]);
+    expect(p.sections.skills).toEqual([{ category: "Tools", body: "Git" }]);
+    expect(p.skipped.map((s) => [s.reason, s.line])).toEqual([
+      ["field-not-plain", 3],
+      ["item-outside-entry", 7],
+      ["field-not-plain", 11],
+    ]);
+  });
+
+  it("round 2 (9): date hyphens match months in any case, and only between endpoints", () => {
+    expect(datesToTex("may-aug 2025")).toBe("may--aug 2025");
+    expect(datesToTex("2025 - part time")).toBe("2025 - part time");
+    expect(datesToTex("Sept. 2024 - June 2025")).toBe("Sept. 2024 -- June 2025");
+  });
+
+  it("round 2 (10): an unknown wrapper macro is skipped whole, bullets inside it included", () => {
+    const p = parse(frag("\\resumeItem{Real}\n\\draftonly{\n\\resumeItem{Draft one}\n\\resumeItem{Draft two}\n}\n\\resumeItem{Also real}"));
+    expect(p.sections.experience[0].bullets.map((b) => b.body)).toEqual(["Real", "Also real"]);
+    expect(p.skipped.map((s) => [s.reason, s.name])).toEqual([["unknown-macro", "draftonly"]]);
+  });
+
+  it("round 2 (11): a commented \\end{document} doesn't cut a fragment's golden comparison", () => {
+    const g = goldenCheck("% Optional footer: \\end{document}\n" + frag("\\resumeItem{One}"));
+    expect([g.ok, g.match]).toEqual([true, "layout"]);
+  });
+
+  it("round 2 (12): plain text for the prompt never includes what a comment hides", () => {
+    const sel: Selection = { entries: [{ kind: "experience", title: "E", bullets: [{ body: "Shipped \\textbf{fast % } draft note\n}", format: "latex" }] }], skillLines: [] };
+    const text = toPlainText({ sectionOrder: ["Experience"] }, sel);
+    expect(text).toBe("EXPERIENCE\nE\n- Shipped fast");
+  });
+
   it("entry keys can't collide through a | in a field", () => {
     expect(entryKey({ kind: "experience", org: "A|B", title: "C" })).not.toBe(entryKey({ kind: "experience", org: "A", title: "B|C" }));
   });

@@ -149,7 +149,8 @@ export function endsInComment(body: string): boolean {
  */
 export function latexArgumentProblem(body: string): string | null {
   if (unbalancedBraceIndex(body) >= 0) return "The braces { } don't balance.";
-  if (endsWithBackslash(body)) return "It ends with a backslash, which would escape the closing brace.";
+  // A body ending in a comment gets its closing brace on the next line, so a backslash in the comment is harmless.
+  if (!endsInComment(body) && endsWithBackslash(body)) return "It ends with a backslash, which would escape the closing brace.";
   return null;
 }
 
@@ -217,7 +218,7 @@ export function latexWarnings(body: string): LatexWarning[] {
   const out: LatexWarning[] = [];
   const bad = unbalancedBraceIndex(body);
   if (bad >= 0) out.push({ code: "unbalanced-braces", message: "The braces { } don't balance. Copy LaTeX is blocked until they do.", index: bad });
-  else if (endsWithBackslash(body)) out.push({ code: "unbalanced-braces", message: "It ends with a backslash, which would escape the closing brace. Copy LaTeX is blocked until it doesn't.", index: body.length - 1 });
+  else if (!endsInComment(body) && endsWithBackslash(body)) out.push({ code: "unbalanced-braces", message: "It ends with a backslash, which would escape the closing brace. Copy LaTeX is blocked until it doesn't.", index: body.length - 1 });
   for (let i = 0; i < body.length; i++) {
     if (body[i] === "\\") {
       i++;

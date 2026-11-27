@@ -2,7 +2,7 @@
 // Deterministic. Never repairs: anything it can't read exactly is skipped and reported.
 
 import { latexToPlain } from "./escape";
-import { excerpt, inComment, lineIndex, readGroup, readMacro, skipSpace, stripComments, unwrap } from "./scan";
+import { excerpt, findUncommented, inComment, lineIndex, readGroup, readMacro, skipSpace, stripComments, unwrap } from "./scan";
 import type { Bullet, Entry,ParsedTemplate, ParseWarning, SectionKey, SkillLine, SkippedItem } from "./types";
 
 /** Section titles the parser knows, lowercased with spaces collapsed. Anything else is unknown. */
@@ -20,13 +20,18 @@ export function sectionKind(title: string): SectionKey | null {
   return null;
 }
 
-/** Plain-text form of a heading field as written. Falls back to the text as written, with a warning. */
-function field(raw: string, what: string, line: number, warnings: ParseWarning[]): string {
+/** Thrown by field() when a heading or skills field isn't plain text; its item is skipped and reported. */
+class FieldNotPlain extends Error {}
+
+/**
+ * Plain-text form of a heading or skills field as written. Fields are stored plain and escaped
+ * on output, so one that uses any other macro can't be stored: throws FieldNotPlain.
+ */
+function field(raw: string, what: string, _line?: number, _warnings?: ParseWarning[]): string {
   const t = raw.trim();
   const r = latexToPlain(t);
   if (r.ok) return r.plain;
-  warnings.push({ code: "field-not-plain", message: `${what} "${excerpt(t, 60)}" is kept as written: ${r.reason}`, line });
-  return t;
+  throw new FieldNotPlain(`${what} "${excerpt(t, 60)}" isn't plain text: ${r.reason}`);
 }
 
 /** Dates are stored with an en dash where the .tex has `--`. */
@@ -118,12 +123,6 @@ export function parse(tex: string): ParsedTemplate {
   return result;
 }
 
-function findUncommented(s: string, needle: string, from: number): number {
-  let i = s.indexOf(needle, from);
-  while (i >= 0 && inComment(s, i)) i = s.indexOf(needle, i + 1);
-  return i;
-}
-
 function flagPlaceholderUrls(tex: string, lineOf: (p: number) => number, warnings: ParseWarning[]) {
   const re = /(?:\\(?:href|url)\{([^}]*)\})|(https?:\/\/[^\s{}]+)/g;
   for (let m = re.exec(tex); m; m = re.exec(tex)) {
@@ -182,7 +181,12 @@ function readSkills(tex: string, span: SectionSpan, lineOf: (p: number) => numbe
         const withBreak = /\\\\\s*$/.test(rest);
         if (withBreak) rest = rest.replace(/\\\\\s*$/, "");
         else warnings.push({ code: "skill-line-no-linebreak", message: "A skills line has no trailing \\\\. The output always writes one.", line });
-        out.push({ category: field(g.inner.trim().slice(0, -1), "Skill category", line, warnings), body: field(rest, "Skill list", line, warnings) });
+        try {
+          out.push({ category: field(g.inner.trim().slice(0, -1), "Skill category"), body: field(rest, "Skill list") });
+        } catch (e) {
+          if (!(e instanceof FieldNotPlain)) throw e;
+          skipped.push({ reason: "field-not-plain", message: `A skills line was not imported. ${e.message}`, line, excerpt: excerpt(t) });
+        }
         continue;
       }
       skipped.push({ reason: "skill-line-shape", message: "A skills line not shaped \\textbf{Category:} list \\\\ was not imported.", line, excerpt: excerpt(t) });
@@ -216,7 +220,7 @@ function readEntries(
     for (let k = 0; k < n; k++) {
       j = skipSpace(tex, j, end);
       const g = readGroup(tex, j, end);
-      if (!g.ok) return { ok: false, end: Math.max(g.end, j + 1) };
+      if (!g.ok) return { ok: false, end: tex[j] === "{" ? Math.max(g.end, j + 1) : j };
       args.push(g.inner);
       j = g.end;
     }
@@ -269,7 +273,14 @@ function readEntries(
         current = null;
         continue;
       }
-      current = name === "resumeSubheading" ? experienceEntry(r.args, line, warnings) : projectEntry(r.args, line, warnings);
+      try {
+        current = name === "resumeSubheading" ? experienceEntry(r.args, line, warnings) : projectEntry(r.args, line, warnings);
+      } catch (e) {
+        if (!(e instanceof FieldNotPlain)) throw e;
+        skipped.push({ reason: "field-not-plain", message: `A \\${name} was not imported, nor its bullets. ${e.message}`, line, name });
+        current = null;
+        continue;
+      }
       out.push(current);
       continue;
     }
@@ -306,7 +317,7 @@ function readEntries(
         if (close < 0 || close >= end) break;
         j = close + 1;
       } else if (tex[k] === "{") {
-        const g = readGroup(tex, k, end);
+        const g = readGroup(tex, k, end, false);
         if (!g.ok) break;
         j = g.end;
       } else break;

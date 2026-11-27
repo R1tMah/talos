@@ -1,8 +1,8 @@
 // merge(): combine the parsed SWE and AI/ML files into bank-shaped data with stable synthetic
 // keys, plus each file's base selection, per the spec's "Matching across the two files".
 
-import { endsInComment } from "./escape";
 import { selectionFromParsed } from "./generate";
+import { texReading } from "./scan";
 import type { Bullet, Entry, EntryKind, ParsedTemplate, ParseWarning, Selection, SelectionEntry, SkillLine, SkippedItem } from "./types";
 
 export type Tag = "swe" | "aiml";
@@ -79,17 +79,13 @@ export function entryKey(e: { kind: EntryKind; org?: string; title?: string; dat
 }
 
 /**
- * A bullet's (or skill list's) match text: whitespace runs collapsed to one space, trimmed.
- * A line break that ends a `%` comment is kept, since moving it changes what LaTeX reads.
+ * A bullet's (or skill list's) match text: what LaTeX reads, by the same rule as the golden
+ * check (texReading): whitespace runs collapse to one space, a blank line stays a paragraph
+ * break, comments go as TeX removes them, and the ends are trimmed. Bullets that LaTeX reads
+ * the same merge; the first file's exact text is kept.
  */
 export function matchText(body: string): string {
-  const lines = body.split("\n").map((l) => l.replace(/\s+/g, " ").trim());
-  let out = "";
-  lines.forEach((l, k) => {
-    if (k > 0) out += endsInComment(lines[k - 1]) ? "\n" : " ";
-    out += l;
-  });
-  return out.replace(/ +/g, " ").trim();
+  return texReading(body, 1);
 }
 
 /** Merge any number of tagged inputs (the spec has two). Pure; same inputs give the same output. */

@@ -13,8 +13,10 @@ export type Group = { ok: true; inner: string; start: number; end: number } | { 
  * (another \resumeItem, a list end, a heading, a section) arrives first, or `limit` is reached,
  * the group is unbalanced: returns ok:false with `end` at the start of that line.
  * On success `inner` is the text between the braces and `end` is the index after `}`.
+ * With `structural` false, only braces count (used to skip an unknown macro's argument whole,
+ * even when it wraps \resumeItem lines).
  */
-export function readGroup(s: string, i: number, limit = s.length): Group {
+export function readGroup(s: string, i: number, limit = s.length, structural = true): Group {
   if (s[i] !== "{") return { ok: false, end: i };
   let depth = 0;
   for (let j = i; j < limit; j++) {
@@ -29,7 +31,7 @@ export function readGroup(s: string, i: number, limit = s.length): Group {
       j = nl - 1;
       continue;
     }
-    if (c === "\n") {
+    if (c === "\n" && structural) {
       const lineEnd = s.indexOf("\n", j + 1);
       const line = s.slice(j + 1, lineEnd < 0 ? limit : Math.min(lineEnd, limit));
       if (STRUCTURAL_LINE.test(line)) return { ok: false, end: j + 1 };
@@ -99,6 +101,83 @@ export function stripComments(s: string): string {
       return line;
     })
     .join("\n");
+}
+
+/**
+ * Comments removed the way TeX reads them: from an unescaped `%` through the end of the line,
+ * the line break, and the next line's leading spaces. So `Type%` then `Script` on the next
+ * line reads as `TypeScript`.
+ */
+export function stripCommentsTeX(s: string): string {
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === "\\") {
+      out += c + (s[i + 1] ?? "");
+      i++;
+    } else if (c === "%") {
+      let j = s.indexOf("\n", i);
+      if (j < 0) break;
+      j++;
+      while (j < s.length && (s[j] === " " || s[j] === "\t")) j++;
+      i = j - 1;
+    } else out += c;
+  }
+  return out;
+}
+
+/**
+ * What LaTeX reads, with layout removed. One rule, used for the golden comparison and for
+ * matching bullets across files:
+ * - comments go as stripCommentsTeX describes;
+ * - outside any braces (depth 0: the structural macros) whitespace is layout and dropped;
+ * - inside braces, a run of whitespace with a blank line is a paragraph break ("\n\n") and any
+ *   other run is one space;
+ * - whitespace just inside an argument's outer braces is dropped, as the importer trims bullets.
+ * `startDepth` 1 reads `s` as the inside of one argument (a bullet body).
+ */
+export function texReading(s: string, startDepth = 0): string {
+  const t = stripCommentsTeX(s);
+  let out = "";
+  let depth = startDepth;
+  let pending = "";
+  let justOpened = startDepth === 1;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === " " || c === "\t" || c === "\n" || c === "\r") {
+      let j = i;
+      let breaks = 0;
+      while (j < t.length && (t[j] === " " || t[j] === "\t" || t[j] === "\n" || t[j] === "\r")) {
+        if (t[j] === "\n") breaks++;
+        j++;
+      }
+      i = j - 1;
+      if (depth > 0 && !justOpened) pending = breaks >= 2 || pending === "\n\n" ? "\n\n" : " ";
+      continue;
+    }
+    if (!(c === "}" && depth === 1)) out += pending;
+    pending = "";
+    justOpened = false;
+    if (c === "\\") {
+      out += c + (t[i + 1] ?? "");
+      i++;
+    } else if (c === "{") {
+      depth++;
+      out += c;
+      justOpened = depth === 1;
+    } else if (c === "}") {
+      depth = Math.max(0, depth - 1);
+      out += c;
+    } else out += c;
+  }
+  return out;
+}
+
+/** The first `needle` at or after `from` that isn't inside a `%` comment, or -1. */
+export function findUncommented(s: string, needle: string, from: number): number {
+  let i = s.indexOf(needle, from);
+  while (i >= 0 && inComment(s, i)) i = s.indexOf(needle, i + 1);
+  return i;
 }
 
 /** Index → 1-based line number, via a precomputed table of line starts. */

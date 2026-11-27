@@ -26,20 +26,19 @@ export function resolveSection(item: string): { kind: SectionKey; title: string 
   return kind ? { kind, title: item } : null;
 }
 
-const MONTH = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?";
-const DATE_POINT = `(?:${MONTH}|\\d{4}|Present|Current|Now)`;
-/** A single hyphen (spaced or not) between two month/year endpoints. */
-const DATE_HYPHEN = new RegExp(`(${MONTH}|\\d{4})[ \\t]*-[ \\t]*(?=${DATE_POINT}(?![A-Za-z]))`, "g");
+const MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\.?";
+/** A single hyphen (spaced or not) between two month/year endpoints, any case. */
+const DATE_HYPHEN = new RegExp(`(\\b(?:${MONTH}|\\d{4}))([ \\t]*)-(?!-)([ \\t]*)(?=(?:${MONTH}|\\d{4}|Present|Current|Now)(?![A-Za-z]))`, "gi");
 
 /**
- * Dates: escape, then write each en dash, and a hyphen between months or years
- * ("May-August 2025", "2024-2025", "May 2025 - Present"), as `--`. Other hyphens stay.
+ * Dates: escape, then write each en dash, and a single hyphen between months or years
+ * ("May-August 2025", "may-aug 2025", "2024-2025", "May 2025 - Present"), as `--`.
+ * Other hyphens ("2025 - part time", "Self-paced") stay.
  */
 export function datesToTex(d: string): string {
   return escapePlain(d)
     .replace(/\u2013/g, "--")
-    .replace(/ - /g, " -- ")
-    .replace(DATE_HYPHEN, (m, left: string) => left + m.slice(left.length).replace("-", "--"));
+    .replace(DATE_HYPHEN, (_m, left: string, sp1: string, sp2: string) => `${left}${sp1}--${sp2}`);
 }
 
 /**

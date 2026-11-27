@@ -3,7 +3,7 @@
 import { generate, generateSections, selectionFromParsed } from "./generate";
 import { resolveSelection, type BankTemplate, type MergeResult } from "./merge";
 import { parse } from "./parse";
-import { stripComments } from "./scan";
+import { findUncommented, texReading } from "./scan";
 import type { ParsedTemplate, Selection, TemplateTex } from "./types";
 
 /**
@@ -23,15 +23,15 @@ export function normalizeForGolden(tex: string): string {
 }
 
 /**
- * A looser, layout-insensitive form of what LaTeX reads: normalizeForGolden, then every `%`
- * comment removed (so text a comment hides can't hide a difference, and a brace moved onto a
- * comment line shows as missing), then every run of whitespace (line breaks and indentation
- * included) becomes one space, and spaces just inside braces are dropped. Two files equal here
- * differ only in layout. This is what lets a bullet whose closing brace is on the next line,
- * or an indented heading, still match.
+ * A layout-insensitive form of what LaTeX reads: normalizeForGolden, then texReading (comments
+ * removed as TeX does, whitespace outside braces dropped, whitespace inside braces reduced to
+ * one space or a paragraph break, whitespace just inside an argument's braces trimmed). Two
+ * files equal here differ only in layout: indentation, line breaks between macros, and a
+ * bullet's closing brace on the next line. A moved paragraph break or comment boundary inside
+ * a bullet is a difference.
  */
 export function layoutForGolden(tex: string): string {
-  return stripComments(normalizeForGolden(tex)).replace(/\s+/g, " ").replace(/\{ /g, "{").replace(/ \}/g, "}").trim();
+  return texReading(normalizeForGolden(tex));
 }
 
 export interface GoldenResult {
@@ -59,7 +59,7 @@ export function compareGolden(sourceTex: string, template: TemplateTex & { hasDo
   let generated: string;
   if (template.hasDocument === false) {
     source = source.replace(/^([ \t]*)section(\*?[ \t]*\{)/gm, "$1\\section$2");
-    const end = source.indexOf("\\end{document}");
+    const end = findUncommented(source, "\\end{document}", 0);
     if (end >= 0) source = source.slice(0, end);
     generated = generateSections(template.sectionOrder, selection);
   } else {

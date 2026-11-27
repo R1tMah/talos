@@ -3,6 +3,7 @@
 // it doesn't even take the header as input.
 
 import { resolveSection } from "./generate";
+import { stripCommentsTeX } from "./scan";
 import type { Selection, SelectionEntry } from "./types";
 
 const ESCAPED_CHARS = "%&#_${}";
@@ -28,8 +29,12 @@ function skipWs(s: string, i: number): number {
   return i;
 }
 
-/** LaTeX → readable text: known escapes undone, macros stripped (their text arguments kept). */
-export function texToText(s: string): string {
+/**
+ * LaTeX → readable text: comments removed as TeX does first (so a `}` or a note inside a
+ * comment never counts), then known escapes undone and macros stripped (text arguments kept).
+ */
+export function texToText(tex: string): string {
+  const s = stripCommentsTeX(tex);
   let out = "";
   let i = 0;
   while (i < s.length) {

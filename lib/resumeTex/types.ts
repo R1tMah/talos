@@ -32,6 +32,10 @@ export interface Entry {
   org?: string;
   tech?: string;
   datesText?: string;
+  /**
+   * Project link, TeX-READY: exactly as written inside `\href{...}` and output verbatim.
+   * For a link the user types, store escapeUrl(typed); copyLatexBlockers() flags one that isn't safe.
+   */
   url?: string;
   rawTex?: string;
   bullets: Bullet[];
@@ -51,7 +55,6 @@ export type WarningCode =
   | "no-end-document" // no \end{document}
   | "missing-backslash" // a line starts with `section{` (no backslash); treated as a section
   | "placeholder-url" // a URL contains `your-link-here`
-  | "field-not-plain" // a heading field uses a macro, so it can't be stored as plain text; kept as written
   | "heading-shape" // a heading argument doesn't match the spec's shape
   | "skill-line-no-linebreak" // a skills line without the trailing `\\`
   | "entry-fields-differ" // merge: same entry key, different url/tech/raw text across files
@@ -76,7 +79,8 @@ export type SkipReason =
   | "stray-text" // text outside any known macro
   | "item-outside-entry" // a \resumeItem before any heading in its section
   | "wrong-heading" // e.g. \resumeProjectHeading inside Experience
-  | "skill-line-shape"; // a skills line not shaped `\textbf{Category:} list \\`
+  | "skill-line-shape" // a skills line not shaped `\textbf{Category:} list \\`
+  | "field-not-plain"; // a heading or skills field uses a macro, so it can't be stored as plain text
 
 /** Something the parser did NOT import, and why. */
 export interface SkippedItem {

@@ -34,6 +34,20 @@ function useSealedSummary() {
   return v;
 }
 
+/** How many bullets the resume bank holds and how many templates there are (counts only, never text). */
+function useResumeSummary() {
+  const [v, setV] = useState<{ bullets: number; templates: number } | null>(null);
+  useEffect(() => {
+    const db = createClient();
+    Promise.all([
+      // Only bullets of live entries: removing an entry leaves its bullets' own deleted_at empty (the Bank hides them too).
+      db.from("resume_bullets").select("id, resume_entries!inner(id)", { count: "exact", head: true }).is("deleted_at", null).is("resume_entries.deleted_at", null),
+      db.from("resume_templates").select("id", { count: "exact", head: true }).is("deleted_at", null),
+    ]).then(([b, t]) => !b.error && !t.error && setV({ bullets: b.count ?? 0, templates: t.count ?? 0 }));
+  }, []);
+  return v;
+}
+
 function useSeasonSummary() {
   const [v, setV] = useState<{ current: string | null; count: number } | null>(null);
   useEffect(() => {
@@ -74,6 +88,7 @@ export default function TabsPage() {
   // Occasional tabs, folded away under "Once in a while": Learning and Long Term (unless archived), Long-Term Reminders, Future Letters and the sites.
   const occasional = (shown("learning") ? 1 : 0) + (shown("longterm") ? 1 : 0) + 2 + ONCE_IN_A_WHILE.length;
   const letters = useSealedSummary();
+  const resume = useResumeSummary();
   // Learning: lessons due today across curriculums, and the soonest one coming up.
   const learning = useCurriculums();
   const due = learning.rows ? dueToday(learning.rows) : [];
@@ -145,6 +160,14 @@ export default function TabsPage() {
           ])}
         />
         )}
+        {/* Resume: always on (not archivable). The base resume, bullet bank, templates and files. */}
+        <StatCard
+          title="Resume"
+          href="/tabs/resume"
+          value={resume ? resume.bullets : "–"}
+          unit={resume ? (resume.bullets === 1 ? "bullet in the bank" : "bullets in the bank") : undefined}
+          rows={pickRows("resume", cards, [{ key: "templates", label: "Templates", value: resume ? resume.templates : "–" }])}
+        />
         {journals.length > 0 && (
         <StatCard
           title="Journals"

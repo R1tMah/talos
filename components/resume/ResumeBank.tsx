@@ -1,16 +1,15 @@
 "use client";
 
 // The bullet bank (laptop layout): entries grouped by kind with their bullets and tags, skill
-// lines, templates, and a bullet search. Everything is shown and edited as plain text; nothing
-// is ever set as HTML. Editing here changes the bank only, never an application's saved resume.
+// lines, and a bullet search (the Resume tab's Bank section), and the templates (its Templates
+// section). Everything is shown and edited as plain text; nothing is ever set as HTML. Editing
+// here changes the bank only, never an application's saved resume.
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
-import { ScreenHeader } from "@/components/ui";
 import {
   BANK_TAGS,
-  baseSummary,
   bulletCountLine,
   bulletWarnings,
   entryLabel,
@@ -29,7 +28,7 @@ import { bankApi, useResumeBank, type BankWrite, type BulletSearch, type EntryFi
 import { SKILLS_OPEN } from "@/lib/resumeTex";
 import { showToast } from "@/lib/undo";
 import { Snippet } from "./JdSearch";
-import { BaseFromBuilder } from "./UseAsBase";
+import { BaseLink } from "./UseAsBase";
 import s from "./bank.module.css";
 import r from "./resume.module.css";
 
@@ -506,7 +505,7 @@ function TemplateCard({ t }: { t: TemplateRow }) {
         <div>
           <div className={s.entryTitle}>{t.name}</div>
           <div className={s.entryMeta}>
-            {baseSummary(t.baseSelection)} · {t.sectionOrder.join(", ")}
+            Sections: {t.sectionOrder.join(", ")}
           </div>
         </div>
         {!open && (
@@ -515,6 +514,7 @@ function TemplateCard({ t }: { t: TemplateRow }) {
           </button>
         )}
       </div>
+      <BaseLink t={t} />
       {open && (
         <div className={s.form}>
           <label className="field">
@@ -552,7 +552,6 @@ function TemplateCard({ t }: { t: TemplateRow }) {
               Not a known section, so it would be left out: {unknown.join(", ")}
             </p>
           )}
-          <BaseFromBuilder t={t} />
           {error && (
             <p className={r.error} role="alert">
               {error}
@@ -700,36 +699,46 @@ function BankSearch({ refresh }: { refresh: unknown }) {
 
 // ---- Page -----------------------------------------------------------------------------------
 
-export function ResumeBank() {
+/**
+ * A part of the Resume tab (app/tabs/resume), inside its screen: "bank" is the entries, bullets,
+ * skill lines and search; "templates" is each template's preamble, header, skills opening and
+ * section order, plus Add template.
+ */
+export function ResumeBank({ part }: { part: "bank" | "templates" }) {
   const { data, state, reload } = useResumeBank();
   if (state === "failed" && !data) {
     return (
-      <main className={`screen ${s.wide}`}>
-        <ScreenHeader title="Bullet bank" back="/tabs/recruiting?tab=applications" />
-        <p role="alert" className="muted">
-          Failed.{" "}
-          <button type="button" className="btn btn-sm" onClick={reload}>
-            Retry
-          </button>
-        </p>
-      </main>
+      <p role="alert" className="muted">
+        Failed.{" "}
+        <button type="button" className="btn btn-sm" onClick={reload}>
+          Retry
+        </button>
+      </p>
     );
   }
   if (!data) return <PageSkeleton />;
+  if (part === "templates") {
+    return (
+      <>
+        <p className="faint" style={{ margin: 0, fontSize: "var(--t-sm)" }}>
+          The LaTeX around your bullets, per template. The base resume itself is edited in <Link href="/tabs/resume?tab=base">Base</Link>.
+        </p>
+        <Templates templates={data.templates} />
+      </>
+    );
+  }
   const groups = groupBank(data.entries, data.bullets);
   return (
-    <main className={`screen ${s.wide}`}>
-      <ScreenHeader title="Bullet bank" back="/tabs/recruiting?tab=applications" />
+    <>
       <p className="faint" style={{ margin: 0, fontSize: "var(--t-sm)" }}>
-        Your own bullets, by entry. Editing here changes the bank only; a resume already saved with an application never changes.
-        Base resumes for Copy as prompt are in <Link href="/settings/resumes">Settings › Resumes</Link>.
+        Your own bullets, by entry. Editing here changes the bank only; a resume already saved with an application never changes. To change a base
+        resume, use <Link href="/tabs/resume?tab=base">Base</Link>.
       </p>
       <BankSearch refresh={data} />
       {groups.map((g) => (
         <EntryGroup key={g.kind} kind={g.kind} label={g.label} entries={g.entries} />
       ))}
       <SkillLines lines={data.skillLines} />
-      <Templates templates={data.templates} />
-    </main>
+    </>
   );
 }

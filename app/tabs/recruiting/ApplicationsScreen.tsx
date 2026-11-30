@@ -107,8 +107,8 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
       <ArchivedBar tab="applications" />
       <ApplyReminders variant="list" />
       <JdSearch refresh={data} />
-      <Link href="/tabs/applications/resume-bank" className="faint" style={{ fontSize: "var(--t-sm)", alignSelf: "flex-start" }}>
-        Bullet bank and templates
+      <Link href="/tabs/resume" className="faint" style={{ fontSize: "var(--t-sm)", alignSelf: "flex-start" }}>
+        Resume: base, bullet bank and templates
       </Link>
       <SummaryStrip
         items={[

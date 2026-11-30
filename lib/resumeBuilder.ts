@@ -398,15 +398,27 @@ export function baseTextOf(selection: Selection, sectionOrder: string[]): string
 
 // ---- Draft storage (this device only) ---------------------------------------------------------
 
-export interface DraftOwner {
+/** A builder for one job: an application, or a to-apply item before it's sent. */
+export interface JobOwner {
   kind: "application" | "reminder";
   id: string;
 }
 
+/**
+ * Whose draft it is: a job's builder, or the Resume tab's Base section, which edits a
+ * template's base resume itself and belongs to no application (so it saves no snapshot).
+ */
+export type DraftOwner = JobOwner | { kind: "base" };
+
+export const isJobOwner = (o: DraftOwner): o is JobOwner => o.kind !== "base";
+
 export const DRAFT_PREFIX = "talos.resumeDraft:";
-export const draftKey = (owner: DraftOwner, templateId: string) => `${DRAFT_PREFIX}${owner.kind}:${owner.id}:${templateId}`;
+/** The Base section's drafts, one per template. A prefix of its own, so no job scan ever reads them. */
+export const BASE_DRAFT_PREFIX = "talos.resumeBaseDraft:";
+export const draftKey = (owner: DraftOwner, templateId: string) =>
+  isJobOwner(owner) ? `${DRAFT_PREFIX}${owner.kind}:${owner.id}:${templateId}` : `${BASE_DRAFT_PREFIX}${templateId}`;
 const PICK_PREFIX = "talos.resumeBuilderBase:";
-export const pickKey = (owner: DraftOwner) => `${PICK_PREFIX}${owner.kind}:${owner.id}`;
+export const pickKey = (owner: DraftOwner) => (isJobOwner(owner) ? `${PICK_PREFIX}${owner.kind}:${owner.id}` : `${PICK_PREFIX}base`);
 
 /** What's stored: the draft plus the company it's for (shown on the bank screen). */
 export interface StoredDraft {
@@ -475,8 +487,8 @@ export interface KeyStore {
 }
 
 /** The newest draft on this device for a template, across applications (for the bank screen). */
-export function latestDraft(store: KeyStore, templateId: string): (StoredDraft & { owner: DraftOwner }) | null {
-  let best: (StoredDraft & { owner: DraftOwner }) | null = null;
+export function latestDraft(store: KeyStore, templateId: string): (StoredDraft & { owner: JobOwner }) | null {
+  let best: (StoredDraft & { owner: JobOwner }) | null = null;
   for (let i = 0; i < store.length; i++) {
     const k = store.key(i);
     if (!k || !k.startsWith(DRAFT_PREFIX) || !k.endsWith(`:${templateId}`)) continue;
@@ -496,6 +508,74 @@ export function copyToast(company: string, outcome: "saved" | "exists" | "failed
   return `${lead} · not saved with ${company}. Copy again to retry.`;
 }
 
+/** Copy LaTeX in the Base section: the file is copied, and nothing is saved anywhere. */
+export function baseCopyToast(clipboard: boolean): string {
+  return `${clipboard ? "Copied" : "Ready to copy"} · the base resume, not saved with any application`;
+}
+
+/**
+ * The Base section's draft against the template's saved base: saved when Save as base would
+ * write exactly what's saved (the same bank ids in the same order, nothing left out). leftOut
+ * counts what Save as base would leave out (text not in the bank, an entry without a section).
+ */
+export function baseState(draft: Draft, bank: BuilderBank, template: Pick<BuilderTemplate, "baseSelection" | "sectionOrder">): { saved: boolean; leftOut: number; duplicates: number } {
+  const p = baseFromDraft(draft, bank, template.sectionOrder, () => "");
+  const saved = template.baseSelection;
+  // A second copy of a bank bullet (under one entry) or skill line: a base holds each id once,
+  // so Save as base keeps one copy. That makes it a change, not the saved base.
+  let duplicates = 0;
+  for (const e of draft.entries) {
+    const seen = new Set<string>();
+    for (const b of e.bullets) {
+      const hit = bankBulletFor(b, e.entryId, bank);
+      if (hit && seen.has(hit.id)) duplicates++;
+      if (hit) seen.add(hit.id);
+    }
+  }
+  const lines = new Set<string>();
+  for (const l of draft.skills) {
+    const hit = bankSkillFor(l, bank);
+    if (hit && lines.has(hit.id)) duplicates++;
+    if (hit) lines.add(hit.id);
+  }
+  const same =
+    duplicates === 0 &&
+    p.base.skill_lines.join("\n") === saved.skill_lines.join("\n") &&
+    p.base.entries.length === saved.entries.length &&
+    p.base.entries.every((e, i) => e.entry_id === saved.entries[i].entry_id && e.bullet_ids.join("\n") === saved.entries[i].bullet_ids.join("\n"));
+  return { saved: same && p.leftOut.length === 0, leftOut: p.leftOut.length, duplicates };
+}
+
+/**
+ * A job's draft taken into the Base section (Start from it): the same text, with each bullet's
+ * and skill line's Reset to base pointing at the template's current base. A bullet whose bank
+ * row (or whose own origin's row) is in that entry's base resets to the base's text; any other
+ * gets no reset target and reads as added.
+ */
+export function adoptDraft(draft: Draft, template: BuilderTemplate, bank: BuilderBank): Draft {
+  const base = draftFromBase(template, bank);
+  const baseBullets = new Map(base.entries.map((e) => [e.entryId, new Map(e.bullets.map((b) => [b.bankId, b]))]));
+  const baseLines = new Map(base.skills.map((l) => [l.bankId, l]));
+  return {
+    ...draft,
+    templateId: template.id,
+    entries: draft.entries.map((e) => {
+      const inBase = baseBullets.get(e.entryId);
+      return {
+        ...e,
+        bullets: e.bullets.map((b) => {
+          const hit = inBase?.get(b.origin?.bankId ?? null) ?? inBase?.get(b.bankId);
+          return { ...b, origin: hit?.origin ?? null };
+        }),
+      };
+    }),
+    skills: draft.skills.map((l) => {
+      const hit = baseLines.get(l.origin?.bankId ?? null) ?? baseLines.get(l.bankId);
+      return { ...l, origin: hit?.origin ?? null };
+    }),
+  };
+}
+
 /** Storage with writes, for carrying drafts over. */
 export interface KeyStoreRW extends KeyStore {
   setItem(k: string, v: string): void;
@@ -506,7 +586,7 @@ export interface KeyStoreRW extends KeyStore {
  * carry over to the application, for each template the application has no draft of its own.
  * The item's own copies stay. Returns how many drafts were copied.
  */
-export function carryDrafts(store: KeyStoreRW, from: DraftOwner[], to: DraftOwner): number {
+export function carryDrafts(store: KeyStoreRW, from: JobOwner[], to: JobOwner): number {
   let n = 0;
   const keys: string[] = [];
   for (let i = 0; i < store.length; i++) {

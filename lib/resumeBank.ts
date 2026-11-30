@@ -141,6 +141,7 @@ export interface TemplateText {
   name: string;
   preambleTex: string;
   headerTex: string;
+  skillsOpenTex: string;
   sectionOrder: string[];
 }
 
@@ -154,6 +155,7 @@ export function templateChanges(opened: TemplateText, edited: TemplateText): Par
   if (edited.name !== opened.name) out.name = edited.name;
   if (edited.preambleTex !== opened.preambleTex) out.preambleTex = edited.preambleTex;
   if (edited.headerTex !== opened.headerTex) out.headerTex = edited.headerTex;
+  if (edited.skillsOpenTex !== opened.skillsOpenTex) out.skillsOpenTex = edited.skillsOpenTex;
   if (edited.sectionOrder.join("\n") !== opened.sectionOrder.join("\n")) out.sectionOrder = edited.sectionOrder;
   return out;
 }

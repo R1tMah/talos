@@ -47,6 +47,7 @@ export interface BankTemplate {
   hasDocument: boolean;
   preambleTex: string;
   headerTex: string;
+  skillsOpenTex: string;
   sectionOrder: string[];
   baseSelection: BaseSelectionRef;
 }
@@ -169,6 +170,7 @@ export function mergeTagged(inputs: TaggedTemplate[]): MergeResult {
       hasDocument: parsed.hasDocument,
       preambleTex: parsed.preambleTex,
       headerTex: parsed.headerTex,
+      skillsOpenTex: parsed.skillsOpenTex,
       sectionOrder: [...parsed.sectionOrder],
       baseSelection: ref,
     });

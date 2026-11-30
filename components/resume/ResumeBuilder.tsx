@@ -606,7 +606,7 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
   const selection = useMemo(() => toSelection(draft, bank, template.sectionOrder), [draft, bank, template.sectionOrder]);
   const blockers = useMemo(() => copyLatexBlockers(selection, template.sectionOrder), [selection, template.sectionOrder]);
   const texNow = useMemo(
-    () => (fallback === null ? null : generate({ preambleTex: template.preambleTex, headerTex: template.headerTex, sectionOrder: template.sectionOrder }, selection)),
+    () => (fallback === null ? null : generate({ preambleTex: template.preambleTex, headerTex: template.headerTex, skillsOpenTex: template.skillsOpenTex, sectionOrder: template.sectionOrder }, selection)),
     [fallback, selection, template],
   );
   // Only while nothing blocks Copy LaTeX: a blocked draft can still generate the same bytes
@@ -617,7 +617,7 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
 
   const copy = () => {
     if (blockers.length || unconfigured) return;
-    const tex = generate({ preambleTex: template.preambleTex, headerTex: template.headerTex, sectionOrder: template.sectionOrder }, selection);
+    const tex = generate({ preambleTex: template.preambleTex, headerTex: template.headerTex, skillsOpenTex: template.skillsOpenTex, sectionOrder: template.sectionOrder }, selection);
     const frozen = selection;
     setFallback(null);
     setCopying(true);

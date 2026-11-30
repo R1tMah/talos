@@ -106,6 +106,10 @@ describe("Import plan (I25-I36)", () => {
     const aiml = p.payload.templates[1];
     expect(aiml.preamble_tex).toBe(parse(SWE).preambleTex);
     expect(aiml.header_tex).toBe(parse(SWE).headerTex);
+    // The skills opening is the file's own, never borrowed: it sits in the sections.
+    expect(aiml.skills_open_tex).toBe(parse(AIML).skillsOpenTex);
+    expect(aiml.skills_open_tex).toContain("leftmargin=0in");
+    expect(p.payload.templates[0].skills_open_tex).toBe(parse(SWE).skillsOpenTex);
     expect(p.notes.join(" ")).toMatch(/AI\/ML: its file has no \\begin\{document\}/);
   });
 
@@ -382,9 +386,10 @@ describe("Review fixes (slice 2)", () => {
   });
 
   it("a template save sends only the fields that editor changed", () => {
-    const opened = { name: "SWE", preambleTex: "P", headerTex: "H", sectionOrder: ["Education", "Experience"] };
+    const opened = { name: "SWE", preambleTex: "P", headerTex: "H", skillsOpenTex: "", sectionOrder: ["Education", "Experience"] };
     expect(templateChanges(opened, { ...opened, name: "SWE 2" })).toEqual({ name: "SWE 2" });
     expect(templateChanges(opened, { ...opened })).toEqual({});
+    expect(templateChanges(opened, { ...opened, skillsOpenTex: "S" })).toEqual({ skillsOpenTex: "S" });
     expect(templateChanges(opened, { ...opened, headerTex: "H ", sectionOrder: ["Experience", "Education"] }))
       .toEqual({ headerTex: "H ", sectionOrder: ["Experience", "Education"] });
     // Compared with what the form opened with, not the latest props (a reload while it is open).

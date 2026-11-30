@@ -26,6 +26,7 @@ import {
   type TemplateText,
 } from "@/lib/resumeBank";
 import { bankApi, useResumeBank, type BankWrite, type BulletSearch, type EntryFields, type SkillLineRow, type TemplateRow } from "@/lib/resumeBankData";
+import { SKILLS_OPEN } from "@/lib/resumeTex";
 import { showToast } from "@/lib/undo";
 import { Snippet } from "./JdSearch";
 import { BaseFromBuilder } from "./UseAsBase";
@@ -484,16 +485,18 @@ function TemplateCard({ t }: { t: TemplateRow }) {
   const [name, setName] = useState(t.name);
   const [preamble, setPreamble] = useState(t.preambleTex);
   const [header, setHeader] = useState(t.headerTex);
+  const [skillsOpen, setSkillsOpen] = useState(t.skillsOpenTex);
   const [order, setOrder] = useState(t.sectionOrder);
   // What the form opened with: a save sends only what changed since, even if the bank reloads meanwhile.
   const [opened, setOpened] = useState<TemplateText>(t);
   const [error, setError] = useState<string | null>(null);
   const unknown = unknownSections(order);
   const reset = () => {
-    setOpened({ name: t.name, preambleTex: t.preambleTex, headerTex: t.headerTex, sectionOrder: [...t.sectionOrder] });
+    setOpened({ name: t.name, preambleTex: t.preambleTex, headerTex: t.headerTex, skillsOpenTex: t.skillsOpenTex, sectionOrder: [...t.sectionOrder] });
     setName(t.name);
     setPreamble(t.preambleTex);
     setHeader(t.headerTex);
+    setSkillsOpen(t.skillsOpenTex);
     setOrder([...t.sectionOrder]);
     setError(null);
   };
@@ -526,6 +529,10 @@ function TemplateCard({ t }: { t: TemplateRow }) {
             <span className="label">Header (name and contact block), saved exactly as typed and never part of the prompt text</span>
             <textarea className={`input ${s.tex}`} spellCheck={false} value={header} onChange={(e) => setHeader(e.target.value)} />
           </label>
+          <label className="field">
+            <span className="label">Skills opening (the lines before the skills list), saved exactly as typed; leave empty for the default</span>
+            <textarea className={`input ${s.tex}`} spellCheck={false} value={skillsOpen} placeholder={SKILLS_OPEN} onChange={(e) => setSkillsOpen(e.target.value)} />
+          </label>
           <div className="field" role="group" aria-label="Section order">
             <span className="label">Section order</span>
             {order.map((title, i) => (
@@ -557,7 +564,7 @@ function TemplateCard({ t }: { t: TemplateRow }) {
               className="btn btn-sm btn-primary"
               onClick={async () => {
                 // Only the fields edited here, so a save never writes back another tab's older text.
-                const p = problemOf(await bankApi.updateTemplate(t, templateChanges(opened, { name, preambleTex: preamble, headerTex: header, sectionOrder: order })));
+                const p = problemOf(await bankApi.updateTemplate(t, templateChanges(opened, { name, preambleTex: preamble, headerTex: header, skillsOpenTex: skillsOpen, sectionOrder: order })));
                 setError(p);
                 if (!p) setOpen(false);
               }}

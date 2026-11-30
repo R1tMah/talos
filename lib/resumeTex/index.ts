@@ -15,6 +15,7 @@ export {
   resolveSection,
   SKILLS_OPEN,
   SKILLS_CLOSE,
+  skillsOpen,
 } from "./generate";
 export type { CopyBlocker } from "./generate";
 export { merge, mergeTagged, resolveSelection, entryKey, matchText } from "./merge";

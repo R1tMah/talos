@@ -1545,6 +1545,7 @@ export type Database = {
           id: string
           name: string
           preamble_tex: string
+          skills_open_tex: string
           section_order: string[]
           updated_at: string
         }
@@ -1557,6 +1558,7 @@ export type Database = {
           id?: string
           name: string
           preamble_tex?: string
+          skills_open_tex?: string
           section_order?: string[]
           updated_at?: string
         }
@@ -1569,6 +1571,7 @@ export type Database = {
           id?: string
           name?: string
           preamble_tex?: string
+          skills_open_tex?: string
           section_order?: string[]
           updated_at?: string
         }
@@ -2584,7 +2587,7 @@ export type Database = {
       update_resume_template: {
         Args: {
           p_id: string; p_name?: string | null; p_preamble_tex?: string | null; p_header_tex?: string | null
-          p_section_order?: string[] | null; p_base_selection?: Json | null; p_base_text?: string | null; p_tool?: string
+          p_section_order?: string[] | null; p_base_selection?: Json | null; p_base_text?: string | null; p_tool?: string; p_skills_open_tex?: string | null
         }
         Returns: Json
       }

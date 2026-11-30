@@ -105,6 +105,12 @@ export interface ParsedTemplate {
   preambleTex: string;
   /** Everything after `\begin{document}` up to the first section, verbatim ('' when hasDocument is false). */
   headerTex: string;
+  /**
+   * The skills block's opening lines (`\begin{itemize}[...]` then `\small{\item{`), each trimmed,
+   * joined by a newline. '' when the skills section has no such opening, or there is none: the
+   * generator then writes SKILLS_OPEN (Jake's default).
+   */
+  skillsOpenTex: string;
   /** Section titles as written in the file, in file order. Only known sections are listed. */
   sectionOrder: string[];
   /** Imported content, each list in file order. */
@@ -153,5 +159,7 @@ export interface Selection {
 export interface TemplateTex {
   preambleTex: string;
   headerTex: string;
+  /** The skills block's opening; '' or absent means SKILLS_OPEN. */
+  skillsOpenTex?: string;
   sectionOrder: string[];
 }

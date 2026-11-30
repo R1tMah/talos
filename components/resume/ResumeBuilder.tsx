@@ -651,6 +651,9 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
         if (loadDraft(owner, template.id)) return;
         dirty.current = false;
         local.current = false;
+        // The base as last loaded right away (so the dropped draft never shows, even if the
+        // re-read fails), then the re-read brings in a base the other tab may have just saved.
+        if (!editingNow.current) setDraft(draftFromBase(template, bank));
         dataChanged();
         return;
       }
@@ -663,7 +666,7 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [owner, template.id]);
+  }, [owner, template, bank]);
 
   // Autosave on this device after each change. Nothing goes to the server here.
   useEffect(() => {
@@ -919,8 +922,8 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
               </p>
               {!!saved?.duplicates && (
                 <p className={r.warn} role="status" style={{ margin: 0 }}>
-                  {saved.duplicates === 1 ? "A bullet or skill line appears twice here." : `${saved.duplicates} bullets or skill lines appear twice here.`} A base keeps
-                  each once, so Save as base saves one copy.
+                  {saved.duplicates === 1 ? "There's an extra copy of a bullet or skill line here." : `There are ${saved.duplicates} extra copies of bullets or skill lines here.`} A
+                  base keeps each once, so Save as base saves one copy.
                 </p>
               )}
               <p className={r.note} style={{ margin: 0 }}>

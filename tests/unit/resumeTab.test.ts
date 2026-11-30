@@ -189,7 +189,8 @@ describe("Base mode (owner kind 'base')", () => {
     expect(start).toMatch(/if \(isJobOwner\(owner\)\) change\(\(\) => draftFromBase\(template, bank\)\);\n\s+else followBase\(template, bank\);/);
     // Another tab dropping its Base draft makes this one follow too, after re-reading the bank and
     // templates (R2 #7, R3 #7), and only if the key is still gone (R3 robustness); an older event changes nothing.
-    expect(ui).toMatch(/if \(e\.key === key && e\.newValue === null && !isJobOwner\(owner\)\) \{\n\s+if \(loadDraft\(owner, template\.id\)\) return;\n\s+dirty\.current = false;\n\s+local\.current = false;\n\s+dataChanged\(\);/);
+    expect(ui).toMatch(/if \(e\.key === key && e\.newValue === null && !isJobOwner\(owner\)\) \{\n\s+if \(loadDraft\(owner, template\.id\)\) return;\n\s+dirty\.current = false;\n\s+local\.current = false;\n[\s\S]{0,300}?if \(!editingNow\.current\) setDraft\(draftFromBase\(template, bank\)\);\n\s+dataChanged\(\);/);
+    // (R4 #13) the dropped draft is replaced at once, before the re-read, so a failed re-read can't bring it back.
     // A follow never replaces the draft under an open bullet editor (R3 #8).
     expect(ui).toMatch(/if \(!editingNow\.current\) setDraft\(draftFromBase\(t, from\)\);/);
     // A Save as base that finishes after leaving Base, or under a newer stored draft, touches nothing (R3 #12);

@@ -117,6 +117,12 @@ export function UseAsBase({ template, draft, label = "Use current resume as base
               </ul>
             </>
           )}
+          <details>
+            <summary className={r.note}>The base resume&apos;s text for Copy as prompt</summary>
+            <p className={s.bulletBody} aria-label="Base resume text">
+              {baseTextOf(confirm.selection, confirm.template.sectionOrder)}
+            </p>
+          </details>
           <div className={s.row}>
             <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => apply(confirm)}>
               {busy ? "Saving…" : confirm.leftOut.length ? `Set base without ${confirm.leftOut.length === 1 ? "it" : "them"}` : "Set base"}
@@ -143,12 +149,23 @@ export function UseAsBase({ template, draft, label = "Use current resume as base
  */
 export function BaseFromBuilder({ t }: { t: TemplateRow }) {
   const [latest, setLatest] = useState<(StoredDraft & { owner: DraftOwner }) | null | undefined>(undefined);
+  // Read again whenever another tab saves a draft (the builder autosaves), so a proposal shown
+  // here is always for the draft as it is now; a newer draft closes it (UseAsBase's rule).
   useEffect(() => {
-    try {
-      setLatest(latestDraft(localStorage, t.id));
-    } catch {
-      setLatest(null);
-    }
+    const read = () => {
+      let next: (StoredDraft & { owner: DraftOwner }) | null = null;
+      try {
+        next = latestDraft(localStorage, t.id);
+      } catch {}
+      setLatest((cur) => (cur && next && JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
+    };
+    read();
+    window.addEventListener("storage", read);
+    window.addEventListener("focus", read);
+    return () => {
+      window.removeEventListener("storage", read);
+      window.removeEventListener("focus", read);
+    };
   }, [t.id]);
   const href = latest ? (latest.owner.kind === "application" ? `/tabs/applications/${latest.owner.id}/resume` : `/tabs/applications/to-apply/${latest.owner.id}/resume`) : null;
   return (

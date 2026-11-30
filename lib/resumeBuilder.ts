@@ -326,7 +326,8 @@ export function editorFinish(before: BulletText | null, mode: EditorMode, text: 
 // ---- Use current resume as base ----------------------------------------------------------------
 
 export interface LeftOut {
-  kind: "bullet" | "skill" | "entry";
+  /** entry: removed from the bank. section: the template has no section for its kind. */
+  kind: "bullet" | "skill" | "entry" | "section";
   /** Where it is: the entry's label, or the skill category. */
   where: string;
   text: string;
@@ -346,10 +347,17 @@ export function baseFromDraft(draft: Draft, bank: BuilderBank, sectionOrder: str
   const leftOut: LeftOut[] = [];
   const base: BaseSelection = { entries: [], skill_lines: [] };
   const selection: Selection = { sectionOrder: [...sectionOrder], entries: [], skillLines: [] };
+  const sectionOf = { experience: "experience", project: "projects", education: "education" } as const;
+  const kinds = new Set(sectionOrder.map((t) => resolveSection(t)?.kind));
   for (const e of draft.entries) {
     const row = bank.entries.find((x) => x.id === e.entryId);
     if (!row) {
       leftOut.push({ kind: "entry", where: label(e.fields), text: label(e.fields) });
+      continue;
+    }
+    // The generator would leave it out (Copy LaTeX blocks it), so a base can't hold it either.
+    if (!kinds.has(sectionOf[e.fields.kind])) {
+      leftOut.push({ kind: "section", where: `No ${sectionOf[e.fields.kind]} section`, text: label(entryFields(row)) });
       continue;
     }
     const ids: string[] = [];

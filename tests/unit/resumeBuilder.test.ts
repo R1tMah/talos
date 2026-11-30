@@ -219,7 +219,7 @@ describe("Builder (B45-B53)", () => {
   it("#B52 Copy LaTeX builds the file from the frozen selection, copies it on the tap, then saves it with its hash", () => {
     const ui = read("components/resume/ResumeBuilder.tsx");
     const copy = ui.slice(ui.indexOf("const copy = () => {"), ui.indexOf("const updateEntry"));
-    expect(copy).toMatch(/if \(blockers\.length\) return;/);
+    expect(copy).toMatch(/if \(blockers\.length \|\| unconfigured\) return;/);
     expect(copy.indexOf("generate(")).toBeLessThan(copy.indexOf("navigator.clipboard"));
     expect(copy).toMatch(/saveSnapshot\(owner, template\.id, frozen, tex\)/);
     expect(copyToast("Ramp", "saved", true)).toBe("Copied · saved with Ramp");
@@ -539,6 +539,38 @@ describe("Review fixes (slice 3, round 3): Use current resume as base as one rul
     const tex = (x: Draft) => generate({ ...preamble, sectionOrder: noProjects }, toSelection(x, bank, noProjects));
     expect(tex(withProject)).toBe(tex(d));
     expect(copyLatexBlockers(toSelection(withProject, bank, noProjects), noProjects).length).toBeGreaterThan(0);
+  });
+});
+
+describe("Review fixes (slice 3, round 4)", () => {
+  it("(15) the bank screen's slot reads the draft again when another tab saves it, so its proposal is for the current draft", () => {
+    const ui = read("components/resume/UseAsBase.tsx");
+    const slot = ui.slice(ui.indexOf("export function BaseFromBuilder"));
+    expect(slot).toMatch(/window\.addEventListener\("storage", read\);/);
+    expect(slot).toMatch(/window\.removeEventListener\("storage", read\);/);
+  });
+
+  it("(16) an entry whose section the template lacks is left out of the base and listed, so a base never blocks Copy LaTeX", () => {
+    const { bank, swe } = fixture();
+    const noProjects = ["Education", "Experience", "Technical Skills"];
+    const d = addEntry(draftFromBase(swe, bank), bank.entries.find((e) => e.id === "talos")!, bank, "aiml");
+    const { base, selection, leftOut } = baseFromDraft(d, bank, noProjects, (f) => f.title ?? "");
+    expect(base.entries.map((e) => e.entry_id)).toEqual(["edu", "acme", "beta"]);
+    expect(leftOut).toEqual([{ kind: "section", where: "No projects section", text: "Talos" }]);
+    expect(copyLatexBlockers(selection, noProjects)).toEqual([]);
+  });
+
+  it("(17) a template with no preamble (seeded, not imported yet) turns Copy LaTeX off and says why", () => {
+    const ui = read("components/resume/ResumeBuilder.tsx");
+    expect(ui).toMatch(/const unconfigured = !template\.preambleTex\.trim\(\);/);
+    expect(ui).toMatch(/disabled=\{copying \|\| blockers\.length > 0 \|\| unconfigured\}/);
+    expect(ui).toMatch(/if \(blockers\.length \|\| unconfigured\) return;/);
+    expect(ui).toMatch(/has no preamble yet, so Copy LaTeX is off/);
+  });
+
+  it("(18) the confirmation shows the base's plain text, so a changed proposal shows what changed", () => {
+    const ui = read("components/resume/UseAsBase.tsx");
+    expect(ui).toMatch(/\{baseTextOf\(confirm\.selection, confirm\.template\.sectionOrder\)\}/);
   });
 });
 

@@ -599,7 +599,7 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
   const base = useMemo(() => counts(toSelection(draftFromBase(template, bank), bank, template.sectionOrder), template.sectionOrder), [template, bank]);
 
   const copy = () => {
-    if (blockers.length) return;
+    if (blockers.length || unconfigured) return;
     const tex = generate({ preambleTex: template.preambleTex, headerTex: template.headerTex, sectionOrder: template.sectionOrder }, selection);
     const frozen = selection;
     setFallback(null);
@@ -653,6 +653,8 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
   }
 
   const blockerFor = (i: number) => blockers.filter((x) => x.entryIndex === i);
+  // The seeded templates start empty until the import fills them: no preamble, no document.
+  const unconfigured = !template.preambleTex.trim();
   const groups = sectionGroups(draft, template.sectionOrder);
   const skillsSection = template.sectionOrder.some((t) => resolveSection(t)?.kind === "skills");
 
@@ -675,11 +677,17 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
                 <button type="button" className="btn btn-sm btn-ghost" onClick={startOver}>
                   Start over from base
                 </button>
-                <button type="button" className="btn btn-sm btn-primary" disabled={copying || blockers.length > 0} onClick={copy}>
+                <button type="button" className="btn btn-sm btn-primary" disabled={copying || blockers.length > 0 || unconfigured} onClick={copy}>
                   {copying ? "Copying…" : "Copy LaTeX"}
                 </button>
               </span>
             </div>
+            {unconfigured && (
+              <p className={r.warn} style={{ margin: 0, padding: "0 var(--s-4) var(--s-3)" }}>
+                The {template.name} template has no preamble yet, so Copy LaTeX is off. Import your resumes, or add the preamble in the{" "}
+                <Link href="/tabs/applications/resume-bank">bank</Link>.
+              </p>
+            )}
             {blockers.length > 0 && (
               <ul className={b.blockers} role="alert">
                 {blockers.map((x, i) => (

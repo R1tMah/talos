@@ -47,6 +47,13 @@ export function savedFromEntry(e: { what: string; amount: number; category: Spen
   return { name: e.what.trim(), amount: e.amount, category: e.category, aliases: "", meal: NO_MEAL };
 }
 
+/**
+ * The link an edit sends: undefined (keep what's stored) when the picker still shows the
+ * current live link, so an edit never clears a dormant link to a deleted meal; else the pick.
+ */
+export const linkToSend = (picked: string | null, was: { mealId: string | null } | null): string | null | undefined =>
+  was && picked === was.mealId ? undefined : picked;
+
 /** The "no meal" choice in the link pickers. */
 export const NO_MEAL = "None";
 
@@ -61,8 +68,9 @@ export function pickByName<T extends { name: string }>(rows: T[], picked: unknow
 }
 
 /**
- * Linking a saved spending with no amount to a meal that has a price: the price becomes
- * its amount, so the meal keeps costing what it did. Otherwise the amount stays as typed.
+ * Linking a saved spending with no amount to a meal that has a price: the price to offer as
+ * its amount (the link replaces the meal's price while it lasts). Null when there's nothing
+ * to offer. Never applied without the owner saying so.
  */
-export const amountWhenLinking = (amount: number | null, mealPrice: number | null | undefined) =>
-  amount == null && mealPrice != null ? mealPrice : amount;
+export const priceToOffer = (amount: number | null, mealPrice: number | null | undefined) =>
+  amount == null && mealPrice != null ? mealPrice : null;

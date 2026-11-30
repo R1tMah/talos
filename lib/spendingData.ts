@@ -83,8 +83,8 @@ export interface SavedSpendInput {
   aliases: string[];
   amount: number | null;
   category: SpendCategory;
-  /** The saved meal to link, or null for none. */
-  mealId: string | null;
+  /** The saved meal to link, or null for none. Undefined on an edit keeps the link as stored. */
+  mealId?: string | null;
 }
 
 /** A saved meal, as the saved-spending form's link picker lists it. */
@@ -140,12 +140,13 @@ const amountArg = (n: number | null) => n as number;
 export const savedSpendsApi = {
   save: async (s: SavedSpendInput) =>
     parseSaved(await createClient().rpc("save_saved_spend", {
-      p_name: s.name, p_aliases: s.aliases, p_amount: amountArg(s.amount), p_category: s.category, p_meal_id: s.mealId,
+      p_name: s.name, p_aliases: s.aliases, p_amount: amountArg(s.amount), p_category: s.category, p_meal_id: s.mealId ?? null,
     }), "saved_spends"),
-  /** Also sets the meal link (null unlinks), taking it from any other saved spending. */
+  /** Also sets the meal link when `mealId` is given (null unlinks), taking it from any other saved spending. */
   update: async (id: string, s: SavedSpendInput) =>
     parseSaved(await createClient().rpc("update_saved_spend", {
-      p_id: id, p_name: s.name, p_aliases: s.aliases, p_amount: amountArg(s.amount), p_category: s.category, p_meal_id: s.mealId, p_set_meal: true,
+      p_id: id, p_name: s.name, p_aliases: s.aliases, p_amount: amountArg(s.amount), p_category: s.category,
+      p_meal_id: s.mealId ?? null, p_set_meal: s.mealId !== undefined,
     }), "saved_spends"),
   remove: async (id: string) => parseSaved(await createClient().rpc("delete_saved_spend", { p_id: id }), "saved_spends"),
   /**

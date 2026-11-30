@@ -285,11 +285,34 @@ async function candidates(calls: Call[], ctx: Ctx) {
   return out;
 }
 
+/**
+ * A saved meal and a saved spending linked to each other log both from either one. When a
+ * message's calls name both halves of one pair ("burrito bowl from chipotle"), the saved
+ * spending call is dropped: the meal call logs the pair once.
+ */
+export async function dropLinkedTwins(calls: Call[], ctx: Ctx): Promise<Call[]> {
+  const mealOf = async (c: Call) => {
+    const r = await TOOLS[c.name].check!(c.input, ctx);
+    return r.status === "ready" || r.status === "missing" ? String(r.resolved.meal_id ?? "") : "";
+  };
+  const meals = new Set(await Promise.all(calls.filter((c) => c.name === "log_saved_meal").map(mealOf)));
+  if (!meals.size) return calls;
+  const twin = async (c: Call) => {
+    if (c.name !== "log_saved_spend") return false;
+    const r = await TOOLS[c.name].check!(c.input, ctx);
+    if (r.status !== "ready" && r.status !== "missing") return false;
+    const s = ctx.savedSpends?.find((x) => x.id === r.resolved.saved_id);
+    return !!s?.meal && meals.has(s.meal.id);
+  };
+  const drop = await Promise.all(calls.map(twin));
+  return calls.filter((_, i) => !drop[i]);
+}
+
 export async function decide(rawCalls: Call[], ctx: Ctx, threshold: number, propose: Propose): Promise<ChatCard[]> {
   const calls = chainEventStarts(rawCalls);
   const alts = await candidates(calls, ctx);
   const runnerUp = Math.max(0, ...alts.map((a) => a.confidence));
-  const writes = calls.filter((c) => c.name !== "no_match" && TOOLS[c.name]?.check);
+  const writes = await dropLinkedTwins(calls.filter((c) => c.name !== "no_match" && TOOLS[c.name]?.check), ctx);
   const cards: ChatCard[] = [];
   const saved: { name: string; resolved: Resolved }[] = [];
 
@@ -413,6 +436,7 @@ async function commitCards(name: string, resolved: Resolved, ctx: Pick<Ctx, "db"
   if (tab && archived.has(tab)) return [{ kind: "failed", detail: archivedMessage(tab) }];
   const out = await tool.commit(resolved, ctx.db);
   if (out.status === "confirm") return [{ kind: "confirm", title: out.title, changes: out.changes, proposalId: await propose(out.tool, out.resolved) }];
+  if (out.status === "missing") return [{ kind: "missing", title: out.title, missing: out.missing, proposalId: await propose(out.tool, out.resolved) }];
   if (out.status === "failed") return [{ kind: "failed", detail: out.detail }];
   const cards: ChatCard[] = [{ kind: "saved", label: out.label, actionId: out.actionId, ...(out.googleEvent ? { googleEvent: out.googleEvent } : {}) }];
   for (const extra of out.also ?? []) cards.push({ kind: "saved", label: extra.label, actionId: extra.actionId });

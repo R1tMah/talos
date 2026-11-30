@@ -98,6 +98,8 @@ export type Commit =
       then?: { tool: string; resolved: Resolved }[];
     }
   | { status: "confirm"; title: string; changes: Change[]; tool: string; resolved: Resolved }
+  /** Nothing written yet: a value is still needed (asked on a card, then committed again). */
+  | { status: "missing"; title: string; missing: MissingField[]; tool: string; resolved: Resolved }
   | { status: "failed"; detail?: string };
 
 export interface ToolDef {
@@ -879,7 +881,7 @@ const logSavedMeal: ToolDef = {
       if (alias) fields.push(["Adds alias", alias]);
       return {
         resolved: {
-          date, meal_id: m.id, portions, alias, spend,
+          date, meal_id: m.id, portions, alias, spend, linked: !!m.spend, needs_amount: ms?.kind === "ask",
           minus: minus.map((x) => ({ food_id: x.food.id, servings: x.servings })),
           extras: extras.map((x) => ({ food_id: x.food.id, servings: x.servings })),
         } as Resolved,
@@ -888,10 +890,10 @@ const logSavedMeal: ToolDef = {
       };
     };
     type Opt = Exclude<ReturnType<typeof toOption>, string>;
-    // Options can't ask for an amount: one whose linked saved spending has none logs the meal alone.
+    // Picking one whose linked saved spending has no amount asks for it before anything is written (commit).
     const usable = (list: ReturnType<typeof toOption>[]) =>
       list.filter((o): o is Opt => typeof o !== "string").map(({ resolved, fields, ask }) =>
-        ask ? { resolved: { ...resolved, spend: false }, fields: [...fields, ["Spending", `not logged (${ask} has no saved amount)`] as [string, string]] } : { resolved, fields });
+        ({ resolved, fields: ask ? [...fields, ["Spending", `${ask}, amount asked next`] as [string, string]] : fields }));
 
     const names = (m: SavedMeal) => [m.name, ...m.aliases].map(norm);
     const exact = exactMatches(q, ctx.meals);
@@ -925,11 +927,15 @@ const logSavedMeal: ToolDef = {
     return options.length ? { status: "ambiguous", title: "Did you mean…", options } : { status: "invalid", detail: String(all[0]) };
   },
   fill(r, values) {
-    const v = Number(values.spend_amount);
+    const v = Math.round(Number(values.spend_amount) * 100) / 100;
     if (!Number.isFinite(v) || v <= 0) return "Amount must be more than 0.";
-    return { ...r, spend_amount: Math.round(v * 100) / 100 };
+    return { ...r, spend_amount: v };
   },
   async commit(r, db) {
+    // Picked from "did you mean": its linked saved spending has no amount, so ask first.
+    if (r.needs_amount === true && r.spend !== false && typeof r.spend_amount !== "number") {
+      return { status: "missing", tool: "log_saved_meal", resolved: r, title: "How much was it?", missing: [{ name: "spend_amount", label: "Amount ($ per portion)" }] };
+    }
     const out = await saveSavedMeal(
       db,
       {
@@ -946,9 +952,12 @@ const logSavedMeal: ToolDef = {
       actionId: out.action_id ?? null,
       also: [],
     };
-    // Priced or linked meal: the spending it logged, with its own Undo (the meal's Undo takes it back too).
+    // The spending it logged. A linked saved spending is part of the same card: the meal's Undo
+    // takes both back. A priced meal's spending keeps its own card and Undo, as before.
     const spent = out.spending;
-    if (spent) saved.also!.push({ label: `Spent $${num(spent.amount).toFixed(2)}, ${String(spent.what)} (${String(spent.category)})`, actionId: out.spending_action_id ?? null });
+    const spentText = spent ? `spent $${num(spent.amount).toFixed(2)}, ${String(spent.what)} (${String(spent.category)})` : "";
+    if (spent && r.linked === true) saved.label += `; ${spentText}`;
+    else if (spent) saved.also!.push({ label: spentText.charAt(0).toUpperCase() + spentText.slice(1), actionId: out.spending_action_id ?? null });
     else if (out.spend_missing) saved.also!.push({ label: `No spending logged: ${String(out.spend_missing.name)} has no saved amount.`, actionId: null });
     // Foods eaten with it: each its own entry, with its own Undo.
     for (const x of (r.extras ?? []) as { food_id: string; servings: number }[]) {

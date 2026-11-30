@@ -25,6 +25,15 @@
 alter table public.saved_spends add column meal_id uuid references public.saved_meals(id);
 create unique index saved_spends_meal_idx on public.saved_spends (meal_id) where deleted_at is null and meal_id is not null;
 
+-- Undo compares the live row with the action's logged row as a whole. Rows logged before
+-- meal_id existed lack the key, so without this every older saved-spending action would
+-- come back as 'conflict'. Null is what those rows now hold.
+update public.actions
+set before = case when before is not null and not before ? 'meal_id' then before || '{"meal_id": null}'::jsonb else before end,
+    after = case when after is not null and not after ? 'meal_id' then after || '{"meal_id": null}'::jsonb else after end
+where table_name = 'saved_spends'
+  and ((before is not null and not before ? 'meal_id') or (after is not null and not after ? 'meal_id'));
+
 -- ---- Linking -------------------------------------------------------------------------
 
 -- Clears the meal's link from every saved spending but p_except: a live one is logged as

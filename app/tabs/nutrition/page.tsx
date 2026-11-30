@@ -16,7 +16,7 @@ import {
   nutritionApi, useNutritionData, type Food, type FoodInput, type FoodSource, type LogEntry, type Macros, type Meal, type MealInput,
   type MealItem, type SpendChoice, type WriteResult,
 } from "@/lib/nutritionData";
-import { linkOptions, mealSpend, NO_MEAL, pickByName } from "@/lib/savedSpendLinks";
+import { linkOptions, mealSpend, NO_MEAL, pickByName, priceToOffer } from "@/lib/savedSpendLinks";
 
 type View = "log" | "meals" | "foods";
 
@@ -127,6 +127,7 @@ type SheetState =
   | { kind: "portions"; row: LogEntry }
   | { kind: "logMeal"; meal?: Meal }
   | { kind: "spendAmount"; meal: Meal; log: (each: number) => void }
+  | { kind: "priceOffer"; row?: Meal; values: Record<string, unknown>; spend: string; price: number }
   | { kind: "logFood"; food: Food }
   | { kind: "mealHub"; meal: Meal }
   | { kind: "ingredients"; meal: Meal }
@@ -174,14 +175,26 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
 
   const { entries, days, targets, meals, foods, spends } = data;
 
-  /** Saves the meal's details, then its saved-spending link when that changed (its own Undo). */
-  const saveMeal = async (row: Meal | undefined, v: Record<string, unknown>) => {
+  /**
+   * Saves the meal's details, and its saved-spending link when that changed: one write as far
+   * as Undo goes. Linking a saved spending with no amount to a meal with a price first offers
+   * the price as its amount.
+   */
+  const saveMeal = async (row: Meal | undefined, v: Record<string, unknown>, usePrice?: boolean) => {
     const input = mealOf(v);
     const picked = pickByName(spends, v.spend);
-    const r = await (row ? nutritionApi.updateMeal(row.id, input) : nutritionApi.saveMeal(input));
-    const id = row?.id ?? (r.status === "saved" ? r.id : undefined);
     const linkChanged = spends.length > 0 && (picked?.id ?? null) !== (row?.spend?.id ?? null);
-    await run(r.status === "saved" && id && linkChanged ? nutritionApi.linkSpend(id, picked, input.price) : Promise.resolve(r));
+    if (linkChanged && picked && usePrice === undefined && priceToOffer(picked.amount, input.price) != null) {
+      setSheet({ kind: "priceOffer", row, values: v, spend: picked.name, price: input.price! });
+      return;
+    }
+    setSheet(null);
+    const write = nutritionApi.saveMealWithLink(row?.id ?? null, input, linkChanged ? { spend: picked, usePrice: usePrice === true } : undefined);
+    const r = await write;
+    if (r.status === "failed" && linkChanged) {
+      setNotice({ text: `Saved ${input.name}, but its saved spending link didn't change.`, ok: false });
+      await reload();
+    } else await run(Promise.resolve(r));
   };
 
   /** Logs a meal; one linked to a saved spending with no amount asks for the amount first. */
@@ -513,11 +526,23 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
         />
       )}
 
+      {sheet?.kind === "priceOffer" && (
+        <Sheet title="Use the meal's price?" onClose={() => setSheet(null)}>
+          <p className="muted" style={{ margin: 0 }}>
+            {sheet.spend} has no amount. Linked, it&apos;s this meal&apos;s price instead of {money(sheet.price)}. Use {money(sheet.price)} as its amount, or ask each time?
+          </p>
+          <div className="sheet-actions">
+            <button type="button" className="btn" onClick={() => void saveMeal(sheet.row, sheet.values, false)}>Ask each time</button>
+            <button type="button" className="btn btn-primary" onClick={() => void saveMeal(sheet.row, sheet.values, true)}>Use {money(sheet.price)}</button>
+          </div>
+        </Sheet>
+      )}
+
       {sheet?.kind === "spendAmount" && (
         <FormSheet
           title={`${sheet.meal.spend?.name ?? "Spending"}: how much?`}
           fields={[{ name: "amount", label: "Amount ($ per portion)", type: "number", step: "0.01", full: true }]}
-          validate={(v) => (typeof v.amount === "number" && Number.isFinite(v.amount) && v.amount > 0 ? null : "Amount must be more than 0.")}
+          validate={(v) => (typeof v.amount === "number" && Number.isFinite(v.amount) && Math.round(v.amount * 100) > 0 ? null : "Amount must be at least $0.01.")}
           initial={{ amount: "" }}
           onClose={() => setSheet(null)}
           onSubmit={(v) => sheet.log(Math.round((v.amount as number) * 100) / 100)}
@@ -577,10 +602,7 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
           }
           onClose={() => setSheet(null)}
           onDelete={sheet.row ? () => (run(nutritionApi.removeMeal(sheet.row!.id)), setSheet(null)) : undefined}
-          onSubmit={(v) => {
-            void saveMeal(sheet.row, v);
-            setSheet(null);
-          }}
+          onSubmit={(v) => void saveMeal(sheet.row, v)}
         />
       )}
     </main>

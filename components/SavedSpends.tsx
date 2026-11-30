@@ -5,10 +5,12 @@
 // picked). One linked to a saved meal also logs that meal, with one Undo for both.
 
 import { useMemo, useState } from "react";
-import { FormSheet, type Field } from "@/components/FormSheet";
+import { createPortal } from "react-dom";
+import { FormSheet, Sheet, type Field } from "@/components/FormSheet";
 import { SectionTitle } from "@/components/ui";
 import { fmtMoney } from "@/lib/finances";
-import { amountWhenLinking, linkOptions, matchesSaved, NO_MEAL, pickByName } from "@/lib/savedSpendLinks";
+import { logicalToday } from "@/lib/date";
+import { linkToSend, priceToOffer, linkOptions, matchesSaved, NO_MEAL, pickByName } from "@/lib/savedSpendLinks";
 import { showToast } from "@/lib/undo";
 import { SPEND_CATEGORIES, type SpendCategory } from "@/lib/spending";
 import { savedSpendsApi, useSavedSpends, type MealChoice, type SavedSpend, type SavedSpendInput, type WriteResult } from "@/lib/spendingData";
@@ -24,16 +26,19 @@ const savedFields = (meals: MealChoice[]): Field[] => [
   ...(meals.length ? [{ name: "meal", label: "Also logs saved meal", type: "select", options: linkOptions(meals.map((m) => m.name)), full: true } as Field] : []),
 ];
 
-/** Form values to a write. Newly linking to a priced meal with no amount takes the meal's price. */
-export function toSavedInput(v: Record<string, unknown>, meals: MealChoice[], wasMealId: string | null = null): SavedSpendInput {
+/**
+ * Form values to a write. `was` is the saved spending being edited: its link is sent only when
+ * the picker changed, so an edit never clears a link to a meal that's deleted (and may come back).
+ */
+export function toSavedInput(v: Record<string, unknown>, meals: MealChoice[], was: SavedSpend | null = null): SavedSpendInput {
   const meal = pickByName(meals, v.meal);
-  const typedAmount = finite(v.amount) ? Math.round(v.amount * 100) / 100 : null;
+  const mealId = meal?.id ?? null;
   return {
     name: String(v.name).trim(),
-    amount: meal && meal.id !== wasMealId ? amountWhenLinking(typedAmount, meal.price) : typedAmount,
+    amount: finite(v.amount) ? Math.round(v.amount * 100) / 100 : null,
     category: v.category as SpendCategory,
     aliases: [...new Set(String(v.aliases ?? "").split(",").map((a) => a.trim()).filter(Boolean))],
-    mealId: meal?.id ?? null,
+    mealId: linkToSend(mealId, was),
   };
 }
 
@@ -44,7 +49,11 @@ const checkSaved = (v: Record<string, unknown>) =>
 export type SavedDraft = { name: string; amount: number | ""; category: SpendCategory; aliases: string; meal: string };
 const BLANK: SavedDraft = { name: "", amount: "", category: "Food & drink", aliases: "", meal: NO_MEAL };
 
-/** The add/edit sheet. `edit` is the saved spending, or a draft for a new one. */
+/**
+ * The add/edit sheet. `edit` is the saved spending, or a draft for a new one. Linking one with
+ * no amount to a meal that has a price offers that price as its amount (the link replaces the
+ * meal's price while it lasts); leaving it blank keeps "asked each time".
+ */
 export function SavedSpendSheet({
   edit, meals, onClose, write,
 }: {
@@ -54,6 +63,25 @@ export function SavedSpendSheet({
   write: (w: Promise<WriteResult>, conflict: string) => void;
 }) {
   const existing = "id" in edit ? edit : null;
+  const [offer, setOffer] = useState<{ input: SavedSpendInput; price: number; meal: string } | null>(null);
+  const send = (input: SavedSpendInput) => {
+    write(existing ? savedSpendsApi.update(existing.id, input) : savedSpendsApi.save(input), `There's already a saved spending named ${input.name}.`);
+    onClose();
+  };
+
+  if (offer) {
+    return (
+      <Sheet title="Use the meal's price?" onClose={onClose}>
+        <p className="muted" style={{ margin: 0 }}>
+          {offer.meal} costs {fmtMoney(offer.price)}. Linked, {offer.input.name} is its price instead. Use {fmtMoney(offer.price)} as its amount, or ask each time?
+        </p>
+        <div className="sheet-actions">
+          <button type="button" className="btn" onClick={() => send(offer.input)}>Ask each time</button>
+          <button type="button" className="btn btn-primary" onClick={() => send({ ...offer.input, amount: offer.price })}>Use {fmtMoney(offer.price)}</button>
+        </div>
+      </Sheet>
+    );
+  }
   return (
     <FormSheet
       title={existing ? `Edit ${existing.name}` : "Save a spending"}
@@ -67,31 +95,42 @@ export function SavedSpendSheet({
       onClose={onClose}
       onDelete={existing ? () => (write(savedSpendsApi.remove(existing.id), "Failed."), onClose()) : undefined}
       onSubmit={(v) => {
-        const input = toSavedInput(v, meals, existing?.mealId ?? null);
-        write(existing ? savedSpendsApi.update(existing.id, input) : savedSpendsApi.save(input), `There's already a saved spending named ${input.name}.`);
-        onClose();
+        const input = toSavedInput(v, meals, existing);
+        const meal = input.mealId ? meals.find((m) => m.id === input.mealId) : undefined;
+        const price = meal ? priceToOffer(input.amount, meal.price) : null;
+        if (meal && price != null) setOffer({ input, price, meal: meal.name });
+        else send(input);
       }}
     />
   );
 }
 
-/** Logging one: a tap logs it for `date`; one with no amount asks for it first. */
-function useLogSaved(date: string | null, write: (w: Promise<WriteResult>) => void) {
-  const [ask, setAsk] = useState<SavedSpend | null>(null);
-  const log = (s: SavedSpend, amount?: number) => date && write(savedSpendsApi.log(s.id, date, amount));
-  const tap = (s: SavedSpend) => (s.amount == null ? setAsk(s) : log(s));
-  const sheet = ask && (
+/**
+ * Logging one: a tap logs it for today (read at the tap, so a screen left open past the day's
+ * end logs to the new day); one with no amount asks for it first. The amount sheet is put on
+ * the page body, so a parent with its own stacking (Home's composer) can't trap it.
+ */
+function useLogSaved(enabled: boolean, write: (w: Promise<WriteResult>) => void) {
+  const [ask, setAsk] = useState<{ s: SavedSpend; date: string } | null>(null);
+  const tap = (s: SavedSpend) => {
+    if (!enabled) return;
+    const date = logicalToday();
+    if (s.amount == null) setAsk({ s, date });
+    else write(savedSpendsApi.log(s.id, date));
+  };
+  const sheet = ask && createPortal(
     <FormSheet
-      title={`Log ${ask.name}`}
+      title={`Log ${ask.s.name}`}
       fields={[{ name: "amount", label: "Amount ($)", type: "number", step: "0.01", full: true }]}
-      validate={(v) => (finite(v.amount) && v.amount > 0 ? null : "Amount must be more than 0.")}
+      validate={(v) => (finite(v.amount) && Math.round(v.amount * 100) > 0 ? null : "Amount must be at least $0.01.")}
       initial={{ amount: "" }}
       onClose={() => setAsk(null)}
       onSubmit={(v) => {
-        log(ask, Math.round((v.amount as number) * 100) / 100);
+        write(savedSpendsApi.log(ask.s.id, ask.date, Math.round((v.amount as number) * 100) / 100));
         setAsk(null);
       }}
-    />
+    />,
+    document.body,
   );
   return { tap, sheet };
 }
@@ -124,7 +163,7 @@ export function SavedSpends({
     else if (out !== "saved") setNotice("Failed.");
     await Promise.all([reload(), onDone()]);
   };
-  const { tap, sheet } = useLogSaved(date, (w) => void after(w));
+  const { tap, sheet } = useLogSaved(date != null, (w) => void after(w));
 
   // Every typed word must match the name or one of the other names.
   const visible = useMemo(() => (rows ?? []).filter((s) => matchesSaved(s, query)), [rows, query]);
@@ -133,12 +172,14 @@ export function SavedSpends({
   const closeForm = () => (edit ? setEdit(null) : onDraftClose?.());
   const form = open && rows && <SavedSpendSheet edit={open} meals={meals} onClose={closeForm} write={(w, c) => void after(w, c)} />;
 
+  const alert = notice && <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>{notice}</p>;
   if (!rows) return null;
-  if (!date) return form || null;
+  // An earlier month: no list, but "Save this" still works, and says why it didn't.
+  if (!date) return <>{alert}{form}</>;
   return (
     <>
       <SectionTitle right={<button type="button" className="btn btn-sm" onClick={() => setEdit(BLANK)}>Add</button>}>Saved</SectionTitle>
-      {rows.length > 4 && (
+      {(rows.length > 4 || query) && (
         <input
           className="input"
           type="search"
@@ -170,7 +211,7 @@ export function SavedSpends({
           Save things you buy often, then log them with one tap (or tell chat their name).
         </p>
       )}
-      {notice && <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>{notice}</p>}
+      {alert}
       {form}
       {sheet}
     </>
@@ -178,9 +219,9 @@ export function SavedSpends({
 }
 
 /** Home: one chip per saved spending; a tap logs it for today. Nothing when there are none. */
-export function SavedSpendChips({ date }: { date: string }) {
+export function SavedSpendChips() {
   const { rows, reload } = useSavedSpends();
-  const { tap, sheet } = useLogSaved(date, async (w) => {
+  const { tap, sheet } = useLogSaved(true, async (w) => {
     const out = (await w).status;
     if (out === "not_found") await reload();
     if (out !== "saved") showToast({ text: out === "not_found" ? "That saved spending was deleted." : "Failed", tone: "error" });

@@ -275,20 +275,38 @@ export const nutritionApi = {
       }),
     ),
   /**
-   * Makes `spend` the meal's linked saved spending (null unlinks), taking the link from any
-   * other. A saved spending with no amount takes `price` as its amount (the meal's own price,
-   * which the link replaces), in the same write.
+   * Saves a meal's details and, when `link` is given, makes `link.spend` its linked saved
+   * spending (null unlinks), taking the link from any other. `usePrice` also sets that saved
+   * spending's amount to the meal's price (the owner said yes to the offer), in the same write.
+   * One toast and one Undo cover the meal and the link together.
    */
-  linkSpend: async (mealId: string, spend: SpendChoice | null, price: number | null) =>
-    parse(
-      "saved_spends",
-      spend && spend.amount == null && price != null
-        ? await createClient().rpc("update_saved_spend", {
-            p_id: spend.id, p_name: spend.name, p_aliases: spend.aliases, p_amount: price, p_category: spend.category,
-            p_meal_id: mealId, p_set_meal: true,
-          })
-        : await createClient().rpc("set_meal_spend", { p_meal_id: mealId, p_spend_id: (spend?.id ?? null) as string }),
-    ),
+  saveMealWithLink: async (
+    id: string | null, m: MealInput, link?: { spend: SpendChoice | null; usePrice: boolean },
+  ): Promise<WriteResult> => {
+    const db = createClient();
+    const mealRes = id
+      ? await db.rpc("update_meal", {
+          p_id: id, p_name: m.name, p_aliases: m.aliases, p_portion_unit: m.unit,
+          p_calories: m.cal, p_protein_g: m.p, p_carbs_g: untracked, p_fat_g: untracked, p_price: priceArg(m.price),
+        })
+      : await db.rpc("save_meal", {
+          p_name: m.name, p_aliases: m.aliases, p_portion_unit: m.unit, p_calories: m.cal, p_protein_g: m.p, p_price: priceArg(m.price),
+        });
+    const meal = mealRes.data as { status?: string; row?: { id?: string }; action_id?: string | null } | null;
+    if (!link || mealRes.error || meal?.status !== "saved" || !meal.row?.id) return parse("saved_meals", mealRes);
+    const mealId = meal.row.id;
+    const s = link.spend;
+    const linkRes = s && link.usePrice && m.price != null
+      ? await db.rpc("update_saved_spend", {
+          p_id: s.id, p_name: s.name, p_aliases: s.aliases, p_amount: m.price, p_category: s.category, p_meal_id: mealId, p_set_meal: true,
+        })
+      : await db.rpc("set_meal_spend", { p_meal_id: mealId, p_spend_id: s?.id ?? null });
+    const out = linkRes.data as { status?: string; action_id?: string | null; action_ids?: string[] | null } | null;
+    const linked = !linkRes.error && (out?.status === "saved" || out?.status === "unchanged");
+    const ids = [meal.action_id, ...(linked ? (out?.action_ids ?? []) : [])].filter((x): x is string => !!x);
+    announceWrite("saved_meals", { row: meal.row as Json, action_id: ids[ids.length - 1] ?? null, action_ids: ids });
+    return linked ? { status: "saved", id: mealId } : { status: "failed" };
+  },
   removeMeal: async (id: string) => parse("saved_meals", await createClient().rpc("delete_meal", { p_id: id })),
   /** Replaces the meal's ingredient list. Never changes the meal's own totals. */
   setMealItems: async (mealId: string, items: MealItem[]) =>

@@ -132,26 +132,33 @@ export function announceWrite(table: string, out: { row?: Json; action_id?: stri
   const verb = row?.deleted_at ? "Deleted" : "Saved";
   const actionId = out.action_id;
   // One write that changed several rows (e.g. a saved spending taking a meal's link from
-  // another one) lists every action; the one Undo reverts them all.
-  const rest = (out.action_ids ?? []).filter((id) => id !== actionId).reverse();
-  showToast({ text: `${verb}: ${describeRow(table, row ?? null)}`, action: { label: "Undo", run: () => void undoAll(actionId, rest) } });
+  // another one) lists every action; the one Undo reverts them all, newest first.
+  const all = [actionId, ...(out.action_ids ?? []).filter((id) => id !== actionId).reverse()];
+  const run = all.length > 1 ? () => void revertAll(all, actionId) : () => void undo(actionId);
+  showToast({ text: `${verb}: ${describeRow(table, row ?? null)}`, action: { label: "Undo", run } });
 }
 
 /**
- * Undoes `actionId` (with the usual toast), then, if that worked, the other actions of the
- * same write, newest first. Redo brings back the main one only.
+ * Reverts several actions of one write, in order, and says what happened to `main`. Its Redo
+ * replays them in the opposite order, so a link that moved between rows moves back cleanly.
  */
-export async function undoAll(actionId: string, rest: string[]): Promise<UndoResult> {
-  const r = await undo(actionId);
-  if (r.status !== "done" || !rest.length) return r;
+export async function revertAll(ids: string[], main: string): Promise<void> {
   const db = createClient();
-  for (const id of rest) {
+  const redo: string[] = [];
+  let text: string | null = null;
+  for (const id of ids) {
     const { data, error } = await db.rpc("undo_action", { p_action_id: id });
-    if (error || (data as { status?: string } | null)?.status !== "done") {
-      showToast({ text: "Undid part of it; some of the change is still there.", tone: "error" });
-      break;
+    const out = data as { status?: string; kind?: string; action?: ActionRow; redo_id?: string | null } | null;
+    if (error || out?.status !== "done") {
+      dataChanged();
+      const why = redo.length ? "Undid part of it; some of the change is still there." : out?.status === "conflict" ? "That entry changed since, so it wasn't undone." : "Failed";
+      showToast({ text: why, tone: "error" });
+      return;
     }
+    if (out.redo_id) redo.push(out.redo_id);
+    if (id === main && out.action) text = `${out.kind === "redo" ? "Redid" : "Undid"}: ${describeAction(out.action)}`;
   }
   dataChanged();
-  return r;
+  const back = [...redo].reverse();
+  showToast({ text: text ?? "Done", action: back.length ? { label: "Redo", run: () => void revertAll(back, back[back.length - 1]) } : undefined });
 }

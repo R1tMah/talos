@@ -1,6 +1,6 @@
 ---
 name: talos
-description: Log weight and food to TALOS and read a day's totals, through the TALOS connector. Use when the owner sends a weigh-in, something they ate (typed or a photo), asks for today's totals, or says "undo that".
+description: Log weight, food, job applications, callbacks and LeetCode to TALOS, read a day's totals or an interview-day sheet, through the TALOS connector. Use when the owner sends a weigh-in, something they ate (typed or a photo), an application, OA, interview or LeetCode problem, asks for today's totals or what TALOS has on an upcoming interview, or says "undo that".
 ---
 
 # TALOS
@@ -17,6 +17,22 @@ The tools enforce the rules; this is how to use them well.
 - A price is passed only when the owner typed it (`price`).
 - "How am I doing today", "today's totals": `today_totals`.
 - "Undo that": `undo_last`.
+
+## Recruiting and LeetCode
+
+- "Applied to X" (already sent): `add_application`. "Apply to X" (not yet) is a to-apply reminder, not an application.
+- "X rejected me", "X moved me to the OA": `update_application_status`. The OA, interview or recruiter call itself is `log_callback`.
+- `log_callback`: pass the score, outcome and debrief exactly as the owner wrote them. Never reword, shorten or soften a debrief.
+- `log_leetcode`: the problem as they named it, and `time_text` as written ("25 minutes"). Set `redo` only when they ask to redo it.
+- Redo queue: `list_redo_queue` to read it, `add_to_redo_queue` for a problem already logged, `clear_redo_item` to take one off.
+- Dates: pass a day only when the owner named one, as YYYY-MM-DD by the 4am day. The receipt names the day; if it's not the day they meant, say so and offer to undo.
+- Options with an id (`application_id`, `callback_id`, `redo_id`): show the owner the names and dates, not the ids, then call again with the id of the one they pick.
+
+## Interview day
+
+- "I've got Stripe tomorrow": `interview_day_sheet` with the company (or none, for the next upcoming callback). Show what it returns; "none saved" means TALOS has nothing for that part.
+- You may talk through prep from the sheet if the owner asks. What you say isn't saved, and it's never a prediction, odds, or a grade of a past round.
+- A debrief or prep note the owner writes for a callback: `add_callback_note`, with their exact words. Only after they ask to save it.
 
 ## Every call
 

@@ -3,9 +3,10 @@
 // edit gets its earlier copy back, a row that changed since is a conflict and is left alone,
 // and the undo is logged as its own action (so undoing that is a Redo).
 //
-// Scope: only writes to the data this connector deals in (weights and food) are touched or
-// described, whoever made them (chat, the website or the connector). Anything else in the
-// actions log, such as bank data, journals or settings, is never reverted or read out here.
+// Scope: only writes to the data this connector deals in (weights, food, applications,
+// callbacks and their notes, LeetCode) are touched or described, whoever made them (chat, the
+// website or the connector). Anything else in the actions log, such as bank data, journals
+// or settings, is never reverted or read out here.
 //
 // "last" is the most recent in-scope entry in the actions log. If that entry is an undo, the
 // last write was already undone and nothing more is reverted: asking twice never walks back
@@ -19,7 +20,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COLS = "id, tool, table_name, row_id, before, after, undone_at, created_at";
 
 /** Tables whose writes the connector may undo. spending only when the row belongs to a food (food_log_id). */
-export const UNDO_TABLES = ["weights", "food_log", "saved_meals", "foods"] as const;
+export const UNDO_TABLES = [
+  "weights", "food_log", "saved_meals", "foods",
+  // Slice 3: recruiting, callback notes, LeetCode (the redo queue is a flag on leetcode_log).
+  "applications", "callbacks", "callback_updates", "leetcode_log",
+] as const;
 /** "last" reads the log newest first, a page at a time, until it finds an in-scope write. */
 const PAGE = 50;
 const MAX_PAGES = 40;
@@ -32,7 +37,7 @@ type UndoOut = { status?: string; kind?: string; action?: ActionRow & { row_id?:
 
 const refused = (reason: string, code: string): ToolOutcome => ({ status: "refused", reason, code });
 
-/** One rule for both lookups: a single-row write to a weight or food table, or a food's spending row. */
+/** One rule for both lookups: a single-row write to one of UNDO_TABLES, or a food's spending row. */
 export function inScope(a: Meta): boolean {
   if (!a.row_id) return false;
   if ((UNDO_TABLES as readonly string[]).includes(a.table_name)) return true;
@@ -43,9 +48,10 @@ export const undoLastTool: ConnectorTool = {
   name: "undo_last",
   title: "Undo last TALOS write",
   description:
-    "Undo a weight or food write in TALOS, the same Undo as TALOS chat's button. which: an action_id from a receipt (preferred), or 'last' for the most recent weight or food write. " +
+    "Undo a TALOS write of the kind this connector makes (weight, food, application, callback or note, LeetCode or redo queue), the same Undo as TALOS chat's button. " +
+    "which: an action_id from a receipt (preferred), or 'last' for the most recent such write. " +
     "Works on entries logged from TALOS chat, the website or this connector. Undoing an undo is a redo. " +
-    "Returns saved with a receipt, or refused with the reason (already undone, changed since, not a weight or food write).",
+    "Returns saved with a receipt, or refused with the reason (already undone, changed since, not a kind this connector undoes).",
   annotations: { readOnlyHint: false, destructiveHint: true },
   inputSchema: {
     type: "object",
@@ -76,7 +82,7 @@ export const undoLastTool: ConnectorTool = {
         found = rows.find(inScope);
         if (rows.length < PAGE) break;
       }
-      if (!found) return refused("No weight or food write to undo.", "nothing");
+      if (!found) return refused("No write of a kind this connector undoes (weight, food, application, callback, LeetCode).", "nothing");
       picked = (await foodFor(found)) ?? found;
     } else {
       const { data, error } = await meta().eq("id", which).maybeSingle();
@@ -84,7 +90,7 @@ export const undoLastTool: ConnectorTool = {
       if (!data) return refused("No write has that action_id.", "not_found");
       picked = data as unknown as Meta;
       // Out of scope: refused without reading or describing the row.
-      if (!inScope(picked)) return refused("That write isn't a weight or food entry, so it can't be undone from here. Undo it in TALOS.", "out_of_scope");
+      if (!inScope(picked)) return refused("That write isn't a kind this connector undoes (weight, food, application, callback, LeetCode), so it can't be undone from here. Undo it in TALOS.", "out_of_scope");
     }
 
     const full = await db.from("actions").select(COLS).eq("id", picked.id).single();

@@ -618,12 +618,25 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
     setDraft((d) => ({ ...f(d), updatedAt: new Date().toISOString() }));
   }, []);
 
+  // While the bullet editor is open the draft is never replaced under it (its text would go);
+  // a follow waits, and the rebuild effect below catches up once it closes.
+  const editingNow = useRef(false);
+  editingNow.current = editing !== null;
+  // Mounted: a Save as base that finishes after you left Base must not touch storage.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
   /** Base section: back to following the saved base, with nothing stored. */
   const followBase = useCallback((t: BuilderTemplate, from: Bank) => {
     dirty.current = false;
     local.current = false;
     forgetBaseDraft(t.id);
-    setDraft(draftFromBase(t, from));
+    if (!editingNow.current) setDraft(draftFromBase(t, from));
   }, []);
 
   // The same builder open in another tab: its autosave becomes this tab's draft, so an edit here
@@ -631,8 +644,16 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
   useEffect(() => {
     const key = draftKey(owner, template.id);
     const onStorage = (e: StorageEvent) => {
-      // Base: the other tab went back to the saved base (its stored draft was dropped).
-      if (e.key === key && e.newValue === null && !isJobOwner(owner)) return followBase(template, bank);
+      // Base: the other tab went back to the saved base (Start over, or a Save as base that may
+      // have changed it). If the key is still gone, follow, and re-read the bank and templates so
+      // the base followed is the one just saved; the rebuild effect then shows it.
+      if (e.key === key && e.newValue === null && !isJobOwner(owner)) {
+        if (loadDraft(owner, template.id)) return;
+        dirty.current = false;
+        local.current = false;
+        dataChanged();
+        return;
+      }
       if (e.key !== key || e.newValue === null) return;
       const theirs = readStoredDraft(e.newValue, template.id);
       if (!theirs) return;
@@ -642,7 +663,7 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [owner, template, bank, followBase]);
+  }, [owner, template.id]);
 
   // Autosave on this device after each change. Nothing goes to the server here.
   useEffect(() => {
@@ -779,8 +800,13 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
   // After Save as base wrote everything (nothing left out), the draft follows the new base, so
   // its "edited" marks and Reset to base compare against what was just saved. The same text, now
   // with the new base as its origin; skipped if the draft changed meanwhile.
+  // Not when you've left Base meanwhile, when a newer draft is stored (another tab), or when the
+  // draft holds a second copy of a bullet (the base keeps one; the draft keeps showing both).
   const rebase = (s: BaseSaved) => {
-    if (s.leftOut || s.template.id !== template.id || draftNow.current !== s.draft) return;
+    if (!alive.current || s.leftOut || s.template.id !== template.id || draftNow.current !== s.draft) return;
+    const kept = loadDraft(owner, s.template.id);
+    if (kept && kept.draft.updatedAt > s.draft.updatedAt) return;
+    if (baseState(s.draft, s.bank, { ...s.template, baseSelection: s.base }).duplicates) return;
     followBase({ ...s.template, baseSelection: s.base }, s.bank);
   };
 
@@ -891,6 +917,12 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
                   ? `This is the saved ${template.name} base.`
                   : `Not saved as the ${template.name} base yet. Until you save it, this draft stays on this device only.`}
               </p>
+              {!!saved?.duplicates && (
+                <p className={r.warn} role="status" style={{ margin: 0 }}>
+                  {saved.duplicates === 1 ? "A bullet or skill line appears twice here." : `${saved.duplicates} bullets or skill lines appear twice here.`} A base keeps
+                  each once, so Save as base saves one copy.
+                </p>
+              )}
               <p className={r.note} style={{ margin: 0 }}>
                 Save as base makes this the {template.name} base (its bank bullets, in this order) and its plain text the one Copy as prompt uses. Every new
                 Tailor resume starts from it; resumes already saved with an application never change.

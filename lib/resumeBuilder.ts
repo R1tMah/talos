@@ -518,19 +518,32 @@ export function baseCopyToast(clipboard: boolean): string {
  * write exactly what's saved (the same bank ids in the same order, nothing left out). leftOut
  * counts what Save as base would leave out (text not in the bank, an entry without a section).
  */
-export function baseState(draft: Draft, bank: BuilderBank, template: Pick<BuilderTemplate, "baseSelection" | "sectionOrder">): { saved: boolean; leftOut: number } {
+export function baseState(draft: Draft, bank: BuilderBank, template: Pick<BuilderTemplate, "baseSelection" | "sectionOrder">): { saved: boolean; leftOut: number; duplicates: number } {
   const p = baseFromDraft(draft, bank, template.sectionOrder, () => "");
   const saved = template.baseSelection;
-  // A second copy of a bullet or line maps to the same id (and a base can't hold it twice), so
-  // it's a change, not the saved base.
-  const pieces = draft.entries.reduce((n, e) => n + 1 + e.bullets.length, 0) + draft.skills.length;
-  const kept = p.base.entries.reduce((n, e) => n + 1 + e.bullet_ids.length, 0) + p.base.skill_lines.length;
+  // A second copy of a bank bullet (under one entry) or skill line: a base holds each id once,
+  // so Save as base keeps one copy. That makes it a change, not the saved base.
+  let duplicates = 0;
+  for (const e of draft.entries) {
+    const seen = new Set<string>();
+    for (const b of e.bullets) {
+      const hit = bankBulletFor(b, e.entryId, bank);
+      if (hit && seen.has(hit.id)) duplicates++;
+      if (hit) seen.add(hit.id);
+    }
+  }
+  const lines = new Set<string>();
+  for (const l of draft.skills) {
+    const hit = bankSkillFor(l, bank);
+    if (hit && lines.has(hit.id)) duplicates++;
+    if (hit) lines.add(hit.id);
+  }
   const same =
-    pieces === kept &&
+    duplicates === 0 &&
     p.base.skill_lines.join("\n") === saved.skill_lines.join("\n") &&
     p.base.entries.length === saved.entries.length &&
     p.base.entries.every((e, i) => e.entry_id === saved.entries[i].entry_id && e.bullet_ids.join("\n") === saved.entries[i].bullet_ids.join("\n"));
-  return { saved: same && p.leftOut.length === 0, leftOut: p.leftOut.length };
+  return { saved: same && p.leftOut.length === 0, leftOut: p.leftOut.length, duplicates };
 }
 
 /**

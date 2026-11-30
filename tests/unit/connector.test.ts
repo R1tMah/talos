@@ -6,7 +6,7 @@
 // following their rules (one live weight per day, conflict on a changed row, soft delete
 // only, undo logged as its own action). It has no delete: a hard delete would throw.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ db: null as unknown, adminCalls: 0 }));
 vi.mock("@/utils/supabase/admin", () => ({
@@ -107,6 +107,7 @@ function model(seed: Record<string, Row[]> = {}) {
       select: () => b,
       eq: (c: string, v: unknown) => chain((xs) => xs.filter((r) => r[c] === v)),
       is: (c: string, v: unknown) => chain((xs) => xs.filter((r) => (v === null ? r[c] == null : r[c] === v))),
+      in: (c: string, vs: unknown[]) => chain((xs) => xs.filter((r) => vs.includes(r[c]))),
       order: (c: string, o?: { ascending?: boolean }) =>
         chain((xs) => [...xs].sort((x, z) => (String(x[c]) < String(z[c]) ? -1 : String(x[c]) > String(z[c]) ? 1 : 0) * (o?.ascending === false ? -1 : 1))),
       limit: (k: number) => chain((xs) => xs.slice(0, k)),
@@ -242,6 +243,26 @@ describe("log_weight", () => {
     expect(await weigh(m, { value: 164, logged_on: "2025-11-29", source_text: "164" })).toMatchObject({ status: "refused", code: "too_old" });
   });
 
+  it("the day the owner's words name is used, and a logged_on that contradicts them is asked", async () => {
+    const m = model();
+    expect(receipt(await weigh(m, { value: 164, source_text: "164 yesterday" })).logical_date).toBe("2026-11-28");
+    expect(await weigh(m, { value: 165, logged_on: "2026-11-28", source_text: "165 today" }))
+      .toEqual({ status: "needs_input", question: "Which day is this weight for: Nov 29 or Nov 28?", options: [TODAY, "2026-11-28"] });
+    expect(m.live("weights")).toHaveLength(1);
+  });
+
+  it("a unit is read from the word after the number: '164 lb ... down 1 kg' with unit kg is asked, not saved as 361.6 lb", async () => {
+    const m = model();
+    expect(await weigh(m, { value: 164, unit: "kg", source_text: "164 lb this morning, down 1 kg" })).toMatchObject({ status: "needs_input", options: ["lb", "kg"] });
+    expect(receipt(await weigh(m, { value: 164, source_text: "164 lb this morning, down 1 kg" })).weight_lb).toBe(164);
+  });
+
+  it("numbers written as something else (calories, times, money) don't compete with the weight", async () => {
+    const m = model();
+    expect(receipt(await weigh(m, { value: 164, source_text: "164 lb this morning and lunch was 350 calories, $120 groceries at 300pm" })).weight_lb).toBe(164);
+    expect(await weigh(model(), { value: 350, source_text: "lunch was 350 calories" })).toMatchObject({ status: "refused", code: "not_a_weight" });
+  });
+
   it("source_text is required", async () => {
     expect(await weigh(model(), { value: 164 })).toMatchObject({ status: "refused", code: "invalid_input" });
   });
@@ -336,12 +357,34 @@ describe("undo_last", () => {
     expect(m.live("spending")).toEqual([]);
   });
 
-  it("a write that touched several rows (no row_id) is refused, not skipped over", async () => {
+  it("'last' skips writes outside weight and food: a later settings change (no row_id) doesn't block it", async () => {
     const m = model();
-    receipt(await weigh(m, { value: 164, source_text: "164" }));
-    m.log("set_targets", "daily_targets", null, null, null);
-    expect(await undo(m, { source_text: "undo" })).toMatchObject({ status: "refused", code: "unsupported" });
-    expect(m.live("weights")).toHaveLength(1);
+    const w = receipt(await weigh(m, { value: 164, source_text: "164" }));
+    m.log("archive_tab", "settings", null, null, null);
+    expect(receipt(await undo(m, { source_text: "undo" })).undid_action_id).toBe(w.action_id);
+    expect(m.live("weights")).toEqual([]);
+  });
+
+  it("bank data is never undone or read out: 'last' passes over it, and its action_id is refused without describing it", async () => {
+    const tx = { id: "tx1", description: "ACME PAYROLL 4411", amount: 2500, deleted_at: null };
+    const m = model({ finance_transactions: [tx] });
+    const w = receipt(await weigh(m, { value: 164, source_text: "164" }));
+    const bank = m.log("manual", "finance_transactions", "tx1", null, tx);
+    const r = receipt(await undo(m, { source_text: "undo that" }));
+    expect(r.undid_action_id).toBe(w.action_id);
+    const o = await undo(m, { which: bank.id, source_text: "undo" });
+    expect(o).toMatchObject({ status: "refused", code: "out_of_scope" });
+    expect(JSON.stringify([r, o])).not.toContain("ACME");
+    expect(m.live("finance_transactions")).toHaveLength(1);
+    expect(m.rpcs.filter((x) => x.fn === "undo_action").map((x) => x.args.p_action_id)).toEqual([w.action_id]);
+  });
+
+  it("a spending row not tied to a food is out of scope", async () => {
+    const spend = { id: "s9", logical_date: TODAY, amount: 30, what: "gas", food_log_id: null, deleted_at: null };
+    const m = model({ spending: [spend] });
+    const a = m.log("log_spending", "spending", "s9", null, spend);
+    expect(await undo(m, { source_text: "undo" })).toMatchObject({ status: "refused", code: "nothing" });
+    expect(await undo(m, { which: a.id, source_text: "undo" })).toMatchObject({ status: "refused", code: "out_of_scope" });
   });
 
   it("an empty log, an unknown action_id and a malformed which are refused", async () => {
@@ -388,6 +431,13 @@ describe("the MCP endpoint", () => {
     state.db = m.db;
     state.adminCalls = 0;
     vi.stubEnv("TALOS_MCP_TOKEN", TOKEN);
+    // The route reads the real clock: pin it so the logical day the tests expect stays TODAY.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOON_ISH);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
   });
 
   it("answers initialize", async () => {

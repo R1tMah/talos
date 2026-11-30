@@ -3,10 +3,14 @@
 // edit gets its earlier copy back, a row that changed since is a conflict and is left alone,
 // and the undo is logged as its own action (so undoing that is a Redo).
 //
-// "last" is the most recent entry in the actions log, whoever wrote it. If that entry is an
-// undo, the last write was already undone and nothing more is reverted: asking twice never
-// walks back into older writes. Two writes the same call made together (a priced food and
-// its spending row) count as one: the spending row goes with its food row.
+// Scope: only writes to the data this connector deals in (weights and food) are touched or
+// described, whoever made them (chat, the website or the connector). Anything else in the
+// actions log, such as bank data, journals or settings, is never reverted or read out here.
+//
+// "last" is the most recent in-scope entry in the actions log. If that entry is an undo, the
+// last write was already undone and nothing more is reverted: asking twice never walks back
+// into older writes. A priced food's spending row counts with its food: undoing the food
+// takes the spending with it (the food_log_sync_spending trigger).
 
 import { describeAction, type ActionRow } from "@/lib/actionText";
 import type { ConnectorTool, ToolOutcome } from "./types";
@@ -14,18 +18,35 @@ import type { ConnectorTool, ToolOutcome } from "./types";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COLS = "id, tool, table_name, row_id, before, after, undone_at, created_at";
 
+/** Tables whose writes the connector may undo. spending only when the row belongs to a food (food_log_id). */
+export const UNDO_TABLES = ["weights", "food_log", "saved_meals", "foods"] as const;
+/** How many recent in-table actions "last" looks through for an in-scope one. */
+const LOOKBACK = 50;
+
 type Action = ActionRow & { row_id: string | null; undone_at: string | null; created_at: string };
 type UndoOut = { status?: string; kind?: string; action?: ActionRow & { row_id?: string | null }; redo_id?: string | null };
 
 const refused = (reason: string, code: string): ToolOutcome => ({ status: "refused", reason, code });
 
+const foodOf = (a: Action) => {
+  const id = ((a.after ?? a.before) as Record<string, unknown> | null)?.food_log_id;
+  return typeof id === "string" ? id : null;
+};
+
+/** One rule for both lookups: a single-row write to a weight or food table, or a food's spending row. */
+export function inScope(a: Action): boolean {
+  if (!a.row_id) return false;
+  if ((UNDO_TABLES as readonly string[]).includes(a.table_name)) return true;
+  return a.table_name === "spending" && foodOf(a) != null;
+}
+
 export const undoLastTool: ConnectorTool = {
   name: "undo_last",
   title: "Undo last TALOS write",
   description:
-    "Undo a write in TALOS, the same Undo as TALOS chat's button. which: an action_id from a receipt (preferred), or 'last' for the most recent write. " +
+    "Undo a weight or food write in TALOS, the same Undo as TALOS chat's button. which: an action_id from a receipt (preferred), or 'last' for the most recent weight or food write. " +
     "Works on entries logged from TALOS chat, the website or this connector. Undoing an undo is a redo. " +
-    "Returns saved with a receipt, or refused with the reason (already undone, changed since, can't be undone).",
+    "Returns saved with a receipt, or refused with the reason (already undone, changed since, not a weight or food write).",
   annotations: { readOnlyHint: false, destructiveHint: true },
   inputSchema: {
     type: "object",
@@ -46,10 +67,10 @@ export const undoLastTool: ConnectorTool = {
     const actions = () => db.from("actions").select(COLS);
     let target: Action;
     if (which === "last") {
-      const { data, error } = await actions().order("created_at", { ascending: false }).limit(1);
+      const { data, error } = await actions().in("table_name", [...UNDO_TABLES, "spending"]).order("created_at", { ascending: false }).limit(LOOKBACK);
       if (error) throw new Error("couldn't read the actions log");
-      const last = (data as Action[] | null)?.[0];
-      if (!last) return refused("Nothing to undo.", "nothing");
+      const last = ((data as Action[] | null) ?? []).find(inScope);
+      if (!last) return refused("No weight or food write to undo.", "nothing");
       if (last.tool === "undo" || last.undone_at) return refused(`The last write was already undone (${describeAction(last)}).`, "already_undone");
       target = (await foodFor(last)) ?? last;
     } else {
@@ -57,9 +78,10 @@ export const undoLastTool: ConnectorTool = {
       if (error) throw new Error("couldn't read the actions log");
       if (!data) return refused("No write has that action_id.", "not_found");
       target = data as Action;
+      // Out of scope: refused without describing the row.
+      if (!inScope(target)) return refused("That write isn't a weight or food entry, so it can't be undone from here. Undo it in TALOS.", "out_of_scope");
       if (target.undone_at) return refused(`That write was already undone (${describeAction(target)}).`, "already_undone");
     }
-    if (!target.row_id) return refused(`That write (${describeAction(target)}) changed several rows, so it can't be undone here.`, "unsupported");
 
     const { data, error } = await db.rpc("undo_action", { p_action_id: target.id });
     const out = data as UndoOut | null;
@@ -94,10 +116,10 @@ export const undoLastTool: ConnectorTool = {
         throw new Error(`undo_action returned ${out.status}`);
     }
 
-    /** A spending row logged with a food (spending.food_log_id): undo the food, which takes the spending with it. */
+    /** A spending row logged with a food: undo the food's insert, which takes the spending with it. */
     async function foodFor(a: Action): Promise<Action | null> {
-      const foodId = a.table_name === "spending" && !a.before ? (a.after as Record<string, unknown> | null)?.food_log_id : null;
-      if (typeof foodId !== "string") return null;
+      const foodId = a.table_name === "spending" && !a.before ? foodOf(a) : null;
+      if (!foodId) return null;
       const { data } = await actions().eq("table_name", "food_log").eq("row_id", foodId).is("before", null).is("undone_at", null)
         .order("created_at", { ascending: false }).limit(1);
       return (data as Action[] | null)?.[0] ?? null;

@@ -16,10 +16,42 @@ const KG_PER_LB = 0.45359237;
 /** How far back logged_on may go: the same bound chat uses for "N days ago". */
 const MAX_DAYS_BACK = 60;
 
-const NUMBERS = /\d+(?:\.\d+)?/g;
-const SAYS_KG = /(?:\d\s*|\b)(?:kgs?|kilos?|kilograms?)\b/i;
-const SAYS_LB = /(?:\d\s*|\b)(?:lbs?|pounds?)\b/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+// ---- Reading the owner's words ------------------------------------------------------
+// One rule: every number in source_text is read with the word written right after it.
+// A weight unit there (lb, kg) is that number's unit; another unit (cal, g, min, mi, am, ...)
+// or a $ in front means it isn't a weight; no unit means it could be one.
+
+/** A number, an optional $ before it, and the word right after it. */
+const NUMBER_WORD = /(\$\s*)?(\d+(?:\.\d+)?)(?:\s*([a-z%]+))?/gi;
+const WEIGHT_UNIT: Record<string, "lb" | "kg"> = {
+  lb: "lb", lbs: "lb", pound: "lb", pounds: "lb",
+  kg: "kg", kgs: "kg", kilo: "kg", kilos: "kg", kilogram: "kg", kilograms: "kg",
+};
+const OTHER_UNIT = new Set([
+  "cal", "cals", "calorie", "calories", "kcal", "g", "gs", "gram", "grams", "protein", "p", "carb", "carbs", "c", "fat", "f",
+  "oz", "ml", "min", "mins", "minute", "minutes", "h", "hr", "hrs", "hour", "hours", "m", "s", "sec", "secs",
+  "mi", "mile", "miles", "km", "k", "step", "steps", "rep", "reps", "set", "sets", "x", "am", "pm", "%", "percent",
+]);
+
+type Token = { n: number; unit: "lb" | "kg" | null; weight: boolean };
+
+export function readNumbers(text: string): Token[] {
+  return [...text.matchAll(NUMBER_WORD)].map((m) => {
+    const word = m[3]?.toLowerCase() ?? "";
+    const unit = WEIGHT_UNIT[word] ?? null;
+    return { n: Number(m[2]), unit, weight: !m[1] && (unit != null || !OTHER_UNIT.has(word)) };
+  });
+}
+
+/** The logical day the owner's words name, when they name one plainly. */
+function dayNamed(text: string, today: string): string | null {
+  const yesterday = /\b(?:yesterday|last night)\b/i.test(text);
+  const todayWord = /\b(?:today|this morning|tonight)\b/i.test(text);
+  if (yesterday === todayWord) return null;
+  return yesterday ? addDays(today, -1) : today;
+}
 
 /** The owner's current logical day (4am rollover) in their saved timezone. Throws if settings can't be read. */
 export async function ownerToday(db: ConnectorDb, now: Date): Promise<string> {
@@ -70,15 +102,18 @@ export const logWeightTool: ConnectorTool = {
     if (typeof value !== "number" || !Number.isFinite(value)) return refused("value must be a number.", "invalid_input");
     if (!typed(value, text)) return refused(`${value} isn't a number in the owner's message, so nothing was saved.`, "not_in_source");
 
-    // Unit: what the caller passed, else what the owner wrote, else lb. A conflict between the two is asked, not guessed.
     if (input.unit != null && input.unit !== "lb" && input.unit !== "kg") return refused("unit must be lb or kg.", "invalid_input");
-    const said = SAYS_KG.test(text) && !SAYS_LB.test(text) ? "kg" : SAYS_LB.test(text) && !SAYS_KG.test(text) ? "lb" : null;
-    const both = SAYS_KG.test(text) && SAYS_LB.test(text);
+    const tokens = readNumbers(text);
+    const mine = tokens.filter((t) => t.n === value && t.weight);
+    if (!mine.length) return refused(`${value} is written as something other than a weight in the owner's message, so nothing was saved.`, "not_a_weight");
+
+    // Unit: what the owner wrote after the number, else what the caller passed, else lb. A conflict is asked, not guessed.
+    const written = [...new Set(mine.map((t) => t.unit).filter((u) => u != null))];
     const given = input.unit as "lb" | "kg" | undefined;
-    if ((given && said && given !== said) || (!given && both)) {
+    if (written.length > 1 || (given && written.length && given !== written[0])) {
       return { status: "needs_input", question: `Is ${value} in lb or kg?`, options: ["lb", "kg"] };
     }
-    const unit = given ?? said ?? "lb";
+    const unit = written[0] ?? given ?? "lb";
     const weightLb = toLb(value, unit);
     if (!inRange(weightLb)) {
       const shown = unit === "kg" ? `${value} kg (${weightLb} lb)` : `${value} lb`;
@@ -86,19 +121,24 @@ export const logWeightTool: ConnectorTool = {
     }
 
     // Another number that would also read as a weight ("164 or 166") is ambiguous: ask which.
-    const others = [...new Set((text.match(NUMBERS) ?? []).map(Number))].filter((n) => n !== value && inRange(toLb(n, unit)));
+    const others = [...new Set(tokens.filter((t) => t.weight && t.n !== value && inRange(toLb(t.n, t.unit ?? unit))).map((t) => t.n))];
     if (others.length) {
       return { status: "needs_input", question: "Which number is the weight to log?", options: [value, ...others].map(String) };
     }
 
+    // Day: logged_on, else the day the owner's words name ("yesterday"), else today. A logged_on that contradicts the words is asked.
     const today = await ownerToday(db, now);
-    let date = today;
+    const named = dayNamed(text, today);
+    let date = named ?? today;
     if (input.logged_on != null) {
       if (typeof input.logged_on !== "string" || !isRealDate(input.logged_on)) return refused("logged_on must be a date as YYYY-MM-DD.", "invalid_input");
-      if (input.logged_on > today) return refused(`${input.logged_on} is after today (${today}), so nothing was saved.`, "future_date");
-      if (input.logged_on < addDays(today, -MAX_DAYS_BACK)) return refused(`${input.logged_on} is more than ${MAX_DAYS_BACK} days ago; log it from the Weight tab.`, "too_old");
+      if (named && input.logged_on !== named) {
+        return { status: "needs_input", question: `Which day is this weight for: ${fmtDay(named)} or ${fmtDay(input.logged_on)}?`, options: [named, input.logged_on] };
+      }
       date = input.logged_on;
     }
+    if (date > today) return refused(`${date} is after today (${today}), so nothing was saved.`, "future_date");
+    if (date < addDays(today, -MAX_DAYS_BACK)) return refused(`${date} is more than ${MAX_DAYS_BACK} days ago; log it from the Weight tab.`, "too_old");
 
     const first = await saveWeight(db, { date, weight_lb: weightLb, note: null }, WEIGHT_TOOL);
     if (!first) throw new Error("save_weight failed");

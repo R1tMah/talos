@@ -612,6 +612,13 @@ describe("resumeTex: review fixes", () => {
     expect(compareGolden(clean, aiml, sel).ok).toBe(true);
   });
 
+  it("keeps comments on the opening lines, so a file with them still regenerates", () => {
+    const src = "\\section{Skills}\n \\begin{itemize}[leftmargin=0in, label={}]% wide\n  \\small{\\item{% list\n\\textbf{Tools:} Git \\\\\n}}\n\\end{itemize}\n";
+    const g = goldenCheck(src);
+    expect(g.parsed.skillsOpenTex).toBe("\\begin{itemize}[leftmargin=0in, label={}]% wide\n\\small{\\item{% list");
+    expect([g.ok, g.parsed.skipped]).toEqual([true, []]);
+  });
+
   it("an opening missing one of its two lines isn't kept (the default is written)", () => {
     const p = parse("\\section{Skills}\n\\begin{itemize}[leftmargin=0in]\n\\textbf{Languages:} Go \\\\\n\\end{itemize}\n");
     expect(p.skillsOpenTex).toBe("");

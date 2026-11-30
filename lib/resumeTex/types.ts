@@ -106,8 +106,8 @@ export interface ParsedTemplate {
   /** Everything after `\begin{document}` up to the first section, verbatim ('' when hasDocument is false). */
   headerTex: string;
   /**
-   * The skills block's opening lines (`\begin{itemize}[...]` then `\small{\item{`), each trimmed,
-   * joined by a newline. '' when the skills section has no such opening, or there is none: the
+   * The skills block's opening lines (`\begin{itemize}[...]` then `\small{\item{`), each trimmed
+   * (comments kept), joined by a newline. '' when the skills section has no such opening, or there is none: the
    * generator then writes SKILLS_OPEN (Jake's default).
    */
   skillsOpenTex: string;

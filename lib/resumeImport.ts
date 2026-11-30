@@ -12,6 +12,7 @@ import {
   normalizeForGolden,
   parse,
   resolveSelection,
+  sectionKind,
   selectionFromParsed,
   toPlainText,
   type GoldenResult,
@@ -39,7 +40,7 @@ export interface ImportPayload {
     /** null keeps what the template has. */
     preamble_tex: string | null;
     header_tex: string | null;
-    /** The skills block opening, verbatim; null keeps what the template has ('' on a new one: the default). */
+    /** The skills block opening, verbatim; '' means the default; null (no skills section in the file) keeps what the template has. */
     skills_open_tex: string | null;
     section_order: string[];
     base_text: string;
@@ -187,8 +188,9 @@ export function buildPayload(merged: MergeResult, notes: string[] = []): ImportP
         name: t.name,
         preamble_tex: preamble,
         header_tex: header,
-        // null (keep) when the file has no skills opening, so re-importing it never clears one set in the editor.
-        skills_open_tex: t.skillsOpenTex || null,
+        // The file's own opening ('' = the default, as the golden check generated it). null (keep)
+        // only when the file has no skills section, so re-importing it never clears one set in the editor.
+        skills_open_tex: t.sectionOrder.some((s) => sectionKind(s) === "skills") ? t.skillsOpenTex : null,
         section_order: [...t.sectionOrder],
         // Never includes the header: toPlainText works on sections only.
         base_text: toPlainText({ sectionOrder: t.sectionOrder }, resolveSelection(merged, t.baseSelection)),

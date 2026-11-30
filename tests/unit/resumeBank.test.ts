@@ -113,6 +113,10 @@ describe("Import plan (I25-I36)", () => {
     // A file with no skills opening sends null, so a re-import keeps the one the template has.
     const noSkills = AIML.slice(0, AIML.indexOf("%-----------SKILLS")) + "\\end{document}\n";
     expect(planImport(SWE, noSkills).payload.templates[1].skills_open_tex).toBeNull();
+    // A skills section whose opening isn't recognized sends '' (the default the golden check used), not null.
+    const odd = AIML.replace("\\small{\\item{", "\\small{ \\item{");
+    expect(parse(odd).skillsOpenTex).toBe("");
+    expect(planImport(SWE, odd).payload.templates[1].skills_open_tex).toBe("");
     expect(p.notes.join(" ")).toMatch(/AI\/ML: its file has no \\begin\{document\}/);
   });
 

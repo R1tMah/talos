@@ -266,8 +266,10 @@ function readSkills(
     const t = stripComments(lines[k]).trim();
     if (t === "") continue;
     if (SKILLS_WRAPPER.some((re) => re.test(t))) {
-      if (open.length === 0 && SKILLS_WRAPPER[0].test(t)) open.push(t);
-      else if (open.length === 1 && SKILLS_WRAPPER[1].test(t)) open.push(t);
+      // Kept as written, comments too (so `]% note` regenerates); only indentation and trailing
+      // spaces go, and a \r of a CRLF file.
+      if (open.length === 0 && SKILLS_WRAPPER[0].test(t)) open.push(lines[k].trim());
+      else if (open.length === 1 && SKILLS_WRAPPER[1].test(t)) open.push(lines[k].trim());
       continue;
     }
     if (t.startsWith("\\textbf{")) {

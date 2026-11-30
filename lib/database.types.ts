@@ -127,6 +127,8 @@ export type Database = {
           job_description_updated_at: string | null
           noted_date: string
           position: string
+          posting_url: string | null
+          reminder_id: string | null
         }
         Insert: {
           application_id?: string | null
@@ -138,6 +140,8 @@ export type Database = {
           job_description_updated_at?: string | null
           noted_date: string
           position: string
+          posting_url?: string | null
+          reminder_id?: string | null
         }
         Update: {
           application_id?: string | null
@@ -149,6 +153,8 @@ export type Database = {
           job_description_updated_at?: string | null
           noted_date?: string
           position?: string
+          posting_url?: string | null
+          reminder_id?: string | null
         }
         Relationships: [
           {
@@ -240,6 +246,8 @@ export type Database = {
           job_description: string | null
           job_description_updated_at: string | null
           position: string
+          posting_url: string | null
+          reminder_id: string | null
           resume_name: string | null
           status: string
         }
@@ -252,6 +260,8 @@ export type Database = {
           job_description?: string | null
           job_description_updated_at?: string | null
           position: string
+          posting_url?: string | null
+          reminder_id?: string | null
           resume_name?: string | null
           status: string
         }
@@ -264,6 +274,8 @@ export type Database = {
           job_description?: string | null
           job_description_updated_at?: string | null
           position?: string
+          posting_url?: string | null
+          reminder_id?: string | null
           resume_name?: string | null
           status?: string
         }
@@ -798,6 +810,45 @@ export type Database = {
           serving_amount?: number
           serving_unit?: string
           source?: string
+        }
+        Relationships: []
+      }
+      extension_capture_actions: {
+        Row: {
+          action_id: string
+          capture_action_id: string
+        }
+        Insert: {
+          action_id: string
+          capture_action_id: string
+        }
+        Update: {
+          action_id?: string
+          capture_action_id?: string
+        }
+        Relationships: []
+      }
+      extension_tokens: {
+        Row: {
+          created_at: string
+          id: string
+          last_used_at: string | null
+          revoked_at: string | null
+          token_hash: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          last_used_at?: string | null
+          revoked_at?: string | null
+          token_hash: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          last_used_at?: string | null
+          revoked_at?: string | null
+          token_hash?: string
         }
         Relationships: []
       }

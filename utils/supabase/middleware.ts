@@ -53,6 +53,9 @@ export const updateSession = async (request: NextRequest) => {
   if (request.nextUrl.pathname === "/api/plaid/webhook") return supabaseResponse;
   // The MCP connector (Claude app): no session; the route checks its ?token= (TALOS_MCP_TOKEN).
   if (request.nextUrl.pathname === "/api/mcp") return supabaseResponse;
+  // The Chrome extension (capture, undo): no session; the routes check its bearer token
+  // (Settings > Extension) and answer the CORS preflight themselves.
+  if (request.nextUrl.pathname.startsWith("/api/extension/")) return supabaseResponse;
 
   // Signed out: API calls get a plain 401; pages redirect to the login page.
   if (!data?.claims && request.nextUrl.pathname.startsWith("/api/")) {

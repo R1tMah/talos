@@ -1,0 +1,255 @@
+// The Chrome extension's server side: token, CORS, request checks, the duplicate/branching
+// rule, and the two routes with the database faked. Spec "Send this job to TALOS" 5-11.
+
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("@/utils/supabase/admin", () => ({ createAdminClient: () => state.db }));
+
+import { POST as capture, OPTIONS as captureOptions } from "@/app/api/extension/capture/route";
+import { POST as undo } from "@/app/api/extension/undo/route";
+import { decide, runCapture, validateCapture, type CaptureInput, type Match } from "@/lib/extension/capture";
+import { allowedOrigin, corsHeaders } from "@/lib/extension/cors";
+import { bearer, hashToken, matchToken, TOKEN_RE } from "@/lib/extension/token";
+
+const TOKEN = `talos_ext_${"ab".repeat(32)}`;
+const OTHER = `talos_ext_${"cd".repeat(32)}`;
+const EXT = `chrome-extension://${"a".repeat(32)}`;
+const JD = "SECRET-JOB-TEXT do not log";
+
+// ---- Token ---------------------------------------------------------------------------------
+describe("extension token", () => {
+  it("hashes with SHA-256 hex, as the database does", () => {
+    expect(hashToken(TOKEN)).toBe(createHash("sha256").update(TOKEN).digest("hex"));
+    expect(TOKEN_RE.test(TOKEN)).toBe(true);
+  });
+  it("reads only a Bearer header", () => {
+    expect(bearer(new Request("https://x/", { headers: { authorization: `Bearer ${TOKEN}` } }))).toBe(TOKEN);
+    expect(bearer(new Request("https://x/", { headers: { authorization: TOKEN } }))).toBeNull();
+    expect(bearer(new Request(`https://x/?token=${TOKEN}`))).toBeNull();
+  });
+  it("matches a live hash, never a revoked one, a wrong one or a malformed token", () => {
+    const rows = [
+      { id: "r", token_hash: hashToken(OTHER), revoked_at: "2026-11-01" },
+      { id: "l", token_hash: hashToken(TOKEN), revoked_at: null },
+    ];
+    expect(matchToken(TOKEN, rows)).toBe("l");
+    expect(matchToken(OTHER, rows)).toBeNull();
+    expect(matchToken(`${TOKEN}x`, rows)).toBeNull();
+    expect(matchToken(hashToken(TOKEN), rows)).toBeNull();
+    expect(matchToken(null, rows)).toBeNull();
+    expect(matchToken(TOKEN, [])).toBeNull();
+  });
+});
+
+// ---- CORS ----------------------------------------------------------------------------------
+describe("extension CORS", () => {
+  it("allows only chrome-extension origins", () => {
+    expect(allowedOrigin(EXT, "")).toBe(true);
+    for (const o of ["https://talos-ap6p.vercel.app", "https://evil.example", "null", `moz-extension://${"a".repeat(32)}`, `chrome-extension://${"z".repeat(32)}`, `${EXT}.evil.com`, null]) {
+      expect(allowedOrigin(o, "")).toBe(false);
+    }
+  });
+  it("pins one extension id when TALOS_EXTENSION_ID is set", () => {
+    expect(allowedOrigin(EXT, "a".repeat(32))).toBe(true);
+    expect(allowedOrigin(`chrome-extension://${"b".repeat(32)}`, "a".repeat(32))).toBe(false);
+  });
+  it("echoes the origin, never a wildcard, never credentials", () => {
+    const h = corsHeaders(EXT, "");
+    expect(h["Access-Control-Allow-Origin"]).toBe(EXT);
+    expect(Object.values(h)).not.toContain("*");
+    expect(h).not.toHaveProperty("Access-Control-Allow-Credentials");
+    expect(corsHeaders("https://evil.example", "")).toEqual({ Vary: "Origin" });
+  });
+  it("answers a preflight from the extension with 204 and from elsewhere with 403", async () => {
+    expect((await captureOptions(new Request("https://t/api/extension/capture", { method: "OPTIONS", headers: { origin: EXT } }))).status).toBe(204);
+    const bad = await captureOptions(new Request("https://t/api/extension/capture", { method: "OPTIONS", headers: { origin: "https://evil.example" } }));
+    expect(bad.status).toBe(403);
+    expect(bad.headers.get("access-control-allow-origin")).toBeNull();
+  });
+  it("the proxy lets /api/extension/* through without a session", () => {
+    const src = readFileSync(new URL("../../utils/supabase/middleware.ts", import.meta.url), "utf8");
+    expect(src).toMatch(/pathname\.startsWith\("\/api\/extension\/"\)\) return supabaseResponse/);
+  });
+});
+
+// ---- Request checks ----------------------------------------------------------------------------
+const good = { action: "to_apply", company: " Stripe ", role: "SWE ", url: " https://stripe.com/jobs/1?gh_src=x ", job_description: `  ${JD}\n` };
+
+describe("validateCapture", () => {
+  it("trims company, role and link but keeps the description exactly", () => {
+    const v = validateCapture(good);
+    expect(v.ok && v.input).toEqual({
+      action: "to_apply", company: "Stripe", role: "SWE", url: "https://stripe.com/jobs/1?gh_src=x", job_description: `  ${JD}\n`,
+      reminder_date: null, confirm_replace_reminder: false, update_existing_description: false,
+    });
+  });
+  it.each([
+    [{ ...good, action: "delete" }],
+    [{ ...good, company: "  " }],
+    [{ ...good, role: "" }],
+    [{ ...good, url: "javascript:alert(1)" }],
+    [{ ...good, url: `https://x.com/${"a".repeat(2100)}` }],
+    [{ ...good, job_description: "x".repeat(200_001) }],
+    [{ ...good, reminder_date: "2026-02-30" }],
+    [{ ...good, reminder_date: "tomorrow" }],
+    [{ ...good, confirm_replace_reminder: "yes" }],
+    [null],
+    [[1]],
+  ])("refuses %j", (b) => expect(validateCapture(b).ok).toBe(false));
+  it("takes a picked date and an empty one as none", () => {
+    const a = validateCapture({ ...good, reminder_date: "2026-12-05" });
+    expect(a.ok && a.input.reminder_date).toBe("2026-12-05");
+    const b = validateCapture({ ...good, reminder_date: "" });
+    expect(b.ok && b.input.reminder_date).toBeNull();
+  });
+});
+
+// ---- Branching --------------------------------------------------------------------------------
+const m = (kind: Match["kind"], id: string, same_link = false): Match => ({ kind, id, company: "Stripe", position: "SWE", same_link, has_description: false });
+
+describe("decide", () => {
+  it("to-apply: nothing matching is new; anything matching is already saved", () => {
+    expect(decide("to_apply", [])).toEqual({ kind: "new_to_apply" });
+    expect(decide("to_apply", [m("to_apply", "t")])).toMatchObject({ kind: "exists", match: { id: "t" } });
+    expect(decide("to_apply", [m("to_apply", "t"), m("application", "a")])).toMatchObject({ kind: "exists", match: { id: "a" } });
+  });
+  it("a same-link match wins over a company-and-role one", () => {
+    expect(decide("to_apply", [m("application", "a"), m("to_apply", "t", true)])).toMatchObject({ match: { id: "t" } });
+  });
+  it("applied: a matching application is already saved, a to-apply item is moved, else new", () => {
+    expect(decide("applied", [m("to_apply", "t"), m("application", "a")])).toMatchObject({ kind: "exists", match: { id: "a" } });
+    expect(decide("applied", [m("to_apply", "t")])).toMatchObject({ kind: "apply_to_apply", match: { id: "t" } });
+    expect(decide("applied", [])).toEqual({ kind: "new_application" });
+  });
+});
+
+// ---- runCapture with the database faked ----------------------------------------------------------
+type Call = { fn: string; args: Record<string, unknown> };
+function fakeDb(answers: Record<string, unknown>, tokens = [{ id: "tok", token_hash: hashToken(TOKEN), revoked_at: null as string | null }]) {
+  const calls: Call[] = [];
+  const updates: Record<string, unknown>[] = [];
+  const db = {
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      calls.push({ fn, args });
+      const a = answers[fn];
+      return a instanceof Error ? { data: null, error: { code: "XX000", message: JD } } : { data: a ?? null, error: null };
+    },
+    from: (t: string) => {
+      expect(t).toBe("extension_tokens");
+      const b = {
+        select: () => b,
+        is: async () => ({ data: tokens.filter((r) => r.revoked_at == null), error: null }),
+        update: (p: Record<string, unknown>) => (updates.push(p), { eq: async () => ({ error: null }) }),
+      };
+      return b;
+    },
+  };
+  return { db, calls, updates };
+}
+
+const input = (over: Partial<CaptureInput> = {}): CaptureInput => ({
+  action: "to_apply", company: "Stripe", role: "SWE", url: "https://stripe.com/jobs/1", job_description: JD,
+  reminder_date: null, confirm_replace_reminder: false, update_existing_description: false, ...over,
+});
+const savedRow = { status: "saved", action_id: "11111111-1111-1111-1111-111111111111", row: { kind: "to_apply", id: "t1", company: "Stripe", position: "SWE" }, reminder_set: false };
+
+describe("runCapture", () => {
+  it("adds a to-apply item through extension_save_to_apply with the text as sent, tool extension", async () => {
+    const f = fakeDb({ extension_find_matches: [], extension_save_to_apply: savedRow });
+    const out = await runCapture(f.db as never, input({ reminder_date: "2026-12-05" }));
+    expect(out).toMatchObject({ http: 200, body: { status: "saved", action_id: savedRow.action_id, row: { kind: "to_apply", role: "SWE" } } });
+    expect(f.calls[1]).toEqual({ fn: "extension_save_to_apply", args: { p_company: "Stripe", p_position: "SWE", p_url: "https://stripe.com/jobs/1", p_jd: JD, p_remind_on: "2026-12-05", p_tool: "extension" } });
+    expect(JSON.stringify(out.body)).not.toContain("SECRET-JOB-TEXT");
+  });
+  it("a duplicate returns already saved and writes nothing", async () => {
+    const f = fakeDb({ extension_find_matches: [m("application", "a1")] });
+    const out = await runCapture(f.db as never, input());
+    expect(out.body).toEqual({ status: "exists", row: { kind: "application", id: "a1", company: "Stripe", role: "SWE" }, has_description: false });
+    expect(f.calls.map((c) => c.fn)).toEqual(["extension_find_matches"]);
+  });
+  it("asked to, a duplicate's description is updated through set_*_job_description", async () => {
+    const f = fakeDb({ extension_find_matches: [m("to_apply", "t1")], set_reminder_job_description: { status: "saved", action_id: "a" } });
+    const out = await runCapture(f.db as never, input({ update_existing_description: true }));
+    expect(out.body).toMatchObject({ status: "updated", action_id: "a" });
+    expect(f.calls[1]).toEqual({ fn: "set_reminder_job_description", args: { p_reminder_id: "t1", p_text: JD, p_tool: "extension" } });
+  });
+  it("mark applied moves a matching to-apply item, or creates a new application", async () => {
+    const app = { status: "saved", action_id: "b", row: { kind: "application", id: "a1", company: "Stripe", position: "SWE" }, reminder: "none", description_kept: true, from_to_apply: true };
+    const f = fakeDb({ extension_find_matches: [m("to_apply", "t1")], extension_mark_applied: app });
+    const out = await runCapture(f.db as never, input({ action: "applied" }));
+    expect(f.calls[1].args.p_reminder_id).toBe("t1");
+    expect(out.body).toMatchObject({ status: "saved", description_kept: true, from_to_apply: true });
+    const g = fakeDb({ extension_find_matches: [], extension_mark_applied: app });
+    await runCapture(g.db as never, input({ action: "applied", confirm_replace_reminder: true }));
+    expect(g.calls[1].args).toMatchObject({ p_reminder_id: null, p_replace_reminder: true });
+  });
+  it("passes a reminder confirmation question back", async () => {
+    const f = fakeDb({ extension_find_matches: [], extension_mark_applied: { status: "confirm_reminder", existing: { id: "r", due_date: "2026-12-01" } } });
+    expect((await runCapture(f.db as never, input({ action: "applied", reminder_date: "2026-12-09" }))).body).toEqual({ status: "confirm_reminder", existing: { id: "r", due_date: "2026-12-01" } });
+  });
+  it("a database error is a 500, and nothing logged contains the job text", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const f = fakeDb({ extension_find_matches: [], extension_save_to_apply: new Error("x") });
+    const out = await runCapture(f.db as never, input());
+    expect(out.http).toBe(500);
+    expect(JSON.stringify(spy.mock.calls)).not.toContain("SECRET-JOB-TEXT");
+    spy.mockRestore();
+  });
+});
+
+// ---- Routes ---------------------------------------------------------------------------------------
+const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+  new Request(`https://talos.example/api/extension/${path}`, { method: "POST", headers: { "content-type": "application/json", origin: EXT, ...headers }, body: JSON.stringify(body) });
+
+describe("routes", () => {
+  let env: string | undefined;
+  beforeEach(() => {
+    env = process.env.TALOS_EXTENSION_ID;
+    delete process.env.TALOS_EXTENSION_ID;
+  });
+  afterEach(() => {
+    if (env !== undefined) process.env.TALOS_EXTENSION_ID = env;
+  });
+
+  it("rejects no token and a revoked token with 401, writing nothing", async () => {
+    const f = fakeDb({}, [{ id: "tok", token_hash: hashToken(TOKEN), revoked_at: "2026-11-30" }]);
+    state.db = f.db;
+    expect((await capture(post("capture", good))).status).toBe(401);
+    expect((await capture(post("capture", good, { authorization: `Bearer ${TOKEN}` }))).status).toBe(401);
+    expect((await undo(post("undo", { action_id: "11111111-1111-1111-1111-111111111111" }, { authorization: `Bearer ${TOKEN}` }))).status).toBe(401);
+    expect(f.calls).toEqual([]);
+  });
+  it("refuses a web page origin even with a good token", async () => {
+    const f = fakeDb({});
+    state.db = f.db;
+    expect((await capture(post("capture", good, { authorization: `Bearer ${TOKEN}`, origin: "https://evil.example" }))).status).toBe(403);
+    expect(f.calls).toEqual([]);
+  });
+  it("saves with a live token, stamps last_used_at, and answers with CORS headers", async () => {
+    const f = fakeDb({ extension_find_matches: [], extension_save_to_apply: savedRow });
+    state.db = f.db;
+    const res = await capture(post("capture", good, { authorization: `Bearer ${TOKEN}` }));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("access-control-allow-origin")).toBe(EXT);
+    expect(await res.json()).toMatchObject({ status: "saved", action_id: savedRow.action_id });
+    expect(f.updates).toHaveLength(1);
+  });
+  it("a bad request is a 400", async () => {
+    state.db = fakeDb({}).db;
+    expect((await capture(post("capture", { ...good, company: "" }, { authorization: `Bearer ${TOKEN}` }))).status).toBe(400);
+  });
+  it("undo goes through extension_undo and refuses another tool's action", async () => {
+    const f = fakeDb({ extension_undo: { status: "done", undone: 3 } });
+    state.db = f.db;
+    const id = "11111111-1111-1111-1111-111111111111";
+    const res = await undo(post("undo", { action_id: id }, { authorization: `Bearer ${TOKEN}` }));
+    expect(await res.json()).toEqual({ status: "undone" });
+    expect(f.calls).toEqual([{ fn: "extension_undo", args: { p_action_id: id } }]);
+    state.db = fakeDb({ extension_undo: { status: "not_extension" } }).db;
+    expect((await undo(post("undo", { action_id: id }, { authorization: `Bearer ${TOKEN}` }))).status).toBe(403);
+    expect((await undo(post("undo", { action_id: "last" }, { authorization: `Bearer ${TOKEN}` }))).status).toBe(400);
+  });
+});

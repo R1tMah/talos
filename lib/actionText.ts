@@ -1,0 +1,77 @@
+// How an actions-log entry reads ("logged weight 168.2 lb, Oct 10"). Built by code from the
+// stored rows, never by a model. Shared by the app's Undo toasts (lib/undo.ts) and the MCP
+// connector's undo_last, so both describe an undone write the same way.
+
+import { fmtDay } from "./date";
+
+type Row = Record<string, unknown>;
+
+export interface ActionRow {
+  id: string;
+  tool: string;
+  table_name: string;
+  before: Row | null;
+  after: Row | null;
+}
+
+const str = (v: unknown) => (v == null ? "" : String(v));
+
+/** "weight 168.2 lb, Oct 10", "chipotle bowl (650 cal)", ... */
+export function describeRow(table: string, r: Row | null): string {
+  if (!r) return table;
+  switch (table) {
+    case "weights":
+      return `weight ${Number(r.weight_lb).toFixed(1)} lb, ${fmtDay(str(r.logical_date))}`;
+    case "food_log":
+      return `${str(r.description)} (${str(r.calories)} cal)`;
+    case "saved_meals":
+      return `saved meal ${str(r.name)}`;
+    case "leetcode_log":
+      return str(r.title);
+    case "callbacks":
+      return `${str(r.company)} ${str(r.kind)}`;
+    case "callback_updates":
+      return r.parent_id ? "callback reply" : "callback update";
+    case "notes":
+      return { journal: "work journal entry", personal: "personal journal entry", talos: "Talos improvement", sysdesign: "system design mock summary", aiassisted: "AI-assisted mock summary", weight: "weight note" }[str(r.kind)] ?? "content idea";
+    case "breaks":
+      return `break "${str(r.label)}"`;
+    case "applications":
+      return `${str(r.company)} application`;
+    case "foods":
+      return `food ${str(r.name)}`;
+    case "reminders":
+      return `reminder "${str(r.body)}"`;
+    case "application_reminders":
+      return `reminder to apply to ${str(r.company)}`;
+    case "sets":
+      return `set ${r.weight_lb == null ? "bodyweight" : `${Number(r.weight_lb)} lb`} × ${str(r.reps)}`;
+    case "workouts":
+      return `workout, ${fmtDay(str(r.logical_date))}`;
+    case "exercises":
+      return `exercise ${str(r.name)}`;
+    case "finance_transactions":
+      return `transaction ${str(r.description)}`;
+    case "checking_balances":
+      return "checking balance";
+    case "vanguard_holdings":
+      return `fund ${str(r.fund)}`;
+    case "spending":
+      return `spending $${Number(r.amount).toFixed(2)}, ${str(r.what)}`;
+    case "life_experiences":
+      return `${r.status === "completed" ? "experience" : "recommendation"} "${str(r.title)}"`;
+    case "chess_notes":
+      return "chess game note";
+    default:
+      return table;
+  }
+}
+
+/** "logged", "edited" or "deleted", from the action's before/after. */
+export function verbOf(a: Pick<ActionRow, "before" | "after">) {
+  if (!a.before) return "logged";
+  if (a.after && a.after.deleted_at && !a.before.deleted_at) return "deleted";
+  return "edited";
+}
+
+export const describeAction = (a: ActionRow) => `${verbOf(a)} ${describeRow(a.table_name, a.after ?? a.before)}`;

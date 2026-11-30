@@ -186,6 +186,22 @@ async function rpc(db: Db, fn: string, args: Record<string, unknown>): Promise<R
 const num = (v: unknown) => Number(v);
 const g = (v: unknown) => (Number.isInteger(num(v)) ? String(num(v)) : num(v).toFixed(1));
 
+// ---- Shared weight writes ----------------------------------------------------------
+// Chat and the MCP connector both write weights through these. `tool` is what the
+// actions log records as the writer ("log_weight" for chat, "mcp:log_weight" for the connector).
+
+export type WeightWrite = { status?: string; row?: Record<string, unknown>; action_id?: string | null; existing?: Record<string, unknown> };
+
+/** save_weight: inserts the day's weight, or returns { status: "conflict", existing } when the day has one. Null on a database error. */
+export async function saveWeight(db: Db, w: { date: Json; weight_lb: Json; note: Json }, tool: string): Promise<WeightWrite | null> {
+  return rpc(db, "save_weight", { p_date: w.date, p_weight_lb: w.weight_lb, p_note: w.note, p_tool: tool });
+}
+
+/** update_weight: replaces an existing weight row's fields, logged as an edit (Undo restores the old value). Null on a database error. */
+export async function replaceWeight(db: Db, w: { id: Json; date: Json; weight_lb: Json; note: Json }, tool: string): Promise<WeightWrite | null> {
+  return rpc(db, "update_weight", { p_id: w.id, p_date: w.date, p_weight_lb: w.weight_lb, p_note: w.note, p_tool: tool });
+}
+
 // ---- Tools -----------------------------------------------------------------------
 
 const logWeight: ToolDef = {
@@ -222,7 +238,7 @@ const logWeight: ToolDef = {
     return { status: "ready", resolved: { date, weight_lb: lb, note }, fields, warnings: weightWarnings(lb, previous) };
   },
   async commit(r, db) {
-    const out = await rpc(db, "save_weight", { p_date: r.date, p_weight_lb: r.weight_lb, p_note: r.note, p_tool: "log_weight" });
+    const out = await saveWeight(db, { date: r.date, weight_lb: r.weight_lb, note: r.note }, "log_weight");
     if (!out) return { status: "failed" };
     if (out.status === "conflict" && out.existing) {
       const e = out.existing;
@@ -607,7 +623,7 @@ const updateWeight: ToolDef = {
   name: "update_weight",
   display: "Weight",
   async commit(r, db) {
-    const out = await rpc(db, "update_weight", { p_id: r.id, p_date: r.date, p_weight_lb: r.weight_lb, p_note: r.note, p_tool: "log_weight" });
+    const out = await replaceWeight(db, { id: r.id, date: r.date, weight_lb: r.weight_lb, note: r.note }, "log_weight");
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     return { status: "saved", label: `Weight ${num(out.row.weight_lb).toFixed(1)} lb, ${fmtDay(String(out.row.logical_date))}`, actionId: out.action_id ?? null };
   },

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Json } from "./database.types";
-import { fmtDay } from "./date";
+import { describeAction, describeRow, type ActionRow } from "./actionText";
 import { cancelRest } from "./workoutClock";
 
 /**
@@ -13,13 +13,8 @@ import { cancelRest } from "./workoutClock";
  */
 
 type Row = Record<string, unknown>;
-export interface ActionRow {
-  id: string;
-  tool: string;
-  table_name: string;
-  before: Row | null;
-  after: Row | null;
-}
+// The row descriptions live in actionText.ts (no "use client") so the MCP connector can share them.
+export { describeAction, describeRow, verbOf, type ActionRow } from "./actionText";
 
 export interface ToastAction {
   label: string;
@@ -54,68 +49,6 @@ export function useDataChanged(reload: () => void) {
     return () => window.removeEventListener(CHANGED, reload);
   }, [reload]);
 }
-
-const str = (v: unknown) => (v == null ? "" : String(v));
-
-/** "weight 168.2 lb, Oct 10", "chipotle bowl (650 cal)", ... */
-export function describeRow(table: string, r: Row | null): string {
-  if (!r) return table;
-  switch (table) {
-    case "weights":
-      return `weight ${Number(r.weight_lb).toFixed(1)} lb, ${fmtDay(str(r.logical_date))}`;
-    case "food_log":
-      return `${str(r.description)} (${str(r.calories)} cal)`;
-    case "saved_meals":
-      return `saved meal ${str(r.name)}`;
-    case "leetcode_log":
-      return str(r.title);
-    case "callbacks":
-      return `${str(r.company)} ${str(r.kind)}`;
-    case "callback_updates":
-      return r.parent_id ? "callback reply" : "callback update";
-    case "notes":
-      return { journal: "work journal entry", personal: "personal journal entry", talos: "Talos improvement", sysdesign: "system design mock summary", aiassisted: "AI-assisted mock summary", weight: "weight note" }[str(r.kind)] ?? "content idea";
-    case "breaks":
-      return `break "${str(r.label)}"`;
-    case "applications":
-      return `${str(r.company)} application`;
-    case "foods":
-      return `food ${str(r.name)}`;
-    case "reminders":
-      return `reminder "${str(r.body)}"`;
-    case "application_reminders":
-      return `reminder to apply to ${str(r.company)}`;
-    case "sets":
-      return `set ${r.weight_lb == null ? "bodyweight" : `${Number(r.weight_lb)} lb`} × ${str(r.reps)}`;
-    case "workouts":
-      return `workout, ${fmtDay(str(r.logical_date))}`;
-    case "exercises":
-      return `exercise ${str(r.name)}`;
-    case "finance_transactions":
-      return `transaction ${str(r.description)}`;
-    case "checking_balances":
-      return "checking balance";
-    case "vanguard_holdings":
-      return `fund ${str(r.fund)}`;
-    case "spending":
-      return `spending $${Number(r.amount).toFixed(2)}, ${str(r.what)}`;
-    case "life_experiences":
-      return `${r.status === "completed" ? "experience" : "recommendation"} "${str(r.title)}"`;
-    case "chess_notes":
-      return "chess game note";
-    default:
-      return table;
-  }
-}
-
-/** "logged", "edited" or "deleted", from the action's before/after. */
-export function verbOf(a: Pick<ActionRow, "before" | "after">) {
-  if (!a.before) return "logged";
-  if (a.after && a.after.deleted_at && !a.before.deleted_at) return "deleted";
-  return "edited";
-}
-
-export const describeAction = (a: ActionRow) => `${verbOf(a)} ${describeRow(a.table_name, a.after ?? a.before)}`;
 
 export type UndoResult =
   | { status: "done"; text: string; redoId: string | null }

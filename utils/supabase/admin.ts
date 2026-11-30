@@ -2,9 +2,12 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 
 /**
- * The service-role client, for server jobs that run without the owner's session
- * (the Watch refresh). It bypasses RLS, so it's only ever created in route
- * handlers, and only used to write the watch_* tables. Null when the key isn't set.
+ * The service-role client, for server code that runs without the owner's session:
+ * the Watch refresh (it writes the watch_* tables) and the MCP connector
+ * (app/api/mcp, lib/connector), which logs and undoes the owner's entries through the
+ * same database functions chat uses. It bypasses RLS, so it's only ever created in
+ * route handlers, and the connector creates it only after its token check passes.
+ * Null when the key isn't set.
  */
 export const createAdminClient = () => {
   const key = process.env.SUPABASE_SECRET_KEY;

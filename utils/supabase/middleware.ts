@@ -51,6 +51,8 @@ export const updateSession = async (request: NextRequest) => {
   if (request.nextUrl.pathname === "/api/plaid/sync") return supabaseResponse;
   // Plaid's webhook has no session either; the route verifies Plaid's signature.
   if (request.nextUrl.pathname === "/api/plaid/webhook") return supabaseResponse;
+  // The MCP connector (Claude app): no session; the route checks its ?token= (TALOS_MCP_TOKEN).
+  if (request.nextUrl.pathname === "/api/mcp") return supabaseResponse;
 
   // Signed out: API calls get a plain 401; pages redirect to the login page.
   if (!data?.claims && request.nextUrl.pathname.startsWith("/api/")) {

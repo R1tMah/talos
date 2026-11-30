@@ -162,7 +162,7 @@ export function bareProteinG(text: string, taken: (number | null)[] = []): numbe
 }
 
 /** "28:14" -> 28.23, "1:02:05" -> 62.08, "1h 13m" -> 73, "20 minutes" -> 20. Null when unreadable. */
-function parseMinutes(t: string | null): number | null {
+export function parseMinutes(t: string | null): number | null {
   const secs = t ? parseDuration(t) : null;
   return secs == null ? null : Math.round((secs / 60) * 100) / 100;
 }
@@ -1127,10 +1127,10 @@ const logLeetcode: ToolDef = {
     return t ? { ...r, title: t } : "Problem is required.";
   },
   async commit(r, db) {
-    const out = await rpc(db, "log_leetcode", {
-      p_date: r.date, p_title: r.title, p_minutes: r.minutes, p_hints: r.hints, p_result: r.result, p_redo: r.redo,
-      p_notes: r.notes, p_difficulty: r.difficulty, p_topic: r.topic, p_inferred: true, p_tool: "log_leetcode",
-    });
+    const out = await saveLeetcode(db, {
+      date: r.date, title: r.title, minutes: r.minutes, hints: r.hints, result: r.result, redo: r.redo,
+      notes: r.notes, difficulty: r.difficulty, topic: r.topic,
+    }, "log_leetcode");
     if (out?.status !== "saved" || !out.row) return { status: "failed", detail: out?.status === "ambiguous" ? "That name matches more than one problem." : undefined };
     const row = out.row;
     const bits = [row.difficulty, row.minutes != null ? `${g(row.minutes)} min` : null, row.result].filter(Boolean);
@@ -1506,13 +1506,13 @@ const applyFoodUpdate: ToolDef = {
 // ---- Job search ----------------------------------------------------------------------
 
 // Mirrors BASE_STATUSES in lib/applicationsData.ts (a client module, so not imported here).
-const STATUSES = ["Applied", "OA Stage", "Interview", "Offer", "Rejected"];
+export const STATUSES = ["Applied", "OA Stage", "Interview", "Offer", "Rejected"];
 
 /** The role chat uses for an application or to-apply entry when the owner names none. */
-const DEFAULT_POSITION = "SWE";
+export const DEFAULT_POSITION = "SWE";
 
 /** The owner's status word mapped onto a known status; anything else is kept as typed. */
-function statusOf(s: unknown): string | null {
+export function statusOf(s: unknown): string | null {
   if (typeof s !== "string" || !s.trim()) return null;
   const t = s.trim().toLowerCase();
   const alias: Record<string, string> = { rejected: "Rejected", reject: "Rejected", denied: "Rejected", oa: "OA Stage", "oa stage": "OA Stage", interview: "Interview", interviewing: "Interview", offer: "Offer", applied: "Applied" };
@@ -1520,36 +1520,95 @@ function statusOf(s: unknown): string | null {
 }
 
 // Only these columns: chat never reads an application's job description (see appsFor).
-type AppRow = Pick<Database["public"]["Tables"]["applications"]["Row"], "id" | "company" | "position" | "applied_date" | "status" | "resume_name" | "created_at" | "deleted_at">;
+export type AppRow = Pick<Database["public"]["Tables"]["applications"]["Row"], "id" | "company" | "position" | "applied_date" | "status" | "resume_name" | "created_at" | "deleted_at">;
 const appFields = (a: Pick<AppRow, "position" | "applied_date" | "status">): [string, string][] => [
   ["Position", a.position], ["Applied", fmtDay(a.applied_date)], ["Status", a.status],
 ];
 
-async function appsFor(db: Db, company: string) {
-  // Named columns: chat never reads job descriptions.
-  const { data } = await db.from("applications").select("id, company, position, applied_date, status, resume_name, created_at, deleted_at")
+/**
+ * A company's live applications, newest applied first: the company matched by name,
+ * ignoring case. Shared with the Claude connector (lib/connector/recruiting.ts), which
+ * needs the read error as well. Named columns: chat never reads job descriptions.
+ */
+export function companyApps(db: Db, company: string) {
+  return db.from("applications").select("id, company, position, applied_date, status, resume_name, created_at, deleted_at")
     .is("deleted_at", null).ilike("company", company.trim())
     .order("applied_date", { ascending: false });
+}
+
+async function appsFor(db: Db, company: string) {
+  const { data } = await companyApps(db, company);
   return data ?? [];
 }
 
-const roleWords = (s: string) => s.toLowerCase().split(/[^a-z0-9+#]+/).filter((w) => w && !["the", "one", "role", "position", "job", "for", "at"].includes(w));
+// ---- Shared job-search writes ----------------------------------------------------------
+// The database calls chat's application, callback and LeetCode tools make, shared with the
+// Claude connector (lib/connector/recruiting.ts, leetcode.ts). `tool` is what the actions
+// log records as the writer ("add_application" for chat, "mcp:add_application" for the connector).
+
+export type ApplicationWrite = { company: Json; position: Json; applied_date: Json; status: Json; resume_name: Json };
+
+/** save_application: a new application row. */
+export const saveApplication = (db: Db, a: ApplicationWrite, tool: string) =>
+  rpc(db, "save_application", {
+    p_company: a.company, p_position: a.position, p_applied_date: a.applied_date, p_status: a.status, p_resume_name: a.resume_name, p_tool: tool,
+  });
+
+/** apply_application_reminder: checks a "to apply" entry off by recording its application. not_found when it closed meanwhile. */
+export const applyReminder = (db: Db, a: { id: Json; date: Json; resume_name: Json }, tool: string) =>
+  rpc(db, "apply_application_reminder", { p_id: a.id, p_date: a.date, p_resume_name: a.resume_name, p_tool: tool });
+
+/** update_application: replaces an application's fields, logged as an edit. */
+export const writeApplicationUpdate = (db: Db, a: ApplicationWrite & { id: Json }, tool: string) =>
+  rpc(db, "update_application", {
+    p_id: a.id, p_company: a.company, p_position: a.position, p_applied_date: a.applied_date, p_status: a.status,
+    p_resume_name: a.resume_name, p_tool: tool,
+  });
+
+/** log_callback: an OA, interview or recruiter call. Its result says whether the company has an application. */
+export const saveCallback = (
+  db: Db, a: { date: Json; company: Json; kind: Json; score: Json; outcome: Json; debrief: Json }, tool: string,
+) =>
+  rpc(db, "log_callback", {
+    p_date: a.date, p_company: a.company, p_kind: a.kind, p_score: a.score, p_outcome: a.outcome, p_debrief: a.debrief, p_tool: tool,
+  }) as Promise<(RpcOut & { has_application?: boolean }) | null>;
+
+/** log_leetcode: one attempt, resolved against the catalog by the database (ambiguous when the name matches several). */
+export const saveLeetcode = (
+  db: Db,
+  a: { date: Json; title: Json; minutes: Json; hints: Json; result: Json; redo: Json; notes: Json; difficulty: Json; topic: Json },
+  tool: string,
+) =>
+  rpc(db, "log_leetcode", {
+    p_date: a.date, p_title: a.title, p_minutes: a.minutes, p_hints: a.hints, p_result: a.result, p_redo: a.redo,
+    p_notes: a.notes, p_difficulty: a.difficulty, p_topic: a.topic, p_inferred: true, p_tool: tool,
+  });
+
+export const roleWords = (s: string) => s.toLowerCase().split(/[^a-z0-9+#]+/).filter((w) => w && !["the", "one", "role", "position", "job", "for", "at"].includes(w));
 
 /**
  * Which of a company's applications the owner means. A named role keeps the ones whose
  * position has every word of it (by prefix: "ml" ~ "ML Engineer", "swe" ~ "SWE Intern");
  * a status change prefers ones not already in that status. Never narrows to nothing.
  */
+/** True when a position has every word of the named role, by prefix ("ml" ~ "ML Engineer"). A role with no words matches everything. */
+export function roleMatches(position: string, which: string): boolean {
+  const pos = roleWords(position);
+  return roleWords(which).every((w) => pos.some((p) => p.startsWith(w) || w.startsWith(p)));
+}
+
+/** True when a position is exactly the named role, word for word (filler like "role" and "the" aside). */
+export function sameRole(position: string, which: string): boolean {
+  return roleWords(position).join(" ") === roleWords(which).join(" ");
+}
+
 export function narrowApps<T extends Pick<AppRow, "position" | "status">>(apps: T[], which: string | null, status: string | null): T[] {
   let out = apps;
   const words = which ? roleWords(which) : [];
   if (words.length) {
-    const hit = out.filter((a) => {
-      const pos = roleWords(a.position);
-      return words.every((w) => pos.some((p) => p.startsWith(w) || w.startsWith(p)));
-    });
+    const hit = out.filter((a) => roleMatches(a.position, which!));
     // "SWE" means the SWE application over "SWE II, AI/ML" when both exist.
-    const exact = hit.filter((a) => roleWords(a.position).join(" ") === words.join(" "));
+    const exact = hit.filter((a) => sameRole(a.position, which!));
     if (exact.length) out = exact;
     else if (hit.length) out = hit;
   }
@@ -1643,23 +1702,24 @@ const addApplication: ToolDef = {
   async commit(r, db) {
     if (missingAppFields(r).some((m) => !m.optional)) return { status: "failed", detail: "Position, date and status are required." };
     if (typeof r.reminder_id === "string" && r.status === "Applied") {
-      const done = await rpc(db, "apply_application_reminder", { p_id: r.reminder_id, p_date: r.applied_date, p_resume_name: r.resume_name, p_tool: "add_application" });
+      const done = await applyReminder(db, { id: r.reminder_id, date: r.applied_date, resume_name: r.resume_name }, "add_application");
       if (done?.status === "saved" && done.row) {
         const row = done.row;
         return { status: "saved", label: `Application: ${row.company}, ${row.position} (${row.status}, ${fmtDay(String(row.applied_date))})`, actionId: done.action_id ?? null };
       }
       // The reminder was closed meanwhile: fall through and record it normally.
     }
-    const out = await rpc(db, "save_application", {
-      p_company: r.company, p_position: r.position, p_applied_date: r.applied_date, p_status: r.status, p_resume_name: r.resume_name, p_tool: "add_application",
-    });
+    const out = await saveApplication(db, {
+      company: r.company, position: r.position, applied_date: r.applied_date, status: r.status, resume_name: r.resume_name,
+    }, "add_application");
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     const row = out.row;
     return { status: "saved", label: `Application: ${row.company}, ${row.position} (${row.status}, ${fmtDay(String(row.applied_date))})`, actionId: out.action_id ?? null };
   },
 };
 
-async function reminderFor(db: Db, company: string, position: string) {
+/** The open "to apply" entry for a company and role (both by name, ignoring case), if any. */
+export async function reminderFor(db: Db, company: string, position: string) {
   const { data } = await db.from("open_application_reminders").select("id, company, position").ilike("company", company.trim()).ilike("position", position.trim());
   return data?.[0] ?? null;
 }
@@ -1775,10 +1835,9 @@ const applyApplicationUpdate: ToolDef = {
   name: "apply_application_update",
   display: "Application update",
   async commit(r, db) {
-    const out = await rpc(db, "update_application", {
-      p_id: r.id, p_company: r.company, p_position: r.position, p_applied_date: r.applied_date, p_status: r.status,
-      p_resume_name: r.resume_name, p_tool: "update_application",
-    });
+    const out = await writeApplicationUpdate(db, {
+      id: r.id, company: r.company, position: r.position, applied_date: r.applied_date, status: r.status, resume_name: r.resume_name,
+    }, "update_application");
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     return { status: "saved", label: `${out.row.company} application: ${out.row.status}`, actionId: out.action_id ?? null };
   },
@@ -1825,9 +1884,9 @@ const logCallback: ToolDef = {
     return { status: "ready", resolved, fields, warnings: [] };
   },
   async commit(r, db) {
-    const out = await rpc(db, "log_callback", {
-      p_date: r.date, p_company: r.company, p_kind: r.kind, p_score: r.score, p_outcome: r.outcome, p_debrief: r.debrief, p_tool: "log_callback",
-    });
+    const out = await saveCallback(db, {
+      date: r.date, company: r.company, kind: r.kind, score: r.score, outcome: r.outcome, debrief: r.debrief,
+    }, "log_callback");
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     const row = out.row;
     const saved: Commit = {

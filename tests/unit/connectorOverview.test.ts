@@ -4,6 +4,7 @@
 // tests/db/connector_overviews.sql); the rpc answers below are what those functions return
 // for the same fixture, captured from a scratch Postgres run of the migration.
 
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/lib/date";
 import { gather } from "@/lib/email/weekly";
@@ -425,16 +426,28 @@ describe("day_rows", () => {
  * What connector_lift_sessions returns for n sessions (every other day from Jan 1, 2099),
  * the page after the (date, started) cursor, as the SQL keyset does.
  */
-function sessions(n: number, after: { date?: unknown; started?: unknown } = {}, limit = LIFT_PAGE, extra: Row[] = []) {
+function sessions(n: number, after: { date?: unknown; started?: unknown } = {}, limit = LIFT_PAGE, extra: Row[] = [], drop: string[] = []) {
   const all = [
     ...extra,
     ...Array.from({ length: n }, (_, i) => ({
       date: addDays("2099-01-01", i * 2), started: `${addDays("2099-01-01", i * 2)} 18:00:00`, workout: "Push", sets: 2, max_reps: 8,
       best_weight: 100 + i, best_reps: 5, e1rm: e1rm(100 + i, 5), set_list: [{ weight: 100 + i, reps: 5 }, { weight: 90, reps: 8 }],
     })),
-  ].sort((a, b) => `${a.date}|${a.started}`.localeCompare(`${b.date}|${b.started}`));
-  const rest = after.date == null ? all : all.filter((s) => `${s.date}|${s.started}` > `${after.date}|${after.started}`);
-  return { exercise: "ZZ Press", bodyweight: false, total: all.length, shown_before: all.length - rest.length, sessions: rest.slice(0, limit), candidates: null };
+  ].filter((s) => !drop.includes(String(s.date)))
+    .sort((a, b) => `${a.date}|${a.started}`.localeCompare(`${b.date}|${b.started}`));
+  const key = (s: Row) => `${s.date}|${s.started}`;
+  // md5 of every session's "date|started" up to a point, newline-joined: the SQL's before_key / through_key.
+  const fingerprint = (upTo: string) => {
+    const xs = all.filter((s) => key(s) <= upTo).map(key);
+    return xs.length ? createHash("md5").update(xs.join("\n")).digest("hex") : null;
+  };
+  const rest = after.date == null ? all : all.filter((s) => key(s) > `${after.date}|${after.started}`);
+  const page = rest.slice(0, limit);
+  return {
+    exercise: "ZZ Press", bodyweight: false, total: all.length, shown_before: all.length - rest.length, sessions: page, candidates: null,
+    before_key: after.date == null ? null : fingerprint(`${after.date}|${after.started}`),
+    through_key: page.length ? fingerprint(key(page.at(-1)!)) : null,
+  };
 }
 
 describe("lift_history", () => {
@@ -446,18 +459,36 @@ describe("lift_history", () => {
       args: { p_exercise: "zz press", p_from: null, p_to: null, p_after_date: null, p_after_started: null, p_limit: 25 },
     });
     const d = ok(first.out);
-    const token = "2099-02-18|25|2099-02-18 18:00:00"; // the 25th session, 25 shown through it
-    expect(d.page).toMatchObject({ sessions_shown: 25, sessions_total: 60, more_available: true, next_page_token: token, showing: "showing 25 of 60 sessions (1–25), more available" });
+    // The 25th session, with the fingerprint of the 25 shown through it.
+    const token = String((d.page as Row).next_page_token);
+    expect(token).toMatch(/^2099-02-18\|[0-9a-f]{32}\|2099-02-18 18:00:00$/);
+    expect(d.page).toMatchObject({ sessions_shown: 25, sessions_total: 60, more_available: true, showing: "showing 25 of 60 sessions (1–25), more available" });
     expect((d.sessions as Row[])[0]).toEqual({ date: "2099-01-01", workout: "Push", sets: ["100 × 5", "90 × 8"], best_set: "100 × 5", e1rm: 116.7 });
     const second = await run("lift_history", { exercise: "zz press", page_token: token }, { rpc });
     expect(second.rpcs[0].args).toMatchObject({ p_after_date: "2099-02-18", p_after_started: "2099-02-18 18:00:00" });
-    expect(ok(second.out).page).toMatchObject({ showing: "showing 25 of 60 sessions (26–50), more available" });
-    const last = ok((await run("lift_history", { exercise: "zz press", page_token: "2099-04-09|50|2099-04-09 18:00:00" }, { rpc })).out);
+    const s2 = ok(second.out);
+    expect(s2.page).toMatchObject({ showing: "showing 25 of 60 sessions (26–50), more available" });
+    const last = ok((await run("lift_history", { exercise: "zz press", page_token: (s2.page as Row).next_page_token }, { rpc })).out);
     expect(last.page).toMatchObject({ sessions_shown: 10, more_available: false, showing: "showing 10 of 60 sessions (51–60)" });
     expect((last.page as Row).next_page_token).toBeUndefined();
+    const fake = "0".repeat(32);
     expect((await run("lift_history", { exercise: "zz press", page_token: "25" }, { rpc })).out).toMatchObject({ status: "refused", code: "bad_input" });
-    expect((await run("lift_history", { exercise: "zz press", page_token: "2099-13-01|1|x" }, { rpc })).out).toMatchObject({ status: "refused", code: "bad_input" });
-    expect((await run("lift_history", { exercise: "zz press", page_token: "2100-01-01|60|x" }, { rpc })).out).toMatchObject({ status: "refused" });
+    expect((await run("lift_history", { exercise: "zz press", page_token: `2099-13-01|${fake}|x` }, { rpc })).out).toMatchObject({ status: "refused", code: "bad_input" });
+    // A hand-made key never matches the database's, so it's never taken as a place to resume.
+    expect((await run("lift_history", { exercise: "zz press", page_token: `2099-02-18|${fake}|2099-02-18 18:00:00` }, { rpc })).out).toMatchObject({ status: "refused", code: "history_changed" });
+  });
+
+  it("an import that adds one older session and removes another (same count) still says start again", async () => {
+    let changed = false;
+    const older = { date: "2098-12-01", started: "2098-12-01 18:00:00", workout: "Push", sets: 1, max_reps: 5, best_weight: 95, best_reps: 5, e1rm: e1rm(95, 5), set_list: [{ weight: 95, reps: 5 }] };
+    const rpc = {
+      connector_lift_sessions: (a: Row) =>
+        sessions(30, { date: a.p_after_date, started: a.p_after_started }, Number(a.p_limit), changed ? [older] : [], changed ? ["2099-01-03"] : []),
+    };
+    const first = ok((await run("lift_history", { exercise: "zz press" }, { rpc })).out);
+    changed = true;
+    const moved = await run("lift_history", { exercise: "zz press", page_token: (first.page as Row).next_page_token }, { rpc });
+    expect(moved.out).toMatchObject({ status: "refused", code: "history_changed" });
   });
 
   it("a session imported before the cursor between pages: start again, never a silent miss", async () => {

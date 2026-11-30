@@ -136,12 +136,18 @@ select pg_temp.ok('lift sessions: an unknown name lists the names that contain i
   public.connector_lift_sessions('zz overview', null, null, null, null, 25)->'exercise' = 'null'::jsonb
   and public.connector_lift_sessions('zz overview', null, null, null, null, 25)->'candidates' @> '["ZZ Overview Pullup"]');
 
+-- The first page's fingerprint, as the token carries it; unchanged history matches it.
+select pg_temp.put('through', public.connector_lift_sessions('zz overview press', null, null, null, null, 1)->>'through_key');
+select pg_temp.ok('lift sessions: with nothing changed, the next page''s before_key matches the token''s fingerprint',
+  public.connector_lift_sessions('zz overview press', null, null, '2099-01-03', '2099-01-03 18:00:00', 1)->>'before_key' = pg_temp.get('through'));
 -- An older session imported between pages (its own statement, so the reads below see it).
 select public.import_liftoff('[{"date":"2098-12-01","started":"2098-12-01 18:00:00","duration":"1h","workout":"Push","exercise":"ZZ Overview Press","order":1,"weight":95,"reps":5,"distance":null,"seconds":null,"rpe":null,"notes":null}]'::jsonb);
 select pg_temp.ok('lift sessions: after an older import, the cursor still starts after the last session shown, and shown_before counts the new one',
   public.connector_lift_sessions('zz overview press', null, null, '2099-01-03', '2099-01-03 18:00:00', 25) #>> '{sessions,0,date}' = '2099-01-09'
   and (public.connector_lift_sessions('zz overview press', null, null, '2099-01-03', '2099-01-03 18:00:00', 25)->>'shown_before')::int = 2
-  and (public.connector_lift_sessions('zz overview press', null, null, '2099-01-03', '2099-01-03 18:00:00', 25)->>'total')::int = 3);
+  and (public.connector_lift_sessions('zz overview press', null, null, '2099-01-03', '2099-01-03 18:00:00', 25)->>'total')::int = 3
+  -- ...and the history behind the cursor no longer matches the token, so the connector says start again.
+  and public.connector_lift_sessions('zz overview press', null, null, '2099-01-03', '2099-01-03 18:00:00', 25)->>'before_key' <> pg_temp.get('through'));
 
 -- 5. The 1RM is the Lifts tab's e1rm() to the tenth (same double-precision steps, half up):
 -- 67.5 × 1 = 69.8 and 55.5 × 19 = 90.6, as lib/liftoff.ts gives them.

@@ -298,8 +298,9 @@ $$;
 
 -- lift_history: every session of one lift (by name, ignoring case), oldest first, a page
 -- at a time: p_limit sessions after the session (p_after_date, p_after_started) the last
--- page ended on (null for the first page), so an import between pages can't repeat or skip
--- one. total and shown_before (how many come before this page) make "x of y" the database's.
+-- page ended on (null for the first page), so an import between pages can't repeat one, and
+-- before_key / through_key let the connector refuse a page whose history changed behind it.
+-- total and shown_before (how many come before this page) make "x of y" the database's.
 -- With no session under that name, candidates lists names that contain it.
 create function public.connector_lift_sessions(
   p_exercise text, p_from date, p_to date, p_after_date date, p_after_started text, p_limit int
@@ -336,18 +337,28 @@ as $$
   after as (
     select * from sess
     where p_after_date is null or (sess.date, sess.started) > (p_after_date, p_after_started)
-  )
+  ),
+  page as (select * from after order by date, started limit greatest(p_limit, 0)),
+  tail as (select page.date, page.started from page order by page.date desc, page.started desc limit 1)
   select jsonb_build_object(
     'exercise', (select btrim(w.exercise) from public.workout_log w, k where w.deleted_at is null and lower(btrim(w.exercise)) = k.k
                  order by w.logical_date desc, w.started desc, w.set_order desc limit 1),
     'bodyweight', (select v from bw),
     'total', (select count(*) from sess),
     'shown_before', (select count(*) from sess) - (select count(*) from after),
+    -- Fingerprints of every session up to a point, in order: up to the cursor passed in
+    -- (before_key), and up to the last session of this page (through_key, which the next
+    -- page's token carries). Any session added, removed or moved behind the cursor changes
+    -- it, so the connector can tell the caller to start again instead of missing one.
+    'before_key', (select md5(string_agg(x.date::text || '|' || x.started, E'\n' order by x.date, x.started))
+                   from sess x where p_after_date is not null and (x.date, x.started) <= (p_after_date, p_after_started)),
+    'through_key', (select md5(string_agg(x.date::text || '|' || x.started, E'\n' order by x.date, x.started))
+                    from sess x, tail t where (x.date, x.started) <= (t.date, t.started)),
     'sessions', (select jsonb_agg(jsonb_build_object('date', p.date, 'started', p.started, 'workout', p.workout, 'sets', p.sets,
                                                      'best_weight', p.best_weight, 'best_reps', p.best_reps, 'e1rm', p.e1rm,
                                                      'max_reps', p.max_reps, 'set_list', p.set_list)
                                   order by p.date, p.started)
-                 from (select * from after order by date, started limit greatest(p_limit, 0)) p),
+                 from page p),
     'candidates', (select jsonb_agg(n.exercise order by n.exercise)
                    from (select distinct on (lower(btrim(w.exercise))) btrim(w.exercise) as exercise
                          from public.workout_log w, k

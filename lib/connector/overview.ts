@@ -535,18 +535,19 @@ const liftHistory: ConnectorTool = {
     if (isOutcome(to)) return to;
     if (from && to && from > to) return refused("from must be on or before to.", "bad_input");
 
-    // The token names the last session shown and how many sessions had been shown through it
-    // ("date|count|started"). The next page starts after that session; if the count up to it
-    // has changed (an import or delete between calls), the history moved under the pages, so
-    // the caller starts again rather than miss one.
-    let after: { date: string; started: string; shown: number } | null = null;
+    // One rule for paging: the token names the last session shown and fingerprints every
+    // session up to it ("date|key|started", key from the database's through_key). The next
+    // page starts after that session, and only if the history up to it is exactly as it was
+    // (the database's before_key matches); otherwise the caller starts again rather than
+    // miss a session imported, replaced or removed behind the cursor.
+    let after: { date: string; started: string; key: string } | null = null;
     if (input.page_token !== undefined && input.page_token !== null) {
       const t = input.page_token;
-      const m = typeof t === "string" ? t.match(/^(\d{4}-\d{2}-\d{2})\|([1-9]\d{0,6})\|(.+)$/s) : null;
+      const m = typeof t === "string" ? t.match(/^(\d{4}-\d{2}-\d{2})\|([0-9a-f]{32})\|(.+)$/s) : null;
       if (!m || !realDate(m[1])) {
         return refused("page_token isn't one this tool returned. Pass the next_page_token from the previous call.", "bad_input");
       }
-      after = { date: m[1], shown: Number(m[2]), started: m[3] };
+      after = { date: m[1], key: m[2], started: m[3] };
     }
 
     const { data, error } = await db.rpc("connector_lift_sessions", {
@@ -570,9 +571,9 @@ const liftHistory: ConnectorTool = {
       return { status: "ok", data: { exercise: o.exercise, sessions: NONE, summary: `${o.exercise}: no entries${range}.` } };
     }
     const before = num(o.shown_before) ?? 0;
-    if (after && before !== after.shown) {
+    if (after && o.before_key !== after.key) {
       return refused(
-        `${o.exercise}'s history changed since the last page (sessions were added or removed before it). Start again without page_token.`,
+        `${o.exercise}'s history changed since the last page (sessions were imported, replaced or removed before it). Start again without page_token.`,
         "history_changed",
       );
     }
@@ -599,7 +600,7 @@ const liftHistory: ConnectorTool = {
       data: {
         exercise: o.exercise,
         measure: bw ? "most reps in a set (bodyweight)" : "estimated 1RM, lb",
-        page: { showing, sessions_shown: sessions.length, sessions_total: total, more_available: more, ...(more ? { next_page_token: `${tail.date}|${last}|${tail.started}` } : {}) },
+        page: { showing, sessions_shown: sessions.length, sessions_total: total, more_available: more, ...(more ? { next_page_token: `${tail.date}|${String(o.through_key)}|${tail.started}` } : {}) },
         sessions,
         summary: `${o.exercise}${range}: ${showing}.${more ? " Call again with next_page_token for the next sessions." : ""}`,
       },

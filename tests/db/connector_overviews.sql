@@ -37,6 +37,8 @@ select public.log_callback('2099-01-11', 'Zz Overview Co', 'Recruiter call', nul
 -- day after the asked week (but far from today) doesn't.
 select public.add_reminder(p_body => 'zz overview follow up', p_date => public.owner_today(), p_due => public.owner_today() + 2);
 select public.add_reminder(p_body => 'zz overview later', p_date => '2099-01-01', p_due => '2099-01-15');
+-- A long-term reminder not shown yet (show-from in 3 days) stays out, as on the banner.
+select public.add_reminder(p_body => 'zz overview not yet', p_date => public.owner_today(), p_due => public.owner_today() + 5, p_surface => public.owner_today() + 3);
 
 select pg_temp.put('wk', public.connector_week_overview('2099-01-14', public.owner_today())::text);
 create function pg_temp.wk(p_path text[]) returns jsonb language sql as $$ select (pg_temp.get('wk'))::jsonb #> p_path $$;
@@ -79,7 +81,8 @@ select pg_temp.ok('3 recruiting: the application sent, the callback, and a remin
   jsonb_array_length(pg_temp.wk('{this_week,applications_sent}')) = 1
   and pg_temp.wk('{this_week,callbacks,0,company}') = '"Zz Overview Co"'
   and pg_temp.wk('{reminders_coming_up}') @> '[{"body": "zz overview follow up"}]'
-  and not pg_temp.wk('{reminders_coming_up}') @> '[{"body": "zz overview later"}]');
+  and not pg_temp.wk('{reminders_coming_up}') @> '[{"body": "zz overview later"}]'
+  and not pg_temp.wk('{reminders_coming_up}') @> '[{"body": "zz overview not yet"}]');
 
 -- A status change is dated by when it was logged (today, by the 4am day).
 select public.update_application(p_id => pg_temp.get('app')::uuid, p_company => 'Zz Overview Co', p_position => 'SWE',
@@ -133,15 +136,17 @@ select pg_temp.ok('lift sessions: an unknown name lists the names that contain i
   public.connector_lift_sessions('zz overview', null, null, null, null, 25)->'exercise' = 'null'::jsonb
   and public.connector_lift_sessions('zz overview', null, null, null, null, 25)->'candidates' @> '["ZZ Overview Pullup"]');
 
-select pg_temp.ok('lift sessions: an older session imported between pages neither repeats nor skips one',
-  (select public.import_liftoff('[{"date":"2098-12-01","started":"2098-12-01 18:00:00","duration":"1h","workout":"Push","exercise":"ZZ Overview Press","order":1,"weight":95,"reps":5,"distance":null,"seconds":null,"rpe":null,"notes":null}]'::jsonb)->>'status') = 'saved'
-  and public.connector_lift_sessions('zz overview press', null, null, '2099-01-03', '2099-01-03 18:00:00', 25) #>> '{sessions,0,date}' = '2099-01-09'
+-- An older session imported between pages (its own statement, so the reads below see it).
+select public.import_liftoff('[{"date":"2098-12-01","started":"2098-12-01 18:00:00","duration":"1h","workout":"Push","exercise":"ZZ Overview Press","order":1,"weight":95,"reps":5,"distance":null,"seconds":null,"rpe":null,"notes":null}]'::jsonb);
+select pg_temp.ok('lift sessions: after an older import, the cursor still starts after the last session shown, and shown_before counts the new one',
+  public.connector_lift_sessions('zz overview press', null, null, '2099-01-03', '2099-01-03 18:00:00', 25) #>> '{sessions,0,date}' = '2099-01-09'
   and (public.connector_lift_sessions('zz overview press', null, null, '2099-01-03', '2099-01-03 18:00:00', 25)->>'shown_before')::int = 2
   and (public.connector_lift_sessions('zz overview press', null, null, '2099-01-03', '2099-01-03 18:00:00', 25)->>'total')::int = 3);
 
--- 5. The 1RM keeps a half-tenth, as the Lifts tab's e1rm() does: 67.5 × (1 + 1/30) = 69.75 -> 69.8.
-select pg_temp.ok('5 e1RM rounds a half-tenth as the Lifts tab does',
-  public.connector_e1rm(67.5, 1) = 69.8 and public.connector_e1rm(105, 5) = 122.5
+-- 5. The 1RM is the Lifts tab's e1rm() to the tenth (same double-precision steps, half up):
+-- 67.5 × 1 = 69.8 and 55.5 × 19 = 90.6, as lib/liftoff.ts gives them.
+select pg_temp.ok('5 e1RM matches the Lifts tab to the tenth',
+  public.connector_e1rm(67.5, 1) = 69.8 and public.connector_e1rm(55.5, 19) = 90.6 and public.connector_e1rm(105, 5) = 122.5
   and public.connector_e1rm(0, 5) is null and public.connector_e1rm(100, 0) is null and public.connector_e1rm(null, 5) is null);
 
 -- 9. The owner's words for a period: weight notes and breaks, never a journal.

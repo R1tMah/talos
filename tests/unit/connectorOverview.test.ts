@@ -144,7 +144,7 @@ describe("week_overview", () => {
     const d = ok(out);
     for (const week of ["this_week", "previous_week"]) {
       for (const k of ["weight", "nutrition", "gym", "leetcode", "spending"]) expect(at(d, week, k)).toBe("no entries");
-      expect(at(d, week, "recruiting")).toEqual({ applications_sent: "no entries", status_changes: "no entries", callbacks: "no entries" });
+      expect(at(d, week, "recruiting")).toEqual({ applications_by_applied_date: "no entries", status_changes: "no entries", callbacks: "no entries" });
     }
     expect(d.lifts).toBe("no entries");
     expect(at(d, "open_now", "to_apply")).toBe("no entries");
@@ -198,7 +198,7 @@ describe("week_overview", () => {
     expect(d.summary).toContain("Nutrition: 2 of 7 days logged, 2,100 cal and 160 g protein a day on average; previous week 1 of 7 days logged, 2,500 cal");
     expect(d.summary).toContain("Spending: $42.50 across 2 entries; previous week no entries.");
     // The count is the database's (applications_sent_count), not the list's length.
-    expect(d.summary).toContain("Applications sent: 1; previous week no entries.");
+    expect(d.summary).toContain("Applications by applied date: 1; previous week no entries.");
   });
 
   it("spec 4: the previous week is always included, even when it has nothing", async () => {
@@ -446,30 +446,35 @@ describe("lift_history", () => {
       args: { p_exercise: "zz press", p_from: null, p_to: null, p_after_date: null, p_after_started: null, p_limit: 25 },
     });
     const d = ok(first.out);
-    const token = "2099-02-18|2099-02-18 18:00:00"; // the 25th session
+    const token = "2099-02-18|25|2099-02-18 18:00:00"; // the 25th session, 25 shown through it
     expect(d.page).toMatchObject({ sessions_shown: 25, sessions_total: 60, more_available: true, next_page_token: token, showing: "showing 25 of 60 sessions (1–25), more available" });
     expect((d.sessions as Row[])[0]).toEqual({ date: "2099-01-01", workout: "Push", sets: ["100 × 5", "90 × 8"], best_set: "100 × 5", e1rm: 116.7 });
     const second = await run("lift_history", { exercise: "zz press", page_token: token }, { rpc });
     expect(second.rpcs[0].args).toMatchObject({ p_after_date: "2099-02-18", p_after_started: "2099-02-18 18:00:00" });
     expect(ok(second.out).page).toMatchObject({ showing: "showing 25 of 60 sessions (26–50), more available" });
-    const last = ok((await run("lift_history", { exercise: "zz press", page_token: "2099-04-09|2099-04-09 18:00:00" }, { rpc })).out);
+    const last = ok((await run("lift_history", { exercise: "zz press", page_token: "2099-04-09|50|2099-04-09 18:00:00" }, { rpc })).out);
     expect(last.page).toMatchObject({ sessions_shown: 10, more_available: false, showing: "showing 10 of 60 sessions (51–60)" });
     expect((last.page as Row).next_page_token).toBeUndefined();
     expect((await run("lift_history", { exercise: "zz press", page_token: "25" }, { rpc })).out).toMatchObject({ status: "refused", code: "bad_input" });
-    expect((await run("lift_history", { exercise: "zz press", page_token: "2099-13-01|x" }, { rpc })).out).toMatchObject({ status: "refused", code: "bad_input" });
-    expect((await run("lift_history", { exercise: "zz press", page_token: "2100-01-01|x" }, { rpc })).out).toMatchObject({ status: "refused" });
+    expect((await run("lift_history", { exercise: "zz press", page_token: "2099-13-01|1|x" }, { rpc })).out).toMatchObject({ status: "refused", code: "bad_input" });
+    expect((await run("lift_history", { exercise: "zz press", page_token: "2100-01-01|60|x" }, { rpc })).out).toMatchObject({ status: "refused" });
   });
 
-  it("an older session imported between pages neither repeats nor skips the next one", async () => {
+  it("a session imported before the cursor between pages: start again, never a silent miss", async () => {
     let imported = false;
     const older = { date: "2098-12-01", started: "2098-12-01 18:00:00", workout: "Push", sets: 1, max_reps: 5, best_weight: 95, best_reps: 5, e1rm: e1rm(95, 5), set_list: [{ weight: 95, reps: 5 }] };
     const rpc = { connector_lift_sessions: (a: Row) => sessions(30, { date: a.p_after_date, started: a.p_after_started }, Number(a.p_limit), imported ? [older] : []) };
     const first = ok((await run("lift_history", { exercise: "zz press" }, { rpc })).out);
-    const lastShown = (first.sessions as Row[]).at(-1)!.date;
+    const token = (first.page as Row).next_page_token;
+    // Unchanged history: the next page follows on.
+    const same = ok((await run("lift_history", { exercise: "zz press", page_token: token }, { rpc })).out);
+    expect(same.page).toMatchObject({ showing: "showing 5 of 30 sessions (26–30)" });
+    // An older session imported since would never be shown, so the tool says start again.
     imported = true;
-    const second = ok((await run("lift_history", { exercise: "zz press", page_token: (first.page as Row).next_page_token }, { rpc })).out);
-    expect((second.sessions as Row[])[0].date).toBe(addDays(String(lastShown), 2));
-    expect(second.page).toMatchObject({ showing: "showing 5 of 31 sessions (27–31)" });
+    const moved = await run("lift_history", { exercise: "zz press", page_token: token }, { rpc });
+    expect(moved.out).toMatchObject({ status: "refused", code: "history_changed" });
+    const again = ok((await run("lift_history", { exercise: "zz press" }, { rpc })).out);
+    expect((again.sessions as Row[])[0].date).toBe("2098-12-01");
   });
 
   it("an unknown name offers the lifts that contain it; a known lift with nothing in range says no entries", async () => {

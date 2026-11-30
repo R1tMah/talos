@@ -82,7 +82,7 @@ function weekSections(w: J) {
       : NONE,
     gym: gym ? { workouts: num(gym.workouts), days_trained: `${num(gym.days_trained)} of ${days}`, sets: num(gym.sets) } : NONE,
     recruiting: {
-      applications_sent: listOr(w.applications_sent),
+      applications_by_applied_date: listOr(w.applications_sent),
       status_changes: listOr(w.status_changes),
       callbacks: listOr(w.callbacks),
     },
@@ -140,7 +140,7 @@ const weekOverview: ConnectorTool = {
   description:
     "A week in TALOS next to the week before it, every figure computed by the database: weight (entries, average, change), " +
     "nutrition (days logged, average calories and protein, the owner's saved targets, estimates), gym (workouts, days trained, " +
-    "each lift's best set and estimated 1RM against last week), recruiting (applications sent, status changes, callbacks, the " +
+    "each lift's best set and estimated 1RM against last week), recruiting (applications by their recorded applied date, status changes, callbacks, the " +
     "to-apply count, reminders coming up), LeetCode, and manually logged spending. A week is the 7 logical days ending on week_of " +
     "(days start at 4am), the same week as the weekly email; it defaults to the week ending today. A section with nothing says " +
     "\"no entries\". Describe and compare the numbers as given; don't compute your own averages, rate the week, or give advice.",
@@ -194,7 +194,7 @@ const weekOverview: ConnectorTool = {
         (change.weight_avg_lb != null ? ` Change: ${signed(change.weight_avg_lb as number)} lb.` : ""),
       weekLine("Nutrition", foodText(cur.nutrition), foodText(prev.nutrition)),
       weekLine("Gym", gymText(cur.gym), gymText(prev.gym)),
-      weekLine("Applications sent", sentText(o.this_week), sentText(o.previous_week)),
+      weekLine("Applications by applied date", sentText(o.this_week), sentText(o.previous_week)),
       weekLine("LeetCode", lcText(cur.leetcode), lcText(prev.leetcode)),
       weekLine("Spending", spendText(cur.spending), spendText(prev.spending)),
     ];
@@ -509,7 +509,7 @@ const liftHistory: ConnectorTool = {
   name: "lift_history",
   title: "Lift history",
   description:
-    "Every session of one lift from the owner's Liftoff imports, oldest first: date, workout, each set, the best set and its estimated " +
+    "Every session of one lift from the owner's Liftoff imports, oldest day first: date, workout, each set, the best set and its estimated " +
     "1RM (weight × (1 + reps / 30), as the Lifts tab computes it; bodyweight lifts show the most reps instead). exercise is the lift's " +
     "name (ignoring case); from and to are optional. 25 sessions per call: when there are more, the result says how many it shows and " +
     "gives next_page_token; call again with the same exercise, from and to and that page_token.",
@@ -535,16 +535,18 @@ const liftHistory: ConnectorTool = {
     if (isOutcome(to)) return to;
     if (from && to && from > to) return refused("from must be on or before to.", "bad_input");
 
-    // The token names the last session shown ("date|started"), so the next page starts after
-    // it even if sessions are imported between calls.
-    let after: { date: string; started: string } | null = null;
+    // The token names the last session shown and how many sessions had been shown through it
+    // ("date|count|started"). The next page starts after that session; if the count up to it
+    // has changed (an import or delete between calls), the history moved under the pages, so
+    // the caller starts again rather than miss one.
+    let after: { date: string; started: string; shown: number } | null = null;
     if (input.page_token !== undefined && input.page_token !== null) {
       const t = input.page_token;
-      const m = typeof t === "string" ? t.match(/^(\d{4}-\d{2}-\d{2})\|(.+)$/s) : null;
+      const m = typeof t === "string" ? t.match(/^(\d{4}-\d{2}-\d{2})\|([1-9]\d{0,6})\|(.+)$/s) : null;
       if (!m || !realDate(m[1])) {
         return refused("page_token isn't one this tool returned. Pass the next_page_token from the previous call.", "bad_input");
       }
-      after = { date: m[1], started: m[2] };
+      after = { date: m[1], shown: Number(m[2]), started: m[3] };
     }
 
     const { data, error } = await db.rpc("connector_lift_sessions", {
@@ -567,9 +569,15 @@ const liftHistory: ConnectorTool = {
     if (!total) {
       return { status: "ok", data: { exercise: o.exercise, sessions: NONE, summary: `${o.exercise}: no entries${range}.` } };
     }
+    const before = num(o.shown_before) ?? 0;
+    if (after && before !== after.shown) {
+      return refused(
+        `${o.exercise}'s history changed since the last page (sessions were added or removed before it). Start again without page_token.`,
+        "history_changed",
+      );
+    }
     const raw = list(o.sessions);
     if (!raw.length) return refused("page_token is past the last session. Start again without it.", "bad_input");
-    const before = num(o.shown_before) ?? 0;
 
     const sessions = raw.map((s) => {
       const out: J = {
@@ -591,7 +599,7 @@ const liftHistory: ConnectorTool = {
       data: {
         exercise: o.exercise,
         measure: bw ? "most reps in a set (bodyweight)" : "estimated 1RM, lb",
-        page: { showing, sessions_shown: sessions.length, sessions_total: total, more_available: more, ...(more ? { next_page_token: `${tail.date}|${tail.started}` } : {}) },
+        page: { showing, sessions_shown: sessions.length, sessions_total: total, more_available: more, ...(more ? { next_page_token: `${tail.date}|${last}|${tail.started}` } : {}) },
         sessions,
         summary: `${o.exercise}${range}: ${showing}.${more ? " Call again with next_page_token for the next sessions." : ""}`,
       },

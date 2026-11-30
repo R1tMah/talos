@@ -18,9 +18,10 @@
 --   - Never read here: journals (notes are read only with kind 'weight'), future letters,
 --     or any Finances table. Spending is the spending table only.
 
--- A set's estimated 1RM: weight × (1 + reps / 30), to one decimal, worked as
--- weight × (30 + reps) / 30 so a half-tenth isn't lost to a rounded 1/30 (67.5 × 1 = 69.75 -> 69.8,
--- as e1rm() gives). Null without weight and reps above 0.
+-- A set's estimated 1RM: weight × (1 + reps / 30), to one decimal, exactly as the Lifts tab's
+-- e1rm() in lib/liftoff.ts works it: the same double-precision steps and Math.round's
+-- half-up rounding (floor(x * 10 + 0.5) / 10), so the two never differ by a tenth
+-- (67.5 × 1 = 69.8, 55.5 × 19 = 90.6). Null without weight and reps above 0.
 create function public.connector_e1rm(p_weight numeric, p_reps int)
 returns numeric
 language sql
@@ -28,7 +29,8 @@ immutable
 security invoker
 set search_path = ''
 as $$
-  select case when p_weight > 0 and p_reps > 0 then round(p_weight * (30 + p_reps) / 30.0, 1) end
+  select case when p_weight > 0 and p_reps > 0
+              then (floor(p_weight::float8 * (1 + p_reps / 30.0::float8) * 10 + 0.5) / 10)::numeric end
 $$;
 
 -- The weigh-ins from p_from to p_to, one per day (the latest entry of a day).
@@ -234,6 +236,8 @@ as $$
       select jsonb_agg(jsonb_build_object('body', r.body, 'due', r.due_date) order by r.due_date, r.created_at)
       from public.reminders r
       where r.deleted_at is null and r.done_at is null and r.due_date between p_today and p_today + 7
+        -- A long-term reminder stays hidden until its show-from day, as on the banner (open_reminders).
+        and (r.surface_date is null or r.surface_date <= p_today)
     )
   )
 $$;

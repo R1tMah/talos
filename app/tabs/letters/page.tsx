@@ -33,6 +33,9 @@ function Letters() {
   const { sealed, opened, failed, reload } = useLetters();
   const [writing, setWriting] = useState(false);
   const [reading, setReading] = useState<OpenedLetter | null>(null);
+  // After a delete the letter's row goes, so focus goes back to Write a letter instead.
+  const writeButton = useRef<HTMLButtonElement>(null);
+  const deleted = useRef(false);
 
   const pick = (t: Tab) => {
     setTab(t);
@@ -43,7 +46,7 @@ function Letters() {
   return (
     <main className="screen">
       <ScreenHeader title="Future Letters" back="/tabs" />
-      <button type="button" className="btn btn-primary letter-write" onClick={() => setWriting(true)}>
+      <button ref={writeButton} type="button" className="btn btn-primary letter-write" onClick={() => setWriting(true)}>
         Write a letter
       </button>
       {failed ? (
@@ -83,8 +86,8 @@ function Letters() {
         </Modal>
       )}
       {reading && (
-        <Modal>
-          <LetterReader l={reading} onClose={() => setReading(null)} onDeleted={() => { setReading(null); reload(); }} />
+        <Modal backTo={() => (deleted.current ? ((deleted.current = false), writeButton.current) : null)}>
+          <LetterReader l={reading} onClose={() => setReading(null)} onDeleted={() => { deleted.current = true; setReading(null); reload(); }} />
         </Modal>
       )}
     </main>
@@ -102,25 +105,26 @@ export default function LettersPage() {
 /**
  * A full-screen overlay (the writer, the reader) as a true modal: rendered on <body>, with
  * everything else there (the page, the tab bar) inert while it's open, and focus handed
- * back to whatever opened it on close.
+ * back to whatever opened it on close (or to `backTo()`'s element when it names one).
  */
-function Modal({ children }: { children: ReactNode }) {
+function Modal({ children, backTo }: { children: ReactNode; backTo?: () => HTMLElement | null }) {
   const ref = useRef<HTMLDivElement>(null);
   // Taken while rendering, before the overlay's own autofocus moves focus inside it.
   const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    // The opener can be gone on close (a deleted letter's row): then the Write button.
-    const back = () => (opener?.isConnected ? opener : document.querySelector<HTMLElement>(".letter-write"));
+    // The opener can be gone on close: then the Write button.
+    const back = () => backTo?.() ?? (opener?.isConnected ? opener : document.querySelector<HTMLElement>(".letter-write"));
     const others = [...document.body.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c !== el);
     const was = others.map((c) => c.inert);
     others.forEach((c) => (c.inert = true));
     return () => {
       others.forEach((c, i) => (c.inert = was[i]));
-      // After the page re-renders (a deleted row goes), so the check above sees it.
-      requestAnimationFrame(() => back()?.focus());
+      const to = back();
+      requestAnimationFrame(() => to?.focus());
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening
   }, [opener]);
   return createPortal(<div ref={ref}>{children}</div>, document.body);
 }

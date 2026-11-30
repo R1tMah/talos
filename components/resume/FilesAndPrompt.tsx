@@ -60,9 +60,15 @@ function TextEditor({
   );
 }
 
-export function FilesAndPrompt() {
+/** `onFullScreen` hears when an editor covers the screen (the Resume tab hides its switch then). */
+export function FilesAndPrompt({ onFullScreen }: { onFullScreen?: (open: boolean) => void }) {
   const { data, state, reload } = usePromptSources();
   const [editing, setEditing] = useState<Editing>(null);
+  const covering = editing !== null && !!data;
+  useEffect(() => {
+    onFullScreen?.(covering);
+  }, [covering, onFullScreen]);
+  useEffect(() => () => onFullScreen?.(false), [onFullScreen]);
 
   if (state === "failed" && !data) {
     return (

@@ -70,6 +70,17 @@ export function storeDraft(owner: DraftOwner, d: StoredDraft): boolean {
   }
 }
 
+/**
+ * The Base section only: drops its stored draft for a template once the draft is exactly the
+ * saved base, so a later visit rebuilds it from the saved base and the bank as they are then
+ * (after an Undo, or a bank edit) instead of showing an old copy as unsaved changes.
+ */
+export function forgetBaseDraft(templateId: string): void {
+  try {
+    localStorage.removeItem(draftKey({ kind: "base" }, templateId));
+  } catch {}
+}
+
 /** The base last picked in this item's builder. */
 export function lastPick(owner: DraftOwner): string | null {
   try {

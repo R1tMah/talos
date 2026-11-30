@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Segmented } from "@/components/ui";
 import { fillPrompt, hasJobDescription } from "@/lib/resume";
 import { lastBase, rememberBase, usePromptSources, type JobTarget } from "@/lib/resumeData";
+import { baseHref } from "./UseAsBase";
 import s from "./resume.module.css";
 
 /**
@@ -91,7 +92,7 @@ export function CopyPrompt({ target }: { target: JobTarget }) {
             data && chosen && !chosen.text.trim() && (
               <p className={s.warn}>
                 No {chosen.name} base resume yet, so the resume part will be empty. Save one in{" "}
-                <Link href="/tabs/resume?tab=base">Resume › Base</Link>, or paste it in <Link href="/tabs/resume?tab=files">Resume › Files &amp; prompt</Link>.
+                <Link href={baseHref(chosen.id)}>Resume › Base</Link>, or paste it in <Link href="/tabs/resume?tab=files">Resume › Files &amp; prompt</Link>.
               </p>
             )
           )}

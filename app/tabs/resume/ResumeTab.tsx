@@ -6,6 +6,7 @@
 // first like the builder; readable on a phone. No model is called anywhere here.
 
 import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { BaseBuilder } from "@/components/resume/ResumeBuilder";
 import { FilesAndPrompt } from "@/components/resume/FilesAndPrompt";
 import { ResumeBank } from "@/components/resume/ResumeBank";
@@ -22,6 +23,9 @@ export function ResumeTab() {
   const params = useSearchParams();
   const tab = resumeSection(params.get("tab"));
   const template = params.get("template");
+  // While a section shows a full-screen editor, the header and switch aren't rendered behind it,
+  // so nothing outside the editor can be tabbed to (switching section would drop its unsaved text).
+  const [fullScreen, setFullScreen] = useState(false);
   const pick = (t: ResumeSection) => {
     // Keep the template picked in Base; only the section changes.
     const q = new URLSearchParams(window.location.search);
@@ -31,16 +35,20 @@ export function ResumeTab() {
   };
   return (
     <main className={`screen ${tab === "base" ? b.wide : k.wide}`}>
-      <ScreenHeader title="Resume" back="/tabs" />
-      <Segmented options={RESUME_SECTIONS.map((s) => ({ value: s.tab, label: s.label }))} value={tab} onChange={pick} />
+      {!fullScreen && (
+        <>
+          <ScreenHeader title="Resume" back="/tabs" />
+          <Segmented options={RESUME_SECTIONS.map((s) => ({ value: s.tab, label: s.label }))} value={tab} onChange={pick} />
+        </>
+      )}
       {tab === "base" ? (
-        <BaseBuilder templateId={template} />
+        <BaseBuilder templateId={template} onFullScreen={setFullScreen} />
       ) : tab === "bank" ? (
         <ResumeBank part="bank" />
       ) : tab === "templates" ? (
         <ResumeBank part="templates" />
       ) : (
-        <FilesAndPrompt />
+        <FilesAndPrompt onFullScreen={setFullScreen} />
       )}
     </main>
   );

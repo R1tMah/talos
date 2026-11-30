@@ -47,7 +47,7 @@ import {
   type EditorMode,
   type JobOwner,
 } from "@/lib/resumeBuilder";
-import { bankBullet, carryReminderDrafts, lastPick, loadDraft, rememberPick, saveSnapshot, storeDraft } from "@/lib/resumeBuilderData";
+import { bankBullet, carryReminderDrafts, forgetBaseDraft, lastPick, loadDraft, rememberPick, saveSnapshot, storeDraft } from "@/lib/resumeBuilderData";
 import { bankApi, useResumeBank, type Bank } from "@/lib/resumeBankData";
 import { useJobTarget, type JobTarget } from "@/lib/resumeData";
 import { copyLatexBlockers, generate, latexToPlain, resolveSection, type CopyBlocker } from "@/lib/resumeTex/index";
@@ -556,7 +556,7 @@ const BASE_OWNER: DraftOwner = { kind: "base" };
  * application. Save as base writes it to the template; Copy LaTeX copies it and saves nothing.
  * Rendered inside the Resume tab's screen, so it has no header of its own.
  */
-export function BaseBuilder({ templateId }: { templateId: string | null }) {
+export function BaseBuilder({ templateId, onFullScreen }: { templateId: string | null; onFullScreen?: (open: boolean) => void }) {
   const bankLoad = useResumeBank();
   if (bankLoad.state === "failed" && !bankLoad.data) {
     return (
@@ -572,11 +572,20 @@ export function BaseBuilder({ templateId }: { templateId: string | null }) {
   if (bankLoad.data.templates.length === 0) return <p className="faint">No templates yet. Import your resumes into the bank first.</p>;
   // Keyed by the template in the URL, so a link to another template's base opens it (picking
   // one here updates the URL too, and its draft is already stored, so nothing is lost).
-  return <Builder key={templateId ?? ""} owner={BASE_OWNER} job={null} bank={bankLoad.data} initialTemplate={templateId} />;
+  return <Builder key={templateId ?? ""} owner={BASE_OWNER} job={null} bank={bankLoad.data} initialTemplate={templateId} onFullScreen={onFullScreen} />;
 }
 
-/** `job` is null in the Base section (owner kind 'base'): no snapshot, no Copy as prompt, no job header. */
-function Builder({ owner, job, bank, initialTemplate = null }: { owner: DraftOwner; job: JobTarget | null; bank: Bank; initialTemplate?: string | null }) {
+/**
+ * `job` is null in the Base section (owner kind 'base'): no snapshot, no Copy as prompt, no job
+ * header. `onFullScreen` hears when the bullet editor covers the screen.
+ */
+function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
+  owner: DraftOwner;
+  job: JobTarget | null;
+  bank: Bank;
+  initialTemplate?: string | null;
+  onFullScreen?: (open: boolean) => void;
+}) {
   const [templateId, setTemplateId] = useState<string>(() => {
     const saved = lastPick(owner);
     return bank.templates.find((t) => t.id === initialTemplate)?.id ?? bank.templates.find((t) => t.id === saved)?.id ?? bank.templates[0].id;
@@ -590,6 +599,9 @@ function Builder({ owner, job, bank, initialTemplate = null }: { owner: DraftOwn
   const [stored, setStored] = useState(true);
   const box = useRef<HTMLTextAreaElement>(null);
   const dirty = useRef(false);
+  // Base section: true while the draft is just the saved base (nothing stored for it).
+  const [startsFromBase] = useState(() => !isJobOwner(owner) && !loadDraft(owner, template.id));
+  const followsBase = useRef(startsFromBase);
   const tag = templateTag(template.name);
 
   // Every change is made from the latest draft (so a slow Save to bank can't undo a newer edit).
@@ -607,6 +619,7 @@ function Builder({ owner, job, bank, initialTemplate = null }: { owner: DraftOwn
       const theirs = readStoredDraft(e.newValue, template.id);
       if (!theirs) return;
       dirty.current = false;
+      followsBase.current = false;
       setDraft((mine) => (theirs.draft.updatedAt > mine.updatedAt ? theirs.draft : mine));
     };
     window.addEventListener("storage", onStorage);
@@ -616,8 +629,23 @@ function Builder({ owner, job, bank, initialTemplate = null }: { owner: DraftOwn
   // Autosave on this device after each change. Nothing goes to the server here.
   useEffect(() => {
     if (!dirty.current) return;
+    // The Base section stores only a draft that differs from the saved base; one that matches
+    // it follows the saved base from then on (see the effect below).
+    if (!isJobOwner(owner) && baseState(draft, bank, template).saved) {
+      forgetBaseDraft(template.id);
+      followsBase.current = true;
+      setStored(true);
+      return;
+    }
+    followsBase.current = false;
     setStored(storeDraft(owner, { draft, company: job?.company ?? "" }));
-  }, [draft, owner, job?.company]);
+  }, [draft, owner, job?.company, bank, template]);
+
+  // Base section: a draft with no changes of its own is rebuilt whenever the saved base or the
+  // bank changes (a Save as base elsewhere, an Undo, a bank edit), so it always shows them.
+  useEffect(() => {
+    if (!isJobOwner(owner) && followsBase.current) setDraft(draftFromBase(template, bank));
+  }, [owner, template, bank]);
 
   const pick = (tid: string) => {
     const t = bank.templates.find((x) => x.id === tid);
@@ -631,7 +659,9 @@ function Builder({ owner, job, bank, initialTemplate = null }: { owner: DraftOwn
     }
     dirty.current = false;
     setTemplateId(tid);
-    setDraft(loadDraft(owner, tid)?.draft ?? draftFromBase(t, bank));
+    const kept = loadDraft(owner, tid);
+    followsBase.current = !isJobOwner(owner) && !kept;
+    setDraft(kept?.draft ?? draftFromBase(t, bank));
     setOpen(null);
     setFallback(null);
   };
@@ -699,6 +729,11 @@ function Builder({ owner, job, bank, initialTemplate = null }: { owner: DraftOwn
 
   const editingEntry = editing ? draft.entries.find((e) => e.key === editing.entryKey) : null;
   const editingBullet = editing && editingEntry && editing.bulletKey ? (editingEntry.bullets.find((x) => x.key === editing.bulletKey) ?? null) : null;
+  const covering = !!(editing && editingEntry);
+  useEffect(() => {
+    onFullScreen?.(covering);
+  }, [covering, onFullScreen]);
+  useEffect(() => () => onFullScreen?.(false), [onFullScreen]);
   if (editing && editingEntry) {
     return (
       <BulletEditor

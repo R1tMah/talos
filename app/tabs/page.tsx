@@ -40,7 +40,8 @@ function useResumeSummary() {
   useEffect(() => {
     const db = createClient();
     Promise.all([
-      db.from("resume_bullets").select("id", { count: "exact", head: true }).is("deleted_at", null),
+      // Only bullets of live entries: removing an entry leaves its bullets' own deleted_at empty (the Bank hides them too).
+      db.from("resume_bullets").select("id, resume_entries!inner(id)", { count: "exact", head: true }).is("deleted_at", null).is("resume_entries.deleted_at", null),
       db.from("resume_templates").select("id", { count: "exact", head: true }).is("deleted_at", null),
     ]).then(([b, t]) => !b.error && !t.error && setV({ bullets: b.count ?? 0, templates: t.count ?? 0 }));
   }, []);

@@ -76,15 +76,32 @@ describe("The Resume tab", () => {
     expect(page).toMatch(/title="Resume"\n\s+href="\/tabs\/resume"/);
     expect(page).not.toMatch(/shown\("resume"\)/);
     // Its card shows counts only (head-only count queries), never resume text.
-    expect(page).toMatch(/from\("resume_bullets"\)\.select\("id", \{ count: "exact", head: true \}\)/);
+    // Only bullets of live entries count: a removed entry's bullets keep their own deleted_at empty.
+    expect(page).toMatch(/from\("resume_bullets"\)\.select\("id, resume_entries!inner\(id\)", \{ count: "exact", head: true \}\)\.is\("deleted_at", null\)\.is\("resume_entries\.deleted_at", null\)/);
+  });
+
+  it("(R1 #4) while a section's full-screen editor is open, the header and switch aren't rendered behind it", () => {
+    const tab = read("app/tabs/resume/ResumeTab.tsx");
+    expect(tab).toMatch(/\{!fullScreen && \(\n\s+<>\n\s+<ScreenHeader title="Resume"/);
+    expect(tab).toMatch(/<BaseBuilder templateId=\{template\} onFullScreen=\{setFullScreen\} \/>/);
+    expect(tab).toMatch(/<FilesAndPrompt onFullScreen=\{setFullScreen\} \/>/);
+    expect(read("components/resume/FilesAndPrompt.tsx")).toMatch(/onFullScreen\?\.\(covering\);/);
+    const ui = read("components/resume/ResumeBuilder.tsx");
+    expect(ui).toMatch(/const covering = !!\(editing && editingEntry\);/);
+    // Both tell the tab when they unmount, so the switch comes back.
+    expect(ui).toMatch(/useEffect\(\(\) => \(\) => onFullScreen\?\.\(false\), \[onFullScreen\]\);/);
+  });
+
+  it("(R1 #5) Copy as prompt's empty-base warning opens Base on the template it names", () => {
+    expect(read("components/resume/CopyPrompt.tsx")).toMatch(/<Link href=\{baseHref\(chosen\.id\)\}>Resume › Base<\/Link>/);
   });
 
   it("the section and Base's template live in the URL, and links between sections go through it", () => {
     const tab = read("app/tabs/resume/ResumeTab.tsx");
     expect(tab).toMatch(/resumeSection\(params\.get\("tab"\)\)/);
-    expect(tab).toMatch(/<BaseBuilder templateId=\{template\} \/>/);
+    expect(tab).toMatch(/<BaseBuilder templateId=\{template\}/);
     expect(tab).toMatch(/<ResumeBank part="templates" \/>/);
-    expect(tab).toMatch(/<FilesAndPrompt \/>/);
+    expect(tab).toMatch(/<FilesAndPrompt/);
     expect(read("components/resume/UseAsBase.tsx")).toMatch(/\/tabs\/resume\?tab=base&template=\$\{encodeURIComponent\(templateId\)\}/);
   });
 
@@ -154,6 +171,29 @@ describe("Base mode (owner kind 'base')", () => {
     // A typed bullet the bank doesn't hold is left out.
     const typed: Draft = { ...d, entries: d.entries.map((e, i) => (i === 1 ? { ...e, bullets: [...e.bullets, { key: "x", body: "Never saved", format: "plain", bankId: null, origin: null }] } : e)) };
     expect(baseState(typed, bank, swe)).toEqual({ saved: false, leftOut: 1 });
+  });
+
+  it("(R1 #1) a Base draft that matches the saved base isn't stored, and follows the saved base and bank when they change", () => {
+    const ui = read("components/resume/ResumeBuilder.tsx");
+    const save = ui.slice(ui.indexOf("// Autosave on this device"), ui.indexOf("const pick = "));
+    expect(save).toMatch(/if \(!isJobOwner\(owner\) && baseState\(draft, bank, template\)\.saved\) \{\n\s+forgetBaseDraft\(template\.id\);\n\s+followsBase\.current = true;/);
+    expect(save).toMatch(/followsBase\.current = false;\n\s+setStored\(storeDraft\(owner/);
+    expect(save).toMatch(/if \(!isJobOwner\(owner\) && followsBase\.current\) setDraft\(draftFromBase\(template, bank\)\);\n\s+\}, \[owner, template, bank\]\);/);
+    // Starts following only with nothing stored; a job's builder never does.
+    expect(ui).toMatch(/useState\(\(\) => !isJobOwner\(owner\) && !loadDraft\(owner, template\.id\)\)/);
+    expect(read("lib/resumeBuilderData.ts")).toMatch(/localStorage\.removeItem\(draftKey\(\{ kind: "base" \}, templateId\)\)/);
+    // After an Undo of a swap the saved base is the original again: a following draft rebuilt
+    // from it is the saved base, while the swapped one isn't.
+    const { bank, swe } = fixture();
+    const d = draftFromBase(swe, bank);
+    const swapped: Draft = { ...d, entries: d.entries.map((e, i) => (i === 0 ? { ...e, bullets: [{ ...e.bullets[0], body: "Built a queue for 12 teams", bankId: "a1" }] } : e)) };
+    expect(baseState(swapped, bank, swe).saved).toBe(false);
+    expect(baseState(draftFromBase(swe, bank), bank, swe).saved).toBe(true);
+    // A bank edit to a base bullet: the old draft's text no longer matches (so it would read as
+    // unsaved), and a rebuild picks up the bank's new text.
+    const edited = { ...bank, bullets: bank.bullets.map((x) => (x.id === "a0" ? { ...x, body: "Cut latency 45% on the API" } : x)) };
+    expect(baseState(d, edited, swe).saved).toBe(false);
+    expect(draftFromBase(swe, edited).entries[0].bullets[0].body).toBe("Cut latency 45% on the API");
   });
 
   it("rebuilding the draft from what Save as base wrote keeps the same resume, with no edits left", () => {

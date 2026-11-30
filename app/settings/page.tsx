@@ -211,6 +211,7 @@ export default function SettingsPage() {
       <div className="card list">
         <Row label="Inbox updates" href="/settings/inbox" />
         <Row label="Resumes" href="/settings/resumes" />
+        <Row label="Extension" href="/settings/extension" />
       </div>
 
       <MockModelSettings />

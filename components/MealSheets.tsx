@@ -51,6 +51,14 @@ export function MealSheet({
           {fmtNum(meal.cal)} cal · {g(meal.p)} g
         </span>
       </div>
+      {meal.spend && (
+        <div className="totals-line num">
+          <span className="muted">Also logs spending</span>
+          <span>
+            {meal.spend.name}, {meal.spend.amount == null ? "amount asked" : `$${meal.spend.amount.toFixed(2)}`}
+          </span>
+        </div>
+      )}
       {meal.items.length ? (
         <>
           <div className="card pad ing-list" style={{ padding: "var(--s-1) var(--s-4)" }}>

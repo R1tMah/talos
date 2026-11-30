@@ -5,6 +5,7 @@ import { createClient } from "@/utils/supabase/client";
 import type { Database, Json } from "./database.types";
 import { announceWrite, useDataChanged } from "./undo";
 import { toHM } from "./date";
+import type { LinkedSpend } from "./savedSpendLinks";
 
 type Tables = Database["public"]["Tables"];
 type MealRow = Tables["saved_meals"]["Row"];
@@ -52,9 +53,17 @@ export interface Meal {
   unit: string;
   cal: number;
   p: number;
-  /** Price per portion in dollars. When set, logging the meal also logs spending. */
+  /** Price per portion in dollars. When set, logging the meal also logs spending (unless linked). */
   price: number | null;
+  /** The saved spending linked to it: logging the meal logs it too, in place of the price. */
+  spend: LinkedSpend | null;
   items: MealItem[];
+}
+
+/** A saved spending, as the meal form's link picker lists it. */
+export interface SpendChoice extends LinkedSpend {
+  aliases: string[];
+  mealId: string | null;
 }
 
 /** A logged day from the daily_totals view, with that day's targets. */
@@ -73,10 +82,11 @@ export interface NutritionData {
   targets: { cal: number; p: number }; // for the selected day, even with no entries
   meals: Meal[];
   foods: Food[]; // live foods, by name
+  spends: SpendChoice[]; // live saved spendings, by name
 }
 
 export type WriteResult =
-  | { status: "saved" }
+  | { status: "saved"; id?: string }
   | { status: "conflict"; kind: "meal" | "food"; name: string }
   | { status: "in_use"; meals: string[] }
   | { status: "not_found" }
@@ -96,7 +106,7 @@ const toEntry = (r: Tables["food_log"]["Row"]): LogEntry => ({
   unit: r.unit,
 });
 
-const toMeal = (r: MealRow, items: MealItem[] = []): Meal => ({
+const toMeal = (r: MealRow, items: MealItem[] = [], spend: LinkedSpend | null = null): Meal => ({
   id: r.id,
   name: r.name,
   aliases: r.aliases,
@@ -104,6 +114,7 @@ const toMeal = (r: MealRow, items: MealItem[] = []): Meal => ({
   cal: r.calories,
   p: Number(r.protein_g),
   price: num(r.price),
+  spend,
   items,
 });
 
@@ -124,19 +135,24 @@ export function useNutritionData(date: string) {
 
   const reload = useCallback(async () => {
     const db = createClient();
-    const [log, days, targets, meals, foods, items] = await Promise.all([
+    const [log, days, targets, meals, foods, items, spendRes] = await Promise.all([
       db.from("food_log").select("*").eq("logical_date", date).is("deleted_at", null).order("created_at", { ascending: false }),
       db.from("daily_totals").select("*"),
       db.rpc("targets_for", { p_date: date }).single(),
       db.from("saved_meals").select("*").is("deleted_at", null).order("name"),
       db.from("foods").select("*").is("deleted_at", null).order("name"),
       db.from("saved_meal_items").select("saved_meal_id, food_id, servings").is("deleted_at", null).order("created_at"),
+      db.from("saved_spends").select("id, name, aliases, amount, category, meal_id").is("deleted_at", null).order("name"),
     ]);
     if (log.error || days.error || targets.error || meals.error || foods.error || items.error) {
       setFailed(true);
       return;
     }
     setFailed(false);
+    // Saved spendings only add the links: if they can't be read, meals show unlinked.
+    const spends: SpendChoice[] = (spendRes.data ?? []).map((x) => ({
+      id: x.id, name: x.name, aliases: x.aliases, amount: num(x.amount), category: x.category, mealId: x.meal_id,
+    }));
     setData({
       entries: log.data.map(toEntry),
       days: days.data.map((r) => ({
@@ -152,9 +168,11 @@ export function useNutritionData(date: string) {
         toMeal(
           m,
           items.data.filter((i) => i.saved_meal_id === m.id).map((i) => ({ foodId: i.food_id, servings: Number(i.servings) })),
+          spends.find((x) => x.mealId === m.id) ?? null,
         ),
       ),
       foods: foods.data.map(toFood),
+      spends,
     });
   }, [date]);
 
@@ -168,9 +186,11 @@ export function useNutritionData(date: string) {
 }
 
 function parse(table: string, res: { data: Json | null; error: unknown }): WriteResult {
-  const out = res.data as { status?: string; existing?: { name: string }; meals?: string[] } | null;
+  const out = res.data as { status?: string; existing?: { name: string }; meals?: string[]; row?: { id?: string } } | null;
   if (res.error || !out) return { status: "failed" };
-  announceWrite(table, out as { row?: Json; action_id?: string | null });
+  announceWrite(table, out as { row?: Json; action_id?: string | null; action_ids?: string[] | null });
+  if (out.status === "saved") return { status: "saved", id: out.row?.id };
+  if (out.status === "unchanged") return { status: "saved" };
   if (out.status === "conflict" && out.existing)
     return { status: "conflict", kind: table === "foods" ? "food" : "meal", name: out.existing.name };
   if (out.status === "in_use") return { status: "in_use", meals: out.meals ?? [] };
@@ -217,12 +237,16 @@ export const nutritionApi = {
     ),
   /**
    * `minus`: servings of the meal's own ingredients to leave out of this log, per portion.
-   * A priced meal also logs Food & drink spending (price × portions), linked to this entry.
+   * A meal linked to a saved spending also logs it (its amount, or `spendEach`, × portions);
+   * else a priced meal logs Food & drink spending (price × portions). Either is linked to this
+   * entry, so its Undo removes both.
    */
-  logMeal: async (date: string, mealId: string, portions: number, minus: MealItem[] = []) =>
+  logMeal: async (date: string, mealId: string, portions: number, minus: MealItem[] = [], spendEach?: number) =>
     parse(
       "food_log",
-      await createClient().rpc("log_saved_meal", { p_date: date, p_meal_id: mealId, p_portions: portions, p_minus: itemsJson(minus) }),
+      await createClient().rpc("log_saved_meal", {
+        p_date: date, p_meal_id: mealId, p_portions: portions, p_minus: itemsJson(minus), ...(spendEach != null ? { p_spend_amount: spendEach } : {}),
+      }),
     ),
   /** A food from the library: its macros × servings, copied into one entry. */
   logFood: async (date: string, foodId: string, servings: number) =>
@@ -249,6 +273,21 @@ export const nutritionApi = {
         p_id: id, p_name: m.name, p_aliases: m.aliases, p_portion_unit: m.unit,
         p_calories: m.cal, p_protein_g: m.p, p_carbs_g: untracked, p_fat_g: untracked, p_price: priceArg(m.price),
       }),
+    ),
+  /**
+   * Makes `spend` the meal's linked saved spending (null unlinks), taking the link from any
+   * other. A saved spending with no amount takes `price` as its amount (the meal's own price,
+   * which the link replaces), in the same write.
+   */
+  linkSpend: async (mealId: string, spend: SpendChoice | null, price: number | null) =>
+    parse(
+      "saved_spends",
+      spend && spend.amount == null && price != null
+        ? await createClient().rpc("update_saved_spend", {
+            p_id: spend.id, p_name: spend.name, p_aliases: spend.aliases, p_amount: price, p_category: spend.category,
+            p_meal_id: mealId, p_set_meal: true,
+          })
+        : await createClient().rpc("set_meal_spend", { p_meal_id: mealId, p_spend_id: (spend?.id ?? null) as string }),
     ),
   removeMeal: async (id: string) => parse("saved_meals", await createClient().rpc("delete_meal", { p_id: id })),
   /** Replaces the meal's ingredient list. Never changes the meal's own totals. */

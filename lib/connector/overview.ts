@@ -125,6 +125,11 @@ function gymText(s: ReturnType<typeof weekSections>["gym"]) {
 function lcText(s: ReturnType<typeof weekSections>["leetcode"]) {
   return typeof s === "string" ? NONE : `${plural(s.attempts!, "attempt")} on ${plural(s.problems!, "problem")}`;
 }
+/** Applications sent, counted by the database (applications_sent_count). */
+function sentText(w: unknown) {
+  const n = num((w as J | null)?.applications_sent_count);
+  return n ? String(n) : NONE;
+}
 function spendText(s: ReturnType<typeof weekSections>["spending"]) {
   return typeof s === "string" ? NONE : `${money(s.total!)} across ${plural(s.entries!, "entry", "entries")}`;
 }
@@ -156,7 +161,7 @@ const weekOverview: ConnectorTool = {
     if (given && given > today) return refused(`week_of can't be after today (${today}).`, "bad_input");
     const end = given ?? today;
 
-    const { data, error } = await db.rpc("connector_week_overview", { p_end: end });
+    const { data, error } = await db.rpc("connector_week_overview", { p_end: end, p_today: today });
     if (error || !data || typeof data !== "object") return dbError("the week");
     const o = data as J;
     const cur = weekSections((o.this_week ?? {}) as J);
@@ -189,8 +194,7 @@ const weekOverview: ConnectorTool = {
         (change.weight_avg_lb != null ? ` Change: ${signed(change.weight_avg_lb as number)} lb.` : ""),
       weekLine("Nutrition", foodText(cur.nutrition), foodText(prev.nutrition)),
       weekLine("Gym", gymText(cur.gym), gymText(prev.gym)),
-      weekLine("Applications sent", list(cur.recruiting.applications_sent).length ? String(list(cur.recruiting.applications_sent).length) : NONE,
-        list(prev.recruiting.applications_sent).length ? String(list(prev.recruiting.applications_sent).length) : NONE),
+      weekLine("Applications sent", sentText(o.this_week), sentText(o.previous_week)),
       weekLine("LeetCode", lcText(cur.leetcode), lcText(prev.leetcode)),
       weekLine("Spending", spendText(cur.spending), spendText(prev.spending)),
     ];
@@ -207,7 +211,7 @@ const weekOverview: ConnectorTool = {
         open_now: {
           to_apply: toApply ? toApply : NONE,
           reminders_coming_up: reminders.length ? reminders : NONE,
-          note: `Current, not by week: the to-apply list today, and open reminders due ${fmtDay(end)} to ${fmtDay(addDays(end, 7))}.`,
+          note: `Current, not by week: the to-apply list today, and open reminders due ${fmtDay(today)} to ${fmtDay(addDays(today, 7))}.`,
         },
         summary: lines.join(" "),
       },
@@ -286,8 +290,13 @@ const periodOverview: ConnectorTool = {
         return ask(`${what}. Which season?`, options);
       }
       season = found[0];
-      const notes = await db.from("season_notes").select("noted_on, label, body, position").eq("season_id", season.id).is("deleted_at", null).order("position");
+      const notes = await db.from("season_notes").select("noted_on, label, body, position", { count: "exact" })
+        .eq("season_id", season.id).is("deleted_at", null).order("position");
       if (notes.error || !notes.data) return dbError("the season's notes");
+      // Never a silent cut: every note must have come back.
+      if ((notes.count ?? notes.data.length) > notes.data.length) {
+        return refused(`${season.name} has more updates than one read returns, so they can't all be shown.`, "too_many_rows");
+      }
       seasonNotes = notes.data as J[];
     }
 
@@ -311,21 +320,17 @@ const periodOverview: ConnectorTool = {
     const monthly = Math.ceil(days / 7) > MAX_WEEKS;
     const wantFigures = include.has("weight") || include.has("nutrition") || include.has("gym");
 
-    const [fig, wnotes, wentries, breaks] = await Promise.all([
+    const wantWords = include.has("weight_notes") || include.has("breaks");
+
+    const [fig, words] = await Promise.all([
       wantFigures ? db.rpc("connector_period", { p_from: start, p_to: end, p_monthly: monthly, p_top: 5 }) : Promise.resolve(null),
-      include.has("weight_notes")
-        // Only the weight log's notes: the notes table also holds journals, which are never read here.
-        ? db.from("notes").select("logical_date, body").eq("kind", "weight").is("deleted_at", null).gte("logical_date", start).lte("logical_date", end).order("logical_date")
-        : Promise.resolve(null),
-      include.has("weight_notes")
-        ? db.from("weights").select("logical_date, weight_lb, note").is("deleted_at", null).gte("logical_date", start).lte("logical_date", end).order("logical_date")
-        : Promise.resolve(null),
-      include.has("breaks")
-        ? db.from("breaks").select("label, start_date, end_date").is("deleted_at", null).lte("start_date", end).order("start_date")
-        : Promise.resolve(null),
+      // The owner's words in one value, so no row cap cuts them. Weight notes only: the
+      // notes table also holds journals, which the database function never returns.
+      wantWords ? db.rpc("connector_period_words", { p_from: start, p_to: end }) : Promise.resolve(null),
     ]);
-    if (fig?.error || wnotes?.error || wentries?.error || breaks?.error) return dbError("the period");
+    if (fig?.error || words?.error) return dbError("the period");
     if (fig && (!fig.data || typeof fig.data !== "object")) return dbError("the period");
+    if (words && (!words.data || typeof words.data !== "object")) return dbError("the period");
 
     const data: J = { from: start, to: end, days };
     if (season) data.dates_from = s && e ? "start and end as given" : "the season's dated updates (first to last), unless start or end was given";
@@ -367,19 +372,18 @@ const periodOverview: ConnectorTool = {
       });
     }
 
-    if (wnotes && wentries) {
-      const out = [
-        ...(wnotes.data ?? []).map((n) => ({ date: n.logical_date, text: n.body, from: "weight log note" })),
-        ...(wentries.data ?? []).filter((w) => w.note != null && w.note.trim() !== "")
-          .map((w) => ({ date: w.logical_date, text: w.note, from: `note on the ${d1(Number(w.weight_lb))} lb entry` })),
-      ].sort((a, b) => String(a.date).localeCompare(String(b.date)));
-      data.weight_notes = out.length ? out : "none saved";
-    }
-    if (breaks) {
-      const out = (breaks.data ?? [])
-        .filter((b) => b.end_date == null || b.end_date >= start!)
-        .map((b) => ({ label: b.label, start: b.start_date, end: b.end_date ?? "open" }));
-      data.breaks = out.length ? out : "none saved";
+    if (words) {
+      const w = words.data as J;
+      if (include.has("weight_notes")) {
+        const out = list(w.weight_notes).map((n) => ({
+          date: n.date, text: n.text, from: num(n.weight_lb) == null ? "weight log note" : `note on the ${d1(num(n.weight_lb)!)} lb entry`,
+        }));
+        data.weight_notes = out.length ? out : "none saved";
+      }
+      if (include.has("breaks")) {
+        const out = list(w.breaks).map((b) => ({ label: b.label, start: b.start, end: b.end ?? "open" }));
+        data.breaks = out.length ? out : "none saved";
+      }
     }
     if (season && include.has("season")) {
       data.season = {
@@ -447,7 +451,9 @@ const dayRows: ConnectorTool = {
 
     const [weights, food, totals] = await Promise.all([
       db.from("weights").select("logical_date, weight_lb, note", { count: "exact" }).is("deleted_at", null)
-        .gte("logical_date", pageFrom).lte("logical_date", pageTo).order("logical_date"),
+        // Oldest entry first, so a day with two live weigh-ins (left by the old Undo) shows its
+        // latest, the one the overview figures count (connector_daily_weights).
+        .gte("logical_date", pageFrom).lte("logical_date", pageTo).order("created_at"),
       db.from("food_log").select("logical_date, description, calories, protein_g, is_estimate, calories_low, calories_high, protein_low, protein_high, created_at", { count: "exact" })
         .is("deleted_at", null).gte("logical_date", pageFrom).lte("logical_date", pageTo).order("logical_date").order("created_at"),
       db.from("daily_totals").select("logical_date, calories, protein_g, entries").gte("logical_date", pageFrom).lte("logical_date", pageTo),
@@ -529,17 +535,22 @@ const liftHistory: ConnectorTool = {
     if (isOutcome(to)) return to;
     if (from && to && from > to) return refused("from must be on or before to.", "bad_input");
 
-    let offset = 0;
+    // The token names the last session shown ("date|started"), so the next page starts after
+    // it even if sessions are imported between calls.
+    let after: { date: string; started: string } | null = null;
     if (input.page_token !== undefined && input.page_token !== null) {
       const t = input.page_token;
-      if (typeof t !== "string" || !/^[1-9]\d{0,5}$/.test(t)) {
+      const m = typeof t === "string" ? t.match(/^(\d{4}-\d{2}-\d{2})\|(.+)$/s) : null;
+      if (!m || !realDate(m[1])) {
         return refused("page_token isn't one this tool returned. Pass the next_page_token from the previous call.", "bad_input");
       }
-      offset = Number(t);
+      after = { date: m[1], started: m[2] };
     }
 
     const { data, error } = await db.rpc("connector_lift_sessions", {
-      p_exercise: exercise, p_from: from as string, p_to: to as string, p_offset: offset, p_limit: LIFT_PAGE,
+      p_exercise: exercise, p_from: from as string, p_to: to as string,
+      // null, never undefined: a key left out of the JSON wouldn't match the function's arguments.
+      p_after_date: (after?.date ?? null) as string, p_after_started: (after?.started ?? null) as string, p_limit: LIFT_PAGE,
     });
     if (error || !data || typeof data !== "object") return dbError("that lift's sessions");
     const o = data as J;
@@ -556,9 +567,11 @@ const liftHistory: ConnectorTool = {
     if (!total) {
       return { status: "ok", data: { exercise: o.exercise, sessions: NONE, summary: `${o.exercise}: no entries${range}.` } };
     }
-    if (offset >= total) return refused("page_token is past the last session. Start again without it.", "bad_input");
+    const raw = list(o.sessions);
+    if (!raw.length) return refused("page_token is past the last session. Start again without it.", "bad_input");
+    const before = num(o.shown_before) ?? 0;
 
-    const sessions = list(o.sessions).map((s) => {
+    const sessions = raw.map((s) => {
       const out: J = {
         date: s.date,
         workout: s.workout,
@@ -569,15 +582,16 @@ const liftHistory: ConnectorTool = {
       else out.e1rm = num(s.e1rm);
       return out;
     });
-    const last = offset + sessions.length;
+    const last = before + sessions.length;
     const more = last < total;
-    const showing = `showing ${sessions.length} of ${total} sessions (${offset + 1}–${last})${more ? ", more available" : ""}`;
+    const showing = `showing ${sessions.length} of ${total} sessions (${before + 1}–${last})${more ? ", more available" : ""}`;
+    const tail = raw[raw.length - 1];
     return {
       status: "ok",
       data: {
         exercise: o.exercise,
         measure: bw ? "most reps in a set (bodyweight)" : "estimated 1RM, lb",
-        page: { showing, sessions_shown: sessions.length, sessions_total: total, more_available: more, ...(more ? { next_page_token: String(last) } : {}) },
+        page: { showing, sessions_shown: sessions.length, sessions_total: total, more_available: more, ...(more ? { next_page_token: `${tail.date}|${tail.started}` } : {}) },
         sessions,
         summary: `${o.exercise}${range}: ${showing}.${more ? " Call again with next_page_token for the next sessions." : ""}`,
       },

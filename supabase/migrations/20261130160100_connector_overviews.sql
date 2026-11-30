@@ -13,8 +13,37 @@
 --     with weight and reps above 0. A lift with no such set anywhere in its history is
 --     bodyweight work, compared by the most reps in a set instead, as the Lifts tab does.
 --     Exercises are one lift by name, ignoring case and outer spaces.
---   - Never read here: notes (journals), future letters, or any Finances table. Spending
---     is the spending table only.
+--   - One weight per day: a day with two live weigh-ins (left by the old Undo, before
+--     20261130150000_undo_weight_day) counts once, with its latest entry.
+--   - Never read here: journals (notes are read only with kind 'weight'), future letters,
+--     or any Finances table. Spending is the spending table only.
+
+-- A set's estimated 1RM: weight × (1 + reps / 30), to one decimal, worked as
+-- weight × (30 + reps) / 30 so a half-tenth isn't lost to a rounded 1/30 (67.5 × 1 = 69.75 -> 69.8,
+-- as e1rm() gives). Null without weight and reps above 0.
+create function public.connector_e1rm(p_weight numeric, p_reps int)
+returns numeric
+language sql
+immutable
+security invoker
+set search_path = ''
+as $$
+  select case when p_weight > 0 and p_reps > 0 then round(p_weight * (30 + p_reps) / 30.0, 1) end
+$$;
+
+-- The weigh-ins from p_from to p_to, one per day (the latest entry of a day).
+create function public.connector_daily_weights(p_from date, p_to date)
+returns table (logical_date date, weight_lb numeric, note text)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select distinct on (w.logical_date) w.logical_date, w.weight_lb::numeric, w.note
+  from public.weights w
+  where w.deleted_at is null and w.logical_date between p_from and p_to
+  order by w.logical_date, w.created_at desc, w.id
+$$;
 
 -- Each lift trained from p_from to p_to: its best set and estimated 1RM there.
 -- The best set is the one with the highest 1RM (heavier, then more reps, then earlier,
@@ -31,7 +60,7 @@ set search_path = ''
 as $$
   with s as (
     select lower(btrim(w.exercise)) as lift, w.exercise, w.started, w.logical_date, w.set_order, w.weight, w.reps,
-           case when w.weight > 0 and w.reps > 0 then round(w.weight * (1 + w.reps / 30.0), 1) end as e1rm
+           public.connector_e1rm(w.weight, w.reps) as e1rm
     from public.workout_log w
     where w.deleted_at is null and w.logical_date between p_from and p_to
   ),
@@ -71,9 +100,8 @@ as $$
     'days', p_to - p_from + 1,
     'weight', (
       select case when count(*) > 0 then jsonb_build_object(
-        'entries', count(*), 'avg_lb', round(avg(w.weight_lb::numeric), 1), 'low_lb', min(w.weight_lb), 'high_lb', max(w.weight_lb)) end
-      from public.weights w
-      where w.deleted_at is null and w.logical_date between p_from and p_to
+        'entries', count(*), 'avg_lb', round(avg(w.weight_lb), 1), 'low_lb', min(w.weight_lb), 'high_lb', max(w.weight_lb)) end
+      from public.connector_daily_weights(p_from, p_to) w
     ),
     'nutrition', (
       select case when count(*) > 0 then jsonb_build_object(
@@ -103,6 +131,10 @@ as $$
       select jsonb_agg(jsonb_build_object('company', a.company, 'position', a.position, 'date', a.applied_date)
                        order by a.applied_date, a.created_at)
       from public.applications a
+      where a.deleted_at is null and a.applied_date between p_from and p_to
+    ),
+    'applications_sent_count', (
+      select count(*) from public.applications a
       where a.deleted_at is null and a.applied_date between p_from and p_to
     ),
     -- Status edits logged in the window (by the 4am day in the owner's timezone), on
@@ -152,8 +184,9 @@ as $$
 $$;
 
 -- week_overview: the week ending p_end and the week before it, side by side, with the
--- changes between them worked out here, each lift against last week, and what's open now.
-create function public.connector_week_overview(p_end date)
+-- changes between them worked out here, each lift against last week, and what's open now
+-- (as of p_today, the owner's logical today, whichever week is asked for).
+create function public.connector_week_overview(p_end date, p_today date)
 returns jsonb
 language sql
 stable
@@ -161,10 +194,9 @@ security invoker
 set search_path = ''
 as $$
   with w as (
-    select avg(x.weight_lb::numeric) filter (where x.logical_date between p_end - 6 and p_end) as cur,
-           avg(x.weight_lb::numeric) filter (where x.logical_date between p_end - 13 and p_end - 7) as prev
-    from public.weights x
-    where x.deleted_at is null and x.logical_date between p_end - 13 and p_end
+    select avg(x.weight_lb) filter (where x.logical_date between p_end - 6 and p_end) as cur,
+           avg(x.weight_lb) filter (where x.logical_date between p_end - 13 and p_end - 7) as prev
+    from public.connector_daily_weights(p_end - 13, p_end) x
   ),
   f as (
     select avg(d.calories) filter (where d.logical_date between p_end - 6 and p_end) as cal_cur,
@@ -196,12 +228,12 @@ as $$
                                                   'previous_week', l.previous_week, 'change', l.change)
                                order by lower(l.exercise))
               from lifts l),
-    -- What's open now (not by week): the to-apply list, and reminders due in the 7 days from p_end.
+    -- What's open now (not by week): the to-apply list, and open reminders due today through 7 days on.
     'to_apply', (select count(*) from public.open_application_reminders),
     'reminders_coming_up', (
       select jsonb_agg(jsonb_build_object('body', r.body, 'due', r.due_date) order by r.due_date, r.created_at)
       from public.reminders r
-      where r.deleted_at is null and r.done_at is null and r.due_date between p_end and p_end + 7
+      where r.deleted_at is null and r.done_at is null and r.due_date between p_today and p_today + 7
     )
   )
 $$;
@@ -246,8 +278,8 @@ as $$
         'lifts', lf.lifts)
         order by b.b_from)
       from b
-      cross join lateral (select count(*)::int as n, round(avg(x.weight_lb::numeric), 1) as avg from public.weights x
-                          where x.deleted_at is null and x.logical_date between b.b_from and b.b_to) wt
+      cross join lateral (select count(*)::int as n, round(avg(x.weight_lb), 1) as avg
+                          from public.connector_daily_weights(b.b_from, b.b_to) x) wt
       cross join lateral (select count(*)::int as n, round(avg(d.calories)) as cal, round(avg(d.protein_g), 1) as pro
                           from public.daily_totals d where d.logical_date between b.b_from and b.b_to and d.entries > 0) fd
       cross join lateral (select count(distinct x.started)::int as n from public.workout_log x
@@ -261,9 +293,13 @@ as $$
 $$;
 
 -- lift_history: every session of one lift (by name, ignoring case), oldest first, a page
--- at a time: p_limit sessions from p_offset, with the total so a page never cuts silently.
+-- at a time: p_limit sessions after the session (p_after_date, p_after_started) the last
+-- page ended on (null for the first page), so an import between pages can't repeat or skip
+-- one. total and shown_before (how many come before this page) make "x of y" the database's.
 -- With no session under that name, candidates lists names that contain it.
-create function public.connector_lift_sessions(p_exercise text, p_from date, p_to date, p_offset int, p_limit int)
+create function public.connector_lift_sessions(
+  p_exercise text, p_from date, p_to date, p_after_date date, p_after_started text, p_limit int
+)
 returns jsonb
 language sql
 stable
@@ -276,7 +312,7 @@ as $$
                        where w.deleted_at is null and lower(btrim(w.exercise)) = k.k and w.weight > 0 and w.reps > 0) as v
   ),
   s as (
-    select w.*, case when w.weight > 0 and w.reps > 0 then round(w.weight * (1 + w.reps / 30.0), 1) end as e1rm
+    select w.*, public.connector_e1rm(w.weight, w.reps) as e1rm
     from public.workout_log w, k
     where w.deleted_at is null and lower(btrim(w.exercise)) = k.k
       and w.logical_date between coalesce(p_from, '-infinity'::date) and coalesce(p_to, 'infinity'::date)
@@ -292,16 +328,22 @@ as $$
                      order by s.set_order) as set_list
     from s cross join bw
     group by s.started, bw.v
+  ),
+  after as (
+    select * from sess
+    where p_after_date is null or (sess.date, sess.started) > (p_after_date, p_after_started)
   )
   select jsonb_build_object(
     'exercise', (select btrim(w.exercise) from public.workout_log w, k where w.deleted_at is null and lower(btrim(w.exercise)) = k.k
                  order by w.logical_date desc, w.started desc, w.set_order desc limit 1),
     'bodyweight', (select v from bw),
     'total', (select count(*) from sess),
-    'sessions', (select jsonb_agg(jsonb_build_object('date', p.date, 'workout', p.workout, 'sets', p.sets, 'best_weight', p.best_weight,
-                                                     'best_reps', p.best_reps, 'e1rm', p.e1rm, 'max_reps', p.max_reps, 'set_list', p.set_list)
+    'shown_before', (select count(*) from sess) - (select count(*) from after),
+    'sessions', (select jsonb_agg(jsonb_build_object('date', p.date, 'started', p.started, 'workout', p.workout, 'sets', p.sets,
+                                                     'best_weight', p.best_weight, 'best_reps', p.best_reps, 'e1rm', p.e1rm,
+                                                     'max_reps', p.max_reps, 'set_list', p.set_list)
                                   order by p.date, p.started)
-                 from (select * from sess order by date, started offset greatest(p_offset, 0) limit greatest(p_limit, 0)) p),
+                 from (select * from after order by date, started limit greatest(p_limit, 0)) p),
     'candidates', (select jsonb_agg(n.exercise order by n.exercise)
                    from (select distinct on (lower(btrim(w.exercise))) btrim(w.exercise) as exercise
                          from public.workout_log w, k
@@ -310,20 +352,57 @@ as $$
   )
 $$;
 
+-- period_overview's owner's words, verbatim, in one value (so no row cap can cut them):
+-- the weight log's notes (notes.kind = 'weight' only: the same table holds journals), the
+-- notes on weigh-ins, and the breaks marked on the weight chart that overlap the period.
+create function public.connector_period_words(p_from date, p_to date)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'weight_notes', (
+      select jsonb_agg(jsonb_build_object('date', x.date, 'text', x.text, 'weight_lb', x.weight_lb) order by x.date, x.k, x.created_at)
+      from (
+        select n.logical_date as date, n.body as text, null::numeric as weight_lb, 0 as k, n.created_at
+        from public.notes n
+        where n.kind = 'weight' and n.deleted_at is null and n.logical_date between p_from and p_to
+        union all
+        select w.logical_date, w.note, w.weight_lb::numeric, 1, w.created_at
+        from public.weights w
+        where w.deleted_at is null and w.logical_date between p_from and p_to and nullif(btrim(w.note), '') is not null
+      ) x
+    ),
+    'breaks', (
+      select jsonb_agg(jsonb_build_object('label', b.label, 'start', b.start_date, 'end', b.end_date) order by b.start_date, b.created_at)
+      from public.breaks b
+      where b.deleted_at is null and b.start_date <= p_to and (b.end_date is null or b.end_date >= p_from)
+    )
+  )
+$$;
+
 -- ---- Access ----------------------------------------------------------------------
 
 revoke execute on function
+  public.connector_e1rm(numeric, int),
+  public.connector_daily_weights(date, date),
   public.connector_lift_bests(date, date),
   public.connector_week(date, date),
-  public.connector_week_overview(date),
+  public.connector_week_overview(date, date),
   public.connector_period(date, date, boolean, int),
-  public.connector_lift_sessions(text, date, date, int, int)
+  public.connector_period_words(date, date),
+  public.connector_lift_sessions(text, date, date, date, text, int)
 from public, anon;
 
 grant execute on function
+  public.connector_e1rm(numeric, int),
+  public.connector_daily_weights(date, date),
   public.connector_lift_bests(date, date),
   public.connector_week(date, date),
-  public.connector_week_overview(date),
+  public.connector_week_overview(date, date),
   public.connector_period(date, date, boolean, int),
-  public.connector_lift_sessions(text, date, date, int, int)
+  public.connector_period_words(date, date),
+  public.connector_lift_sessions(text, date, date, date, text, int)
 to authenticated;

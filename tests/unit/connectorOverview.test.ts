@@ -48,11 +48,12 @@ function weekFixture(end: string): Row {
       nutrition: { entries: 3, targets: [{ days: 2, calories: 2200, protein_g: 160 }], estimates: 1, days_logged: 2, avg_calories: 2100, avg_protein_g: 160.0 },
       gym: { sets: 3, workouts: 2, days_trained: 2 },
       applications_sent: [{ date: from, company: "Acme", position: "SWE" }],
+      applications_sent_count: 1,
       status_changes: [{ company: "Acme", position: "SWE", from: "Applied", to: "Interviewing", date: end }],
       callbacks: [{ date: end, kind: "Recruiter call", company: "Acme", outcome: null }],
       leetcode: {
-        days: 2, attempts: 2, problems: 1, results: { hints: 1, solved: 1 },
-        list: [{ date: from, title: "Two Sum", result: "solved", difficulty: null }, { date: end, title: "Two Sum", result: "hints", difficulty: null }],
+        days: 2, attempts: 2, problems: 1, results: { optimal: 1, solved: 1 },
+        list: [{ date: from, title: "Two Sum", result: "solved", difficulty: null }, { date: end, title: "Two Sum", result: "optimal", difficulty: null }],
       },
       spending: { total: 42.5, entries: 2, by_category: [{ amount: 30, category: "Other" }, { amount: 12.5, category: "Food & drink" }] },
     },
@@ -61,7 +62,7 @@ function weekFixture(end: string): Row {
       weight: { avg_lb: 181.5, low_lb: 181, entries: 2, high_lb: 182 },
       nutrition: { entries: 1, targets: [{ days: 1, calories: 2200, protein_g: 160 }], estimates: 0, days_logged: 1, avg_calories: 2500, avg_protein_g: 120.0 },
       gym: { sets: 4, workouts: 2, days_trained: 2 },
-      applications_sent: null, status_changes: null, callbacks: null, leetcode: null, spending: null,
+      applications_sent: null, applications_sent_count: 0, status_changes: null, callbacks: null, leetcode: null, spending: null,
     },
     change: { avg_calories: -400, avg_protein_g: 40.0, weight_avg_lb: -1.4 },
     lifts: [
@@ -82,7 +83,7 @@ function weekFixture(end: string): Row {
 }
 
 const emptyWeek = (from: string, to: string) => ({
-  from, to, days: 7, weight: null, nutrition: null, gym: null, applications_sent: null, status_changes: null, callbacks: null, leetcode: null, spending: null,
+  from, to, days: 7, weight: null, nutrition: null, gym: null, applications_sent: null, applications_sent_count: 0, status_changes: null, callbacks: null, leetcode: null, spending: null,
 });
 function emptyFixture(end: string): Row {
   return {
@@ -114,6 +115,7 @@ function setup(o: Opts = {}) {
     rpc: {
       connector_week_overview: (a) => weekFixture(String(a.p_end)),
       connector_period: () => PERIOD_WEEKLY,
+      connector_period_words: () => ({ weight_notes: null, breaks: null }),
       ...o.rpc,
     },
   });
@@ -159,7 +161,7 @@ describe("week_overview", () => {
     const twoAm = new Date("2026-11-30T07:00:00Z");
     const email = await gather(fakeDb({ tables: { settings: SETTINGS } }).db as never, [], "America/New_York", twoAm);
     const { out, rpcs } = await run("week_overview", {}, { now: twoAm });
-    expect(rpcs).toEqual([{ fn: "connector_week_overview", args: { p_end: "2026-11-29" } }]);
+    expect(rpcs).toEqual([{ fn: "connector_week_overview", args: { p_end: "2026-11-29", p_today: "2026-11-29" } }]);
     expect(email.today).toBe("2026-11-29");
     expect(at(ok(out), "week")).toEqual({ from: email.from, to: email.today });
     // The previous week is the 7 days before.
@@ -168,7 +170,9 @@ describe("week_overview", () => {
 
   it("week_of names the week's last day; a day after today is refused", async () => {
     const given = await run("week_overview", { week_of: "2026-11-15" });
-    expect(given.rpcs[0].args).toEqual({ p_end: "2026-11-15" });
+    expect(given.rpcs[0].args).toEqual({ p_end: "2026-11-15", p_today: TODAY });
+    // What's open now is as of today, not the week asked for.
+    expect(at(ok(given.out), "open_now", "note")).toBe("Current, not by week: the to-apply list today, and open reminders due Nov 30 to Dec 7.");
     expect(at(ok(given.out), "week")).toEqual({ from: "2026-11-09", to: "2026-11-15" });
     const future = await run("week_overview", { week_of: "2026-12-01" });
     expect(future.out).toMatchObject({ status: "refused", code: "bad_input" });
@@ -186,13 +190,15 @@ describe("week_overview", () => {
     expect(at(d, "previous_week", "nutrition", "estimates")).toBe("none");
     expect(at(d, "this_week", "gym")).toEqual({ workouts: 2, days_trained: "2 of 7", sets: 3 });
     expect(at(d, "this_week", "spending")).toMatchObject({ total: 42.5, entries: 2 }); // 12.50 + 30
-    expect(at(d, "this_week", "leetcode")).toMatchObject({ attempts: 2, problems: 1, results: { hints: 1, solved: 1 } });
+    expect(at(d, "this_week", "leetcode")).toMatchObject({ attempts: 2, problems: 1, results: { optimal: 1, solved: 1 } });
     expect(at(d, "this_week", "recruiting", "status_changes")).toEqual([{ company: "Acme", position: "SWE", from: "Applied", to: "Interviewing", date: TODAY }]);
     expect(d.change).toEqual({ weight_avg_lb: -1.4, avg_calories: -400, avg_protein_g: 40 });
     expect(at(d, "open_now", "to_apply")).toBe(1);
     expect(d.summary).toContain("Weight: 180.1 lb average from 3 entries; previous week 181.5 lb average from 2 entries. Change: -1.4 lb.");
     expect(d.summary).toContain("Nutrition: 2 of 7 days logged, 2,100 cal and 160 g protein a day on average; previous week 1 of 7 days logged, 2,500 cal");
     expect(d.summary).toContain("Spending: $42.50 across 2 entries; previous week no entries.");
+    // The count is the database's (applications_sent_count), not the list's length.
+    expect(d.summary).toContain("Applications sent: 1; previous week no entries.");
   });
 
   it("spec 4: the previous week is always included, even when it has nothing", async () => {
@@ -246,7 +252,7 @@ describe("period_overview", () => {
     const { out, rpcs } = await run("period_overview", { season_id: "s-fall" }, { tables: { seasons: SEASONS, season_notes: SEASON_NOTES } });
     const d = ok(out);
     // Its dates: first dated update to last.
-    expect(rpcs).toEqual([{ fn: "connector_period", args: { p_from: "2099-09-03", p_to: "2099-11-20", p_monthly: false, p_top: 5 } }]);
+    expect(rpcs.find((r) => r.fn === "connector_period")?.args).toEqual({ p_from: "2099-09-03", p_to: "2099-11-20", p_monthly: false, p_top: 5 });
     expect(d).toMatchObject({ from: "2099-09-03", to: "2099-11-20", days: 79 });
     expect(d.season).toEqual({
       id: "s-fall",
@@ -264,7 +270,7 @@ describe("period_overview", () => {
   it("a season by name; start or end given overrides its dates; an unknown one asks which", async () => {
     const tables = { seasons: SEASONS, season_notes: SEASON_NOTES };
     const byName = await run("period_overview", { season_name: "fall 2099", end: "2099-10-01" }, { tables });
-    expect(byName.rpcs[0].args).toMatchObject({ p_from: "2099-09-03", p_to: "2099-10-01" });
+    expect(byName.rpcs.find((r) => r.fn === "connector_period")?.args).toMatchObject({ p_from: "2099-09-03", p_to: "2099-10-01" });
     const unknown = await run("period_overview", { season_name: "Winter" }, { tables });
     expect(unknown.out).toEqual({
       status: "needs_input",
@@ -292,35 +298,38 @@ describe("period_overview", () => {
 
   it("spec 7: longer than 52 weeks returns monthly rows and says so", async () => {
     const year = await run("period_overview", { start: "2098-01-01", end: "2098-12-31" }); // 365 days: 53 weeks
-    expect(year.rpcs[0].args).toMatchObject({ p_monthly: true });
+    expect(year.rpcs.find((r) => r.fn === "connector_period")?.args).toMatchObject({ p_monthly: true });
     const d = ok(year.out);
     expect(String(d.rows_are)).toMatch(/^monthly: the period is longer than 52 weeks/);
     expect(String(d.summary)).toContain("monthly because the period is longer than 52 weeks");
     const exactly52 = await run("period_overview", { start: "2098-01-01", end: "2098-12-30" }); // 364 days
-    expect(exactly52.rpcs[0].args).toMatchObject({ p_monthly: false });
+    expect(exactly52.rpcs.find((r) => r.fn === "connector_period")?.args).toMatchObject({ p_monthly: false });
   });
 
   it("the owner's weight notes and breaks, verbatim; include leaves sections out", async () => {
-    const tables = {
-      notes: [
-        { kind: "weight", logical_date: "2099-01-03", body: "Water weight after the trip.", deleted_at: null },
-        { kind: "weight", logical_date: "2098-12-01", body: "Outside the period.", deleted_at: null },
-      ],
-      weights: [{ logical_date: "2099-01-05", weight_lb: 181, note: "Weighed after lunch", deleted_at: null }],
-      breaks: [
-        { label: "Holidays", start_date: "2098-12-28", end_date: "2099-01-02", deleted_at: null },
-        { label: "Old trip", start_date: "2098-06-01", end_date: "2098-06-10", deleted_at: null },
-      ],
+    // What connector_period_words returns: the weight log's notes, notes on weigh-ins, overlapping breaks.
+    const rpc = {
+      connector_period_words: () => ({
+        weight_notes: [
+          { date: "2099-01-03", text: "Water weight after the trip.", weight_lb: null },
+          { date: "2099-01-05", text: "Weighed after lunch", weight_lb: 181 },
+        ],
+        breaks: [{ label: "Holidays", start: "2098-12-28", end: "2099-01-02" }, { label: "Open", start: "2099-01-12", end: null }],
+      }),
     };
-    const d = ok((await run("period_overview", { start: "2099-01-01", end: "2099-01-14" }, { tables })).out);
+    const all = await run("period_overview", { start: "2099-01-01", end: "2099-01-14" }, { rpc });
+    const d = ok(all.out);
+    expect(all.rpcs.find((r) => r.fn === "connector_period_words")?.args).toEqual({ p_from: "2099-01-01", p_to: "2099-01-14" });
+    // Read in SQL as one value, so no row cap can cut them: no table reads for them here.
+    expect(all.read.filter((t) => ["notes", "weights", "breaks"].includes(t))).toEqual([]);
     expect(d.weight_notes).toEqual([
       { date: "2099-01-03", text: "Water weight after the trip.", from: "weight log note" },
       { date: "2099-01-05", text: "Weighed after lunch", from: "note on the 181 lb entry" },
     ]);
-    expect(d.breaks).toEqual([{ label: "Holidays", start: "2098-12-28", end: "2099-01-02" }]);
+    expect(d.breaks).toEqual([{ label: "Holidays", start: "2098-12-28", end: "2099-01-02" }, { label: "Open", start: "2099-01-12", end: "open" }]);
 
-    const only = await run("period_overview", { start: "2099-01-01", end: "2099-01-14", include: ["breaks"] }, { tables });
-    expect(only.rpcs).toEqual([]);
+    const only = await run("period_overview", { start: "2099-01-01", end: "2099-01-14", include: ["breaks"] }, { rpc });
+    expect(only.rpcs.map((r) => r.fn)).toEqual(["connector_period_words"]);
     // (note_on_dates: 2099 is after today.)
     expect(Object.keys(ok(only.out)).sort()).toEqual(["breaks", "days", "from", "note_on_dates", "summary", "to"]);
     expect((await run("period_overview", { start: "2099-01-01", end: "2099-01-14", include: ["journal"] })).out).toMatchObject({ status: "refused" });
@@ -378,6 +387,16 @@ describe("day_rows", () => {
     expect(seen.at(-1)).toBe("2099-03-31");
   });
 
+  it("a day with two live weigh-ins (left by the old Undo) shows its latest, as the overviews count it", async () => {
+    const d = ok((await run("day_rows", { from: "2099-01-02", to: "2099-01-02" }, {
+      tables: { weights: [
+        { logical_date: "2099-01-02", weight_lb: 181, note: null, created_at: "2099-01-02T15:00:00Z", deleted_at: null },
+        { logical_date: "2099-01-02", weight_lb: 150, note: null, created_at: "2099-01-02T12:00:00Z", deleted_at: null },
+      ] },
+    })).out);
+    expect((d.days as Row[])[0].weight).toEqual({ lb: 181 });
+  });
+
   it("a token from another range, or a range too big for one read, is refused", async () => {
     expect((await run("day_rows", { from: "2099-01-01", to: "2099-01-10", page_token: "2099-02-01" })).out).toMatchObject({ status: "refused", code: "bad_input" });
     expect((await run("day_rows", { from: "2099-01-01", to: "2099-01-10", page_token: "abc" })).out).toMatchObject({ status: "refused", code: "bad_input" });
@@ -402,27 +421,55 @@ describe("day_rows", () => {
 
 // ---- lift_history ------------------------------------------------------------------------
 
-function sessions(n: number, offset = 0, limit = LIFT_PAGE) {
-  const all = Array.from({ length: n }, (_, i) => ({
-    date: addDays("2099-01-01", i * 2), workout: "Push", sets: 2, max_reps: 8, best_weight: 100 + i, best_reps: 5,
-    e1rm: e1rm(100 + i, 5), set_list: [{ weight: 100 + i, reps: 5 }, { weight: 90, reps: 8 }],
-  }));
-  return { exercise: "ZZ Press", bodyweight: false, total: n, sessions: all.slice(offset, offset + limit), candidates: null };
+/**
+ * What connector_lift_sessions returns for n sessions (every other day from Jan 1, 2099),
+ * the page after the (date, started) cursor, as the SQL keyset does.
+ */
+function sessions(n: number, after: { date?: unknown; started?: unknown } = {}, limit = LIFT_PAGE, extra: Row[] = []) {
+  const all = [
+    ...extra,
+    ...Array.from({ length: n }, (_, i) => ({
+      date: addDays("2099-01-01", i * 2), started: `${addDays("2099-01-01", i * 2)} 18:00:00`, workout: "Push", sets: 2, max_reps: 8,
+      best_weight: 100 + i, best_reps: 5, e1rm: e1rm(100 + i, 5), set_list: [{ weight: 100 + i, reps: 5 }, { weight: 90, reps: 8 }],
+    })),
+  ].sort((a, b) => `${a.date}|${a.started}`.localeCompare(`${b.date}|${b.started}`));
+  const rest = after.date == null ? all : all.filter((s) => `${s.date}|${s.started}` > `${after.date}|${after.started}`);
+  return { exercise: "ZZ Press", bodyweight: false, total: all.length, shown_before: all.length - rest.length, sessions: rest.slice(0, limit), candidates: null };
 }
 
 describe("lift_history", () => {
   it("every session, paged with a token and an honest count", async () => {
-    const rpc = { connector_lift_sessions: (a: Row) => sessions(60, Number(a.p_offset), Number(a.p_limit)) };
+    const rpc = { connector_lift_sessions: (a: Row) => sessions(60, { date: a.p_after_date, started: a.p_after_started }, Number(a.p_limit)) };
     const first = await run("lift_history", { exercise: "zz press" }, { rpc });
-    expect(first.rpcs[0]).toEqual({ fn: "connector_lift_sessions", args: { p_exercise: "zz press", p_from: null, p_to: null, p_offset: 0, p_limit: 25 } });
+    expect(first.rpcs[0]).toEqual({
+      fn: "connector_lift_sessions",
+      args: { p_exercise: "zz press", p_from: null, p_to: null, p_after_date: null, p_after_started: null, p_limit: 25 },
+    });
     const d = ok(first.out);
-    expect(d.page).toMatchObject({ sessions_shown: 25, sessions_total: 60, more_available: true, next_page_token: "25", showing: "showing 25 of 60 sessions (1–25), more available" });
+    const token = "2099-02-18|2099-02-18 18:00:00"; // the 25th session
+    expect(d.page).toMatchObject({ sessions_shown: 25, sessions_total: 60, more_available: true, next_page_token: token, showing: "showing 25 of 60 sessions (1–25), more available" });
     expect((d.sessions as Row[])[0]).toEqual({ date: "2099-01-01", workout: "Push", sets: ["100 × 5", "90 × 8"], best_set: "100 × 5", e1rm: 116.7 });
-    const last = ok((await run("lift_history", { exercise: "zz press", page_token: "50" }, { rpc })).out);
+    const second = await run("lift_history", { exercise: "zz press", page_token: token }, { rpc });
+    expect(second.rpcs[0].args).toMatchObject({ p_after_date: "2099-02-18", p_after_started: "2099-02-18 18:00:00" });
+    expect(ok(second.out).page).toMatchObject({ showing: "showing 25 of 60 sessions (26–50), more available" });
+    const last = ok((await run("lift_history", { exercise: "zz press", page_token: "2099-04-09|2099-04-09 18:00:00" }, { rpc })).out);
     expect(last.page).toMatchObject({ sessions_shown: 10, more_available: false, showing: "showing 10 of 60 sessions (51–60)" });
     expect((last.page as Row).next_page_token).toBeUndefined();
-    expect((await run("lift_history", { exercise: "zz press", page_token: "-1" }, { rpc })).out).toMatchObject({ status: "refused" });
-    expect((await run("lift_history", { exercise: "zz press", page_token: "900" }, { rpc })).out).toMatchObject({ status: "refused" });
+    expect((await run("lift_history", { exercise: "zz press", page_token: "25" }, { rpc })).out).toMatchObject({ status: "refused", code: "bad_input" });
+    expect((await run("lift_history", { exercise: "zz press", page_token: "2099-13-01|x" }, { rpc })).out).toMatchObject({ status: "refused", code: "bad_input" });
+    expect((await run("lift_history", { exercise: "zz press", page_token: "2100-01-01|x" }, { rpc })).out).toMatchObject({ status: "refused" });
+  });
+
+  it("an older session imported between pages neither repeats nor skips the next one", async () => {
+    let imported = false;
+    const older = { date: "2098-12-01", started: "2098-12-01 18:00:00", workout: "Push", sets: 1, max_reps: 5, best_weight: 95, best_reps: 5, e1rm: e1rm(95, 5), set_list: [{ weight: 95, reps: 5 }] };
+    const rpc = { connector_lift_sessions: (a: Row) => sessions(30, { date: a.p_after_date, started: a.p_after_started }, Number(a.p_limit), imported ? [older] : []) };
+    const first = ok((await run("lift_history", { exercise: "zz press" }, { rpc })).out);
+    const lastShown = (first.sessions as Row[]).at(-1)!.date;
+    imported = true;
+    const second = ok((await run("lift_history", { exercise: "zz press", page_token: (first.page as Row).next_page_token }, { rpc })).out);
+    expect((second.sessions as Row[])[0].date).toBe(addDays(String(lastShown), 2));
+    expect(second.page).toMatchObject({ showing: "showing 5 of 31 sessions (27–31)" });
   });
 
   it("an unknown name offers the lifts that contain it; a known lift with nothing in range says no entries", async () => {
@@ -454,7 +501,7 @@ describe("lift_history", () => {
 const SECRET = "SECRET-JOURNAL-TEXT";
 const PLAID = "PLAID-ACCOUNT-1234";
 const FORBIDDEN_TABLES = [
-  "future_letters", "future_letter_ids", "plaid_items", "finance_transactions", "checking_balances", "vanguard_holdings", "net_worth_snapshots",
+  "notes", "future_letters", "future_letter_ids", "plaid_items", "finance_transactions", "checking_balances", "vanguard_holdings", "net_worth_snapshots",
 ];
 
 /** Every tool, called the ways that read the most, over data that includes journals and Finances rows. */
@@ -467,7 +514,6 @@ async function everyCall() {
       { kind: "weight", logical_date: "2099-01-03", body: "A weight note.", deleted_at: null },
     ],
     weights: [{ logical_date: "2099-01-03", weight_lb: 180, note: null, deleted_at: null }],
-    breaks: [],
     food_log: [],
     daily_totals: [],
     future_letters: [{ body: SECRET }],
@@ -476,7 +522,11 @@ async function everyCall() {
     checking_balances: [{ balance: 98765, note: PLAID }],
     vanguard_holdings: [{ name: PLAID }],
   };
-  const rpc = { connector_lift_sessions: () => sessions(3) };
+  // connector_period_words returns weight notes only (kind = 'weight'; tests/db checks the journal is left out).
+  const rpc = {
+    connector_lift_sessions: () => sessions(3),
+    connector_period_words: () => ({ weight_notes: [{ date: "2099-01-03", text: "A weight note.", weight_lb: null }], breaks: null }),
+  };
   return Promise.all([
     run("week_overview", {}, { tables, rpc }),
     run("week_overview", { week_of: "2026-11-01" }, { tables, rpc }),
@@ -498,7 +548,7 @@ describe("overview tools: what they never return", () => {
       expect(text).not.toContain("98765");
       for (const t of FORBIDDEN_TABLES) expect(c.read).not.toContain(t);
     }
-    // The weight note is there; the journal entry in the same table is not.
+    // The weight note is there (from SQL); the notes table, which holds journals, is never read here.
     expect(JSON.stringify(calls[2].out)).toContain("A weight note.");
   });
 

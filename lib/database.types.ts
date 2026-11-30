@@ -3210,10 +3210,16 @@ export type Database = {
         }[]
       }
       connector_week: { Args: { p_from: string; p_to: string }; Returns: Json }
-      connector_week_overview: { Args: { p_end: string }; Returns: Json }
+      connector_week_overview: { Args: { p_end: string; p_today: string }; Returns: Json }
       connector_period: { Args: { p_from: string; p_to: string; p_monthly: boolean; p_top?: number }; Returns: Json }
+      connector_period_words: { Args: { p_from: string; p_to: string }; Returns: Json }
+      connector_e1rm: { Args: { p_weight: number; p_reps: number }; Returns: number }
+      connector_daily_weights: {
+        Args: { p_from: string; p_to: string }
+        Returns: { logical_date: string; weight_lb: number; note: string | null }[]
+      }
       connector_lift_sessions: {
-        Args: { p_exercise: string; p_from: string; p_to: string; p_offset: number; p_limit: number }
+        Args: { p_exercise: string; p_from: string; p_to: string; p_after_date: string; p_after_started: string; p_limit: number }
         Returns: Json
       }
       targets_for: {

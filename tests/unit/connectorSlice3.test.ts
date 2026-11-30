@@ -936,6 +936,37 @@ describe("review round 3 fixes", () => {
   });
 });
 
+// ---- Review round 4 (fixed after the last review round) -----------------------------------
+
+describe("review round 4 fixes", () => {
+  it("finding 1: an automatic write needs the same full role text (SWE（大阪） isn't SWE（東京）)", async () => {
+    const m = model({ applications: [{ ...stripeApp, position: "SWE（東京）", status: "Applied" }] });
+    expect(await run(m, "update_application_status", { company: "Stripe", which: "SWE（大阪）", status: "rejected", source_text: "Stripe rejected my SWE（大阪） application" }))
+      .toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("finding 2: a month-name date's written year counts", async () => {
+    const m = model();
+    expect(await run(m, "log_callback", { company: "Ramp", kind: "OA", date: "2027-11-15", source_text: "My Ramp OA was on November 15, 2026" })).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "log_callback", { company: "Ramp", kind: "OA", date: "2026-11-15", source_text: "My Ramp OA was on November 15, 2026" }));
+  });
+
+  it("finding 20: the question promises no job description move", async () => {
+    const rem = { id: uuid(90), company: "Stripe", position: "SWE", noted_date: "2026-11-20", application_id: null, created_at: "x", deleted_at: null };
+    const m = model({ application_reminders: [rem, { ...rem, id: uuid(91) }] });
+    const o = await run(m, "add_application", { company: "Stripe", source_text: "applied to Stripe" });
+    expect(o.status).toBe("needs_input");
+    if (o.status === "needs_input") expect(o.question).not.toContain("job description");
+  });
+
+  it("finding 21: a word that starts like a month isn't a date (decided 25 minutes)", async () => {
+    const m = model();
+    receipt(await run(m, "log_callback", { company: "Ramp", kind: "OA", source_text: "Ramp OA today. I decided 25 minutes was enough and got 100%" }));
+  });
+});
+
 // ---- Chat is unchanged ---------------------------------------------------------------------
 // Chat's commits now call the shared functions; the database calls they make are the same as before.
 

@@ -74,9 +74,14 @@ export function writtenDays(text: string): Set<string> {
   const out = new Set<string>();
   const pad = (n: number) => String(n).padStart(2, "0");
   for (const m of text.matchAll(/\b\d{4}-\d{2}-\d{2}\b/g)) out.add(m[0]);
-  for (const m of text.matchAll(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b/gi)) {
+  // A month's full name or its usual short form ("Dec", "Sept."), never another word that starts like one ("decided").
+  const month = "(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)";
+  for (const m of text.matchAll(new RegExp(`\\b${month}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s+(\\d{4})\\b)?`, "gi"))) {
     const d = Number(m[2]);
-    if (d >= 1 && d <= 31) out.add(`${pad(MONTHS.indexOf(m[1].toLowerCase()) + 1)}-${pad(d)}`);
+    if (d < 1 || d > 31) continue;
+    const md = `${pad(MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()) + 1)}-${pad(d)}`;
+    // A year written after it ("November 15, 2026") counts, as an ISO date's does.
+    out.add(m[3] ? `${m[3]}-${md}` : md);
   }
   return out;
 }

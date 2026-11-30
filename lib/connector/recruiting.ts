@@ -10,7 +10,7 @@
 
 import { fmtDay } from "@/lib/date";
 import {
-  applyReminder, companyApps, DEFAULT_POSITION, roleMatches, roleWords, sameRole, saveApplication, saveCallback, statusOf, STATUSES,
+  applyReminder, companyApps, DEFAULT_POSITION, roleMatches, saveApplication, saveCallback, statusOf, STATUSES,
   writeApplicationUpdate, type AppRow,
 } from "@/lib/agent/tools";
 import { ask, dateConflict, dayArg, dayLabel, idArg, isOutcome, likePattern, noChange, sameName, NO_SOURCE, ownerDay, ownWords, refused, sourceText, str } from "./args";
@@ -38,13 +38,12 @@ function statusArg(v: unknown, text: string): string | null | ToolOutcome {
 
 /** How an option names an application. Its id, passed back as application_id, picks exactly that one. */
 /**
- * A position that is exactly the named role, for a write made without asking: the same text
- * (trimmed, case and runs of spaces aside, in any script), or chat's same role words when it has
- * any ("SWE role" = "SWE"). A role chat's words can't read (研究職, 営業職) only matches its own text.
+ * A position that is exactly the named role, for a write made without asking. One rule: the same
+ * text after NFKC, trimming, case and runs of spaces, in any script. Chat's looser role words
+ * ("SWE" ~ "SWE II", "SWE（東京）" ~ "SWE（大阪）") only ever suggest options picked by id.
  */
 const norm = (s: string) => s.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
-const exactRole = (position: string, role: string) =>
-  norm(position) === norm(role) || (roleWords(role).length > 0 && roleWords(position).length > 0 && sameRole(position, role));
+const exactRole = (position: string, role: string) => norm(position) === norm(role);
 
 const appOption = (a: Pick<AppRow, "id" | "company" | "position" | "status" | "applied_date">) =>
   `${a.company}, ${a.position} (${a.status}, applied ${fmtDay(a.applied_date)}) [application_id ${a.id}]`;
@@ -115,15 +114,16 @@ const addApplication: ConnectorTool = {
     const open = (rems.data ?? []).filter((r) => sameName(r.company, company));
     const reminder = status === "Applied" ? open.find((r) => sameName(r.position, position)) ?? null : null;
     // Any insert closes every entry close_apply_reminders matches (each one for the same role, or the
-    // company's only entry) and moves their job descriptions and resumes onto the new application.
-    // Entries closed beyond the one being checked off are part of the question.
+    // company's only entry) and moves their saved resumes onto the new application. (At most one job
+    // description is carried over, so the question promises none.) Entries closed beyond the one
+    // being checked off are part of the question.
     const sameRoleOpen = open.filter((r) => sameName(r.position, position));
     const closes = sameRoleOpen.length ? sameRoleOpen : open.length === 1 ? open : [];
     const extra = closes.filter((r) => r.id !== reminder?.id);
     if (extra.length) {
       questions.push(
         `Saving it will also check off ${extra.map((r) => `"apply to ${r.company} ${r.position}"`).join(", ")} on the to-apply list ` +
-          `and move its job description and saved resumes onto this application.`,
+          `and move its saved resumes onto this application.`,
       );
     }
     if (questions.length && input.confirmed !== true) return ask(`${questions.join(" ")} Save ${company} ${position} anyway?`);

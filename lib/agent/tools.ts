@@ -167,7 +167,7 @@ function parseMinutes(t: string | null): number | null {
   return secs == null ? null : Math.round((secs / 60) * 100) / 100;
 }
 
-type RpcOut = {
+export type RpcOut = {
   status?: string; row?: Record<string, unknown>; action_id?: string | null; existing?: Record<string, unknown>;
   /** log_saved_meal on a priced meal: the spending row it also logged. */
   spending?: Record<string, unknown> | null; spending_action_id?: string | null;
@@ -176,12 +176,43 @@ type RpcOut = {
 /** The owner typed an amount ("$14", "spent", "paid"): chat's log_spending covers the money. */
 const TYPED_SPEND = /\b(?:spent|spend|paid|bought)\b|\$\s?\d/i;
 
-async function rpc(db: Db, fn: string, args: Record<string, unknown>): Promise<RpcOut | null> {
-  // Function names and args come from this file only; the generated types can't
+/** A write function's result, or null when the call failed. */
+export async function rpc(db: Db, fn: string, args: Record<string, unknown>): Promise<RpcOut | null> {
+  // Function names and args come from code, never the model; the generated types can't
   // express a dynamic name, so the call is typed loosely here.
   const { data, error } = await (db.rpc as unknown as (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>)(fn, args);
   return error ? null : (data as RpcOut);
 }
+
+// ---- Food and spending writes ------------------------------------------------------------
+// The database calls chat's food and spending tools make, shared with the Claude connector
+// (lib/connector/food.ts). `tool` is what the actions log records as the writer.
+
+/** A library food: its macros times the servings, computed by the database. */
+export const saveFoodItem = (db: Db, a: { date: unknown; foodId: unknown; servings: unknown }, tool: string) =>
+  rpc(db, "log_food_item", { p_date: a.date, p_food_id: a.foodId, p_servings: a.servings, p_tool: tool });
+
+/** A one-off entry with the macros as given. */
+export const saveTypedFood = (
+  db: Db,
+  a: { date: unknown; description: unknown; calories: unknown; protein_g: unknown; carbs_g?: unknown; fat_g?: unknown },
+  tool: string,
+) =>
+  rpc(db, "log_food", {
+    p_date: a.date, p_description: a.description, p_calories: a.calories, p_protein_g: a.protein_g,
+    p_carbs_g: a.carbs_g ?? null, p_fat_g: a.fat_g ?? null, p_tool: tool,
+  });
+
+/** A saved meal times the portions. `spend`: a priced meal also logs its spending, linked to the entry. */
+export const saveSavedMeal = (db: Db, a: { date: unknown; mealId: unknown; portions: unknown; minus: unknown; spend: boolean }, tool: string) =>
+  rpc(db, "log_saved_meal", { p_date: a.date, p_meal_id: a.mealId, p_portions: a.portions, p_tool: tool, p_minus: a.minus, p_spend: a.spend });
+
+/** Money spent. `foodLogId` links it to a food entry, so the two are undone and moved together. */
+export const saveSpending = (db: Db, a: { date: unknown; amount: unknown; what: unknown; category: unknown; foodLogId?: string }, tool: string) =>
+  rpc(db, "log_spending", {
+    p_date: a.date, p_amount: a.amount, p_what: a.what, p_category: a.category, p_tool: tool,
+    ...(a.foodLogId ? { p_food_log_id: a.foodLogId } : {}),
+  });
 
 const num = (v: unknown) => Number(v);
 const g = (v: unknown) => (Number.isInteger(num(v)) ? String(num(v)) : num(v).toFixed(1));
@@ -358,7 +389,7 @@ const logSpending: ToolDef = {
     return { ...r, amount: Math.round(v * 100) / 100 };
   },
   async commit(r, db) {
-    const out = await rpc(db, "log_spending", { p_date: r.date, p_amount: r.amount, p_what: r.what, p_category: r.category, p_tool: "log_spending" });
+    const out = await saveSpending(db, { date: r.date, amount: r.amount, what: r.what, category: r.category }, "log_spending");
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     return { status: "saved", label: `Spent $${num(out.row.amount).toFixed(2)}, ${String(out.row.what)} (${String(out.row.category)})`, actionId: out.action_id ?? null };
   },
@@ -619,6 +650,12 @@ const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 
 const namesOf = (f: { name: string; aliases: string[] }) => [f.name, ...f.aliases].map(norm);
 
+/** The saved meals or foods whose name or an alias is exactly `q`, ignoring case and spacing. */
+export function exactMatches<T extends { name: string; aliases: string[] }>(q: string, list: T[]): T[] {
+  const k = norm(q);
+  return k ? list.filter((x) => namesOf(x).includes(k)) : [];
+}
+
 /**
  * "guac" against the food list: an exact name or alias wins; otherwise the closest
  * names come back as options for the owner to pick. Never decides on a guess.
@@ -626,7 +663,7 @@ const namesOf = (f: { name: string; aliases: string[] }) => [f.name, ...f.aliase
 function findFoods(q: string, foods: LibFood[]): { exact: LibFood | null; options: LibFood[] } {
   const k = norm(q);
   if (!k) return { exact: null, options: [] };
-  const exact = foods.filter((f) => namesOf(f).includes(k));
+  const exact = exactMatches(k, foods);
   if (exact.length === 1) return { exact: exact[0], options: [] };
   if (exact.length > 1) return { exact: null, options: exact.slice(0, 3) };
   const partial = foods.filter((f) => [f.name, ...f.aliases].some((n) => wordsMatch(q, n)));
@@ -776,7 +813,7 @@ const logSavedMeal: ToolDef = {
     const usable = (list: ReturnType<typeof toOption>[]) => list.filter((o): o is Opt => typeof o !== "string");
 
     const names = (m: SavedMeal) => [m.name, ...m.aliases].map(norm);
-    const exact = ctx.meals.filter((m) => names(m).includes(q));
+    const exact = exactMatches(q, ctx.meals);
     if (exact.length === 1) {
       const o = toOption(exact[0]);
       if (typeof o === "string") return { status: "invalid", detail: o };
@@ -803,10 +840,9 @@ const logSavedMeal: ToolDef = {
     return options.length ? { status: "ambiguous", title: "Did you mean…", options } : { status: "invalid", detail: String(all[0]) };
   },
   async commit(r, db) {
-    const out = await rpc(db, "log_saved_meal", {
-      p_date: r.date, p_meal_id: r.meal_id, p_portions: r.portions, p_tool: "log_saved_meal", p_minus: r.minus ?? [],
-      p_spend: r.spend !== false,
-    });
+    const out = await saveSavedMeal(
+      db, { date: r.date, mealId: r.meal_id, portions: r.portions, minus: r.minus ?? [], spend: r.spend !== false }, "log_saved_meal",
+    );
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     const row = out.row;
     const saved: Commit = {
@@ -820,7 +856,7 @@ const logSavedMeal: ToolDef = {
     if (spent) saved.also!.push({ label: `Spent $${num(spent.amount).toFixed(2)}, ${String(spent.what)} (${String(spent.category)})`, actionId: out.spending_action_id ?? null });
     // Foods eaten with it: each its own entry, with its own Undo.
     for (const x of (r.extras ?? []) as { food_id: string; servings: number }[]) {
-      const e = await rpc(db, "log_food_item", { p_date: r.date, p_food_id: x.food_id, p_servings: x.servings, p_tool: "log_saved_meal" });
+      const e = await saveFoodItem(db, { date: r.date, foodId: x.food_id, servings: x.servings }, "log_saved_meal");
       if (e?.status === "saved" && e.row) saved.also!.push({ label: itemLabel(e.row), actionId: e.action_id ?? null });
       else saved.also!.push({ label: "Failed: one of the extra foods wasn't logged.", actionId: null });
     }
@@ -921,7 +957,7 @@ const logFood: ToolDef = {
   },
   async commit(r, db) {
     if (r.mode === "item") {
-      const out = await rpc(db, "log_food_item", { p_date: r.date, p_food_id: r.food_id, p_servings: r.servings, p_tool: "log_food" });
+      const out = await saveFoodItem(db, { date: r.date, foodId: r.food_id, servings: r.servings }, "log_food");
       if (out?.status !== "saved" || !out.row) return { status: "failed" };
       const saved: Commit = { status: "saved", label: itemLabel(out.row), actionId: out.action_id ?? null };
       if (typeof r.alias === "string" && r.alias) {
@@ -936,10 +972,9 @@ const logFood: ToolDef = {
       }
       return saved;
     }
-    const out = await rpc(db, "log_food", {
-      p_date: r.date, p_description: r.description, p_calories: r.calories, p_protein_g: r.protein_g,
-      p_carbs_g: r.carbs_g ?? null, p_fat_g: r.fat_g ?? null, p_tool: "log_food",
-    });
+    const out = await saveTypedFood(
+      db, { date: r.date, description: r.description, calories: r.calories, protein_g: r.protein_g, carbs_g: r.carbs_g, fat_g: r.fat_g }, "log_food",
+    );
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     const row = out.row;
     return { status: "saved", label: `${row.description}: ${row.calories} cal, ${g(row.protein_g)} g protein`, actionId: out.action_id ?? null };

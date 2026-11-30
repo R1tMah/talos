@@ -683,6 +683,8 @@ export type Database = {
         Row: {
           amount: number | null
           calories: number
+          calories_high: number | null
+          calories_low: number | null
           carbs_g: number | null
           created_at: string
           deleted_at: string | null
@@ -690,8 +692,11 @@ export type Database = {
           fat_g: number | null
           food_id: string | null
           id: string
+          is_estimate: boolean
           logical_date: string
           protein_g: number
+          protein_high: number | null
+          protein_low: number | null
           saved_meal_name: string | null
           source: string
           unit: string | null
@@ -699,6 +704,8 @@ export type Database = {
         Insert: {
           amount?: number | null
           calories: number
+          calories_high?: number | null
+          calories_low?: number | null
           carbs_g?: number | null
           created_at?: string
           deleted_at?: string | null
@@ -706,8 +713,11 @@ export type Database = {
           fat_g?: number | null
           food_id?: string | null
           id?: string
+          is_estimate?: boolean
           logical_date: string
           protein_g: number
+          protein_high?: number | null
+          protein_low?: number | null
           saved_meal_name?: string | null
           source: string
           unit?: string | null
@@ -715,6 +725,8 @@ export type Database = {
         Update: {
           amount?: number | null
           calories?: number
+          calories_high?: number | null
+          calories_low?: number | null
           carbs_g?: number | null
           created_at?: string
           deleted_at?: string | null
@@ -722,8 +734,11 @@ export type Database = {
           fat_g?: number | null
           food_id?: string | null
           id?: string
+          is_estimate?: boolean
           logical_date?: string
           protein_g?: number
+          protein_high?: number | null
+          protein_low?: number | null
           saved_meal_name?: string | null
           source?: string
           unit?: string | null
@@ -2908,6 +2923,18 @@ export type Database = {
         }
         Returns: Json
       }
+      log_food_estimate: {
+        Args: {
+          p_calories_high: number
+          p_calories_low: number
+          p_date: string
+          p_description: string
+          p_protein_high: number
+          p_protein_low: number
+          p_tool?: string
+        }
+        Returns: Json
+      }
       log_food_item: {
         Args: {
           p_date: string
@@ -2982,6 +3009,7 @@ export type Database = {
           p_amount: number
           p_category?: string
           p_date: string
+          p_food_log_id?: string
           p_note?: string
           p_tool?: string
           p_what: string

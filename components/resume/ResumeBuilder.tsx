@@ -38,7 +38,7 @@ import {
   type EditorMode,
 } from "@/lib/resumeBuilder";
 import { bankBullet, carryReminderDrafts, lastPick, loadDraft, rememberPick, saveSnapshot, storeDraft } from "@/lib/resumeBuilderData";
-import { bankApi, useResumeBank, type Bank, type TemplateRow } from "@/lib/resumeBankData";
+import { bankApi, useResumeBank, type Bank } from "@/lib/resumeBankData";
 import { useJobTarget, type JobTarget } from "@/lib/resumeData";
 import { copyLatexBlockers, generate, latexToPlain, resolveSection, type CopyBlocker } from "@/lib/resumeTex/index";
 import { dataChanged, showToast, undo } from "@/lib/undo";
@@ -592,7 +592,9 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
     () => (fallback === null ? null : generate({ preambleTex: template.preambleTex, headerTex: template.headerTex, sectionOrder: template.sectionOrder }, selection)),
     [fallback, selection, template],
   );
-  const showFallback = fallback !== null && fallback === texNow;
+  // Only while nothing blocks Copy LaTeX: a blocked draft can still generate the same bytes
+  // (an entry whose section the template lacks is left out), and the box must not offer them.
+  const showFallback = fallback !== null && blockers.length === 0 && fallback === texNow;
   const now = counts(selection, template.sectionOrder);
   const base = useMemo(() => counts(toSelection(draftFromBase(template, bank), bank, template.sectionOrder), template.sectionOrder), [template, bank]);
 
@@ -743,7 +745,7 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
             <p className={r.note} style={{ margin: 0 }}>
               Makes this resume the {template.name} base (its bank bullets, in this order) and its plain text the one Copy as prompt uses.
             </p>
-            <UseAsBase template={template as TemplateRow} bank={bank} draft={draft} />
+            <UseAsBase template={template} draft={draft} />
           </section>
           <CopyPrompt target={job} />
         </aside>

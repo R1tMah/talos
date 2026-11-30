@@ -386,7 +386,8 @@ describe("Review fixes (slice 3, round 1)", () => {
 
   it("(2) the base confirmation closes when the template, the draft or the bank changes, and applies only what it listed", () => {
     const ui = read("components/resume/UseAsBase.tsx");
-    expect(ui).toMatch(/useEffect\(\(\) => setConfirm\(null\), \[template, draft, bank\]\);/);
+    expect(ui).toMatch(/generation\.current \+= 1;\n\s+setConfirm\(null\);/);
+    expect(ui).toMatch(/\}, \[template\.id, draft\]\);/);
     expect(ui).toMatch(/onClick=\{\(\) => apply\(confirm\)\}/);
     expect(ui).toMatch(/bankApi\.updateTemplate\(p\.template, \{ baseSelection: p\.base/);
   });
@@ -484,17 +485,60 @@ describe("Review fixes (slice 3, round 2)", () => {
     const edited = { ...bank, bullets: bank.bullets.map((x) => (x.id === "b0" ? { ...x, body: "Edited elsewhere" } : x)) };
     expect(sameProposal(baseFromDraft(d, edited, order, label), shown)).toBe(false);
     const ui = read("components/resume/UseAsBase.tsx");
-    const apply = ui.slice(ui.indexOf("const apply = async"), ui.indexOf("const start = () =>"));
-    expect(apply.indexOf("await loadBank()")).toBeGreaterThan(-1);
-    expect(apply.indexOf("await loadBank()")).toBeLessThan(apply.indexOf("bankApi.updateTemplate("));
+    const apply = ui.slice(ui.indexOf("const apply = async"), ui.indexOf("const counts ="));
+    expect(apply.indexOf("await propose()")).toBeGreaterThan(-1);
+    expect(apply.indexOf("await propose()")).toBeLessThan(apply.indexOf("bankApi.updateTemplate("));
     expect(apply).toMatch(/if \(!sameProposal\(p, shown\)\)/);
+    expect(ui.slice(ui.indexOf("const propose = async"), ui.indexOf("const start = async"))).toMatch(/await loadBank\(\)/);
   });
 
   it("(9) the clipboard fallback box shows only while it holds what Copy LaTeX would produce now", () => {
     const ui = read("components/resume/ResumeBuilder.tsx");
-    expect(ui).toMatch(/const showFallback = fallback !== null && fallback === texNow;/);
+    expect(ui).toMatch(/const showFallback = fallback !== null && blockers\.length === 0 && fallback === texNow;/);
     expect(ui).toMatch(/\{showFallback && \(/);
     expect(ui).toMatch(/Changed since the last copy/);
+  });
+});
+
+describe("Review fixes (slice 3, round 3): Use current resume as base as one rule", () => {
+  const ui = read("components/resume/UseAsBase.tsx");
+  const propose = ui.slice(ui.indexOf("const propose = async"), ui.indexOf("const start = async"));
+  const start = ui.slice(ui.indexOf("const start = async"), ui.indexOf("const apply = async"));
+  const apply = ui.slice(ui.indexOf("const apply = async"), ui.indexOf("const counts ="));
+
+  it("(11) a read that started before the template or draft changed is discarded, and a shown proposal for another template or draft writes nothing", () => {
+    expect(propose).toMatch(/const mine = generation\.current;\n\s+const fresh = await loadBank\(\);\n\s+if \(mine !== generation\.current\) return null;/);
+    expect(start).toMatch(/if \(p === null\) return;/);
+    expect(apply).toMatch(/if \(p === null\) return;/);
+    expect(apply).toMatch(/if \(shown\.template\.id !== template\.id \|\| shown\.draft !== draft\) return setConfirm\(null\);/);
+  });
+
+  it("(12) every proposal is shown before it's written, including one with nothing left out, and a changed one replaces it", () => {
+    expect(start).toMatch(/setConfirm\(p\);/);
+    expect(start).not.toMatch(/apply\(/);
+    expect(apply).toMatch(/if \(!sameProposal\(p, shown\)\) \{\n\s+setBusy\(false\);\n\s+setConfirm\(p\);/);
+    expect(ui).toMatch(/: "Set base"\}/);
+  });
+
+  it("(13) the proposal uses the template's section order from the fresh read, and a new order counts as a change", () => {
+    expect(propose).toMatch(/const t = fresh\.templates\.find\(\(x\) => x\.id === template\.id\);/);
+    expect(propose).toMatch(/baseFromDraft\(draft, fresh, t\.sectionOrder, fieldsLabel\)/);
+    const { bank, swe, order } = fixture();
+    const d = draftFromBase(swe, bank);
+    const a = baseFromDraft(d, bank, order, () => "");
+    const b = baseFromDraft(d, bank, ["Education", "Projects", "Experience", "Technical Skills"], () => "");
+    expect(sameProposal(a, b)).toBe(false);
+    expect(baseTextOf(b.selection, b.selection.sectionOrder!).indexOf("PROJECTS")).toBe(-1);
+  });
+
+  it("(14) a blocked draft can generate the same bytes as an earlier copy, which is why the fallback also needs zero blockers", () => {
+    const { bank, swe } = fixture();
+    const noProjects = ["Education", "Experience", "Technical Skills"];
+    const d = draftFromBase(swe, bank);
+    const withProject = addEntry(d, bank.entries.find((e) => e.id === "talos")!, bank, "aiml");
+    const tex = (x: Draft) => generate({ ...preamble, sectionOrder: noProjects }, toSelection(x, bank, noProjects));
+    expect(tex(withProject)).toBe(tex(d));
+    expect(copyLatexBlockers(toSelection(withProject, bank, noProjects), noProjects).length).toBeGreaterThan(0);
   });
 });
 

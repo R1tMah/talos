@@ -1,51 +1,80 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { baseSummary, entryLabel } from "@/lib/resumeBank";
 import { fmtDay, toISO } from "@/lib/date";
-import { baseFromDraft, baseTextOf, latestDraft, sameProposal, type BuilderBank, type Draft, type DraftOwner, type EntryFieldsTex, type StoredDraft } from "@/lib/resumeBuilder";
+import { baseFromDraft, baseTextOf, latestDraft, sameProposal, type Draft, type DraftOwner, type EntryFieldsTex, type StoredDraft } from "@/lib/resumeBuilder";
 import { bankApi, loadBank, type TemplateRow } from "@/lib/resumeBankData";
 import r from "./resume.module.css";
 import s from "./bank.module.css";
 
 export const fieldsLabel = (f: EntryFieldsTex) => entryLabel({ kind: f.kind, title: f.title ?? null, org: f.org ?? null });
 
+type Proposal = ReturnType<typeof baseFromDraft> & { template: TemplateRow; draft: Draft };
+
 /**
  * "Use current resume as base": sets the template's base_selection (bank ids, in the draft's
  * order) and base_text (its plain text, never the header) from a builder draft. A base can only
  * point at bank rows, so text that isn't in the bank (an edit never saved to it, a new bullet)
- * is left out: this lists it and asks first, with Save to bank as the way to keep it.
+ * is left out, and listed first, with Save to bank as the way to keep it.
+ *
+ * One rule: a proposal is always built from a fresh read of the bank and the template, always
+ * shown before it's written, and written only if a second fresh read at Confirm still gives the
+ * same proposal (else the new one is shown instead). A proposal belongs to the template and draft
+ * it was built for: any change to either, even while a read is still in flight, discards it.
  */
-export function UseAsBase({ template, bank, draft, label = "Use current resume as base" }: {
-  template: TemplateRow;
-  bank: BuilderBank;
+export function UseAsBase({ template, draft, label = "Use current resume as base" }: {
+  template: Pick<TemplateRow, "id" | "name">;
   draft: Draft;
   label?: string;
 }) {
-  // The confirmation is for one exact proposal: this template, this draft, this bank. Any change
-  // to them closes it, so it can never approve leaving out something it didn't list.
-  type Proposal = ReturnType<typeof baseFromDraft> & { template: TemplateRow };
   const [confirm, setConfirm] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
-  useEffect(() => setConfirm(null), [template, draft, bank]);
-  useEffect(() => setMessage(null), [template.id, draft]);
+  // Bumped whenever the template or draft changes; a read that started before is ignored.
+  const generation = useRef(0);
+  useEffect(() => {
+    generation.current += 1;
+    setConfirm(null);
+    setMessage(null);
+    setBusy(false);
+  }, [template.id, draft]);
+
+  /** The proposal from the bank and template as they are now, or a message saying why not. */
+  const propose = async (): Promise<Proposal | string | null> => {
+    const mine = generation.current;
+    const fresh = await loadBank();
+    if (mine !== generation.current) return null;
+    if (!fresh) return "Failed. Try again.";
+    const t = fresh.templates.find((x) => x.id === template.id);
+    if (!t) return "That template was removed. Reload the page.";
+    return { ...baseFromDraft(draft, fresh, t.sectionOrder, fieldsLabel), template: t, draft };
+  };
+
+  const start = async () => {
+    setMessage(null);
+    setBusy(true);
+    const p = await propose();
+    if (p === null) return;
+    setBusy(false);
+    if (typeof p === "string") return setMessage({ text: p, error: true });
+    setConfirm(p);
+  };
 
   const apply = async (shown: Proposal) => {
+    if (shown.template.id !== template.id || shown.draft !== draft) return setConfirm(null);
     setBusy(true);
-    // Built again from the bank as it is now: a bullet removed or edited in another tab since
-    // this page loaded must not reach base_text. If the proposal changed, show it again first.
-    const fresh = await loadBank();
-    if (!fresh) {
+    const p = await propose();
+    if (p === null) return;
+    if (typeof p === "string") {
       setBusy(false);
-      return setMessage({ text: "Failed. Try again.", error: true });
+      return setMessage({ text: p, error: true });
     }
-    const p = { ...baseFromDraft(draft, fresh, shown.template.sectionOrder, fieldsLabel), template: shown.template };
     if (!sameProposal(p, shown)) {
       setBusy(false);
-      setConfirm(p.leftOut.length ? p : null);
-      return setMessage({ text: "The bank changed since this page loaded. Check the base again, then set it.", error: true });
+      setConfirm(p);
+      return setMessage({ text: "The bank or the template changed since this was shown. Check it again.", error: true });
     }
     const res = await bankApi.updateTemplate(p.template, { baseSelection: p.base, baseText: baseTextOf(p.selection, p.template.sectionOrder) });
     setBusy(false);
@@ -56,41 +85,43 @@ export function UseAsBase({ template, bank, draft, label = "Use current resume a
     else setMessage({ text: "Failed. Try again.", error: true });
   };
 
-  const start = () => {
-    setMessage(null);
-    const p = { ...baseFromDraft(draft, bank, template.sectionOrder, fieldsLabel), template };
-    if (p.leftOut.length) setConfirm(p);
-    else apply(p);
-  };
-
+  const counts = confirm ? confirm.base.entries.reduce((n, e) => n + e.bullet_ids.length, 0) : 0;
   return (
     <div className={r.section}>
       <div className={s.row}>
-        <button type="button" className="btn btn-sm" disabled={busy} onClick={start}>
-          {busy ? "Saving…" : label}
+        <button type="button" className="btn btn-sm" disabled={busy || !!confirm} onClick={start}>
+          {busy ? "Checking…" : label}
         </button>
       </div>
       {confirm && (
-        <div className={s.form} role="alertdialog" aria-label="Left out of the base">
-          <p className={r.warn} style={{ margin: 0 }}>
-            {confirm.leftOut.length === 1 ? "This isn't" : `These ${confirm.leftOut.length} aren't`} in the bank, so the {confirm.template.name} base would leave{" "}
-            {confirm.leftOut.length === 1 ? "it" : "them"} out. To keep {confirm.leftOut.length === 1 ? "it" : "them"}, Save to bank first.
+        <div className={s.form} role="alertdialog" aria-label={`Set the ${confirm.template.name} base`}>
+          <p className={r.note} style={{ margin: 0 }}>
+            The {confirm.template.name} base becomes {confirm.base.entries.length} {confirm.base.entries.length === 1 ? "entry" : "entries"}, {counts}{" "}
+            {counts === 1 ? "bullet" : "bullets"} and {confirm.base.skill_lines.length} skill {confirm.base.skill_lines.length === 1 ? "line" : "lines"}, in this order.
           </p>
-          <ul className={s.bullets}>
-            {confirm.leftOut.map((x, i) => (
-              <li key={i} className={s.bullet}>
-                <p className={s.bulletBody}>
-                  <span className="faint">{x.kind === "entry" ? "Removed bank entry" : x.where}: </span>
-                  {x.text}
-                </p>
-              </li>
-            ))}
-          </ul>
+          {confirm.leftOut.length > 0 && (
+            <>
+              <p className={r.warn} style={{ margin: 0 }}>
+                {confirm.leftOut.length === 1 ? "This isn't" : `These ${confirm.leftOut.length} aren't`} in the bank, so the base leaves{" "}
+                {confirm.leftOut.length === 1 ? "it" : "them"} out. To keep {confirm.leftOut.length === 1 ? "it" : "them"}, Save to bank first.
+              </p>
+              <ul className={s.bullets}>
+                {confirm.leftOut.map((x, i) => (
+                  <li key={i} className={s.bullet}>
+                    <p className={s.bulletBody}>
+                      <span className="faint">{x.kind === "entry" ? "Removed bank entry" : x.where}: </span>
+                      {x.text}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           <div className={s.row}>
             <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => apply(confirm)}>
-              Set base without {confirm.leftOut.length === 1 ? "it" : "them"}
+              {busy ? "Saving…" : confirm.leftOut.length ? `Set base without ${confirm.leftOut.length === 1 ? "it" : "them"}` : "Set base"}
             </button>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setConfirm(null)}>
+            <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setConfirm(null)}>
               Cancel
             </button>
           </div>
@@ -110,7 +141,7 @@ export function UseAsBase({ template, bank, draft, label = "Use current resume a
  * (the "current resume"), with Use current resume as base. Drafts never leave the device, so
  * on another device this says to open the builder.
  */
-export function BaseFromBuilder({ t, bank }: { t: TemplateRow; bank: BuilderBank }) {
+export function BaseFromBuilder({ t }: { t: TemplateRow }) {
   const [latest, setLatest] = useState<(StoredDraft & { owner: DraftOwner }) | null | undefined>(undefined);
   useEffect(() => {
     try {
@@ -136,7 +167,7 @@ export function BaseFromBuilder({ t, bank }: { t: TemplateRow; bank: BuilderBank
             )}
             .
           </p>
-          <UseAsBase template={t} bank={bank} draft={latest.draft} />
+          <UseAsBase template={t} draft={latest.draft} />
         </>
       ) : (
         <p style={{ margin: 0 }}>Open Tailor resume on an application to build one, then use it as the base from there or here.</p>

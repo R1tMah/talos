@@ -9,7 +9,7 @@ import { DataTable } from "@/components/DataTable";
 import { FormSheet, type Field } from "@/components/FormSheet";
 import { IconBack, IconChevron } from "@/components/Icons";
 import { SummaryStrip } from "@/components/StatCard";
-import { SectionTitle, Segmented } from "@/components/ui";
+import { Fab, SectionTitle, Segmented } from "@/components/ui";
 import { fmtDay, logicalToday } from "@/lib/date";
 import { fmtMoney } from "@/lib/finances";
 import { ROLLING_DAYS, SPENDING_SINCE, SPEND_CATEGORIES, monthLabel, monthOf, monthSummary, rollingSummary, shiftMonth, type Spend, type SpendCategory } from "@/lib/spending";
@@ -154,9 +154,8 @@ export function SpendingView() {
           { key: "amount", label: "Amount", width: "auto", align: "right", render: (s) => <span className="num">{fmtMoney(s.amount)}</span> },
         ]}
       />
-      <button type="button" className="btn" onClick={() => setSheet("new")}>
-        Add purchase
-      </button>
+      {/* Add from anywhere on the page; the screen's bottom padding keeps it off the last row. */}
+      <Fab onClick={() => setSheet("new")} label="Add purchase" />
 
       {sheet && (
         <FormSheet

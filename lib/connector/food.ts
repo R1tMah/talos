@@ -83,18 +83,18 @@ async function loadSaved(db: ConnectorDb): Promise<Saved[] | null> {
 }
 
 /**
- * Saved items named exactly `q` (name or alias, ignoring case), as chat matches them.
- * An option this tool gave ("Chipotle Bowl (saved meal)") is that kind's item with that
- * name, not its aliases, so picking one always settles it (names are unique per kind).
+ * Saved items for `q`. One rule: an option this tool gave ("Oats (food)") is that kind's
+ * item with that name (names are unique per kind), so picking one always settles it.
+ * Anything else matches by exact name or alias, ignoring case, as chat matches them.
  */
 function matchSaved(q: string, saved: Saved[]): Saved[] {
-  const exact = exactMatches(q, saved);
-  if (exact.length) return exact;
   const m = q.match(/^(.*)\s\((saved meal|food)\)$/i);
-  if (!m) return [];
-  const kind = m[2].toLowerCase() === "food" ? "food" : "meal";
-  return exactMatches(m[1], saved.filter((s) => s.kind === kind).map((s) => ({ ...s, aliases: [] })))
-    .map((s) => saved.find((x) => x.kind === s.kind && x.id === s.id)!);
+  if (m) {
+    const kind = m[2].toLowerCase() === "food" ? "food" : "meal";
+    const picked = exactMatches(m[1], saved.filter((s) => s.kind === kind).map((s) => ({ ...s, aliases: [] })));
+    if (picked.length === 1) return [saved.find((s) => s.kind === picked[0].kind && s.id === picked[0].id)!];
+  }
+  return exactMatches(q, saved);
 }
 
 // ---- log_food ----------------------------------------------------------------------------
@@ -172,7 +172,8 @@ async function logSaved(
     : await saveFoodItem(db, { date: a.date, foodId: s.id, servings: a.servings }, LOG_FOOD_TOOL);
   if (out?.status === "not_found") return refused(`${s.name} is no longer saved. Nothing was logged.`, "not_found");
   if (out?.status !== "saved" || !out.row) return dbFailed();
-  const label = a.servings === 1 ? `${s.name} (1 ${s.unit})` : `${s.name} × ${g(a.servings)} ${s.unit}`;
+  // "Oats, 1 × 40 g", "Chipotle Bowl, 2 × bowl": servings of the saved portion.
+  const label = `${s.name}, ${g(a.servings)} × ${s.per}`;
   return finish(db, out, { label, source: s.kind === "meal" ? "saved_meal" : "saved_food", price: a.price, ignored: a.ignored });
 }
 
@@ -182,15 +183,17 @@ const logFood: ConnectorTool = {
   description:
     "Logs something the owner ate to TALOS, for today's logical day. Three ways, and code picks in this order:\n" +
     "1. Saved: saved_name is one of the owner's saved meals or foods (exact name or alias). Its saved numbers are used; " +
-    "any numbers passed are ignored. servings is how many (default 1).\n" +
+    "any numbers passed are ignored. servings is how many the owner said, read from their words ('two' = 2, 'half' = 0.5); " +
+    "leave it out (1) when they didn't say.\n" +
     "2. Stated: name plus calories (and protein if given), only numbers the owner typed. Every number must appear in source_text.\n" +
     "3. Estimate (a photo, or a restaurant meal with no numbers): name plus calories_low, calories_high, protein_low, protein_high. " +
     "Show the owner the ranges, say it is an estimate, and set confirmed to true only after they say yes.\n" +
     "price is optional: only a price the owner typed; it is logged as Food & drink spending linked to the entry. " +
-    "source_text is always the owner's exact words; when answering a question this tool asked, it is their first message and their " +
-    "answer, joined by a new line, so every number still appears in it. The result is saved (with a receipt), needs_input (ask the owner its question; " +
-    "when it lists options, call again with saved_name set to the chosen option exactly, or set confirmed to true after the owner says yes), " +
-    "or refused (say why). Never say something was logged unless the result is saved.",
+    "source_text is every message the owner sent about this food, exactly as written, in order, one per line, so every number " +
+    "they gave appears in it. The result is saved (with a receipt), needs_input (ask the owner its question; when it lists options, " +
+    "they are saved items: call again with saved_name set to the one chosen, exactly; a question with no options is a yes/no check: " +
+    "call again with confirmed true only if they say yes, and log nothing if they say no), or refused (say why). " +
+    "Never say something was logged unless the result is saved.",
   annotations: { readOnlyHint: false, destructiveHint: false },
   inputSchema: {
     type: "object",
@@ -199,10 +202,13 @@ const logFood: ConnectorTool = {
     properties: {
       source_text: {
         type: "string",
-        description: "The owner's message, exactly as written. Answering this tool's question: their first message, a new line, then their answer.",
+        description: "Every message the owner sent about this food, exactly as written, in order, one per line.",
       },
       saved_name: { type: "string", description: "A saved meal or food name or alias, as the owner wrote it, or an option this tool returned." },
-      servings: { type: "number", exclusiveMinimum: 0, description: "How many servings or portions of the saved item. Default 1." },
+      servings: {
+        type: "number", exclusiveMinimum: 0,
+        description: "How many servings or portions of the saved item the owner said ('two' = 2, 'half' = 0.5). Leave out if they didn't say.",
+      },
       name: { type: "string", description: "Short name of the food, in the owner's words (stated or estimate)." },
       calories: { type: "number", minimum: 0, description: "Calories the owner typed." },
       protein: { type: "number", minimum: 0, description: "Grams of protein the owner typed." },
@@ -268,7 +274,7 @@ const logFood: ConnectorTool = {
         return ask(`${s.name} is saved: ${numbersOf(s)}. Log the saved ${s.name} instead of an estimate?`, [optionOf(s)]);
       }
       if (!confirmed && portionWarnings(servings).length) {
-        return ask(`${portionWarnings(servings)[0]} Log ${g(servings)} of ${s.name}?`, ["Yes", "No"]);
+        return ask(`${portionWarnings(servings)[0]} Log ${g(servings)} of ${s.name}?`);
       }
       const given = [
         n.calories != null ? `${cal(n.calories)} cal` : null,
@@ -291,7 +297,7 @@ const logFood: ConnectorTool = {
       const protein = n.protein ?? bareProteinG(text, [n.calories]);
       if (protein == null) return ask(`How much protein was in ${what}?`);
       const warnings = foodWarnings(calories, protein);
-      if (!confirmed && warnings.length) return ask(`${warnings.join(" ")} Log it as typed?`, ["Yes", "No"]);
+      if (!confirmed && warnings.length) return ask(`${warnings.join(" ")} Log it as typed?`);
       const out = await saveTypedFood(db, { date, description: what, calories, protein_g: protein }, LOG_FOOD_TOOL);
       if (out?.status !== "saved" || !out.row) return dbFailed();
       return finish(db, out, { label: what, source: "stated", price });

@@ -254,6 +254,18 @@ describe("log_food: two saved matches (spec 10)", () => {
     expect(first.out).toMatchObject({ status: "needs_input", options: ["Oatmeal (food)", "Oats (food)"] });
     const picked = await food({ saved_name: "Oats (food)", source_text: "oats" }, { tables: { foods } });
     expect(picked.writes).toEqual([{ fn: "log_food_item", args: expect.objectContaining({ p_food_id: "f-oats" }) }]);
+    expect(saved(picked.out).summary).toMatch(/^Logged Oats, 1 × 40 g: /);
+    // Not intercepted by another item whose name or alias is the option text itself.
+    const tricky = [...foods, { id: "f-trick", name: "Oats (food)", aliases: ["oatmeal (food)"], serving_amount: 1, serving_unit: "cup", calories: 1, protein_g: 1 }];
+    for (const option of ["Oats (food)", "Oatmeal (food)"]) {
+      const r = await food({ saved_name: option, source_text: "oats" }, { tables: { foods: tricky } });
+      expect(r.writes[0].args.p_food_id).toBe(option === "Oats (food)" ? "f-oats" : "f-oatmeal");
+    }
+  });
+
+  it("a yes/no check offers no options, so a 'no' can't be sent back as a saved name", async () => {
+    const { out } = await food({ saved_name: "banana", servings: 12, source_text: "12 bananas" });
+    expect(out).toEqual({ status: "needs_input", question: "12 portions is a lot for one entry. Log 12 of Banana?" });
   });
 });
 

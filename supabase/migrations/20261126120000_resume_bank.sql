@@ -21,27 +21,24 @@
 --   {"entries": [{"entry_id": uuid, "bullet_ids": [uuid, ...]}, ...], "skill_lines": [uuid, ...]}
 --   Bank rows are shared, so a copied template (add_resume_template) points at the same rows;
 --   each template's selection is its own.
--- skills_open_tex: the skills block's opening lines as the .tex wrote them (`\begin{itemize}[...]`
---   then `\small{\item{`); '' means lib/resumeTex's default (Jake's SKILLS_OPEN).
 alter table public.resume_templates
   add column preamble_tex text not null default '',
   add column header_tex text not null default '',
-  add column skills_open_tex text not null default '',
   add column section_order text[] not null default '{education,experience,projects,skills}',
   add column base_selection jsonb not null default '{"entries": [], "skill_lines": []}';
 
 -- Undo compares the live row with the action's logged row as a whole. Template actions
--- logged before these columns existed (slice 1's base text edits) lack the five keys, so
+-- logged before these columns existed (slice 1's base text edits) lack the four keys, so
 -- without this they would all come back as 'conflict'. The keys get the values the columns
 -- hold for those rows: the defaults.
 update public.actions
 set before = case when before is not null and not before ? 'preamble_tex'
-                  then before || jsonb_build_object('preamble_tex', '', 'header_tex', '', 'skills_open_tex', '',
+                  then before || jsonb_build_object('preamble_tex', '', 'header_tex', '',
                          'section_order', to_jsonb('{education,experience,projects,skills}'::text[]),
                          'base_selection', '{"entries": [], "skill_lines": []}'::jsonb)
                   else before end,
     after = case when after is not null and not after ? 'preamble_tex'
-                 then after || jsonb_build_object('preamble_tex', '', 'header_tex', '', 'skills_open_tex', '',
+                 then after || jsonb_build_object('preamble_tex', '', 'header_tex', '',
                         'section_order', to_jsonb('{education,experience,projects,skills}'::text[]),
                         'base_selection', '{"entries": [], "skill_lines": []}'::jsonb)
                  else after end
@@ -625,8 +622,7 @@ $$;
 -- ---- Templates ----------------------------------------------------------------------------------
 
 -- What's wrong with a template's fields, or null. Any argument may be null (not checked).
-create function public.resume_template_problem(p_name text, p_preamble text, p_header text, p_order text[], p_selection jsonb, p_base_text text,
-  p_skills_open text default null)
+create function public.resume_template_problem(p_name text, p_preamble text, p_header text, p_order text[], p_selection jsonb, p_base_text text)
 returns text
 language plpgsql
 stable
@@ -638,7 +634,6 @@ begin
   end if;
   if length(coalesce(p_preamble, '')) > 200000 then return 'The preamble is over 200,000 characters.'; end if;
   if length(coalesce(p_header, '')) > 20000 then return 'The header is over 20,000 characters.'; end if;
-  if length(coalesce(p_skills_open, '')) > 2000 then return 'The skills opening is over 2,000 characters.'; end if;
   if length(coalesce(p_base_text, '')) > 100000 then return 'Base resume is over 100,000 characters.'; end if;
   if p_order is not null and (cardinality(p_order) > 12
       or exists (select 1 from unnest(p_order) s where s is null or btrim(s) = '' or length(s) > 100)) then
@@ -652,13 +647,12 @@ end;
 $$;
 
 -- Every argument but the id may be null, which keeps that field as it is. base_text ''
--- clears it (stored as null), as set_template_base_text does. Preamble, header and skills
--- opening are saved exactly as given (skills opening '' means the default). Unchanged is a no-op.
--- p_skills_open_tex comes last so positional calls written before it still work.
+-- clears it (stored as null), as set_template_base_text does. Preamble and header are saved
+-- exactly as given. Unchanged is a no-op.
 create function public.update_resume_template(
   p_id uuid, p_name text default null, p_preamble_tex text default null, p_header_tex text default null,
   p_section_order text[] default null, p_base_selection jsonb default null, p_base_text text default null,
-  p_tool text default 'manual', p_skills_open_tex text default null)
+  p_tool text default 'manual')
 returns jsonb
 language plpgsql
 set search_path = ''
@@ -669,8 +663,7 @@ declare
   v_problem text;
   v_action uuid;
 begin
-  v_problem := public.resume_template_problem(p_name, p_preamble_tex, p_header_tex, p_section_order, p_base_selection, p_base_text,
-    p_skills_open_tex);
+  v_problem := public.resume_template_problem(p_name, p_preamble_tex, p_header_tex, p_section_order, p_base_selection, p_base_text);
   if v_problem is not null then
     return jsonb_build_object('status', 'invalid', 'detail', v_problem);
   end if;
@@ -687,19 +680,16 @@ begin
   v_row.name := coalesce(btrim(p_name), v_before.name);
   v_row.preamble_tex := coalesce(p_preamble_tex, v_before.preamble_tex);
   v_row.header_tex := coalesce(p_header_tex, v_before.header_tex);
-  v_row.skills_open_tex := coalesce(p_skills_open_tex, v_before.skills_open_tex);
   v_row.section_order := coalesce(p_section_order, v_before.section_order);
   v_row.base_selection := coalesce(p_base_selection, v_before.base_selection);
   v_row.base_text := case when p_base_text is null then v_before.base_text else nullif(p_base_text, '') end;
-  if (v_row.name, v_row.preamble_tex, v_row.header_tex, v_row.skills_open_tex, v_row.section_order, v_row.base_selection, v_row.base_text)
-     is not distinct from (v_before.name, v_before.preamble_tex, v_before.header_tex, v_before.skills_open_tex, v_before.section_order,
-                           v_before.base_selection, v_before.base_text) then
+  if (v_row.name, v_row.preamble_tex, v_row.header_tex, v_row.section_order, v_row.base_selection, v_row.base_text)
+     is not distinct from (v_before.name, v_before.preamble_tex, v_before.header_tex, v_before.section_order, v_before.base_selection, v_before.base_text) then
     return jsonb_build_object('status', 'saved', 'row', to_jsonb(v_before), 'action_id', null);
   end if;
 
   update public.resume_templates
-  set name = v_row.name, preamble_tex = v_row.preamble_tex, header_tex = v_row.header_tex, skills_open_tex = v_row.skills_open_tex,
-      section_order = v_row.section_order,
+  set name = v_row.name, preamble_tex = v_row.preamble_tex, header_tex = v_row.header_tex, section_order = v_row.section_order,
       base_selection = v_row.base_selection, base_text = v_row.base_text, updated_at = now()
   where id = p_id
   returning * into v_row;
@@ -712,8 +702,8 @@ begin
 end;
 $$;
 
--- "Add template": a copy of a live template under a new name (preamble, header, skills
--- opening, section order, base selection and base text). The copy's selection points at the same shared bank
+-- "Add template": a copy of a live template under a new name (preamble, header, section
+-- order, base selection and base text). The copy's selection points at the same shared bank
 -- rows; editing the copy changes only the copy's row.
 create function public.add_resume_template(p_source_id uuid, p_name text, p_tool text default 'manual')
 returns jsonb
@@ -738,8 +728,8 @@ begin
     return jsonb_build_object('status', 'invalid', 'detail', 'Another template has that name.');
   end if;
 
-  insert into public.resume_templates (name, base_text, preamble_tex, header_tex, skills_open_tex, section_order, base_selection)
-  values (btrim(p_name), v_src.base_text, v_src.preamble_tex, v_src.header_tex, v_src.skills_open_tex, v_src.section_order, v_src.base_selection)
+  insert into public.resume_templates (name, base_text, preamble_tex, header_tex, section_order, base_selection)
+  values (btrim(p_name), v_src.base_text, v_src.preamble_tex, v_src.header_tex, v_src.section_order, v_src.base_selection)
   returning * into v_row;
 
   insert into public.actions (tool, table_name, row_id, before, after)
@@ -833,7 +823,7 @@ $$;
 --   { "entries": [{ "key", "kind", "title", "org", "tech", "dates_text", "url", "raw_tex", "tags": [],
 --                   "bullets": [{ "key", "body", "format", "tags": [] }] }],
 --     "skill_lines": [{ "key", "category", "body", "tags": [] }],
---     "templates": [{ "name", "preamble_tex", "header_tex", "skills_open_tex", "section_order": [], "base_text",
+--     "templates": [{ "name", "preamble_tex", "header_tex", "section_order": [], "base_text",
 --                     "base_selection": { "entries": [{ "entry_key", "bullet_keys": [] }], "skill_line_keys": [] } }] }
 -- Keys are the script's own (lib/resumeTex's entryKey and bullet keys) and only tie the
 -- payload together; rows are matched as the app matches them:
@@ -845,8 +835,7 @@ $$;
 -- resume_skill_lines_text), and reusing it could change what a template renders.
 -- A match keeps its row: tags are added (never removed), and an entry's other fields are set
 -- from the file. A template is found by name (any case) or added; preamble_tex or header_tex
--- null keeps what it has. skills_open_tex is set from the file ('' = the default opening; absent
--- or null keeps what it has). Every row added or changed gets an actions row (tool p_tool), so a
+-- null keeps what it has. Every row added or changed gets an actions row (tool p_tool), so a
 -- second run with the same files changes nothing and logs nothing.
 -- Errors name positions and keys only, never text.
 create function public.import_resume_bank(p_payload jsonb, p_tool text default 'import')
@@ -1076,27 +1065,23 @@ begin
     v_sel := jsonb_build_object('entries', v_sel_entries, 'skill_lines', v_bids);
     v_order := array(select jsonb_array_elements_text(v_t->'section_order'));
 
-    v_problem := public.resume_template_problem(v_t->>'name', v_t->>'preamble_tex', v_t->>'header_tex', v_order, v_sel, v_t->>'base_text',
-      v_t->>'skills_open_tex');
+    v_problem := public.resume_template_problem(v_t->>'name', v_t->>'preamble_tex', v_t->>'header_tex', v_order, v_sel, v_t->>'base_text');
     if v_problem is not null then
       raise exception 'import_resume_bank: templates[%]: %', v_i, v_problem;
     end if;
 
     select * into v_tpl from public.resume_templates where deleted_at is null and lower(name) = lower(btrim(v_t->>'name')) for update;
     if not found then
-      insert into public.resume_templates (name, preamble_tex, header_tex, skills_open_tex, section_order, base_selection, base_text)
-      values (btrim(v_t->>'name'), coalesce(v_t->>'preamble_tex', ''), coalesce(v_t->>'header_tex', ''), coalesce(v_t->>'skills_open_tex', ''),
-              v_order, v_sel, nullif(v_t->>'base_text', ''))
+      insert into public.resume_templates (name, preamble_tex, header_tex, section_order, base_selection, base_text)
+      values (btrim(v_t->>'name'), coalesce(v_t->>'preamble_tex', ''), coalesce(v_t->>'header_tex', ''), v_order, v_sel, nullif(v_t->>'base_text', ''))
       returning * into v_tpl2;
       insert into public.actions (tool, table_name, row_id, before, after) values (p_tool, 'resume_templates', v_tpl2.id, null, to_jsonb(v_tpl2));
       v_counts := jsonb_set(v_counts, '{templates_added}', to_jsonb((v_counts->>'templates_added')::int + 1));
-    elsif (v_tpl.preamble_tex, v_tpl.header_tex, v_tpl.skills_open_tex, v_tpl.section_order, v_tpl.base_selection, v_tpl.base_text)
+    elsif (v_tpl.preamble_tex, v_tpl.header_tex, v_tpl.section_order, v_tpl.base_selection, v_tpl.base_text)
           is distinct from (coalesce(v_t->>'preamble_tex', v_tpl.preamble_tex), coalesce(v_t->>'header_tex', v_tpl.header_tex),
-                            coalesce(v_t->>'skills_open_tex', v_tpl.skills_open_tex),
                             v_order, v_sel, nullif(v_t->>'base_text', '')) then
       update public.resume_templates
       set preamble_tex = coalesce(v_t->>'preamble_tex', preamble_tex), header_tex = coalesce(v_t->>'header_tex', header_tex),
-          skills_open_tex = coalesce(v_t->>'skills_open_tex', skills_open_tex),
           section_order = v_order, base_selection = v_sel, base_text = nullif(v_t->>'base_text', ''), updated_at = now()
       where id = v_tpl.id
       returning * into v_tpl2;
@@ -1117,7 +1102,7 @@ revoke execute on function
   public.resume_field(text),
   public.resume_selection_problem(jsonb),
   public.resume_entry_problem(text, text, text, text, text, text, text, text[]),
-  public.resume_template_problem(text, text, text, text[], jsonb, text, text),
+  public.resume_template_problem(text, text, text, text[], jsonb, text),
   public.add_resume_entry(text, text, text, text, text, text, text, text[], text),
   public.update_resume_entry(uuid, text, text, text, text, text, text, text[], text),
   public.delete_resume_entry(uuid, text),
@@ -1127,7 +1112,7 @@ revoke execute on function
   public.add_skill_line(text, text, text[], text),
   public.update_skill_line(uuid, text, text, text[], text),
   public.delete_skill_line(uuid, text),
-  public.update_resume_template(uuid, text, text, text, text[], jsonb, text, text, text),
+  public.update_resume_template(uuid, text, text, text, text[], jsonb, text, text),
   public.add_resume_template(uuid, text, text),
   public.search_resume_bullets(text, boolean),
   public.import_resume_bank(jsonb, text)
@@ -1140,7 +1125,7 @@ grant execute on function
   public.resume_field(text),
   public.resume_selection_problem(jsonb),
   public.resume_entry_problem(text, text, text, text, text, text, text, text[]),
-  public.resume_template_problem(text, text, text, text[], jsonb, text, text),
+  public.resume_template_problem(text, text, text, text[], jsonb, text),
   public.add_resume_entry(text, text, text, text, text, text, text, text[], text),
   public.update_resume_entry(uuid, text, text, text, text, text, text, text[], text),
   public.delete_resume_entry(uuid, text),
@@ -1150,7 +1135,7 @@ grant execute on function
   public.add_skill_line(text, text, text[], text),
   public.update_skill_line(uuid, text, text, text[], text),
   public.delete_skill_line(uuid, text),
-  public.update_resume_template(uuid, text, text, text, text[], jsonb, text, text, text),
+  public.update_resume_template(uuid, text, text, text, text[], jsonb, text, text),
   public.add_resume_template(uuid, text, text),
   public.search_resume_bullets(text, boolean),
   public.import_resume_bank(jsonb, text)
@@ -1165,5 +1150,5 @@ grant execute on function
   public.resume_field(text),
   public.resume_selection_problem(jsonb),
   public.resume_entry_problem(text, text, text, text, text, text, text, text[]),
-  public.resume_template_problem(text, text, text, text[], jsonb, text, text)
+  public.resume_template_problem(text, text, text, text[], jsonb, text)
 to service_role;

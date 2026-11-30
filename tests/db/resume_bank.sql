@@ -2,6 +2,7 @@
 -- columns, bullet search and the one-time import. Spec tests I25-I36 (the parts the database
 -- decides), K56, K58, D66, S25 (bank search) and the security cases for the new tables.
 -- Names start with "Zz" so nothing here can meet real bank rows; it all rolls back anyway.
+-- The skills_open_tex cases cover 20261130100000_resume_skills_open, which adds that column.
 
 -- ---- Import (I) ------------------------------------------------------------------------------
 -- What scripts/import-resume.mts sends for two small files: Acme in both (one bullet shared,

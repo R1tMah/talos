@@ -571,10 +571,12 @@ describe("the MCP endpoint", () => {
   it("#23 lists every tool with a title and read-only and destructive annotations", async () => {
     const res = await call("tools/list");
     const { tools } = (await res.json()).result;
-    expect(tools.map((t: Row) => t.name)).toEqual(["log_weight", "log_food", "today_totals", "undo_last"]);
-    // Reads say so; only today_totals is read-only.
+    expect(tools.map((t: Row) => t.name)).toEqual(["log_weight", "log_food", "today_totals", "undo_last", "week_overview", "period_overview", "day_rows", "lift_history"]);
+    // Reads say so; writes don't.
     const readOnly = Object.fromEntries(tools.map((t: { name: string; annotations: { readOnlyHint: boolean } }) => [t.name, t.annotations.readOnlyHint]));
-    expect(readOnly).toEqual({ log_weight: false, log_food: false, today_totals: true, undo_last: false });
+    expect(readOnly).toEqual({ log_weight: false, log_food: false, today_totals: true, undo_last: false,
+      week_overview: true, period_overview: true, day_rows: true, lift_history: true,
+    });
     for (const t of tools) {
       expect(t.title).toEqual(expect.any(String));
       expect(typeof t.annotations.readOnlyHint).toBe("boolean");

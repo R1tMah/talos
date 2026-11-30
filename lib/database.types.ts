@@ -3195,6 +3195,27 @@ export type Database = {
         Args: { p_date: string; p_plan_id: string; p_tool?: string }
         Returns: Json
       }
+      connector_lift_bests: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          lift: string
+          exercise: string
+          bodyweight: boolean
+          sessions: number
+          sets: number
+          best_weight: number | null
+          best_reps: number | null
+          e1rm: number | null
+          max_reps: number | null
+        }[]
+      }
+      connector_week: { Args: { p_from: string; p_to: string }; Returns: Json }
+      connector_week_overview: { Args: { p_end: string }; Returns: Json }
+      connector_period: { Args: { p_from: string; p_to: string; p_monthly: boolean; p_top?: number }; Returns: Json }
+      connector_lift_sessions: {
+        Args: { p_exercise: string; p_from: string; p_to: string; p_offset: number; p_limit: number }
+        Returns: Json
+      }
       targets_for: {
         Args: { p_date: string }
         Returns: {

@@ -49,7 +49,8 @@ function strArg(v: unknown): string | null {
   return typeof v === "string" && v.trim() ? v.trim() : null;
 }
 
-async function ownerToday(db: ConnectorDb, now: Date): Promise<string | null> {
+/** Today's logical day (4am rule) in the owner's timezone from settings, or null when it can't be read. */
+export async function ownerToday(db: ConnectorDb, now: Date): Promise<string | null> {
   const { data, error } = await db.from("settings").select("timezone").eq("id", 1).single();
   if (error || !data) return null;
   return logicalDateIn(data.timezone, now);
@@ -357,7 +358,7 @@ const logFood: ConnectorTool = {
 // ---- today_totals ------------------------------------------------------------------------
 
 /** "YYYY-MM-DD" naming a day on the calendar (not 2026-02-30 or 2026-13-01). */
-function realDate(s: string) {
+export function realDate(s: string) {
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!m) return false;
   const [y, mo, d] = m.slice(1).map(Number);

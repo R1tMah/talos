@@ -447,12 +447,22 @@ describe("undo_last", () => {
     expect(m.rpcs.filter((x) => x.fn === "undo_action").map((x) => x.args.p_action_id)).toEqual([w.action_id]);
   });
 
-  it("a spending row not tied to a food is out of scope", async () => {
-    const spend = { id: "s9", logical_date: TODAY, amount: 30, what: "gas", food_log_id: null, deleted_at: null };
+  // Slice 2 logs manual spending, so a spending row is in scope; one added from a bank transaction isn't.
+  it("a spending row added from a bank transaction is out of scope", async () => {
+    const spend = { id: "s9", logical_date: TODAY, amount: 30, what: "gas", food_log_id: null, finance_transaction_id: "tx9", deleted_at: null };
     const m = model({ spending: [spend] });
-    const a = m.log("log_spending", "spending", "s9", null, spend);
+    const a = m.log("spend_from_transaction", "spending", "s9", null, spend);
     expect(await undo(m, { source_text: "undo" })).toMatchObject({ status: "refused", code: "nothing" });
     expect(await undo(m, { which: a.id, source_text: "undo" })).toMatchObject({ status: "refused", code: "out_of_scope" });
+    expect(m.live("spending")).toHaveLength(1);
+  });
+
+  it("a manual spending row not tied to a food is undone", async () => {
+    const spend = { id: "s9", logical_date: TODAY, amount: 30, what: "gas", food_log_id: null, finance_transaction_id: null, deleted_at: null };
+    const m = model({ spending: [spend] });
+    const a = m.log("log_spending", "spending", "s9", null, spend);
+    expect(receipt(await undo(m, { source_text: "undo" })).undid_action_id).toBe(a.id);
+    expect(m.live("spending")).toEqual([]);
   });
 
   it("an out-of-scope action's row snapshots are never read, by action_id or by 'last'", async () => {
@@ -473,11 +483,11 @@ describe("undo_last", () => {
     }
   });
 
-  it("'last' looks past any number of unrelated spending rows", async () => {
+  it("'last' looks past any number of out-of-scope spending rows", async () => {
     const m = model();
     const w = receipt(await weigh(m, { value: 164, source_text: "164" }));
     for (let i = 0; i < 120; i++) {
-      const s = { id: `s${i}`, amount: 5, what: "coffee", food_log_id: null, deleted_at: null };
+      const s = { id: `s${i}`, amount: 5, what: "coffee", food_log_id: null, finance_transaction_id: `tx${i}`, deleted_at: null };
       m.tables.spending.push(s);
       m.log("log_spending", "spending", s.id, null, s);
     }
@@ -571,10 +581,17 @@ describe("the MCP endpoint", () => {
   it("#23 lists every tool with a title and read-only and destructive annotations", async () => {
     const res = await call("tools/list");
     const { tools } = (await res.json()).result;
-    expect(tools.map((t: Row) => t.name)).toEqual(["log_weight", "log_food", "today_totals", "undo_last"]);
-    // Reads say so; only today_totals is read-only.
+    expect(tools.map((t: Row) => t.name)).toEqual([
+      "log_weight", "log_food", "today_totals", "undo_last",
+      "list_saved_foods", "save_saved_food", "log_spending", "spending_totals", "add_talos_improvement", "add_reminder", "list_reminders", "complete_reminder",
+    ]);
+    // Reads say so, and only reads.
     const readOnly = Object.fromEntries(tools.map((t: { name: string; annotations: { readOnlyHint: boolean } }) => [t.name, t.annotations.readOnlyHint]));
-    expect(readOnly).toEqual({ log_weight: false, log_food: false, today_totals: true, undo_last: false });
+    expect(readOnly).toEqual({
+      log_weight: false, log_food: false, today_totals: true, undo_last: false,
+      list_saved_foods: true, save_saved_food: false, log_spending: false, spending_totals: true,
+      add_talos_improvement: false, add_reminder: false, list_reminders: true, complete_reminder: false,
+    });
     for (const t of tools) {
       expect(t.title).toEqual(expect.any(String));
       expect(typeof t.annotations.readOnlyHint).toBe("boolean");

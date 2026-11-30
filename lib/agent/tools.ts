@@ -214,6 +214,42 @@ export const saveSpending = (db: Db, a: { date: unknown; amount: unknown; what: 
     ...(a.foodLogId ? { p_food_log_id: a.foodLogId } : {}),
   });
 
+/** A new saved meal (one portion with fixed macros). { status: "conflict" } when the name is taken. */
+export const saveNewMeal = (
+  db: Db, a: { name: unknown; aliases: unknown; unit: unknown; calories: unknown; protein_g: unknown }, tool: string,
+) =>
+  rpc(db, "save_meal", {
+    p_name: a.name, p_aliases: a.aliases, p_portion_unit: a.unit, p_calories: a.calories, p_protein_g: a.protein_g, p_tool: tool,
+  });
+
+/** A new library food (one serving with fixed macros). { status: "conflict" } when the name is taken. */
+export const saveNewFood = (
+  db: Db,
+  a: { name: unknown; aliases: unknown; serving_amount: unknown; serving_unit: unknown; calories: unknown; protein_g: unknown },
+  tool: string,
+) =>
+  rpc(db, "save_food", {
+    p_name: a.name, p_aliases: a.aliases, p_serving_amount: a.serving_amount, p_serving_unit: a.serving_unit,
+    p_calories: a.calories, p_protein_g: a.protein_g, p_tool: tool,
+  });
+
+// ---- Notes and reminders writes ----------------------------------------------------------
+// Shared with the Claude connector (lib/connector/notes.ts, reminders.ts). The text is saved as given.
+
+/** A note of one kind (content, journal, personal, talos). */
+export const saveNote = (db: Db, a: { kind: unknown; date: unknown; body: unknown }, tool: string) =>
+  rpc(db, "add_note", { p_kind: a.kind, p_date: a.date, p_body: a.body, p_tool: tool });
+
+/** A general reminder. `surface` is its "show from" day (a long-term reminder); left out, it's an ordinary one. */
+export const saveReminder = (db: Db, a: { body: unknown; due: unknown; date: unknown; surface?: unknown }, tool: string) =>
+  rpc(db, "add_reminder", {
+    p_body: a.body, p_due: a.due, p_date: a.date, ...(a.surface !== undefined ? { p_surface: a.surface } : {}), p_tool: tool,
+  });
+
+/** A "To apply" entry. { status: "conflict" } when the same company and position is already open. */
+export const saveApplicationReminder = (db: Db, a: { company: unknown; position: unknown; date: unknown }, tool: string) =>
+  rpc(db, "add_application_reminder", { p_company: a.company, p_position: a.position, p_date: a.date, p_tool: tool });
+
 const num = (v: unknown) => Number(v);
 const g = (v: unknown) => (Number.isInteger(num(v)) ? String(num(v)) : num(v).toFixed(1));
 
@@ -1149,7 +1185,7 @@ const addNote: ToolDef = {
     };
   },
   async commit(r, db) {
-    const out = await rpc(db, "add_note", { p_kind: r.kind, p_date: r.date, p_body: r.body, p_tool: "add_note" });
+    const out = await saveNote(db, { kind: r.kind, date: r.date, body: r.body }, "add_note");
     if (out?.status !== "saved") return { status: "failed" };
     const body = String(r.body);
     return {
@@ -1311,9 +1347,7 @@ const saveMeal: ToolDef = {
       if (ingredients && ingredients.from !== ingredients.to) changes.push({ field: "Ingredients", from: ingredients.from, to: ingredients.to });
       return { status: "confirm", title: `Change ${before.name}?`, changes, tool: "update_meal", resolved: { id: before.id, ...after } };
     }
-    const out = await rpc(db, "save_meal", {
-      p_name: r.name, p_aliases: r.aliases, p_portion_unit: r.unit, p_calories: r.calories, p_protein_g: r.protein_g, p_tool: "save_meal",
-    });
+    const out = await saveNewMeal(db, { name: r.name, aliases: r.aliases, unit: r.unit, calories: r.calories, protein_g: r.protein_g }, "save_meal");
     if (out?.status === "conflict") return { status: "failed", detail: `A saved meal named "${r.name}" already exists.` };
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     const row = out.row;
@@ -1443,10 +1477,9 @@ const saveFood: ToolDef = {
       if (after.aliases.join(",") !== before.aliases.join(",")) changes.push({ field: "Aliases", from: before.aliases.join(", ") || "–", to: after.aliases.join(", ") });
       return { status: "confirm", title: `Change ${before.name}?`, changes, tool: "apply_food_update", resolved: { id: before.id, ...after } };
     }
-    const out = await rpc(db, "save_food", {
-      p_name: r.name, p_aliases: r.aliases, p_serving_amount: r.serving_amount, p_serving_unit: r.serving_unit,
-      p_calories: r.calories, p_protein_g: r.protein_g, p_tool: "save_food",
-    });
+    const out = await saveNewFood(db, {
+      name: r.name, aliases: r.aliases, serving_amount: r.serving_amount, serving_unit: r.serving_unit, calories: r.calories, protein_g: r.protein_g,
+    }, "save_food");
     if (out?.status === "conflict") return { status: "failed", detail: `A food named "${r.name}" already exists.` };
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     const row = out.row;
@@ -1669,7 +1702,7 @@ const planApplication: ToolDef = {
     return v ? { ...r, position: v } : "Position is required.";
   },
   async commit(r, db) {
-    const out = await rpc(db, "add_application_reminder", { p_company: r.company, p_position: r.position, p_date: r.date, p_tool: "plan_application" });
+    const out = await saveApplicationReminder(db, { company: r.company, position: r.position, date: r.date }, "plan_application");
     if (out?.status === "conflict") return { status: "failed", detail: `${r.company} ${r.position} is already on your list.` };
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     return { status: "saved", label: `To apply: ${out.row.company}, ${out.row.position}`, actionId: out.action_id ?? null };
@@ -1958,7 +1991,7 @@ const addReminder: ToolDef = {
     return { status: "ready", resolved: { body, due, date: ctx.today }, fields, warnings: [] };
   },
   async commit(r, db) {
-    const out = await rpc(db, "add_reminder", { p_body: r.body, p_due: r.due, p_date: r.date, p_tool: "add_reminder" });
+    const out = await saveReminder(db, { body: r.body, due: r.due, date: r.date }, "add_reminder");
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     const body = String(out.row.body);
     const short = body.length > 60 ? `${body.slice(0, 60)}…` : body;
@@ -2028,7 +2061,7 @@ const addLongTermReminder: ToolDef = {
     return { ...r, surface: v };
   },
   async commit(r, db) {
-    const out = await rpc(db, "add_reminder", { p_body: r.body, p_due: r.due, p_date: r.date, p_surface: r.surface, p_tool: "add_long_term_reminder" });
+    const out = await saveReminder(db, { body: r.body, due: r.due, date: r.date, surface: r.surface }, "add_long_term_reminder");
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     const body = String(out.row.body);
     const short = body.length > 60 ? `${body.slice(0, 60)}…` : body;

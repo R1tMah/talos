@@ -3,9 +3,10 @@
 // edit gets its earlier copy back, a row that changed since is a conflict and is left alone,
 // and the undo is logged as its own action (so undoing that is a Redo).
 //
-// Scope: only writes to the data this connector deals in (weights and food) are touched or
-// described, whoever made them (chat, the website or the connector). Anything else in the
-// actions log, such as bank data, journals or settings, is never reverted or read out here.
+// Scope: only writes to the data this connector deals in (weights, food, saved meals and foods,
+// spending, Talos Improvements and reminders) are touched or described, whoever made them
+// (chat, the website or the connector). Anything else in the actions log, such as bank data,
+// journals or settings, is never reverted or read out here.
 //
 // "last" is the most recent in-scope entry in the actions log. If that entry is an undo, the
 // last write was already undone and nothing more is reverted: asking twice never walks back
@@ -18,34 +19,44 @@ import type { ConnectorTool, ToolOutcome } from "./types";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COLS = "id, tool, table_name, row_id, before, after, undone_at, created_at";
 
-/** Tables whose writes the connector may undo. spending only when the row belongs to a food (food_log_id). */
-export const UNDO_TABLES = ["weights", "food_log", "saved_meals", "foods"] as const;
+/**
+ * Tables whose writes the connector may undo: the ones its tools write. Two of them hold rows
+ * that aren't the connector's to touch, so a row there counts only when it's of the right
+ * kind: notes only as Talos Improvements (never journals), and spending only when it wasn't
+ * added from a bank transaction (finance_transaction_id).
+ */
+export const UNDO_TABLES = ["weights", "food_log", "saved_meals", "foods", "spending", "notes", "reminders", "application_reminders"] as const;
 /** "last" reads the log newest first, a page at a time, until it finds an in-scope write. */
 const PAGE = 50;
 const MAX_PAGES = 40;
-/** An action without its row snapshots: enough to decide scope. food_log_id and prior_id come out of the jsonb. */
-const META = "id, tool, table_name, row_id, undone_at, created_at, food_log_id:after->>food_log_id, prior_id:before->>id";
+/** An action without its row snapshots: enough to decide scope. The aliased fields come out of the jsonb. */
+const META = "id, tool, table_name, row_id, undone_at, created_at, food_log_id:after->>food_log_id, prior_id:before->>id, " +
+  "note_kind:after->>kind, finance_id:after->>finance_transaction_id";
 
 type Action = ActionRow & { row_id: string | null; undone_at: string | null; created_at: string };
-type Meta = { id: string; tool: string; table_name: string; row_id: string | null; undone_at: string | null; food_log_id: string | null; prior_id: string | null };
+type Meta = {
+  id: string; tool: string; table_name: string; row_id: string | null; undone_at: string | null;
+  food_log_id: string | null; prior_id: string | null; note_kind?: string | null; finance_id?: string | null;
+};
 type UndoOut = { status?: string; kind?: string; action?: ActionRow & { row_id?: string | null }; redo_id?: string | null };
 
 const refused = (reason: string, code: string): ToolOutcome => ({ status: "refused", reason, code });
 
-/** One rule for both lookups: a single-row write to a weight or food table, or a food's spending row. */
+/** One rule for both lookups: a single-row write to one of UNDO_TABLES, of the right kind there. */
 export function inScope(a: Meta): boolean {
-  if (!a.row_id) return false;
-  if ((UNDO_TABLES as readonly string[]).includes(a.table_name)) return true;
-  return a.table_name === "spending" && !!a.food_log_id;
+  if (!a.row_id || !(UNDO_TABLES as readonly string[]).includes(a.table_name)) return false;
+  if (a.table_name === "notes") return a.note_kind === "talos";
+  if (a.table_name === "spending") return a.finance_id == null;
+  return true;
 }
 
 export const undoLastTool: ConnectorTool = {
   name: "undo_last",
   title: "Undo last TALOS write",
   description:
-    "Undo a weight or food write in TALOS, the same Undo as TALOS chat's button. which: an action_id from a receipt (preferred), or 'last' for the most recent weight or food write. " +
+    "Undo a write in TALOS (a weight, food, saved meal or food, spending, Talos Improvement or reminder), the same Undo as TALOS chat's button. which: an action_id from a receipt (preferred), or 'last' for the most recent such write. " +
     "Works on entries logged from TALOS chat, the website or this connector. Undoing an undo is a redo. " +
-    "Returns saved with a receipt, or refused with the reason (already undone, changed since, not a weight or food write).",
+    "Returns saved with a receipt, or refused with the reason (already undone, changed since, not one of those writes).",
   annotations: { readOnlyHint: false, destructiveHint: true },
   inputSchema: {
     type: "object",
@@ -69,14 +80,14 @@ export const undoLastTool: ConnectorTool = {
     if (which === "last") {
       let found: Meta | undefined;
       for (let page = 0; page < MAX_PAGES && !found; page++) {
-        const { data, error } = await meta().in("table_name", [...UNDO_TABLES, "spending"]).order("created_at", { ascending: false })
+        const { data, error } = await meta().in("table_name", [...UNDO_TABLES]).order("created_at", { ascending: false })
           .range(page * PAGE, page * PAGE + PAGE - 1);
         if (error) throw new Error("couldn't read the actions log");
         const rows = (data ?? []) as unknown as Meta[];
         found = rows.find(inScope);
         if (rows.length < PAGE) break;
       }
-      if (!found) return refused("No weight or food write to undo.", "nothing");
+      if (!found) return refused("No weight, food, spending, Talos Improvement or reminder write to undo.", "nothing");
       picked = (await foodFor(found)) ?? found;
     } else {
       const { data, error } = await meta().eq("id", which).maybeSingle();
@@ -84,7 +95,7 @@ export const undoLastTool: ConnectorTool = {
       if (!data) return refused("No write has that action_id.", "not_found");
       picked = data as unknown as Meta;
       // Out of scope: refused without reading or describing the row.
-      if (!inScope(picked)) return refused("That write isn't a weight or food entry, so it can't be undone from here. Undo it in TALOS.", "out_of_scope");
+      if (!inScope(picked)) return refused("That write isn't one this connector can undo (weights, food, saved meals and foods, spending, Talos Improvements, reminders). Undo it in TALOS.", "out_of_scope");
     }
 
     const full = await db.from("actions").select(COLS).eq("id", picked.id).single();

@@ -1,0 +1,698 @@
+// Slice 2 of the Claude connector (tmp/builders/connector-spec-v2.md): saved meals and foods,
+// spending, Talos Improvements and reminders (spec 5.9, reminder tests 1-8).
+//
+// The database is an in-memory model of the SQL functions the tools call, following their
+// rules: add_reminder / complete_reminder (20261023041619_reminders.sql, with surface_date from
+// 20261106200000_long_term_reminders.sql), add_application_reminder (20261013191216), add_note,
+// log_spending, save_meal and save_food (conflict on a taken name), the open_reminders and
+// open_application_reminders views, and undo_action (soft delete, conflict on a changed row,
+// undo logged as its own action). There is no hard delete: one would throw.
+
+import { describe, expect, it } from "vitest";
+import { TOOLS, type Db } from "@/lib/agent/tools";
+import { writtenActionIds } from "@/lib/connector/mcp";
+import { CONNECTOR_TOOLS } from "@/lib/connector/registry";
+import { fmtSetFor, latestDay, matchReminders } from "@/lib/connector/reminders";
+import { slice2Tools } from "@/lib/connector/slice2";
+import type { ConnectorDb, Receipt, ToolOutcome } from "@/lib/connector/types";
+import { inScope, undoLastTool, UNDO_TABLES } from "@/lib/connector/undo";
+import { fakeDb } from "../helpers/fakeDb";
+
+type Row = Record<string, unknown>;
+
+const TZ = "America/New_York";
+/** Noon in New York on Mon Nov 30: logical day 2026-11-30. */
+const NOW = new Date("2026-11-30T17:00:00Z");
+const TODAY = "2026-11-30";
+/** 02:00 in New York on Dec 1: still logical day Nov 30. */
+const TWO_AM = new Date("2026-12-01T07:00:00Z");
+
+const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const UNDOABLE = new Set(["spending", "saved_meals", "foods", "notes", "reminders", "application_reminders", "applications"]);
+
+function model(seed: Record<string, Row[]> = {}, today = TODAY) {
+  const tables: Record<string, Row[]> = {
+    settings: [{ id: 1, timezone: TZ }], actions: [], reminders: [], application_reminders: [], applications: [],
+    notes: [], spending: [], saved_meals: [], foods: [], ...seed,
+  };
+  let n = 0;
+  let tick = Date.parse("2026-11-30T00:00:00Z");
+  const id = () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`;
+  const stamp = () => new Date((tick += 1000)).toISOString();
+  const rpcs: { fn: string; args: Row }[] = [];
+  const log = (tool: string, table: string, rowId: string | null, before: Row | null, after: Row | null, reverts: string | null = null) => {
+    const a = { id: id(), tool, table_name: table, row_id: rowId, before: before && copy(before), after: after && copy(after), undone_at: null, reverts, created_at: stamp() };
+    tables.actions.push(a);
+    return a;
+  };
+  const insert = (table: string, tool: unknown, row: Row) => {
+    tables[table].push(row);
+    const act = log(String(tool ?? "manual"), table, String(row.id), null, row);
+    return { status: "saved", row: copy(row), action_id: act.id };
+  };
+  const taken = (table: string, name: unknown) =>
+    tables[table].find((r) => r.deleted_at == null && String(r.name).toLowerCase() === String(name).toLowerCase());
+
+  const fns: Record<string, (a: Row) => unknown> = {
+    add_reminder: (a) => insert("reminders", a.p_tool, {
+      id: id(), created_at: stamp(), noted_date: a.p_date, body: a.p_body, due_date: a.p_due ?? null, surface_date: a.p_surface ?? null, done_at: null, deleted_at: null,
+    }),
+    complete_reminder: (a) => {
+      const row = tables.reminders.find((r) => r.id === a.p_id && r.deleted_at == null && r.done_at == null);
+      if (!row) return { status: "not_found" };
+      const before = copy(row);
+      row.done_at = stamp();
+      const act = log(String(a.p_tool ?? "manual"), "reminders", String(row.id), before, row);
+      return { status: "saved", row: copy(row), action_id: act.id };
+    },
+    add_application_reminder: (a) => {
+      const open = openApply().find((r) => String(r.company).toLowerCase() === String(a.p_company).trim().toLowerCase()
+        && String(r.position).toLowerCase() === String(a.p_position).trim().toLowerCase());
+      if (open) return { status: "conflict", existing: copy(open) };
+      return insert("application_reminders", a.p_tool, {
+        id: id(), created_at: stamp(), noted_date: a.p_date, company: String(a.p_company).trim(), position: String(a.p_position).trim(), application_id: null, deleted_at: null,
+      });
+    },
+    add_note: (a) => insert("notes", a.p_tool, { id: id(), kind: a.p_kind, logical_date: a.p_date, body: a.p_body, deleted_at: null }),
+    log_spending: (a) => insert("spending", a.p_tool, {
+      id: id(), created_at: stamp(), logical_date: a.p_date, amount: a.p_amount, what: String(a.p_what).trim(), category: a.p_category ?? "Other",
+      note: null, food_log_id: a.p_food_log_id ?? null, finance_transaction_id: null, deleted_at: null,
+    }),
+    save_meal: (a) => {
+      const t = taken("saved_meals", a.p_name);
+      if (t) return { status: "conflict", existing: copy(t) };
+      return insert("saved_meals", a.p_tool, {
+        id: id(), name: a.p_name, aliases: a.p_aliases ?? [], portion_unit: a.p_portion_unit ?? "serving", calories: a.p_calories, protein_g: a.p_protein_g, price: null, deleted_at: null,
+      });
+    },
+    save_food: (a) => {
+      const t = taken("foods", a.p_name);
+      if (t) return { status: "conflict", existing: copy(t) };
+      return insert("foods", a.p_tool, {
+        id: id(), name: a.p_name, aliases: a.p_aliases ?? [], serving_amount: a.p_serving_amount, serving_unit: a.p_serving_unit, calories: a.p_calories, protein_g: a.p_protein_g, deleted_at: null,
+      });
+    },
+    undo_action: (a) => {
+      const act = tables.actions.find((x) => x.id === a.p_action_id && x.undone_at == null);
+      if (!act) return { status: "not_found" };
+      const table = String(act.table_name);
+      if (!UNDOABLE.has(table) || act.row_id == null) return { status: "unsupported" };
+      const row = tables[table].find((r) => r.id === act.row_id)!;
+      const cur = copy(row);
+      if (!same(cur, act.after)) return { status: "conflict", action: copy(act) };
+      const target = act.before == null ? { ...cur, deleted_at: stamp() } : copy(act.before as Row);
+      for (const [k, v] of Object.entries(target)) if (k !== "id") row[k] = v;
+      const tool = act.tool === "undo" ? "redo" : "undo";
+      if (tool === "redo") tables.actions.find((x) => x.id === act.reverts)!.undone_at = null;
+      act.undone_at = stamp();
+      const mine = log(tool, table, String(act.row_id), cur, row, String(act.id));
+      const described = tool === "redo" ? tables.actions.find((x) => x.id === act.reverts)! : act;
+      return { status: "done", kind: tool, action: copy(described), redo_id: tool === "undo" ? mine.id : null };
+    },
+  };
+
+  // The views, as their SQL defines them (owner_today() is the model's `today`).
+  const openReminders = () => tables.reminders.filter((r) => r.deleted_at == null && r.done_at == null && (r.surface_date == null || String(r.surface_date) <= today));
+  const openApply = () => tables.application_reminders.filter((r) =>
+    r.deleted_at == null && !tables.applications.some((x) => x.id === r.application_id && x.deleted_at == null));
+  const views: Record<string, () => Row[]> = { open_reminders: openReminders, open_application_reminders: openApply };
+
+  const from = (t: string) => {
+    let out = views[t] ? views[t]() : [...(tables[t] ??= [])];
+    let cols = "*";
+    const b: Row = {};
+    const chain = (f: (xs: Row[]) => Row[]) => ((out = f(out)), b);
+    const project = (r: Row) => {
+      if (cols === "*") return copy(r);
+      const o: Row = {};
+      for (const c of cols.split(",").map((s) => s.trim())) {
+        const m = c.match(/^(\w+):(\w+)->>(\w+)$/);
+        if (m) {
+          const v = (r[m[2]] as Row | null)?.[m[3]];
+          o[m[1]] = v == null ? null : String(v);
+        } else o[c] = copy(r[c]);
+      }
+      return o;
+    };
+    const done = (shape: (xs: Row[]) => unknown) => Promise.resolve(shape(out.map(project)));
+    Object.assign(b, {
+      select: (c?: string) => ((cols = c ?? "*"), b),
+      eq: (c: string, v: unknown) => chain((xs) => xs.filter((r) => r[c] === v)),
+      neq: (c: string, v: unknown) => chain((xs) => xs.filter((r) => r[c] !== v)),
+      is: (c: string, v: unknown) => chain((xs) => xs.filter((r) => (v === null ? r[c] == null : r[c] === v))),
+      in: (c: string, vs: unknown[]) => chain((xs) => xs.filter((r) => vs.includes(r[c]))),
+      gte: (c: string, v: string) => chain((xs) => xs.filter((r) => String(r[c]) >= v)),
+      lte: (c: string, v: string) => chain((xs) => xs.filter((r) => String(r[c]) <= v)),
+      order: (c: string, o?: { ascending?: boolean }) =>
+        chain((xs) => [...xs].sort((x, z) => (String(x[c]) < String(z[c]) ? -1 : String(x[c]) > String(z[c]) ? 1 : 0) * (o?.ascending === false ? -1 : 1))),
+      limit: (k: number) => chain((xs) => xs.slice(0, k)),
+      range: (a: number, z: number) => chain((xs) => xs.slice(a, z + 1)),
+      single: () => done((xs) => (xs[0] ? { data: xs[0], error: null } : { data: null, error: { message: "no rows" } })),
+      maybeSingle: () => done((xs) => ({ data: xs[0] ?? null, error: null })),
+      then: (r: (v: unknown) => void, j?: (e: unknown) => void) => done((xs) => ({ data: xs, error: null })).then(r, j),
+      update: () => {
+        throw new Error(`direct update on ${t}`);
+      },
+      delete: () => {
+        throw new Error(`hard delete on ${t}`);
+      },
+    });
+    return b;
+  };
+
+  const db = {
+    from,
+    rpc: async (fn: string, args: Row = {}) => {
+      rpcs.push({ fn, args });
+      const f = fns[fn];
+      if (!f) return { data: null, error: { message: `no rpc ${fn}` } };
+      return { data: f(args), error: null };
+    },
+  } as unknown as ConnectorDb;
+  const live = (t: string) => tables[t].filter((r) => r.deleted_at == null);
+  const writes = () => rpcs.filter((r) => r.fn !== "undo_action");
+  return { db, tables, rpcs, writes, live, log, openReminders, openApply };
+}
+
+type M = ReturnType<typeof model>;
+const tool = (name: string) => slice2Tools.find((t) => t.name === name)!;
+const run = (m: M, name: string, input: Row, now = NOW) => tool(name).run(m.db, input, { now });
+const undo = (m: M, input: Row) => undoLastTool.run(m.db, { source_text: "undo that", ...input }, { now: NOW });
+const receipt = (o: ToolOutcome): Receipt => {
+  if (o.status !== "saved") throw new Error(`expected saved, got ${JSON.stringify(o)}`);
+  return o.receipt;
+};
+const data = (o: ToolOutcome) => {
+  if (o.status !== "ok") throw new Error(`expected ok, got ${JSON.stringify(o)}`);
+  return o.data;
+};
+/** No score, verdict or advice words in anything a tool says. */
+const ADVICE = /\b(great|good|bad|well done|nice|should|try to|too much|on track|over budget|under budget|score|grade|recommend)\b/i;
+
+// ---- Reminders (spec 5.9) --------------------------------------------------------------
+
+describe("add_reminder", () => {
+  it("#1 the reminder text is saved verbatim: the owner's bytes, not the text as passed", async () => {
+    const m = model();
+    const src = "Remind me to Call the LANDLORD re: lease 😅 on friday";
+    const r = receipt(await run(m, "add_reminder", { text: "call the landlord re: lease 😅", show_from: "2026-12-04", source_text: src }));
+    expect(m.tables.reminders[0].body).toBe("Call the LANDLORD re: lease 😅");
+    expect(r).toMatchObject({ table: "reminders", text: "Call the LANDLORD re: lease 😅", action_id: m.tables.actions[0].id });
+    expect(m.tables.actions[0]).toMatchObject({ tool: "mcp:add_reminder", table_name: "reminders" });
+    expect(writtenActionIds({ status: "saved", receipt: r })).toEqual([m.tables.actions[0].id]);
+  });
+
+  it("#1 text that isn't in the owner's words is refused and nothing is written", async () => {
+    const m = model();
+    const o = await run(m, "add_reminder", { text: "phone the landlord", source_text: "remind me to call the landlord" });
+    expect(o).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("#2 a date in the past is refused", async () => {
+    const m = model();
+    const o = await run(m, "add_reminder", { text: "call mom", show_from: "2026-11-29", source_text: "remind me to call mom yesterday" });
+    expect(o).toMatchObject({ status: "refused", code: "past_date" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("#2 the past is by the 4am logical day: at 2am Dec 1 the day is still Nov 30", async () => {
+    const m = model();
+    const r = receipt(await run(m, "add_reminder", { text: "call mom", source_text: "remind me to call mom" }, TWO_AM));
+    expect(r).toMatchObject({ show_from: TODAY, logical_date: TODAY });
+    expect(r.summary).toContain("Set for Mon Nov 30");
+    const m2 = model();
+    expect(await run(m2, "add_reminder", { text: "call mom", show_from: "2026-12-01", source_text: "call mom" }, TWO_AM)).toMatchObject({ status: "saved" });
+  });
+
+  it("#2 more than two years out is refused; two years exactly is kept", async () => {
+    expect(latestDay(TODAY)).toBe("2028-11-30");
+    expect(latestDay("2028-02-29")).toBe("2030-02-28");
+    const m = model();
+    expect(await run(m, "add_reminder", { text: "renew passport", show_from: "2028-12-01", source_text: "renew passport" })).toMatchObject({ status: "refused", code: "too_far" });
+    expect(m.writes()).toEqual([]);
+    const r = receipt(await run(m, "add_reminder", { text: "renew passport", show_from: "2028-11-30", source_text: "renew passport" }));
+    expect(r.summary).toContain("Set for Thu Nov 30, 2028");
+  });
+
+  it("#3 a relative date is echoed back in the receipt, and stored as the show-from day", async () => {
+    const m = model();
+    const r = receipt(await run(m, "add_reminder", { text: "send the rent", show_from: "2026-12-04", source_text: "remind me friday to send the rent" }));
+    expect(r.summary).toBe('Reminder: "send the rent". Set for Fri Dec 4. It shows in the TALOS reminders banner from then, and on the Long-Term Reminders tab until then.');
+    expect(r.show_from).toBe("2026-12-04");
+    expect(m.tables.reminders[0]).toMatchObject({ surface_date: "2026-12-04", due_date: null, noted_date: TODAY });
+    expect(fmtSetFor("2027-03-01", TODAY)).toBe("Mon Mar 1, 2027");
+  });
+
+  it("#3 no date means today: an ordinary reminder, echoed as today", async () => {
+    const m = model();
+    const r = receipt(await run(m, "add_reminder", { text: "buy stamps", source_text: "remind me to buy stamps" }));
+    expect(r.summary).toBe('Reminder: "buy stamps". Set for Mon Nov 30. It\'s in the TALOS reminders banner now.');
+    expect(m.tables.reminders[0].surface_date).toBeNull();
+    expect(m.rpcs[0]).toEqual({ fn: "add_reminder", args: { p_body: "buy stamps", p_due: null, p_date: TODAY, p_surface: null, p_tool: "mcp:add_reminder" } });
+  });
+
+  it.each(["sometime next week", "Friday", "2026-02-30", "12/4", "2026-12-4"])("#4 a date that isn't one calendar day (%s) returns needs_input", async (show) => {
+    const m = model();
+    const o = await run(m, "add_reminder", { text: "call mom", show_from: show, source_text: `call mom ${show}` });
+    expect(o).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("#4 no text asks what the reminder should say", async () => {
+    const m = model();
+    expect(await run(m, "add_reminder", { source_text: "remind me friday" })).toEqual({ status: "needs_input", question: "What should the reminder say?" });
+  });
+
+  it("#5 a reminder for today appears in open_reminders (the banner); one for later only from its day", async () => {
+    const m = model();
+    receipt(await run(m, "add_reminder", { text: "buy stamps", source_text: "remind me to buy stamps" }));
+    receipt(await run(m, "add_reminder", { text: "send the rent", show_from: "2026-12-04", source_text: "send the rent friday" }));
+    expect(m.openReminders().map((r) => r.body)).toEqual(["buy stamps"]);
+    const later = model({ reminders: m.tables.reminders }, "2026-12-04");
+    expect(later.openReminders().map((r) => r.body)).toEqual(["buy stamps", "send the rent"]);
+  });
+
+  it("#6 Undo removes it from the banner (soft delete)", async () => {
+    const m = model();
+    const r = receipt(await run(m, "add_reminder", { text: "buy stamps", source_text: "remind me to buy stamps" }));
+    const u = receipt(await undo(m, { which: r.action_id }));
+    expect(u).toMatchObject({ kind: "undo", table: "reminders", undid_action_id: r.action_id });
+    expect(m.openReminders()).toEqual([]);
+    expect(m.tables.reminders).toHaveLength(1);
+    expect(m.tables.reminders[0].deleted_at).not.toBeNull();
+    // "last" finds it too.
+    const m2 = model();
+    receipt(await run(m2, "add_reminder", { text: "buy stamps", source_text: "remind me to buy stamps" }));
+    receipt(await undo(m2, {}));
+    expect(m2.openReminders()).toEqual([]);
+  });
+
+  it("#8 an apply-to reminder goes on the To apply list (open_application_reminders), with the owner's words", async () => {
+    const m = model();
+    const r = receipt(await run(m, "add_reminder", { application: "stripe", position: "swe intern", source_text: "remind me to apply to Stripe for the SWE Intern role" }));
+    expect(m.openApply()).toMatchObject([{ company: "Stripe", position: "SWE Intern", noted_date: TODAY }]);
+    expect(m.tables.reminders).toEqual([]);
+    expect(m.rpcs[0]).toEqual({ fn: "add_application_reminder", args: { p_company: "Stripe", p_position: "SWE Intern", p_date: TODAY, p_tool: "mcp:add_reminder" } });
+    expect(r).toMatchObject({ table: "application_reminders", company: "Stripe", position: "SWE Intern", show_from: TODAY });
+    expect(r.summary).toBe("To apply: Stripe, SWE Intern. Set for today, Mon Nov 30: it's on the To apply list now.");
+    // Undo takes it off the list.
+    receipt(await undo(m, { which: r.action_id }));
+    expect(m.openApply()).toEqual([]);
+  });
+
+  it("#8 an apply-to reminder without a position asks for one", async () => {
+    const m = model();
+    const o = await run(m, "add_reminder", { application: "Ramp", source_text: "remind me to apply to Ramp" });
+    expect(o).toEqual({ status: "needs_input", question: "Which position at Ramp should go on the To apply list?" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("#8 an apply-to reminder already on the list is refused; a company not in the words is refused", async () => {
+    const m = model();
+    receipt(await run(m, "add_reminder", { application: "Ramp", position: "SWE", source_text: "apply to Ramp SWE" }));
+    expect(await run(m, "add_reminder", { application: "Ramp", position: "SWE", source_text: "apply to Ramp SWE" })).toMatchObject({ status: "refused", code: "already_listed" });
+    expect(await run(m, "add_reminder", { application: "Figma", position: "SWE", source_text: "apply to Ramp SWE" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+  });
+
+  it("#8 an apply-to reminder with a later date asks (the list has no dates)", async () => {
+    const m = model();
+    const o = await run(m, "add_reminder", { application: "Ramp", position: "SWE", show_from: "2026-12-04", source_text: "friday remind me to apply to Ramp SWE" });
+    expect(o).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+  });
+});
+
+describe("list_reminders", () => {
+  it("lists the banner, the ones set for later and the To apply list, with ids; empty says none saved", async () => {
+    const empty = data(await run(model(), "list_reminders", {}));
+    expect(empty).toMatchObject({ banner: "none saved", later: "none saved", to_apply: "none saved" });
+
+    const m = model({
+      reminders: [
+        { id: "r1", created_at: "1", body: "buy stamps", due_date: "2026-12-02", surface_date: null, done_at: null, deleted_at: null },
+        { id: "r2", created_at: "2", body: "renew passport", due_date: null, surface_date: "2027-02-01", done_at: null, deleted_at: null },
+        { id: "r3", created_at: "3", body: "old one", due_date: null, surface_date: null, done_at: "x", deleted_at: null },
+        { id: "r4", created_at: "4", body: "dismissed", due_date: null, surface_date: null, done_at: null, deleted_at: "x" },
+      ],
+      application_reminders: [{ id: "a1", created_at: "1", noted_date: TODAY, company: "Stripe", position: "SWE", application_id: null, deleted_at: null }],
+    });
+    const d = data(await run(m, "list_reminders", {}));
+    expect(d.banner).toEqual([{ reminder_id: "r1", text: "buy stamps", due: "2026-12-02" }]);
+    expect(d.later).toEqual([{ reminder_id: "r2", text: "renew passport", show_from: "2027-02-01" }]);
+    expect(d.to_apply).toEqual([{ reminder_id: "a1", company: "Stripe", position: "SWE" }]);
+    expect(String(d.summary)).not.toMatch(ADVICE);
+  });
+});
+
+describe("complete_reminder", () => {
+  const seed = () => model({
+    reminders: [
+      { id: "11111111-1111-4111-8111-111111111111", created_at: "1", noted_date: TODAY, body: "call the landlord", due_date: null, surface_date: null, done_at: null, deleted_at: null },
+      { id: "22222222-2222-4222-8222-222222222222", created_at: "2", noted_date: TODAY, body: "email landlord about the deposit", due_date: null, surface_date: null, done_at: null, deleted_at: null },
+      { id: "33333333-3333-4333-8333-333333333333", created_at: "3", noted_date: TODAY, body: "buy stamps", due_date: null, surface_date: null, done_at: null, deleted_at: null },
+    ],
+    application_reminders: [{ id: "44444444-4444-4444-8444-444444444444", created_at: "1", noted_date: TODAY, company: "Stripe", position: "SWE", application_id: null, deleted_at: null }],
+  });
+
+  it("#7 two matches ask which one, with each one's id as an option; nothing is changed", async () => {
+    const m = seed();
+    const o = await run(m, "complete_reminder", { text: "landlord", source_text: "done with the landlord thing" });
+    expect(o).toEqual({
+      status: "needs_input",
+      question: '"landlord" matches 2 open reminders: call the landlord; email landlord about the deposit. Which one?',
+      options: [
+        "call the landlord [reminder_id 11111111-1111-4111-8111-111111111111]",
+        "email landlord about the deposit [reminder_id 22222222-2222-4222-8222-222222222222]",
+      ],
+    });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("#7 the picked id marks that one done, and Undo brings it back", async () => {
+    const m = seed();
+    const r = receipt(await run(m, "complete_reminder", { reminder_id: "22222222-2222-4222-8222-222222222222", source_text: "the email one" }));
+    expect(m.rpcs[0]).toEqual({ fn: "complete_reminder", args: { p_id: "22222222-2222-4222-8222-222222222222", p_tool: "mcp:complete_reminder" } });
+    expect(r).toMatchObject({ table: "reminders", row_id: "22222222-2222-4222-8222-222222222222", text: "email landlord about the deposit" });
+    expect(m.openReminders().map((x) => x.body)).toEqual(["call the landlord", "buy stamps"]);
+    receipt(await undo(m, { which: r.action_id }));
+    expect(m.openReminders().map((x) => x.body)).toEqual(["call the landlord", "email landlord about the deposit", "buy stamps"]);
+  });
+
+  it("one match by words is marked done; every word must match", async () => {
+    const m = seed();
+    expect(matchReminders("call landlord", [{ kind: "reminder", id: "x", label: "call the landlord", show_from: null, due: null }])).toHaveLength(1);
+    receipt(await run(m, "complete_reminder", { text: "call the landlord", source_text: "called the landlord" }));
+    expect(m.tables.reminders[0].done_at).not.toBeNull();
+    expect(await run(m, "complete_reminder", { text: "call plumber", source_text: "called the plumber" })).toMatchObject({ status: "refused", code: "not_found" });
+  });
+
+  it("an id that isn't open is refused; an already-done one too", async () => {
+    const m = seed();
+    expect(await run(m, "complete_reminder", { reminder_id: "99999999-9999-4999-8999-999999999999", source_text: "done" })).toMatchObject({ status: "refused", code: "not_found" });
+    receipt(await run(m, "complete_reminder", { reminder_id: "33333333-3333-4333-8333-333333333333", source_text: "done" }));
+    expect(await run(m, "complete_reminder", { reminder_id: "33333333-3333-4333-8333-333333333333", source_text: "done" })).toMatchObject({ status: "refused", code: "not_found" });
+    expect(await run(m, "complete_reminder", { reminder_id: "nope", source_text: "done" })).toMatchObject({ status: "refused", code: "bad_input" });
+  });
+
+  it("a To apply entry isn't checked off here (in TALOS that creates the application)", async () => {
+    const m = seed();
+    const o = await run(m, "complete_reminder", { text: "stripe", source_text: "done with stripe" });
+    expect(o).toMatchObject({ status: "refused", code: "to_apply" });
+    expect(m.writes()).toEqual([]);
+    expect(m.tables.applications).toEqual([]);
+  });
+});
+
+// ---- Saved meals and foods -----------------------------------------------------------------
+
+const MEAL = { id: "m-bowl", name: "Chipotle Bowl", aliases: ["usual bowl"], portion_unit: "bowl", calories: 650, protein_g: 52, price: 14.5, deleted_at: null };
+const FOOD = { id: "f-egg", name: "Egg", aliases: [], serving_amount: 1, serving_unit: "egg", calories: 70, protein_g: 6, deleted_at: null };
+
+describe("list_saved_foods", () => {
+  it("lists saved meals and foods with their saved_id and numbers; empty says none saved", async () => {
+    expect(data(await run(model(), "list_saved_foods", {}))).toMatchObject({ meals: "none saved", foods: "none saved" });
+    const d = data(await run(model({ saved_meals: [MEAL], foods: [FOOD] }), "list_saved_foods", {}));
+    expect(d.meals).toEqual([{ saved_id: "m-bowl", name: "Chipotle Bowl", aliases: ["usual bowl"], per: "bowl", calories: 650, protein_g: 52, price: 14.5 }]);
+    expect(d.foods).toEqual([{ saved_id: "f-egg", name: "Egg", aliases: [], per: "egg", calories: 70, protein_g: 6 }]);
+    expect(String(d.summary)).toBe("Saved meals: Chipotle Bowl (650 cal, 52 g protein per bowl). Foods: Egg (70 cal, 6 g protein per egg).");
+  });
+
+  it("query narrows by name or alias", async () => {
+    const d = data(await run(model({ saved_meals: [MEAL], foods: [FOOD] }), "list_saved_foods", { query: "usual" }));
+    expect(d).toMatchObject({ foods: "none saved", meals: [{ saved_id: "m-bowl" }] });
+  });
+});
+
+describe("save_saved_food", () => {
+  const meal = { kind: "meal", name: "flatbread pizza", unit: "pizza", calories: 820, protein: 45, source_text: "save my Flatbread Pizza: 820 cal, 45g protein per pizza" };
+
+  it("isn't saved until the owner confirms the numbers", async () => {
+    const m = model();
+    const o = await run(m, "save_saved_food", meal);
+    expect(o).toMatchObject({ status: "refused", code: "not_confirmed" });
+    expect(o.status === "refused" && o.reason).toContain("Flatbread Pizza: 820 cal, 45 g protein per pizza");
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("confirmed: saves through save_meal with the owner's words and its own tool name; Undo removes it", async () => {
+    const m = model();
+    const r = receipt(await run(m, "save_saved_food", { ...meal, aliases: ["PIZZA night"], source_text: `${meal.source_text}, call it pizza night`, confirmed: true }));
+    expect(m.rpcs[0]).toEqual({
+      fn: "save_meal",
+      args: { p_name: "Flatbread Pizza", p_aliases: ["pizza night"], p_portion_unit: "pizza", p_calories: 820, p_protein_g: 45, p_tool: "mcp:save_saved_food" },
+    });
+    expect(r).toMatchObject({ table: "saved_meals", saved_id: m.tables.saved_meals[0].id, calories: 820, protein_g: 45, action_id: m.tables.actions[0].id });
+    receipt(await undo(m, { which: r.action_id }));
+    expect(m.live("saved_meals")).toEqual([]);
+  });
+
+  it("a food saves through save_food with its serving", async () => {
+    const m = model();
+    receipt(await run(m, "save_saved_food", { kind: "food", name: "rice", unit: "g", serving_amount: 100, calories: 130, protein: 2.7, confirmed: true, source_text: "save rice: 100 g is 130 cal 2.7g protein" }));
+    expect(m.rpcs[0]).toEqual({
+      fn: "save_food",
+      args: { p_name: "rice", p_aliases: [], p_serving_amount: 100, p_serving_unit: "g", p_calories: 130, p_protein_g: 2.7, p_tool: "mcp:save_saved_food" },
+    });
+  });
+
+  it.each([
+    ["calories", { calories: 900 }],
+    ["protein", { protein: 50 }],
+  ])("%s the owner didn't type is refused", async (_, over) => {
+    const m = model();
+    expect(await run(m, "save_saved_food", { ...meal, ...over, confirmed: true })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("a name or unit not in the owner's words is refused", async () => {
+    const m = model();
+    expect(await run(m, "save_saved_food", { ...meal, name: "pizza flatbread", confirmed: true })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(await run(m, "save_saved_food", { ...meal, unit: "slice", confirmed: true })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+  });
+
+  it("missing numbers ask; a bare grams number counts as protein, as in chat", async () => {
+    const m = model();
+    expect(await run(m, "save_saved_food", { kind: "meal", name: "bowl", source_text: "save bowl" })).toMatchObject({ status: "needs_input" });
+    expect(await run(m, "save_saved_food", { kind: "meal", name: "bowl", calories: 600, source_text: "save bowl 600 cal" })).toMatchObject({ status: "needs_input" });
+    receipt(await run(m, "save_saved_food", { kind: "meal", name: "bowl", calories: 600, confirmed: true, source_text: "save bowl 600 cal 40g" }));
+    expect(m.rpcs[0].args).toMatchObject({ p_calories: 600, p_protein_g: 40 });
+  });
+
+  it("an item already saved (by name or alias) is refused, never changed", async () => {
+    const m = model({ saved_meals: [MEAL] });
+    const o = await run(m, "save_saved_food", { kind: "meal", name: "usual bowl", calories: 700, protein: 50, confirmed: true, source_text: "save usual bowl 700 cal 50g protein" });
+    expect(o).toMatchObject({ status: "refused", code: "already_saved" });
+    expect(m.writes()).toEqual([]);
+  });
+});
+
+// ---- Spending ---------------------------------------------------------------------------
+
+describe("log_spending", () => {
+  it("logs an amount the owner typed with a $, for today, through log_spending; Undo removes it", async () => {
+    const m = model();
+    const r = receipt(await run(m, "log_spending", { amount: 18.4, what: "uber home", category: "Transport", source_text: "Uber home $18.40" }));
+    expect(m.rpcs[0]).toEqual({ fn: "log_spending", args: { p_date: TODAY, p_amount: 18.4, p_what: "Uber home", p_category: "Transport", p_tool: "mcp:log_spending" } });
+    expect(r).toMatchObject({ table: "spending", logical_date: TODAY, amount: 18.4, what: "Uber home", category: "Transport" });
+    expect(r.summary).toBe("Spent $18.40, Uber home (Transport), Nov 30.");
+    receipt(await undo(m, { which: r.action_id }));
+    expect(m.live("spending")).toEqual([]);
+  });
+
+  it.each([
+    ["without a $", "uber home 18.40"],
+    ["a different amount", "uber home $18"],
+    ["a negative one", "uber refund -$18.40"],
+  ])("an amount %s is refused", async (_, src) => {
+    const m = model();
+    expect(await run(m, "log_spending", { amount: 18.4, what: "uber", source_text: src })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("what must be the owner's words; the category must be one of the fixed ones (Other by default)", async () => {
+    const m = model();
+    expect(await run(m, "log_spending", { amount: 12, what: "lunch", source_text: "$12 sandwich" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(await run(m, "log_spending", { amount: 12, what: "sandwich", category: "Food", source_text: "$12 sandwich" })).toMatchObject({ status: "refused", code: "bad_input" });
+    receipt(await run(m, "log_spending", { amount: 12, what: "sandwich", source_text: "$12 sandwich" }));
+    expect(m.rpcs[0].args.p_category).toBe("Other");
+  });
+
+  it("over $1,000 asks first, as chat warns, and saves once confirmed", async () => {
+    const m = model();
+    expect(await run(m, "log_spending", { amount: 1250, what: "laptop", category: "Shopping", source_text: "laptop $1,250" })).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "log_spending", { amount: 1250, what: "laptop", category: "Shopping", confirmed: true, source_text: "laptop $1,250" }));
+  });
+
+  it("a missing amount asks for it typed with a $", async () => {
+    expect(await run(model(), "log_spending", { what: "lunch", source_text: "paid for lunch" })).toMatchObject({ status: "needs_input" });
+  });
+});
+
+describe("spending_totals", () => {
+  /** Thu Dec 3: this month is Dec 1-3; the last 30 days are Nov 4 to Dec 3. */
+  const DEC3 = new Date("2026-12-03T17:00:00Z");
+  const s = (id: string, date: string, amount: number, category: string, extra: Row = {}) =>
+    ({ id, created_at: `${date}T12:00:00Z`, logical_date: date, amount, what: id, category, note: null, food_log_id: null, finance_transaction_id: null, deleted_at: null, ...extra });
+
+  it("no spending says no entries for both periods, never zero", async () => {
+    const d = data(await run(model(), "spending_totals", {}, DEC3));
+    expect(d.this_month).toMatchObject({ label: "December 2026", total: "no entries" });
+    expect(d.last_30_days).toMatchObject({ label: "Last 30 days", total: "no entries" });
+    expect(d.summary).toBe("December 2026: no entries. Last 30 days: no entries.");
+  });
+
+  it("totals by category match a hand-computed sum, for the month and the last 30 days", async () => {
+    const m = model({
+      spending: [
+        s("a", "2026-12-01", 12.5, "Food & drink"),
+        s("b", "2026-12-03", 18.4, "Transport"),
+        s("c", "2026-12-02", 7.25, "Food & drink"),
+        s("d", "2026-11-04", 40, "Groceries"),
+        s("e", "2026-11-03", 99, "Shopping"), // before the 30 days
+        s("f", "2026-12-02", 500, "Shopping", { deleted_at: "x" }), // undone
+      ],
+    });
+    const d = data(await run(m, "spending_totals", {}, DEC3));
+    expect(d.this_month).toEqual({
+      label: "December 2026", from: "2026-12-01", to: "2026-12-03", total: 38.15, entries: 3,
+      categories: [{ category: "Food & drink", amount: 19.75 }, { category: "Transport", amount: 18.4 }],
+    });
+    expect(d.last_30_days).toEqual({
+      label: "Last 30 days", from: "2026-11-04", to: "2026-12-03", total: 78.15, entries: 4,
+      categories: [{ category: "Groceries", amount: 40 }, { category: "Food & drink", amount: 19.75 }, { category: "Transport", amount: 18.4 }],
+    });
+    expect(String(d.summary)).not.toMatch(ADVICE);
+  });
+
+  it("reads only the spending table, never the bank side of Finances", async () => {
+    const m = model({ finance_transactions: [{ id: "tx", amount: 999, description: "ACME" }] });
+    const d = data(await run(m, "spending_totals", {}, DEC3));
+    expect(JSON.stringify(d)).not.toContain("ACME");
+  });
+});
+
+// ---- Talos Improvements -------------------------------------------------------------------
+
+describe("add_talos_improvement", () => {
+  it("saves the owner's exact words as a Talos improvement note through add_note; Undo removes it", async () => {
+    const m = model();
+    const src = "add to talos: Watch tab should show the NEXT 3 events, not 2";
+    const r = receipt(await run(m, "add_talos_improvement", { text: "watch tab should show the next 3 events, not 2", source_text: src }));
+    expect(m.rpcs[0]).toEqual({
+      fn: "add_note", args: { p_kind: "talos", p_date: TODAY, p_body: "Watch tab should show the NEXT 3 events, not 2", p_tool: "mcp:add_talos_improvement" },
+    });
+    expect(r).toMatchObject({ table: "notes", logical_date: TODAY, text: "Watch tab should show the NEXT 3 events, not 2" });
+    receipt(await undo(m, { which: r.action_id }));
+    expect(m.live("notes")).toEqual([]);
+  });
+
+  it("words that aren't the owner's are refused", async () => {
+    const m = model();
+    expect(await run(m, "add_talos_improvement", { text: "Improve the watch tab", source_text: "add to talos: watch tab next 3 events" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(m.writes()).toEqual([]);
+  });
+});
+
+// ---- Undo scope ---------------------------------------------------------------------------
+
+describe("undo_last scope for slice 2", () => {
+  it("every table slice 2 writes is in UNDO_TABLES", () => {
+    for (const t of ["spending", "saved_meals", "foods", "notes", "reminders", "application_reminders"]) expect(UNDO_TABLES).toContain(t);
+  });
+
+  it("a journal note is never undone or described, by 'last' or by its action_id", async () => {
+    const journal = { id: "n1", kind: "journal", logical_date: TODAY, body: "private thoughts", deleted_at: null };
+    const m = model({ notes: [journal] });
+    const a = m.log("add_note", "notes", "n1", null, journal);
+    expect(inScope({ id: a.id, tool: "add_note", table_name: "notes", row_id: "n1", undone_at: null, food_log_id: null, prior_id: null, note_kind: "journal" })).toBe(false);
+    const last = await undo(m, {});
+    const byId = await undo(m, { which: a.id });
+    expect(last).toMatchObject({ status: "refused", code: "nothing" });
+    expect(byId).toMatchObject({ status: "refused", code: "out_of_scope" });
+    expect(JSON.stringify([last, byId])).not.toContain("private");
+    expect(m.live("notes")).toHaveLength(1);
+  });
+
+  it("'last' undoes the newest slice 2 write, past a journal written after it", async () => {
+    const m = model();
+    const r = receipt(await run(m, "add_talos_improvement", { text: "dark mode", source_text: "dark mode" }));
+    const journal = { id: "n9", kind: "personal", logical_date: TODAY, body: "rough day", deleted_at: null };
+    m.tables.notes.push(journal);
+    m.log("add_note", "notes", "n9", null, journal);
+    expect(receipt(await undo(m, {})).undid_action_id).toBe(r.action_id);
+    expect(m.live("notes").map((x) => x.kind)).toEqual(["personal"]);
+  });
+});
+
+// ---- Tool list and outputs ---------------------------------------------------------------------
+
+describe("slice 2 tools", () => {
+  it("are served by the connector, each with a title and annotations, reads marked read-only", () => {
+    const names = slice2Tools.map((t) => t.name);
+    expect(names).toEqual(["list_saved_foods", "save_saved_food", "log_spending", "spending_totals", "add_talos_improvement", "add_reminder", "list_reminders", "complete_reminder"]);
+    for (const t of slice2Tools) {
+      expect(CONNECTOR_TOOLS).toContain(t);
+      expect(t.title.trim()).not.toBe("");
+      expect(t.annotations.readOnlyHint).toBe(["list_saved_foods", "spending_totals", "list_reminders"].includes(t.name));
+    }
+  });
+
+  it("writes refuse without source_text, before touching the database", async () => {
+    for (const t of slice2Tools.filter((x) => !x.annotations.readOnlyHint)) {
+      const m = model();
+      expect(await t.run(m.db, {}, { now: NOW })).toMatchObject({ status: "refused" });
+      expect(m.rpcs).toEqual([]);
+    }
+  });
+});
+
+// ---- Chat is unchanged ----------------------------------------------------------------------
+// The connector reuses chat's writes through shared functions. Chat's commits make exactly the
+// database calls they made before the extraction: same function, same arguments, same tool name.
+
+describe("chat's writes after the extraction", () => {
+  const commit = async (tool: string, resolved: Record<string, unknown>) => {
+    const f = fakeDb();
+    await TOOLS[tool].commit(resolved as never, f.db as Db);
+    return f.rpcs;
+  };
+
+  it("save_meal (create)", async () => {
+    expect(await commit("save_meal", { mode: "create", name: "Bowl", aliases: ["b"], unit: "bowl", calories: 600, protein_g: 40, items: null })).toEqual([
+      { fn: "save_meal", args: { p_name: "Bowl", p_aliases: ["b"], p_portion_unit: "bowl", p_calories: 600, p_protein_g: 40, p_tool: "save_meal" } },
+    ]);
+  });
+
+  it("save_food (create)", async () => {
+    expect(await commit("save_food", { mode: "create", name: "Egg", aliases: [], serving_amount: 1, serving_unit: "egg", calories: 70, protein_g: 6 })).toEqual([
+      { fn: "save_food", args: { p_name: "Egg", p_aliases: [], p_serving_amount: 1, p_serving_unit: "egg", p_calories: 70, p_protein_g: 6, p_tool: "save_food" } },
+    ]);
+  });
+
+  it("add_note", async () => {
+    expect(await commit("add_note", { kind: "talos", date: "2026-10-11", body: "dark mode" })).toEqual([
+      { fn: "add_note", args: { p_kind: "talos", p_date: "2026-10-11", p_body: "dark mode", p_tool: "add_note" } },
+    ]);
+  });
+
+  it("add_reminder: no show-from day is sent", async () => {
+    const rpcs = await commit("add_reminder", { body: "call mom", due: null, date: "2026-10-11" });
+    expect(rpcs).toEqual([{ fn: "add_reminder", args: { p_body: "call mom", p_due: null, p_date: "2026-10-11", p_tool: "add_reminder" } }]);
+    expect("p_surface" in rpcs[0].args).toBe(false);
+  });
+
+  it("add_long_term_reminder", async () => {
+    expect(await commit("add_long_term_reminder", { body: "passport", due: "2027-03-15", date: "2026-10-11", surface: "2027-02-01" })).toEqual([
+      { fn: "add_reminder", args: { p_body: "passport", p_due: "2027-03-15", p_date: "2026-10-11", p_surface: "2027-02-01", p_tool: "add_long_term_reminder" } },
+    ]);
+  });
+
+  it("plan_application", async () => {
+    expect(await commit("plan_application", { company: "Ramp", position: "SWE", date: "2026-10-11" })).toEqual([
+      { fn: "add_application_reminder", args: { p_company: "Ramp", p_position: "SWE", p_date: "2026-10-11", p_tool: "plan_application" } },
+    ]);
+  });
+});

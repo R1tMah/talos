@@ -57,7 +57,7 @@ async function ownerToday(db: ConnectorDb, now: Date): Promise<string | null> {
 
 // ---- The owner's saved meals and foods ---------------------------------------------------
 
-interface Saved {
+export interface Saved {
   kind: "meal" | "food";
   id: string;
   name: string;
@@ -72,10 +72,10 @@ interface Saved {
 
 const KIND_LABEL = { meal: "saved meal", food: "food" } as const;
 /** How an option names a saved item: its name, kind and id. Its id, passed back as saved_id, picks exactly that one. */
-const optionOf = (s: Saved) => `${s.name} (${KIND_LABEL[s.kind]}) [saved_id ${s.id}]`;
-const numbersOf = (s: Saved) => `${cal(s.calories)} cal, ${g(s.protein)} g protein per ${s.per}`;
+export const optionOf = (s: Saved) => `${s.name} (${KIND_LABEL[s.kind]}) [saved_id ${s.id}]`;
+export const numbersOf = (s: Saved) => `${cal(s.calories)} cal, ${g(s.protein)} g protein per ${s.per}`;
 
-async function loadSaved(db: ConnectorDb): Promise<Saved[] | null> {
+export async function loadSaved(db: ConnectorDb): Promise<Saved[] | null> {
   const [meals, foods] = await Promise.all([
     db.from("saved_meals").select("id, name, aliases, portion_unit, calories, protein_g, price").is("deleted_at", null).order("name"),
     db.from("foods").select("id, name, aliases, serving_amount, serving_unit, calories, protein_g").is("deleted_at", null).order("name"),
@@ -357,7 +357,7 @@ const logFood: ConnectorTool = {
 // ---- today_totals ------------------------------------------------------------------------
 
 /** "YYYY-MM-DD" naming a day on the calendar (not 2026-02-30 or 2026-13-01). */
-function realDate(s: string) {
+export function realDate(s: string) {
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!m) return false;
   const [y, mo, d] = m.slice(1).map(Number);

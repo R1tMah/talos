@@ -83,7 +83,7 @@ describe("validateCapture", () => {
     const v = validateCapture(good);
     expect(v.ok && v.input).toEqual({
       action: "to_apply", company: "Stripe", role: "SWE", url: "https://stripe.com/jobs/1?gh_src=x", job_description: `  ${JD}\n`,
-      reminder_date: null, confirm_replace_reminder: null, update_existing_description: null,
+      reminder_date: null, confirm_replace_reminder: null, update_existing_description: null, expected_to_apply_id: null,
     });
   });
   it.each([
@@ -157,7 +157,7 @@ function fakeDb(answers: Record<string, unknown>, tokens = [{ id: "tok", token_h
 
 const input = (over: Partial<CaptureInput> = {}): CaptureInput => ({
   action: "to_apply", company: "Stripe", role: "SWE", url: "https://stripe.com/jobs/1", job_description: JD,
-  reminder_date: null, confirm_replace_reminder: null, update_existing_description: null, ...over,
+  reminder_date: null, confirm_replace_reminder: null, update_existing_description: null, expected_to_apply_id: null, ...over,
 });
 const savedRow = { status: "saved", action_id: "11111111-1111-1111-1111-111111111111", row: { kind: "to_apply", id: "t1", company: "Stripe", position: "SWE" }, reminder_set: false };
 
@@ -213,18 +213,39 @@ describe("runCapture", () => {
     expect(validateCapture({ ...good, update_existing_description: true }).ok).toBe(false);
     expect(validateCapture({ ...good, confirm_replace_reminder: true }).ok).toBe(false);
     const id = "22222222-2222-2222-2222-222222222222";
-    const v = validateCapture({ ...good, confirm_replace_reminder: { id, due_date: "2026-12-01" }, update_existing_description: { id, description_version: EMPTY_MD5 } });
+    const v = validateCapture({ ...good, confirm_replace_reminder: { id, due_date: "2026-12-01" }, update_existing_description: { id, description_version: EMPTY_MD5 }, expected_to_apply_id: id });
     expect(v.ok && [v.input.confirm_replace_reminder, v.input.update_existing_description]).toEqual([{ id, due_date: "2026-12-01" }, { id, description_version: EMPTY_MD5 }]);
+  });
+  it("a reminder question names its to-apply item, and answers apply only to that item, still open", async () => {
+    const q = fakeDb({ extension_find_matches: [m("to_apply", "t1")], extension_mark_applied: { status: "confirm_reminder", existing: { id: "r", due_date: "2026-12-01" } } });
+    expect((await runCapture(q.db as never, input({ action: "applied", reminder_date: "2026-12-09" }))).body).toMatchObject({ status: "confirm_reminder", to_apply_id: "t1" });
+    // The item was dismissed meanwhile: Replace writes nothing, never a new application.
+    const gone = fakeDb({ extension_find_matches: [] });
+    const out = await runCapture(gone.db as never, input({ action: "applied", reminder_date: "2026-12-09", confirm_replace_reminder: { id: "r", due_date: "2026-12-01" }, expected_to_apply_id: "t1" }));
+    expect(out).toMatchObject({ http: 409, body: { status: "changed" } });
+    expect(gone.calls.map((c) => c.fn)).toEqual(["extension_find_matches"]);
+    // Keep current reminder on another item than the one asked about: nothing written.
+    const other = fakeDb({ extension_find_matches: [m("to_apply", "t2")] });
+    expect((await runCapture(other.db as never, input({ action: "applied", expected_to_apply_id: "t1" }))).http).toBe(409);
+    expect(other.calls).toHaveLength(1);
+    // A replace approval without the item is refused outright.
+    expect(validateCapture({ ...good, action: "applied", confirm_replace_reminder: { id: "22222222-2222-2222-2222-222222222222", due_date: null } }).ok).toBe(false);
+  });
+  it("a failed lookup before any write says nothing was saved", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const f = fakeDb({ extension_find_matches: new Error("x") });
+    expect(await runCapture(f.db as never, input())).toMatchObject({ http: 500, body: { status: "error" } });
+    spy.mockRestore();
   });
   it("passes a reminder confirmation question back", async () => {
     const f = fakeDb({ extension_find_matches: [], extension_mark_applied: { status: "confirm_reminder", existing: { id: "r", due_date: "2026-12-01" } } });
     expect((await runCapture(f.db as never, input({ action: "applied", reminder_date: "2026-12-09" }))).body).toEqual({ status: "confirm_reminder", existing: { id: "r", due_date: "2026-12-01" } });
   });
-  it("a database error is a 500, and nothing logged contains the job text", async () => {
+  it("a failed write is reported as unknown (it may have committed), and nothing logged contains the job text", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const f = fakeDb({ extension_find_matches: [], extension_save_to_apply: new Error("x") });
     const out = await runCapture(f.db as never, input());
-    expect(out.http).toBe(500);
+    expect(out).toMatchObject({ http: 502, body: { status: "unknown" } });
     expect(JSON.stringify(spy.mock.calls)).not.toContain("SECRET-JOB-TEXT");
     spy.mockRestore();
   });
@@ -251,6 +272,18 @@ describe("routes", () => {
     expect((await capture(post("capture", good, { authorization: `Bearer ${TOKEN}` }))).status).toBe(401);
     expect((await undo(post("undo", { action_id: "11111111-1111-1111-1111-111111111111" }, { authorization: `Bearer ${TOKEN}` }))).status).toBe(401);
     expect(f.calls).toEqual([]);
+  });
+  it("an unreadable token store is a 503 (fail closed), not a bad token", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const f = fakeDb({});
+    (f.db as { from: unknown }).from = () => {
+      const b = { select: () => b, is: async () => ({ data: null, error: { code: "08006" } }) };
+      return b;
+    };
+    state.db = f.db;
+    expect((await capture(post("capture", good, { authorization: `Bearer ${TOKEN}` }))).status).toBe(503);
+    expect(f.calls).toEqual([]);
+    spy.mockRestore();
   });
   it("refuses a web page origin even with a good token", async () => {
     const f = fakeDb({});

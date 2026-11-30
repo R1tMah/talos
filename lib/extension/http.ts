@@ -5,7 +5,7 @@
 import { createAdminClient } from "@/utils/supabase/admin";
 import { allowedOrigin, corsHeaders } from "./cors";
 import type { Outcome } from "./capture";
-import { checkToken, type ExtensionDb } from "./token";
+import { checkToken, TokenCheckUnavailable, type ExtensionDb } from "./token";
 
 /** Request bodies above this are refused before parsing (a 200,000-character description is well under it). */
 export const MAX_BODY_BYTES = 1_000_000;
@@ -18,7 +18,14 @@ export async function handleExtension(req: Request, run: (db: ExtensionDb, body:
   if (origin && !allowedOrigin(origin)) return reply(403, { status: "refused", error: "Not allowed from this origin." });
   const db = createAdminClient();
   if (!db) return reply(500, { status: "error", error: "SUPABASE_SECRET_KEY is not set." });
-  if (!(await checkToken(db, req))) return reply(401, { status: "unauthorized", error: "Missing or revoked token. Create one at Settings > Extension." });
+  let tokenId: string | null;
+  try {
+    tokenId = await checkToken(db, req);
+  } catch (e) {
+    if (e instanceof TokenCheckUnavailable) return reply(503, { status: "error", error: "TALOS couldn't check the token just now. Nothing was saved; try again." });
+    throw e;
+  }
+  if (!tokenId) return reply(401, { status: "unauthorized", error: "Missing or revoked token. Create one at Settings > Extension." });
 
   const length = Number(req.headers.get("content-length") ?? 0);
   if (length > MAX_BODY_BYTES) return reply(413, { status: "invalid", error: "Request too large." });

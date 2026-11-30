@@ -29,6 +29,8 @@ export interface CaptureInput {
   confirm_replace_reminder: { id: string; due_date: string | null } | null;
   /** The "already saved" row the owner chose to update, as it was shown: updated only if it's still that row, in that state. */
   update_existing_description: { id: string; description_version: string } | null;
+  /** Sent with an answer to a reminder question: the to-apply item it was about (confirm_reminder's to_apply_id). */
+  expected_to_apply_id: string | null;
 }
 
 export type Validated = { ok: true; input: CaptureInput } | { ok: false; error: string };
@@ -76,6 +78,10 @@ export function validateCapture(body: unknown): Validated {
     }
     update = { id: u.id, description_version: u.description_version };
   }
+  const expected = b.expected_to_apply_id ?? null;
+  if (expected !== null && (typeof expected !== "string" || !UUID.test(expected))) return { ok: false, error: "expected_to_apply_id must be an id." };
+  // A replace approval only exists as an answer about one to-apply item.
+  if (replace && !expected) return { ok: false, error: "confirm_replace_reminder needs expected_to_apply_id." };
   return {
     ok: true,
     input: {
@@ -87,6 +93,7 @@ export function validateCapture(body: unknown): Validated {
       reminder_date: reminder,
       confirm_replace_reminder: replace,
       update_existing_description: update,
+      expected_to_apply_id: expected as string | null,
     },
   };
 }
@@ -143,10 +150,22 @@ const call = (db: ExtensionDb, fn: string, args: Record<string, unknown>) =>
 
 const rowOut = (m: { kind: string; id: string; company: string; position: string }) => ({ kind: m.kind, id: m.id, company: m.company, role: m.position });
 
+/** A read failed before anything was written: nothing was saved. */
 const fail = (what: string, code?: string): Outcome => {
   console.error(`extension ${what}:`, code ?? "no data");
-  return { http: 500, body: { status: "error", error: "TALOS couldn't save this. Nothing was reported as saved; try again." } };
+  return { http: 500, body: { status: "error", error: "TALOS couldn't save this. Nothing was saved; try again." } };
 };
+
+/**
+ * A write call failed or answered with nothing usable. The database may have committed before
+ * the reply was lost, so the outcome is unknown, never "nothing was saved".
+ */
+const unknown = (what: string, code?: string): Outcome => {
+  console.error(`extension ${what}:`, code ?? "no data");
+  return { http: 502, body: { status: "unknown", error: "It isn't known whether this was saved. Reload TALOS to check before trying again." } };
+};
+
+const changed: Outcome = { http: 409, body: { status: "changed", error: "That job changed in TALOS meanwhile. Nothing was saved; open the popup again." } };
 
 export async function runCapture(db: ExtensionDb, input: CaptureInput): Promise<Outcome> {
   const found = await call(db, "extension_find_matches", { p_url: input.url, p_company: input.company, p_position: input.role });
@@ -159,8 +178,13 @@ export async function runCapture(db: ExtensionDb, input: CaptureInput): Promise<
   // again, and an approved update never falls through to creating a job.
   if (asked && (decision.kind !== "exists" || decision.match.id !== asked.id || decision.match.description_version !== asked.description_version)) {
     if (decision.kind === "exists") return { http: 200, body: existsBody(decision.match, input) };
-    return { http: 409, body: { status: "changed", error: "That entry changed in TALOS meanwhile. Nothing was saved; open the popup again." } };
+    return changed;
   }
+
+  // An answer to a reminder question (Replace, or Keep current reminder) applies only to the
+  // to-apply item the question was about, still open. Otherwise nothing is written.
+  const target = input.expected_to_apply_id;
+  if (target && (decision.kind !== "apply_to_apply" || decision.match.id !== target)) return changed;
 
   if (decision.kind === "exists") {
     const m = decision.match;
@@ -170,7 +194,7 @@ export async function runCapture(db: ExtensionDb, input: CaptureInput): Promise<
     const idArg = m.kind === "application" ? { p_application_id: m.id } : { p_reminder_id: m.id };
     const out = await call(db, fn, { ...idArg, p_text: input.job_description, p_tool: EXTENSION_TOOL });
     const r = out.data as { status?: string; action_id?: string | null; detail?: string } | null;
-    if (out.error || !r) return fail("update_description", out.error?.code);
+    if (out.error || !r) return unknown("update_description", out.error?.code);
     if (r.status === "saved") return { http: 200, body: { status: "updated", action_id: r.action_id ?? null, row: rowOut(m) } };
     if (r.status === "invalid") return { http: 400, body: { status: "invalid", error: r.detail ?? "Not saved." } };
     return { http: 409, body: { status: "changed", error: "That entry changed meanwhile. Open the popup again." } };
@@ -192,7 +216,10 @@ export async function runCapture(db: ExtensionDb, input: CaptureInput): Promise<
     p_replace_due: input.confirm_replace_reminder?.due_date ?? null,
     p_tool: EXTENSION_TOOL,
   });
-  return saved(out, "mark_applied");
+  const res = saved(out, "mark_applied");
+  // The question names the item it's about, so the answer can be bound to it.
+  if (res.body.status === "confirm_reminder" && decision.kind === "apply_to_apply") res.body.to_apply_id = decision.match.id;
+  return res;
 }
 
 /**
@@ -211,7 +238,7 @@ function existsBody(m: Match, input: CaptureInput) {
 
 function saved(out: Rpc, what: string): Outcome {
   const r = out.data as Record<string, unknown> | null;
-  if (out.error || !r) return fail(what, out.error?.code);
+  if (out.error || !r) return unknown(what, out.error?.code);
   switch (r.status) {
     case "saved": {
       const row = r.row as { kind: string; id: string; company: string; position: string };
@@ -235,7 +262,7 @@ function saved(out: Rpc, what: string): Outcome {
     case "not_found":
       return { http: 409, body: { status: "changed", error: "That job changed in TALOS meanwhile. Open the popup again." } };
     default:
-      return fail(what, String(r.status));
+      return unknown(what, String(r.status));
   }
 }
 
@@ -247,7 +274,7 @@ export async function runUndo(db: ExtensionDb, body: unknown): Promise<Outcome> 
   if (typeof id !== "string" || !UUID.test(id)) return { http: 400, body: { status: "invalid", error: "action_id must be an id from a save." } };
   const out = await call(db, "extension_undo", { p_action_id: id });
   const r = out.data as { status?: string } | null;
-  if (out.error || !r) return fail("undo", out.error?.code);
+  if (out.error || !r) return unknown("undo", out.error?.code);
   switch (r.status) {
     case "done":
       return { http: 200, body: { status: "undone" } };
@@ -260,6 +287,6 @@ export async function runUndo(db: ExtensionDb, body: unknown): Promise<Outcome> 
     case "conflict":
       return { http: 409, body: { status: "conflict", error: "It changed in TALOS since, so nothing was undone. Undo it in TALOS." } };
     default:
-      return fail("undo", String(r.status));
+      return unknown("undo", String(r.status));
   }
 }

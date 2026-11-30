@@ -151,11 +151,11 @@ describe("popup answers", () => {
   const popup = read("popup.js");
   it("follow-ups resend exactly what the first press sent, and the card is locked while a request runs", () => {
     expect(popup).toMatch(/update_existing_description: \{ id: data\.row\.id, description_version: data\.description_version \} \}, c\)/);
-    expect(popup).toMatch(/confirm_replace_reminder: \{ id: data\.existing\.id, due_date: data\.existing\.due_date \?\? null \} \}, c\)/);
+    expect(popup).toMatch(/confirm_replace_reminder: \{ id: data\.existing\.id, due_date: data\.existing\.due_date \?\? null \}, expected_to_apply_id: data\.to_apply_id \}, c\)/);
     expect(popup).toMatch(/"company", "role", "url", "description", "reminder"\]\) \$\(id\)\.disabled = busy/);
   });
   it("Keep current reminder saves the job without touching the reminder", () => {
-    expect(popup).toMatch(/label: "Keep current reminder", run: \(\) => save\(action, \{\}, \{ \.\.\.c, reminder_date: null \}\)/);
+    expect(popup).toMatch(/label: "Keep current reminder", run: \(\) => save\(action, \{ expected_to_apply_id: data\.to_apply_id \}, \{ \.\.\.c, reminder_date: null \}\)/);
   });
   it("only TALOS's own JSON answers say nothing was saved; anything else says it's unknown", () => {
     const sw = popup.slice(popup.indexOf("switch (data.status)"), popup.indexOf("function savedWithUndo"));

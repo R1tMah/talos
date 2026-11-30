@@ -104,7 +104,7 @@ function showResult(text, { isError = false, primary = null, secondary = null } 
 const backToCard = { label: "Back", run: () => ((($("result").hidden = true), ($("card").hidden = false))) };
 const what = (row) => `${row.kind === "application" ? "application" : "to-apply item"}: ${row.company}, ${row.role}`;
 
-const UNKNOWN = "TALOS didn't answer clearly, so it isn't known whether this was saved. Check TALOS before trying again (a second try will say \"already saved\" if it was).";
+const UNKNOWN = "TALOS didn't answer clearly, so it isn't known whether this was saved. Reload TALOS to check before trying again (a second try will say \"already saved\" if it was).";
 
 /**
  * Saves the card. extra: { confirm_replace_reminder } or { update_existing_description }.
@@ -155,9 +155,13 @@ async function save(action, extra = {}, shown = null) {
     }
     case "confirm_reminder":
       return showResult(`This job already has a reminder for ${data.existing.due_date ?? "no date"}. Replace it with ${c.reminder_date}?`, {
-        primary: { label: "Replace", run: () => save(action, { confirm_replace_reminder: { id: data.existing.id, due_date: data.existing.due_date ?? null } }, c) },
+        // Both answers are bound to the to-apply item the question was about: if it's gone, nothing is written.
+        primary: {
+          label: "Replace",
+          run: () => save(action, { confirm_replace_reminder: { id: data.existing.id, due_date: data.existing.due_date ?? null }, expected_to_apply_id: data.to_apply_id }, c),
+        },
         // Save without touching the reminder: the same card, no date.
-        secondary: { label: "Keep current reminder", run: () => save(action, {}, { ...c, reminder_date: null }) },
+        secondary: { label: "Keep current reminder", run: () => save(action, { expected_to_apply_id: data.to_apply_id }, { ...c, reminder_date: null }) },
       });
     case "invalid":
     case "changed":

@@ -37,14 +37,20 @@ export function matchToken(presented: string | null, rows: TokenRow[]): string |
   return hit;
 }
 
-/** Checks the request's bearer token against the live hashes and stamps last_used_at. Null when it isn't valid. */
+/** The token store couldn't be read: the request is refused, but as a temporary failure, not a bad token. */
+export class TokenCheckUnavailable extends Error {}
+
+/**
+ * Checks the request's bearer token against the live hashes and stamps last_used_at. Null when
+ * it isn't valid; throws TokenCheckUnavailable when the hashes can't be read (fail closed).
+ */
 export async function checkToken(db: ExtensionDb, req: Request): Promise<string | null> {
   const presented = bearer(req);
   if (!presented || !TOKEN_RE.test(presented)) return null;
   const { data, error } = await db.from("extension_tokens").select("id, token_hash, revoked_at").is("revoked_at", null);
   if (error) {
     console.error("extension token check:", error.code);
-    return null;
+    throw new TokenCheckUnavailable("token store unavailable");
   }
   const id = matchToken(presented, (data ?? []) as TokenRow[]);
   if (id) {

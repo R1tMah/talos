@@ -47,6 +47,7 @@ export type Database = {
           id: string
           reverts: string | null
           row_id: string | null
+          source_text: string | null
           table_name: string
           tool: string
           undone_at: string | null
@@ -58,6 +59,7 @@ export type Database = {
           id?: string
           reverts?: string | null
           row_id?: string | null
+          source_text?: string | null
           table_name: string
           tool: string
           undone_at?: string | null
@@ -69,6 +71,7 @@ export type Database = {
           id?: string
           reverts?: string | null
           row_id?: string | null
+          source_text?: string | null
           table_name?: string
           tool?: string
           undone_at?: string | null

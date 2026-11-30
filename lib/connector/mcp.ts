@@ -10,7 +10,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import type { ConnectorDb, ConnectorTool } from "./types";
+import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
 
 /** Shorter than this and the env var counts as unset: the token is the only thing guarding the data. */
 export const MIN_TOKEN_LENGTH = 32;
@@ -56,7 +56,10 @@ export function mcpServer(db: ConnectorDb, tools: ConnectorTool[], now: () => Da
     const tool = tools.find((t) => t.name === req.params.name);
     if (!tool) return result({ status: "refused", reason: `No tool named ${req.params.name}.`, code: "unknown_tool" }, true);
     try {
-      return result(await tool.run(db, req.params.arguments ?? {}, { now: now() }));
+      const args = req.params.arguments ?? {};
+      const outcome = await tool.run(db, args, { now: now() });
+      await recordSourceText(db, outcome, args.source_text);
+      return result(outcome);
     } catch (e) {
       // A database failure: code couldn't decide, so the model must not say it was saved.
       console.error(`mcp ${tool.name}:`, e);
@@ -65,6 +68,43 @@ export function mcpServer(db: ConnectorDb, tools: ConnectorTool[], now: () => Da
   });
 
   return server;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Every action a saved receipt names as written by this call: `action_id`, and any nested
+ * `action_id` or `*_action_id` (a priced food's spending). Not `undid_action_id`: that's the
+ * earlier write an undo reversed, which keeps the words it was logged with.
+ */
+export function writtenActionIds(outcome: ToolOutcome): string[] {
+  if (outcome.status !== "saved") return [];
+  const ids = new Set<string>();
+  const walk = (v: unknown) => {
+    if (!v || typeof v !== "object") return;
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+      if ((k === "action_id" || k.endsWith("_action_id")) && k !== "undid_action_id" && typeof x === "string" && UUID.test(x)) ids.add(x);
+      else walk(x);
+    }
+  };
+  walk(outcome.receipt);
+  return [...ids];
+}
+
+/**
+ * Stamps the owner's exact words on the actions rows a saved call wrote (spec 2.8). The
+ * write itself already happened, so a failure here (say, before the source_text migration
+ * is applied) is logged, never reported as a failed save.
+ */
+export async function recordSourceText(db: ConnectorDb, outcome: ToolOutcome, sourceText: unknown): Promise<void> {
+  const ids = writtenActionIds(outcome);
+  if (!ids.length || typeof sourceText !== "string" || !sourceText.trim()) return;
+  try {
+    const { error } = await db.from("actions").update({ source_text: sourceText }).in("id", ids);
+    if (error) console.error("mcp source_text:", error.message);
+  } catch (e) {
+    console.error("mcp source_text:", e);
+  }
 }
 
 /** Answers one Streamable HTTP request with a fresh stateless server. */

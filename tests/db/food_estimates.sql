@@ -1,4 +1,4 @@
--- Food estimates (20261129100000_food_estimates): the estimate columns, log_food_estimate,
+-- Food estimates (20261130130000_food_estimates): the estimate columns, log_food_estimate,
 -- the spending link on log_spending, and Undo across both. Runs only once the migration
 -- is applied.
 

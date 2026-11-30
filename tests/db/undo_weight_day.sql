@@ -1,4 +1,4 @@
--- Undo and Redo keep one live weight per day (20261130110000_undo_weight_day).
+-- Undo and Redo keep one live weight per day (20261130150000_undo_weight_day).
 
 -- Log 164, Undo it, log 166 on the same day: Redo of 164 is refused, and 166 stays the only live weight.
 select pg_temp.put('a', public.save_weight('2099-09-01', 164.0)::text);

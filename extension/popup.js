@@ -24,7 +24,8 @@ function gatherPage() {
   if (selection.trim()) return { url: location.href, title: document.title, jsonLd, selection, mainText: "" };
   const main = document.querySelector('main, [role="main"], article');
   const mainText = main && (main.innerText || "").trim() ? main.innerText : document.body ? document.body.innerText : "";
-  return { url: location.href, title: document.title, jsonLd, selection: "", mainText: (mainText || "").slice(0, 50001) };
+  // Leading space dropped before the cut, so the 50,001st character is real text.
+  return { url: location.href, title: document.title, jsonLd, selection: "", mainText: (mainText || "").trimStart().slice(0, 50001) };
 }
 
 function message(text, isError = false) {
@@ -51,8 +52,9 @@ function fill(fields) {
   $("card").hidden = false;
 }
 
+/** While a request runs, nothing in the card can change, so the answer matches what was sent. */
 function setBusy(busy) {
-  for (const id of ["toApply", "applied", "primary", "secondary"]) $(id).disabled = busy;
+  for (const id of ["toApply", "applied", "primary", "secondary", "company", "role", "url", "description", "reminder"]) $(id).disabled = busy;
 }
 
 /** What the owner sees in the preview, exactly. */
@@ -102,9 +104,15 @@ function showResult(text, { isError = false, primary = null, secondary = null } 
 const backToCard = { label: "Back", run: () => ((($("result").hidden = true), ($("card").hidden = false))) };
 const what = (row) => `${row.kind === "application" ? "application" : "to-apply item"}: ${row.company}, ${row.role}`;
 
-/** Saves the card. extra: { confirm_replace_reminder } or { update_existing_description }. */
-async function save(action, extra = {}) {
-  const c = card();
+const UNKNOWN = "TALOS didn't answer clearly, so it isn't known whether this was saved. Check TALOS before trying again (a second try will say \"already saved\" if it was).";
+
+/**
+ * Saves the card. extra: { confirm_replace_reminder } or { update_existing_description }.
+ * A follow-up (Replace, Update its description) sends `shown`: exactly what the first press
+ * sent, so the answer always matches the question the owner saw.
+ */
+async function save(action, extra = {}, shown = null) {
+  const c = shown || card();
   if (!c.company.trim() || !c.role.trim()) {
     message("Fill in company and role.", true);
     return;
@@ -117,7 +125,7 @@ async function save(action, extra = {}) {
   } catch {
     setBusy(false);
     // The request may have reached TALOS before the connection dropped: don't claim either way.
-    showResult("Lost the connection to TALOS, so it isn't known whether this was saved. Check TALOS before trying again (a second try will say \"already saved\" if it was).", { isError: true, primary: backToCard });
+    showResult(UNKNOWN, { isError: true, primary: backToCard });
     return;
   }
   setBusy(false);
@@ -139,7 +147,7 @@ async function save(action, extra = {}) {
       const offer = c.job_description.trim()
         ? {
             label: data.has_description ? "Replace its description" : "Add this description",
-            run: () => save(action, { update_existing_description: { id: data.row.id, had_description: data.has_description } }),
+            run: () => save(action, { update_existing_description: { id: data.row.id, description_version: data.description_version } }, c),
           }
         : null;
       const note = data.reminder_not_set ? " The reminder date wasn't set; set it in TALOS." : "";
@@ -147,11 +155,19 @@ async function save(action, extra = {}) {
     }
     case "confirm_reminder":
       return showResult(`This job already has a reminder for ${data.existing.due_date ?? "no date"}. Replace it with ${c.reminder_date}?`, {
-        primary: { label: "Replace", run: () => save(action, { confirm_replace_reminder: { id: data.existing.id, due_date: data.existing.due_date ?? null } }) },
-        secondary: { label: "Keep it", run: backToCard.run },
+        primary: { label: "Replace", run: () => save(action, { confirm_replace_reminder: { id: data.existing.id, due_date: data.existing.due_date ?? null } }, c) },
+        // Save without touching the reminder: the same card, no date.
+        secondary: { label: "Keep current reminder", run: () => save(action, {}, { ...c, reminder_date: null }) },
       });
+    case "invalid":
+    case "changed":
+    case "refused":
+    case "error":
+      // TALOS's own answers: its database step is all-or-nothing, so nothing was saved.
+      return showResult(data.error || "Nothing was saved.", { isError: true, primary: backToCard });
     default:
-      return showResult(data.error || `TALOS answered ${http}. Nothing was saved.`, { isError: true, primary: backToCard });
+      // No recognisable answer (a gateway timeout page, say): the save may still have happened.
+      return showResult(UNKNOWN, { isError: true, primary: backToCard });
   }
 }
 

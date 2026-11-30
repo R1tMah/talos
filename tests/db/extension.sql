@@ -55,6 +55,9 @@ select pg_temp.ok('the same link matches the to-apply item',
 select pg_temp.ok('the same company and role match, case and outer spaces ignored',
   (select m->>'kind' = 'to_apply' and (m->>'same_link')::boolean = false and (m->>'has_description')::boolean
    from jsonb_array_elements(public.extension_find_matches('https://other.example.com/', '  zeta ext co ', 'BACKEND ENGINEER')) m));
+select pg_temp.ok('a match carries the md5 of its description (for approvals), never the text',
+  (select m->>'description_version' = md5(E'  Build things.\n\nVerbatim  ') and m::text not like '%Build things%'
+   from jsonb_array_elements(public.extension_find_matches('https://jobs.example.com/zeta/1?utm_source=x', '', '')) m));
 select pg_temp.ok('a different role at the same company does not match',
   jsonb_array_length(public.extension_find_matches('https://other.example.com/', 'Zeta Ext Co', 'Frontend Engineer')) = 0);
 select pg_temp.ok('a second to-apply save for the same company and role creates nothing',

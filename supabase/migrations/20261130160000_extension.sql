@@ -282,7 +282,8 @@ as $$
     select jsonb_build_object('kind', 'application', 'id', a.id, 'company', a.company, 'position', a.position,
                               'created_at', a.created_at,
                               'same_link', a.posting_url is not null and a.posting_url = nullif(btrim(p_url), ''),
-                              'has_description', btrim(coalesce(a.job_description, '')) <> '') as m
+                              'has_description', btrim(coalesce(a.job_description, '')) <> '',
+                              'description_version', md5(coalesce(a.job_description, ''))) as m
     from public.applications a
     where a.deleted_at is null
       and ((a.posting_url is not null and a.posting_url = nullif(btrim(p_url), ''))
@@ -291,7 +292,8 @@ as $$
     select jsonb_build_object('kind', 'to_apply', 'id', r.id, 'company', r.company, 'position', r.position,
                               'created_at', r.created_at,
                               'same_link', r.posting_url is not null and r.posting_url = nullif(btrim(p_url), ''),
-                              'has_description', btrim(coalesce(r.job_description, '')) <> '') as m
+                              'has_description', btrim(coalesce(r.job_description, '')) <> '',
+                              'description_version', md5(coalesce(r.job_description, ''))) as m
     from public.application_reminders r
     left join public.applications l on l.id = r.application_id and l.deleted_at is null
     where r.deleted_at is null and l.id is null

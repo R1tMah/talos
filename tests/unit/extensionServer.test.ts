@@ -108,7 +108,8 @@ describe("validateCapture", () => {
 });
 
 // ---- Branching --------------------------------------------------------------------------------
-const m = (kind: Match["kind"], id: string, same_link = false): Match => ({ kind, id, company: "Stripe", position: "SWE", same_link, has_description: false });
+const m = (kind: Match["kind"], id: string, same_link = false): Match => ({ kind, id, company: "Stripe", position: "SWE", same_link, has_description: false, description_version: EMPTY_MD5 });
+const EMPTY_MD5 = "d41d8cd98f00b204e9800998ecf8427e";
 
 describe("decide", () => {
   it("to-apply: nothing matching is new; anything matching is already saved", () => {
@@ -118,6 +119,10 @@ describe("decide", () => {
   });
   it("a same-link match wins over a company-and-role one", () => {
     expect(decide("to_apply", [m("application", "a"), m("to_apply", "t", true)])).toMatchObject({ match: { id: "t" } });
+  });
+  it("applied: a same-link to-apply item is moved even when another application has the same company and role", () => {
+    expect(decide("applied", [m("application", "old"), m("to_apply", "t", true)])).toMatchObject({ kind: "apply_to_apply", match: { id: "t" } });
+    expect(decide("applied", [m("application", "a", true), m("to_apply", "t")])).toMatchObject({ kind: "exists", match: { id: "a" } });
   });
   it("applied: a matching application is already saved, a to-apply item is moved, else new", () => {
     expect(decide("applied", [m("to_apply", "t"), m("application", "a")])).toMatchObject({ kind: "exists", match: { id: "a" } });
@@ -167,12 +172,12 @@ describe("runCapture", () => {
   it("a duplicate returns already saved and writes nothing", async () => {
     const f = fakeDb({ extension_find_matches: [m("application", "a1")] });
     const out = await runCapture(f.db as never, input());
-    expect(out.body).toEqual({ status: "exists", row: { kind: "application", id: "a1", company: "Stripe", role: "SWE" }, has_description: false });
+    expect(out.body).toEqual({ status: "exists", row: { kind: "application", id: "a1", company: "Stripe", role: "SWE" }, has_description: false, description_version: EMPTY_MD5 });
     expect(f.calls.map((c) => c.fn)).toEqual(["extension_find_matches"]);
   });
   it("asked to, a duplicate's description is updated through set_*_job_description", async () => {
     const f = fakeDb({ extension_find_matches: [m("to_apply", "t1")], set_reminder_job_description: { status: "saved", action_id: "a" } });
-    const out = await runCapture(f.db as never, input({ update_existing_description: { id: "t1", had_description: false } }));
+    const out = await runCapture(f.db as never, input({ update_existing_description: { id: "t1", description_version: EMPTY_MD5 } }));
     expect(out.body).toMatchObject({ status: "updated", action_id: "a" });
     expect(f.calls[1]).toEqual({ fn: "set_reminder_job_description", args: { p_reminder_id: "t1", p_text: JD, p_tool: "extension" } });
   });
@@ -188,16 +193,16 @@ describe("runCapture", () => {
   });
   it("an approved description update applies only to the row shown, in the state shown, and never creates a job", async () => {
     // A description was added in TALOS meanwhile: ask again, write nothing.
-    const a = fakeDb({ extension_find_matches: [{ ...m("to_apply", "t1"), has_description: true }] });
-    expect((await runCapture(a.db as never, input({ update_existing_description: { id: "t1", had_description: false } }))).body).toMatchObject({ status: "exists", has_description: true });
+    const a = fakeDb({ extension_find_matches: [{ ...m("to_apply", "t1"), has_description: true, description_version: "0123456789abcdef0123456789abcdef" }] });
+    expect((await runCapture(a.db as never, input({ update_existing_description: { id: "t1", description_version: EMPTY_MD5 } }))).body).toMatchObject({ status: "exists", has_description: true });
     expect(a.calls.map((c) => c.fn)).toEqual(["extension_find_matches"]);
     // A different row now matches: ask again.
     const b = fakeDb({ extension_find_matches: [m("application", "a9")] });
-    expect((await runCapture(b.db as never, input({ update_existing_description: { id: "t1", had_description: false } }))).body).toMatchObject({ status: "exists", row: { id: "a9" } });
+    expect((await runCapture(b.db as never, input({ update_existing_description: { id: "t1", description_version: EMPTY_MD5 } }))).body).toMatchObject({ status: "exists", row: { id: "a9" } });
     expect(b.calls).toHaveLength(1);
     // The row is gone: 409, and no new job.
     const c = fakeDb({ extension_find_matches: [] });
-    expect((await runCapture(c.db as never, input({ update_existing_description: { id: "t1", had_description: false } }))).http).toBe(409);
+    expect((await runCapture(c.db as never, input({ update_existing_description: { id: "t1", description_version: EMPTY_MD5 } }))).http).toBe(409);
     expect(c.calls).toHaveLength(1);
   });
   it("already saved with a picked date says the reminder wasn't set", async () => {
@@ -208,8 +213,8 @@ describe("runCapture", () => {
     expect(validateCapture({ ...good, update_existing_description: true }).ok).toBe(false);
     expect(validateCapture({ ...good, confirm_replace_reminder: true }).ok).toBe(false);
     const id = "22222222-2222-2222-2222-222222222222";
-    const v = validateCapture({ ...good, confirm_replace_reminder: { id, due_date: "2026-12-01" }, update_existing_description: { id, had_description: true } });
-    expect(v.ok && [v.input.confirm_replace_reminder, v.input.update_existing_description]).toEqual([{ id, due_date: "2026-12-01" }, { id, had_description: true }]);
+    const v = validateCapture({ ...good, confirm_replace_reminder: { id, due_date: "2026-12-01" }, update_existing_description: { id, description_version: EMPTY_MD5 } });
+    expect(v.ok && [v.input.confirm_replace_reminder, v.input.update_existing_description]).toEqual([{ id, due_date: "2026-12-01" }, { id, description_version: EMPTY_MD5 }]);
   });
   it("passes a reminder confirmation question back", async () => {
     const f = fakeDb({ extension_find_matches: [], extension_mark_applied: { status: "confirm_reminder", existing: { id: "r", due_date: "2026-12-01" } } });

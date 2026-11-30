@@ -28,7 +28,7 @@ export interface CaptureInput {
   /** The reminder a confirm_reminder answer showed, sent back with "Replace": it's replaced only if it's still that one, with that date. */
   confirm_replace_reminder: { id: string; due_date: string | null } | null;
   /** The "already saved" row the owner chose to update, as it was shown: updated only if it's still that row, in that state. */
-  update_existing_description: { id: string; had_description: boolean } | null;
+  update_existing_description: { id: string; description_version: string } | null;
 }
 
 export type Validated = { ok: true; input: CaptureInput } | { ok: false; error: string };
@@ -71,10 +71,10 @@ export function validateCapture(body: unknown): Validated {
   let update: CaptureInput["update_existing_description"] = null;
   if (b.update_existing_description != null) {
     const u = b.update_existing_description as Record<string, unknown>;
-    if (typeof u !== "object" || typeof u.id !== "string" || !UUID.test(u.id) || typeof u.had_description !== "boolean") {
-      return { ok: false, error: "update_existing_description must be the row shown: { id, had_description }." };
+    if (typeof u !== "object" || typeof u.id !== "string" || !UUID.test(u.id) || typeof u.description_version !== "string" || !/^[0-9a-f]{32}$/.test(u.description_version)) {
+      return { ok: false, error: "update_existing_description must be the row shown: { id, description_version }." };
     }
-    update = { id: u.id, had_description: u.had_description };
+    update = { id: u.id, description_version: u.description_version };
   }
   return {
     ok: true,
@@ -99,6 +99,8 @@ export interface Match {
   position: string;
   same_link: boolean;
   has_description: boolean;
+  /** md5 of the stored description, so an approval can tell it hasn't changed since it was shown. */
+  description_version: string;
 }
 
 export type Decision =
@@ -119,6 +121,9 @@ const best = (ms: Match[]) =>
  */
 export function decide(action: CaptureAction, matches: Match[]): Decision {
   if (action === "to_apply") return matches.length ? { kind: "exists", match: best(matches) } : { kind: "new_to_apply" };
+  // The same link is the stronger match: it decides before any company-and-role match does.
+  const linked = matches.filter((m) => m.same_link);
+  if (linked.length) matches = linked;
   const apps = matches.filter((m) => m.kind === "application");
   if (apps.length) return { kind: "exists", match: best(apps) };
   const items = matches.filter((m) => m.kind === "to_apply");
@@ -152,7 +157,7 @@ export async function runCapture(db: ExtensionDb, input: CaptureInput): Promise<
   // An approved description update applies only to the row the owner was shown, still in the
   // state shown. Anything else (gone, a different row, a description added meanwhile) asks
   // again, and an approved update never falls through to creating a job.
-  if (asked && (decision.kind !== "exists" || decision.match.id !== asked.id || decision.match.has_description !== asked.had_description)) {
+  if (asked && (decision.kind !== "exists" || decision.match.id !== asked.id || decision.match.description_version !== asked.description_version)) {
     if (decision.kind === "exists") return { http: 200, body: existsBody(decision.match, input) };
     return { http: 409, body: { status: "changed", error: "That entry changed in TALOS meanwhile. Nothing was saved; open the popup again." } };
   }
@@ -199,6 +204,7 @@ function existsBody(m: Match, input: CaptureInput) {
     status: "exists",
     row: rowOut(m),
     has_description: m.has_description,
+    description_version: m.description_version,
     ...(input.reminder_date ? { reminder_not_set: true } : {}),
   };
 }

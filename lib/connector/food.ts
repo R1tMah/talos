@@ -27,6 +27,15 @@ const g = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const cal = (n: number) => fmtNum(Math.round(n));
 const money = (n: number) => `$${n.toFixed(2)}`;
 
+/**
+ * Amounts the owner wrote as money: "$16.50", "16.50 dollars", "paid 16", "cost 12".
+ * A price must be one of these, so a calorie or protein number can't pass as one.
+ */
+export function moneyTyped(n: number, text: string): boolean {
+  const re = /\$\s?(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s?(?:dollars?|bucks|usd)\b|\b(?:paid|spent|spend|cost|costs|price)\s+\$?\s?(\d+(?:\.\d+)?)/gi;
+  return [...text.matchAll(re)].some((m) => Number(m[1] ?? m[2] ?? m[3]) === n);
+}
+
 /** A number argument: null when left out, "bad" when it's there but not a usable number. */
 function numArg(v: unknown): number | null | "bad" {
   if (v === undefined || v === null) return null;
@@ -191,8 +200,9 @@ const logFood: ConnectorTool = {
     "price is optional: only a price the owner typed; it is logged as Food & drink spending linked to the entry. " +
     "source_text is every message the owner sent about this food, exactly as written, in order, one per line, so every number " +
     "they gave appears in it. The result is saved (with a receipt), needs_input (ask the owner its question; when it lists options, " +
-    "they are saved items: call again with saved_name set to the one chosen, exactly; a question with no options is a yes/no check: " +
-    "call again with confirmed true only if they say yes, and log nothing if they say no), or refused (say why). " +
+    "they are saved items: call again with saved_name set to the one chosen, exactly; when it asks for something (a number, a name), " +
+    "call again with their answer added to source_text; when it asks whether to log something as it is, call again with confirmed " +
+    "true only if they say yes, and log nothing if they say no), or refused (say why). " +
     "Never say something was logged unless the result is saved.",
   annotations: { readOnlyHint: false, destructiveHint: false },
   inputSchema: {
@@ -243,7 +253,9 @@ const logFood: ConnectorTool = {
     // A price is only ever one the owner typed.
     if (n.price != null) {
       if (n.price <= 0) return refused("price must be more than 0.", "bad_input");
-      if (!typed(n.price, text)) return refused(`${n.price} isn't in the owner's message, so it can't be logged as the price.`, "not_in_source_text");
+      if (!moneyTyped(n.price, text)) {
+        return refused(`The owner didn't write ${n.price} as a price ("$${n.price}", "paid ${n.price}"), so it can't be logged as one.`, "not_in_source_text");
+      }
     }
     const price = n.price == null ? null : Math.round(n.price * 100) / 100;
     if (n.servings != null && n.servings <= 0) return refused("servings must be more than 0.", "bad_input");

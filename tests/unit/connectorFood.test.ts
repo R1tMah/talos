@@ -285,6 +285,21 @@ describe("log_food: price (spec 11)", () => {
     expect(writes).toEqual([]);
   });
 
+  it("a calorie or protein number can't pass as the price", async () => {
+    for (const price of [600, 40]) {
+      const { out, writes } = await food({ name: "ramen", calories: 600, protein: 40, price, source_text: "ramen was 600 cal 40 g protein" });
+      expect(out).toMatchObject({ status: "refused", code: "not_in_source_text" });
+      expect(writes).toEqual([]);
+    }
+  });
+
+  it.each([
+    ["ramen $16.50", 16.5], ["ramen 16.50 dollars", 16.5], ["ramen, paid 16", 16], ["ramen cost $ 12", 12], ["spent 9 on ramen", 9],
+  ])("%s is a price of %s", async (text, price) => {
+    const { writes } = await food({ saved_name: "banana", price, source_text: text });
+    expect(writes.map((w) => w.fn)).toEqual(["log_food_item", "log_spending"]);
+  });
+
   it("a priced saved meal logs its own price through log_saved_meal", async () => {
     const { out, writes } = await food({ saved_name: "chipotle bowl", source_text: "chipotle bowl" });
     expect(writes.map((w) => w.fn)).toEqual(["log_saved_meal"]);

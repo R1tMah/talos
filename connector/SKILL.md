@@ -22,7 +22,11 @@ The tools enforce the rules; this is how to use them well.
 
 - `source_text` is every message the owner sent about this food, exactly as written, in order, one per line ("I ate\nChicken bowl 600\n40 g"). Every number you pass must be one they typed, except an estimate's range and `servings`, which is how many they said in words ("two", "half"). Leave `servings` out when they didn't say.
 - Never say something was saved until the tool returns `saved`. Then repeat its receipt summary.
-- If it returns `needs_input`, ask its question. If it lists options, those are saved items: call again with `saved_name` set to the one they pick, exactly. A question with no options is a yes/no check: call again with `confirmed: true` only if they say yes; if they say no, log nothing.
+- If it returns `needs_input`, ask its question.
+  - Options listed: those are saved items. Call again with `saved_name` set to the one they pick, exactly.
+  - It asks for something (protein, calories, what they ate): call again with their answer added to `source_text`.
+  - It asks whether to log something as it is ("Log it as typed?"): call again with `confirmed: true` only if they say yes; if they say no, log nothing.
+- A price counts only when they wrote it as money: "$14", "14 dollars", "paid 14".
 - If it returns `refused`, say why, in its words.
 
 ## Never

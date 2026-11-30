@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Send this job to TALOS",
+  "version": "0.1.0",
+  "description": "On a job posting, check the company, role, link and description, then save it to your TALOS to-apply list or applications.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["https://talos-ap6p.vercel.app/*", "http://localhost:3000/*"],
+  "action": {
+    "default_title": "Send this job to TALOS",
+    "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; base-uri 'none'; form-action 'none'"
+  }
+}

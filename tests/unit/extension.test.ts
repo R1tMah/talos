@@ -1,0 +1,165 @@
+// The Chrome extension itself (extension/): the rule-based extractor (spec tests 1-3, 12),
+// its settings, and static checks on the manifest and the popup (spec 6, tests 13-14).
+
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { decodeEntities, extractJob, fromJsonLd, fromTitle, isLinkedIn, isReadablePage, MAX_DESCRIPTION } from "../../extension/extract.js";
+import { DEFAULT_BASE, normalizeBase, validToken } from "../../extension/settings.js";
+
+const dir = new URL("../../extension/", import.meta.url).pathname;
+const read = (f: string) => readFileSync(`${dir}${f}`, "utf8");
+
+// ---- Extraction ------------------------------------------------------------------------------
+const posting = (o: Record<string, unknown>) => JSON.stringify({ "@context": "https://schema.org", "@type": "JobPosting", ...o });
+
+describe("extract: JobPosting JSON-LD (spec 1)", () => {
+  it("pre-fills company and role from JobPosting", () => {
+    const f = extractJob({ url: "https://boards.example.com/1", title: "Careers", jsonLd: [posting({ title: "Software Engineer, Payments", hiringOrganization: { "@type": "Organization", name: "Stripe" } })] });
+    expect(f).toMatchObject({ company: "Stripe", role: "Software Engineer, Payments", url: "https://boards.example.com/1" });
+  });
+  it("finds it inside an array, an @graph, or among other blocks", () => {
+    expect(fromJsonLd([JSON.stringify([{ "@type": "WebSite" }, { "@type": "JobPosting", title: "SRE", hiringOrganization: { name: "Ramp" } }])])).toEqual({ company: "Ramp", role: "SRE" });
+    expect(fromJsonLd([JSON.stringify({ "@graph": [{ "@type": "Organization" }, { "@type": ["JobPosting"], title: "ML Engineer", hiringOrganization: "Figma" }] })])).toEqual({ company: "Figma", role: "ML Engineer" });
+    expect(fromJsonLd(["not json {", JSON.stringify({ "@type": "BreadcrumbList" }), posting({ title: "PM", hiringOrganization: { name: "Notion" } })])).toEqual({ company: "Notion", role: "PM" });
+  });
+  it("decodes HTML entities and drops tags in values", () => {
+    expect(fromJsonLd([posting({ title: "R&amp;D Engineer &#8211; C&#x2B;&#x2B;", hiringOrganization: { name: "AT&amp;T&nbsp;Labs" } })])).toEqual({ company: "AT&T Labs", role: "R&D Engineer – C++" });
+    expect(fromJsonLd([posting({ title: "<b>Backend</b>  Engineer", hiringOrganization: { name: "X" } })]).role).toBe("Backend Engineer");
+    expect(decodeEntities("&unknown; &#0; &lt;")).toBe("&unknown; &#0; <");
+  });
+  it("JSON-LD wins per field; the title fills only what it lacks", () => {
+    expect(extractJob({ title: "Job Application for Data Engineer at Acme", jsonLd: [posting({ hiringOrganization: { name: "Acme Corp" } })] })).toMatchObject({ company: "Acme Corp", role: "Data Engineer" });
+  });
+});
+
+describe("extract: title fallback, blanks stay blank (spec 2)", () => {
+  it.each([
+    ["Job Application for Software Engineer at Stripe", "Stripe", "Software Engineer"],
+    ["Job Application for Software Engineer at Stripe - Greenhouse", "Stripe", "Software Engineer"],
+    ["Senior Engineer @ Linear", "Linear", "Senior Engineer"],
+    ["Backend Engineer at Ramp", "Ramp", "Backend Engineer"],
+  ])("%s", (title, company, role) => expect(fromTitle(title)).toEqual({ company, role }));
+  it.each([
+    "Software Engineer - Stripe | Careers",
+    "Stripe - Software Engineer",
+    "Careers",
+    "Engineer at Stripe at Home",
+    "Jobs | Acme",
+    "",
+  ])("leaves %j blank rather than guess", (title) => expect(fromTitle(title)).toEqual({ company: "", role: "" }));
+  it("with neither, company and role are blank", () => {
+    expect(extractJob({ url: "https://x.example/", title: "Open roles", mainText: "Some text" })).toMatchObject({ company: "", role: "" });
+  });
+});
+
+describe("extract: job description (spec 3)", () => {
+  it("selected text becomes the description, as selected", () => {
+    const f = extractJob({ selection: "  We build things.\n\nRequirements:\n- Go  ", mainText: "the whole page" });
+    expect(f).toMatchObject({ description: "  We build things.\n\nRequirements:\n- Go  ", descriptionSource: "selection", cut: false });
+    expect(f.chars).toBe(f.description.length);
+  });
+  it("with no selection, the page text, up to 50,000 characters, and says when it was cut", () => {
+    const short = extractJob({ selection: "   ", mainText: "  Page text  " });
+    expect(short).toMatchObject({ description: "Page text", descriptionSource: "page", cut: false });
+    const long = extractJob({ mainText: "a".repeat(MAX_DESCRIPTION + 1) });
+    expect(long).toMatchObject({ chars: 50_000, cut: true });
+    expect(extractJob({ mainText: "b".repeat(MAX_DESCRIPTION) }).cut).toBe(false);
+  });
+  it("never splits an emoji at the cut", () => {
+    const f = extractJob({ mainText: `${"a".repeat(MAX_DESCRIPTION - 1)}\u{1F600}tail` });
+    expect(f.cut).toBe(true);
+    expect(f.description.endsWith("a")).toBe(true);
+  });
+  it("the popup shows the count and the cut note", () => {
+    const js = read("popup.js");
+    expect(js).toContain("Cut at 50,000 characters.");
+    expect(js).toMatch(/characters\$\{/);
+  });
+});
+
+describe("LinkedIn (spec 12)", () => {
+  it.each(["https://www.linkedin.com/jobs/view/1", "https://linkedin.com/", "https://de.linkedin.com/jobs", "https://LINKEDIN.COM./x"])("%s is LinkedIn", (u) => expect(isLinkedIn(u)).toBe(true));
+  it.each(["https://notlinkedin.com/", "https://linkedin.com.evil.example/", "garbage"])("%s is not", (u) => expect(isLinkedIn(u)).toBe(false));
+  it("the popup disables saving and gives the manual-paste message before reading the page", () => {
+    const js = read("popup.js");
+    const init = js.slice(js.indexOf("async function init()"));
+    const li = init.indexOf("if (isLinkedIn(url))");
+    expect(li).toBeGreaterThan(0);
+    const branch = init.slice(li, init.indexOf("}", init.indexOf("return;", li)) + 1);
+    expect(branch).toMatch(/\.disabled = true/);
+    expect(branch).toMatch(/Paste this job into TALOS by hand/);
+    expect(li).toBeLessThan(init.indexOf("executeScript"));
+  });
+  it("only ordinary web pages are read", () => {
+    expect(isReadablePage("chrome://extensions")).toBe(false);
+    expect(isReadablePage("https://chromewebstore.google.com/x")).toBe(false);
+    expect(isReadablePage("https://jobs.example.com/1")).toBe(true);
+  });
+});
+
+// ---- Settings ------------------------------------------------------------------------------------
+describe("extension settings", () => {
+  it("defaults to production, allows https anywhere and http only on localhost", () => {
+    expect(normalizeBase("")).toBe(DEFAULT_BASE);
+    expect(DEFAULT_BASE).toBe("https://talos-ap6p.vercel.app");
+    expect(normalizeBase("http://localhost:3000/settings")).toBe("http://localhost:3000");
+    expect(normalizeBase("https://talos.example.com/")).toBe("https://talos.example.com");
+    expect(normalizeBase("http://talos.example.com")).toBeNull();
+    expect(normalizeBase("https://user:pw@talos.example.com")).toBeNull();
+    expect(normalizeBase("javascript:alert(1)")).toBeNull();
+  });
+  it("accepts only tokens shaped like create_extension_token's", () => {
+    expect(validToken(`talos_ext_${"0f".repeat(32)}`)).toBe(true);
+    expect(validToken("talos_ext_short")).toBe(false);
+  });
+});
+
+// ---- Static checks ----------------------------------------------------------------------------------
+describe("manifest and permissions (spec 6)", () => {
+  const manifest = JSON.parse(read("manifest.json"));
+  it("is Manifest V3 with activeTab, scripting and storage only", () => {
+    expect(manifest.manifest_version).toBe(3);
+    expect([...manifest.permissions].sort()).toEqual(["activeTab", "scripting", "storage"]);
+    expect(manifest.optional_permissions).toBeUndefined();
+    expect(manifest.optional_host_permissions).toBeUndefined();
+  });
+  it("has no host permission beyond TALOS (production, and localhost for development)", () => {
+    expect(manifest.host_permissions).toEqual(["https://talos-ap6p.vercel.app/*", "http://localhost:3000/*"]);
+  });
+  it("has no content scripts, no background worker, nothing web-accessible, no remote code", () => {
+    for (const k of ["content_scripts", "background", "web_accessible_resources", "externally_connectable"]) expect(manifest[k]).toBeUndefined();
+    expect(manifest.content_security_policy.extension_pages).toMatch(/script-src 'self'/);
+    for (const f of readdirSync(dir).filter((x) => x.endsWith(".html"))) {
+      for (const m of read(f).matchAll(/<(?:script|link)[^>]*(?:src|href)="([^"]+)"/g)) expect(m[1]).not.toMatch(/^(https?:)?\/\//);
+    }
+  });
+});
+
+describe("privacy (spec 13, 14)", () => {
+  const js = readdirSync(dir).filter((f) => f.endsWith(".js")).map((f) => [f, read(f)] as const);
+  it("nothing in the extension logs (so no job text reaches a console)", () => {
+    for (const [, src] of js) expect(src).not.toMatch(/console\./);
+  });
+  it("no analytics or third-party addresses", () => {
+    for (const [f, src] of js) {
+      const urls = [...src.matchAll(/https?:\/\/[^\s"'`)]+/g)].map((m) => m[0]).filter((u) => !u.startsWith("https://talos-ap6p.vercel.app") && !u.startsWith("http://localhost"));
+      expect(urls, f).toEqual([]);
+    }
+  });
+  it("the only network call is post(), used only by save and undo, which run only from button clicks", () => {
+    const popup = read("popup.js");
+    expect([...popup.matchAll(/\bfetch\(/g)]).toHaveLength(1);
+    expect(popup.slice(popup.indexOf("async function post("), popup.indexOf("function showResult("))).toContain("fetch(");
+    for (const [f, src] of js) if (f !== "popup.js") expect(src, f).not.toMatch(/\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket/);
+    // Apart from its definition, post( appears only inside save() and undo().
+    const callers = [...popup.matchAll(/(?<!function )\bpost\(/g)].map((m) => {
+      const before = popup.slice(0, m.index);
+      return before.slice(before.lastIndexOf("\nasync function ") + 16).split("(")[0];
+    });
+    expect(new Set(callers)).toEqual(new Set(["save", "undo"]));
+    // init() starts saves only from click listeners, never directly.
+    const init = popup.slice(popup.indexOf("async function init()"));
+    for (const m of init.matchAll(/\bsave\(/g)) expect(init.slice(Math.max(0, (m.index ?? 0) - 40), m.index)).toMatch(/addEventListener\("click", \(\) => $/);
+    expect(init).not.toMatch(/\bundo\(|\bpost\(/);
+  });
+});

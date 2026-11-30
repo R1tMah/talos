@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Send this job to TALOS: options</title>
+    <link rel="stylesheet" href="popup.css" />
+    <style>
+      body { width: auto; max-width: 560px; margin: 24px auto; padding: 0 16px; }
+    </style>
+  </head>
+  <body>
+    <h1>Send this job to TALOS</h1>
+    <form id="form">
+      <label>
+        TALOS address
+        <input id="base" type="url" placeholder="https://talos-ap6p.vercel.app" autocomplete="off" />
+      </label>
+      <p class="note">
+        Leave blank for https://talos-ap6p.vercel.app. Use http://localhost:3000 for development. Only those two are in the
+        extension's host permissions; any other https address works only because the TALOS server allows calls from Chrome
+        extensions.
+      </p>
+      <label>
+        Token
+        <input id="token" type="password" placeholder="talos_ext_…" autocomplete="off" spellcheck="false" />
+      </label>
+      <p class="note">Create it in TALOS: Settings › Extension. It's kept only in this browser's extension storage.</p>
+      <div class="buttons">
+        <button type="submit" id="save">Save</button>
+      </div>
+      <p id="status" role="status"></p>
+    </form>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

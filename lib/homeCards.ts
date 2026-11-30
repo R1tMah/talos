@@ -38,7 +38,6 @@ export const HOME_CARDS = [
     // Before: shown only when Callbacks was archived. Untouched, that's still how it behaves.
     { key: "statuses", label: "Applications by status", on: false },
   ] },
-  { key: "resume", title: "Resume", rows: [{ key: "templates", label: "Templates", on: true }] },
   { key: "journals", title: "Journals", rows: GROUPS.journals.map((j) => ({ key: j.key, label: `${j.label} entries`, on: true })) },
   { key: "learning", title: "Learning", rows: [
     { key: "next", label: "Next lesson", on: true },

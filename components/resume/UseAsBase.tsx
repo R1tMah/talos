@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { baseSummary, entryLabel, type BaseSelection } from "@/lib/resumeBank";
 import { fmtDay, toISO } from "@/lib/date";
+import { resumeHref } from "@/lib/resumeTab";
 import { baseFromDraft, baseTextOf, latestDraft, sameProposal, type Draft, type EntryFieldsTex, type JobOwner, type LeftOut, type StoredDraft } from "@/lib/resumeBuilder";
 import { copyLatexBlockers, type CopyBlocker } from "@/lib/resumeTex/index";
 import { bankApi, loadBank, type Bank, type TemplateRow } from "@/lib/resumeBankData";
@@ -12,8 +13,8 @@ import s from "./bank.module.css";
 
 export const fieldsLabel = (f: EntryFieldsTex) => entryLabel({ kind: f.kind, title: f.title ?? null, org: f.org ?? null });
 
-/** The Resume tab's Base section, open on one template (app/tabs/resume). */
-export const baseHref = (templateId: string) => `/tabs/resume?tab=base&template=${encodeURIComponent(templateId)}`;
+/** Recruiting › Resume's Base section, open on one template. */
+export const baseHref = (templateId: string) => resumeHref("base", templateId);
 
 type Proposal = ReturnType<typeof baseFromDraft> & { template: TemplateRow; draft: Draft; blockers: CopyBlocker[]; bank: Bank };
 

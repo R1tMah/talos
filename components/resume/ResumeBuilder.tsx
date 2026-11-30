@@ -57,13 +57,14 @@ import { dataChanged, showToast, undo } from "@/lib/undo";
 import { CopyPrompt } from "./CopyPrompt";
 import { fieldsLabel, LatestTailorDraft, UseAsBase, type BaseSaved } from "./UseAsBase";
 import b from "./builder.module.css";
+import { resumeHref } from "@/lib/resumeTab";
 import k from "./bank.module.css";
 import r from "./resume.module.css";
 
 const jobHref = (o: JobOwner) => (o.kind === "application" ? `/tabs/applications/${o.id}` : `/tabs/applications/to-apply/${o.id}`);
-/** The Resume tab's sections (app/tabs/resume). */
-const BANK_HREF = "/tabs/resume?tab=bank";
-const TEMPLATES_HREF = "/tabs/resume?tab=templates";
+/** Recruiting › Resume's sections. */
+const BANK_HREF = resumeHref("bank");
+const TEMPLATES_HREF = resumeHref("templates");
 
 /** A bullet's text for reading: plain as typed; raw shown as plain when it converts, else as written. */
 function readable(x: BulletText): { text: string; raw: boolean } {
@@ -941,7 +942,7 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
   if (!job) return layout;
   return (
     <main className={`screen ${b.wide}`}>
-      <ScreenHeader title={`Tailor · ${job.company}`} back={isJobOwner(owner) ? jobHref(owner) : "/tabs/resume"} />
+      <ScreenHeader title={`Tailor · ${job.company}`} back={isJobOwner(owner) ? jobHref(owner) : resumeHref()} />
       {layout}
     </main>
   );

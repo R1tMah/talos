@@ -22,7 +22,7 @@ import {
   type BuilderTemplate,
   type Draft,
 } from "@/lib/resumeBuilder";
-import { RESUME_SECTIONS, resumeSection } from "@/lib/resumeTab";
+import { RESUME_SECTIONS, resumeHref, resumeSection } from "@/lib/resumeTab";
 import { ARCHIVABLE } from "@/lib/tabs";
 import { generate } from "@/lib/resumeTex";
 
@@ -71,19 +71,29 @@ describe("The Resume tab", () => {
     expect(resumeSection("nope")).toBe("base");
   });
 
-  it("is always on: it isn't archivable, and the TALOS page links to it without an archive check", () => {
+  it("is a tab of Recruiting and always on: not archivable, and the switch always offers it", () => {
     expect(ARCHIVABLE.map((t) => t.key as string)).not.toContain("resume");
-    const page = read("app/tabs/page.tsx");
-    expect(page).toMatch(/title="Resume"\n\s+href="\/tabs\/resume"/);
-    expect(page).not.toMatch(/shown\("resume"\)/);
-    // Its card shows counts only (head-only count queries), never resume text.
-    // Only bullets of live entries count: a removed entry's bullets keep their own deleted_at empty.
-    expect(page).toMatch(/from\("resume_bullets"\)\.select\("id, resume_entries!inner\(id\)", \{ count: "exact", head: true \}\)\.is\("deleted_at", null\)\.is\("resume_entries\.deleted_at", null\)/);
+    const rec = read("app/tabs/recruiting/Recruiting.tsx");
+    // Unconditional (no archive check), after Interviews.
+    expect(rec).toMatch(/\{ value: RESUME_TAB, label: "Resume" \},\n\s+\];/);
+    expect(rec).toMatch(/<ResumeTab switcher=\{switcher\} \/>/);
+    expect(read("app/tabs/recruiting/page.tsx")).toMatch(/tab === RESUME_TAB \? "resume"/);
+    // No separate card on the TALOS page any more: Recruiting's card leads there.
+    expect(read("app/tabs/page.tsx")).not.toMatch(/title="Resume"|resume_bullets/);
+  });
+
+  it("resumeHref puts Resume in Recruiting, with the section and template in the URL", () => {
+    expect(resumeHref()).toBe("/tabs/recruiting?tab=resume");
+    expect(resumeHref("bank")).toBe("/tabs/recruiting?tab=resume&section=bank");
+    expect(resumeHref("base", "a b/c")).toBe("/tabs/recruiting?tab=resume&section=base&template=a+b%2Fc");
+    // The old address redirects, keeping the section it named.
+    const old = read("app/tabs/resume/page.tsx");
+    expect(old).toMatch(/redirect\(resumeHref\(resumeSection\(tab\), typeof template === "string" \? template : null\)\)/);
   });
 
   it("(R1 #4) while a section's full-screen editor is open, the header and switch aren't rendered behind it", () => {
     const tab = read("app/tabs/resume/ResumeTab.tsx");
-    expect(tab).toMatch(/\{!fullScreen && \(\n\s+<>\n\s+<ScreenHeader title="Resume"/);
+    expect(tab).toMatch(/\{!fullScreen && \(\n\s+<>\n\s+<ScreenHeader title="Recruiting" back="\/tabs" \/>\n\s+\{switcher\}/);
     expect(tab).toMatch(/<BaseBuilder templateId=\{template\} onFullScreen=\{setFullScreen\} \/>/);
     expect(tab).toMatch(/<FilesAndPrompt onFullScreen=\{setFullScreen\} \/>/);
     expect(read("components/resume/FilesAndPrompt.tsx")).toMatch(/onFullScreen\?\.\(covering\);/);
@@ -99,16 +109,17 @@ describe("The Resume tab", () => {
 
   it("the section and Base's template live in the URL, and links between sections go through it", () => {
     const tab = read("app/tabs/resume/ResumeTab.tsx");
-    expect(tab).toMatch(/resumeSection\(params\.get\("tab"\)\)/);
+    expect(tab).toMatch(/resumeSection\(params\.get\("section"\)\)/);
+    expect(tab).toMatch(/q\.set\("tab", RESUME_TAB\);\n\s+q\.set\("section", t\);/);
     expect(tab).toMatch(/<BaseBuilder templateId=\{template\}/);
     expect(tab).toMatch(/<ResumeBank part="templates" \/>/);
     expect(tab).toMatch(/<FilesAndPrompt/);
-    expect(read("components/resume/UseAsBase.tsx")).toMatch(/\/tabs\/resume\?tab=base&template=\$\{encodeURIComponent\(templateId\)\}/);
+    expect(read("components/resume/UseAsBase.tsx")).toMatch(/baseHref = \(templateId: string\) => resumeHref\("base", templateId\)/);
   });
 
   it("Settings › Resumes only links to the tab now, and its editors moved to Files & prompt", () => {
     const settings = read("app/settings/resumes/page.tsx");
-    for (const t of ["base", "bank", "templates", "files"]) expect(settings).toContain(`href="/tabs/resume?tab=${t}"`);
+    for (const t of ["base", "bank", "templates", "files"]) expect(settings).toContain(`href={resumeHref("${t}")}`);
     expect(settings).not.toMatch(/FullScreenEditor|usePromptSources|DownloadAllResumes/);
     const files = read("components/resume/FilesAndPrompt.tsx");
     expect(files).toMatch(/resumeApi\.setPrompt/);

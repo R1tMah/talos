@@ -1,12 +1,11 @@
-import { Suspense } from "react";
-import { PageSkeleton } from "@/components/Skeleton";
-import { ResumeTab } from "./ResumeTab";
+import { redirect } from "next/navigation";
+import { resumeHref, resumeSection } from "@/lib/resumeTab";
 
-/** /tabs/resume?tab=base|bank|templates|files, plus &template=<id> to open Base on one template. */
-export default function Page() {
-  return (
-    <Suspense fallback={<PageSkeleton />}>
-      <ResumeTab />
-    </Suspense>
-  );
+/**
+ * Resume moved into Recruiting (/tabs/recruiting?tab=resume&section=…). The old address
+ * (/tabs/resume?tab=base|bank|templates|files&template=<id>) still lands on the same section.
+ */
+export default async function Page({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
+  const { tab, template } = await searchParams;
+  redirect(resumeHref(resumeSection(tab), typeof template === "string" ? template : null));
 }

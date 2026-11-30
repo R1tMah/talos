@@ -29,6 +29,7 @@ import { SKILLS_OPEN } from "@/lib/resumeTex";
 import { showToast } from "@/lib/undo";
 import { Snippet } from "./JdSearch";
 import { BaseLink } from "./UseAsBase";
+import { resumeHref } from "@/lib/resumeTab";
 import s from "./bank.module.css";
 import r from "./resume.module.css";
 
@@ -700,7 +701,7 @@ function BankSearch({ refresh }: { refresh: unknown }) {
 // ---- Page -----------------------------------------------------------------------------------
 
 /**
- * A part of the Resume tab (app/tabs/resume), inside its screen: "bank" is the entries, bullets,
+ * A part of Recruiting › Resume (app/tabs/resume/ResumeTab.tsx), inside its screen: "bank" is the entries, bullets,
  * skill lines and search; "templates" is each template's preamble, header, skills opening and
  * section order, plus Add template.
  */
@@ -721,7 +722,7 @@ export function ResumeBank({ part }: { part: "bank" | "templates" }) {
     return (
       <>
         <p className="faint" style={{ margin: 0, fontSize: "var(--t-sm)" }}>
-          The LaTeX around your bullets, per template. The base resume itself is edited in <Link href="/tabs/resume?tab=base">Base</Link>.
+          The LaTeX around your bullets, per template. The base resume itself is edited in <Link href={resumeHref("base")}>Base</Link>.
         </p>
         <Templates templates={data.templates} />
       </>
@@ -732,7 +733,7 @@ export function ResumeBank({ part }: { part: "bank" | "templates" }) {
     <>
       <p className="faint" style={{ margin: 0, fontSize: "var(--t-sm)" }}>
         Your own bullets, by entry. Editing here changes the bank only; a resume already saved with an application never changes. To change a base
-        resume, use <Link href="/tabs/resume?tab=base">Base</Link>.
+        resume, use <Link href={resumeHref("base")}>Base</Link>.
       </p>
       <BankSearch refresh={data} />
       {groups.map((g) => (

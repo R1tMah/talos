@@ -359,10 +359,9 @@ describe("Slice 2 privacy and security (X59-X64)", () => {
     for (const t of ["resume_entries", "resume_bullets", "resume_skill_lines", "resume_templates"]) expect(backup).toContain(`"${t}"`);
   });
 
-  it("the old bank route (a static segment beside /tabs/applications/[id]) redirects to the Resume tab's Bank, and Settings and Applications link to the tab", () => {
-    expect(read("app/tabs/applications/resume-bank/page.tsx")).toContain('redirect("/tabs/resume?tab=bank")');
-    expect(read("app/settings/resumes/page.tsx")).toContain('href="/tabs/resume?tab=bank"');
-    expect(read("app/tabs/recruiting/ApplicationsScreen.tsx")).toContain('href="/tabs/resume"');
+  it("the old bank route (a static segment beside /tabs/applications/[id]) redirects to Recruiting › Resume's Bank, and Settings links there", () => {
+    expect(read("app/tabs/applications/resume-bank/page.tsx")).toContain('redirect(resumeHref("bank"))');
+    expect(read("app/settings/resumes/page.tsx")).toContain('href={resumeHref("bank")}');
     expect(read("app/tabs/resume/ResumeTab.tsx")).toContain('<ResumeBank part="bank" />');
   });
 

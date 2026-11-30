@@ -22,9 +22,9 @@ export function FullScreenEditor({
   return (
     <div className="editor" role="dialog" aria-modal aria-label={title}>
       <div className="editor-bar">
-        <div style={{ width: 88, display: "flex" }}>{left}</div>
+        <div style={{ minWidth: 88, display: "flex" }}>{left}</div>
         <span className="editor-title">{title}</span>
-        <div style={{ width: 88, display: "flex", justifyContent: "flex-end", gap: 4 }}>
+        <div style={{ minWidth: 88, display: "flex", justifyContent: "flex-end", gap: 4 }}>
           {right}
           <button type="button" className="btn btn-ghost btn-sm" style={{ color: "var(--accent)", fontWeight: 600 }} onClick={onDone}>
             Done

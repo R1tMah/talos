@@ -5,6 +5,9 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { DataTable } from "@/components/DataTable";
 import { ApplyReminders } from "@/components/ApplyReminders";
 import { ExportButton } from "@/components/ExportButton";
+import { IconChevron } from "@/components/Icons";
+import { JdSearch } from "@/components/resume/JdSearch";
+import Link from "next/link";
 import { FormSheet, type Field } from "@/components/FormSheet";
 import { PageSkeleton } from "@/components/Skeleton";
 import { SummaryStrip } from "@/components/StatCard";
@@ -13,7 +16,7 @@ import {
   applicationsApi, BASE_STATUSES, useApplicationsData, type AppEntry, type AppInput, type WriteResult,
 } from "@/lib/applicationsData";
 import { fmtDay, logicalToday } from "@/lib/date";
-import { applicationsExport } from "@/lib/screenExports";
+import { applicationsExport, jdExportOption } from "@/lib/screenExports";
 import { countBy } from "@/lib/stats";
 
 function validate(v: Record<string, unknown>) {
@@ -99,10 +102,14 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Recruiting" back="/tabs" right={<><ArchiveButton tab="applications" /><ExportButton tab="applications" source={applicationsExport(rows)} /></>} />
+      <ScreenHeader title="Recruiting" back="/tabs" right={<><ArchiveButton tab="applications" /><ExportButton tab="applications" source={applicationsExport(rows)} option={jdExportOption(rows)} /></>} />
       {switcher}
       <ArchivedBar tab="applications" />
       <ApplyReminders variant="list" />
+      <JdSearch refresh={data} />
+      <Link href="/tabs/applications/resume-bank" className="faint" style={{ fontSize: "var(--t-sm)", alignSelf: "flex-start" }}>
+        Bullet bank and templates
+      </Link>
       <SummaryStrip
         items={[
           { label: "Total", value: rows.length },
@@ -145,6 +152,15 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
             ),
           },
           { key: "status", label: "Status", width: "auto", align: "right", render: (r) => <StatusPill status={r.status} /> },
+          // Opens the application's page (job description, resume, Copy as prompt); the row itself still edits.
+          {
+            key: "open", label: "", width: "32px", align: "right",
+            render: (r) => (
+              <Link href={`/tabs/applications/${r.id}`} className="icon-btn" aria-label={`Open ${r.company} ${r.position}`} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                <IconChevron />
+              </Link>
+            ),
+          },
         ]}
       />
       <Fab onClick={() => setSheet("new")} />

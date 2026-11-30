@@ -103,6 +103,17 @@ export function describeRow(table: string, r: Row | null): string {
       return `${r.status === "completed" ? "experience" : "recommendation"} "${str(r.title)}"`;
     case "chess_notes":
       return "chess game note";
+    case "application_resumes":
+      return `resume ${str(r.pdf_name) || "snapshot"}`;
+    case "resume_templates":
+      return `${str(r.name)} base resume`;
+    // Bank rows are described by kind only: no bullet text in a toast.
+    case "resume_entries":
+      return r.kind === "education" ? "bank education entry" : `bank ${str(r.kind)} entry`;
+    case "resume_bullets":
+      return "bank bullet";
+    case "resume_skill_lines":
+      return "bank skill line";
     default:
       return table;
   }
@@ -125,9 +136,22 @@ export type UndoResult =
 export async function undo(actionId?: string | null): Promise<UndoResult> {
   const { data, error } = await createClient().rpc("undo_action", actionId ? { p_action_id: actionId } : {});
   const out = data as { status?: string; kind?: string; action?: ActionRow; redo_id?: string | null } | null;
+  // An Undo that raced a purge is stopped by keep_resume_purged (the trigger in the slice 4
+  // migration): the same "can't be restored" message as the conflict below.
+  if (error && error.code === "23514" && /purged file cannot be restored/.test(error.message ?? "")) {
+    showToast({ text: PURGED, tone: "error" });
+    return { status: "conflict" };
+  }
   if (error || !out) return finish({ status: "failed" });
   if (out.status === "nothing") return finish({ status: "nothing" });
-  if (out.status === "conflict") return finish({ status: "conflict" });
+  if (out.status === "conflict") {
+    // A resume whose file was purged can never come back; say so rather than "changed since".
+    if (out.action?.table_name === "application_resumes" && (await isPurged(out.action as ActionRow & { row_id?: string }))) {
+      showToast({ text: PURGED, tone: "error" });
+      return { status: "conflict" };
+    }
+    return finish({ status: "conflict" });
+  }
   if (out.status !== "done" || !out.action) return finish({ status: "failed" });
   const what = describeAction(out.action);
   // Undoing a set also stops the rest countdown it started.
@@ -149,6 +173,15 @@ export async function undoCalendarEvent(ev: { calendarId: string; eventId: strin
     showToast({ text: "Failed", tone: "error" });
   }
   return false;
+}
+
+const PURGED = "That resume file was purged, so it can't be restored.";
+
+/** Whether the resume row an action logged has been purged (its file deleted for good). */
+async function isPurged(a: { row_id?: string }): Promise<boolean> {
+  if (!a.row_id) return false;
+  const { data } = await createClient().from("application_resumes").select("pdf_purged_at").eq("id", a.row_id).maybeSingle();
+  return !!data?.pdf_purged_at;
 }
 
 function finish(r: UndoResult): UndoResult {

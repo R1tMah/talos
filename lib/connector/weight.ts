@@ -51,8 +51,8 @@ export function readNumbers(text: string): Token[] {
 
 // ---- Which day ------------------------------------------------------------------------
 // One rule: a weight lands on a day the owner's words support. Words that plainly name one
-// day ("yesterday", "this morning", "2026-11-28", "11/28", "two days ago") decide it, and a logged_on
-// that disagrees is asked. Words that name a day code can't place ("friday", "last week"), or
+// day ("yesterday", "this morning", "2026-11-28", "two days ago") decide it, and a logged_on
+// that disagrees is asked. Words that name a day code can't place ("friday", "11/28", "last week"), or
 // several days ("164 yesterday, logging it today"), need logged_on, and it must be one of
 // the days they name when they name any code can place. No day words: today, and a logged_on
 // for another day is asked, since nothing in the message says so.
@@ -61,17 +61,6 @@ export function readNumbers(text: string): Token[] {
 export type Days = { today: string; calendar: string };
 
 const COUNT: Record<string, number> = { one: 1, a: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
-const pad2 = (n: number) => String(n).padStart(2, "0");
-
-/** "11/28": that month and day in the latest year that isn't after today. Null when it isn't a real date. */
-function monthDay(d: Days, mo: number, dy: number): string | null {
-  const year = Number(d.today.slice(0, 4));
-  for (const y of [year, year - 1]) {
-    const s = `${y}-${pad2(mo)}-${pad2(dy)}`;
-    if (isRealDate(s) && s <= d.today) return s;
-  }
-  return null;
-}
 
 const DAY_WORDS: [RegExp, (d: Days, m: RegExpMatchArray) => string | null][] = [
   // "Last night" is the evening before the local calendar date: at 2am that's the logical day itself.
@@ -80,8 +69,8 @@ const DAY_WORDS: [RegExp, (d: Days, m: RegExpMatchArray) => string | null][] = [
   [/\b(?:today|this morning|tonight|this evening|this afternoon)\b/gi, (d) => d.today],
   [/\b(\d{4}-\d{2}-\d{2})\b/g, (_, m) => m[1]],
   [/\b(\d{1,2}|one|a|two|three|four|five|six|seven|eight|nine|ten) days? ago\b/gi, (d, m) => addDays(d.today, -(COUNT[m[1].toLowerCase()] ?? Number(m[1])))],
-  [/(?<![\d/])(\d{1,2})\/(\d{1,2})(?![\d/])/g, (d, m) => monthDay(d, Number(m[1]), Number(m[2]))],
-  [/\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|\blast week\b|\bthe other day\b/gi, () => null],
+  // "11/28" could be a date or a rating ("energy 10/10"): never placed, so it needs logged_on.
+  [/\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|(?<![\d/])\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?![\d/])|\blast week\b|\bthe other day\b/gi, () => null],
 ];
 
 type DayPick = { date: string } | { ask: string[] };
@@ -153,10 +142,11 @@ export const logWeightTool: ConnectorTool = {
     const value = input.value;
     if (value == null) return { status: "needs_input", question: "What weight should I log?" };
     if (typeof value !== "number" || !Number.isFinite(value)) return refused("value must be a number.", "invalid_input");
-    if (!typed(value, text)) return refused(`${value} isn't a number in the owner's message, so nothing was saved.`, "not_in_source");
+    // Chat's check (typed), or the connector's reading of the same words, which also knows a decimal comma ("164,5").
+    const tokens = readNumbers(text);
+    if (!typed(value, text) && !tokens.some((t) => t.n === value)) return refused(`${value} isn't a number in the owner's message, so nothing was saved.`, "not_in_source");
 
     if (input.unit != null && input.unit !== "lb" && input.unit !== "kg") return refused("unit must be lb or kg.", "invalid_input");
-    const tokens = readNumbers(text);
     const mine = tokens.filter((t) => t.n === value && t.weight);
     if (!mine.length) return refused(`${value} is written as something other than a weight in the owner's message, so nothing was saved.`, "not_a_weight");
 
@@ -208,12 +198,15 @@ export const logWeightTool: ConnectorTool = {
     // The day already has a weight: replace it as an edit. The note stays, as chat's Update does when none is given.
     const e = first.existing;
     // The same value again (a retry, or the owner repeating it): nothing to write. The receipt points
-    // at the action that put the row in its current state, so Undo reverts that write.
+    // at the write that put the row in its current state, so Undo reverts it, unless that was an undo
+    // or redo (undoing those would redo or re-undo something else): then the receipt offers no Undo.
     if (Number(e.weight_lb) === weightLb) {
-      const last = await db.from("actions").select("id").eq("table_name", "weights").eq("row_id", String(e.id)).is("undone_at", null)
+      const last = await db.from("actions").select("id, tool").eq("table_name", "weights").eq("row_id", String(e.id)).is("undone_at", null)
         .order("created_at", { ascending: false }).limit(1);
       if (last.error) throw new Error("couldn't read the actions log");
-      return saved(e, last.data?.[0]?.id ?? null, `${lb1(e.weight_lb)} was already logged for ${fmtDay(date)}; nothing changed.`, null);
+      const a = last.data?.[0];
+      const actionId = a && a.tool !== "undo" && a.tool !== "redo" ? a.id : null;
+      return saved(e, actionId, `${lb1(e.weight_lb)} was already logged for ${fmtDay(date)}; nothing changed.`, null);
     }
     const out = await replaceWeight(db, { id: String(e.id), date, weight_lb: weightLb, note: (e.note as string | null) ?? null }, WEIGHT_TOOL);
     if (!out) throw new Error("update_weight failed");

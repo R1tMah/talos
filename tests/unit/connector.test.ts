@@ -315,10 +315,16 @@ describe("log_weight", () => {
     expect(receipt(await weigh(model(), { value: 164, source_text: "164 on 2026-11-28" })).weight_lb).toBe(164);
   });
 
-  it("spelled-out counts, month/day dates and 'last night' after midnight land on the right day", async () => {
+  it("a slash pair (a date or a rating, '10/10') is never placed: with no logged_on it asks, never saves to a guessed day", async () => {
+    const m = model();
+    expect(await weigh(m, { value: 164, source_text: "164 lb, energy 10/10" })).toEqual({ status: "needs_input", question: "Which day is this weight for? (YYYY-MM-DD)" });
+    expect(await weigh(m, { value: 164, source_text: "164 on 11/28" })).toMatchObject({ status: "needs_input" });
+    expect(writes(m)).toEqual([]);
+    expect(receipt(await weigh(m, { value: 164, logged_on: "2026-11-28", source_text: "164 on 11/28" })).logical_date).toBe("2026-11-28");
+  });
+
+  it("spelled-out counts and 'last night' after midnight land on the right day", async () => {
     expect(receipt(await weigh(model(), { value: 164, source_text: "164 two days ago" })).logical_date).toBe("2026-11-27");
-    expect(receipt(await weigh(model(), { value: 164, source_text: "164 on 11/28" })).logical_date).toBe("2026-11-28");
-    expect(await weigh(model(), { value: 164, logged_on: "2026-11-27", source_text: "164 on 11/28" })).toMatchObject({ status: "needs_input", options: ["2026-11-28", "2026-11-27"] });
     // 2am on Nov 29: the logical day is Nov 28, and last night (10pm Nov 28) is that same day.
     expect(receipt(await weigh(model(), { value: 164, source_text: "164 last night at 10 pm" }, TWO_AM)).logical_date).toBe("2026-11-28");
     expect(receipt(await weigh(model(), { value: 164, source_text: "164 last night" })).logical_date).toBe("2026-11-28");
@@ -332,6 +338,20 @@ describe("log_weight", () => {
     expect(again).toMatchObject({ action_id: first.action_id, row_id: first.row_id, summary: "164.0 lb was already logged for Nov 29; nothing changed." });
     receipt(await undo(m, { which: again.action_id, source_text: "undo" }));
     expect(m.live("weights")).toEqual([]);
+  });
+
+  it("the same value after an undo offers no Undo (it would redo the undone edit)", async () => {
+    const m = model();
+    receipt(await weigh(m, { value: 164, source_text: "164" }));
+    receipt(await weigh(m, { value: 166, source_text: "166" }));
+    receipt(await undo(m, { source_text: "undo" }));
+    const again = receipt(await weigh(m, { value: 164, source_text: "164" }));
+    expect(again.action_id).toBeNull();
+    expect(m.live("weights")).toMatchObject([{ weight_lb: 164 }]);
+  });
+
+  it("a decimal-comma weight is accepted as that value", async () => {
+    expect(receipt(await weigh(model(), { value: 164.5, source_text: "164,5 lb" })).weight_lb).toBe(164.5);
   });
 
   it("a decimal comma is one number: 164,5 doesn't validate 164", async () => {

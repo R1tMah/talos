@@ -71,8 +71,8 @@ interface Saved {
 }
 
 const KIND_LABEL = { meal: "saved meal", food: "food" } as const;
-/** How an option names a saved item; passed back as saved_name, it picks that one. */
-const optionOf = (s: Saved) => `${s.name} (${KIND_LABEL[s.kind]})`;
+/** How an option names a saved item: its name, kind and id. Its id, passed back as saved_id, picks exactly that one. */
+const optionOf = (s: Saved) => `${s.name} (${KIND_LABEL[s.kind]}) [saved_id ${s.id}]`;
 const numbersOf = (s: Saved) => `${cal(s.calories)} cal, ${g(s.protein)} g protein per ${s.per}`;
 
 async function loadSaved(db: ConnectorDb): Promise<Saved[] | null> {
@@ -203,7 +203,7 @@ const logFood: ConnectorTool = {
     "price is optional: only a price the owner typed with a $ ('$14.50'); it is logged as Food & drink spending linked to the entry. " +
     "source_text is every message the owner sent about this food, exactly as written, in order, one per line, so every number " +
     "they gave appears in it. The result is saved (with a receipt), needs_input (ask the owner its question; when it lists options, " +
-    "they are saved items: call again with saved_name set to the one chosen, exactly; when it asks for something (a number, a name), " +
+    "they are saved items: call again with saved_id set to the id in the chosen option (the part after 'saved_id'); when it asks for something (a number, a name), " +
     "call again with their answer added to source_text; when it asks whether to log something as it is, call again with confirmed " +
     "true only if they say yes, and log nothing if they say no), or refused (say why). " +
     "Never say something was logged unless the result is saved.",
@@ -217,7 +217,8 @@ const logFood: ConnectorTool = {
         type: "string",
         description: "Every message the owner sent about this food, exactly as written, in order, one per line.",
       },
-      saved_name: { type: "string", description: "A saved meal or food name or alias, as the owner wrote it, or an option this tool returned." },
+      saved_name: { type: "string", description: "A saved meal or food name or alias, as the owner wrote it." },
+      saved_id: { type: "string", description: "The saved_id from an option this tool returned, once the owner picks it. Picks exactly that saved item." },
       servings: {
         type: "number", exclusiveMinimum: 0,
         description: "How many servings or portions of the saved item the owner said ('two' = 2, 'half' = 0.5). Leave out if they didn't say.",
@@ -241,6 +242,7 @@ const logFood: ConnectorTool = {
     const text = typeof input.source_text === "string" ? input.source_text : "";
     if (!text.trim()) return refused("source_text is required: pass the owner's exact words.", "missing_source_text");
     const savedName = strArg(input.saved_name);
+    const savedId = strArg(input.saved_id);
     const name = strArg(input.name);
     const confirmed = input.confirmed === true;
 
@@ -265,7 +267,7 @@ const logFood: ConnectorTool = {
     const servings = n.servings ?? 1;
 
     const query = savedName ?? name;
-    if (!query) return ask("What did you eat?");
+    if (!query && !savedId) return ask("What did you eat?");
 
     const [date, saved] = await Promise.all([ownerToday(db, ctx.now), loadSaved(db)]);
     if (!date || !saved) return refused("Couldn't read TALOS settings or saved foods. Nothing was logged.", "db_error");
@@ -274,7 +276,14 @@ const logFood: ConnectorTool = {
     const estimate = [n.calories_low, n.calories_high, n.protein_low, n.protein_high].some((v) => v != null);
 
     // 1. Saved wins: over stated numbers, and over an estimate.
-    let matches = savedName ? matchSaved(savedName, saved) : [];
+    // An option's saved_id picks exactly that item, whatever its name looks like.
+    let matches: Saved[] = [];
+    if (savedId) {
+      const byId = saved.find((x) => x.id === savedId);
+      if (!byId) return refused("No saved meal or food has that saved_id. Nothing was logged.", "not_found");
+      matches = [byId];
+    }
+    if (!matches.length && savedName) matches = matchSaved(savedName, saved);
     if (!matches.length && name) matches = matchSaved(name, saved);
     if (matches.length > 1) {
       return ask(
@@ -285,7 +294,7 @@ const logFood: ConnectorTool = {
     if (matches.length === 1) {
       const s = matches[0];
       // An estimate for something that's saved: offer the saved numbers instead.
-      if (!savedName && estimate && !stated) {
+      if (!savedName && !savedId && estimate && !stated) {
         return ask(`${s.name} is saved: ${numbersOf(s)}. Log the saved ${s.name} instead of an estimate?`, [optionOf(s)]);
       }
       if (!confirmed && portionWarnings(servings).length) {

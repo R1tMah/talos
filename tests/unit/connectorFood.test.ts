@@ -120,7 +120,7 @@ describe("log_food: saved path (spec 6)", () => {
     expect(out).toEqual({
       status: "needs_input",
       question: "Chipotle Bowl is saved: 650 cal, 52 g protein per bowl. Log the saved Chipotle Bowl instead of an estimate?",
-      options: ["Chipotle Bowl (saved meal)"],
+      options: ["Chipotle Bowl (saved meal) [saved_id m-bowl]"],
     });
   });
 
@@ -233,7 +233,7 @@ describe("log_food: two saved matches (spec 10)", () => {
   it("lists both and saves nothing", async () => {
     const { out, writes } = await food({ saved_name: "shake", source_text: "shake" });
     expect(writes).toEqual([]);
-    expect(out).toMatchObject({ status: "needs_input", options: ["Protein Shake (saved meal)", "Shake (food)"] });
+    expect(out).toMatchObject({ status: "needs_input", options: ["Protein Shake (saved meal) [saved_id m-shake]", "Shake (food) [saved_id f-shake]"] });
     expect((out as { question: string }).question).toContain("matches 2 saved items");
   });
 
@@ -244,6 +244,21 @@ describe("log_food: two saved matches (spec 10)", () => {
     expect(meal.writes[0]).toMatchObject({ fn: "log_saved_meal", args: { p_meal_id: "m-shake" } });
   });
 
+  it("an option's saved_id picks exactly that item, even when another item is named like the option", async () => {
+    const tricky = [
+      ...FOODS,
+      { id: "f-oats", name: "Oats", aliases: [], serving_amount: 40, serving_unit: "g", calories: 150, protein_g: 5 },
+      { id: "f-trick", name: "Oats (food)", aliases: [], serving_amount: 1, serving_unit: "cup", calories: 1, protein_g: 1 },
+    ];
+    const r = await food({ saved_id: "f-oats", source_text: "oats" }, { tables: { foods: tricky } });
+    expect(r.writes).toEqual([{ fn: "log_food_item", args: expect.objectContaining({ p_food_id: "f-oats" }) }]);
+    const meal = await food({ saved_id: "m-shake", saved_name: "Shake (food)", source_text: "shake" });
+    expect(meal.writes[0]).toMatchObject({ fn: "log_saved_meal", args: { p_meal_id: "m-shake" } });
+    const unknown = await food({ saved_id: "nope", source_text: "oats" });
+    expect(unknown.writes).toEqual([]);
+    expect(unknown.out).toMatchObject({ status: "refused", code: "not_found" });
+  });
+
   it("an option settles it even when another item of the same kind has that name as an alias", async () => {
     const foods = [
       ...FOODS,
@@ -251,7 +266,7 @@ describe("log_food: two saved matches (spec 10)", () => {
       { id: "f-oatmeal", name: "Oatmeal", aliases: ["oats"], serving_amount: 1, serving_unit: "bowl", calories: 300, protein_g: 10 },
     ];
     const first = await food({ saved_name: "oats", source_text: "oats" }, { tables: { foods } });
-    expect(first.out).toMatchObject({ status: "needs_input", options: ["Oatmeal (food)", "Oats (food)"] });
+    expect(first.out).toMatchObject({ status: "needs_input", options: ["Oatmeal (food) [saved_id f-oatmeal]", "Oats (food) [saved_id f-oats]"] });
     const picked = await food({ saved_name: "Oats (food)", source_text: "oats" }, { tables: { foods } });
     expect(picked.writes).toEqual([{ fn: "log_food_item", args: expect.objectContaining({ p_food_id: "f-oats" }) }]);
     expect(saved(picked.out).summary).toMatch(/^Logged Oats, 1 × 40 g: /);

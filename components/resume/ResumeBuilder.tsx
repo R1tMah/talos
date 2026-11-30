@@ -4,6 +4,10 @@
 // entry from the bank, then Copy LaTeX. The working draft lives on this device only; Copy
 // LaTeX is the one server write (plus Save to bank and Use current resume as base, which you
 // tap for). Everything is shown as plain text; nothing is set as HTML. No model is called.
+//
+// The same builder runs in base mode (BaseBuilder, the Resume tab's Base section): owner kind
+// 'base', no job. It edits a template's base resume, saves it with Save as base, and its Copy
+// LaTeX copies without saving a snapshot; Copy as prompt and the job header are left out.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,6 +18,8 @@ import { BANK_TAGS, bulletWarnings, entryLabel, toggleTag, type BankBulletRow, t
 import {
   addEntry,
   bankBulletFor,
+  baseCopyToast,
+  baseState,
   bulletEdited,
   canSaveToBank,
   copyToast,
@@ -24,6 +30,7 @@ import {
   editorFinish,
   editorStart,
   entryNeighbour,
+  isJobOwner,
   moveEntry,
   newKey,
   readStoredDraft,
@@ -38,6 +45,7 @@ import {
   type DraftEntry,
   type DraftOwner,
   type EditorMode,
+  type JobOwner,
 } from "@/lib/resumeBuilder";
 import { bankBullet, carryReminderDrafts, lastPick, loadDraft, rememberPick, saveSnapshot, storeDraft } from "@/lib/resumeBuilderData";
 import { bankApi, useResumeBank, type Bank } from "@/lib/resumeBankData";
@@ -45,12 +53,15 @@ import { useJobTarget, type JobTarget } from "@/lib/resumeData";
 import { copyLatexBlockers, generate, latexToPlain, resolveSection, type CopyBlocker } from "@/lib/resumeTex/index";
 import { dataChanged, showToast, undo } from "@/lib/undo";
 import { CopyPrompt } from "./CopyPrompt";
-import { fieldsLabel, UseAsBase } from "./UseAsBase";
+import { fieldsLabel, LatestTailorDraft, UseAsBase, type BaseSaved } from "./UseAsBase";
 import b from "./builder.module.css";
 import k from "./bank.module.css";
 import r from "./resume.module.css";
 
-const jobHref = (o: DraftOwner) => (o.kind === "application" ? `/tabs/applications/${o.id}` : `/tabs/applications/to-apply/${o.id}`);
+const jobHref = (o: JobOwner) => (o.kind === "application" ? `/tabs/applications/${o.id}` : `/tabs/applications/to-apply/${o.id}`);
+/** The Resume tab's sections (app/tabs/resume). */
+const BANK_HREF = "/tabs/resume?tab=bank";
+const TEMPLATES_HREF = "/tabs/resume?tab=templates";
 
 /** A bullet's text for reading: plain as typed; raw shown as plain when it converts, else as written. */
 function readable(x: BulletText): { text: string; raw: boolean } {
@@ -489,7 +500,7 @@ function BankSearch({ bank, draft, tag, add }: { bank: Bank; draft: Draft; tag: 
           })
         )}
       </div>
-      <Link className="btn btn-sm btn-ghost" href="/tabs/applications/resume-bank">
+      <Link className="btn btn-sm btn-ghost" href={BANK_HREF}>
         Open the bank
       </Link>
     </section>
@@ -502,7 +513,7 @@ export function ResumeBuilder({ kind, id }: { kind: JobTarget["kind"]; id: strin
   const job = useJobTarget(kind, id);
   const bankLoad = useResumeBank();
   const router = useRouter();
-  const owner: DraftOwner = useMemo(() => ({ kind, id }), [kind, id]);
+  const owner: JobOwner = useMemo(() => ({ kind, id }), [kind, id]);
   const appliedAs = kind === "reminder" ? job.data?.applicationId : null;
   useEffect(() => {
     if (appliedAs) router.replace(`/tabs/applications/${appliedAs}/resume`);
@@ -538,10 +549,37 @@ export function ResumeBuilder({ kind, id }: { kind: JobTarget["kind"]; id: strin
   return <Builder owner={owner} job={job.data} bank={bankLoad.data} />;
 }
 
-function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank: Bank }) {
+const BASE_OWNER: DraftOwner = { kind: "base" };
+
+/**
+ * The Resume tab's Base section: the builder on a template's base resume itself, tied to no
+ * application. Save as base writes it to the template; Copy LaTeX copies it and saves nothing.
+ * Rendered inside the Resume tab's screen, so it has no header of its own.
+ */
+export function BaseBuilder({ templateId }: { templateId: string | null }) {
+  const bankLoad = useResumeBank();
+  if (bankLoad.state === "failed" && !bankLoad.data) {
+    return (
+      <p role="alert" className="muted">
+        Failed to load.{" "}
+        <button type="button" className="btn btn-sm" onClick={bankLoad.reload}>
+          Retry
+        </button>
+      </p>
+    );
+  }
+  if (!bankLoad.data) return <PageSkeleton />;
+  if (bankLoad.data.templates.length === 0) return <p className="faint">No templates yet. Import your resumes into the bank first.</p>;
+  // Keyed by the template in the URL, so a link to another template's base opens it (picking
+  // one here updates the URL too, and its draft is already stored, so nothing is lost).
+  return <Builder key={templateId ?? ""} owner={BASE_OWNER} job={null} bank={bankLoad.data} initialTemplate={templateId} />;
+}
+
+/** `job` is null in the Base section (owner kind 'base'): no snapshot, no Copy as prompt, no job header. */
+function Builder({ owner, job, bank, initialTemplate = null }: { owner: DraftOwner; job: JobTarget | null; bank: Bank; initialTemplate?: string | null }) {
   const [templateId, setTemplateId] = useState<string>(() => {
     const saved = lastPick(owner);
-    return bank.templates.find((t) => t.id === saved)?.id ?? bank.templates[0].id;
+    return bank.templates.find((t) => t.id === initialTemplate)?.id ?? bank.templates.find((t) => t.id === saved)?.id ?? bank.templates[0].id;
   });
   const template = bank.templates.find((t) => t.id === templateId) ?? bank.templates[0];
   const [draft, setDraft] = useState<Draft>(() => loadDraft(owner, template.id)?.draft ?? draftFromBase(template, bank));
@@ -578,13 +616,19 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
   // Autosave on this device after each change. Nothing goes to the server here.
   useEffect(() => {
     if (!dirty.current) return;
-    setStored(storeDraft(owner, { draft, company: job.company }));
-  }, [draft, owner, job.company]);
+    setStored(storeDraft(owner, { draft, company: job?.company ?? "" }));
+  }, [draft, owner, job?.company]);
 
   const pick = (tid: string) => {
     const t = bank.templates.find((x) => x.id === tid);
     if (!t) return;
     rememberPick(owner, tid);
+    // The Base section keeps the template in the URL, so a refresh or a shared link opens it.
+    if (!job) {
+      const q = new URLSearchParams(window.location.search);
+      q.set("template", tid);
+      window.history.replaceState(null, "", `${window.location.pathname}?${q}`);
+    }
     dirty.current = false;
     setTemplateId(tid);
     setDraft(loadDraft(owner, tid)?.draft ?? draftFromBase(t, bank));
@@ -623,6 +667,12 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
     setCopying(true);
     const finish = async (clipboard: boolean) => {
       if (!clipboard) setFallback(tex);
+      // The Base section belongs to no application: the file is copied and nothing is saved.
+      if (!isJobOwner(owner) || !job) {
+        setCopying(false);
+        showToast({ text: baseCopyToast(clipboard) });
+        return;
+      }
       const res = await saveSnapshot(owner, template.id, frozen, tex);
       setCopying(false);
       if (res.status === "saved") {
@@ -674,10 +724,17 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
   const unconfigured = !template.preambleTex.trim();
   const groups = sectionGroups(draft, template.sectionOrder);
   const skillsSection = template.sectionOrder.some((t) => resolveSection(t)?.kind === "skills");
+  // Base section only: whether this draft is what the template's saved base already is.
+  const saved = job ? null : baseState(draft, bank, template);
+  // After Save as base wrote everything (nothing left out), the draft starts again from the new
+  // base, so its "edited" marks and Reset to base compare against what was just saved. The same
+  // text, now with the new base as its origin; skipped if the draft changed meanwhile.
+  const rebase = (s: BaseSaved) => {
+    if (s.leftOut || s.template.id !== template.id) return;
+    change((d) => (d === s.draft ? draftFromBase({ ...s.template, baseSelection: s.base }, s.bank) : d));
+  };
 
-  return (
-    <main className={`screen ${b.wide}`}>
-      <ScreenHeader title={`Tailor · ${job.company}`} back={jobHref(owner)} />
+  const layout = (
       <div className={b.layout}>
         <div className={b.main}>
           <section className="card">
@@ -702,7 +759,7 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
             {unconfigured && (
               <p className={r.warn} style={{ margin: 0, padding: "0 var(--s-4) var(--s-3)" }}>
                 The {template.name} template has no preamble yet, so Copy LaTeX is off. Import your resumes, or add the preamble in the{" "}
-                <Link href="/tabs/applications/resume-bank">bank</Link>.
+                <Link href={TEMPLATES_HREF}>templates</Link>.
               </p>
             )}
             {blockers.length > 0 && (
@@ -765,16 +822,42 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
 
         <aside className={b.side}>
           <BankSearch bank={bank} draft={draft} tag={tag} add={(e) => change((d) => (d.entries.some((x) => x.entryId === e.id) ? d : addEntry(d, e, bank, tag)))} />
-          <section className={`card pad ${r.section}`} aria-label="Base resume">
-            <span className="label">{template.name} base</span>
-            <p className={r.note} style={{ margin: 0 }}>
-              Makes this resume the {template.name} base (its bank bullets, in this order) and its plain text the one Copy as prompt uses.
-            </p>
-            <UseAsBase template={template} draft={draft} />
-          </section>
-          <CopyPrompt target={job} />
+          {job ? (
+            <>
+              <section className={`card pad ${r.section}`} aria-label="Base resume">
+                <span className="label">{template.name} base</span>
+                <p className={r.note} style={{ margin: 0 }}>
+                  Makes this resume the {template.name} base (its bank bullets, in this order) and its plain text the one Copy as prompt uses.
+                </p>
+                <UseAsBase template={template} draft={draft} />
+              </section>
+              <CopyPrompt target={job} />
+            </>
+          ) : (
+            <section className={`card pad ${r.section}`} aria-label="Save as base">
+              <span className="label">{template.name} base</span>
+              <p className={r.note} role="status" style={{ margin: 0 }}>
+                {saved?.saved
+                  ? `This is the saved ${template.name} base.`
+                  : `Not saved as the ${template.name} base yet. Until you save it, this draft stays on this device only.`}
+              </p>
+              <p className={r.note} style={{ margin: 0 }}>
+                Save as base makes this the {template.name} base (its bank bullets, in this order) and its plain text the one Copy as prompt uses. Every new
+                Tailor resume starts from it; resumes already saved with an application never change.
+              </p>
+              <UseAsBase template={template} draft={draft} label="Save as base" onSaved={rebase} />
+              <LatestTailorDraft t={template} unsaved={!saved?.saved} onUse={(d) => (change(() => ({ ...d, templateId: template.id })), setOpen(null))} />
+            </section>
+          )}
         </aside>
       </div>
+  );
+
+  if (!job) return layout;
+  return (
+    <main className={`screen ${b.wide}`}>
+      <ScreenHeader title={`Tailor · ${job.company}`} back={isJobOwner(owner) ? jobHref(owner) : "/tabs/resume"} />
+      {layout}
     </main>
   );
 }

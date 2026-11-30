@@ -90,8 +90,8 @@ export function CopyPrompt({ target }: { target: JobTarget }) {
           ) : (
             data && chosen && !chosen.text.trim() && (
               <p className={s.warn}>
-                No {chosen.name} base resume yet, so the resume part will be empty. Paste it in{" "}
-                <Link href="/settings/resumes">Settings › Resumes</Link>.
+                No {chosen.name} base resume yet, so the resume part will be empty. Save one in{" "}
+                <Link href="/tabs/resume?tab=base">Resume › Base</Link>, or paste it in <Link href="/tabs/resume?tab=files">Resume › Files &amp; prompt</Link>.
               </p>
             )
           )}

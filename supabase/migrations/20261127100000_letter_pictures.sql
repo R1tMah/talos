@@ -70,8 +70,15 @@ for each row execute function public.future_letter_ids_track();
 
 -- The letters already there. Writes wait until this migration commits, so none slips in
 -- between this snapshot and the triggers above.
-lock table public.future_letters in share row exclusive mode;
-insert into public.future_letter_ids (id) select id from public.future_letters on conflict do nothing;
+-- Inside a do block: `supabase db push` runs a migration as one implicit transaction,
+-- and Postgres refuses a top-level LOCK TABLE there (25P01). In plpgsql it isn't top
+-- level, and the lock is still held until the migration commits.
+do $$
+begin
+  lock table public.future_letters in share row exclusive mode;
+  insert into public.future_letter_ids (id) select id from public.future_letters on conflict do nothing;
+end
+$$;
 
 -- The 15-minute tick also runs when a deleted letter's pictures are still to be removed,
 -- so they don't wait for the next letter to come due. Otherwise as in 20261107110000.

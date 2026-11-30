@@ -294,10 +294,19 @@ describe("log_food: price (spec 11)", () => {
   });
 
   it.each([
-    ["ramen $16.50", 16.5], ["ramen 16.50 dollars", 16.5], ["ramen, paid 16", 16], ["ramen cost $ 12", 12], ["spent 9 on ramen", 9],
+    ["ramen $16.50", 16.5], ["ramen cost $ 12", 12], ["catering $1,250", 1250], ["$9 ramen", 9],
   ])("%s is a price of %s", async (text, price) => {
     const { writes } = await food({ saved_name: "banana", price, source_text: text });
     expect(writes.map((w) => w.fn)).toEqual(["log_food_item", "log_spending"]);
+  });
+
+  it.each([
+    ["spent 40 minutes eating ramen, 600 cal and 40 g protein", 40], ["catering $1,250", 1], ["catering $1,250", 250],
+    ["refund -$12", 12], ["ramen, paid 16", 16], ["ramen 16 dollars", 16],
+  ])("%s is not a price of %s", async (text, price) => {
+    const { out, writes } = await food({ saved_name: "banana", price, source_text: text });
+    expect(out).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(writes).toEqual([]);
   });
 
   it("a priced saved meal logs its own price through log_saved_meal", async () => {
@@ -307,7 +316,7 @@ describe("log_food: price (spec 11)", () => {
   });
 
   it("a typed price for a priced saved meal replaces the saved price, not adds to it", async () => {
-    const { out, writes } = await food({ saved_name: "chipotle bowl", price: 16, source_text: "chipotle bowl, paid 16" });
+    const { out, writes } = await food({ saved_name: "chipotle bowl", price: 16, source_text: "chipotle bowl, paid $16" });
     expect(writes.map((w) => w.fn)).toEqual(["log_saved_meal", "log_spending"]);
     expect(writes[0].args.p_spend).toBe(false);
     expect(writes[1].args).toMatchObject({ p_amount: 16, p_food_log_id: "row-meal" });

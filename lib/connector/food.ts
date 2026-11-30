@@ -28,12 +28,14 @@ const cal = (n: number) => fmtNum(Math.round(n));
 const money = (n: number) => `$${n.toFixed(2)}`;
 
 /**
- * Amounts the owner wrote as money: "$16.50", "16.50 dollars", "paid 16", "cost 12".
- * A price must be one of these, so a calorie or protein number can't pass as one.
+ * One rule: a price is an amount the owner wrote with a dollar sign, taken whole
+ * ("$16.50", "$1,250"; not "-$12"). So a calorie, protein or minutes number can't pass as one.
  */
 export function moneyTyped(n: number, text: string): boolean {
-  const re = /\$\s?(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s?(?:dollars?|bucks|usd)\b|\b(?:paid|spent|spend|cost|costs|price)\s+\$?\s?(\d+(?:\.\d+)?)/gi;
-  return [...text.matchAll(re)].some((m) => Number(m[1] ?? m[2] ?? m[3]) === n);
+  return [...text.matchAll(/(-?)\$\s?([\d,]*\d(?:\.\d+)?)/g)].some(([, sign, amt]) => {
+    if (sign || !/^(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/.test(amt)) return false;
+    return Number(amt.replace(/,/g, "")) === n;
+  });
 }
 
 /** A number argument: null when left out, "bad" when it's there but not a usable number. */
@@ -197,7 +199,7 @@ const logFood: ConnectorTool = {
     "2. Stated: name plus calories (and protein if given), only numbers the owner typed. Every number must appear in source_text.\n" +
     "3. Estimate (a photo, or a restaurant meal with no numbers): name plus calories_low, calories_high, protein_low, protein_high. " +
     "Show the owner the ranges, say it is an estimate, and set confirmed to true only after they say yes.\n" +
-    "price is optional: only a price the owner typed; it is logged as Food & drink spending linked to the entry. " +
+    "price is optional: only a price the owner typed with a $ ('$14.50'); it is logged as Food & drink spending linked to the entry. " +
     "source_text is every message the owner sent about this food, exactly as written, in order, one per line, so every number " +
     "they gave appears in it. The result is saved (with a receipt), needs_input (ask the owner its question; when it lists options, " +
     "they are saved items: call again with saved_name set to the one chosen, exactly; when it asks for something (a number, a name), " +
@@ -254,7 +256,7 @@ const logFood: ConnectorTool = {
     if (n.price != null) {
       if (n.price <= 0) return refused("price must be more than 0.", "bad_input");
       if (!moneyTyped(n.price, text)) {
-        return refused(`The owner didn't write ${n.price} as a price ("$${n.price}", "paid ${n.price}"), so it can't be logged as one.`, "not_in_source_text");
+        return refused(`The owner didn't write $${n.price}, so it can't be logged as the price. A price is written with a $.`, "not_in_source_text");
       }
     }
     const price = n.price == null ? null : Math.round(n.price * 100) / 100;

@@ -10,10 +10,10 @@
 
 import { fmtDay } from "@/lib/date";
 import {
-  applyReminder, companyApps, DEFAULT_POSITION, narrowApps, reminderFor, saveApplication, saveCallback, statusOf, STATUSES,
+  applyReminder, companyApps, DEFAULT_POSITION, narrowApps, reminderFor, roleMatches, saveApplication, saveCallback, statusOf, STATUSES,
   writeApplicationUpdate, type AppRow,
 } from "@/lib/agent/tools";
-import { ask, dayArg, idArg, isOutcome, NO_SOURCE, ownerDay, ownWords, refused, sourceText, str } from "./args";
+import { ask, dayArg, dayLabel, idArg, isOutcome, likeExact, noChange, NO_SOURCE, ownerDay, ownWords, refused, sourceText, str } from "./args";
 import type { ConnectorTool, ToolOutcome } from "./types";
 
 export const ADD_APPLICATION_TOOL = "mcp:add_application";
@@ -27,15 +27,13 @@ const notInText = (what: string, v: string) =>
   refused(`"${v}" isn't in the owner's words, so it can't be saved as the ${what}. Pass it exactly as they wrote it.`, "not_in_source_text");
 
 /**
- * A status the owner gave: one of TALOS's statuses (their word mapped the way chat maps it,
- * "rejected" -> Rejected), or any other status only if it's their exact words.
+ * A status the owner gave. One rule: it must be their words ("rejected", "OA stage"), and is
+ * then mapped the way chat maps it ("rejected" -> Rejected); a word chat doesn't know is kept as typed.
  */
 function statusArg(v: unknown, text: string): string | null | ToolOutcome {
   const s = str(v);
   if (!s) return null;
-  const mapped = statusOf(s)!;
-  if (STATUSES.includes(mapped)) return mapped;
-  return ownWords(s, text) ? mapped : notInText("status", s);
+  return ownWords(s, text) ? statusOf(s)! : notInText("status", s);
 }
 
 /** How an option names an application. Its id, passed back as application_id, picks exactly that one. */
@@ -91,7 +89,7 @@ const addApplication: ConnectorTool = {
     if (isOutcome(date)) return date;
 
     // Several applications at one company are normal; only the same role on the same day looks like a double entry (chat's warning).
-    const apps = await companyApps(db, company);
+    const apps = await companyApps(db, likeExact(company));
     if (apps.error) throw new Error("couldn't read applications");
     const same = (apps.data ?? []).find((a) => a.position.toLowerCase() === position.toLowerCase() && a.applied_date === date);
     if (same && input.confirmed !== true) {
@@ -99,7 +97,7 @@ const addApplication: ConnectorTool = {
     }
 
     // On the to-apply list: check that entry off instead of adding a second row (chat's rule).
-    const reminder = status === "Applied" ? await reminderFor(db, company, position) : null;
+    const reminder = status === "Applied" ? await reminderFor(db, likeExact(company), likeExact(position)) : null;
     let out = reminder ? await applyReminder(db, { id: reminder.id, date, resume_name: resume }, ADD_APPLICATION_TOOL) : null;
     const checkedOff = out?.status === "saved" && !!out.row;
     // The entry closed meanwhile (or there's none): record it normally.
@@ -112,7 +110,7 @@ const addApplication: ConnectorTool = {
     return {
       status: "saved",
       receipt: {
-        summary: `Saved application: ${row.company}, ${row.position} (${row.status}, applied ${fmtDay(day)}).` +
+        summary: `Saved application: ${row.company}, ${row.position} (${row.status}, applied ${dayLabel(day)}).` +
           (checkedOff ? ` Checked off "apply to ${row.company} ${row.position}" on the to-apply list.` : ""),
         table: "applications",
         row_id: String(row.id),
@@ -171,13 +169,21 @@ const updateApplicationStatus: ConnectorTool = {
     } else {
       const company = str(input.company);
       if (!company) return ask("Which company's application?");
-      const { data, error } = await companyApps(db, company);
+      const { data, error } = await companyApps(db, likeExact(company));
       if (error) throw new Error("couldn't read applications");
       const apps = data ?? [];
       if (!apps.length) return refused(`No application for ${company} in TALOS. Nothing was changed.`, "not_found");
-      // Chat's narrowing: the named role, then ones not already in that status. Still several: the owner picks.
+      // One rule for the connector: a named role keeps the applications whose position has every
+      // word of it (chat's role match, preferring an exact one); a role none has is asked, never
+      // dropped. Status never picks between applications. Still several: the owner picks by id.
       const which = str(input.which);
-      const candidates = narrowApps(apps, which ? ownWords(which, text) : null, status);
+      const role = which ? ownWords(which, text) : null;
+      if (which && !role) return notInText("role", which);
+      const hits = role ? apps.filter((a) => roleMatches(a.position, role)) : apps;
+      if (!hits.length) {
+        return ask(`No ${company} application is for "${role}". ${company} has: ${apps.map(appOption).join("; ")}. Which one?`, apps.map(appOption));
+      }
+      const candidates = role ? narrowApps(hits, role, null) : hits;
       if (candidates.length > 1) {
         return ask(`${company} has ${candidates.length} applications: ${candidates.map(appOption).join("; ")}. Which one?`, candidates.map(appOption));
       }
@@ -188,10 +194,8 @@ const updateApplicationStatus: ConnectorTool = {
       table: "applications", row_id: app.id, logical_date: app.applied_date,
       company: app.company, position: app.position, applied_date: app.applied_date, from: app.status, to: status,
     };
-    // Already in that status (a retry, or the owner repeating it): nothing is written, and there's no Undo to offer.
-    if (app.status === status) {
-      return { status: "saved", receipt: { ...base, summary: `${app.company} ${app.position} was already ${status}; nothing changed.`, action_id: null } };
-    }
+    // Already in that status (a retry, or the owner repeating it): nothing is written.
+    if (app.status === status) return noChange(`${app.company} ${app.position} is already ${status}.`);
     const out = await writeApplicationUpdate(db, {
       id: app.id, company: app.company, position: app.position, applied_date: app.applied_date, status, resume_name: app.resume_name,
     }, UPDATE_APPLICATION_TOOL);
@@ -256,7 +260,7 @@ const logCallback: ConnectorTool = {
 
     // The same company, kind and day already logged looks like a retry: ask before a second row.
     const dup = await db.from("callbacks").select("id, company, kind, logical_date").is("deleted_at", null)
-      .ilike("company", company).eq("kind", kind).eq("logical_date", date).limit(1);
+      .ilike("company", likeExact(company)).eq("kind", kind).eq("logical_date", date).limit(1);
     if (dup.error) throw new Error("couldn't read callbacks");
     if (dup.data?.length && input.confirmed !== true) {
       return ask(`A ${dup.data[0].company} ${kind} is already logged for ${fmtDay(date)}. Log another?`);
@@ -270,7 +274,7 @@ const logCallback: ConnectorTool = {
     return {
       status: "saved",
       receipt: {
-        summary: `Logged ${row.company} ${row.kind}${row.score ? ` ${row.score}` : ""}, ${fmtDay(day)}.` +
+        summary: `Logged ${row.company} ${row.kind}${row.score ? ` ${row.score}` : ""}, ${dayLabel(day)}.` +
           (noApp ? ` There's no ${row.company} application in TALOS yet; add_application can add one if the owner wants.` : ""),
         table: "callbacks",
         row_id: String(row.id),

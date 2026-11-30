@@ -1558,14 +1558,17 @@ const roleWords = (s: string) => s.toLowerCase().split(/[^a-z0-9+#]+/).filter((w
  * position has every word of it (by prefix: "ml" ~ "ML Engineer", "swe" ~ "SWE Intern");
  * a status change prefers ones not already in that status. Never narrows to nothing.
  */
+/** True when a position has every word of the named role, by prefix ("ml" ~ "ML Engineer"). A role with no words matches everything. */
+export function roleMatches(position: string, which: string): boolean {
+  const pos = roleWords(position);
+  return roleWords(which).every((w) => pos.some((p) => p.startsWith(w) || w.startsWith(p)));
+}
+
 export function narrowApps<T extends Pick<AppRow, "position" | "status">>(apps: T[], which: string | null, status: string | null): T[] {
   let out = apps;
   const words = which ? roleWords(which) : [];
   if (words.length) {
-    const hit = out.filter((a) => {
-      const pos = roleWords(a.position);
-      return words.every((w) => pos.some((p) => p.startsWith(w) || w.startsWith(p)));
-    });
+    const hit = out.filter((a) => roleMatches(a.position, which!));
     // "SWE" means the SWE application over "SWE II, AI/ML" when both exist.
     const exact = hit.filter((a) => roleWords(a.position).join(" ") === words.join(" "));
     if (exact.length) out = exact;

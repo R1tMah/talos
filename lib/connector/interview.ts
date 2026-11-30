@@ -17,7 +17,7 @@ import { addDays, fmtDay, logicalDateIn } from "@/lib/date";
 import { rpc } from "@/lib/agent/tools";
 import { dayIn } from "@/lib/watch/calendarDays";
 import type { CalendarSnap } from "@/lib/watch/types";
-import { ask, idArg, NO_SOURCE, NONE, ownerDay, ownWords, refused, sourceText, str } from "./args";
+import { ask, idArg, likeExact, NO_SOURCE, NONE, ownerDay, ownWords, refused, sourceText, str } from "./args";
 import type { ConnectorTool } from "./types";
 
 export const CALLBACK_NOTE_TOOL = "mcp:add_callback_note";
@@ -46,7 +46,7 @@ const interviewDaySheet: ConnectorTool = {
     "Everything TALOS has saved on one company before an interview ('I've got Stripe tomorrow'): the application (role, status, applied date), " +
     "the job description exactly as saved, the resume files saved with it (name and date), the company's callbacks (dates, scores, outcomes, debriefs and thread notes), " +
     "open to-apply entries, practice in the last 7 days as counts (LeetCode, mocks by type), and any Watch calendar event naming the company. " +
-    "company matches applications and callbacks by exact name, ignoring case; leave it out to use the next callback dated today or later. Anything missing says \"none saved\". " +
+    "company matches applications and callbacks by exact name, ignoring case; leave it out to use the next interview (an Interview callback dated today or later). Anything missing says \"none saved\". " +
     "Returns ok with the sheet, needs_input (when it lists options: for applications, call again with application_id set to the id in the one the owner picks; " +
     "for company names, call again with company set to it), or refused (say why). Report what it returns; it has no predictions, grades or advice, and adds none.",
   annotations: { readOnlyHint: true, destructiveHint: false },
@@ -54,7 +54,7 @@ const interviewDaySheet: ConnectorTool = {
     type: "object",
     additionalProperties: false,
     properties: {
-      company: { type: "string", description: "The company, as the owner wrote it. Leave out for the next upcoming callback." },
+      company: { type: "string", description: "The company, as the owner wrote it. Leave out for the next upcoming interview." },
       application_id: { type: "string", description: "The application_id from an option this tool returned, once the owner picks it." },
     },
   },
@@ -64,7 +64,7 @@ const interviewDaySheet: ConnectorTool = {
     const appId = idArg(input.application_id);
     if (appId === "bad") return refused("application_id must be an id from an option this tool returned.", "invalid_input");
 
-    // Which company: the picked application's, the one named, or the next callback's.
+    // Which company: the picked application's, the one named, or the next interview's (kind Interview, dated today or later).
     let company = str(input.company);
     let app: Row | null = null;
     let next: Row | null = null;
@@ -75,22 +75,22 @@ const interviewDaySheet: ConnectorTool = {
       app = data as Row;
       company = String(app.company);
     } else if (!company) {
-      const { data, error } = await db.from("callbacks").select(CALLBACK_COLS).is("deleted_at", null).gte("logical_date", today).order("logical_date");
+      const { data, error } = await db.from("callbacks").select(CALLBACK_COLS).is("deleted_at", null).eq("kind", "Interview").gte("logical_date", today).order("logical_date");
       if (error) throw new Error("couldn't read callbacks");
       const upcoming = (data ?? []) as Row[];
-      if (!upcoming.length) return ask("No callback is dated today or later in TALOS. Which company is the interview with?");
+      if (!upcoming.length) return ask("No interview is dated today or later in TALOS. Which company is the interview with?");
       const first = upcoming.filter((c) => c.logical_date === upcoming[0].logical_date);
       const names = [...new Map(first.map((c) => [String(c.company).trim().toLowerCase(), String(c.company).trim()])).values()];
-      if (names.length > 1) return ask(`${names.length} companies have a callback on ${fmtDay(String(first[0].logical_date))}: ${names.join(", ")}. Which one?`, names);
+      if (names.length > 1) return ask(`${names.length} companies have an interview on ${fmtDay(String(first[0].logical_date))}: ${names.join(", ")}. Which one?`, names);
       company = names[0];
       next = first[0];
     }
     const name = company!;
 
     const [apps, callbacks, reminders] = await Promise.all([
-      app ? Promise.resolve({ data: [app], error: null }) : db.from("applications").select(APP_COLS).is("deleted_at", null).ilike("company", name.trim()).order("applied_date", { ascending: false }),
-      db.from("callbacks").select(CALLBACK_COLS).is("deleted_at", null).ilike("company", name.trim()).order("logical_date"),
-      db.from("open_application_reminders").select("id, company, position, noted_date").ilike("company", name.trim()),
+      app ? Promise.resolve({ data: [app], error: null }) : db.from("applications").select(APP_COLS).is("deleted_at", null).ilike("company", likeExact(name)).order("applied_date", { ascending: false }),
+      db.from("callbacks").select(CALLBACK_COLS).is("deleted_at", null).ilike("company", likeExact(name)).order("logical_date"),
+      db.from("open_application_reminders").select("id, company, position, noted_date").ilike("company", likeExact(name)),
     ]);
     if (apps.error || callbacks.error || reminders.error) throw new Error("couldn't read the company's records");
     const appRows = (apps.data ?? []) as Row[];
@@ -119,9 +119,12 @@ const interviewDaySheet: ConnectorTool = {
     ]);
     if (files.error || threads.error || lc.error || mocks.error || mockNotes.error || cal.error) throw new Error("couldn't read the sheet's records");
 
-    // The resume files saved with the application, newest first. A LaTeX copy with no PDF has no file name.
+    // The resume files saved with the application (list_resume_files), newest first, each as what it is:
+    // an attached PDF, or a LaTeX snapshot saved from the builder. TALOS keeps no "sent" mark, so they
+    // aren't called sent; the application's resume_name is the name the owner recorded for it.
     const resumes = ((files.data ?? []) as Row[]).map((f) => ({
-      file_name: f.pdf_name ? String(f.pdf_name) : "LaTeX copy (no PDF saved)",
+      type: f.pdf_name ? "PDF" : "LaTeX snapshot",
+      file_name: f.pdf_name ? String(f.pdf_name) : NONE,
       saved_on: logicalDateIn(timezone, new Date(String(f.created_at))),
     }));
 
@@ -172,12 +175,12 @@ const interviewDaySheet: ConnectorTool = {
     const companyName = String(app?.company ?? cbRows[0]?.company ?? remRows[0]?.company ?? name);
     const data: Record<string, unknown> = {
       company: companyName,
-      ...(next ? { next_callback: { callback_id: String(next.id), date: next.logical_date, kind: next.kind } } : {}),
+      ...(next ? { next_interview: { callback_id: String(next.id), date: next.logical_date, kind: next.kind } } : {}),
       application: app
-        ? { application_id: String(app.id), position: app.position, status: app.status, applied_date: app.applied_date, resume_name: orNone(app.resume_name) }
+        ? { application_id: String(app.id), talos_page: `/tabs/applications/${app.id}`, position: app.position, status: app.status, applied_date: app.applied_date, resume_name: orNone(app.resume_name) }
         : NONE,
       job_description: app ? orNone(app.job_description) : NONE,
-      resume_sent: resumes.length ? resumes : NONE,
+      resume_files: resumes.length ? resumes : NONE,
       callbacks: cbs.length ? cbs : NONE,
       apply_reminders: remRows.length ? remRows.map((r) => ({ position: r.position, noted_date: r.noted_date })) : NONE,
       practice_last_7_days: practice,
@@ -243,7 +246,7 @@ const addCallbackNote: ConnectorTool = {
     } else {
       const company = str(input.company);
       if (!company) return ask("Which callback is the note for (company, and OA, interview or recruiter call)?");
-      let q = db.from("callbacks").select(CALLBACK_COLS).is("deleted_at", null).ilike("company", company);
+      let q = db.from("callbacks").select(CALLBACK_COLS).is("deleted_at", null).ilike("company", likeExact(company));
       if (typeof input.kind === "string" && input.kind) q = q.eq("kind", input.kind);
       const { data, error } = await q.order("logical_date", { ascending: false });
       if (error) throw new Error("couldn't read callbacks");

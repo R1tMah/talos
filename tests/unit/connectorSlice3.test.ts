@@ -28,7 +28,12 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 const tool = (name: string) => slice3Tools.find((t) => t.name === name)!;
 
 /** An ilike pattern as PostgREST reads it: % is any run, otherwise exact, ignoring case. */
-const ilike = (v: unknown, p: string) => new RegExp(`^${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*")}$`, "i").test(String(v ?? ""));
+const ilike = (v: unknown, p: string) => {
+  // \x is a literal x; an unescaped % is any run and _ any one character.
+  const re = [...p.matchAll(/\\(.)|(%)|(_)|(.)/gs)].map((m) =>
+    m[2] ? ".*" : m[3] ? "." : (m[1] ?? m[4]).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("");
+  return new RegExp(`^${re}$`, "is").test(String(v ?? ""));
+};
 
 function model(seed: Record<string, Row[]> = {}) {
   const tables: Record<string, Row[]> = {
@@ -297,10 +302,12 @@ describe("interview_day_sheet", () => {
     const m = model(fullSeed());
     const d = sheet(await run(m, "interview_day_sheet", { company: "stripe" }));
     expect(d.company).toBe("Stripe");
-    expect(d.application).toEqual({ application_id: STRIPE_APP, position: "SWE, New Grad", status: "Interview", applied_date: "2026-11-02", resume_name: "resume_stripe.pdf" });
+    expect(d.application).toEqual({
+      application_id: STRIPE_APP, talos_page: `/tabs/applications/${STRIPE_APP}`, position: "SWE, New Grad", status: "Interview", applied_date: "2026-11-02", resume_name: "resume_stripe.pdf",
+    });
     // Byte for byte, whitespace and all.
     expect(d.job_description).toBe(JD);
-    expect(d.resume_sent).toEqual([{ file_name: "ritvik_mahapatra_resume_11_02_2026_stripe.pdf", saved_on: "2026-11-02" }]);
+    expect(d.resume_files).toEqual([{ type: "PDF", file_name: "ritvik_mahapatra_resume_11_02_2026_stripe.pdf", saved_on: "2026-11-02" }]);
     // Callbacks with their saved scores, outcomes, debriefs and thread notes, oldest first.
     expect(d.callbacks).toMatchObject([
       { callback_id: uuid(3), date: "2026-11-20", kind: "OA", score: "508/600", outcome: "moved on", debrief: "Q3 took too long, rushed q4",
@@ -318,7 +325,7 @@ describe("interview_day_sheet", () => {
     const m = model({ ...fullSeed(), callbacks: [stripeCallback, later, stripeNext] });
     const d = sheet(await run(m, "interview_day_sheet", {}));
     expect(d.company).toBe("Stripe");
-    expect(d.next_callback).toEqual({ callback_id: uuid(4), date: "2026-12-01", kind: "Interview" });
+    expect(d.next_interview).toEqual({ callback_id: uuid(4), date: "2026-12-01", kind: "Interview" });
     expect((d.application as Row).application_id).toBe(STRIPE_APP);
   });
 
@@ -356,7 +363,7 @@ describe("interview_day_sheet", () => {
     const m = model({ applications: [bare] });
     const d = sheet(await run(m, "interview_day_sheet", { company: "Figma" }));
     expect(d).toMatchObject({
-      job_description: "none saved", resume_sent: "none saved", callbacks: "none saved", apply_reminders: "none saved", calendar: "none saved",
+      job_description: "none saved", resume_files: "none saved", callbacks: "none saved", apply_reminders: "none saved", calendar: "none saved",
       application: { resume_name: "none saved" },
       practice_last_7_days: { leetcode_attempts: "none saved", leetcode_problems: "none saved", mocks: { behavioral: "none saved", system_design: "none saved", ai_assisted: "none saved" } },
     });
@@ -494,8 +501,15 @@ describe("add_application", () => {
     ]) expect(await run(m, "add_application", { ...input, source_text: text })).toMatchObject({ status: "refused", code: "not_in_source_text" });
     expect(m.writes()).toEqual([]);
     // A known status in the owner's word is mapped the way chat maps it.
-    receipt(await run(m, "add_application", { company: "Ramp", position: "backend", status: "oa", source_text: text }));
+    receipt(await run(m, "add_application", { company: "Ramp", position: "backend", status: "oa", source_text: "applied to Ramp for backend, already at the OA" }));
     expect(m.live("applications")[0]).toMatchObject({ position: "backend", status: "OA Stage" });
+  });
+
+  it("finding 2: a standard status the owner didn't say is refused too (Offer for 'rejected me')", async () => {
+    const m = model({ applications: [stripeApp] });
+    expect(await run(m, "update_application_status", { company: "Stripe", status: "Offer", source_text: "Stripe rejected me" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(await run(m, "add_application", { company: "Ramp", status: "Rejected", source_text: "applied to Ramp" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(m.writes()).toEqual([]);
   });
 
   it("checks off the matching to-apply entry, as chat does", async () => {
@@ -518,8 +532,9 @@ describe("add_application", () => {
 
   it("applied_date: a past day within a year is echoed in the receipt; a future or bad one is refused", async () => {
     const m = model();
-    const r = receipt(await run(m, "add_application", { company: "Ramp", applied_date: "2026-11-28", source_text: "applied to Ramp on friday" }));
-    expect(r.summary).toContain("Nov 28");
+    // Nov 30 2026 is a Monday: Friday is Nov 27, echoed with its weekday so a wrong day shows.
+    const r = receipt(await run(m, "add_application", { company: "Ramp", applied_date: "2026-11-27", source_text: "applied to Ramp on friday" }));
+    expect(r.summary).toContain("Fri Nov 27");
     for (const d of ["2026-12-01", "2025-11-01", "2026-02-30", "friday"]) {
       expect(await run(m, "add_application", { company: "Ramp", applied_date: d, source_text: "applied to Ramp" })).toMatchObject({ status: "refused" });
     }
@@ -540,12 +555,12 @@ describe("update_application_status", () => {
   it("two applications at the company ask which by id; the picked id is the one changed", async () => {
     const ml: Row = { ...stripeApp, id: uuid(12), position: "ML Engineer", status: "Applied" };
     const m = model({ applications: [stripeApp, ml] });
-    const o = await run(m, "update_application_status", { company: "Stripe", status: "OA Stage", source_text: "stripe moved me to OA" });
+    const o = await run(m, "update_application_status", { company: "Stripe", status: "OA", source_text: "stripe moved me to OA" });
     expect(o.status).toBe("needs_input");
     if (o.status !== "needs_input") return;
     expect(o.options!.join(" ")).toContain(`[application_id ${uuid(12)}]`);
     expect(m.writes()).toEqual([]);
-    receipt(await run(m, "update_application_status", { application_id: uuid(12), status: "OA Stage", source_text: "stripe moved me to OA" }));
+    receipt(await run(m, "update_application_status", { application_id: uuid(12), status: "OA", source_text: "stripe moved me to OA" }));
     expect(m.live("applications").find((a) => a.id === uuid(12))!.status).toBe("OA Stage");
     // A named role narrows to one, as chat narrows it.
     receipt(await run(m, "update_application_status", { company: "Stripe", which: "ML", status: "rejected", source_text: "Stripe ML rejected" }));
@@ -555,8 +570,31 @@ describe("update_application_status", () => {
   it("no application is refused; the same status again writes nothing", async () => {
     const m = model({ applications: [stripeApp] });
     expect(await run(m, "update_application_status", { company: "Ramp", status: "rejected", source_text: "ramp rejected" })).toMatchObject({ status: "refused", code: "not_found" });
-    const r = receipt(await run(m, "update_application_status", { company: "Stripe", status: "interview", source_text: "stripe interview" }));
-    expect(r.action_id).toBeNull();
+    expect(await run(m, "update_application_status", { company: "Stripe", status: "interview", source_text: "stripe interview" })).toMatchObject({ status: "refused", code: "no_change" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("finding 1: a named role no application has asks, never changes another; status never picks between applications", async () => {
+    const m = model({ applications: [{ ...stripeApp, position: "SWE", status: "Applied" }] });
+    const o = await run(m, "update_application_status", { company: "Stripe", which: "Data Scientist", status: "rejected", source_text: "Stripe rejected my Data Scientist application" });
+    expect(o).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+    const two = model({ applications: [{ ...stripeApp, status: "Rejected" }, { ...stripeApp, id: uuid(13), position: "SWE, Infra", status: "Applied" }] });
+    expect(await run(two, "update_application_status", { company: "Stripe", status: "rejected", source_text: "Stripe rejected me" })).toMatchObject({ status: "needs_input" });
+    expect(two.writes()).toEqual([]);
+  });
+
+  it("finding 3: a no-op is never a saved receipt, so 'undo that' can't reach an older write through it", async () => {
+    const m = model({ applications: [stripeApp], lc_catalog: CATALOG, leetcode_log: [attempt(50, "Two Sum", "2026-11-27", { redo: true })] });
+    expect((await run(m, "update_application_status", { company: "Stripe", status: "Interview", source_text: "stripe interview" })).status).toBe("refused");
+    expect(await run(m, "add_to_redo_queue", { title: "Two Sum", source_text: "redo two sum" })).toMatchObject({ status: "refused", code: "no_change" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("finding 4: % and _ in a company name are literal", async () => {
+    const m = model({ applications: [{ ...stripeApp, company: "100 Percent Labs" }] });
+    expect(await run(m, "update_application_status", { company: "100% Labs", status: "rejected", source_text: "100% Labs rejected me" })).toMatchObject({ status: "refused", code: "not_found" });
+    expect(await run(m, "interview_day_sheet", { company: "100% Labs" })).toMatchObject({ status: "refused", code: "not_found" });
     expect(m.writes()).toEqual([]);
   });
 });
@@ -722,6 +760,52 @@ describe("slice 3 across the connector", () => {
     for (const t of slice3Tools.filter((x) => !x.annotations.readOnlyHint)) {
       expect(await t.run(model().db, { company: "Ramp", title: "Two Sum", status: "rejected" }, { now: NOW })).toMatchObject({ status: "refused", code: "invalid_input" });
     }
+  });
+});
+
+// ---- Review round 1 ------------------------------------------------------------------------
+
+describe("review round 1 fixes", () => {
+  it("finding 5: with no company, the next Interview is used, not an earlier recruiter call", async () => {
+    const call: Row = { ...stripeNext, id: uuid(60), company: "Ramp", kind: "Recruiter", logical_date: TODAY, application_id: null };
+    const m = model({ ...fullSeed(), callbacks: [call, stripeNext] });
+    expect(sheet(await run(m, "interview_day_sheet", {})).company).toBe("Stripe");
+  });
+
+  it("finding 6: a LaTeX snapshot is listed as a snapshot, never as a sent file", async () => {
+    const snap: Row = { id: uuid(61), application_id: STRIPE_APP, reminder_id: null, pdf_name: null, tex: "\\documentclass{}", created_at: "2026-11-25T16:00:00Z", deleted_at: null };
+    const m = model({ ...fullSeed(), application_resumes: [stripeResume, snap] });
+    const d = sheet(await run(m, "interview_day_sheet", { company: "Stripe" }));
+    expect(d.resume_files).toEqual([
+      { type: "LaTeX snapshot", file_name: "none saved", saved_on: "2026-11-25" },
+      { type: "PDF", file_name: "ritvik_mahapatra_resume_11_02_2026_stripe.pdf", saved_on: "2026-11-02" },
+    ]);
+    expect(d).not.toHaveProperty("resume_sent");
+  });
+
+  it("finding 7: a backdated attempt marked redo says it isn't on the queue when a later attempt is the latest", async () => {
+    const m = model({ lc_catalog: CATALOG, leetcode_log: [attempt(62, "Two Sum", TODAY)] });
+    const r = receipt(await run(m, "log_leetcode", { title: "Two Sum", redo: true, date: "2026-11-29", source_text: "two sum yesterday, redo it" }));
+    expect(r.on_redo_queue).toBe(false);
+    expect(r.summary).toContain("isn't on the redo queue");
+    expect(r.summary).not.toContain("On the redo queue");
+    const fresh = receipt(await run(model({ lc_catalog: CATALOG }), "log_leetcode", { title: "Two Sum", redo: true, source_text: "two sum, redo it" }));
+    expect(fresh).toMatchObject({ on_redo_queue: true });
+  });
+
+  it("finding 9: part of a number isn't the owner's number (5 min in 2.5 min, 600 in 508/600)", async () => {
+    const m = model({ lc_catalog: CATALOG });
+    expect(await run(m, "log_leetcode", { title: "Two Sum", time_text: "5 min", source_text: "Two Sum, 2.5 min" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(await run(m, "log_callback", { company: "TikTok", kind: "OA", score: "600", source_text: "TikTok OA 508/600" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    receipt(await run(m, "log_leetcode", { title: "Two Sum", time_text: "2.5 min", source_text: "Two Sum, 2.5 min" }));
+    expect(m.live("leetcode_log")[0].minutes).toBe(2.5);
+  });
+
+  it("finding 12: a note is copied exactly even when case folding changes lengths before it", async () => {
+    const m = model(fullSeed());
+    const text = "İpek: “Ask About On-Call.” thanks";
+    const r = receipt(await run(m, "add_callback_note", { callback_id: uuid(4), note: "“ask about on-call.”", source_text: text }));
+    expect(r.body).toBe("“Ask About On-Call.”");
   });
 });
 

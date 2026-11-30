@@ -12,7 +12,7 @@ import { fmtDay } from "@/lib/date";
 import { parseMinutes, rpc, saveLeetcode } from "@/lib/agent/tools";
 import { matchTitle } from "@/lib/agent/lcMatch";
 import { leetcodeWarnings } from "@/lib/validate";
-import { ask, dayArg, idArg, isOutcome, NO_SOURCE, ownerDay, ownWords, refused, sourceText, str } from "./args";
+import { ask, dayArg, dayLabel, idArg, isOutcome, likeExact, noChange, NO_SOURCE, ownerDay, ownWords, refused, sourceText, str } from "./args";
 import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
 
 export const LOG_LEETCODE_TOOL = "mcp:log_leetcode";
@@ -139,10 +139,23 @@ const logLeetcode: ConnectorTool = {
     const row = out.row;
     const day = String(row.logical_date);
     const bits = [row.difficulty, row.minutes != null ? `${Number(row.minutes)} min` : null, row.result, row.hints ? `hints: ${row.hints}` : null].filter(Boolean);
+    // The queue is the latest attempt per problem, so a backdated attempt marked redo may not be on it:
+    // say what the queue actually holds, never what was asked for.
+    let queued = false;
+    let queueNote = "";
+    if (row.redo === true) {
+      const q = await db.from("redo_queue").select("id").eq("id", String(row.id));
+      if (q.error) throw new Error("couldn't read the redo queue");
+      queued = !!q.data?.length;
+      queueNote = queued
+        ? " On the redo queue."
+        : " Marked redo, but it isn't on the redo queue: a later attempt is this problem's latest. add_to_redo_queue marks that one.";
+    }
     return {
       status: "saved",
       receipt: {
-        summary: `Logged LeetCode: ${row.title}${bits.length ? ` (${bits.join(", ")})` : ""}, ${fmtDay(day)}.${row.redo ? " Added to the redo queue." : ""}`,
+        summary: `Logged LeetCode: ${row.title}${bits.length ? ` (${bits.join(", ")})` : ""}, ${dayLabel(day)}.${queueNote}`,
+        on_redo_queue: queued,
         table: "leetcode_log",
         row_id: String(row.id),
         logical_date: day,
@@ -190,7 +203,7 @@ async function attemptsOf(db: ConnectorDb, title: string): Promise<{ name: strin
   const hits = await lookup(db, title);
   if (hits.length > 1) return ask(`"${title}" matches ${hits.length} problems: ${hits.map((h) => h.title).join("; ")}. Which one?`, hits.map((h) => h.title));
   const q = db.from("leetcode_log").select(`${QUEUE_COLS}, redo`).is("deleted_at", null);
-  const { data, error } = hits.length ? await q.eq("catalog_id", hits[0].id) : await q.is("catalog_id", null).ilike("title", title);
+  const { data, error } = hits.length ? await q.eq("catalog_id", hits[0].id) : await q.is("catalog_id", null).ilike("title", likeExact(title));
   if (error) throw new Error("couldn't read leetcode_log");
   const rows = ((data ?? []) as Row[]).sort((a, b) =>
     String(b.logical_date).localeCompare(String(a.logical_date)) || String(b.created_at).localeCompare(String(a.created_at)));
@@ -236,7 +249,7 @@ const addToRedoQueue: ConnectorTool = {
     if (!latest) return refused(`No attempt at ${found.name} is logged, so there's nothing to queue. Log it with log_leetcode (redo true).`, "not_found");
     const day = fmtDay(String(latest.logical_date));
     if (latest.redo === true) {
-      return { status: "saved", receipt: { summary: `${latest.title} is already on the redo queue; nothing changed.`, table: "leetcode_log", row_id: String(latest.id), logical_date: String(latest.logical_date), action_id: null, title: String(latest.title), redo: true } };
+      return noChange(`${latest.title} is already on the redo queue.`);
     }
     return setRedo(db, latest, true, REDO_ADD_TOOL, `Added ${latest.title} to the redo queue (its ${day} attempt).`);
   },

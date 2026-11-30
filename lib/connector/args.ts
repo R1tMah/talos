@@ -1,7 +1,7 @@
 // Argument helpers shared by the connector's recruiting, LeetCode and interview tools
 // (slice 3). Each returns the checked value or a ToolOutcome saying what's wrong.
 
-import { addDays, fmtDay, logicalDateIn } from "@/lib/date";
+import { addDays, fmtDay, fmtDow, logicalDateIn } from "@/lib/date";
 import type { ConnectorDb, ToolOutcome } from "./types";
 
 export const refused = (reason: string, code: string): ToolOutcome => ({ status: "refused", reason, code });
@@ -26,23 +26,35 @@ export const NO_SOURCE = refused("source_text (the owner's exact words) is requi
 /**
  * The owner's own words for `s`: where it appears in `text` (ignoring case), copied from
  * `text` so their spelling is what's saved. When it starts or ends with a letter or digit,
- * the text around it mustn't continue the word or number ("10" isn't in "100", "OA" isn't in "GOAT").
+ * the text around it mustn't continue the word or number: "10" isn't in "100", "OA" isn't in
+ * "GOAT", and "5 min" isn't in "2.5 min" nor "600" in "508/600" (a number's . , : / joins it
+ * to the digits beside it). Matched on `text` itself, so the span copied is exactly theirs.
  */
 export function ownWords(s: string, text: string): string | null {
   const want = s.trim();
   if (!want) return null;
-  const hay = text.toLowerCase();
-  const needle = want.toLowerCase();
   const word = /[\p{L}\p{N}]/u;
-  for (let i = hay.indexOf(needle); i >= 0; i = hay.indexOf(needle, i + 1)) {
-    const before = text[i - 1] ?? "";
-    const after = text[i + want.length] ?? "";
-    if (word.test(want[0]) && word.test(before)) continue;
-    if (word.test(want[want.length - 1]) && word.test(after)) continue;
-    return text.slice(i, i + want.length);
+  const digit = /\p{N}/u;
+  const joiner = /[.,:/]/;
+  const esc = want.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  for (const m of text.matchAll(new RegExp(esc, "giu"))) {
+    const i = m.index!;
+    const end = i + m[0].length;
+    const [b1, b2, a1, a2] = [text[i - 1] ?? "", text[i - 2] ?? "", text[end] ?? "", text[end + 1] ?? ""];
+    if (word.test(want[0]) && word.test(b1)) continue;
+    if (word.test(want[want.length - 1]) && word.test(a1)) continue;
+    if (digit.test(want[0]) && joiner.test(b1) && digit.test(b2)) continue;
+    if (digit.test(want[want.length - 1]) && joiner.test(a1) && digit.test(a2)) continue;
+    return m[0];
   }
   return null;
 }
+
+/**
+ * A name as an ilike pattern that matches only that name, ignoring case: % _ and \ taken
+ * literally, so "100% Labs" can't match "100 Percent Labs".
+ */
+export const likeExact = (s: string) => s.trim().replace(/[\\%_]/g, "\\$&");
 
 /** "YYYY-MM-DD" naming a day on the calendar (not 2026-02-30 or 2026-13-01). */
 export function realDate(s: string): boolean {
@@ -75,7 +87,16 @@ export function dayArg(v: unknown, today: string, back: number, ahead: number, n
   return v;
 }
 
-export const isOutcome = (v: unknown): v is ToolOutcome => typeof v === "object" && v !== null && "status" in v;
+/** How a receipt names a day it saved to, weekday first ("Fri Nov 27"), so a wrong day is easy to spot. */
+export const dayLabel = (d: string) => `${fmtDow(d)} ${fmtDay(d)}`;
+
+/**
+ * Nothing was written (the value was already there): refused with code no_change, never saved,
+ * so there's no receipt for "undo that" to mistake for this write.
+ */
+export const noChange = (reason: string): ToolOutcome => refused(`${reason} Nothing was written, so there's nothing of this to undo.`, "no_change");
+
+export const isOutcome =(v: unknown): v is ToolOutcome => typeof v === "object" && v !== null && "status" in v;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** An id passed back from an option: a uuid, or null when left out. "bad" when it's there but isn't one. */

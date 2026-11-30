@@ -783,6 +783,24 @@ export type Database = {
         }
         Relationships: []
       }
+      future_letter_ids: {
+        Row: {
+          deleted_at: string | null
+          id: string
+          pictures_removed_at: string | null
+        }
+        Insert: {
+          deleted_at?: string | null
+          id: string
+          pictures_removed_at?: string | null
+        }
+        Update: {
+          deleted_at?: string | null
+          id?: string
+          pictures_removed_at?: string | null
+        }
+        Relationships: []
+      }
       future_letters: {
         Row: {
           body: string

@@ -12,11 +12,61 @@
 -- Deleting: the Storage API's remove needs SELECT on the object as well as DELETE, and
 -- Postgres applies the SELECT policy to a DELETE's WHERE too, so the owner can't delete a
 -- sealed letter's pictures directly. The server does it (/api/letters/remove, service
--- role) after the letter row is gone, for a sealed or an opened letter alike. The DELETE
+-- role) after the letter row is gone, for a sealed or an opened letter alike, and picks
+-- up any left behind (future_letter_ids below). Pictures waiting to be removed are never
+-- readable meanwhile: their letter is gone and its id can't be used again. The DELETE
 -- policy below still only ever allows pictures of letters that aren't open.
 
 -- The id comes from the app now. Every other grant stays as it was (20261107110000).
 grant insert (id) on public.future_letters to authenticated;
+
+-- Every letter id ever used, kept after the letter is deleted. A picture is readable once
+-- "a letter with this id is open", so an id must never come back: otherwise deleting a
+-- sealed letter (its pictures still there) and sealing a new one under the same id for
+-- tomorrow would open the old pictures early. Deleting also records that the folder's
+-- pictures are still to be removed, however the letter was deleted (the app's route or a
+-- plain DELETE through the API); the server removes them (lib/letterPictures.ts).
+-- The owner has no access to this table at all.
+create table public.future_letter_ids (
+  id uuid primary key,
+  deleted_at timestamptz,
+  pictures_removed_at timestamptz
+);
+alter table public.future_letter_ids enable row level security;
+revoke all on public.future_letter_ids from anon, authenticated;
+create index future_letter_ids_cleanup_idx on public.future_letter_ids (deleted_at)
+  where deleted_at is not null and pictures_removed_at is null;
+
+insert into public.future_letter_ids (id) select id from public.future_letters on conflict do nothing;
+
+create function public.future_letter_ids_track()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into public.future_letter_ids (id) values (new.id) on conflict do nothing;
+    if not found then
+      raise exception 'This letter id has been used before' using errcode = '23505';
+    end if;
+    return new;
+  end if;
+  update public.future_letter_ids set deleted_at = now() where id = old.id;
+  return old;
+end;
+$$;
+
+revoke execute on function public.future_letter_ids_track() from public, anon, authenticated;
+
+create trigger future_letter_ids_insert
+after insert on public.future_letters
+for each row execute function public.future_letter_ids_track();
+
+create trigger future_letter_ids_delete
+after delete on public.future_letters
+for each row execute function public.future_letter_ids_track();
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('letter-pictures', 'letter-pictures', false, 5242880, array['image/jpeg'])
@@ -99,10 +149,15 @@ begin
   if not (select public.is_owner()) then
     raise exception 'not allowed';
   end if;
+  -- Letters with no pictures aren't listed (none with a stray "[[picture:" either).
   return query
-    select l.id, regexp_count(l.body, '\[\[picture:' || l.id::text || '/[A-Za-z0-9_-]{1,64}\.jpg\]\]')::int
-    from public.future_letters l
-    where l.opened_at is null and strpos(l.body, '[[picture:') > 0;
+    select c.id, c.n
+    from (
+      select l.id, regexp_count(l.body, '\[\[picture:' || l.id::text || '/[A-Za-z0-9_-]{1,64}\.jpg\]\]')::int as n
+      from public.future_letters l
+      where l.opened_at is null
+    ) c
+    where c.n > 0;
 end;
 $$;
 

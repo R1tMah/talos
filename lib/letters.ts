@@ -126,7 +126,28 @@ export function insertPictureMarker(body: string, cursor: number, n: number): { 
   const lead = before === "" || before.endsWith("\n") ? "" : "\n";
   const trail = after.startsWith("\n") ? "" : "\n";
   const inserted = `${lead}[[picture:${n}]]${trail}`;
-  return { body: before + inserted + after, cursor: at + inserted.length };
+  // The caret goes to the start of the line after the picture.
+  return { body: before + inserted + after, cursor: at + inserted.length + (trail ? 0 : 1) };
+}
+
+/**
+ * Sealing strips a pasted FutureMe page (stripFutureMeChrome), which could cut a picture
+ * added in the part that goes (say, at the end, after the page's footer). Pictures the
+ * strip took out are put back: before the kept text if they were above it, after it if
+ * they were below.
+ */
+export function keepPictureMarkers(original: string, stripped: string): string {
+  if (stripped === original) return original;
+  const kept = draftPictureNumbers(stripped);
+  const start = original.indexOf(stripped);
+  const end = start < 0 ? original.length : start + stripped.length;
+  const above: string[] = [];
+  const below: string[] = [];
+  for (const m of original.matchAll(DRAFT)) {
+    if (kept.has(Number(m[1]))) continue;
+    (start >= 0 && m.index < start ? above : m.index >= end || start < 0 ? below : above).push(m[0]);
+  }
+  return [...above, stripped, ...below].filter((s) => s !== "").join("\n");
 }
 
 /** The writer: takes picture n's marker out, and the line it sat on when it had one to itself. */

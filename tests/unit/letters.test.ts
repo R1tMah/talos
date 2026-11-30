@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderLetter } from "@/lib/email/letter";
 import { mimeMessage } from "@/lib/google/gmail";
+import { letterEmailPictures } from "@/lib/letterPictures";
 import {
-  bindPictureMarkers, draftPictureNumbers, insertPictureMarker, letterParts, letterPlainText, ownPicture, postponeProblem,
+  bindPictureMarkers, draftPictureNumbers, insertPictureMarker, keepPictureMarkers, letterParts, letterPlainText, ownPicture, postponeProblem,
   removePictureMarker, sealProblem, stripFutureMeChrome, unlockAt, untilText, writtenAt,
 } from "@/lib/letters";
 
@@ -121,7 +122,8 @@ describe("Future letters: the writer's picture markers", () => {
     expect(insertPictureMarker("", 0, 1)).toEqual({ body: "[[picture:1]]\n", cursor: 14 });
     expect(insertPictureMarker("Hello world", 5, 2)).toEqual({ body: "Hello\n[[picture:2]]\n world", cursor: 20 });
     expect(insertPictureMarker("Line\n", 5, 3)).toEqual({ body: "Line\n[[picture:3]]\n", cursor: 19 });
-    expect(insertPictureMarker("Line\nnext", 4, 1).body).toBe("Line\n[[picture:1]]\nnext");
+    // Just before a line break: the caret goes past it, to the start of the next line.
+    expect(insertPictureMarker("Line\nnext", 4, 1)).toEqual({ body: "Line\n[[picture:1]]\nnext", cursor: 19 });
     // No cursor yet (never focused) or out of range: the end.
     expect(insertPictureMarker("abc", -1, 1).body).toBe("abc\n[[picture:1]]\n");
     expect(insertPictureMarker("abc", 99, 1).body).toBe("abc\n[[picture:1]]\n");
@@ -214,5 +216,48 @@ describe("Future letters: MIME with inline pictures", () => {
     const plain = mimeMessage("me@gmail.com", "Hi", "t", "<p>t</p>");
     expect(plain).toMatch(/^To: me@gmail\.com\r\nFrom: TALOS <me@gmail\.com>\r\nSubject: Hi\r\nMIME-Version: 1\.0\r\nContent-Type: multipart\/alternative; boundary="talos-[a-z0-9]+"\r\n\r\n--/);
     expect(plain).not.toContain("multipart/related");
+  });
+});
+
+describe("Future letters: pictures survive the FutureMe strip", () => {
+  const head = "Write a Letter to the Future\nSign Out\n\nRecipients:  \nme@example.com\nVisibility:  \nPrivate\n";
+  const footer = "\n\nShare letter\nGenerate a unique URL where your friends and family can read your letter.\n\nHome\n";
+
+  it("puts back a picture added after the pasted page's footer", () => {
+    const body = insertPictureMarker(`Dear me,\nhello.${footer}`, -1, 1).body;
+    const stripped = stripFutureMeChrome(body);
+    expect(draftPictureNumbers(stripped).size).toBe(0);
+    expect(keepPictureMarkers(body, stripped)).toBe("Dear me,\nhello.\n[[picture:1]]");
+  });
+
+  it("puts back one added above the page's header, and keeps those inside the letter where they are", () => {
+    const body = `[[picture:1]]\n${head}Dear me,\n[[picture:2]]\nbye.${footer}[[picture:3]]\n`;
+    expect(keepPictureMarkers(body, stripFutureMeChrome(body))).toBe("[[picture:1]]\nDear me,\n[[picture:2]]\nbye.\n[[picture:3]]");
+  });
+
+  it("changes nothing when nothing was stripped", () => {
+    const body = "a\n[[picture:1]]\n";
+    expect(keepPictureMarkers(body, stripFutureMeChrome(body))).toBe(body);
+  });
+});
+
+describe("Future letters: the email's pictures", () => {
+  const admin = (download: (path: string) => Promise<unknown>) =>
+    ({ storage: { from: () => ({ download }) } }) as unknown as Parameters<typeof letterEmailPictures>[0];
+
+  it("attaches the letter's own pictures, and skips a failed or thrown download without failing", async () => {
+    const OTHER = "11111111-2222-4333-8444-555555555555/x.jpg";
+    const body = `[[picture:${PIC}]]\n[[picture:${PIC2}]]\n[[picture:${OTHER}]]\n[[picture:${ID}/thrown.jpg]]`;
+    const download = vi.fn(async (path: string) => {
+      if (path === PIC) return { data: new Blob([new Uint8Array([1, 2, 3])]), error: null };
+      if (path === PIC2) return { data: null, error: new Error("not found") };
+      throw new Error("connection dropped");
+    });
+    const out = await letterEmailPictures(admin(download), { id: ID, body });
+    expect([...out.cids.keys()]).toEqual([PIC]);
+    expect(out.inline).toHaveLength(1);
+    expect([...out.inline[0].data]).toEqual([1, 2, 3]);
+    // Another letter's folder is never fetched.
+    expect(download.mock.calls.map((c) => c[0])).not.toContain(OTHER);
   });
 });

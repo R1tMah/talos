@@ -11,7 +11,7 @@ import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader, Segmented } from "@/components/ui";
 import { fmtNum, toISO, todayISO } from "@/lib/date";
 import {
-  insertPictureMarker, letterParts, MAX_PICTURE_BYTES, MAX_PICTURES, ownPicture, postponeProblem, removePictureMarker,
+  insertPictureMarker, keepPictureMarkers, letterParts, MAX_PICTURE_BYTES, MAX_PICTURES, ownPicture, postponeProblem, removePictureMarker,
   sealProblem, stripFutureMeChrome, unlockAt, untilText, writtenAt,
 } from "@/lib/letters";
 import { downscalePicture, lettersApi, useLetters, type DraftPicture, type OpenedLetter, type SealedLetter } from "@/lib/lettersData";
@@ -41,6 +41,8 @@ function Letters() {
 
   return (
     <main className="screen">
+      {/* Behind a full-screen writer or reader, the page can't be reached (focus, taps, screen readers). */}
+      <div inert={writing || !!reading}>
       <ScreenHeader title="Future Letters" back="/tabs" />
       <button type="button" className="btn btn-primary letter-write" onClick={() => setWriting(true)}>
         Write a letter
@@ -76,6 +78,7 @@ function Letters() {
           )}
         </>
       )}
+      </div>
       {writing && <LetterWriter onClose={() => setWriting(false)} onSealed={() => { setWriting(false); reload(); }} />}
       {reading && <LetterReader l={reading} onClose={() => setReading(null)} onDeleted={() => { setReading(null); reload(); }} />}
     </main>
@@ -107,6 +110,9 @@ function LetterWriter({ onClose, onSealed }: { onClose: () => void; onSealed: ()
   const bodyRef = useRef("");
   const cursor = useRef(-1);
   const nextN = useRef(1);
+  // Chosen once per letter, so a retry after a lost reply can't seal it twice.
+  const letterId = useRef("");
+  if (!letterId.current) letterId.current = crypto.randomUUID();
   const picturesRef = useRef<DraftPicture[]>([]);
   picturesRef.current = pictures;
 
@@ -185,19 +191,20 @@ function LetterWriter({ onClose, onSealed }: { onClose: () => void; onSealed: ()
     if (why) return setProblem(why);
     // The text leaves the screen before anything else happens. A pasted FutureMe page
     // loses the page around the letter (share panel, footer) on the way.
-    const letter = stripFutureMeChrome(body);
+    // Pictures added in the part that's cut stay in the letter.
+    const letter = keepPictureMarkers(body, stripFutureMeChrome(body));
     setBody("");
     setProblem("");
     setBusy(true);
     const opens = unlockAt(deliverDate, now);
-    const err = await lettersApi.seal(letter, opens, writtenAt(input.writtenDate, now), pictures);
+    const res = await lettersApi.seal(letterId.current, letter, opens, writtenAt(input.writtenDate, now), pictures);
     setBusy(false);
-    if (err) {
+    if ("error" in res) {
       // Put it back so nothing is lost, still hidden if it was. The pictures never left.
       setBody(letter);
-      return setProblem(err);
+      return setProblem(res.error);
     }
-    showToast({ text: `Sealed. Unlocks ${fmtWhen(opens)}.`, tone: "ok" });
+    showToast({ text: res.already ? "It was sealed on the last try." : `Sealed. Unlocks ${fmtWhen(opens)}.`, tone: "ok" });
     onSealed();
   };
 
@@ -389,7 +396,7 @@ function LetterReader({ l, onClose, onDeleted }: { l: OpenedLetter; onClose: () 
     <div className="editor letter-reader" role="dialog" aria-modal aria-label={`Letter written ${fmtDate(l.writtenAt)}`}>
       <div className="editor-bar">
         <div style={{ width: 88, display: "flex" }}>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Close</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} autoFocus>Close</button>
         </div>
         <span className="editor-title">Written {fmtDate(l.writtenAt)}</span>
         <div style={{ width: 88, display: "flex", justifyContent: "flex-end" }}>

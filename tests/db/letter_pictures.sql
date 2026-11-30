@@ -45,10 +45,15 @@ select pg_temp.ok('a picture for a letter not sealed yet cannot be read either',
   not exists (select 1 from storage.objects where bucket_id = 'letter-pictures' and name = pg_temp.get('new') || '/n.jpg'));
 select pg_temp.ok('listing the bucket shows no sealed picture',
   not exists (select 1 from storage.objects where bucket_id = 'letter-pictures' and name like '11111111-2222-4333-8444-%'));
-select pg_temp.ok('a delete does not hand back a sealed picture''s row',
-  pg_temp.err(format(
-    'do $d$ begin if exists (with d as (delete from storage.objects where bucket_id = ''letter-pictures'' and name = %L returning name) select 1 from d) then raise exception ''returned''; end if; end $d$',
-    pg_temp.get('sealed') || '/a.jpg')) is null);
+-- Supabase blocks plain SQL deletes on storage tables unless this is set; the policies
+-- are what's under test, so let the statements through.
+select set_config('storage.allow_delete_query', 'true', true);
+-- A data-modifying WITH has to be the top-level statement.
+with d as (delete from storage.objects where bucket_id = 'letter-pictures' and name = pg_temp.get('sealed') || '/a.jpg' returning name)
+select pg_temp.put('sealed_del', count(*)::text) from d;
+select pg_temp.ok('a delete does not hand back (or reach) a sealed picture''s row',
+  pg_temp.get('sealed_del') = '0', pg_temp.get('sealed_del'));
+
 -- Counting is allowed, without the body.
 select pg_temp.ok('a sealed letter''s pictures are counted',
   (select n from public.letter_picture_counts() where id = pg_temp.get('sealed')::uuid) = 1);
@@ -96,3 +101,21 @@ select pg_temp.ok('a non-uuid folder reads as no letter',
   public.letter_picture_letter('not-a-uuid/x.jpg') is null
   and public.letter_picture_letter('x.jpg') is null
   and public.letter_picture_letter(pg_temp.get('new') || '/n.jpg') = pg_temp.get('new')::uuid);
+
+-- ---- A deleted letter's id is never used again -------------------------------------------
+-- Otherwise: delete a sealed letter (its pictures still in its folder), seal a new letter
+-- under the same id for tomorrow, and the old pictures open with it, early.
+
+select pg_temp.ok('the owner cannot see the used-ids table',
+  pg_temp.err('select id from public.future_letter_ids') = '42501');
+select pg_temp.put('del_sealed', coalesce(pg_temp.err(format('delete from public.future_letters where id = %L', pg_temp.get('sealed'))), 'ok'));
+select pg_temp.ok('a sealed letter can be deleted directly', pg_temp.get('del_sealed') = 'ok', pg_temp.get('del_sealed'));
+select pg_temp.ok('a new letter cannot reuse the deleted letter''s id',
+  pg_temp.err(format('insert into public.future_letters (id, body, deliver_at) values (%L, ''again'', now() + interval ''1 day'')', pg_temp.get('sealed'))) = '23505');
+select pg_temp.ok('nor can a new letter reuse a live letter''s id',
+  pg_temp.err(format('insert into public.future_letters (id, body, deliver_at) values (%L, ''again'', now() + interval ''1 day'')', pg_temp.get('opened'))) = '23505');
+
+reset role;
+select pg_temp.ok('the deletion is recorded, so the server removes its pictures',
+  exists (select 1 from public.future_letter_ids where id = pg_temp.get('sealed')::uuid and deleted_at is not null and pictures_removed_at is null));
+set local role authenticated;

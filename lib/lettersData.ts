@@ -88,29 +88,38 @@ export const lettersApi = {
    * at its file, then saves the letter with that id. Only the id is ever known here; the
    * body is never read back. On failure, whatever was uploaded is discarded (best effort).
    */
-  async seal(body: string, deliverAt: Date, writtenAt: Date, pictures: DraftPicture[] = []): Promise<string | null> {
+  /**
+   * `id` is the writer's letter id, kept across retries: if an earlier try did save the
+   * letter but its reply was lost, a retry finds it ({ already: true }) instead of sealing
+   * a second copy.
+   */
+  async seal(id: string, body: string, deliverAt: Date, writtenAt: Date, pictures: DraftPicture[] = []): Promise<{ error: string } | { already: boolean }> {
     const db = createClient();
-    const id = crypto.randomUUID();
+    const before = await db.from("future_letters").select("id").eq("id", id).maybeSingle();
+    if (before.data) return { already: true };
     const used = draftPictureNumbers(body);
     const paths = new Map<number, string>();
     const bucket = db.storage.from(LETTER_PICTURES_BUCKET);
+    let tried = false;
     for (const p of pictures) {
       if (!used.has(p.n)) continue; // its marker was deleted by hand: not part of the letter
       const path = `${id}/${crypto.randomUUID()}.jpg`;
-      const up = await bucket.upload(path, p.blob, { contentType: "image/jpeg", upsert: false });
-      if (up.error) {
-        if (paths.size) await removeOnServer(id, true);
-        return "Couldn't upload a picture.";
+      tried = true;
+      const up = await bucket.upload(path, p.blob, { contentType: "image/jpeg", upsert: false }).catch(() => null);
+      if (!up || up.error) {
+        // Even a failed upload may have been stored (a lost reply), so clean up after any try.
+        await removeOnServer(id, true);
+        return { error: "Couldn't upload a picture." };
       }
       paths.set(p.n, path);
     }
     const { error } = await db.from("future_letters")
       .insert({ id, body: bindPictureMarkers(body, paths), deliver_at: deliverAt.toISOString(), written_at: writtenAt.toISOString() });
     if (error) {
-      if (paths.size) await removeOnServer(id, true);
-      return error.message.includes("future") ? error.message : "Couldn't seal the letter.";
+      if (tried) await removeOnServer(id, true); // keeps them if the letter was saved after all
+      return { error: error.message.includes("future") ? error.message : "Couldn't seal the letter." };
     }
-    return null;
+    return { already: false };
   },
   async postpone(id: string, deliverAt: Date): Promise<string | null> {
     const { error } = await createClient().from("future_letters").update({ deliver_at: deliverAt.toISOString() }).eq("id", id);

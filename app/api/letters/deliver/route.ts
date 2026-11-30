@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { renderLetter } from "@/lib/email/letter";
 import { sendToSelf } from "@/lib/google/gmail";
-import { letterEmailPictures } from "@/lib/letterPictures";
+import { letterEmailPictures, sweepDeletedLetterPictures } from "@/lib/letterPictures";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 const fromCron = (req: Request) => {
@@ -49,5 +49,7 @@ export async function POST(req: Request) {
       await admin.from("future_letters").update({ email_error: message }).eq("id", letter.id);
     }
   }
-  return NextResponse.json({ sent, failed: due.data.length - sent });
+  // Pictures of deleted letters that are still there (a removal that failed): best effort.
+  const pictureCleanup = await sweepDeletedLetterPictures(admin).then((left) => left.length, () => -1);
+  return NextResponse.json({ sent, failed: due.data.length - sent, pictureCleanup });
 }

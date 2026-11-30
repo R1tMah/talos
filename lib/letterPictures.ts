@@ -18,7 +18,7 @@ const EMAIL_PICTURE_BUDGET = 24 * 1024 * 1024;
  * (path -> Content-ID). Only the letter's own pictures are fetched: a marker naming another
  * letter's folder is never followed, so one letter can't pull out another's sealed picture.
  * A picture that can't be downloaded, or doesn't fit, is left out (it reads "[picture
- * unavailable]" in the email).
+ * unavailable]" in the email). Never throws: the letter goes out either way.
  */
 export async function letterEmailPictures(admin: Admin, letter: { id: string; body: string }) {
   const paths = [...new Set(letterParts(letter.body).flatMap((p) => (p.kind === "picture" && ownPicture(letter.id, p.path) ? [p.path] : [])))];
@@ -26,9 +26,14 @@ export async function letterEmailPictures(admin: Admin, letter: { id: string; bo
   const cids = new Map<string, string>();
   let total = 0;
   for (const [i, path] of paths.entries()) {
-    const { data, error } = await admin.storage.from(LETTER_PICTURES_BUCKET).download(path);
-    if (error || !data) continue;
-    const bytes = new Uint8Array(await data.arrayBuffer());
+    let bytes: Uint8Array;
+    try {
+      const { data, error } = await admin.storage.from(LETTER_PICTURES_BUCKET).download(path);
+      if (error || !data) continue;
+      bytes = new Uint8Array(await data.arrayBuffer());
+    } catch {
+      continue;
+    }
     if (total + bytes.length > EMAIL_PICTURE_BUDGET) continue;
     total += bytes.length;
     const cid = `picture-${i + 1}@talos`;
@@ -52,4 +57,26 @@ export async function removeLetterPictures(admin: Admin, letterId: string): Prom
     if (!del.data.length) throw new Error("couldn't remove pictures"); // listed but not removed: don't loop
     removed += del.data.length;
   }
+}
+
+/**
+ * Removes the pictures of deleted letters that still have them (the database records each
+ * deletion, whichever way it was made). Returns the ids it couldn't finish; they're tried
+ * again next time. At most `limit` letters per call.
+ */
+export async function sweepDeletedLetterPictures(admin: Admin, limit = 20): Promise<string[]> {
+  const { data, error } = await admin.from("future_letter_ids").select("id")
+    .not("deleted_at", "is", null).is("pictures_removed_at", null).order("deleted_at").limit(limit);
+  if (error) throw new Error(`couldn't read deleted letters: ${error.message}`);
+  const left: string[] = [];
+  for (const { id } of data) {
+    try {
+      await removeLetterPictures(admin, id);
+      const done = await admin.from("future_letter_ids").update({ pictures_removed_at: new Date().toISOString() }).eq("id", id);
+      if (done.error) left.push(id);
+    } catch {
+      left.push(id);
+    }
+  }
+  return left;
 }

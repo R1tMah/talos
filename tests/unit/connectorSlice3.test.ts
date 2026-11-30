@@ -30,7 +30,8 @@ const tool = (name: string) => slice3Tools.find((t) => t.name === name)!;
 /** An ilike pattern as PostgREST reads it: % is any run, otherwise exact, ignoring case. */
 const ilike = (v: unknown, p: string) => {
   // \x is a literal x; an unescaped % is any run and _ any one character.
-  const re = [...p.matchAll(/\\(.)|(%)|(_)|(.)/gs)].map((m) =>
+  // PostgREST also reads an unescaped * as %.
+  const re = [...p.matchAll(/\\(.)|([%*])|(_)|(.)/gs)].map((m) =>
     m[2] ? ".*" : m[3] ? "." : (m[1] ?? m[4]).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("");
   return new RegExp(`^${re}$`, "is").test(String(v ?? ""));
 };
@@ -562,8 +563,10 @@ describe("update_application_status", () => {
     expect(m.writes()).toEqual([]);
     receipt(await run(m, "update_application_status", { application_id: uuid(12), status: "OA", source_text: "stripe moved me to OA" }));
     expect(m.live("applications").find((a) => a.id === uuid(12))!.status).toBe("OA Stage");
-    // A named role narrows to one, as chat narrows it.
-    receipt(await run(m, "update_application_status", { company: "Stripe", which: "ML", status: "rejected", source_text: "Stripe ML rejected" }));
+    // A role that only prefixes one ("ML" ~ "ML Engineer") is offered, not written; the exact role is written.
+    const close = await run(m, "update_application_status", { company: "Stripe", which: "ML", status: "rejected", source_text: "Stripe ML rejected" });
+    expect(close).toMatchObject({ status: "needs_input", options: [expect.stringContaining(`[application_id ${uuid(12)}]`)] });
+    receipt(await run(m, "update_application_status", { company: "Stripe", which: "ML Engineer", status: "rejected", source_text: "Stripe ML engineer rejected" }));
     expect(m.live("applications").find((a) => a.id === uuid(12))!.status).toBe("Rejected");
   });
 
@@ -806,6 +809,75 @@ describe("review round 1 fixes", () => {
     const text = "İpek: “Ask About On-Call.” thanks";
     const r = receipt(await run(m, "add_callback_note", { callback_id: uuid(4), note: "“ask about on-call.”", source_text: text }));
     expect(r.body).toBe("“Ask About On-Call.”");
+  });
+});
+
+// ---- Review round 2 ------------------------------------------------------------------------
+
+describe("review round 2 fixes", () => {
+  it("finding 1: a role that only prefixes another (SWE I ~ SWE II) is asked, never written", async () => {
+    const m = model({ applications: [{ ...stripeApp, position: "SWE II", status: "Applied" }] });
+    expect(await run(m, "update_application_status", { company: "Stripe", which: "SWE I", status: "rejected", source_text: "Stripe rejected my SWE I application" }))
+      .toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("finding 2: a written-out date the passed date doesn't match is asked", async () => {
+    const m = model();
+    expect(await run(m, "add_application", { company: "Ramp", applied_date: "2026-11-28", source_text: "I applied to Ramp on 2026-11-27" })).toMatchObject({ status: "needs_input" });
+    expect(await run(m, "log_callback", { company: "Ramp", kind: "Interview", date: "2026-12-05", source_text: "Ramp onsite Dec 4" })).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "add_application", { company: "Ramp", applied_date: "2026-11-27", source_text: "I applied to Ramp on 2026-11-27" }));
+    receipt(await run(m, "log_callback", { company: "Ramp", kind: "Interview", date: "2026-12-04", source_text: "Ramp onsite December 4th" }));
+  });
+
+  it("finding 4: * in a company name is literal too (PostgREST reads * as %)", async () => {
+    const m = model({ applications: [{ ...stripeApp, company: "Apex Capital" }], callbacks: [{ ...stripeNext, company: "Apex Capital" }] });
+    expect(await run(m, "update_application_status", { company: "A* Capital", status: "rejected", source_text: "A* Capital rejected me" })).toMatchObject({ status: "refused", code: "not_found" });
+    expect(await run(m, "add_callback_note", { company: "A* Capital", source_text: "note" })).toMatchObject({ status: "refused", code: "not_found" });
+    expect(await run(m, "interview_day_sheet", { company: "A* Capital" })).toMatchObject({ status: "refused", code: "not_found" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("finding 9: part of a spaced score isn't the owner's score (600 in 508 / 600)", async () => {
+    const m = model();
+    expect(await run(m, "log_callback", { company: "TikTok", kind: "OA", score: "600", source_text: "TikTok OA 508 / 600" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    receipt(await run(m, "log_callback", { company: "TikTok", kind: "OA", score: "508 / 600", source_text: "TikTok OA 508 / 600" }));
+  });
+
+  it("finding 15: a failed redo-queue check after the write still returns the saved receipt", async () => {
+    const m = model({ lc_catalog: CATALOG });
+    const loose = m.db as unknown as { from: (t: string) => unknown };
+    const from = loose.from.bind(loose);
+    loose.from = (t: string) => {
+      if (t !== "redo_queue") return from(t);
+      const b: Record<string, unknown> = {};
+      Object.assign(b, { select: () => b, eq: () => b, then: (r: (v: unknown) => void) => r({ data: null, error: { message: "timeout" } }) });
+      return b;
+    };
+    const r = receipt(await run(m, "log_leetcode", { title: "Two Sum", redo: true, source_text: "two sum, redo it" }));
+    expect(r).toMatchObject({ on_redo_queue: null, action_id: expect.any(String) });
+    expect(m.live("leetcode_log")).toHaveLength(1);
+  });
+
+  it("finding 16: saving would close another role's only to-apply entry: asked first", async () => {
+    const rem = { id: uuid(70), company: "Stripe", position: "ML", noted_date: "2026-11-20", application_id: null, created_at: "x", deleted_at: null };
+    const m = model({ application_reminders: [rem] });
+    const o = await run(m, "add_application", { company: "Stripe", position: "Infrastructure", source_text: "I applied to Stripe for Infrastructure" });
+    expect(o).toMatchObject({ status: "needs_input" });
+    if (o.status === "needs_input") expect(o.question).toContain("Stripe ML");
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "add_application", { company: "Stripe", position: "Infrastructure", confirmed: true, source_text: "I applied to Stripe for Infrastructure" }));
+    // Two open entries for other roles: the database closes neither, so nothing is asked.
+    const two = model({ application_reminders: [rem, { ...rem, id: uuid(71), position: "Data" }] });
+    receipt(await run(two, "add_application", { company: "Stripe", position: "Infrastructure", source_text: "I applied to Stripe for Infrastructure" }));
+  });
+
+  it("finding 17: redo the owner's words don't mention is asked first", async () => {
+    const m = model({ lc_catalog: CATALOG });
+    expect(await run(m, "log_leetcode", { title: "Two Sum", redo: true, source_text: "two sum, failed" })).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "log_leetcode", { title: "Two Sum", redo: true, confirmed: true, source_text: "two sum, failed" }));
   });
 });
 

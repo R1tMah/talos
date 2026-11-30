@@ -10,10 +10,10 @@
 
 import { fmtDay } from "@/lib/date";
 import {
-  applyReminder, companyApps, DEFAULT_POSITION, narrowApps, reminderFor, roleMatches, saveApplication, saveCallback, statusOf, STATUSES,
+  applyReminder, companyApps, DEFAULT_POSITION, roleMatches, sameRole, saveApplication, saveCallback, statusOf, STATUSES,
   writeApplicationUpdate, type AppRow,
 } from "@/lib/agent/tools";
-import { ask, dayArg, dayLabel, idArg, isOutcome, likeExact, noChange, NO_SOURCE, ownerDay, ownWords, refused, sourceText, str } from "./args";
+import { ask, dateConflict, dayArg, dayLabel, idArg, isOutcome, likePattern, noChange, sameName, NO_SOURCE, ownerDay, ownWords, refused, sourceText, str } from "./args";
 import type { ConnectorTool, ToolOutcome } from "./types";
 
 export const ADD_APPLICATION_TOOL = "mcp:add_application";
@@ -87,18 +87,35 @@ const addApplication: ConnectorTool = {
     const { today } = await ownerDay(db, now);
     const date = dayArg(input.applied_date, today, 365, 0, "applied_date");
     if (isOutcome(date)) return date;
+    const conflict = dateConflict(input.applied_date, date, text);
+    if (conflict) return conflict;
 
     // Several applications at one company are normal; only the same role on the same day looks like a double entry (chat's warning).
-    const apps = await companyApps(db, likeExact(company));
+    const apps = await companyApps(db, likePattern(company));
     if (apps.error) throw new Error("couldn't read applications");
-    const same = (apps.data ?? []).find((a) => a.position.toLowerCase() === position.toLowerCase() && a.applied_date === date);
+    const same = (apps.data ?? []).find((a) => sameName(a.company, company) && sameName(a.position, position) && a.applied_date === date);
     if (same && input.confirmed !== true) {
       return ask(`${same.company} ${same.position} is already logged as applied on ${fmtDay(date)}. Log it again?`);
     }
 
-    // On the to-apply list: check that entry off instead of adding a second row (chat's rule).
-    const reminder = status === "Applied" ? await reminderFor(db, likeExact(company), likeExact(position)) : null;
-    let out = reminder ? await applyReminder(db, { id: reminder.id, date, resume_name: resume }, ADD_APPLICATION_TOOL) : null;
+    // The company's open to-apply entries. Same role: check that entry off instead of adding a
+    // second row (chat's rule, through apply_application_reminder).
+    const rems = await db.from("open_application_reminders").select("id, company, position").ilike("company", likePattern(company));
+    if (rems.error) throw new Error("couldn't read the to-apply list");
+    const open = (rems.data ?? []).filter((r) => sameName(r.company, company));
+    const reminder = status === "Applied" ? open.find((r) => sameName(r.position, position)) ?? null : null;
+    // Otherwise a plain insert still closes the entries close_apply_reminders matches (the same role,
+    // or the company's only entry) and moves their job description and resumes onto the new
+    // application. When that would happen without being the checked-off entry above, ask first.
+    const sameRoleOpen = open.filter((r) => sameName(r.position, position));
+    const closes = sameRoleOpen.length ? sameRoleOpen : open.length === 1 ? open : [];
+    if (!reminder && closes.length && input.confirmed !== true) {
+      return ask(
+        `The to-apply list has ${closes.map((r) => `${r.company} ${r.position}`).join(", ")}. Saving ${company} ${position} as ${status} will check that off ` +
+          `and move its job description and saved resumes onto this application. Save it anyway?`,
+      );
+    }
+    let out = reminder ? await applyReminder(db, { id: reminder.id!, date, resume_name: resume }, ADD_APPLICATION_TOOL) : null;
     const checkedOff = out?.status === "saved" && !!out.row;
     // The entry closed meanwhile (or there's none): record it normally.
     if (!checkedOff) {
@@ -169,25 +186,25 @@ const updateApplicationStatus: ConnectorTool = {
     } else {
       const company = str(input.company);
       if (!company) return ask("Which company's application?");
-      const { data, error } = await companyApps(db, likeExact(company));
+      const { data, error } = await companyApps(db, likePattern(company));
       if (error) throw new Error("couldn't read applications");
-      const apps = data ?? [];
+      const apps = (data ?? []).filter((a) => sameName(a.company, company));
       if (!apps.length) return refused(`No application for ${company} in TALOS. Nothing was changed.`, "not_found");
-      // One rule for the connector: a named role keeps the applications whose position has every
-      // word of it (chat's role match, preferring an exact one); a role none has is asked, never
-      // dropped. Status never picks between applications. Still several: the owner picks by id.
+      // One rule: the connector writes on its own only to the one application it can't mistake:
+      // the company's only application when no role is named, or the only one whose position is
+      // exactly the named role. Anything else is the owner's pick by id: the applications whose
+      // position has every word of the role (chat's prefix match: "SWE I" ~ "SWE II"), else all.
       const which = str(input.which);
       const role = which ? ownWords(which, text) : null;
       if (which && !role) return notInText("role", which);
-      const hits = role ? apps.filter((a) => roleMatches(a.position, role)) : apps;
-      if (!hits.length) {
-        return ask(`No ${company} application is for "${role}". ${company} has: ${apps.map(appOption).join("; ")}. Which one?`, apps.map(appOption));
+      const exact = role ? apps.filter((a) => sameRole(a.position, role)) : apps;
+      if (exact.length === 1) app = exact[0];
+      else {
+        const close = role && !exact.length ? apps.filter((a) => roleMatches(a.position, role)) : exact;
+        const options = close.length ? close : apps;
+        const lead = role && !exact.length ? `No ${company} application is exactly "${role}".` : `${company} has ${options.length} applications.`;
+        return ask(`${lead} ${options.map(appOption).join("; ")}. Which one?`, options.map(appOption));
       }
-      const candidates = role ? narrowApps(hits, role, null) : hits;
-      if (candidates.length > 1) {
-        return ask(`${company} has ${candidates.length} applications: ${candidates.map(appOption).join("; ")}. Which one?`, candidates.map(appOption));
-      }
-      app = candidates[0];
     }
 
     const base = {
@@ -257,13 +274,16 @@ const logCallback: ConnectorTool = {
     const { today } = await ownerDay(db, now);
     const date = dayArg(input.date, today, 60, 365);
     if (isOutcome(date)) return date;
+    const conflict = dateConflict(input.date, date, text);
+    if (conflict) return conflict;
 
     // The same company, kind and day already logged looks like a retry: ask before a second row.
-    const dup = await db.from("callbacks").select("id, company, kind, logical_date").is("deleted_at", null)
-      .ilike("company", likeExact(company)).eq("kind", kind).eq("logical_date", date).limit(1);
-    if (dup.error) throw new Error("couldn't read callbacks");
-    if (dup.data?.length && input.confirmed !== true) {
-      return ask(`A ${dup.data[0].company} ${kind} is already logged for ${fmtDay(date)}. Log another?`);
+    const dupRead = await db.from("callbacks").select("id, company, kind, logical_date").is("deleted_at", null)
+      .ilike("company", likePattern(company)).eq("kind", kind).eq("logical_date", date);
+    if (dupRead.error) throw new Error("couldn't read callbacks");
+    const dup = (dupRead.data ?? []).filter((c) => sameName(c.company, company));
+    if (dup.length && input.confirmed !== true) {
+      return ask(`A ${dup[0].company} ${kind} is already logged for ${fmtDay(date)}. Log another?`);
     }
 
     const out = await saveCallback(db, { date, company, kind, ...words }, LOG_CALLBACK_TOOL);

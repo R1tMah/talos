@@ -12,7 +12,7 @@ import { fmtDay } from "@/lib/date";
 import { parseMinutes, rpc, saveLeetcode } from "@/lib/agent/tools";
 import { matchTitle } from "@/lib/agent/lcMatch";
 import { leetcodeWarnings } from "@/lib/validate";
-import { ask, dayArg, dayLabel, idArg, isOutcome, likeExact, noChange, NO_SOURCE, ownerDay, ownWords, refused, sourceText, str } from "./args";
+import { ask, dateConflict, dayArg, dayLabel, idArg, isOutcome, likePattern, noChange, NO_SOURCE, ownerDay, ownWords, refused, sameName, sourceText, str } from "./args";
 import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
 
 export const LOG_LEETCODE_TOOL = "mcp:log_leetcode";
@@ -126,10 +126,16 @@ const logLeetcode: ConnectorTool = {
 
     const warnings = leetcodeWarnings(minutes);
     if (warnings.length && input.confirmed !== true) return ask(`${warnings[0]} Log it as typed?`);
+    // Redo only when the owner's words name it; otherwise ask once.
+    if (input.redo === true && !/\bre-?do\b/i.test(text) && input.confirmed !== true) {
+      return ask(`The owner's words don't mention redo. Put ${name} on the redo queue?`);
+    }
 
     const { today } = await ownerDay(db, now);
     const date = dayArg(input.date, today, 60, 0);
     if (isOutcome(date)) return date;
+    const conflict = dateConflict(input.date, date, text);
+    if (conflict) return conflict;
 
     const out = await saveLeetcode(db, {
       date, title: name, minutes, hints, result, redo: input.redo === true, notes, difficulty, topic: str(input.topic),
@@ -141,15 +147,17 @@ const logLeetcode: ConnectorTool = {
     const bits = [row.difficulty, row.minutes != null ? `${Number(row.minutes)} min` : null, row.result, row.hints ? `hints: ${row.hints}` : null].filter(Boolean);
     // The queue is the latest attempt per problem, so a backdated attempt marked redo may not be on it:
     // say what the queue actually holds, never what was asked for.
-    let queued = false;
+    // The write has happened: a failed check here never turns it into an error (a retry would log it twice).
+    let queued: boolean | null = false;
     let queueNote = "";
     if (row.redo === true) {
-      const q = await db.from("redo_queue").select("id").eq("id", String(row.id));
-      if (q.error) throw new Error("couldn't read the redo queue");
-      queued = !!q.data?.length;
-      queueNote = queued
-        ? " On the redo queue."
-        : " Marked redo, but it isn't on the redo queue: a later attempt is this problem's latest. add_to_redo_queue marks that one.";
+      const q = await db.from("redo_queue").select("id").eq("id", String(row.id)).then((r) => r, () => ({ data: null, error: true }));
+      queued = q.error ? null : !!q.data?.length;
+      queueNote = queued === null
+        ? " Marked redo; TALOS couldn't check the redo queue just now (list_redo_queue shows it)."
+        : queued
+          ? " On the redo queue."
+          : " Marked redo, but it isn't on the redo queue: a later attempt is this problem's latest. add_to_redo_queue marks that one.";
     }
     return {
       status: "saved",
@@ -203,9 +211,9 @@ async function attemptsOf(db: ConnectorDb, title: string): Promise<{ name: strin
   const hits = await lookup(db, title);
   if (hits.length > 1) return ask(`"${title}" matches ${hits.length} problems: ${hits.map((h) => h.title).join("; ")}. Which one?`, hits.map((h) => h.title));
   const q = db.from("leetcode_log").select(`${QUEUE_COLS}, redo`).is("deleted_at", null);
-  const { data, error } = hits.length ? await q.eq("catalog_id", hits[0].id) : await q.is("catalog_id", null).ilike("title", likeExact(title));
+  const { data, error } = hits.length ? await q.eq("catalog_id", hits[0].id) : await q.is("catalog_id", null).ilike("title", likePattern(title));
   if (error) throw new Error("couldn't read leetcode_log");
-  const rows = ((data ?? []) as Row[]).sort((a, b) =>
+  const rows = ((data ?? []) as Row[]).filter((r) => hits.length || sameName(r.title, title)).sort((a, b) =>
     String(b.logical_date).localeCompare(String(a.logical_date)) || String(b.created_at).localeCompare(String(a.created_at)));
   return { name: hits[0]?.title ?? title, rows };
 }

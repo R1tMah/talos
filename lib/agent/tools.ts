@@ -1564,13 +1564,18 @@ export function roleMatches(position: string, which: string): boolean {
   return roleWords(which).every((w) => pos.some((p) => p.startsWith(w) || w.startsWith(p)));
 }
 
+/** True when a position is exactly the named role, word for word (filler like "role" and "the" aside). */
+export function sameRole(position: string, which: string): boolean {
+  return roleWords(position).join(" ") === roleWords(which).join(" ");
+}
+
 export function narrowApps<T extends Pick<AppRow, "position" | "status">>(apps: T[], which: string | null, status: string | null): T[] {
   let out = apps;
   const words = which ? roleWords(which) : [];
   if (words.length) {
     const hit = out.filter((a) => roleMatches(a.position, which!));
     // "SWE" means the SWE application over "SWE II, AI/ML" when both exist.
-    const exact = hit.filter((a) => roleWords(a.position).join(" ") === words.join(" "));
+    const exact = hit.filter((a) => sameRole(a.position, which!));
     if (exact.length) out = exact;
     else if (hit.length) out = hit;
   }

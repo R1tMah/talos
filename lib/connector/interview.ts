@@ -17,7 +17,7 @@ import { addDays, fmtDay, logicalDateIn } from "@/lib/date";
 import { rpc } from "@/lib/agent/tools";
 import { dayIn } from "@/lib/watch/calendarDays";
 import type { CalendarSnap } from "@/lib/watch/types";
-import { ask, idArg, likeExact, NO_SOURCE, NONE, ownerDay, ownWords, refused, sourceText, str } from "./args";
+import { ask, idArg, likePattern, NO_SOURCE, NONE, ownerDay, ownWords, refused, sameName, sourceText, str } from "./args";
 import type { ConnectorTool } from "./types";
 
 export const CALLBACK_NOTE_TOOL = "mcp:add_callback_note";
@@ -88,14 +88,15 @@ const interviewDaySheet: ConnectorTool = {
     const name = company!;
 
     const [apps, callbacks, reminders] = await Promise.all([
-      app ? Promise.resolve({ data: [app], error: null }) : db.from("applications").select(APP_COLS).is("deleted_at", null).ilike("company", likeExact(name)).order("applied_date", { ascending: false }),
-      db.from("callbacks").select(CALLBACK_COLS).is("deleted_at", null).ilike("company", likeExact(name)).order("logical_date"),
-      db.from("open_application_reminders").select("id, company, position, noted_date").ilike("company", likeExact(name)),
+      app ? Promise.resolve({ data: [app], error: null }) : db.from("applications").select(APP_COLS).is("deleted_at", null).ilike("company", likePattern(name)).order("applied_date", { ascending: false }),
+      db.from("callbacks").select(CALLBACK_COLS).is("deleted_at", null).ilike("company", likePattern(name)).order("logical_date"),
+      db.from("open_application_reminders").select("id, company, position, noted_date").ilike("company", likePattern(name)),
     ]);
     if (apps.error || callbacks.error || reminders.error) throw new Error("couldn't read the company's records");
-    const appRows = (apps.data ?? []) as Row[];
-    const cbRows = (callbacks.data ?? []) as Row[];
-    const remRows = (reminders.data ?? []) as Row[];
+    const mine = (rows: unknown) => ((rows ?? []) as Row[]).filter((r) => sameName(r.company, name));
+    const appRows = mine(apps.data);
+    const cbRows = mine(callbacks.data);
+    const remRows = mine(reminders.data);
     if (appRows.length > 1) {
       return ask(`${name} has ${appRows.length} applications: ${appRows.map(appOption).join("; ")}. Which one is the interview for?`, appRows.map(appOption));
     }
@@ -246,11 +247,11 @@ const addCallbackNote: ConnectorTool = {
     } else {
       const company = str(input.company);
       if (!company) return ask("Which callback is the note for (company, and OA, interview or recruiter call)?");
-      let q = db.from("callbacks").select(CALLBACK_COLS).is("deleted_at", null).ilike("company", likeExact(company));
+      let q = db.from("callbacks").select(CALLBACK_COLS).is("deleted_at", null).ilike("company", likePattern(company));
       if (typeof input.kind === "string" && input.kind) q = q.eq("kind", input.kind);
       const { data, error } = await q.order("logical_date", { ascending: false });
       if (error) throw new Error("couldn't read callbacks");
-      const rows = (data ?? []) as Row[];
+      const rows = ((data ?? []) as Row[]).filter((c) => sameName(c.company, company));
       if (!rows.length) return refused(`No ${company}${input.kind ? ` ${input.kind}` : ""} callback in TALOS. Nothing was saved.`, "not_found");
       if (rows.length > 1) {
         const opts = rows.map((c) => `${c.company} ${c.kind}, ${c.logical_date ? fmtDay(String(c.logical_date)) : "no date"} [callback_id ${c.id}]`);

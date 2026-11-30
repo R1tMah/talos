@@ -27,34 +27,65 @@ export const NO_SOURCE = refused("source_text (the owner's exact words) is requi
  * The owner's own words for `s`: where it appears in `text` (ignoring case), copied from
  * `text` so their spelling is what's saved. When it starts or ends with a letter or digit,
  * the text around it mustn't continue the word or number: "10" isn't in "100", "OA" isn't in
- * "GOAT", and "5 min" isn't in "2.5 min" nor "600" in "508/600" (a number's . , : / joins it
- * to the digits beside it). Matched on `text` itself, so the span copied is exactly theirs.
+ * "GOAT", and "5 min" isn't in "2.5 min" nor "600" in "508/600" or "508 / 600" (a number's
+ * . , : / joins it to the digits beside it; a / or : also with spaces around it). Matched on
+ * `text` itself, so the span copied is exactly theirs.
  */
 export function ownWords(s: string, text: string): string | null {
   const want = s.trim();
   if (!want) return null;
   const word = /[\p{L}\p{N}]/u;
   const digit = /\p{N}/u;
-  const joiner = /[.,:/]/;
+  const joinedBefore = /\p{N}(?:[.,:/]|\s*[/:]\s*)$/u;
+  const joinedAfter = /^(?:[.,:/]|\s*[/:]\s*)\p{N}/u;
   const esc = want.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   for (const m of text.matchAll(new RegExp(esc, "giu"))) {
     const i = m.index!;
     const end = i + m[0].length;
-    const [b1, b2, a1, a2] = [text[i - 1] ?? "", text[i - 2] ?? "", text[end] ?? "", text[end + 1] ?? ""];
-    if (word.test(want[0]) && word.test(b1)) continue;
-    if (word.test(want[want.length - 1]) && word.test(a1)) continue;
-    if (digit.test(want[0]) && joiner.test(b1) && digit.test(b2)) continue;
-    if (digit.test(want[want.length - 1]) && joiner.test(a1) && digit.test(a2)) continue;
+    const before = text.slice(0, i);
+    const after = text.slice(end);
+    if (word.test(want[0]) && word.test(before.slice(-1))) continue;
+    if (word.test(want[want.length - 1]) && word.test(after.slice(0, 1))) continue;
+    if (digit.test(want[0]) && joinedBefore.test(before)) continue;
+    if (digit.test(want[want.length - 1]) && joinedAfter.test(after)) continue;
     return m[0];
   }
   return null;
 }
 
 /**
- * A name as an ilike pattern that matches only that name, ignoring case: % _ and \ taken
- * literally, so "100% Labs" can't match "100 Percent Labs".
+ * Matching a saved name (company, problem title), one rule: equal to the owner's name after
+ * trimming, ignoring case, compared here in code. The database filter is only a superset that
+ * narrows the read: likePattern turns every character ilike or PostgREST could take as a
+ * pattern (% _ * \) into _ (any one character), and sameName then keeps exact matches only.
  */
-export const likeExact = (s: string) => s.trim().replace(/[\\%_]/g, "\\$&");
+export const likePattern = (s: string) => s.trim().replace(/[\\%_*]/g, "_");
+export const sameName = (a: unknown, b: string) => String(a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * A day the owner wrote out (2026-11-27, Nov 27, November 27th), as "MM-DD". A date passed
+ * for a write must be one of these when there are any; relative days ("Friday") can't be
+ * checked this way, so those rely on the range check and the weekday echoed in the receipt.
+ */
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+export function writtenDays(text: string): Set<string> {
+  const out = new Set<string>();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  for (const m of text.matchAll(/\b\d{4}-(\d{2})-(\d{2})\b/g)) out.add(`${m[1]}-${m[2]}`);
+  for (const m of text.matchAll(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b/gi)) {
+    const d = Number(m[2]);
+    if (d >= 1 && d <= 31) out.add(`${pad(MONTHS.indexOf(m[1].toLowerCase()) + 1)}-${pad(d)}`);
+  }
+  return out;
+}
+
+/** A passed day that contradicts a date the owner wrote out: the question to ask, else null. */
+export function dateConflict(v: unknown, day: string, text: string): ToolOutcome | null {
+  if (v === undefined || v === null || v === "") return null;
+  const said = writtenDays(text);
+  if (!said.size || said.has(day.slice(5))) return null;
+  return ask(`${dayLabel(day)} isn't a date written in the owner's words. Which day was it?`);
+}
 
 /** "YYYY-MM-DD" naming a day on the calendar (not 2026-02-30 or 2026-13-01). */
 export function realDate(s: string): boolean {

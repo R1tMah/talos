@@ -574,6 +574,36 @@ describe("Review fixes (slice 3, round 4)", () => {
   });
 });
 
+describe("Review fixes (slice 3, round 5)", () => {
+  it("(19) the same builder in another tab: its newer autosave becomes this tab's draft before the next edit", () => {
+    const ui = read("components/resume/ResumeBuilder.tsx");
+    const fx = ui.slice(ui.indexOf("const onStorage = (e: StorageEvent) => {"), ui.indexOf("// Autosave on this device after each change."));
+    expect(fx).toMatch(/if \(e\.key !== key \|\| e\.newValue === null\) return;/);
+    expect(fx).toMatch(/setDraft\(\(mine\) => \(theirs\.draft\.updatedAt > mine\.updatedAt \? theirs\.draft : mine\)\);/);
+    expect(fx).toMatch(/window\.addEventListener\("storage", onStorage\);/);
+  });
+
+  it("(20) a base that would block Copy LaTeX can't be set, and says what to fix", () => {
+    const { bank, swe, order } = fixture();
+    const broken = { ...bank, bullets: bank.bullets.map((x) => (x.id === "a0" ? { ...x, body: "\\textbf{unclosed" } : x)) };
+    const d = draftFromBase(swe, broken);
+    const { selection } = baseFromDraft(d, broken, order, () => "");
+    expect(copyLatexBlockers(selection, order).length).toBeGreaterThan(0);
+    const ui = read("components/resume/UseAsBase.tsx");
+    expect(ui).toMatch(/blockers: copyLatexBlockers\(p\.selection, t\.sectionOrder\)/);
+    expect(ui).toMatch(/disabled=\{busy \|\| confirm\.blockers\.length > 0\}/);
+    const apply = ui.slice(ui.indexOf("const apply = async"), ui.indexOf("const counts ="));
+    expect(apply.indexOf("if (p.blockers.length)")).toBeLessThan(apply.indexOf("bankApi.updateTemplate("));
+  });
+
+  it("(21) entries left out for a missing section get their own remedy, not Save to bank", () => {
+    const ui = read("components/resume/UseAsBase.tsx");
+    expect(ui).toMatch(/items=\{confirm\.leftOut\.filter\(\(x\) => x\.kind !== "section"\)\}/);
+    expect(ui).toMatch(/items=\{confirm\.leftOut\.filter\(\(x\) => x\.kind === "section"\)\}/);
+    expect(ui).toMatch(/add the section to the template in the bank/);
+  });
+});
+
 describe("Slice 3 wiring, privacy and security (D67, X59-X64)", () => {
   const migration = read("supabase/migrations/20261126130000_resume_builder.sql");
   const sql = migration.replace(/--.*$/gm, "");

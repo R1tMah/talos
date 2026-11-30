@@ -20,11 +20,13 @@ import {
   countText,
   counts,
   draftFromBase,
+  draftKey,
   editorFinish,
   editorStart,
   entryNeighbour,
   moveEntry,
   newKey,
+  readStoredDraft,
   sectionGroups,
   skillEdited,
   templateTag,
@@ -557,6 +559,21 @@ function Builder({ owner, job, bank }: { owner: DraftOwner; job: JobTarget; bank
     dirty.current = true;
     setDraft((d) => ({ ...f(d), updatedAt: new Date().toISOString() }));
   }, []);
+
+  // The same builder open in another tab: its autosave becomes this tab's draft, so an edit here
+  // builds on it instead of writing back an older copy over it.
+  useEffect(() => {
+    const key = draftKey(owner, template.id);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== key || e.newValue === null) return;
+      const theirs = readStoredDraft(e.newValue, template.id);
+      if (!theirs) return;
+      dirty.current = false;
+      setDraft((mine) => (theirs.draft.updatedAt > mine.updatedAt ? theirs.draft : mine));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [owner, template.id]);
 
   // Autosave on this device after each change. Nothing goes to the server here.
   useEffect(() => {

@@ -4,14 +4,36 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { baseSummary, entryLabel } from "@/lib/resumeBank";
 import { fmtDay, toISO } from "@/lib/date";
-import { baseFromDraft, baseTextOf, latestDraft, sameProposal, type Draft, type DraftOwner, type EntryFieldsTex, type StoredDraft } from "@/lib/resumeBuilder";
+import { baseFromDraft, baseTextOf, latestDraft, sameProposal, type Draft, type DraftOwner, type EntryFieldsTex, type LeftOut, type StoredDraft } from "@/lib/resumeBuilder";
+import { copyLatexBlockers, type CopyBlocker } from "@/lib/resumeTex/index";
 import { bankApi, loadBank, type TemplateRow } from "@/lib/resumeBankData";
 import r from "./resume.module.css";
 import s from "./bank.module.css";
 
 export const fieldsLabel = (f: EntryFieldsTex) => entryLabel({ kind: f.kind, title: f.title ?? null, org: f.org ?? null });
 
-type Proposal = ReturnType<typeof baseFromDraft> & { template: TemplateRow; draft: Draft };
+type Proposal = ReturnType<typeof baseFromDraft> & { template: TemplateRow; draft: Draft; blockers: CopyBlocker[] };
+
+function LeftOutList({ items, lead }: { items: LeftOut[]; lead: (n: number) => string }) {
+  if (!items.length) return null;
+  return (
+    <>
+      <p className={r.warn} style={{ margin: 0 }}>
+        {lead(items.length)}
+      </p>
+      <ul className={s.bullets}>
+        {items.map((x, i) => (
+          <li key={i} className={s.bullet}>
+            <p className={s.bulletBody}>
+              <span className="faint">{x.kind === "entry" ? "Removed bank entry" : x.where}: </span>
+              {x.text}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
 /**
  * "Use current resume as base": sets the template's base_selection (bank ids, in the draft's
@@ -49,7 +71,10 @@ export function UseAsBase({ template, draft, label = "Use current resume as base
     if (!fresh) return "Failed. Try again.";
     const t = fresh.templates.find((x) => x.id === template.id);
     if (!t) return "That template was removed. Reload the page.";
-    return { ...baseFromDraft(draft, fresh, t.sectionOrder, fieldsLabel), template: t, draft };
+    const p = baseFromDraft(draft, fresh, t.sectionOrder, fieldsLabel);
+    // What Copy LaTeX would refuse on the new base (a raw bank bullet with unbalanced braces, an
+    // unsafe link): such a base can't be set, since every new job would start blocked.
+    return { ...p, template: t, draft, blockers: copyLatexBlockers(p.selection, t.sectionOrder) };
   };
 
   const start = async () => {
@@ -70,6 +95,10 @@ export function UseAsBase({ template, draft, label = "Use current resume as base
     if (typeof p === "string") {
       setBusy(false);
       return setMessage({ text: p, error: true });
+    }
+    if (p.blockers.length) {
+      setBusy(false);
+      return setConfirm(p);
     }
     if (!sameProposal(p, shown)) {
       setBusy(false);
@@ -99,18 +128,25 @@ export function UseAsBase({ template, draft, label = "Use current resume as base
             The {confirm.template.name} base becomes {confirm.base.entries.length} {confirm.base.entries.length === 1 ? "entry" : "entries"}, {counts}{" "}
             {counts === 1 ? "bullet" : "bullets"} and {confirm.base.skill_lines.length} skill {confirm.base.skill_lines.length === 1 ? "line" : "lines"}, in this order.
           </p>
-          {confirm.leftOut.length > 0 && (
+          <LeftOutList
+            items={confirm.leftOut.filter((x) => x.kind !== "section")}
+            lead={(n) => `${n === 1 ? "This isn't" : `These ${n} aren't`} in the bank, so the base leaves ${n === 1 ? "it" : "them"} out. To keep ${n === 1 ? "it" : "them"}, Save to bank first.`}
+          />
+          <LeftOutList
+            items={confirm.leftOut.filter((x) => x.kind === "section")}
+            lead={(n) => `The ${confirm.template.name} template has no section for ${n === 1 ? "this entry" : "these entries"}, so the base leaves ${n === 1 ? "it" : "them"} out. To keep ${n === 1 ? "it" : "them"}, add the section to the template in the bank.`}
+          />
+          {confirm.blockers.length > 0 && (
             <>
-              <p className={r.warn} style={{ margin: 0 }}>
-                {confirm.leftOut.length === 1 ? "This isn't" : `These ${confirm.leftOut.length} aren't`} in the bank, so the base leaves{" "}
-                {confirm.leftOut.length === 1 ? "it" : "them"} out. To keep {confirm.leftOut.length === 1 ? "it" : "them"}, Save to bank first.
+              <p className={r.error} role="alert" style={{ margin: 0 }}>
+                This base would block Copy LaTeX on every new job, so it can&apos;t be set. Fix these in the bank (or swap them out here) first:
               </p>
               <ul className={s.bullets}>
-                {confirm.leftOut.map((x, i) => (
+                {confirm.blockers.map((x, i) => (
                   <li key={i} className={s.bullet}>
                     <p className={s.bulletBody}>
-                      <span className="faint">{x.kind === "entry" ? "Removed bank entry" : x.where}: </span>
-                      {x.text}
+                      <span className="faint">{fieldsLabel(confirm.selection.entries[x.entryIndex] ?? { kind: "experience" })}: </span>
+                      {x.message}
                     </p>
                   </li>
                 ))}
@@ -124,7 +160,7 @@ export function UseAsBase({ template, draft, label = "Use current resume as base
             </p>
           </details>
           <div className={s.row}>
-            <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => apply(confirm)}>
+            <button type="button" className="btn btn-sm btn-primary" disabled={busy || confirm.blockers.length > 0} onClick={() => apply(confirm)}>
               {busy ? "Saving…" : confirm.leftOut.length ? `Set base without ${confirm.leftOut.length === 1 ? "it" : "them"}` : "Set base"}
             </button>
             <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setConfirm(null)}>

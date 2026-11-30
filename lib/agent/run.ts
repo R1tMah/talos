@@ -161,7 +161,7 @@ Job applications go by the owner's verb: "apply to X" (want to, need to, remind 
 
 Call one tool per distinct item in the message; a message can hold several. A saved meal with changes is one item: what was left out and what came with it go in that log_saved_meal call, not separate calls. Foods and saved meals are matched against the owner's lists in the context; copy names the way the owner wrote them. Copy only what the owner actually wrote. Never estimate, calculate, convert units or fill in defaults: if a field wasn't said, leave it null. Dates are handled by code; only set days_ago when the owner names another day.
 
-Money spent with an amount ("$14 chipotle", "uber 18.40") is log_spending. If what they paid for is food or drink they had, also call log_food for the food (a priced meal is both); a non-food purchase is log_spending only. A purchase named after one of the owner's saved spendings (in the context, by name or other name) is log_saved_spend instead of log_spending, with or without an amount.
+Money spent with an amount ("$14 chipotle", "uber 18.40") is log_spending. If what they paid for is food or drink they had, also call log_food for the food (a priced meal is both); a non-food purchase is log_spending only. A purchase named after one of the owner's saved spendings (in the context, by name or other name) is log_saved_spend instead of log_spending, with or without an amount. A saved meal and a saved spending linked to each other (marked "logs both" in the context) are one item: call only one of them, whichever the owner named.
 
 Something recommended to the owner (a book, show, album, restaurant, trip, hobby, money move) is add_experience; finishing something from that list ("I finished Atomic Habits", "checked off the Japan trip") is complete_experience. "Sarah recommended…" names who recommended it, not a callback or journal entry.
 
@@ -197,7 +197,8 @@ export async function callModel(ctx: Ctx, only?: readonly string[]): Promise<Cal
           const items = m.items.length
             ? `; ingredients: ${m.items.map((i) => `${i.servings === 1 ? "" : `${i.servings}× `}${foodName.get(i.foodId) ?? "?"}`).join(", ")}`
             : "";
-          return `- ${m.name} (per ${m.unit})${aliases}${items}`;
+          const spend = m.spend ? `; logs both with saved spending ${m.spend.name}` : "";
+          return `- ${m.name} (per ${m.unit})${aliases}${items}${spend}`;
         })
         .join("\n")
     : "(none)";
@@ -205,7 +206,9 @@ export async function callModel(ctx: Ctx, only?: readonly string[]): Promise<Cal
     ? ctx.foods.map((f) => `- ${f.name} (per ${f.unit})${f.aliases.length ? `; aliases: ${f.aliases.join(", ")}` : ""}`).join("\n")
     : "(none)";
   const spends = ctx.savedSpends?.length
-    ? ctx.savedSpends.map((s) => `- ${s.name} (${s.amount == null ? "amount varies" : `$${s.amount.toFixed(2)}`}, ${s.category})${s.aliases.length ? `; aliases: ${s.aliases.join(", ")}` : ""}`).join("\n")
+    ? ctx.savedSpends
+        .map((s) => `- ${s.name} (${s.amount == null ? "amount varies" : `$${s.amount.toFixed(2)}`}, ${s.category})${s.aliases.length ? `; aliases: ${s.aliases.join(", ")}` : ""}${s.meal ? `; logs both with saved meal ${s.meal.name}` : ""}`)
+        .join("\n")
     : "(none)";
   try {
     const res = await anthropic().messages.create({

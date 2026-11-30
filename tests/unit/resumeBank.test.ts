@@ -306,6 +306,30 @@ describe("Slice 2 privacy and security (X59-X64)", () => {
     expect(sql).toMatch(/revoke execute on function[\s\S]*from public, anon;/);
   });
 
+  it("the skills-opening migration keeps the same guards on what it redefines", () => {
+    const next = read("supabase/migrations/20261130100000_resume_skills_open.sql");
+    const code = next.replace(/--.*$/gm, "");
+    expect(code).not.toMatch(/security definer/i);
+    expect(code).not.toMatch(/grant[^;]*\bto\s+anon\b/i);
+    // Older template actions get the key after the column exists, so their Undo isn't a conflict.
+    expect(code.indexOf("update public.actions")).toBeGreaterThan(code.indexOf("add column skills_open_tex text not null default ''"));
+    // The old signatures go before the new ones are made, and the new ones get execute rights back.
+    for (const [drop, sig] of [
+      ["drop function public.resume_template_problem(text, text, text, text[], jsonb, text);", "public.resume_template_problem(text, text, text, text[], jsonb, text, text)"],
+      ["drop function public.update_resume_template(uuid, text, text, text, text[], jsonb, text, text);", "public.update_resume_template(uuid, text, text, text, text[], jsonb, text, text, text)"],
+    ]) {
+      expect(code.indexOf(drop), drop).toBeGreaterThan(-1);
+      expect(code.indexOf(drop)).toBeLessThan(code.indexOf(`create function ${sig.split("(")[0]}(`));
+      expect(code).toMatch(new RegExp(`revoke execute on function[^;]*${sig.replace(/[()[\]]/g, "\\$&")}[^;]*from public, anon;`));
+      expect(code).toMatch(new RegExp(`grant execute on function[^;]*${sig.replace(/[()[\]]/g, "\\$&")}[^;]*to authenticated;`));
+    }
+    for (const w of ["update_resume_template", "add_resume_template", "import_resume_bank"]) {
+      const at = code.search(new RegExp(`create (or replace )?function public\\.${w}\\(`));
+      expect(at, w).toBeGreaterThan(-1);
+      expect(code.slice(at).split(/\n\$\$;\n/)[0], w).toMatch(/insert into public\.actions/);
+    }
+  });
+
   it("every write function logs an actions row", () => {
     const fns = [...sql.matchAll(/create function public\.(\w+)\(/g)].map((m) => m[1]);
     const writers = ["add_resume_entry", "update_resume_entry", "delete_resume_entry", "save_bullet_to_bank", "update_resume_bullet", "delete_resume_bullet",

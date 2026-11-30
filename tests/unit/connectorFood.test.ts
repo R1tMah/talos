@@ -55,7 +55,7 @@ const RPC = {
     };
   },
   log_food_item: (a: Row) => {
-    const f = FOODS.find((x) => x.id === a.p_food_id)!;
+    const f = FOODS.find((x) => x.id === a.p_food_id) ?? { name: String(a.p_food_id), calories: 100, protein_g: 5 };
     const s = Number(a.p_servings);
     return {
       status: "saved", action_id: "act-item",
@@ -166,10 +166,12 @@ describe("log_food: stated path (spec 7)", () => {
     expect(writes[0].args).toMatchObject({ p_calories: 320, p_protein_g: 40 });
   });
 
-  it("no protein at all asks for it", async () => {
+  it("no protein at all asks for it; the answer, sent with the first message, saves", async () => {
     const { out, writes } = await food({ name: "chicken bowl", calories: 600, source_text: "Chicken bowl 600" });
     expect(out).toEqual({ status: "needs_input", question: "How much protein was in chicken bowl?" });
     expect(writes).toEqual([]);
+    const again = await food({ name: "chicken bowl", calories: 600, protein: 40, source_text: "Chicken bowl 600\n40 g" });
+    expect(again.writes[0].args).toMatchObject({ p_calories: 600, p_protein_g: 40 });
   });
 
   it("no numbers at all asks for them; no name asks what it was", async () => {
@@ -241,6 +243,18 @@ describe("log_food: two saved matches (spec 10)", () => {
     const meal = await food({ saved_name: "Protein Shake (saved meal)", source_text: "shake" });
     expect(meal.writes[0]).toMatchObject({ fn: "log_saved_meal", args: { p_meal_id: "m-shake" } });
   });
+
+  it("an option settles it even when another item of the same kind has that name as an alias", async () => {
+    const foods = [
+      ...FOODS,
+      { id: "f-oats", name: "Oats", aliases: [], serving_amount: 40, serving_unit: "g", calories: 150, protein_g: 5 },
+      { id: "f-oatmeal", name: "Oatmeal", aliases: ["oats"], serving_amount: 1, serving_unit: "bowl", calories: 300, protein_g: 10 },
+    ];
+    const first = await food({ saved_name: "oats", source_text: "oats" }, { tables: { foods } });
+    expect(first.out).toMatchObject({ status: "needs_input", options: ["Oatmeal (food)", "Oats (food)"] });
+    const picked = await food({ saved_name: "Oats (food)", source_text: "oats" }, { tables: { foods } });
+    expect(picked.writes).toEqual([{ fn: "log_food_item", args: expect.objectContaining({ p_food_id: "f-oats" }) }]);
+  });
 });
 
 describe("log_food: price (spec 11)", () => {
@@ -279,10 +293,18 @@ describe("log_food: price (spec 11)", () => {
     expect(saved(out)).toMatchObject({ spending: null, spending_failed: true });
   });
 
-  it("the logged price appears in the day's totals", async () => {
-    const f = setup({ spending: [{ logical_date: TODAY, amount: 16.5, food_log_id: "row-food" }] });
+  it("the logged price appears in the day's totals, and other spending doesn't", async () => {
+    const f = setup({
+      spending: [
+        { logical_date: TODAY, amount: 16.5, category: "Food & drink", food_log_id: "row-food" },
+        { logical_date: TODAY, amount: 4.25, category: "Food & drink", food_log_id: null },
+        { logical_date: TODAY, amount: 30, category: "Transport", food_log_id: null },
+      ],
+    });
     const out = await todayTotals.run(f.db, {}, { now: NOW });
-    expect(out).toMatchObject({ status: "ok", data: { spending: { total: 16.5, entries: 1 } } });
+    expect(out).toMatchObject({ status: "ok", data: { spending: { total: 20.75, entries: 2 } } });
+    const none = await todayTotals.run(setup({ spending: [{ logical_date: TODAY, amount: 30, category: "Transport" }] }).db, {}, { now: NOW });
+    expect((none as { data: Row }).data.spending).toBeUndefined();
   });
 });
 
@@ -335,7 +357,7 @@ describe("today_totals", () => {
   it("spec 15: no advice, scores or met/missed judgments, even far over or under the targets", async () => {
     const advice = /\b(should|try|consider|great|good|bad|well done|nice|left|remaining|over|under|exceed\w*|met|missed|hit|on track|score\w*|grade\w*|goal|percent)\b|%/i;
     for (const rows of [[], [{ calories: 5200, protein_g: 20 }], [{ calories: 600, protein_g: 210 }]]) {
-      const out = await totals({ ...day(rows), weights: [{ weight_lb: 168.4, logical_date: TODAY }], spending: [{ logical_date: TODAY, amount: 12 }] });
+      const out = await totals({ ...day(rows), weights: [{ weight_lb: 168.4, logical_date: TODAY }], spending: [{ logical_date: TODAY, amount: 12, category: "Food & drink" }] });
       expect(JSON.stringify(out)).not.toMatch(advice);
     }
   });
@@ -352,7 +374,9 @@ describe("today_totals", () => {
     const tables = { ...day([{ calories: 500, protein_g: 40 }], "2026-11-28") };
     expect(await totals(tables, {}, new Date("2026-11-29T07:30:00Z"))).toMatchObject({ data: { date: "2026-11-28", totals: { calories: 500 } } });
     expect(await totals(tables, { date: "2026-11-28" })).toMatchObject({ data: { totals: { calories: 500 } } });
-    expect(await totals(tables, { date: "2026-02-30" })).toMatchObject({ status: "refused", code: "bad_input" });
+    for (const date of ["2026-02-30", "2026-13-01", "2026-00-10", "2026-1-5", 20261128]) {
+      expect(await totals(tables, { date })).toMatchObject({ status: "refused", code: "bad_input" });
+    }
   });
 });
 

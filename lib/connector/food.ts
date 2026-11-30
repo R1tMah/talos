@@ -84,7 +84,8 @@ async function loadSaved(db: ConnectorDb): Promise<Saved[] | null> {
 
 /**
  * Saved items named exactly `q` (name or alias, ignoring case), as chat matches them.
- * An option this tool gave ("Chipotle Bowl (saved meal)") picks within that kind.
+ * An option this tool gave ("Chipotle Bowl (saved meal)") is that kind's item with that
+ * name, not its aliases, so picking one always settles it (names are unique per kind).
  */
 function matchSaved(q: string, saved: Saved[]): Saved[] {
   const exact = exactMatches(q, saved);
@@ -92,7 +93,8 @@ function matchSaved(q: string, saved: Saved[]): Saved[] {
   const m = q.match(/^(.*)\s\((saved meal|food)\)$/i);
   if (!m) return [];
   const kind = m[2].toLowerCase() === "food" ? "food" : "meal";
-  return exactMatches(m[1], saved.filter((s) => s.kind === kind));
+  return exactMatches(m[1], saved.filter((s) => s.kind === kind).map((s) => ({ ...s, aliases: [] })))
+    .map((s) => saved.find((x) => x.kind === s.kind && x.id === s.id)!);
 }
 
 // ---- log_food ----------------------------------------------------------------------------
@@ -185,7 +187,8 @@ const logFood: ConnectorTool = {
     "3. Estimate (a photo, or a restaurant meal with no numbers): name plus calories_low, calories_high, protein_low, protein_high. " +
     "Show the owner the ranges, say it is an estimate, and set confirmed to true only after they say yes.\n" +
     "price is optional: only a price the owner typed; it is logged as Food & drink spending linked to the entry. " +
-    "source_text is always the owner's exact words. The result is saved (with a receipt), needs_input (ask the owner its question; " +
+    "source_text is always the owner's exact words; when answering a question this tool asked, it is their first message and their " +
+    "answer, joined by a new line, so every number still appears in it. The result is saved (with a receipt), needs_input (ask the owner its question; " +
     "when it lists options, call again with saved_name set to the chosen option exactly, or set confirmed to true after the owner says yes), " +
     "or refused (say why). Never say something was logged unless the result is saved.",
   annotations: { readOnlyHint: false, destructiveHint: false },
@@ -194,7 +197,10 @@ const logFood: ConnectorTool = {
     additionalProperties: false,
     required: ["source_text"],
     properties: {
-      source_text: { type: "string", description: "The owner's message, exactly as written." },
+      source_text: {
+        type: "string",
+        description: "The owner's message, exactly as written. Answering this tool's question: their first message, a new line, then their answer.",
+      },
       saved_name: { type: "string", description: "A saved meal or food name or alias, as the owner wrote it, or an option this tool returned." },
       servings: { type: "number", exclusiveMinimum: 0, description: "How many servings or portions of the saved item. Default 1." },
       name: { type: "string", description: "Short name of the food, in the owner's words (stated or estimate)." },
@@ -320,15 +326,21 @@ const logFood: ConnectorTool = {
 
 // ---- today_totals ------------------------------------------------------------------------
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const realDate = (s: string) => ISO_DATE.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+/** "YYYY-MM-DD" naming a day on the calendar (not 2026-02-30 or 2026-13-01). */
+function realDate(s: string) {
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return false;
+  const [y, mo, d] = m.slice(1).map(Number);
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
+}
 
 const todayTotals: ConnectorTool = {
   name: "today_totals",
   title: "Day's food totals",
   description:
     "A day's food totals from TALOS: calories and protein summed by the database, how many entries and how many are estimates, " +
-    "the owner's saved targets for that day, their latest weight, and the day's spending. Defaults to today's logical day " +
+    "the owner's saved targets for that day, their latest weight, and the day's Food & drink spending. Defaults to today's logical day " +
     "(days start at 4am). A day with no food entries says \"no entries\". Report the numbers as returned; no advice or judgments.",
   annotations: { readOnlyHint: true, destructiveHint: false },
   inputSchema: {
@@ -354,7 +366,8 @@ const todayTotals: ConnectorTool = {
       db.from("food_log").select("id", { count: "exact", head: true }).eq("logical_date", date).eq("is_estimate", true).is("deleted_at", null),
       db.rpc("targets_for", { p_date: date }),
       db.from("weights").select("weight_lb, logical_date").is("deleted_at", null).lte("logical_date", date).order("logical_date", { ascending: false }).limit(1),
-      db.from("spending").select("amount").eq("logical_date", date).is("deleted_at", null),
+      // Food prices only: what chat and this connector log for food is Food & drink.
+      db.from("spending").select("amount").eq("logical_date", date).eq("category", "Food & drink").is("deleted_at", null),
     ]);
     if (day.error || estimates.error || targets.error || weight.error || spending.error) {
       return refused("Couldn't read the day's totals from TALOS.", "db_error");
@@ -392,7 +405,7 @@ const todayTotals: ConnectorTool = {
     if (spent.length) {
       const total = Math.round(spent.reduce((sum, s) => sum + Number(s.amount), 0) * 100) / 100;
       data.spending = { total, entries: spent.length };
-      parts.push(`Spending: ${money(total)} across ${spent.length} ${spent.length === 1 ? "entry" : "entries"}.`);
+      parts.push(`Food & drink spending: ${money(total)} across ${spent.length} ${spent.length === 1 ? "entry" : "entries"}.`);
     }
 
     data.summary = parts.join(" ");

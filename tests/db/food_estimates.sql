@@ -60,7 +60,28 @@ select public.undo_action(pg_temp.get('food_undo')::uuid);
 select pg_temp.ok('redoing it brings the spending back',
   exists (select 1 from public.spending where id = (pg_temp.get('spend')::jsonb->'row'->>'id')::uuid and deleted_at is null));
 
--- Older food actions still undo: their logged rows were given the new keys.
-select pg_temp.ok('no food action is missing the estimate keys',
+-- Linked spending only goes on a live food entry, on that entry's own day.
+select pg_temp.put('moved', public.log_food(p_date => '2099-09-03', p_description => 'zz moved', p_calories => 100, p_protein_g => 5)->'row'->>'id');
+select public.update_food_entry(pg_temp.get('moved')::uuid, '2099-09-04', 'zz moved', 100, 5, null, null);
+select pg_temp.ok('a linked price takes the food entry''s day, not the one passed',
+  (public.log_spending(p_date => '2099-09-03', p_amount => 5, p_what => 'zz moved', p_food_log_id => pg_temp.get('moved')::uuid)->'row'->>'logical_date') = '2099-09-04');
+select public.delete_food_entry(pg_temp.get('moved')::uuid);
+select pg_temp.ok('a price for a deleted food entry is not logged',
+  (public.log_spending(p_date => '2099-09-04', p_amount => 5, p_what => 'zz moved', p_food_log_id => pg_temp.get('moved')::uuid)->>'status') = 'not_found'
+  and (select count(*) from public.spending where food_log_id = pg_temp.get('moved')::uuid and deleted_at is null) = 0);
+
+-- Older food actions still undo: their logged rows were given all five new keys.
+select pg_temp.ok('no food action is missing any of the estimate keys',
   not exists (select 1 from public.actions where table_name = 'food_log'
-              and ((before is not null and not before ? 'is_estimate') or (after is not null and not after ? 'is_estimate'))));
+              and ((before is not null and not before ?& array['is_estimate', 'calories_low', 'calories_high', 'protein_low', 'protein_high'])
+                or (after is not null and not after ?& array['is_estimate', 'calories_low', 'calories_high', 'protein_low', 'protein_high']))));
+-- And an action logged before the migration, as the backfill left it, still undoes:
+-- the oldest food insert whose row is unchanged since compares equal to the live row.
+select pg_temp.ok('an older, unchanged food entry''s action matches its live row (so Undo is no conflict)',
+  not exists (
+    select 1 from public.actions a join public.food_log f on f.id = a.row_id
+    where a.table_name = 'food_log' and a.before is null and a.undone_at is null
+      and a.created_at < (select min(created_at) from public.actions where tool = 'mcp:log_food')
+      and f.deleted_at is null
+      and not exists (select 1 from public.actions b where b.row_id = a.row_id and b.created_at > a.created_at)
+      and to_jsonb(f) is distinct from a.after));

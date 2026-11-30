@@ -89,6 +89,11 @@ $$;
 -- before). Every existing caller passes its arguments by name or the first four by
 -- position, so they all still match: chat's log_spending tool (lib/agent/tools.ts),
 -- the Spending tab (lib/spendingData.ts) and tests/db/spending.sql.
+--
+-- Linked spending is only ever logged against a live food entry, on that entry's day:
+-- the entry is locked first, so a delete or a day change made at the same time either
+-- happens before (and this returns not_found, or takes the new day) or waits, and then
+-- food_log_sync_spending carries it over to the spending.
 drop function public.log_spending(date, numeric, text, text, text, text);
 
 create function public.log_spending(
@@ -102,9 +107,17 @@ as $$
 declare
   v_row public.spending;
   v_action uuid;
+  v_date date := p_date;
 begin
+  if p_food_log_id is not null then
+    select logical_date into v_date from public.food_log where id = p_food_log_id and deleted_at is null for update;
+    if not found then
+      return jsonb_build_object('status', 'not_found');
+    end if;
+  end if;
+
   insert into public.spending (logical_date, amount, what, category, note, food_log_id)
-  values (p_date, p_amount, btrim(p_what), coalesce(p_category, 'Other'), nullif(btrim(p_note), ''), p_food_log_id)
+  values (v_date, p_amount, btrim(p_what), coalesce(p_category, 'Other'), nullif(btrim(p_note), ''), p_food_log_id)
   returning * into v_row;
 
   insert into public.actions (tool, table_name, row_id, before, after)

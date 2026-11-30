@@ -20,7 +20,7 @@ The tools enforce the rules; this is how to use them well.
 
 ## Every call
 
-- Pass the owner's exact words as `source_text`. Every number you pass, apart from an estimate's range, must be one they typed.
+- Pass the owner's exact words as `source_text`. Every number you pass, apart from an estimate's range, must be one they typed. When you call again after a question the tool asked, `source_text` is their first message, a new line, then their answer ("Chicken bowl 600\n40 g").
 - Never say something was saved until the tool returns `saved`. Then repeat its receipt summary.
 - If it returns `needs_input`, ask its question. If it lists options, call again with `saved_name` set to the chosen option exactly; if it asked "log it anyway?" and they say yes, call again with `confirmed: true`.
 - If it returns `refused`, say why, in its words.

@@ -66,6 +66,14 @@ function model(seed: Record<string, Row[]> = {}, today = TODAY) {
       const act = log(String(a.p_tool ?? "manual"), "reminders", String(row.id), before, row);
       return { status: "saved", row: copy(row), action_id: act.id };
     },
+    dismiss_application_reminder: (a) => {
+      const row = tables.application_reminders.find((r) => r.id === a.p_id && r.deleted_at == null);
+      if (!row) return { status: "not_found" };
+      const before = copy(row);
+      row.deleted_at = stamp();
+      const act = log(String(a.p_tool ?? "manual"), "application_reminders", String(row.id), before, row);
+      return { status: "saved", row: copy(row), action_id: act.id };
+    },
     add_application_reminder: (a) => {
       const open = openApply().find((r) => String(r.company).toLowerCase() === String(a.p_company).trim().toLowerCase()
         && String(r.position).toLowerCase() === String(a.p_position).trim().toLowerCase());
@@ -396,12 +404,17 @@ describe("complete_reminder", () => {
     expect(await run(m, "complete_reminder", { reminder_id: "nope", source_text: "done" })).toMatchObject({ status: "refused", code: "bad_input" });
   });
 
-  it("a To apply entry isn't checked off here (in TALOS that creates the application)", async () => {
+  it("a To apply entry is removed from the list (dismissed), and no application is made", async () => {
     const m = seed();
-    const o = await run(m, "complete_reminder", { text: "stripe", source_text: "done with stripe" });
-    expect(o).toMatchObject({ status: "refused", code: "to_apply" });
-    expect(m.writes()).toEqual([]);
-    expect(m.tables.applications).toEqual([]);
+    const r = receipt(await run(m, "complete_reminder", { text: "stripe", source_text: "remove the stripe reminder" }));
+    expect(m.writes()).toEqual([{ fn: "dismiss_application_reminder", args: { p_id: r.row_id, p_tool: "mcp:complete_reminder" } }]);
+    expect(r).toMatchObject({ table: "application_reminders", action_id: expect.any(String) });
+    expect(r.summary).toMatch(/Removed .* from the To apply list\. No application was made\./);
+    expect(m.openApply().some((x) => x.id === r.row_id)).toBe(false);
+    expect(m.tables.applications ?? []).toEqual([]);
+    // Undo brings it back.
+    receipt(await undo(m, { which: r.action_id }));
+    expect(m.openApply().some((x) => x.id === r.row_id)).toBe(true);
   });
 });
 

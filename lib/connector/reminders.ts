@@ -241,7 +241,8 @@ const completeReminder: ConnectorTool = {
     "Marks one open TALOS reminder done (off the banner, kept as done; undo_last brings it back). " +
     "Pass reminder_id (from list_reminders or an option this tool gave), or text: words from the reminder as the owner said them. " +
     "If several match, it returns needs_input with options: show the owner the reminders (not the ids), then call again with reminder_id set to the id in the one they pick. " +
-    "A To apply entry isn't checked off here, since checking one off in TALOS creates the application.",
+    "A To apply entry is removed from the list (dismissed, as the Applications tab's dismiss does; undo_last brings it back): no application is made. " +
+    "When the owner says they applied, use add_application instead, which makes the application and checks the entry off.",
   annotations: { readOnlyHint: false, destructiveHint: false },
   inputSchema: {
     type: "object",
@@ -276,11 +277,23 @@ const completeReminder: ConnectorTool = {
     }
 
     const r = hits[0];
+    // A To apply entry is removed from the list, as the Applications tab's dismiss does. Applying is
+    // add_application's job (it makes the application and checks the entry off).
     if (r.kind === "to_apply") {
-      return refused(
-        `"${r.label}" is on the To apply list. Checking it off in TALOS creates the application, so it isn't done from here: mark it applied on the Applications tab. Nothing was changed.`,
-        "to_apply",
-      );
+      const gone = await rpc(db, "dismiss_application_reminder", { p_id: r.id, p_tool: COMPLETE_REMINDER_TOOL });
+      if (gone?.status === "not_found") return refused(`"${r.label}" is already off the To apply list. Nothing was changed.`, "not_found");
+      if (gone?.status !== "saved" || !gone.row) throw new Error("dismiss_application_reminder failed");
+      return {
+        status: "saved",
+        receipt: {
+          summary: `Removed "${r.label}" from the To apply list. No application was made.`,
+          table: "application_reminders",
+          row_id: String(gone.row.id),
+          logical_date: null,
+          action_id: gone.action_id ?? null,
+          text: r.label,
+        },
+      };
     }
     const out = await rpc(db, "complete_reminder", { p_id: r.id, p_tool: COMPLETE_REMINDER_TOOL });
     if (out?.status === "not_found") return refused(`"${r.label}" is already done or dismissed. Nothing was changed.`, "not_found");

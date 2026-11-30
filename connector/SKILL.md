@@ -54,7 +54,7 @@ The tools enforce the rules; this is how to use them well.
 - Copy the reminder's words exactly as `text`. Turn "Friday" or "next Tuesday" into a calendar date (YYYY-MM-DD) for `show_from`, counting from today's logical day (days start at 4am); leave it out for today. If their words don't name one day ("sometime next week"), pass their words as `show_from` and ask the question the tool returns.
 - Repeat the receipt's "Set for" day, so a wrong date is easy to spot.
 - A job to apply to ("remind me to apply to Stripe"): `add_reminder` with `application` (the company) and `position`; it goes on the To apply list. If they didn't say the position, ask.
-- "What are my reminders": `list_reminders`. "Done with the landlord one": `complete_reminder` with their words as `text`. If it lists options, show the reminders (not the ids) and call again with the picked `reminder_id`. A To apply entry is marked applied in TALOS.
+- "What are my reminders": `list_reminders`. "Done with the landlord one": `complete_reminder` with their words as `text`. If it lists options, show the reminders (not the ids) and call again with the picked `reminder_id`. "Remove the Stripe reminder" on a To apply entry: `complete_reminder` takes it off the list, with no application made. "I applied to Stripe": `add_application`, which makes the application and checks the entry off.
 
 ## Every call
 

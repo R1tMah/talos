@@ -21,10 +21,13 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 // ---- Reading the owner's words ------------------------------------------------------
 // One rule: every number in source_text is read with the word written right after it.
 // A weight unit there (lb, kg) is that number's unit; another unit (cal, g, min, mi, am, ...)
-// or a $ in front means it isn't a weight; no unit means it could be one.
+// or a $ or minus sign in front means it isn't a weight; no unit means it could be one.
 
-/** A number, an optional $ before it, and the word right after it. */
-const NUMBER_WORD = /(\$\s*)?(\d+(?:\.\d+)?)(?:\s*([a-z%]+))?/gi;
+/**
+ * A number, with a $ or a minus sign (not a hyphen inside "11-28") before it, and the word
+ * right after it, hyphenated or not ("350-calorie").
+ */
+const NUMBER_WORD = /(\$\s*|(?<![\w.])-)?(\d+(?:\.\d+)?)(?:\s*-?\s*([a-z%]+))?/gi;
 const WEIGHT_UNIT: Record<string, "lb" | "kg"> = {
   lb: "lb", lbs: "lb", pound: "lb", pounds: "lb",
   kg: "kg", kgs: "kg", kilo: "kg", kilos: "kg", kilogram: "kg", kilograms: "kg",
@@ -45,12 +48,33 @@ export function readNumbers(text: string): Token[] {
   });
 }
 
-/** The logical day the owner's words name, when they name one plainly. */
-function dayNamed(text: string, today: string): string | null {
-  const yesterday = /\b(?:yesterday|last night)\b/i.test(text);
-  const todayWord = /\b(?:today|this morning|tonight)\b/i.test(text);
-  if (yesterday === todayWord) return null;
-  return yesterday ? addDays(today, -1) : today;
+// ---- Which day ------------------------------------------------------------------------
+// One rule: a weight lands on a day the owner's words support. Words that plainly name one
+// day ("yesterday", "this morning", "2026-11-28", "3 days ago") decide it, and a logged_on
+// that disagrees is asked. Words that name a day code can't place ("friday", "11/28"), or
+// several days ("164 yesterday, logging it today"), need logged_on, and it must be one of
+// the days they name when they name any code can place. No day words: today, and a logged_on
+// for another day is asked, since nothing in the message says so.
+
+const DAY_WORDS: [RegExp, (today: string, m: RegExpMatchArray) => string | null][] = [
+  [/\b(?:yesterday|last night)\b/gi, (t) => addDays(t, -1)],
+  [/\b(?:today|this morning|tonight|this evening|this afternoon)\b/gi, (t) => t],
+  [/\b(\d{4}-\d{2}-\d{2})\b/g, (_, m) => m[1]],
+  [/\b(\d{1,2}) days? ago\b/gi, (t, m) => addDays(t, -Number(m[1]))],
+  [/\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|\b\d{1,2}\/\d{1,2}\b|\blast week\b|\bthe other day\b/gi, () => null],
+];
+
+type DayPick = { date: string } | { ask: string[] };
+
+export function pickDay(text: string, today: string, loggedOn: string | null): DayPick {
+  const named: (string | null)[] = [];
+  for (const [re, day] of DAY_WORDS) for (const m of text.matchAll(re)) named.push(day(today, m));
+  const known = [...new Set(named.filter((d): d is string => d != null))];
+  const unknown = named.some((d) => d == null);
+  if (!named.length) return loggedOn == null || loggedOn === today ? { date: today } : { ask: [today, loggedOn] };
+  if (known.length === 1 && !unknown) return loggedOn == null || loggedOn === known[0] ? { date: known[0] } : { ask: [known[0], loggedOn] };
+  if (loggedOn == null) return { ask: known };
+  return !known.length || known.includes(loggedOn) ? { date: loggedOn } : { ask: [...known, loggedOn] };
 }
 
 /** The owner's current logical day (4am rollover) in their saved timezone. Throws if settings can't be read. */
@@ -126,19 +150,23 @@ export const logWeightTool: ConnectorTool = {
       return { status: "needs_input", question: "Which number is the weight to log?", options: [value, ...others].map(String) };
     }
 
-    // Day: logged_on, else the day the owner's words name ("yesterday"), else today. A logged_on that contradicts the words is asked.
+    if (input.logged_on != null && (typeof input.logged_on !== "string" || !isRealDate(input.logged_on))) return refused("logged_on must be a date as YYYY-MM-DD.", "invalid_input");
     const today = await ownerToday(db, now);
-    const named = dayNamed(text, today);
-    let date = named ?? today;
-    if (input.logged_on != null) {
-      if (typeof input.logged_on !== "string" || !isRealDate(input.logged_on)) return refused("logged_on must be a date as YYYY-MM-DD.", "invalid_input");
-      if (named && input.logged_on !== named) {
-        return { status: "needs_input", question: `Which day is this weight for: ${fmtDay(named)} or ${fmtDay(input.logged_on)}?`, options: [named, input.logged_on] };
-      }
-      date = input.logged_on;
+    const outside = (d: string) =>
+      d > today ? refused(`${d} is after today (${today}), so nothing was saved.`, "future_date")
+      : d < addDays(today, -MAX_DAYS_BACK) ? refused(`${d} is more than ${MAX_DAYS_BACK} days ago; log it from the Weight tab.`, "too_old")
+      : null;
+    if (typeof input.logged_on === "string" && outside(input.logged_on)) return outside(input.logged_on)!;
+    const pick = pickDay(text, today, (input.logged_on as string | undefined) ?? null);
+    if ("ask" in pick) {
+      const days = pick.ask.filter((d) => isRealDate(d) && !outside(d));
+      return days.length
+        ? { status: "needs_input", question: `Which day is this weight for: ${days.map(fmtDay).join(" or ")}?`, options: days }
+        : { status: "needs_input", question: "Which day is this weight for? (YYYY-MM-DD)" };
     }
-    if (date > today) return refused(`${date} is after today (${today}), so nothing was saved.`, "future_date");
-    if (date < addDays(today, -MAX_DAYS_BACK)) return refused(`${date} is more than ${MAX_DAYS_BACK} days ago; log it from the Weight tab.`, "too_old");
+    const date = pick.date;
+    if (!isRealDate(date)) return refused(`${date} isn't a real date, so nothing was saved.`, "invalid_input");
+    if (outside(date)) return outside(date)!;
 
     const first = await saveWeight(db, { date, weight_lb: weightLb, note: null }, WEIGHT_TOOL);
     if (!first) throw new Error("save_weight failed");

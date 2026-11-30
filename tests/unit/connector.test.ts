@@ -98,22 +98,48 @@ function model(seed: Record<string, Row[]> = {}) {
     },
   };
 
+  /** Every select, as [table, columns, the row ids it returned]. */
+  const reads: { table: string; cols: string; ids: unknown[] }[] = [];
+  const hooks: { fail?: (table: string, eqs: Row) => boolean } = {};
+
   const from = (t: string) => {
     const rows = (tables[t] ??= []);
     let out = [...rows];
+    let cols = "*";
+    const eqs: Row = {};
     const b: Row = {};
     const chain = (f: (xs: Row[]) => Row[]) => ((out = f(out)), b);
+    // PostgREST's select: plain columns and "alias:col->>key" jsonb paths.
+    const project = (r: Row) => {
+      if (cols === "*") return copy(r);
+      const o: Row = {};
+      for (const c of cols.split(",").map((s) => s.trim())) {
+        const m = c.match(/^(\w+):(\w+)->>(\w+)$/);
+        if (m) {
+          const v = (r[m[2]] as Row | null)?.[m[3]];
+          o[m[1]] = v == null ? null : String(v);
+        } else o[c] = copy(r[c]);
+      }
+      return o;
+    };
+    const done = (shape: (xs: Row[]) => unknown) => {
+      if (hooks.fail?.(t, eqs)) return Promise.resolve({ data: null, error: { message: "read failed" } });
+      reads.push({ table: t, cols, ids: out.map((r) => r.id) });
+      return Promise.resolve(shape(out.map(project)));
+    };
     Object.assign(b, {
-      select: () => b,
-      eq: (c: string, v: unknown) => chain((xs) => xs.filter((r) => r[c] === v)),
+      select: (c?: string) => ((cols = c ?? "*"), b),
+      eq: (c: string, v: unknown) => ((eqs[c] = v), chain((xs) => xs.filter((r) => r[c] === v))),
+      neq: (c: string, v: unknown) => chain((xs) => xs.filter((r) => r[c] !== v)),
       is: (c: string, v: unknown) => chain((xs) => xs.filter((r) => (v === null ? r[c] == null : r[c] === v))),
       in: (c: string, vs: unknown[]) => chain((xs) => xs.filter((r) => vs.includes(r[c]))),
       order: (c: string, o?: { ascending?: boolean }) =>
         chain((xs) => [...xs].sort((x, z) => (String(x[c]) < String(z[c]) ? -1 : String(x[c]) > String(z[c]) ? 1 : 0) * (o?.ascending === false ? -1 : 1))),
       limit: (k: number) => chain((xs) => xs.slice(0, k)),
-      single: () => Promise.resolve(out[0] ? { data: copy(out[0]), error: null } : { data: null, error: { message: "no rows" } }),
-      maybeSingle: () => Promise.resolve({ data: out[0] ? copy(out[0]) : null, error: null }),
-      then: (r: (v: unknown) => void) => r({ data: copy(out), error: null }),
+      range: (a: number, z: number) => chain((xs) => xs.slice(a, z + 1)),
+      single: () => done((xs) => (xs[0] ? { data: xs[0], error: null } : { data: null, error: { message: "no rows" } })),
+      maybeSingle: () => done((xs) => ({ data: xs[0] ?? null, error: null })),
+      then: (r: (v: unknown) => void, j?: (e: unknown) => void) => done((xs) => ({ data: xs, error: null })).then(r, j),
       delete: () => {
         throw new Error(`hard delete on ${t}`);
       },
@@ -132,7 +158,7 @@ function model(seed: Record<string, Row[]> = {}) {
   } as unknown as ConnectorDb;
 
   const live = (t: string) => tables[t].filter((r) => r.deleted_at == null);
-  return { db, tables, rpcs, live, log };
+  return { db, tables, rpcs, live, log, reads, hooks };
 }
 
 const weigh = (m: ReturnType<typeof model>, input: Row, now = NOON_ISH) => logWeightTool.run(m.db, input, { now });
@@ -263,6 +289,32 @@ describe("log_weight", () => {
     expect(await weigh(model(), { value: 350, source_text: "lunch was 350 calories" })).toMatchObject({ status: "refused", code: "not_a_weight" });
   });
 
+  it("a date written in the message decides the day; a logged_on that disagrees is asked", async () => {
+    const m = model();
+    expect(receipt(await weigh(m, { value: 164, source_text: "164 on 2026-11-28" })).logical_date).toBe("2026-11-28");
+    expect(await weigh(m, { value: 163, logged_on: "2026-11-27", source_text: "163 on 2026-11-28" })).toMatchObject({ status: "needs_input", options: ["2026-11-28", "2026-11-27"] });
+    expect(receipt(await weigh(m, { value: 162, source_text: "162 3 days ago" })).logical_date).toBe("2026-11-26");
+  });
+
+  it("words naming several days need logged_on, and it must be one of them", async () => {
+    const m = model();
+    expect(await weigh(m, { value: 164, source_text: "164 yesterday, logging it today" })).toMatchObject({ status: "needs_input", options: ["2026-11-28", TODAY] });
+    expect(receipt(await weigh(m, { value: 164, logged_on: "2026-11-28", source_text: "164 yesterday, logging it today" })).logical_date).toBe("2026-11-28");
+    expect(await weigh(m, { value: 165, logged_on: "2026-11-20", source_text: "165 yesterday, logging it today" })).toMatchObject({ status: "needs_input" });
+  });
+
+  it("no day in the words: a logged_on for another day is asked, since nothing in the message says so", async () => {
+    const m = model();
+    expect(await weigh(m, { value: 164, logged_on: "2026-11-27", source_text: "164" })).toMatchObject({ status: "needs_input", options: [TODAY, "2026-11-27"] });
+    expect(writes(m)).toEqual([]);
+  });
+
+  it("a minus sign or a hyphenated unit makes a number not a weight", async () => {
+    expect(await weigh(model(), { value: 164, source_text: "-164 lb" })).toMatchObject({ status: "refused", code: "not_a_weight" });
+    expect(receipt(await weigh(model(), { value: 164, source_text: "164 lb, lunch was a 350-calorie bowl" })).weight_lb).toBe(164);
+    expect(receipt(await weigh(model(), { value: 164, source_text: "164 on 2026-11-28" })).weight_lb).toBe(164);
+  });
+
   it("source_text is required", async () => {
     expect(await weigh(model(), { value: 164 })).toMatchObject({ status: "refused", code: "invalid_input" });
   });
@@ -311,7 +363,7 @@ describe("undo_last", () => {
     receipt(await weigh(m, { value: 164, source_text: "164" }));
     receipt(await weigh(m, { value: 166, source_text: "166" }));
     receipt(await undo(m, { source_text: "undo" }));
-    const w = receipt(await weigh(m, { value: 165, logged_on: "2026-11-28", source_text: "165" }));
+    const w = receipt(await weigh(m, { value: 165, logged_on: "2026-11-28", source_text: "165 yesterday" }));
     receipt(await undo(m, { which: w.action_id, source_text: "undo" }));
     expect(m.tables.weights).toHaveLength(2);
     expect(m.tables.actions).toHaveLength(5);
@@ -385,6 +437,57 @@ describe("undo_last", () => {
     const a = m.log("log_spending", "spending", "s9", null, spend);
     expect(await undo(m, { source_text: "undo" })).toMatchObject({ status: "refused", code: "nothing" });
     expect(await undo(m, { which: a.id, source_text: "undo" })).toMatchObject({ status: "refused", code: "out_of_scope" });
+  });
+
+  it("an out-of-scope action's row snapshots are never read, by action_id or by 'last'", async () => {
+    const tx = { id: "tx1", description: "ACME PAYROLL 4411", deleted_at: null };
+    const fromBank = { id: "s2", amount: 40, what: "ACME STORE", food_log_id: null, finance_transaction_id: "tx1", deleted_at: null };
+    const m = model({ finance_transactions: [tx], spending: [fromBank] });
+    receipt(await weigh(m, { value: 164, source_text: "164" }));
+    const bank = m.log("manual", "finance_transactions", "tx1", null, tx);
+    const spendAct = m.log("spend_from_transaction", "spending", "s2", null, fromBank);
+    await undo(m, { which: bank.id, source_text: "undo" });
+    await undo(m, { source_text: "undo" });
+    const snapshot = (cols: string) => cols === "*" || cols.split(",").map((s) => s.trim()).some((s) => s === "before" || s === "after");
+    const snapshotReads = m.reads.filter((r) => r.table === "actions" && snapshot(r.cols));
+    expect(snapshotReads.length).toBeGreaterThan(0); // the weight it did undo
+    for (const r of snapshotReads) {
+      expect(r.ids).not.toContain(bank.id);
+      expect(r.ids).not.toContain(spendAct.id);
+    }
+  });
+
+  it("'last' looks past any number of unrelated spending rows", async () => {
+    const m = model();
+    const w = receipt(await weigh(m, { value: 164, source_text: "164" }));
+    for (let i = 0; i < 120; i++) {
+      const s = { id: `s${i}`, amount: 5, what: "coffee", food_log_id: null, deleted_at: null };
+      m.tables.spending.push(s);
+      m.log("log_spending", "spending", s.id, null, s);
+    }
+    expect(receipt(await undo(m, { source_text: "undo" })).undid_action_id).toBe(w.action_id);
+  });
+
+  it("if the food lookup for a priced meal fails, nothing is undone (never just the price)", async () => {
+    const food = { id: "f1", logical_date: TODAY, description: "bowl", calories: 900, deleted_at: null };
+    const spend = { id: "s1", amount: 14, what: "Bowl", food_log_id: "f1", deleted_at: null };
+    const m = model({ food_log: [food], spending: [spend] });
+    m.log("log_saved_meal", "food_log", "f1", null, food);
+    m.log("log_saved_meal", "spending", "s1", null, spend);
+    m.hooks.fail = (t, eqs) => t === "actions" && eqs.table_name === "food_log";
+    await expect(undo(m, { source_text: "undo" })).rejects.toThrow();
+    expect(m.rpcs).toEqual([]);
+    expect(m.live("spending")).toHaveLength(1);
+  });
+
+  it("redo that would leave two live weights on one day is refused with conflict", async () => {
+    const m = model();
+    receipt(await weigh(m, { value: 164, source_text: "164" }));
+    const u = receipt(await undo(m, { source_text: "undo" }));
+    receipt(await weigh(m, { value: 166, source_text: "166" }));
+    expect(await undo(m, { which: u.action_id, source_text: "redo the 164" })).toMatchObject({ status: "refused", code: "conflict" });
+    expect(m.live("weights")).toMatchObject([{ weight_lb: 166 }]);
+    expect(m.rpcs.filter((x) => x.fn === "undo_action")).toHaveLength(1);
   });
 
   it("an empty log, an unknown action_id and a malformed which are refused", async () => {

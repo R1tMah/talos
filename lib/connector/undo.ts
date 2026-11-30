@@ -20,24 +20,23 @@ const COLS = "id, tool, table_name, row_id, before, after, undone_at, created_at
 
 /** Tables whose writes the connector may undo. spending only when the row belongs to a food (food_log_id). */
 export const UNDO_TABLES = ["weights", "food_log", "saved_meals", "foods"] as const;
-/** How many recent in-table actions "last" looks through for an in-scope one. */
-const LOOKBACK = 50;
+/** "last" reads the log newest first, a page at a time, until it finds an in-scope write. */
+const PAGE = 50;
+const MAX_PAGES = 40;
+/** An action without its row snapshots: enough to decide scope. food_log_id and prior_id come out of the jsonb. */
+const META = "id, tool, table_name, row_id, undone_at, created_at, food_log_id:after->>food_log_id, prior_id:before->>id";
 
 type Action = ActionRow & { row_id: string | null; undone_at: string | null; created_at: string };
+type Meta = { id: string; tool: string; table_name: string; row_id: string | null; undone_at: string | null; food_log_id: string | null; prior_id: string | null };
 type UndoOut = { status?: string; kind?: string; action?: ActionRow & { row_id?: string | null }; redo_id?: string | null };
 
 const refused = (reason: string, code: string): ToolOutcome => ({ status: "refused", reason, code });
 
-const foodOf = (a: Action) => {
-  const id = ((a.after ?? a.before) as Record<string, unknown> | null)?.food_log_id;
-  return typeof id === "string" ? id : null;
-};
-
 /** One rule for both lookups: a single-row write to a weight or food table, or a food's spending row. */
-export function inScope(a: Action): boolean {
+export function inScope(a: Meta): boolean {
   if (!a.row_id) return false;
   if ((UNDO_TABLES as readonly string[]).includes(a.table_name)) return true;
-  return a.table_name === "spending" && foodOf(a) != null;
+  return a.table_name === "spending" && !!a.food_log_id;
 }
 
 export const undoLastTool: ConnectorTool = {
@@ -64,23 +63,45 @@ export const undoLastTool: ConnectorTool = {
     const which = input.which == null || input.which === "" ? "last" : input.which;
     if (typeof which !== "string" || (which !== "last" && !UUID.test(which))) return refused("which must be 'last' or an action_id from a receipt.", "invalid_input");
 
-    const actions = () => db.from("actions").select(COLS);
-    let target: Action;
+    // Scope is decided on metadata alone (no row snapshots), so nothing outside it is ever read.
+    const meta = () => db.from("actions").select(META);
+    let picked: Meta;
     if (which === "last") {
-      const { data, error } = await actions().in("table_name", [...UNDO_TABLES, "spending"]).order("created_at", { ascending: false }).limit(LOOKBACK);
-      if (error) throw new Error("couldn't read the actions log");
-      const last = ((data as Action[] | null) ?? []).find(inScope);
-      if (!last) return refused("No weight or food write to undo.", "nothing");
-      if (last.tool === "undo" || last.undone_at) return refused(`The last write was already undone (${describeAction(last)}).`, "already_undone");
-      target = (await foodFor(last)) ?? last;
+      let found: Meta | undefined;
+      for (let page = 0; page < MAX_PAGES && !found; page++) {
+        const { data, error } = await meta().in("table_name", [...UNDO_TABLES, "spending"]).order("created_at", { ascending: false })
+          .range(page * PAGE, page * PAGE + PAGE - 1);
+        if (error) throw new Error("couldn't read the actions log");
+        const rows = (data ?? []) as unknown as Meta[];
+        found = rows.find(inScope);
+        if (rows.length < PAGE) break;
+      }
+      if (!found) return refused("No weight or food write to undo.", "nothing");
+      picked = (await foodFor(found)) ?? found;
     } else {
-      const { data, error } = await actions().eq("id", which).maybeSingle();
+      const { data, error } = await meta().eq("id", which).maybeSingle();
       if (error) throw new Error("couldn't read the actions log");
       if (!data) return refused("No write has that action_id.", "not_found");
-      target = data as Action;
-      // Out of scope: refused without describing the row.
-      if (!inScope(target)) return refused("That write isn't a weight or food entry, so it can't be undone from here. Undo it in TALOS.", "out_of_scope");
-      if (target.undone_at) return refused(`That write was already undone (${describeAction(target)}).`, "already_undone");
+      picked = data as unknown as Meta;
+      // Out of scope: refused without reading or describing the row.
+      if (!inScope(picked)) return refused("That write isn't a weight or food entry, so it can't be undone from here. Undo it in TALOS.", "out_of_scope");
+    }
+
+    const full = await db.from("actions").select(COLS).eq("id", picked.id).single();
+    if (full.error || !full.data) throw new Error("couldn't read the action");
+    const target = full.data as unknown as Action;
+    if (which === "last" && target.tool === "undo") return refused(`The last write was already undone (${describeAction(target)}).`, "already_undone");
+    if (target.undone_at) return refused(`That write was already undone (${describeAction(target)}).`, "already_undone");
+
+    // undo_action doesn't check that bringing a weight back would leave two live weights on one day
+    // (undo 164, log 166, redo 164). Refuse that here instead of writing it.
+    const back = target.table_name === "weights" ? (target.before as Record<string, unknown> | null) : null;
+    if (back && back.deleted_at == null && typeof back.logical_date === "string") {
+      const other = await db.from("weights").select("id").eq("logical_date", back.logical_date).is("deleted_at", null).neq("id", String(target.row_id)).limit(1);
+      if (other.error) throw new Error("couldn't read weights");
+      if (other.data?.length) {
+        return refused(`Another weight is already logged for ${back.logical_date}, so ${describeAction(target)} wasn't reversed and nothing was changed.`, "conflict");
+      }
     }
 
     const { data, error } = await db.rpc("undo_action", { p_action_id: target.id });
@@ -117,12 +138,12 @@ export const undoLastTool: ConnectorTool = {
     }
 
     /** A spending row logged with a food: undo the food's insert, which takes the spending with it. */
-    async function foodFor(a: Action): Promise<Action | null> {
-      const foodId = a.table_name === "spending" && !a.before ? foodOf(a) : null;
-      if (!foodId) return null;
-      const { data } = await actions().eq("table_name", "food_log").eq("row_id", foodId).is("before", null).is("undone_at", null)
+    async function foodFor(a: Meta): Promise<Meta | null> {
+      if (a.table_name !== "spending" || a.tool === "undo" || a.prior_id != null || !a.food_log_id) return null;
+      const { data, error } = await meta().eq("table_name", "food_log").eq("row_id", a.food_log_id).is("before", null).is("undone_at", null)
         .order("created_at", { ascending: false }).limit(1);
-      return (data as Action[] | null)?.[0] ?? null;
+      if (error) throw new Error("couldn't read the actions log");
+      return ((data ?? []) as unknown as Meta[])[0] ?? null;
     }
   },
 };

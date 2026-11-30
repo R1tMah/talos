@@ -26,7 +26,7 @@ The tools enforce the rules; this is how to use them well.
   - Options listed: those are saved items. Call again with `saved_name` set to the one they pick, exactly.
   - It asks for something (protein, calories, what they ate): call again with their answer added to `source_text`.
   - It asks whether to log something as it is ("Log it as typed?"): call again with `confirmed: true` only if they say yes; if they say no, log nothing.
-- A price counts only when they wrote it with a dollar sign: "$14", "$14.50". If they gave one without it ("paid 14"), ask them to confirm it as "$14" first.
+- A price counts only when they wrote it with a dollar sign: "$14", "$14.50". If they gave one without it ("paid 14"), ask them to type it with the sign ("$14"), and add that reply to `source_text`; a plain "yes" isn't enough.
 - If it returns `refused`, say why, in its words.
 
 ## Never

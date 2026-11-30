@@ -32,7 +32,8 @@ const money = (n: number) => `$${n.toFixed(2)}`;
  * ("$16.50", "$1,250"; not "-$12"). So a calorie, protein or minutes number can't pass as one.
  */
 export function moneyTyped(n: number, text: string): boolean {
-  return [...text.matchAll(/(-?)\$\s?([\d,]*\d(?:\.\d+)?)/g)].some(([, sign, amt]) => {
+  // Any sign before it (-, +, a Unicode minus or dash, with or without a space) rules it out.
+  return [...text.matchAll(/([-+−‒-―]?)\s*\$\s?([\d,]*\d(?:\.\d+)?)/g)].some(([, sign, amt]) => {
     if (sign || !/^(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/.test(amt)) return false;
     return Number(amt.replace(/,/g, "")) === n;
   });

@@ -302,7 +302,7 @@ describe("log_food: price (spec 11)", () => {
 
   it.each([
     ["spent 40 minutes eating ramen, 600 cal and 40 g protein", 40], ["catering $1,250", 1], ["catering $1,250", 250],
-    ["refund -$12", 12], ["ramen, paid 16", 16], ["ramen 16 dollars", 16],
+    ["refund -$12", 12], ["refund −$12", 12], ["refund - $12", 12], ["+$12", 12], ["ramen, paid 16", 16], ["ramen 16 dollars", 16],
   ])("%s is not a price of %s", async (text, price) => {
     const { out, writes } = await food({ saved_name: "banana", price, source_text: text });
     expect(out).toMatchObject({ status: "refused", code: "not_in_source_text" });

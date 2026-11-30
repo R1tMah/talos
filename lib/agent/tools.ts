@@ -1551,7 +1551,7 @@ export const saveLeetcode = (
     p_notes: a.notes, p_difficulty: a.difficulty, p_topic: a.topic, p_inferred: true, p_tool: tool,
   });
 
-const roleWords = (s: string) => s.toLowerCase().split(/[^a-z0-9+#]+/).filter((w) => w && !["the", "one", "role", "position", "job", "for", "at"].includes(w));
+export const roleWords = (s: string) => s.toLowerCase().split(/[^a-z0-9+#]+/).filter((w) => w && !["the", "one", "role", "position", "job", "for", "at"].includes(w));
 
 /**
  * Which of a company's applications the owner means. A named role keeps the ones whose

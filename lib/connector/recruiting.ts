@@ -10,7 +10,7 @@
 
 import { fmtDay } from "@/lib/date";
 import {
-  applyReminder, companyApps, DEFAULT_POSITION, roleMatches, sameRole, saveApplication, saveCallback, statusOf, STATUSES,
+  applyReminder, companyApps, DEFAULT_POSITION, roleMatches, roleWords, sameRole, saveApplication, saveCallback, statusOf, STATUSES,
   writeApplicationUpdate, type AppRow,
 } from "@/lib/agent/tools";
 import { ask, dateConflict, dayArg, dayLabel, idArg, isOutcome, likePattern, noChange, sameName, NO_SOURCE, ownerDay, ownWords, refused, sourceText, str } from "./args";
@@ -37,6 +37,15 @@ function statusArg(v: unknown, text: string): string | null | ToolOutcome {
 }
 
 /** How an option names an application. Its id, passed back as application_id, picks exactly that one. */
+/**
+ * A position that is exactly the named role, for a write made without asking: the same text
+ * (trimmed, case and runs of spaces aside, in any script), or chat's same role words when it has
+ * any ("SWE role" = "SWE"). A role chat's words can't read (研究職, 営業職) only matches its own text.
+ */
+const norm = (s: string) => s.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+const exactRole = (position: string, role: string) =>
+  norm(position) === norm(role) || (roleWords(role).length > 0 && roleWords(position).length > 0 && sameRole(position, role));
+
 const appOption = (a: Pick<AppRow, "id" | "company" | "position" | "status" | "applied_date">) =>
   `${a.company}, ${a.position} (${a.status}, applied ${fmtDay(a.applied_date)}) [application_id ${a.id}]`;
 
@@ -87,34 +96,38 @@ const addApplication: ConnectorTool = {
     const { today } = await ownerDay(db, now);
     const date = dayArg(input.applied_date, today, 365, 0, "applied_date");
     if (isOutcome(date)) return date;
-    const conflict = dateConflict(input.applied_date, date, text);
+    const conflict = dateConflict(date, text);
     if (conflict) return conflict;
 
+    // One rule for confirming: every effect the owner should approve goes into one question, and
+    // confirmed true is only ever an answer to that whole question (it's recomputed the same way).
+    const questions: string[] = [];
     // Several applications at one company are normal; only the same role on the same day looks like a double entry (chat's warning).
     const apps = await companyApps(db, likePattern(company));
     if (apps.error) throw new Error("couldn't read applications");
     const same = (apps.data ?? []).find((a) => sameName(a.company, company) && sameName(a.position, position) && a.applied_date === date);
-    if (same && input.confirmed !== true) {
-      return ask(`${same.company} ${same.position} is already logged as applied on ${fmtDay(date)}. Log it again?`);
-    }
+    if (same) questions.push(`${same.company} ${same.position} is already logged as applied on ${fmtDay(date)}; this adds a second one.`);
 
-    // The company's open to-apply entries. Same role: check that entry off instead of adding a
-    // second row (chat's rule, through apply_application_reminder).
+    // The company's open to-apply entries. Same role and Applied: check that entry off instead of
+    // adding a second row (chat's rule, through apply_application_reminder).
     const rems = await db.from("open_application_reminders").select("id, company, position").ilike("company", likePattern(company));
     if (rems.error) throw new Error("couldn't read the to-apply list");
     const open = (rems.data ?? []).filter((r) => sameName(r.company, company));
     const reminder = status === "Applied" ? open.find((r) => sameName(r.position, position)) ?? null : null;
-    // Otherwise a plain insert still closes the entries close_apply_reminders matches (the same role,
-    // or the company's only entry) and moves their job description and resumes onto the new
-    // application. When that would happen without being the checked-off entry above, ask first.
+    // Any insert closes every entry close_apply_reminders matches (each one for the same role, or the
+    // company's only entry) and moves their job descriptions and resumes onto the new application.
+    // Entries closed beyond the one being checked off are part of the question.
     const sameRoleOpen = open.filter((r) => sameName(r.position, position));
     const closes = sameRoleOpen.length ? sameRoleOpen : open.length === 1 ? open : [];
-    if (!reminder && closes.length && input.confirmed !== true) {
-      return ask(
-        `The to-apply list has ${closes.map((r) => `${r.company} ${r.position}`).join(", ")}. Saving ${company} ${position} as ${status} will check that off ` +
-          `and move its job description and saved resumes onto this application. Save it anyway?`,
+    const extra = closes.filter((r) => r.id !== reminder?.id);
+    if (extra.length) {
+      questions.push(
+        `Saving it will also check off ${extra.map((r) => `"apply to ${r.company} ${r.position}"`).join(", ")} on the to-apply list ` +
+          `and move its job description and saved resumes onto this application.`,
       );
     }
+    if (questions.length && input.confirmed !== true) return ask(`${questions.join(" ")} Save ${company} ${position} anyway?`);
+
     let out = reminder ? await applyReminder(db, { id: reminder.id!, date, resume_name: resume }, ADD_APPLICATION_TOOL) : null;
     const checkedOff = out?.status === "saved" && !!out.row;
     // The entry closed meanwhile (or there's none): record it normally.
@@ -124,11 +137,14 @@ const addApplication: ConnectorTool = {
     if (out?.status !== "saved" || !out.row) throw new Error("save_application failed");
     const row = out.row;
     const day = String(row.applied_date);
+    // Every entry the database closed with this save: the checked-off one and the rest it matched.
+    const closed = closes.filter((r) => checkedOff || r.id !== reminder?.id);
     return {
       status: "saved",
       receipt: {
         summary: `Saved application: ${row.company}, ${row.position} (${row.status}, applied ${dayLabel(day)}).` +
-          (checkedOff ? ` Checked off "apply to ${row.company} ${row.position}" on the to-apply list.` : ""),
+          (closed.length ? ` Checked off ${closed.map((r) => `"apply to ${r.company} ${r.position}"`).join(", ")} on the to-apply list.` : ""),
+        closed_reminders: closed.map((r) => r.id),
         table: "applications",
         row_id: String(row.id),
         logical_date: day,
@@ -197,7 +213,7 @@ const updateApplicationStatus: ConnectorTool = {
       const which = str(input.which);
       const role = which ? ownWords(which, text) : null;
       if (which && !role) return notInText("role", which);
-      const exact = role ? apps.filter((a) => sameRole(a.position, role)) : apps;
+      const exact = role ? apps.filter((a) => exactRole(a.position, role)) : apps;
       if (exact.length === 1) app = exact[0];
       else {
         const close = role && !exact.length ? apps.filter((a) => roleMatches(a.position, role)) : exact;
@@ -274,7 +290,7 @@ const logCallback: ConnectorTool = {
     const { today } = await ownerDay(db, now);
     const date = dayArg(input.date, today, 60, 365);
     if (isOutcome(date)) return date;
-    const conflict = dateConflict(input.date, date, text);
+    const conflict = dateConflict(date, text);
     if (conflict) return conflict;
 
     // The same company, kind and day already logged looks like a retry: ask before a second row.

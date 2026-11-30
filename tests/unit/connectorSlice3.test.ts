@@ -881,6 +881,61 @@ describe("review round 2 fixes", () => {
   });
 });
 
+// ---- Review round 3 ------------------------------------------------------------------------
+
+describe("review round 3 fixes", () => {
+  it("finding 1: roles chat's words can't read only match their own text (営業職 isn't 研究職)", async () => {
+    const m = model({ applications: [{ ...stripeApp, position: "研究職", status: "Applied" }] });
+    expect(await run(m, "update_application_status", { company: "Stripe", which: "営業職", status: "rejected", source_text: "Stripe rejected my 営業職 application" }))
+      .toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "update_application_status", { company: "Stripe", which: "研究職", status: "rejected", source_text: "Stripe rejected my 研究職 application" }));
+  });
+
+  it("finding 2: a written date is checked when the date is left out, and its year counts", async () => {
+    const m = model();
+    expect(await run(m, "add_application", { company: "Ramp", source_text: "I applied to Ramp on 2026-11-27" })).toMatchObject({ status: "needs_input" });
+    expect(await run(m, "log_callback", { company: "Ramp", kind: "OA", date: "2027-11-15", source_text: "My Ramp OA was on 2026-11-15" })).toMatchObject({ status: "needs_input" });
+    expect(await run(m, "log_callback", { company: "Ramp", kind: "OA", date: "2026-12-15", source_text: "Ramp OA on 2025-12-15" })).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "log_callback", { company: "Ramp", kind: "OA", date: "2026-11-15", source_text: "My Ramp OA was on 2026-11-15" }));
+  });
+
+  it("finding 16: every same-role entry the save closes is asked about and named in the receipt", async () => {
+    const rem = { id: uuid(80), company: "Stripe", position: "SWE", noted_date: "2026-11-20", application_id: null, created_at: "x", deleted_at: null };
+    const m = model({ application_reminders: [rem, { ...rem, id: uuid(81), noted_date: "2026-11-25" }] });
+    const o = await run(m, "add_application", { company: "Stripe", source_text: "applied to Stripe" });
+    expect(o).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+    const r = receipt(await run(m, "add_application", { company: "Stripe", confirmed: true, source_text: "applied to Stripe" }));
+    expect(r.closed_reminders).toEqual([uuid(80), uuid(81)]);
+  });
+
+  it("finding 18: one question lists every effect, so a yes to one never approves another unseen", async () => {
+    const rem = { id: uuid(82), company: "Stripe", position: "ML", noted_date: "2026-11-20", application_id: null, created_at: "x", deleted_at: null };
+    const m = model({ applications: [{ ...stripeApp, position: "Infrastructure", applied_date: TODAY }], application_reminders: [rem] });
+    const o = await run(m, "add_application", { company: "Stripe", position: "Infrastructure", source_text: "applied to Stripe for Infrastructure" });
+    expect(o.status).toBe("needs_input");
+    if (o.status === "needs_input") {
+      expect(o.question).toContain("already logged");
+      expect(o.question).toContain("Stripe ML");
+    }
+    const lc = model({ lc_catalog: CATALOG });
+    const q = await run(lc, "log_leetcode", { title: "Two Sum", time_text: "500 minutes", redo: true, source_text: "two sum 500 minutes" });
+    expect(q.status).toBe("needs_input");
+    if (q.status === "needs_input") {
+      expect(q.question).toContain("500 minutes");
+      expect(q.question).toContain("redo");
+    }
+  });
+
+  it("finding 19: a numbered label's colon doesn't swallow the time after it", async () => {
+    const m = model({ lc_catalog: CATALOG });
+    const r = receipt(await run(m, "log_leetcode", { title: "Two Sum", time_text: "25 minutes", source_text: "Two Sum, attempt 2: 25 minutes, solved" }));
+    expect(r.minutes).toBe(25);
+  });
+});
+
 // ---- Chat is unchanged ---------------------------------------------------------------------
 // Chat's commits now call the shared functions; the database calls they make are the same as before.
 

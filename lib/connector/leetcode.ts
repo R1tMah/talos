@@ -124,17 +124,16 @@ const logLeetcode: ConnectorTool = {
       name = hits[0].title;
     }
 
-    const warnings = leetcodeWarnings(minutes);
-    if (warnings.length && input.confirmed !== true) return ask(`${warnings[0]} Log it as typed?`);
-    // Redo only when the owner's words name it; otherwise ask once.
-    if (input.redo === true && !/\bre-?do\b/i.test(text) && input.confirmed !== true) {
-      return ask(`The owner's words don't mention redo. Put ${name} on the redo queue?`);
-    }
+    // One rule for confirming: everything to approve goes into one question; confirmed true answers all of it.
+    const questions = [...leetcodeWarnings(minutes)];
+    // Redo only when the owner's words name it; otherwise it's part of the question.
+    if (input.redo === true && !/\bre-?do\b/i.test(text)) questions.push(`The owner's words don't mention redo, and this puts ${name} on the redo queue.`);
+    if (questions.length && input.confirmed !== true) return ask(`${questions.join(" ")} Log it like that?`);
 
     const { today } = await ownerDay(db, now);
     const date = dayArg(input.date, today, 60, 0);
     if (isOutcome(date)) return date;
-    const conflict = dateConflict(input.date, date, text);
+    const conflict = dateConflict(date, text);
     if (conflict) return conflict;
 
     const out = await saveLeetcode(db, {

@@ -28,7 +28,7 @@ export const NO_SOURCE = refused("source_text (the owner's exact words) is requi
  * `text` so their spelling is what's saved. When it starts or ends with a letter or digit,
  * the text around it mustn't continue the word or number: "10" isn't in "100", "OA" isn't in
  * "GOAT", and "5 min" isn't in "2.5 min" nor "600" in "508/600" or "508 / 600" (a number's
- * . , : / joins it to the digits beside it; a / or : also with spaces around it). Matched on
+ * . , : / joins it to the digits beside it; a / also with spaces around it). Matched on
  * `text` itself, so the span copied is exactly theirs.
  */
 export function ownWords(s: string, text: string): string | null {
@@ -36,8 +36,8 @@ export function ownWords(s: string, text: string): string | null {
   if (!want) return null;
   const word = /[\p{L}\p{N}]/u;
   const digit = /\p{N}/u;
-  const joinedBefore = /\p{N}(?:[.,:/]|\s*[/:]\s*)$/u;
-  const joinedAfter = /^(?:[.,:/]|\s*[/:]\s*)\p{N}/u;
+  const joinedBefore = /\p{N}(?:[.,:/]|\s*\/\s*)$/u;
+  const joinedAfter = /^(?:[.,:/]|\s*\/\s*)\p{N}/u;
   const esc = want.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   for (const m of text.matchAll(new RegExp(esc, "giu"))) {
     const i = m.index!;
@@ -63,15 +63,17 @@ export const likePattern = (s: string) => s.trim().replace(/[\\%_*]/g, "_");
 export const sameName = (a: unknown, b: string) => String(a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
 
 /**
- * A day the owner wrote out (2026-11-27, Nov 27, November 27th), as "MM-DD". A date passed
- * for a write must be one of these when there are any; relative days ("Friday") can't be
- * checked this way, so those rely on the range check and the weekday echoed in the receipt.
+ * The days the owner wrote out: "2026-11-27" as the full date, "Nov 27" / "November 27th" (no
+ * year) as "MM-DD". One rule: when there are any, the day a write saves to (passed, or today by
+ * default) must be one of them, its year too when they wrote one, or the tool asks which day.
+ * Relative days ("Friday") can't be checked this way; those rely on the range check and the
+ * weekday echoed in the receipt.
  */
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 export function writtenDays(text: string): Set<string> {
   const out = new Set<string>();
   const pad = (n: number) => String(n).padStart(2, "0");
-  for (const m of text.matchAll(/\b\d{4}-(\d{2})-(\d{2})\b/g)) out.add(`${m[1]}-${m[2]}`);
+  for (const m of text.matchAll(/\b\d{4}-\d{2}-\d{2}\b/g)) out.add(m[0]);
   for (const m of text.matchAll(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b/gi)) {
     const d = Number(m[2]);
     if (d >= 1 && d <= 31) out.add(`${pad(MONTHS.indexOf(m[1].toLowerCase()) + 1)}-${pad(d)}`);
@@ -79,12 +81,11 @@ export function writtenDays(text: string): Set<string> {
   return out;
 }
 
-/** A passed day that contradicts a date the owner wrote out: the question to ask, else null. */
-export function dateConflict(v: unknown, day: string, text: string): ToolOutcome | null {
-  if (v === undefined || v === null || v === "") return null;
+/** The day a write would save to, when it contradicts a date the owner wrote out: the question to ask, else null. */
+export function dateConflict(day: string, text: string): ToolOutcome | null {
   const said = writtenDays(text);
-  if (!said.size || said.has(day.slice(5))) return null;
-  return ask(`${dayLabel(day)} isn't a date written in the owner's words. Which day was it?`);
+  if (!said.size || said.has(day) || said.has(day.slice(5))) return null;
+  return ask(`The owner wrote ${[...said].join(", ")}, which isn't ${dayLabel(day)}. Which day was it? Pass it as the date (YYYY-MM-DD).`);
 }
 
 /** "YYYY-MM-DD" naming a day on the calendar (not 2026-02-30 or 2026-13-01). */

@@ -472,11 +472,11 @@ describe("save_saved_food", () => {
     expect(await run(m, "save_saved_food", { ...meal, unit: "slice", confirmed: true })).toMatchObject({ status: "refused", code: "not_in_source_text" });
   });
 
-  it("missing numbers ask; a bare grams number counts as protein, as in chat", async () => {
+  it("missing numbers ask", async () => {
     const m = model();
     expect(await run(m, "save_saved_food", { kind: "meal", name: "bowl", source_text: "save bowl" })).toMatchObject({ status: "needs_input" });
-    expect(await run(m, "save_saved_food", { kind: "meal", name: "bowl", calories: 600, source_text: "save bowl 600 cal" })).toMatchObject({ status: "needs_input" });
-    receipt(await run(m, "save_saved_food", { kind: "meal", name: "bowl", calories: 600, confirmed: true, source_text: "save bowl 600 cal 40g" }));
+    expect(await run(m, "save_saved_food", { kind: "meal", name: "bowl", calories: 600, source_text: "save bowl 600 cal 40g" })).toMatchObject({ status: "needs_input" });
+    receipt(await run(m, "save_saved_food", { kind: "meal", name: "bowl", calories: 600, protein: 40, confirmed: true, source_text: "save bowl 600 cal 40g" }));
     expect(m.rpcs[0].args).toMatchObject({ p_calories: 600, p_protein_g: 40 });
   });
 
@@ -823,12 +823,25 @@ describe("review round 2", () => {
     });
   });
 
-  it("R2-13 a date the owner wrote out must be the one passed", async () => {
+});
+
+describe("review round 3", () => {
+  it("R3-15 a date in the reminder's words that isn't its day doesn't block it (one date rule: range + echo)", async () => {
     const m = model();
-    expect(await run(m, "add_reminder", { text: "call mom", show_from: "2026-12-14", source_text: "remind me to call mom on 2026-12-04" }))
-      .toEqual({ status: "needs_input", question: "Which day should it show up? The message says 2026-12-04, not 2026-12-14.", options: ["2026-12-04"] });
-    expect(await run(m, "add_reminder", { text: "call mom", source_text: "remind me to call mom on 2026-12-04" })).toMatchObject({ status: "needs_input" });
-    expect(m.writes()).toEqual([]);
-    receipt(await run(m, "add_reminder", { text: "call mom", show_from: "2026-12-04", source_text: "remind me to call mom on 2026-12-04" }));
+    const r = receipt(await run(m, "add_reminder", {
+      text: "follow up on the invoice dated 2026-11-20", show_from: "2026-12-04", source_text: "Remind me Friday to follow up on the invoice dated 2026-11-20",
+    }));
+    expect(r.summary).toContain("Set for Fri Dec 4");
+    receipt(await run(m, "add_reminder", { application: "Stripe", position: "SWE", source_text: "on 2026-12-04 remind me to apply to Stripe SWE" }));
+  });
+
+  it("R3-3 every number is passed and read whole with its sign: no protein guessed from '.5g', no 5 from '-5'", async () => {
+    const m = model();
+    expect(await run(m, "save_saved_food", { kind: "meal", name: "yogurt", calories: 80, source_text: "save yogurt: 80 calories, .5g" }))
+      .toMatchObject({ status: "needs_input" });
+    expect(await run(m, "save_saved_food", { kind: "meal", name: "yogurt", calories: 80, protein: 5, confirmed: true, source_text: "save yogurt: 80 calories, -5g" }))
+      .toMatchObject({ status: "refused", code: "not_in_source_text" });
+    receipt(await run(m, "save_saved_food", { kind: "meal", name: "yogurt", calories: 80, protein: 0.5, confirmed: true, source_text: "save yogurt: 80 calories, .5g" }));
+    expect(m.rpcs[0].args).toMatchObject({ p_protein_g: 0.5 });
   });
 });

@@ -6,7 +6,7 @@
 // the owner has said yes to the numbers, and only numbers they typed. Changing a saved item
 // stays in TALOS (chat or the Nutrition tab).
 
-import { bareProteinG, exactMatches, saveNewFood, saveNewMeal } from "@/lib/agent/tools";
+import { exactMatches, saveNewFood, saveNewMeal } from "@/lib/agent/tools";
 import { fmtNum } from "@/lib/date";
 import { foodWarnings } from "@/lib/validate";
 import { loadSaved, type Saved } from "./food";
@@ -138,7 +138,8 @@ const saveSavedFood: ConnectorTool = {
     const per = n.serving_amount != null ? `${n.serving_amount} ${unit}` : unit;
     if (n.calories == null) return ask(`How many calories are in one ${per} of ${name}?`);
     const calories = Math.round(n.calories);
-    const protein = n.protein ?? bareProteinG(text, [n.calories, n.serving_amount]);
+    // Every number is passed and checked; none is read out of the words by guesswork.
+    const protein = n.protein;
     if (protein == null) return ask(`How much protein is in one ${per} of ${name}?`);
 
     // New only: a name already saved (as a name or an alias) is changed in TALOS, not here.

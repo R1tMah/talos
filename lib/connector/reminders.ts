@@ -78,11 +78,9 @@ const addReminder: ConnectorTool = {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(show) || !realDate(show)) {
       return ask(`Which day should it show up? "${show}" isn't one calendar date.`);
     }
-    // A date the owner wrote out (2026-12-04) can be checked literally: the day must be one of theirs.
-    const written: string[] = text.match(/\b\d{4}-\d{2}-\d{2}\b/g) ?? [];
-    if (written.length && !written.includes(show)) {
-      return ask(`Which day should it show up? The message says ${[...new Set(written)].join(" or ")}, not ${show}.`, [...new Set(written)]);
-    }
+    // One rule for every date, as the spec sets it: a real day from today to two years out, said
+    // back in the receipt. Dates in the owner's words aren't matched against it: they may be about
+    // something else ("the invoice dated 2026-11-20").
     if (show < today) return refused(`${fmtSetFor(show, today)} has already passed (today is ${fmtSetFor(today, today)}). Nothing was saved.`, "past_date");
     const last = latestDay(today);
     if (show > last) return refused(`${fmtSetFor(show, today)} is more than two years out (the latest is ${fmtSetFor(last, today)}). Nothing was saved.`, "too_far");

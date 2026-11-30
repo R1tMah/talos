@@ -302,10 +302,13 @@ select pg_temp.ok('#K58 fields left null keep their value',
    from public.resume_templates where id = pg_temp.get('swe')::uuid));
 select public.undo_action((pg_temp.get('t1')::jsonb->>'action_id')::uuid);
 select pg_temp.put('t2', public.update_resume_template(pg_temp.get('swe')::uuid, p_skills_open_tex => E'  \\begin{itemize}[leftmargin=1in]\n\\small{\\item{ ')::text);
-select pg_temp.ok('#K58 a skills opening edit saves exactly as typed, and Undo restores it',
+select pg_temp.ok('#K58 a skills opening edit saves exactly as typed',
   pg_temp.get('t2')::jsonb->>'status' = 'saved'
-  and (select skills_open_tex = E'  \\begin{itemize}[leftmargin=1in]\n\\small{\\item{ ' from public.resume_templates where id = pg_temp.get('swe')::uuid)
-  and public.undo_action((pg_temp.get('t2')::jsonb->>'action_id')::uuid)->>'status' = 'done'
+  and (select skills_open_tex = E'  \\begin{itemize}[leftmargin=1in]\n\\small{\\item{ ' from public.resume_templates where id = pg_temp.get('swe')::uuid));
+-- Undo in its own statement: a later subquery in the same statement would still see the edit.
+select pg_temp.put('t2u', public.undo_action((pg_temp.get('t2')::jsonb->>'action_id')::uuid)->>'status');
+select pg_temp.ok('#K58 Undo restores the skills opening',
+  pg_temp.get('t2u') = 'done'
   and (select skills_open_tex = E'\\begin{itemize}[leftmargin=0in, label={}]\n\\small{\\item{' from public.resume_templates where id = pg_temp.get('swe')::uuid));
 select pg_temp.ok('a skills opening over 2,000 characters is refused',
   (public.update_resume_template(pg_temp.get('swe')::uuid, p_skills_open_tex => repeat('x', 2001))->>'status') = 'invalid');

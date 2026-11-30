@@ -29,13 +29,14 @@ export function normalizeForGolden(tex: string): string {
  * files equal here differ only in layout: indentation, line breaks between macros, and a
  * bullet's closing brace on the next line. A moved paragraph break or comment boundary inside
  * a bullet is a difference.
- * A space just before a `\\` line break is dropped too: `\\` starts with `\unskip`, so
- * `JUnit\\` and `JUnit \\` read the same. (A paragraph break before `\\` is kept.)
+ * Spaces on either side of a `\\` line break are dropped too: `\\` starts with `\unskip` and
+ * looks ahead for `*` or `[` past spaces, so `JUnit\\`, `JUnit \\` and `\\%comment` then the
+ * next line all read the same. (A paragraph break on either side is kept.)
  */
 export function layoutForGolden(tex: string): string {
   // Escape pairs are matched as tokens, so the `\\` found is a real line break, not the second
   // half of one; a control space (`\ `) is never dropped.
-  return texReading(normalizeForGolden(tex)).replace(/(\\[\s\S])| +(?=\\\\)/g, (_m, esc?: string) => esc ?? "");
+  return texReading(normalizeForGolden(tex)).replace(/(\\\\) +|(\\[\s\S])| +(?=\\\\)/g, (_m, br?: string, esc?: string) => br ?? esc ?? "");
 }
 
 export interface GoldenResult {

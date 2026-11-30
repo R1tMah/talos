@@ -110,6 +110,9 @@ describe("Import plan (I25-I36)", () => {
     expect(aiml.skills_open_tex).toBe(parse(AIML).skillsOpenTex);
     expect(aiml.skills_open_tex).toContain("leftmargin=0in");
     expect(p.payload.templates[0].skills_open_tex).toBe(parse(SWE).skillsOpenTex);
+    // A file with no skills opening sends null, so a re-import keeps the one the template has.
+    const noSkills = AIML.slice(0, AIML.indexOf("%-----------SKILLS")) + "\\end{document}\n";
+    expect(planImport(SWE, noSkills).payload.templates[1].skills_open_tex).toBeNull();
     expect(p.notes.join(" ")).toMatch(/AI\/ML: its file has no \\begin\{document\}/);
   });
 

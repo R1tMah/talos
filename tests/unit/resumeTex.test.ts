@@ -646,6 +646,13 @@ describe("resumeTex: review fixes", () => {
     expect(layoutForGolden("{x\\\\ \\\\}")).toBe(layoutForGolden("{x\\\\\\\\}"));
     // A paragraph break before \\ is kept.
     expect(layoutForGolden("{x\n\n\\\\}")).not.toBe(layoutForGolden("{x\\\\}"));
+    // After \\ too: spaces go (\\ looks past them for * or [), a paragraph break stays.
+    expect(layoutForGolden("{a\\\\ b}")).toBe(layoutForGolden("{a\\\\b}"));
+    expect(layoutForGolden("{a\\\\\n\nb}")).not.toBe(layoutForGolden("{a\\\\b}"));
+    // So a standalone \\ with a comment glued to it still regenerates: `\\% note` eats the newline.
+    const wrap = (body: string) => `\\section{Skills}\n\\begin{itemize}[leftmargin=0in, label={}]\n\\small{\\item{\n${body}\n}}\n\\end{itemize}\n`;
+    const g = goldenCheck(wrap("\\textbf{Tools:} Git\n\\\\% note\n\\textbf{Cloud:} AWS \\\\"));
+    expect([g.ok, g.parsed.skipped, g.parsed.sections.skills.length]).toEqual([true, [], 2]);
   });
 
   it("a skills line with a trailing comment imports without it", () => {

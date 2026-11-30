@@ -39,8 +39,8 @@ export interface ImportPayload {
     /** null keeps what the template has. */
     preamble_tex: string | null;
     header_tex: string | null;
-    /** The skills block opening, verbatim; '' means the default (SKILLS_OPEN). */
-    skills_open_tex: string;
+    /** The skills block opening, verbatim; null keeps what the template has ('' on a new one: the default). */
+    skills_open_tex: string | null;
     section_order: string[];
     base_text: string;
     base_selection: { entries: { entry_key: string; bullet_keys: string[] }[]; skill_line_keys: string[] };
@@ -187,7 +187,8 @@ export function buildPayload(merged: MergeResult, notes: string[] = []): ImportP
         name: t.name,
         preamble_tex: preamble,
         header_tex: header,
-        skills_open_tex: t.skillsOpenTex,
+        // null (keep) when the file has no skills opening, so re-importing it never clears one set in the editor.
+        skills_open_tex: t.skillsOpenTex || null,
         section_order: [...t.sectionOrder],
         // Never includes the header: toPlainText works on sections only.
         base_text: toPlainText({ sectionOrder: t.sectionOrder }, resolveSelection(merged, t.baseSelection)),

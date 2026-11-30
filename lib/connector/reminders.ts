@@ -12,11 +12,12 @@
 // their words, so code checks it is a real date from today (the 4am logical day) to two years
 // out, and the receipt says the day back ("Set for Fri Dec 4") so a wrong one is easy to spot.
 
-import { rpc, saveApplicationReminder, saveReminder, verbatim } from "@/lib/agent/tools";
+import { rpc, saveApplicationReminder, saveReminder } from "@/lib/agent/tools";
 import { fmtDay, fmtDow } from "@/lib/date";
 import { realDate } from "./food";
 import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
 import { ownerToday } from "./weight";
+import { ownWords } from "./words";
 
 export const ADD_REMINDER_TOOL = "mcp:add_reminder";
 export const COMPLETE_REMINDER_TOOL = "mcp:complete_reminder";
@@ -72,17 +73,25 @@ const addReminder: ConnectorTool = {
     const given = (k: string) => (typeof input[k] === "string" && (input[k] as string).trim() ? (input[k] as string).trim() : null);
     const today = await ownerToday(db, now);
 
+    // The day, checked the same way for both kinds of reminder.
+    const show = given("show_from") ?? today;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(show) || !realDate(show)) {
+      return ask(`Which day should it show up? "${show}" isn't one calendar date.`);
+    }
+    if (show < today) return refused(`${fmtSetFor(show, today)} has already passed (today is ${fmtSetFor(today, today)}). Nothing was saved.`, "past_date");
+    const last = latestDay(today);
+    if (show > last) return refused(`${fmtSetFor(show, today)} is more than two years out (the latest is ${fmtSetFor(last, today)}). Nothing was saved.`, "too_far");
+
     // ---- An apply-to reminder: the To apply list.
     const company = given("application");
     if (company) {
-      const c = verbatim(company, text);
+      const c = ownWords(company, text);
       if (!c) return refused(`"${company}" isn't in the owner's words, so it can't be the company.`, "not_in_source_text");
       const position = given("position");
       if (!position) return ask(`Which position at ${c} should go on the To apply list?`);
-      const p = verbatim(position, text);
+      const p = ownWords(position, text);
       if (!p) return refused(`"${position}" isn't in the owner's words, so it can't be the position.`, "not_in_source_text");
-      const show = given("show_from");
-      if (show && show !== today) {
+      if (show !== today) {
         return ask(`The To apply list has no dates: ${c} ${p} would go on it now. Add it now, or save a general reminder for that day instead?`);
       }
       const out = await saveApplicationReminder(db, { company: c, position: p, date: today }, ADD_REMINDER_TOOL);
@@ -108,16 +117,8 @@ const addReminder: ConnectorTool = {
     // ---- A general reminder.
     const raw = given("text");
     if (!raw) return ask("What should the reminder say?");
-    const body = verbatim(input.text, text);
+    const body = ownWords(input.text, text);
     if (!body) return refused("text isn't in the owner's words exactly, so it wasn't saved. Copy it from their message without changes.", "not_in_source_text");
-
-    const show = given("show_from") ?? today;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(show) || !realDate(show)) {
-      return ask(`Which day should it show up? "${show}" isn't one calendar date.`);
-    }
-    if (show < today) return refused(`${fmtSetFor(show, today)} has already passed (today is ${fmtSetFor(today, today)}). Nothing was saved.`, "past_date");
-    const last = latestDay(today);
-    if (show > last) return refused(`${fmtSetFor(show, today)} is more than two years out (the latest is ${fmtSetFor(last, today)}). Nothing was saved.`, "too_far");
 
     // A later day is the Long-Term Reminders "show from" day; today is an ordinary reminder.
     const surface = show > today ? show : null;
@@ -206,9 +207,14 @@ const listReminders: ConnectorTool = {
 
 // ---- complete_reminder -----------------------------------------------------------------
 
-/** Words for matching, lower case, without a few that don't tell reminders apart. */
+/**
+ * Words for matching: split on spaces, lower case, with punctuation around a word dropped but
+ * not inside or after letters that carry meaning ("C++", "C#", "landlord." is "landlord"), in
+ * any script. A few words that don't tell reminders apart are left out.
+ */
 const SKIP = new Set(["the", "a", "an", "to", "my", "reminder", "about", "for"]);
-const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !SKIP.has(w));
+const words = (s: string) =>
+  s.toLowerCase().split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}+#]+$/gu, "")).filter((w) => w && !SKIP.has(w));
 
 /** One rule: a reminder matches when every word of what the owner said is a word of it. */
 export function matchReminders(said: string, open: Open[]): Open[] {
@@ -220,7 +226,10 @@ export function matchReminders(said: string, open: Open[]): Open[] {
   });
 }
 
-const optionOf = (o: Open) => `${o.label} [reminder_id ${o.id}]`;
+/** A reminder as the owner tells it apart: its words, plus its day when it has one. */
+const labelOf = (o: Open, today: string) =>
+  o.label + (o.show_from && o.show_from > today ? ` (set for ${fmtSetFor(o.show_from, today)})` : "") + (o.due ? ` (due ${fmtSetFor(o.due, today)})` : "");
+const optionOf = (o: Open, today: string) => `${labelOf(o, today)} [reminder_id ${o.id}]`;
 
 const completeReminder: ConnectorTool = {
   name: "complete_reminder",
@@ -242,7 +251,7 @@ const completeReminder: ConnectorTool = {
     },
   },
 
-  async run(db, input) {
+  async run(db, input, { now }) {
     const text = typeof input.source_text === "string" ? input.source_text : "";
     if (!text.trim()) return refused("source_text is required: pass the owner's exact words.", "missing_source_text");
     const id = typeof input.reminder_id === "string" && input.reminder_id.trim() ? input.reminder_id.trim() : null;
@@ -250,7 +259,7 @@ const completeReminder: ConnectorTool = {
     if (id && !UUID.test(id)) return refused("reminder_id must be an id from list_reminders or from an option this tool gave.", "bad_input");
     if (!id && !said) return ask("Which reminder is done?");
 
-    const open = await loadOpen(db);
+    const [today, open] = await Promise.all([ownerToday(db, now), loadOpen(db)]);
     let hits: Open[];
     if (id) {
       hits = open.filter((o) => o.id === id);
@@ -259,7 +268,7 @@ const completeReminder: ConnectorTool = {
       hits = matchReminders(said!, open);
       if (!hits.length) return refused(`No open reminder matches "${said}". Nothing was changed.`, "not_found");
       if (hits.length > 1) {
-        return ask(`"${said}" matches ${hits.length} open reminders: ${hits.map((o) => o.label).join("; ")}. Which one?`, hits.map(optionOf));
+        return ask(`"${said}" matches ${hits.length} open reminders: ${hits.map((o) => labelOf(o, today)).join("; ")}. Which one?`, hits.map((o) => optionOf(o, today)));
       }
     }
 

@@ -3,10 +3,11 @@
 // Improvements kind (notes.kind = 'talos'), through the same function (saveNote). The text
 // is the owner's, byte for byte. Only this kind: the connector never writes or reads journals.
 
-import { saveNote, verbatim } from "@/lib/agent/tools";
+import { saveNote } from "@/lib/agent/tools";
 import { fmtDay } from "@/lib/date";
 import type { ConnectorTool, ToolOutcome } from "./types";
 import { ownerToday } from "./weight";
+import { ownWords } from "./words";
 
 export const ADD_TALOS_IMPROVEMENT_TOOL = "mcp:add_talos_improvement";
 
@@ -36,7 +37,7 @@ const addTalosImprovement: ConnectorTool = {
     if (!text.trim()) return refused("source_text is required: pass the owner's exact words.", "missing_source_text");
     if (typeof input.text !== "string" || !input.text.trim()) return { status: "needs_input", question: "What's the improvement?" };
     // The owner's bytes: the span of their message the text matches, not the text as passed.
-    const body = verbatim(input.text, text);
+    const body = ownWords(input.text, text);
     if (!body) return refused("text isn't in the owner's words exactly, so it wasn't saved. Copy it from their message without changes.", "not_in_source_text");
 
     const date = await ownerToday(db, now);

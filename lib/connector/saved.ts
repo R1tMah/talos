@@ -6,17 +6,17 @@
 // the owner has said yes to the numbers, and only numbers they typed. Changing a saved item
 // stays in TALOS (chat or the Nutrition tab).
 
-import { bareProteinG, exactMatches, saveNewFood, saveNewMeal, typed, verbatim } from "@/lib/agent/tools";
+import { bareProteinG, exactMatches, saveNewFood, saveNewMeal } from "@/lib/agent/tools";
 import { fmtNum } from "@/lib/date";
 import { foodWarnings } from "@/lib/validate";
 import { loadSaved, numbersOf, type Saved } from "./food";
 import type { ConnectorTool, ToolOutcome } from "./types";
+import { numberTyped, ownWords } from "./words";
 
 export const SAVE_SAVED_FOOD_TOOL = "mcp:save_saved_food";
 
 const refused = (reason: string, code: string): ToolOutcome => ({ status: "refused", reason, code });
 const ask = (question: string): ToolOutcome => ({ status: "needs_input", question });
-const g = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const cal = (n: number) => fmtNum(Math.round(n));
 
 const view = (s: Saved) => ({
@@ -102,20 +102,20 @@ const saveSavedFood: ConnectorTool = {
 
     // Words: the owner's own, with their spelling.
     if (typeof input.name !== "string" || !input.name.trim()) return ask(`What should the ${kind} be called?`);
-    const name = verbatim(input.name.trim(), text);
+    const name = ownWords(input.name.trim(), text);
     if (!name) return refused(`"${input.name}" isn't in the owner's words, so it can't be the name.`, "not_in_source_text");
     let unit = "serving";
     if (input.unit != null) {
       // A unit is a short word that can also sit inside the name ("Pizza", "per pizza"), so it's
       // checked against the owner's words and kept as passed, the way chat keeps it.
       const u = typeof input.unit === "string" ? input.unit.trim() : "";
-      if (!u || !verbatim(u, text)) return refused(`"${String(input.unit)}" isn't in the owner's words, so it can't be the unit.`, "not_in_source_text");
+      if (!u || !ownWords(u, text)) return refused(`"${String(input.unit)}" isn't in the owner's words, so it can't be the unit.`, "not_in_source_text");
       unit = u;
     }
     if (input.aliases != null && !Array.isArray(input.aliases)) return refused("aliases must be a list of names.", "bad_input");
     const aliases: string[] = [];
     for (const a of (input.aliases as unknown[] | undefined) ?? []) {
-      const w = typeof a === "string" ? verbatim(a.trim(), text) : null;
+      const w = typeof a === "string" ? ownWords(a.trim(), text) : null;
       if (!w) return refused(`"${String(a)}" isn't in the owner's words, so it can't be an alias.`, "not_in_source_text");
       // Stored lower case, as chat stores them.
       const low = w.toLowerCase();
@@ -130,9 +130,9 @@ const saveSavedFood: ConnectorTool = {
     if (kind === "meal" && n.serving_amount != null) return refused("serving_amount is for a food; a meal is one portion.", "bad_input");
     if (n.serving_amount === 0) return refused("serving_amount must be more than 0.", "bad_input");
     for (const [k, v] of Object.entries(n)) {
-      if (v != null && !typed(v, text)) return refused(`${v} isn't in the owner's message, so it can't be the ${k.replace("_", " ")}.`, "not_in_source_text");
+      if (v != null && !numberTyped(v, text)) return refused(`${v} isn't in the owner's message, so it can't be the ${k.replace("_", " ")}.`, "not_in_source_text");
     }
-    const per = n.serving_amount != null ? `${g(n.serving_amount)} ${unit}` : unit;
+    const per = n.serving_amount != null ? `${n.serving_amount} ${unit}` : unit;
     if (n.calories == null) return ask(`How many calories are in one ${per} of ${name}?`);
     const calories = Math.round(n.calories);
     const protein = n.protein ?? bareProteinG(text, [n.calories, n.serving_amount]);
@@ -146,7 +146,7 @@ const saveSavedFood: ConnectorTool = {
       return refused(`${taken[0].name} is already saved (${numbersOf(taken[0])}). Nothing was saved; change it in TALOS.`, "already_saved");
     }
 
-    const what = `${kind === "meal" ? "saved meal" : "food"} ${name}: ${cal(calories)} cal, ${g(protein)} g protein per ${per}` +
+    const what = `${kind === "meal" ? "saved meal" : "food"} ${name}: ${cal(calories)} cal, ${protein} g protein per ${per}` +
       (aliases.length ? ` (also called ${aliases.join(", ")})` : "");
     if (input.confirmed !== true) {
       const warn = foodWarnings(calories, protein);

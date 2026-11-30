@@ -6,9 +6,10 @@
 // log_spending writes through saveSpending, the function chat's log_spending uses
 // (lib/agent/tools.ts), for today's logical day, with an amount the owner typed with a $.
 // spending_totals reads the Spending tab's numbers: this month and the last 30 days, by
-// category, from the same summaries the tab shows (lib/spending.ts).
+// category, from the same summaries the tab shows (lib/spending.ts), over the rows logged by
+// hand: a row added from a bank transaction (finance_transaction_id) is Finances data, left out.
 
-import { saveSpending, verbatim } from "@/lib/agent/tools";
+import { saveSpending } from "@/lib/agent/tools";
 import { fmtDay } from "@/lib/date";
 import {
   isSpendCategory, monthLabel, monthOf, monthSummary, rollingStart, rollingSummary, SPEND_CATEGORIES, SPENDING_SINCE, type Spend, type SpendCategory,
@@ -16,6 +17,7 @@ import {
 import { moneyTyped } from "./food";
 import type { ConnectorTool, ToolOutcome } from "./types";
 import { ownerToday } from "./weight";
+import { ownWords } from "./words";
 
 export const LOG_SPENDING_TOOL = "mcp:log_spending";
 
@@ -56,13 +58,13 @@ const logSpending: ConnectorTool = {
       return refused(`The owner didn't write $${amount}, so it can't be logged. An amount is written with a $.`, "not_in_source_text");
     }
     if (typeof input.what !== "string" || !input.what.trim()) return { status: "needs_input", question: "What was it for?" };
-    const what = verbatim(input.what.trim(), text);
+    const what = ownWords(input.what.trim(), text);
     if (!what) return refused(`"${input.what}" isn't in the owner's words, so it can't be what was bought.`, "not_in_source_text");
     if (input.category != null && !isSpendCategory(input.category)) return refused(`category must be one of: ${SPEND_CATEGORIES.join(", ")}.`, "bad_input");
     const category: SpendCategory = (input.category as SpendCategory | undefined) ?? "Other";
     const cents = Math.round(amount * 100) / 100;
     if (cents > LARGE && input.confirmed !== true) {
-      return { status: "needs_input", question: `${money(cents)} is a lot for one purchase. Log ${money(cents)} for ${what} as typed?` };
+      return { status: "needs_input", question: `Log ${money(cents)} for ${what}?` };
     }
 
     const date = await ownerToday(db, now);
@@ -101,7 +103,7 @@ const spendingTotals: ConnectorTool = {
   title: "Spending totals",
   description:
     "The owner's logged spending from TALOS Spending, totalled by category: this calendar month so far and the last 30 days (both through today). " +
-    "Manual spending only; no bank data. A period with nothing logged says \"no entries\". Report the numbers as returned; no advice or judgments.",
+    "Manual spending only: rows added from a bank transaction aren't counted, and no bank data is read. A period with nothing logged says \"no entries\". Report the numbers as returned; no advice or judgments.",
   annotations: { readOnlyHint: true, destructiveHint: false },
   inputSchema: { type: "object", additionalProperties: false, properties: {} },
 
@@ -111,7 +113,7 @@ const spendingTotals: ConnectorTool = {
     const monthStart = `${month}-01` < SPENDING_SINCE ? SPENDING_SINCE : `${month}-01`;
     const from = [monthStart, rollingStart(today)].sort()[0];
     const { data, error } = await db.from("spending").select("id, logical_date, created_at, amount, what, category")
-      .is("deleted_at", null).gte("logical_date", from).lte("logical_date", today);
+      .is("deleted_at", null).is("finance_transaction_id", null).gte("logical_date", from).lte("logical_date", today);
     if (error || !data) throw new Error("couldn't read spending");
     const all: Spend[] = data.map((r) => ({
       id: r.id, date: r.logical_date, time: r.created_at, amount: Number(r.amount), what: r.what,

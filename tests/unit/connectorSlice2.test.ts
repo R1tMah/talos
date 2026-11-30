@@ -696,3 +696,94 @@ describe("chat's writes after the extraction", () => {
     ]);
   });
 });
+
+// ---- Review round 1 fixes ----------------------------------------------------------------------
+
+describe("review round 1", () => {
+  it("R1-1 spending_totals leaves out rows added from a bank transaction", async () => {
+    const DEC3 = new Date("2026-12-03T17:00:00Z");
+    const row = (id: string, amount: number, fin: string | null) =>
+      ({ id, created_at: "2026-12-02T12:00:00Z", logical_date: "2026-12-02", amount, what: id, category: "Groceries", note: null, food_log_id: null, finance_transaction_id: fin, deleted_at: null });
+    const m = model({ spending: [row("hand", 20, null), row("bank", 80, "tx1")] });
+    const d = data(await run(m, "spending_totals", {}, DEC3));
+    expect(d.this_month).toMatchObject({ total: 20, entries: 1 });
+    expect(d.last_30_days).toMatchObject({ total: 20, entries: 1 });
+  });
+
+  it("R1-3 a number with a thousands comma is read whole: 1,200 is 1200, and 200 isn't in it", async () => {
+    const src = "save my big bowl: 1,200 calories, 60g protein";
+    const m = model();
+    receipt(await run(m, "save_saved_food", { kind: "meal", name: "big bowl", calories: 1200, protein: 60, confirmed: true, source_text: src }));
+    expect(m.rpcs[0].args).toMatchObject({ p_calories: 1200 });
+    const m2 = model();
+    expect(await run(m2, "save_saved_food", { kind: "meal", name: "big bowl", calories: 200, protein: 60, confirmed: true, source_text: src }))
+      .toMatchObject({ status: "refused", code: "not_in_source_text" });
+  });
+
+  it("R1-4 an amount with a letter after it ($1.2k) isn't a typed amount", async () => {
+    const m = model();
+    expect(await run(m, "log_spending", { amount: 1.2, what: "laptop", source_text: "laptop $1.2k" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(await run(m, "log_spending", { amount: 1, what: "laptop", source_text: "laptop $1,250k" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    receipt(await run(m, "log_spending", { amount: 14.5, what: "lunch", source_text: "lunch $14.50." }));
+  });
+
+  it("R1-5 a serving is shown and saved exactly (1.25 cups, not 1.3)", async () => {
+    const m = model();
+    const src = "save oats: 1.25 cups is 380 cal 13.25g protein";
+    const o = await run(m, "save_saved_food", { kind: "food", name: "oats", unit: "cups", serving_amount: 1.25, calories: 380, protein: 13.25, source_text: src });
+    expect(o.status === "refused" && o.reason).toContain("oats: 380 cal, 13.25 g protein per 1.25 cups");
+    const r = receipt(await run(m, "save_saved_food", { kind: "food", name: "oats", unit: "cups", serving_amount: 1.25, calories: 380, protein: 13.25, confirmed: true, source_text: src }));
+    expect(r.summary).toContain("per 1.25 cups");
+    const list = data(await run(m, "list_saved_foods", {}));
+    expect(list.foods).toMatchObject([{ per: "1.25 cups" }]);
+  });
+
+  it("R1-7 words keep their meaningful punctuation and work in any script", () => {
+    const o = (id: string, label: string) => ({ kind: "reminder" as const, id, label, show_from: null, due: null });
+    expect(matchReminders("C++", [o("1", "finish C exercises")])).toEqual([]);
+    expect(matchReminders("C++", [o("1", "finish C++ exercises"), o("2", "finish C exercises")]).map((x) => x.id)).toEqual(["1"]);
+    expect(matchReminders("给妈妈打电话", [o("1", "给妈妈打电话")]).map((x) => x.id)).toEqual(["1"]);
+    expect(matchReminders("landlord", [o("1", "call the landlord.")]).map((x) => x.id)).toEqual(["1"]);
+  });
+
+  it("R1-8 options for look-alike reminders say each one's day", async () => {
+    const m = model({
+      reminders: [
+        { id: "55555555-5555-4555-8555-555555555555", created_at: "1", body: "send rent", due_date: null, surface_date: "2026-12-01", done_at: null, deleted_at: null },
+        { id: "66666666-6666-4666-8666-666666666666", created_at: "2", body: "send rent", due_date: null, surface_date: "2027-01-01", done_at: null, deleted_at: null },
+      ],
+    });
+    const o = await run(m, "complete_reminder", { text: "rent", source_text: "sent the rent" });
+    expect(o).toMatchObject({
+      status: "needs_input",
+      options: [
+        "send rent (set for Tue Dec 1) [reminder_id 55555555-5555-4555-8555-555555555555]",
+        "send rent (set for Fri Jan 1, 2027) [reminder_id 66666666-6666-4666-8666-666666666666]",
+      ],
+    });
+  });
+
+  it("R1-9 an apply-to reminder gets the same date checks as a general one", async () => {
+    const m = model();
+    expect(await run(m, "add_reminder", { application: "Stripe", position: "SWE", show_from: "2026-11-29", source_text: "apply to Stripe SWE" }))
+      .toMatchObject({ status: "refused", code: "past_date" });
+    expect(await run(m, "add_reminder", { application: "Stripe", position: "SWE", show_from: "2029-01-01", source_text: "apply to Stripe SWE" }))
+      .toMatchObject({ status: "refused", code: "too_far" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("R1-10 the owner's words are found at the right place when lower-casing changes a string's length", async () => {
+    const m = model();
+    receipt(await run(m, "add_reminder", { text: "call mom", source_text: "İstanbul: call mom" }));
+    expect(m.tables.reminders[0].body).toBe("call mom");
+    receipt(await run(m, "add_talos_improvement", { text: "dark mode", source_text: "İİ dark mode" }));
+    expect(m.tables.notes[0].body).toBe("dark mode");
+    receipt(await run(m, "log_spending", { amount: 5, what: "coffee", source_text: "İstanbul coffee $5" }));
+    expect(m.tables.spending[0].what).toBe("coffee");
+  });
+
+  it("R1-11 a large amount is asked about neutrally", async () => {
+    const o = await run(model(), "log_spending", { amount: 1250, what: "laptop", source_text: "laptop $1,250" });
+    expect(o).toEqual({ status: "needs_input", question: "Log $1250.00 for laptop?" });
+  });
+});

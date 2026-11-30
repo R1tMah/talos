@@ -180,6 +180,8 @@ export type RpcOut = {
   spending?: Record<string, unknown> | null; spending_action_id?: string | null;
   /** log_saved_meal: the linked saved spending, when it has no amount and none was given (so no spending was logged). */
   spend_missing?: Record<string, unknown> | null;
+  /** log_saved_meal: where its spending came from, the linked saved spending or the meal's price. */
+  spend_source?: "link" | "price" | null;
   /** log_saved_spend linked to a meal: the food entry it also logged (action_id is then that entry's, which undoes both). */
   food?: Record<string, unknown> | null; food_action_id?: string | null;
 };
@@ -529,9 +531,9 @@ const logSavedSpend: ToolDef = {
     return { status: "ambiguous", title: "Did you mean…", options };
   },
   fill(r, values) {
-    const v = Number(values.amount);
+    const v = Math.round(Number(values.amount) * 100) / 100;
     if (!Number.isFinite(v) || v <= 0) return "Amount must be more than 0.";
-    return { ...r, amount: Math.round(v * 100) / 100 };
+    return { ...r, amount: v };
   },
   async commit(r, db) {
     const out = await rpc(db, "log_saved_spend", { p_date: r.date, p_id: r.saved_id, p_count: r.count ?? 1, p_amount: r.amount ?? null, p_tool: "log_saved_spend" });
@@ -881,7 +883,7 @@ const logSavedMeal: ToolDef = {
       if (alias) fields.push(["Adds alias", alias]);
       return {
         resolved: {
-          date, meal_id: m.id, portions, alias, spend, linked: !!m.spend, needs_amount: ms?.kind === "ask",
+          date, meal_id: m.id, portions, alias, spend, needs_amount: ms?.kind === "ask",
           minus: minus.map((x) => ({ food_id: x.food.id, servings: x.servings })),
           extras: extras.map((x) => ({ food_id: x.food.id, servings: x.servings })),
         } as Resolved,
@@ -956,7 +958,7 @@ const logSavedMeal: ToolDef = {
     // takes both back. A priced meal's spending keeps its own card and Undo, as before.
     const spent = out.spending;
     const spentText = spent ? `spent $${num(spent.amount).toFixed(2)}, ${String(spent.what)} (${String(spent.category)})` : "";
-    if (spent && r.linked === true) saved.label += `; ${spentText}`;
+    if (spent && out.spend_source === "link") saved.label += `; ${spentText}`;
     else if (spent) saved.also!.push({ label: spentText.charAt(0).toUpperCase() + spentText.slice(1), actionId: out.spending_action_id ?? null });
     else if (out.spend_missing) saved.also!.push({ label: `No spending logged: ${String(out.spend_missing.name)} has no saved amount.`, actionId: null });
     // Foods eaten with it: each its own entry, with its own Undo.

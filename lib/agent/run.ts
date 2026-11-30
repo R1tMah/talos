@@ -287,25 +287,37 @@ async function candidates(calls: Call[], ctx: Ctx) {
 
 /**
  * A saved meal and a saved spending linked to each other log both from either one. When a
- * message's calls name both halves of one pair ("burrito bowl from chipotle"), the saved
- * spending call is dropped: the meal call logs the pair once.
+ * message's calls name both halves of one pair for the same day ("burrito bowl from
+ * chipotle"), only one is kept, so the pair is logged once:
+ * - the saved spending's call, when the meal is only a guess ("did you mean") or the
+ *   spending call carries a price the owner typed (the meal call would log no spending then);
+ * - otherwise the meal's call (it carries portions, left-outs and extras).
+ * Different days are different purchases, and both are kept.
  */
 export async function dropLinkedTwins(calls: Call[], ctx: Ctx): Promise<Call[]> {
-  const mealOf = async (c: Call) => {
-    const r = await TOOLS[c.name].check!(c.input, ctx);
-    return r.status === "ready" || r.status === "missing" ? String(r.resolved.meal_id ?? "") : "";
+  const checks = await Promise.all(
+    calls.map((c) => (c.name === "log_saved_meal" || c.name === "log_saved_spend" ? TOOLS[c.name].check!(c.input, ctx) : null)),
+  );
+  const mealsOf = (k: number): { id: unknown; date: unknown; exact: boolean }[] => {
+    const r = checks[k];
+    if (calls[k].name !== "log_saved_meal" || !r) return [];
+    if (r.status === "ready" || r.status === "missing") return [{ id: r.resolved.meal_id, date: r.resolved.date, exact: true }];
+    if (r.status === "ambiguous") return r.options.map((o) => ({ id: o.resolved.meal_id, date: o.resolved.date, exact: false }));
+    return [];
   };
-  const meals = new Set(await Promise.all(calls.filter((c) => c.name === "log_saved_meal").map(mealOf)));
-  if (!meals.size) return calls;
-  const twin = async (c: Call) => {
-    if (c.name !== "log_saved_spend") return false;
-    const r = await TOOLS[c.name].check!(c.input, ctx);
-    if (r.status !== "ready" && r.status !== "missing") return false;
-    const s = ctx.savedSpends?.find((x) => x.id === r.resolved.saved_id);
-    return !!s?.meal && meals.has(s.meal.id);
-  };
-  const drop = await Promise.all(calls.map(twin));
-  return calls.filter((_, i) => !drop[i]);
+  const drop = new Set<number>();
+  calls.forEach((c, i) => {
+    const r = checks[i];
+    if (c.name !== "log_saved_spend" || !r || (r.status !== "ready" && r.status !== "missing")) return;
+    const meal = ctx.savedSpends?.find((x) => x.id === r.resolved.saved_id)?.meal;
+    if (!meal) return;
+    const same = (x: { id: unknown; date: unknown }) => x.id === meal.id && x.date === r.resolved.date;
+    const j = calls.findIndex((_, k) => !drop.has(k) && mealsOf(k).some(same));
+    if (j < 0) return;
+    const exact = mealsOf(j).some((x) => x.exact && same(x));
+    drop.add(!exact || r.resolved.amount != null ? j : i);
+  });
+  return calls.filter((_, i) => !drop.has(i));
 }
 
 export async function decide(rawCalls: Call[], ctx: Ctx, threshold: number, propose: Propose): Promise<ChatCard[]> {

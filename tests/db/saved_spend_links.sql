@@ -94,3 +94,28 @@ select pg_temp.put('del_spend2', public.delete_saved_spend(pg_temp.get('chip')::
 select public.update_saved_spend(pg_temp.get('bar')::uuid, 'ZZ Link smoothie bar', '{}', null, 'Food & drink', 'manual', pg_temp.get('meal')::uuid, true);
 select pg_temp.ok('its Undo then reports a conflict rather than two links',
   public.undo_action(pg_temp.get('del_spend2')::uuid)->>'status' = 'conflict');
+
+-- One Undo for several actions: all or none.
+select pg_temp.put('meal3', public.save_meal('ZZ Link wrap', '{}', 'wrap', 500, 30, null, null, 'manual', 9)->'row'->>'id');
+select pg_temp.put('wrapspot', public.save_saved_spend('ZZ Link wrap spot', '{}', null, 'Food & drink')->'row'->>'id');
+select pg_temp.put('offer', public.set_meal_spend(pg_temp.get('meal3')::uuid, pg_temp.get('wrapspot')::uuid, 'manual', 9)::text);
+select pg_temp.ok('set_meal_spend with p_amount_if_blank fills a blank amount and links it',
+  (select amount = 9 and meal_id = pg_temp.get('meal3')::uuid from public.saved_spends where id = pg_temp.get('wrapspot')::uuid));
+select pg_temp.ok('the meal reports its spending as from the link',
+  public.log_saved_meal('2099-04-04', pg_temp.get('meal3')::uuid, 1)->>'spend_source' = 'link');
+select pg_temp.put('steal2', public.update_saved_spend(pg_temp.get('bar')::uuid, 'ZZ Link smoothie bar', '{}', null, 'Food & drink', 'manual',
+  pg_temp.get('meal3')::uuid, true)::text);
+select pg_temp.put('grp', public.undo_actions(
+  array[(pg_temp.get('steal2')::jsonb->'action_ids'->>1)::uuid, (pg_temp.get('steal2')::jsonb->'action_ids'->>0)::uuid],
+  (pg_temp.get('steal2')::jsonb->'action_ids'->>1)::uuid)::text);
+select pg_temp.ok('undo_actions reverts the whole move and returns its redo ids',
+  pg_temp.get('grp')::jsonb->>'status' = 'done' and jsonb_array_length(pg_temp.get('grp')::jsonb->'redo_ids') = 2
+  and (select meal_id from public.saved_spends where id = pg_temp.get('wrapspot')::uuid) = pg_temp.get('meal3')::uuid);
+select public.undo_actions(array[(pg_temp.get('grp')::jsonb->'redo_ids'->>1)::uuid, (pg_temp.get('grp')::jsonb->'redo_ids'->>0)::uuid],
+  (pg_temp.get('grp')::jsonb->'redo_ids'->>0)::uuid);
+select pg_temp.ok('and redoing them in reverse moves it again',
+  (select meal_id from public.saved_spends where id = pg_temp.get('bar')::uuid) = pg_temp.get('meal3')::uuid
+  and (select meal_id from public.saved_spends where id = pg_temp.get('wrapspot')::uuid) is null);
+select pg_temp.ok('a group with an action that can''t be undone undoes none of it',
+  public.undo_actions(array[(pg_temp.get('steal2')::jsonb->'action_ids'->>1)::uuid, gen_random_uuid()], gen_random_uuid())->>'status' in ('failed', 'conflict')
+  and (select meal_id from public.saved_spends where id = pg_temp.get('bar')::uuid) = pg_temp.get('meal3')::uuid);

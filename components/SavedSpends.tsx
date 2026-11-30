@@ -43,7 +43,7 @@ export function toSavedInput(v: Record<string, unknown>, meals: MealChoice[], wa
 }
 
 const checkSaved = (v: Record<string, unknown>) =>
-  !String(v.name ?? "").trim() ? "Give it a name." : finite(v.amount) && v.amount <= 0 ? "Amount must be more than 0, or blank." : null;
+  !String(v.name ?? "").trim() ? "Give it a name." : finite(v.amount) && Math.round(v.amount * 100) <= 0 ? "Amount must be at least $0.01, or blank." : null;
 
 /** Starting values for a new saved spending, or one prefilled from a logged entry. */
 export type SavedDraft = { name: string; amount: number | ""; category: SpendCategory; aliases: string; meal: string };

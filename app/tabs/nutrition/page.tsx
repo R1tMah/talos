@@ -189,9 +189,8 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
       return;
     }
     setSheet(null);
-    const write = nutritionApi.saveMealWithLink(row?.id ?? null, input, linkChanged ? { spend: picked, usePrice: usePrice === true } : undefined);
-    const r = await write;
-    if (r.status === "failed" && linkChanged) {
+    const r = await nutritionApi.saveMealWithLink(row?.id ?? null, input, linkChanged ? { spend: picked, usePrice: usePrice === true } : undefined);
+    if (r.status === "link_failed") {
       setNotice({ text: `Saved ${input.name}, but its saved spending link didn't change.`, ok: false });
       await reload();
     } else await run(Promise.resolve(r));
@@ -205,10 +204,14 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
       return;
     }
     setSheet(null);
-    const spent = s == null ? "" : ` Added ${money(s.amount)} to spending${s.kind === "linked" ? ` (${s.name})` : ""}.`;
     // Extras (more of an ingredient, or a food not in the meal) are their own entries, each with its own Undo.
     const more = extra.length ? ` Plus ${extra.map((x) => `${grams(x.servings)}× ${foodById.get(x.foodId)?.name ?? "food"}`).join(", ")}.` : "";
-    await run(nutritionApi.logMeal(d, meal.id, portions, minus, each), `Logged ${meal.name} to ${fmtDay(d)}.${more}${spent}`);
+    const r = await nutritionApi.logMeal(d, meal.id, portions, minus, each);
+    // What was spent comes from what the database wrote, not from this screen's copy of the link.
+    const spent = r.status !== "saved" ? ""
+      : r.spent ? ` Added ${money(r.spent.amount)} to spending (${r.spent.what}).`
+      : r.spendMissing ? ` No spending logged: ${r.spendMissing} has no amount now.` : "";
+    await run(Promise.resolve(r), `Logged ${meal.name} to ${fmtDay(d)}.${more}${spent}`);
     for (const x of extra) {
       const r = await nutritionApi.logFood(d, x.foodId, x.servings);
       if (r.status !== "saved") setNotice({ text: `Logged ${meal.name}, but not the extra ${foodById.get(x.foodId)?.name ?? "food"}.`, ok: false });

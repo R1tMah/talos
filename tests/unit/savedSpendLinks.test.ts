@@ -91,10 +91,11 @@ describe("chat: log_saved_meal with a linked saved spending", () => {
     const { db } = fakeDb({
       log_saved_meal: {
         status: "saved", row: { description: "Chipotle bowl", amount: 1, unit: "bowl", calories: 900, protein_g: 50 }, action_id: "food-act",
-        spending: { amount: 14.5, what: "Chipotle", category: "Food & drink" }, spending_action_id: "spend-act",
+        spending: { amount: 14.5, what: "Chipotle", category: "Food & drink" }, spending_action_id: "spend-act", spend_source: "link",
       },
     });
-    const out = await TOOLS.log_saved_meal.commit({ date: "2026-12-01", meal_id: "bowl", portions: 1, spend: true, linked: true }, db);
+    // Whether it's linked comes from what the database did, not from the proposal.
+    const out = await TOOLS.log_saved_meal.commit({ date: "2026-12-01", meal_id: "bowl", portions: 1, spend: true }, db);
     expect(out).toMatchObject({ status: "saved", actionId: "food-act", also: [] });
     if (out.status === "saved") expect(out.label).toContain("; spent $14.50, Chipotle (Food & drink)");
   });
@@ -103,10 +104,10 @@ describe("chat: log_saved_meal with a linked saved spending", () => {
     const { db } = fakeDb({
       log_saved_meal: {
         status: "saved", row: { description: "Oats", amount: 1, unit: "bowl", calories: 300, protein_g: 10 }, action_id: "food-act",
-        spending: { amount: 2, what: "Oats", category: "Food & drink" }, spending_action_id: "spend-act",
+        spending: { amount: 2, what: "Oats", category: "Food & drink" }, spending_action_id: "spend-act", spend_source: "price",
       },
     });
-    const out = await TOOLS.log_saved_meal.commit({ date: "2026-12-01", meal_id: "oats", portions: 1, spend: true, linked: false }, db);
+    const out = await TOOLS.log_saved_meal.commit({ date: "2026-12-01", meal_id: "oats", portions: 1, spend: true }, db);
     expect(out).toMatchObject({ also: [{ label: "Spent $2.00, Oats (Food & drink)", actionId: "spend-act" }] });
   });
 
@@ -160,6 +161,24 @@ describe("chat: a message naming both halves of a linked pair logs it once", () 
     const gas = { name: "log_saved_spend", input: { name: "gas", count: null, amount: 40, days_ago: null, confidence: 0.9 } };
     expect(await dropLinkedTwins([meal, spend, gas], ctx("chipotle bowl, gas 40"))).toEqual([meal, gas]);
     expect(await dropLinkedTwins([spend], ctx("chipotle"))).toEqual([spend]);
+  });
+
+  it("different days are different purchases: both kept", async () => {
+    const meal = { name: "log_saved_meal", input: { meal: "bowl", portions: null, without: [], extra: [], days_ago: 1, confidence: 0.9 } };
+    const spend = { name: "log_saved_spend", input: { name: "chipotle", count: null, amount: null, days_ago: null, confidence: 0.9 } };
+    expect(await dropLinkedTwins([meal, spend], ctx("bowl yesterday and chipotle today"))).toEqual([meal, spend]);
+  });
+
+  it("the spending call is kept when it carries the price the owner typed", async () => {
+    const meal = { name: "log_saved_meal", input: { meal: "bowl", portions: null, without: [], extra: [], days_ago: null, confidence: 0.9 } };
+    const spend = { name: "log_saved_spend", input: { name: "chipotle", count: null, amount: 16, days_ago: null, confidence: 0.9 } };
+    expect(await dropLinkedTwins([meal, spend], ctx("bowl from chipotle for $16"))).toEqual([spend]);
+  });
+
+  it("the spending call is kept when the meal is only a guess", async () => {
+    const meal = { name: "log_saved_meal", input: { meal: "chipotle bwl", portions: null, without: [], extra: [], days_ago: null, confidence: 0.9 } };
+    const spend = { name: "log_saved_spend", input: { name: "chipotle", count: null, amount: null, days_ago: null, confidence: 0.9 } };
+    expect(await dropLinkedTwins([meal, spend], ctx("chipotle bwl from chipotle"))).toEqual([spend]);
   });
 });
 

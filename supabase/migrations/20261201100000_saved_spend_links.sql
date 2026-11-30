@@ -155,7 +155,9 @@ $$;
 -- From the meal's side: makes p_spend_id the meal's one linked saved spending (null
 -- unlinks it). Returns the saved spending that now holds the link (or the one that lost
 -- it, when unlinking) as row; 'unchanged' with no action when nothing moves.
-create function public.set_meal_spend(p_meal_id uuid, p_spend_id uuid, p_tool text default 'manual')
+-- p_amount_if_blank: the meal's price, which the owner chose to use as the saved
+-- spending's amount; set only while that amount is still blank, and nothing else changes.
+create function public.set_meal_spend(p_meal_id uuid, p_spend_id uuid, p_tool text default 'manual', p_amount_if_blank numeric default null)
 returns jsonb
 language plpgsql
 set search_path = ''
@@ -187,8 +189,12 @@ begin
   if not found then
     return jsonb_build_object('status', 'not_found', 'detail', 'spend');
   end if;
+  if p_amount_if_blank is not null and p_amount_if_blank <= 0 then
+    raise exception 'p_amount_if_blank must be more than 0';
+  end if;
   v_unlinked := public.unlink_meal_spends(p_meal_id, p_spend_id, p_tool);
-  update public.saved_spends set meal_id = p_meal_id where id = p_spend_id returning * into v_row;
+  update public.saved_spends set meal_id = p_meal_id, amount = coalesce(amount, p_amount_if_blank)
+  where id = p_spend_id returning * into v_row;
   insert into public.actions (tool, table_name, row_id, before, after)
   values (p_tool, 'saved_spends', p_spend_id, to_jsonb(v_before), to_jsonb(v_row)) returning id into v_action;
   return jsonb_build_object('status', 'saved', 'row', to_jsonb(v_row), 'action_id', v_action,
@@ -308,7 +314,9 @@ begin
     'status', 'saved', 'row', to_jsonb(v_row), 'action_id', v_action,
     'spending', case when v_spend.id is null then null else to_jsonb(v_spend) end,
     'spending_action_id', v_spend_action,
-    'spend_missing', case when v_missing then to_jsonb(v_link) else null end
+    'spend_missing', case when v_missing then to_jsonb(v_link) else null end,
+    -- Where the spending came from: 'link' (the linked saved spending) or 'price'.
+    'spend_source', case when v_spend.id is null then null when v_link.id is not null then 'link' else 'price' end
   );
 end;
 $$;
@@ -368,18 +376,58 @@ begin
 end;
 $$;
 
+-- ---- Undo of a write that changed several rows ----------------------------------------
+
+-- Reverts the given actions in order, all or none: if any one can't be reverted, nothing
+-- is, and 'conflict' (or 'failed') names which. Used where one form save wrote several
+-- actions (a link moved between saved spendings, a meal saved with its link), so Undo and
+-- Redo never stop halfway. Returns the redo ids in the same order, and what was reverted
+-- for p_main, in undo_action's shape.
+create function public.undo_actions(p_ids uuid[], p_main uuid)
+returns jsonb
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_id uuid;
+  v_out jsonb;
+  v_main jsonb;
+  v_redo jsonb := '[]'::jsonb;
+begin
+  foreach v_id in array p_ids loop
+    v_out := public.undo_action(v_id);
+    if v_out->>'status' <> 'done' then
+      raise exception using errcode = 'P0001', message = 'undo_actions: ' || coalesce(v_out->>'status', 'failed'), detail = v_id::text;
+    end if;
+    if v_out->>'redo_id' is not null then
+      v_redo := v_redo || to_jsonb(v_out->>'redo_id');
+    end if;
+    if v_id = p_main then
+      v_main := v_out;
+    end if;
+  end loop;
+  return jsonb_build_object('status', 'done', 'kind', v_main->>'kind', 'action', v_main->'action', 'redo_ids', v_redo);
+exception
+  when raise_exception then
+    -- Everything above is rolled back with the exception.
+    return jsonb_build_object('status', case when sqlerrm like '%conflict%' then 'conflict' else 'failed' end);
+end;
+$$;
+
 -- ---- Access --------------------------------------------------------------------------
 revoke execute on function
+  public.undo_actions(uuid[], uuid),
   public.unlink_meal_spends(uuid, uuid, text),
   public.save_saved_spend(text, text[], numeric, text, text, uuid),
   public.update_saved_spend(uuid, text, text[], numeric, text, text, uuid, boolean),
-  public.set_meal_spend(uuid, uuid, text),
+  public.set_meal_spend(uuid, uuid, text, numeric),
   public.log_saved_meal(date, uuid, numeric, text, jsonb, boolean, numeric)
 from public, anon;
 grant execute on function
+  public.undo_actions(uuid[], uuid),
   public.unlink_meal_spends(uuid, uuid, text),
   public.save_saved_spend(text, text[], numeric, text, text, uuid),
   public.update_saved_spend(uuid, text, text[], numeric, text, text, uuid, boolean),
-  public.set_meal_spend(uuid, uuid, text),
+  public.set_meal_spend(uuid, uuid, text, numeric),
   public.log_saved_meal(date, uuid, numeric, text, jsonb, boolean, numeric)
 to authenticated;

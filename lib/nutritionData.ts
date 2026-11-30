@@ -86,7 +86,13 @@ export interface NutritionData {
 }
 
 export type WriteResult =
-  | { status: "saved"; id?: string }
+  | {
+      status: "saved"; id?: string;
+      /** log_saved_meal: the spending it logged, if any. */
+      spent?: { amount: number; what: string } | null;
+      /** log_saved_meal: the linked saved spending had no amount, so no spending was logged. */
+      spendMissing?: string | null;
+    }
   | { status: "conflict"; kind: "meal" | "food"; name: string }
   | { status: "in_use"; meals: string[] }
   | { status: "not_found" }
@@ -186,10 +192,19 @@ export function useNutritionData(date: string) {
 }
 
 function parse(table: string, res: { data: Json | null; error: unknown }): WriteResult {
-  const out = res.data as { status?: string; existing?: { name: string }; meals?: string[]; row?: { id?: string } } | null;
+  const out = res.data as {
+    status?: string; existing?: { name: string }; meals?: string[]; row?: { id?: string };
+    spending?: { amount: number; what: string } | null; spend_missing?: { name: string } | null;
+  } | null;
   if (res.error || !out) return { status: "failed" };
   announceWrite(table, out as { row?: Json; action_id?: string | null; action_ids?: string[] | null });
-  if (out.status === "saved") return { status: "saved", id: out.row?.id };
+  if (out.status === "saved") {
+    return {
+      status: "saved", id: out.row?.id,
+      spent: out.spending ? { amount: Number(out.spending.amount), what: out.spending.what } : null,
+      spendMissing: out.spend_missing?.name ?? null,
+    };
+  }
   if (out.status === "unchanged") return { status: "saved" };
   if (out.status === "conflict" && out.existing)
     return { status: "conflict", kind: table === "foods" ? "food" : "meal", name: out.existing.name };
@@ -282,7 +297,7 @@ export const nutritionApi = {
    */
   saveMealWithLink: async (
     id: string | null, m: MealInput, link?: { spend: SpendChoice | null; usePrice: boolean },
-  ): Promise<WriteResult> => {
+  ): Promise<WriteResult | { status: "link_failed" }> => {
     const db = createClient();
     const mealRes = id
       ? await db.rpc("update_meal", {
@@ -296,16 +311,15 @@ export const nutritionApi = {
     if (!link || mealRes.error || meal?.status !== "saved" || !meal.row?.id) return parse("saved_meals", mealRes);
     const mealId = meal.row.id;
     const s = link.spend;
-    const linkRes = s && link.usePrice && m.price != null
-      ? await db.rpc("update_saved_spend", {
-          p_id: s.id, p_name: s.name, p_aliases: s.aliases, p_amount: m.price, p_category: s.category, p_meal_id: mealId, p_set_meal: true,
-        })
-      : await db.rpc("set_meal_spend", { p_meal_id: mealId, p_spend_id: s?.id ?? null });
+    // The price is set only if the saved spending's amount is still blank; nothing else of it changes.
+    const linkRes = await db.rpc("set_meal_spend", {
+      p_meal_id: mealId, p_spend_id: s?.id ?? null, ...(s && link.usePrice && m.price != null ? { p_amount_if_blank: m.price } : {}),
+    });
     const out = linkRes.data as { status?: string; action_id?: string | null; action_ids?: string[] | null } | null;
     const linked = !linkRes.error && (out?.status === "saved" || out?.status === "unchanged");
     const ids = [meal.action_id, ...(linked ? (out?.action_ids ?? []) : [])].filter((x): x is string => !!x);
     announceWrite("saved_meals", { row: meal.row as Json, action_id: ids[ids.length - 1] ?? null, action_ids: ids });
-    return linked ? { status: "saved", id: mealId } : { status: "failed" };
+    return linked ? { status: "saved", id: mealId } : { status: "link_failed" };
   },
   removeMeal: async (id: string) => parse("saved_meals", await createClient().rpc("delete_meal", { p_id: id })),
   /** Replaces the meal's ingredient list. Never changes the meal's own totals. */

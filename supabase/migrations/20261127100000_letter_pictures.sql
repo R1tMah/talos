@@ -34,10 +34,10 @@ create table public.future_letter_ids (
 );
 alter table public.future_letter_ids enable row level security;
 revoke all on public.future_letter_ids from anon, authenticated;
+-- The server's sweep and the failed-seal discard (lib/letterPictures.ts, /api/letters/remove).
+grant select, update (pictures_removed_at) on public.future_letter_ids to service_role;
 create index future_letter_ids_cleanup_idx on public.future_letter_ids (deleted_at)
   where deleted_at is not null and pictures_removed_at is null;
-
-insert into public.future_letter_ids (id) select id from public.future_letters on conflict do nothing;
 
 create function public.future_letter_ids_track()
 returns trigger
@@ -67,6 +67,48 @@ for each row execute function public.future_letter_ids_track();
 create trigger future_letter_ids_delete
 after delete on public.future_letters
 for each row execute function public.future_letter_ids_track();
+
+-- The letters already there. Writes wait until this migration commits, so none slips in
+-- between this snapshot and the triggers above.
+lock table public.future_letters in share row exclusive mode;
+insert into public.future_letter_ids (id) select id from public.future_letters on conflict do nothing;
+
+-- The 15-minute tick also runs when a deleted letter's pictures are still to be removed,
+-- so they don't wait for the next letter to come due. Otherwise as in 20261107110000.
+create or replace function public.future_letters_tick()
+returns bigint
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_url text;
+  v_secret text;
+begin
+  -- Nothing to do: no request.
+  if not exists (
+    select 1 from public.future_letters
+    where (opened_at is null and deliver_at <= now()) or (opened_at is not null and emailed_at is null)
+  ) and not exists (
+    select 1 from public.future_letter_ids where deleted_at is not null and pictures_removed_at is null
+  ) then
+    return null;
+  end if;
+  select decrypted_secret into v_url from vault.decrypted_secrets where name = 'watch_refresh_url';
+  select decrypted_secret into v_secret from vault.decrypted_secrets where name = 'watch_cron_secret';
+  if v_url is null or v_secret is null then
+    return null;
+  end if;
+  return net.http_post(
+    url := replace(v_url, '/api/watch/refresh', '/api/letters/deliver'),
+    headers := jsonb_build_object('Authorization', 'Bearer ' || v_secret, 'Content-Type', 'application/json'),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 60000
+  );
+end;
+$$;
+
+revoke execute on function public.future_letters_tick() from public, anon, authenticated;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('letter-pictures', 'letter-pictures', false, 5242880, array['image/jpeg'])

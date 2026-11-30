@@ -6,7 +6,8 @@
 // but a character count, for pasting old letters in without reading them.
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader, Segmented } from "@/components/ui";
 import { fmtNum, toISO, todayISO } from "@/lib/date";
@@ -41,8 +42,6 @@ function Letters() {
 
   return (
     <main className="screen">
-      {/* Behind a full-screen writer or reader, the page can't be reached (focus, taps, screen readers). */}
-      <div inert={writing || !!reading}>
       <ScreenHeader title="Future Letters" back="/tabs" />
       <button type="button" className="btn btn-primary letter-write" onClick={() => setWriting(true)}>
         Write a letter
@@ -78,9 +77,16 @@ function Letters() {
           )}
         </>
       )}
-      </div>
-      {writing && <LetterWriter onClose={() => setWriting(false)} onSealed={() => { setWriting(false); reload(); }} />}
-      {reading && <LetterReader l={reading} onClose={() => setReading(null)} onDeleted={() => { setReading(null); reload(); }} />}
+      {writing && (
+        <Modal>
+          <LetterWriter onClose={() => setWriting(false)} onSealed={() => { setWriting(false); reload(); }} />
+        </Modal>
+      )}
+      {reading && (
+        <Modal>
+          <LetterReader l={reading} onClose={() => setReading(null)} onDeleted={() => { setReading(null); reload(); }} />
+        </Modal>
+      )}
     </main>
   );
 }
@@ -91,6 +97,28 @@ export default function LettersPage() {
       <Letters />
     </Suspense>
   );
+}
+
+/**
+ * A full-screen overlay (the writer, the reader) as a true modal: rendered on <body>, with
+ * everything else there (the page, the tab bar) inert while it's open, and focus handed
+ * back to whatever opened it on close.
+ */
+function Modal({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const others = [...document.body.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c !== el);
+    const was = others.map((c) => c.inert);
+    others.forEach((c) => (c.inert = true));
+    return () => {
+      others.forEach((c, i) => (c.inert = was[i]));
+      back?.focus();
+    };
+  }, []);
+  return createPortal(<div ref={ref}>{children}</div>, document.body);
 }
 
 // ---- Writing ----------------------------------------------------------------------------

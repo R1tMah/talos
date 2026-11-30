@@ -69,14 +69,18 @@ export async function sweepDeletedLetterPictures(admin: Admin, limit = 20): Prom
     .not("deleted_at", "is", null).is("pictures_removed_at", null).order("deleted_at").limit(limit);
   if (error) throw new Error(`couldn't read deleted letters: ${error.message}`);
   const left: string[] = [];
-  for (const { id } of data) {
-    try {
-      await removeLetterPictures(admin, id);
-      const done = await admin.from("future_letter_ids").update({ pictures_removed_at: new Date().toISOString() }).eq("id", id);
-      if (done.error) left.push(id);
-    } catch {
-      left.push(id);
-    }
-  }
+  for (const { id } of data) if (!(await clearDeletedLetterPictures(admin, id).catch(() => false))) left.push(id);
   return left;
+}
+
+/**
+ * One deleted letter's pictures: removed, and marked done. True when done. Only for an id
+ * the database has recorded as deleted (its letter is gone and the id can't come back).
+ */
+export async function clearDeletedLetterPictures(admin: Admin, id: string): Promise<boolean> {
+  const row = await admin.from("future_letter_ids").select("deleted_at").eq("id", id).maybeSingle();
+  if (row.error || !row.data?.deleted_at) return false;
+  await removeLetterPictures(admin, id);
+  const done = await admin.from("future_letter_ids").update({ pictures_removed_at: new Date().toISOString() }).eq("id", id);
+  return !done.error;
 }

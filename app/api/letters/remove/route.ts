@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { ownerDb } from "@/lib/agent/server";
-import { removeLetterPictures, sweepDeletedLetterPictures } from "@/lib/letterPictures";
+import { clearDeletedLetterPictures, removeLetterPictures, sweepDeletedLetterPictures } from "@/lib/letterPictures";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -9,10 +9,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
  * Deletes a future letter and its pictures, as the owner.
  *
  * { id } deletes the letter (through the owner's own session, so the database's rules
- * apply). The database records the deletion (future_letter_ids), and the pictures of every
- * deleted letter still holding some are then removed, this one's included. If that part
- * fails, the letter is still deleted ({ pending: true }); its pictures stay unreadable (its
- * id can never be used again) and go on a later call or delivery tick.
+ * apply). The database records the deletion (future_letter_ids); this letter's pictures
+ * are then removed, and any left from earlier deletions. If that part fails, the letter
+ * is still deleted ({ pending: true }); its pictures stay unreadable (its id can never be
+ * used again) and the 15-minute tick retries them.
  *
  * { id, discard: true } is the cleanup after a seal that failed: it removes the folder's
  * pictures only when no letter has (or had) that id, and never deletes a letter (an insert
@@ -43,14 +43,11 @@ export async function POST(req: Request) {
     }
   }
 
-  const del = await db.from("future_letters").delete().eq("id", id);
+  // The delete's own reply says whether it happened (no second read that could fail after it did).
+  const del = await db.from("future_letters").delete().eq("id", id).select("id");
   if (del.error) return NextResponse.json({ error: "couldn't delete the letter" }, { status: 500 });
-  const left = await admin.from("future_letters").select("id").eq("id", id).maybeSingle();
-  if (left.error || left.data) return NextResponse.json({ error: "couldn't delete the letter" }, { status: 500 });
-  try {
-    const pending = await sweepDeletedLetterPictures(admin);
-    return NextResponse.json({ deleted: true, pending: pending.includes(id) });
-  } catch {
-    return NextResponse.json({ deleted: true, pending: true });
-  }
+  // This letter's pictures first, then any left from earlier deletions (best effort).
+  const pending = !(await clearDeletedLetterPictures(admin, id).catch(() => false));
+  await sweepDeletedLetterPictures(admin).catch(() => []);
+  return NextResponse.json({ deleted: del.data.length > 0, pending });
 }

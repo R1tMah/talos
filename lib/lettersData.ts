@@ -96,6 +96,7 @@ export const lettersApi = {
   async seal(id: string, body: string, deliverAt: Date, writtenAt: Date, pictures: DraftPicture[] = []): Promise<{ error: string } | { already: boolean }> {
     const db = createClient();
     const before = await db.from("future_letters").select("id").eq("id", id).maybeSingle();
+    if (before.error) return { error: "Couldn't reach Talos. Try again." };
     if (before.data) return { already: true };
     const used = draftPictureNumbers(body);
     const paths = new Map<number, string>();
@@ -116,7 +117,9 @@ export const lettersApi = {
     const { error } = await db.from("future_letters")
       .insert({ id, body: bindPictureMarkers(body, paths), deliver_at: deliverAt.toISOString(), written_at: writtenAt.toISOString() });
     if (error) {
-      if (tried) await removeOnServer(id, true); // keeps them if the letter was saved after all
+      // Only when the database answered: then nothing was saved. With no answer (a dropped
+      // connection) the insert may still land, so the pictures stay; a retry finds the letter.
+      if (tried && error.code) await removeOnServer(id, true);
       return { error: error.message.includes("future") ? error.message : "Couldn't seal the letter." };
     }
     return { already: false };

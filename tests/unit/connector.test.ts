@@ -330,14 +330,27 @@ describe("log_weight", () => {
     expect(receipt(await weigh(model(), { value: 164, source_text: "164 last night" })).logical_date).toBe("2026-11-28");
   });
 
-  it("the same value again writes nothing, and its receipt undoes the write that's there (a retry is safe)", async () => {
+  it("the same value again writes nothing and offers no Undo of its own; 'last' still reaches the write that's there (a retry is safe)", async () => {
     const m = model();
     const first = receipt(await weigh(m, { value: 164, source_text: "164" }));
     const again = receipt(await weigh(m, { value: 164, source_text: "164" }));
     expect(m.rpcs.map((x) => x.fn)).toEqual(["save_weight", "save_weight"]);
-    expect(again).toMatchObject({ action_id: first.action_id, row_id: first.row_id, summary: "164.0 lb was already logged for Nov 29; nothing changed." });
-    receipt(await undo(m, { which: again.action_id, source_text: "undo" }));
+    expect(again).toMatchObject({ action_id: null, row_id: first.row_id, summary: "164.0 lb was already logged for Nov 29; nothing changed." });
+    expect(receipt(await undo(m, { source_text: "undo" })).undid_action_id).toBe(first.action_id);
     expect(m.live("weights")).toEqual([]);
+  });
+
+  it("the same value as a chat entry returns no action_id, so its receipt can't undo chat's entry", async () => {
+    const m = model();
+    await TOOLS.log_weight.commit({ date: TODAY, weight_lb: 164, note: null }, m.db as never);
+    const r = receipt(await weigh(m, { value: 164, source_text: "164" }));
+    expect(r.action_id).toBeNull();
+    expect(m.live("weights")).toHaveLength(1);
+  });
+
+  it("a two-digit decimal comma is one number too (164,50 is 164.5)", async () => {
+    expect(await weigh(model(), { value: 164, source_text: "164,50 lb" })).toMatchObject({ status: "refused", code: "not_a_weight" });
+    expect(receipt(await weigh(model(), { value: 164.5, source_text: "164,50 lb" })).weight_lb).toBe(164.5);
   });
 
   it("the same value after an undo offers no Undo (it would redo the undone edit)", async () => {

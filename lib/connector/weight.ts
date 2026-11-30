@@ -25,10 +25,10 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * A number, with a $ or a minus sign (not a hyphen inside "11-28") before it, and the word
- * right after it, hyphenated or not ("350-calorie"). A comma before a single digit is a
- * decimal comma ("164,5" is 164.5, so 164 alone isn't in it); "164,166" stays two numbers.
+ * right after it, hyphenated or not ("350-calorie"). A comma before one or two digits is a
+ * decimal comma ("164,5" and "164,50" are 164.5, so 164 alone isn't in them); "164,166" stays two numbers.
  */
-const NUMBER_WORD = /(\$\s*|(?<![\w.])-)?(\d+(?:\.\d+|,\d(?!\d))?)(?:\s*-?\s*([a-z%]+))?/gi;
+const NUMBER_WORD = /(\$\s*|(?<![\w.])-)?(\d+(?:\.\d+|,\d{1,2}(?!\d))?)(?:\s*-?\s*([a-z%]+))?/gi;
 const WEIGHT_UNIT: Record<string, "lb" | "kg"> = {
   lb: "lb", lbs: "lb", pound: "lb", pounds: "lb",
   kg: "kg", kgs: "kg", kilo: "kg", kilos: "kg", kilogram: "kg", kilograms: "kg",
@@ -197,16 +197,11 @@ export const logWeightTool: ConnectorTool = {
 
     // The day already has a weight: replace it as an edit. The note stays, as chat's Update does when none is given.
     const e = first.existing;
-    // The same value again (a retry, or the owner repeating it): nothing to write. The receipt points
-    // at the write that put the row in its current state, so Undo reverts it, unless that was an undo
-    // or redo (undoing those would redo or re-undo something else): then the receipt offers no Undo.
+    // The same value again (a retry, or the owner repeating it): nothing is written, and the receipt
+    // offers no Undo, since this request made no write of its own (the row's last action may be chat's
+    // entry, or an undo). undo_last 'last' still reaches whatever write is there.
     if (Number(e.weight_lb) === weightLb) {
-      const last = await db.from("actions").select("id, tool").eq("table_name", "weights").eq("row_id", String(e.id)).is("undone_at", null)
-        .order("created_at", { ascending: false }).limit(1);
-      if (last.error) throw new Error("couldn't read the actions log");
-      const a = last.data?.[0];
-      const actionId = a && a.tool !== "undo" && a.tool !== "redo" ? a.id : null;
-      return saved(e, actionId, `${lb1(e.weight_lb)} was already logged for ${fmtDay(date)}; nothing changed.`, null);
+      return saved(e, null, `${lb1(e.weight_lb)} was already logged for ${fmtDay(date)}; nothing changed.`, null);
     }
     const out = await replaceWeight(db, { id: String(e.id), date, weight_lb: weightLb, note: (e.note as string | null) ?? null }, WEIGHT_TOOL);
     if (!out) throw new Error("update_weight failed");

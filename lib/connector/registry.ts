@@ -2,8 +2,9 @@
 
 import { foodTools } from "./food";
 import { overviewTools } from "./overview";
+import { slice2Tools } from "./slice2";
 import type { ConnectorTool } from "./types";
 import { undoLastTool } from "./undo";
 import { logWeightTool } from "./weight";
 
-export const CONNECTOR_TOOLS: ConnectorTool[] = [logWeightTool, ...foodTools, undoLastTool, ...overviewTools];
+export const CONNECTOR_TOOLS: ConnectorTool[] = [logWeightTool, ...foodTools, undoLastTool, ...overviewTools, ...slice2Tools];

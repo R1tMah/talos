@@ -29,11 +29,13 @@ const money = (n: number) => `$${n.toFixed(2)}`;
 
 /**
  * One rule: a price is an amount the owner wrote with a dollar sign, taken whole
- * ("$16.50", "$1,250"; not "-$12"). So a calorie, protein or minutes number can't pass as one.
+ * ("$16.50", "$1,250"; not "-$12", and not the "1.2" of "$1.2k"). So a calorie, protein or
+ * minutes number can't pass as one.
  */
 export function moneyTyped(n: number, text: string): boolean {
-  // Any sign before it (-, +, a Unicode minus or dash, with or without a space) rules it out.
-  return [...text.matchAll(/([-+−‒-―]?)\s*\$\s?([\d,]*\d(?:\.\d+)?)/g)].some(([, sign, amt]) => {
+  // Any sign before it (-, +, a Unicode minus or dash, with or without a space) rules it out,
+  // and so does a letter or more digits right after it ("$1.2k", "$12m").
+  return [...text.matchAll(/([-+−‒-―]?)\s*\$\s?([\d,]*\d(?:\.\d+)?)(?![\p{L}\p{N}_]|[.,]\d)/gu)].some(([, sign, amt]) => {
     if (sign || !/^(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/.test(amt)) return false;
     return Number(amt.replace(/,/g, "")) === n;
   });
@@ -58,7 +60,7 @@ export async function ownerToday(db: ConnectorDb, now: Date): Promise<string | n
 
 // ---- The owner's saved meals and foods ---------------------------------------------------
 
-interface Saved {
+export interface Saved {
   kind: "meal" | "food";
   id: string;
   name: string;
@@ -73,10 +75,10 @@ interface Saved {
 
 const KIND_LABEL = { meal: "saved meal", food: "food" } as const;
 /** How an option names a saved item: its name, kind and id. Its id, passed back as saved_id, picks exactly that one. */
-const optionOf = (s: Saved) => `${s.name} (${KIND_LABEL[s.kind]}) [saved_id ${s.id}]`;
-const numbersOf = (s: Saved) => `${cal(s.calories)} cal, ${g(s.protein)} g protein per ${s.per}`;
+export const optionOf = (s: Saved) => `${s.name} (${KIND_LABEL[s.kind]}) [saved_id ${s.id}]`;
+export const numbersOf = (s: Saved) => `${cal(s.calories)} cal, ${g(s.protein)} g protein per ${s.per}`;
 
-async function loadSaved(db: ConnectorDb): Promise<Saved[] | null> {
+export async function loadSaved(db: ConnectorDb): Promise<Saved[] | null> {
   const [meals, foods] = await Promise.all([
     db.from("saved_meals").select("id, name, aliases, portion_unit, calories, protein_g, price").is("deleted_at", null).order("name"),
     db.from("foods").select("id, name, aliases, serving_amount, serving_unit, calories, protein_g").is("deleted_at", null).order("name"),
@@ -89,7 +91,8 @@ async function loadSaved(db: ConnectorDb): Promise<Saved[] | null> {
     })),
     ...foods.data.map((f): Saved => ({
       kind: "food", id: f.id, name: f.name, aliases: f.aliases ?? [],
-      per: Number(f.serving_amount) === 1 ? f.serving_unit : `${g(Number(f.serving_amount))} ${f.serving_unit}`,
+      // The serving exactly as stored ("1.25 cups"), never rounded.
+      per: Number(f.serving_amount) === 1 ? f.serving_unit : `${Number(f.serving_amount)} ${f.serving_unit}`,
       unit: f.serving_unit, calories: Number(f.calories), protein: Number(f.protein_g), price: null,
     })),
   ];

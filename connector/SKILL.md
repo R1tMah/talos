@@ -1,6 +1,6 @@
 ---
 name: talos
-description: Log weight and food to TALOS and read a day's totals, through the TALOS connector. Use when the owner sends a weigh-in, something they ate (typed or a photo), asks for today's totals, or says "undo that".
+description: Log weight, food and spending to TALOS, save meals and foods, add Talos Improvements and reminders, and read totals, through the TALOS connector. Use when the owner sends a weigh-in, something they ate (typed or a photo), money they spent, an idea for TALOS, something to be reminded of, asks for totals or reminders, or says "undo that".
 ---
 
 # TALOS
@@ -18,12 +18,35 @@ The tools enforce the rules; this is how to use them well.
 - "How am I doing today", "today's totals": `today_totals`.
 - "Undo that": `undo_last`.
 
+## Saved meals and foods
+
+- "What do I have saved": `list_saved_foods`.
+- "Save this as a meal" or "add egg to my foods": `save_saved_food`, with only numbers the owner typed. Show them the name, portion and numbers, and call with `confirmed: true` only after they say yes. It adds new items only; changing a saved one is done in TALOS.
+
+## Spending
+
+- Money spent that isn't food they ate: `log_spending`, one call per purchase, with the amount only if they typed it with a $. Food with a price goes through `log_food`'s `price`.
+- "How much have I spent": `spending_totals`, this month and the last 30 days. The same totals as the Spending tab; it never reads bank data.
+
+## Talos Improvements
+
+- An idea, fix or feature for TALOS ("add to talos: ..."): `add_talos_improvement`, with the idea copied exactly, no rewording.
+
+## Reminders
+
+- When the owner mentions a follow-up worth remembering, ask once, "Want a reminder for that?", and call `add_reminder` only after a yes. Ask at most once per topic, and never on routine logs like weight or food.
+- Copy the reminder's words exactly as `text`. Turn "Friday" or "next Tuesday" into a calendar date (YYYY-MM-DD) for `show_from`, counting from today's logical day (days start at 4am); leave it out for today. If their words don't name one day ("sometime next week"), pass their words as `show_from` and ask the question the tool returns.
+- Repeat the receipt's "Set for" day, so a wrong date is easy to spot.
+- A job to apply to ("remind me to apply to Stripe"): `add_reminder` with `application` (the company) and `position`; it goes on the To apply list. If they didn't say the position, ask.
+- "What are my reminders": `list_reminders`. "Done with the landlord one": `complete_reminder` with their words as `text`. If it lists options, show the reminders (not the ids) and call again with the picked `reminder_id`. A To apply entry is marked applied in TALOS.
+
 ## Every call
 
 - `source_text` is every message the owner sent about this food, exactly as written, in order, one per line ("I ate\nChicken bowl 600\n40 g"). Every number you pass must be one they typed, except an estimate's range and `servings`, which is how many they said in words ("two", "half"). Leave `servings` out when they didn't say.
 - Never say something was saved until the tool returns `saved`. Then repeat its receipt summary.
 - If it returns `needs_input`, ask its question.
-  - Options listed: those are saved items. Show the owner the names (not the ids), then call again with `saved_id` set to the id in the option they pick. If you can't tell which one they mean, ask again rather than guessing.
+  - Options that end with an id in brackets (`saved_id` for saved items, `reminder_id` for reminders): show the owner the options without the ids, then call again with that id field set to the id in the option they pick. If you can't tell which one they mean, ask again rather than guessing.
+  - Other options (a weight's `lb` or `kg`, which number is the weight, which date): call again with the picked one as that field (`unit`, `value`, `show_from`).
   - It asks for something (protein, calories, what they ate): call again with their answer added to `source_text`.
   - It asks whether to log something as it is ("Log it as typed?"): call again with `confirmed: true` only if they say yes; if they say no, log nothing.
 - A price counts only when they wrote it with a dollar sign: "$14", "$14.50". If they gave one without it ("paid 14"), ask them to type it with the sign ("$14"), and add that reply to `source_text`; a plain "yes" isn't enough.
@@ -31,5 +54,5 @@ The tools enforce the rules; this is how to use them well.
 
 ## Never
 
-- Never score, grade or advise on the data. Report totals and counts as returned. A day with no food says "no entries", not zero.
+- Never score, grade or advise on the data, spending included. Report totals and counts as returned. A day with no food says "no entries", not zero.
 - Never read, ask for or store anything about bank accounts.

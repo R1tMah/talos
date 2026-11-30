@@ -835,6 +835,17 @@ describe("review round 3", () => {
     receipt(await run(m, "add_reminder", { application: "Stripe", position: "SWE", source_text: "on 2026-12-04 remind me to apply to Stripe SWE" }));
   });
 
+  it("R4-16 a fraction is one number: 1/2 is 0.5, and neither 1 nor 2 is in it", async () => {
+    const src = "save oats: 1/2 cup, 150 calories, 6g protein";
+    const food = { kind: "food", name: "oats", unit: "cup", calories: 150, protein: 6, confirmed: true, source_text: src };
+    for (const bad of [1, 2]) {
+      expect(await run(model(), "save_saved_food", { ...food, serving_amount: bad })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    }
+    const m = model();
+    receipt(await run(m, "save_saved_food", { ...food, serving_amount: 0.5 }));
+    expect(m.rpcs[0].args).toMatchObject({ p_serving_amount: 0.5 });
+  });
+
   it("R3-3 every number is passed and read whole with its sign: no protein guessed from '.5g', no 5 from '-5'", async () => {
     const m = model();
     expect(await run(m, "save_saved_food", { kind: "meal", name: "yogurt", calories: 80, source_text: "save yogurt: 80 calories, .5g" }))

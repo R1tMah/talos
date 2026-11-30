@@ -19,10 +19,16 @@ export function ownWords(s: unknown, text: string): string | null {
  * Every number in `text`, each read whole with its sign: "1,200" is 1200, "2.7" is 2.7,
  * ".5" is 0.5 (not 5), "-5" is -5 (not 5).
  */
-const NUMBER = /-?(?:\d{1,3}(?:,\d{3})+(?!\d)(?:\.\d+)?|\d*\.\d+|\d+)/g;
+const NUMBER = /-?(?:\d+\/\d+|\d{1,3}(?:,\d{3})+(?!\d)(?:\.\d+)?|\d*\.\d+|\d+)/g;
 
-/** One rule: `n` is one of the numbers the owner typed, read whole. */
+/** A token's value: "1/2" is 0.5, "1,200" is 1200. */
+function valueOf(t: string): number {
+  const f = t.match(/^(-?\d+)\/(\d+)$/);
+  return f ? Number(f[1]) / Number(f[2]) : Number(t.replace(/,/g, ""));
+}
+
+/** One rule: `n` is one of the numbers the owner typed, read whole ("1/2" is one number, 0.5). */
 export function numberTyped(n: unknown, text: string): n is number {
   if (typeof n !== "number" || !Number.isFinite(n)) return false;
-  return (text.match(NUMBER) ?? []).some((t) => Number(t.replace(/,/g, "")) === n);
+  return (text.match(NUMBER) ?? []).some((t) => valueOf(t) === n);
 }

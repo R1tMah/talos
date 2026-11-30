@@ -315,6 +315,30 @@ describe("log_weight", () => {
     expect(receipt(await weigh(model(), { value: 164, source_text: "164 on 2026-11-28" })).weight_lb).toBe(164);
   });
 
+  it("spelled-out counts, month/day dates and 'last night' after midnight land on the right day", async () => {
+    expect(receipt(await weigh(model(), { value: 164, source_text: "164 two days ago" })).logical_date).toBe("2026-11-27");
+    expect(receipt(await weigh(model(), { value: 164, source_text: "164 on 11/28" })).logical_date).toBe("2026-11-28");
+    expect(await weigh(model(), { value: 164, logged_on: "2026-11-27", source_text: "164 on 11/28" })).toMatchObject({ status: "needs_input", options: ["2026-11-28", "2026-11-27"] });
+    // 2am on Nov 29: the logical day is Nov 28, and last night (10pm Nov 28) is that same day.
+    expect(receipt(await weigh(model(), { value: 164, source_text: "164 last night at 10 pm" }, TWO_AM)).logical_date).toBe("2026-11-28");
+    expect(receipt(await weigh(model(), { value: 164, source_text: "164 last night" })).logical_date).toBe("2026-11-28");
+  });
+
+  it("the same value again writes nothing, and its receipt undoes the write that's there (a retry is safe)", async () => {
+    const m = model();
+    const first = receipt(await weigh(m, { value: 164, source_text: "164" }));
+    const again = receipt(await weigh(m, { value: 164, source_text: "164" }));
+    expect(m.rpcs.map((x) => x.fn)).toEqual(["save_weight", "save_weight"]);
+    expect(again).toMatchObject({ action_id: first.action_id, row_id: first.row_id, summary: "164.0 lb was already logged for Nov 29; nothing changed." });
+    receipt(await undo(m, { which: again.action_id, source_text: "undo" }));
+    expect(m.live("weights")).toEqual([]);
+  });
+
+  it("a decimal comma is one number: 164,5 doesn't validate 164", async () => {
+    expect(await weigh(model(), { value: 164, source_text: "164,5 lb" })).toMatchObject({ status: "refused", code: "not_a_weight" });
+    expect(await weigh(model(), { value: 164, source_text: "164,166" })).toMatchObject({ status: "needs_input", options: ["164", "166"] });
+  });
+
   it("source_text is required", async () => {
     expect(await weigh(model(), { value: 164 })).toMatchObject({ status: "refused", code: "invalid_input" });
   });

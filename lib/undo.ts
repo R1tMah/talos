@@ -57,7 +57,7 @@ export type UndoResult =
 /** Reverts one action (or the latest when no id), then reports it with a Redo link. */
 export async function undo(actionId?: string | null): Promise<UndoResult> {
   const { data, error } = await createClient().rpc("undo_action", actionId ? { p_action_id: actionId } : {});
-  const out = data as { status?: string; kind?: string; action?: ActionRow; redo_id?: string | null } | null;
+  const out = data as { status?: string; kind?: string; detail?: string; action?: ActionRow; redo_id?: string | null } | null;
   // An Undo that raced a purge is stopped by keep_resume_purged (the trigger in the slice 4
   // migration): the same "can't be restored" message as the conflict below.
   if (error && error.code === "23514" && /purged file cannot be restored/.test(error.message ?? "")) {
@@ -67,6 +67,11 @@ export async function undo(actionId?: string | null): Promise<UndoResult> {
   if (error || !out) return finish({ status: "failed" });
   if (out.status === "nothing") return finish({ status: "nothing" });
   if (out.status === "conflict") {
+    // Bringing a weight back onto a day that has another one would leave two (undo_action refuses it).
+    if (out.detail === "day_taken") {
+      showToast({ text: "That day already has another weight, so it wasn't brought back.", tone: "error" });
+      return { status: "conflict" };
+    }
     // A resume whose file was purged can never come back; say so rather than "changed since".
     if (out.action?.table_name === "application_resumes" && (await isPurged(out.action as ActionRow & { row_id?: string }))) {
       showToast({ text: PURGED, tone: "error" });

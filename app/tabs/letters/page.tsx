@@ -79,7 +79,7 @@ function Letters() {
       )}
       {writing && (
         <Modal>
-          <LetterWriter onClose={() => setWriting(false)} onSealed={() => { setWriting(false); reload(); }} />
+          <LetterWriter onClose={() => setWriting(false)} onSealed={() => { setWriting(false); reload(); }} onChanged={reload} />
         </Modal>
       )}
       {reading && (
@@ -106,24 +106,28 @@ export default function LettersPage() {
  */
 function Modal({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Taken while rendering, before the overlay's own autofocus moves focus inside it.
+  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // The opener can be gone on close (a deleted letter's row): then the Write button.
+    const back = () => (opener?.isConnected ? opener : document.querySelector<HTMLElement>(".letter-write"));
     const others = [...document.body.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c !== el);
     const was = others.map((c) => c.inert);
     others.forEach((c) => (c.inert = true));
     return () => {
       others.forEach((c, i) => (c.inert = was[i]));
-      back?.focus();
+      // After the page re-renders (a deleted row goes), so the check above sees it.
+      requestAnimationFrame(() => back()?.focus());
     };
-  }, []);
+  }, [opener]);
   return createPortal(<div ref={ref}>{children}</div>, document.body);
 }
 
 // ---- Writing ----------------------------------------------------------------------------
 
-function LetterWriter({ onClose, onSealed }: { onClose: () => void; onSealed: () => void }) {
+function LetterWriter({ onClose, onSealed, onChanged }: { onClose: () => void; onSealed: () => void; onChanged: () => void }) {
   const [body, setBodyState] = useState("");
   const [pictures, setPictures] = useState<DraftPicture[]>([]);
   const [deliverDate, setDeliverDate] = useState("");
@@ -232,7 +236,16 @@ function LetterWriter({ onClose, onSealed }: { onClose: () => void; onSealed: ()
       setBody(letter);
       return setProblem(res.error);
     }
-    showToast({ text: res.already ? "It was sealed on the last try." : `Sealed. Unlocks ${fmtWhen(opens)}.`, tone: "ok" });
+    if (res.already) {
+      // The last try did seal it (its reply was lost), as it was then. What's here now may
+      // have changed since, so it stays: Seal again makes it a new letter, Cancel drops it.
+      letterId.current = crypto.randomUUID();
+      setBody(letter);
+      setProblem("Your last try did seal this letter, as it was then. Seal again to also seal this version as a new letter, or Cancel.");
+      onChanged();
+      return;
+    }
+    showToast({ text: `Sealed. Unlocks ${fmtWhen(opens)}.`, tone: "ok" });
     onSealed();
   };
 

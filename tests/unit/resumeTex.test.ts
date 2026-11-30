@@ -28,6 +28,7 @@ import {
   plainToLatex,
   resolveSelection,
   selectionFromParsed,
+  SKILLS_OPEN,
   texHash,
   toPlainText,
   unbalancedBraceIndex,
@@ -592,6 +593,73 @@ describe("resumeTex: review fixes", () => {
     expect(copyLatexBlockers(entry(safe))).toEqual([]);
     const tex = generate({ preambleTex: "", headerTex: "", sectionOrder: ["Projects"] }, entry(safe));
     expect(parse(tex).sections.projects[0].url).toBe(safe);
+  });
+
+  it("keeps the skills block's own opening verbatim, and regenerates with it", () => {
+    expect(swe.skillsOpenTex).toBe("\\begin{itemize}[leftmargin=0.15in, label={}]\n\\small{\\item{");
+    // aiml.tex's wrapper has leftmargin=0in: the output must write that, not Jake's default.
+    expect(aiml.skillsOpenTex).toBe("\\begin{itemize}[leftmargin=0in, label={}]\n\\small{\\item{");
+    const sel = selectionFromParsed(aiml);
+    const own = generate({ preambleTex: "", headerTex: "", skillsOpenTex: aiml.skillsOpenTex, sectionOrder: aiml.sectionOrder }, sel);
+    expect(own).toContain("\\section{Technical Skills}\n\\begin{itemize}[leftmargin=0in, label={}]\n\\small{\\item{\n\\textbf{Languages:}");
+    // Blank (or absent) falls back to the default wrapper.
+    for (const skillsOpenTex of ["", "  \n", undefined]) {
+      expect(generate({ preambleTex: "", headerTex: "", skillsOpenTex, sectionOrder: aiml.sectionOrder }, sel)).toContain(`\\section{Technical Skills}\n${SKILLS_OPEN}\n`);
+    }
+    // Without the file's own opening the golden check fails on the wrapper.
+    const clean = AIML.replace(/^.*Logged model metrics.*\n/m, "").replace(/^\s*\\vspace\{-4pt\}\n/m, "").replace(/\\section\{Publications\}\n.*\n/, "");
+    expect(compareGolden(clean, { ...aiml, skillsOpenTex: "" }, sel).match).toBe("none");
+    expect(compareGolden(clean, aiml, sel).ok).toBe(true);
+  });
+
+  it("keeps comments on the opening lines, so a file with them still regenerates", () => {
+    const src = "\\section{Skills}\n \\begin{itemize}[leftmargin=0in, label={}]% wide\n  \\small{\\item{% list\n\\textbf{Tools:} Git \\\\\n}}\n\\end{itemize}\n";
+    const g = goldenCheck(src);
+    expect(g.parsed.skillsOpenTex).toBe("\\begin{itemize}[leftmargin=0in, label={}]% wide\n\\small{\\item{% list");
+    expect([g.ok, g.parsed.skipped]).toEqual([true, []]);
+  });
+
+  it("an opening missing one of its two lines isn't kept (the default is written)", () => {
+    const p = parse("\\section{Skills}\n\\begin{itemize}[leftmargin=0in]\n\\textbf{Languages:} Go \\\\\n\\end{itemize}\n");
+    expect(p.skillsOpenTex).toBe("");
+    expect(parse("\\section{Experience}\n").skillsOpenTex).toBe("");
+  });
+
+  it("a skills line's \\\\ may sit alone on the next line (after comment-only lines), not after a blank line", () => {
+    expect(aiml.sections.skills).toEqual([
+      { category: "Languages", body: "Python, TypeScript, C#, SQL" },
+      { category: "AI/ML", body: "PyTorch, scikit-learn, Hugging Face" },
+      { category: "Tools", body: "Git, Docker, Weights & Biases" },
+    ]);
+    expect(aiml.warnings.map((w) => w.code)).not.toContain("skill-line-no-linebreak");
+    expect(aiml.skipped.filter((s) => s.line && s.line >= 47)).toEqual([]);
+    const wrap = (body: string) => `\\section{Skills}\n\\begin{itemize}[leftmargin=0in, label={}]\n\\small{\\item{\n${body}\n}}\n\\end{itemize}\n`;
+    const c = parse(wrap("\\textbf{Tools:} Git\n% a note\n   \\\\  % trailing\n\\textbf{Cloud:} AWS \\\\"));
+    expect(c.sections.skills).toEqual([{ category: "Tools", body: "Git" }, { category: "Cloud", body: "AWS" }]);
+    expect([c.warnings.map((w) => w.code), c.skipped]).toEqual([["no-document"], []]);
+    // A blank line is a paragraph break, so that \\ doesn't end the line: warned and skipped as before.
+    const b = parse(wrap("\\textbf{Tools:} Git\n\n\\\\"));
+    expect(b.sections.skills).toEqual([{ category: "Tools", body: "Git" }]);
+    expect(b.warnings.map((w) => w.code)).toContain("skill-line-no-linebreak");
+    expect(b.skipped.map((s) => s.reason)).toEqual(["stray-text"]);
+    // A line that already ends in \\ doesn't claim the next one.
+    expect(parse(wrap("\\textbf{Tools:} Git \\\\\n\\\\")).skipped.map((s) => s.reason)).toEqual(["stray-text"]);
+  });
+
+  it("the layout form ignores a space before a \\\\ line break (\\\\ unskips), and nothing else around it", () => {
+    expect(layoutForGolden("\\textbf{A:} x\\\\\n\\textbf{B:} y")).toBe(layoutForGolden("\\textbf{A:} x \\\\\n\\textbf{B:} y"));
+    // A control space (`\ `) is never dropped; a space between two \\ is, since the second unskips it.
+    expect(layoutForGolden("x\\ \\\\")).not.toBe(layoutForGolden("x\\\\"));
+    expect(layoutForGolden("{x\\\\ \\\\}")).toBe(layoutForGolden("{x\\\\\\\\}"));
+    // A paragraph break before \\ is kept.
+    expect(layoutForGolden("{x\n\n\\\\}")).not.toBe(layoutForGolden("{x\\\\}"));
+    // After \\ too: spaces go (\\ looks past them for * or [), a paragraph break stays.
+    expect(layoutForGolden("{a\\\\ b}")).toBe(layoutForGolden("{a\\\\b}"));
+    expect(layoutForGolden("{a\\\\\n\nb}")).not.toBe(layoutForGolden("{a\\\\b}"));
+    // So a standalone \\ with a comment glued to it still regenerates: `\\% note` eats the newline.
+    const wrap = (body: string) => `\\section{Skills}\n\\begin{itemize}[leftmargin=0in, label={}]\n\\small{\\item{\n${body}\n}}\n\\end{itemize}\n`;
+    const g = goldenCheck(wrap("\\textbf{Tools:} Git\n\\\\% note\n\\textbf{Cloud:} AWS \\\\"));
+    expect([g.ok, g.parsed.skipped, g.parsed.sections.skills.length]).toEqual([true, [], 2]);
   });
 
   it("a skills line with a trailing comment imports without it", () => {

@@ -543,9 +543,9 @@ describe("Review fixes (slice 3, round 3): Use current resume as base as one rul
 });
 
 describe("Review fixes (slice 3, round 4)", () => {
-  it("(15) the bank screen's slot reads the draft again when another tab saves it, so its proposal is for the current draft", () => {
+  it("(15) the Base section's newest-draft slot reads the draft again when another tab saves it, so Start from it takes the current draft", () => {
     const ui = read("components/resume/UseAsBase.tsx");
-    const slot = ui.slice(ui.indexOf("export function BaseFromBuilder"));
+    const slot = ui.slice(ui.indexOf("export function LatestTailorDraft"));
     expect(slot).toMatch(/window\.addEventListener\("storage", read\);/);
     expect(slot).toMatch(/window\.removeEventListener\("storage", read\);/);
   });

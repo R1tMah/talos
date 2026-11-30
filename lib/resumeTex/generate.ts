@@ -5,9 +5,18 @@ import { endsInComment, escapePlain, latexArgumentProblem, urlProblem } from "./
 import { sectionKind } from "./parse";
 import type { ParsedTemplate, SectionKey, Selection, SelectionBullet, SelectionEntry, TemplateTex } from "./types";
 
-/** The itemize wrapper around the skills lines (Jake's Resume template). */
+/**
+ * The itemize wrapper around the skills lines (Jake's Resume template). A template's own
+ * skillsOpenTex, when non-blank, replaces SKILLS_OPEN; the close is always SKILLS_CLOSE.
+ */
 export const SKILLS_OPEN = "\\begin{itemize}[leftmargin=0.15in, label={}]\n\\small{\\item{";
 export const SKILLS_CLOSE = "}}\n\\end{itemize}";
+
+/** The skills opening to write: the template's own (trimmed) when it has one, else SKILLS_OPEN. */
+export function skillsOpen(skillsOpenTex?: string): string {
+  const own = (skillsOpenTex ?? "").trim();
+  return own || SKILLS_OPEN;
+}
 
 /**
  * Resolve one sectionOrder item, a section title as written, to its kind (by sectionKind's
@@ -70,7 +79,7 @@ function listSection(blocks: string[]): string {
  * The sections only, in order, joined by one blank line. Sections with nothing to show are left
  * out, as are sectionOrder items whose kind is unknown and entries whose kind has no section.
  */
-export function generateSections(sectionOrder: string[], selection: Selection): string {
+export function generateSections(sectionOrder: string[], selection: Selection, skillsOpenTex?: string): string {
   const order = selection.sectionOrder && selection.sectionOrder.length ? selection.sectionOrder : sectionOrder;
   const out: string[] = [];
   const done = new Set<SectionKey>();
@@ -82,7 +91,7 @@ export function generateSections(sectionOrder: string[], selection: Selection): 
     if (s.kind === "skills") {
       if (!selection.skillLines.length) continue;
       const lines = selection.skillLines.map((l) => `\\textbf{${escapePlain(l.category)}:} ${escapePlain(l.body)} \\\\`);
-      out.push(head + SKILLS_OPEN + "\n" + lines.join("\n") + "\n" + SKILLS_CLOSE);
+      out.push(head + skillsOpen(skillsOpenTex) + "\n" + lines.join("\n") + "\n" + SKILLS_CLOSE);
     } else if (s.kind === "education") {
       const raws = selection.entries.filter((e) => e.kind === "education").map((e) => e.rawTex ?? "");
       if (!raws.length) continue;
@@ -109,7 +118,7 @@ export function generate(template: TemplateTex, selection: Selection): string {
   parts.push("\\begin{document}\n");
   const header = template.headerTex.trim();
   if (header) parts.push(header + "\n\n");
-  const sections = generateSections(template.sectionOrder, selection);
+  const sections = generateSections(template.sectionOrder, selection, template.skillsOpenTex);
   if (sections) parts.push(sections + "\n\n");
   parts.push("\\end{document}\n");
   return parts.join("");

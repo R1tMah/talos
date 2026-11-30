@@ -106,6 +106,17 @@ describe("Import plan (I25-I36)", () => {
     const aiml = p.payload.templates[1];
     expect(aiml.preamble_tex).toBe(parse(SWE).preambleTex);
     expect(aiml.header_tex).toBe(parse(SWE).headerTex);
+    // The skills opening is the file's own, never borrowed: it sits in the sections.
+    expect(aiml.skills_open_tex).toBe(parse(AIML).skillsOpenTex);
+    expect(aiml.skills_open_tex).toContain("leftmargin=0in");
+    expect(p.payload.templates[0].skills_open_tex).toBe(parse(SWE).skillsOpenTex);
+    // A file with no skills opening sends null, so a re-import keeps the one the template has.
+    const noSkills = AIML.slice(0, AIML.indexOf("%-----------SKILLS")) + "\\end{document}\n";
+    expect(planImport(SWE, noSkills).payload.templates[1].skills_open_tex).toBeNull();
+    // A skills section whose opening isn't recognized sends '' (the default the golden check used), not null.
+    const odd = AIML.replace("\\small{\\item{", "\\small{ \\item{");
+    expect(parse(odd).skillsOpenTex).toBe("");
+    expect(planImport(SWE, odd).payload.templates[1].skills_open_tex).toBe("");
     expect(p.notes.join(" ")).toMatch(/AI\/ML: its file has no \\begin\{document\}/);
   });
 
@@ -295,6 +306,30 @@ describe("Slice 2 privacy and security (X59-X64)", () => {
     expect(sql).toMatch(/revoke execute on function[\s\S]*from public, anon;/);
   });
 
+  it("the skills-opening migration keeps the same guards on what it redefines", () => {
+    const next = read("supabase/migrations/20261130100000_resume_skills_open.sql");
+    const code = next.replace(/--.*$/gm, "");
+    expect(code).not.toMatch(/security definer/i);
+    expect(code).not.toMatch(/grant[^;]*\bto\s+anon\b/i);
+    // Older template actions get the key after the column exists, so their Undo isn't a conflict.
+    expect(code.indexOf("update public.actions")).toBeGreaterThan(code.indexOf("add column skills_open_tex text not null default ''"));
+    // The old signatures go before the new ones are made, and the new ones get execute rights back.
+    for (const [drop, sig] of [
+      ["drop function public.resume_template_problem(text, text, text, text[], jsonb, text);", "public.resume_template_problem(text, text, text, text[], jsonb, text, text)"],
+      ["drop function public.update_resume_template(uuid, text, text, text, text[], jsonb, text, text);", "public.update_resume_template(uuid, text, text, text, text[], jsonb, text, text, text)"],
+    ]) {
+      expect(code.indexOf(drop), drop).toBeGreaterThan(-1);
+      expect(code.indexOf(drop)).toBeLessThan(code.indexOf(`create function ${sig.split("(")[0]}(`));
+      expect(code).toMatch(new RegExp(`revoke execute on function[^;]*${sig.replace(/[()[\]]/g, "\\$&")}[^;]*from public, anon;`));
+      expect(code).toMatch(new RegExp(`grant execute on function[^;]*${sig.replace(/[()[\]]/g, "\\$&")}[^;]*to authenticated;`));
+    }
+    for (const w of ["update_resume_template", "add_resume_template", "import_resume_bank"]) {
+      const at = code.search(new RegExp(`create (or replace )?function public\\.${w}\\(`));
+      expect(at, w).toBeGreaterThan(-1);
+      expect(code.slice(at).split(/\n\$\$;\n/)[0], w).toMatch(/insert into public\.actions/);
+    }
+  });
+
   it("every write function logs an actions row", () => {
     const fns = [...sql.matchAll(/create function public\.(\w+)\(/g)].map((m) => m[1]);
     const writers = ["add_resume_entry", "update_resume_entry", "delete_resume_entry", "save_bullet_to_bank", "update_resume_bullet", "delete_resume_bullet",
@@ -324,10 +359,10 @@ describe("Slice 2 privacy and security (X59-X64)", () => {
     for (const t of ["resume_entries", "resume_bullets", "resume_skill_lines", "resume_templates"]) expect(backup).toContain(`"${t}"`);
   });
 
-  it("the bank route is a static segment beside /tabs/applications/[id], and Settings and Applications link to it", () => {
-    expect(read("app/tabs/applications/resume-bank/page.tsx")).toContain("<ResumeBank />");
-    expect(read("app/settings/resumes/page.tsx")).toContain('href="/tabs/applications/resume-bank"');
-    expect(read("app/tabs/recruiting/ApplicationsScreen.tsx")).toContain('href="/tabs/applications/resume-bank"');
+  it("the old bank route (a static segment beside /tabs/applications/[id]) redirects to Recruiting › Resume's Bank, and Settings links there", () => {
+    expect(read("app/tabs/applications/resume-bank/page.tsx")).toContain('redirect(resumeHref("bank"))');
+    expect(read("app/settings/resumes/page.tsx")).toContain('href={resumeHref("bank")}');
+    expect(read("app/tabs/resume/ResumeTab.tsx")).toContain('<ResumeBank part="bank" />');
   });
 
   it("#K56 the bank screen adds bullets through Save to bank (insert only), never a direct table write", () => {
@@ -382,9 +417,10 @@ describe("Review fixes (slice 2)", () => {
   });
 
   it("a template save sends only the fields that editor changed", () => {
-    const opened = { name: "SWE", preambleTex: "P", headerTex: "H", sectionOrder: ["Education", "Experience"] };
+    const opened = { name: "SWE", preambleTex: "P", headerTex: "H", skillsOpenTex: "", sectionOrder: ["Education", "Experience"] };
     expect(templateChanges(opened, { ...opened, name: "SWE 2" })).toEqual({ name: "SWE 2" });
     expect(templateChanges(opened, { ...opened })).toEqual({});
+    expect(templateChanges(opened, { ...opened, skillsOpenTex: "S" })).toEqual({ skillsOpenTex: "S" });
     expect(templateChanges(opened, { ...opened, headerTex: "H ", sectionOrder: ["Experience", "Education"] }))
       .toEqual({ headerTex: "H ", sectionOrder: ["Experience", "Education"] });
     // Compared with what the form opened with, not the latest props (a reload while it is open).

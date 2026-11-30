@@ -62,7 +62,8 @@ interface SectionSpan {
  * - Experience: `\resumeSubheading{role}{\textbf{dates}}{org}{}` then `\resumeItem{...}` bullets.
  * - Projects: `\resumeProjectHeading{\textbf{\href{URL}{\underline{NAME}}} $|$ TECH}{\textbf{DATE}}` then bullets.
  * - Education: one entry whose rawTex is the whole block, verbatim (trailing blank and comment-only lines dropped).
- * - Skills: one SkillLine per `\textbf{Category:} list \\` line.
+ * - Skills: one SkillLine per `\textbf{Category:} list \\` line; the `\\` may sit alone on the
+ *   next line. The itemize wrapper's opening is kept verbatim as skillsOpenTex.
  * - Unbalanced bullets, unknown macros and unknown sections are skipped and reported.
  */
 export function parse(tex: string): ParsedTemplate {
@@ -73,6 +74,7 @@ export function parse(tex: string): ParsedTemplate {
     hasDocument: false,
     preambleTex: "",
     headerTex: "",
+    skillsOpenTex: "",
     sectionOrder: [],
     sections: { experience: [], projects: [], education: [], skills: [] },
     warnings,
@@ -122,7 +124,11 @@ export function parse(tex: string): ParsedTemplate {
     seen.add(kind);
     result.sectionOrder.push(span.title);
     if (kind === "education") result.sections.education.push(readEducation(tex, span));
-    else if (kind === "skills") result.sections.skills.push(...readSkills(tex, span, lineOf, warnings, skipped));
+    else if (kind === "skills") {
+      const s = readSkills(tex, span, lineOf, warnings, skipped);
+      result.sections.skills.push(...s.lines);
+      result.skillsOpenTex = s.openTex;
+    }
     else result.sections[kind].push(...readEntries(tex, span, kind, lineOf, warnings, skipped));
   }
   // Report in file order (stable: file-wide warnings without a line come first).
@@ -222,20 +228,58 @@ function readEducation(tex: string, span: SectionSpan): Entry {
 
 const SKILLS_WRAPPER = [/^\\begin\{itemize\}(\[.*\])?$/, /^\\small\{\\item\{$/, /^\}\}$/, /^\\end\{itemize\}$/];
 
-function readSkills(tex: string, span: SectionSpan, lineOf: (p: number) => number, warnings: ParseWarning[], skipped: SkippedItem[]): SkillLine[] {
+/**
+ * Index of the line holding a skills line's `\\` when it sits alone on a following line, or -1.
+ * Only comment-only lines may come between: a blank line is a paragraph break, so a `\\` after
+ * one doesn't end the skills line.
+ */
+function breakOnLaterLine(lines: string[], k: number): number {
+  for (let j = k + 1; j < lines.length; j++) {
+    if (lines[j].trim() === "") return -1;
+    const t = stripComments(lines[j]).trim();
+    if (t === "") continue;
+    return t === "\\\\" ? j : -1;
+  }
+  return -1;
+}
+
+function readSkills(
+  tex: string,
+  span: SectionSpan,
+  lineOf: (p: number) => number,
+  warnings: ParseWarning[],
+  skipped: SkippedItem[],
+): { lines: SkillLine[]; openTex: string } {
   const out: SkillLine[] = [];
-  let pos = span.bodyStart;
-  for (const rawLine of tex.slice(span.bodyStart, span.end).split("\n")) {
-    const line = lineOf(pos);
-    pos += rawLine.length + 1;
-    const t = stripComments(rawLine).trim();
-    if (t === "" || t.startsWith("%") || SKILLS_WRAPPER.some((re) => re.test(t))) continue;
+  // The wrapper's opening lines as written: `\begin{itemize}[...]`, then `\small{\item{`.
+  const open: string[] = [];
+  const lines = tex.slice(span.bodyStart, span.end).split("\n");
+  const starts: number[] = [];
+  for (let k = 0, pos = span.bodyStart; k < lines.length; k++) {
+    starts.push(pos);
+    pos += lines[k].length + 1;
+  }
+  const consumed = new Set<number>();
+  for (let k = 0; k < lines.length; k++) {
+    if (consumed.has(k)) continue;
+    const line = lineOf(starts[k]);
+    const t = stripComments(lines[k]).trim();
+    if (t === "") continue;
+    if (SKILLS_WRAPPER.some((re) => re.test(t))) {
+      // Kept as written, comments too (so `]% note` regenerates); only indentation and trailing
+      // spaces go, and a \r of a CRLF file.
+      if (open.length === 0 && SKILLS_WRAPPER[0].test(t)) open.push(lines[k].trim());
+      else if (open.length === 1 && SKILLS_WRAPPER[1].test(t)) open.push(lines[k].trim());
+      continue;
+    }
     if (t.startsWith("\\textbf{")) {
       const g = readGroup(t, "\\textbf".length);
       if (g.ok && g.inner.trim().endsWith(":")) {
         let rest = t.slice(g.end);
         const withBreak = /\\\\\s*$/.test(rest);
+        const later = withBreak ? -1 : breakOnLaterLine(lines, k);
         if (withBreak) rest = rest.replace(/\\\\\s*$/, "");
+        else if (later >= 0) consumed.add(later);
         else warnings.push({ code: "skill-line-no-linebreak", message: "A skills line has no trailing \\\\. The output always writes one.", line });
         try {
           out.push({ category: field(g.inner.trim().slice(0, -1), "Skill category"), body: field(rest, "Skill list") });
@@ -250,7 +294,7 @@ function readSkills(tex: string, span: SectionSpan, lineOf: (p: number) => numbe
     }
     skipped.push({ reason: "stray-text", message: "Text in the skills section that isn't a skills line was not imported.", line, excerpt: excerpt(t) });
   }
-  return out;
+  return { lines: out, openTex: open.length === 2 ? open.join("\n") : "" };
 }
 
 const LIST_MACROS = new Set(["resumeSubHeadingListStart", "resumeSubHeadingListEnd", "resumeItemListStart", "resumeItemListEnd"]);

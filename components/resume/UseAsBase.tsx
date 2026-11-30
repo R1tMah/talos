@@ -2,17 +2,30 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { baseSummary, entryLabel } from "@/lib/resumeBank";
+import { baseSummary, entryLabel, type BaseSelection } from "@/lib/resumeBank";
 import { fmtDay, toISO } from "@/lib/date";
-import { baseFromDraft, baseTextOf, latestDraft, sameProposal, type Draft, type DraftOwner, type EntryFieldsTex, type LeftOut, type StoredDraft } from "@/lib/resumeBuilder";
+import { resumeHref } from "@/lib/resumeTab";
+import { baseFromDraft, baseTextOf, latestDraft, sameProposal, type Draft, type EntryFieldsTex, type JobOwner, type LeftOut, type StoredDraft } from "@/lib/resumeBuilder";
 import { copyLatexBlockers, type CopyBlocker } from "@/lib/resumeTex/index";
-import { bankApi, loadBank, type TemplateRow } from "@/lib/resumeBankData";
+import { bankApi, loadBank, type Bank, type TemplateRow } from "@/lib/resumeBankData";
 import r from "./resume.module.css";
 import s from "./bank.module.css";
 
 export const fieldsLabel = (f: EntryFieldsTex) => entryLabel({ kind: f.kind, title: f.title ?? null, org: f.org ?? null });
 
-type Proposal = ReturnType<typeof baseFromDraft> & { template: TemplateRow; draft: Draft; blockers: CopyBlocker[] };
+/** Recruiting › Resume's Base section, open on one template. */
+export const baseHref = (templateId: string) => resumeHref("base", templateId);
+
+type Proposal = ReturnType<typeof baseFromDraft> & { template: TemplateRow; draft: Draft; blockers: CopyBlocker[]; bank: Bank };
+
+/** What a Save as base wrote: the draft it came from, the template as it was read, the new base, and the bank it was built from. */
+export interface BaseSaved {
+  draft: Draft;
+  template: TemplateRow;
+  base: BaseSelection;
+  bank: Bank;
+  leftOut: number;
+}
 
 function LeftOutList({ items, lead }: { items: LeftOut[]; lead: (n: number) => string }) {
   if (!items.length) return null;
@@ -46,10 +59,12 @@ function LeftOutList({ items, lead }: { items: LeftOut[]; lead: (n: number) => s
  * same proposal (else the new one is shown instead). A proposal belongs to the template and draft
  * it was built for: any change to either, even while a read is still in flight, discards it.
  */
-export function UseAsBase({ template, draft, label = "Use current resume as base" }: {
+export function UseAsBase({ template, draft, label = "Use current resume as base", onSaved }: {
   template: Pick<TemplateRow, "id" | "name">;
   draft: Draft;
   label?: string;
+  /** Called once the base is written (the Base section rebuilds its draft from it). */
+  onSaved?: (saved: BaseSaved) => void;
 }) {
   const [confirm, setConfirm] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState(false);
@@ -74,7 +89,7 @@ export function UseAsBase({ template, draft, label = "Use current resume as base
     const p = baseFromDraft(draft, fresh, t.sectionOrder, fieldsLabel);
     // What Copy LaTeX would refuse on the new base (a raw bank bullet with unbalanced braces, an
     // unsafe link): such a base can't be set, since every new job would start blocked.
-    return { ...p, template: t, draft, blockers: copyLatexBlockers(p.selection, t.sectionOrder) };
+    return { ...p, template: t, draft, bank: fresh, blockers: copyLatexBlockers(p.selection, t.sectionOrder) };
   };
 
   const start = async () => {
@@ -108,8 +123,10 @@ export function UseAsBase({ template, draft, label = "Use current resume as base
     const res = await bankApi.updateTemplate(p.template, { baseSelection: p.base, baseText: baseTextOf(p.selection, p.template.sectionOrder) });
     setBusy(false);
     setConfirm(null);
-    if (res.status === "saved") setMessage({ text: `${p.template.name} base set from this resume.` });
-    else if (res.status === "invalid") setMessage({ text: res.detail, error: true });
+    if (res.status === "saved") {
+      setMessage({ text: `${p.template.name} base set from this resume.` });
+      onSaved?.({ draft: p.draft, template: p.template, base: p.base, bank: p.bank, leftOut: p.leftOut.length });
+    } else if (res.status === "invalid") setMessage({ text: res.detail, error: true });
     else if (res.status === "not_found") setMessage({ text: "That template was removed. Reload the page.", error: true });
     else setMessage({ text: "Failed. Try again.", error: true });
   };
@@ -179,17 +196,39 @@ export function UseAsBase({ template, draft, label = "Use current resume as base
 }
 
 /**
- * The bank screen's template slot: the newest builder draft for this template on this device
- * (the "current resume"), with Use current resume as base. Drafts never leave the device, so
- * on another device this says to open the builder.
+ * The Templates section's base slot: what the base holds, and a link to the Base section,
+ * where the base itself is edited and saved.
  */
-export function BaseFromBuilder({ t }: { t: TemplateRow }) {
-  const [latest, setLatest] = useState<(StoredDraft & { owner: DraftOwner }) | null | undefined>(undefined);
-  // Read again whenever another tab saves a draft (the builder autosaves), so a proposal shown
-  // here is always for the draft as it is now; a newer draft closes it (UseAsBase's rule).
+export function BaseLink({ t }: { t: TemplateRow }) {
+  return (
+    <div className={s.slot}>
+      <p style={{ margin: 0 }}>
+        Base resume: {baseSummary(t.baseSelection)}. <Link href={baseHref(t.id)}>Edit the {t.name} base</Link>
+      </p>
+    </div>
+  );
+}
+
+const jobResumeHref = (o: JobOwner) => (o.kind === "application" ? `/tabs/applications/${o.id}/resume` : `/tabs/applications/to-apply/${o.id}/resume`);
+
+/**
+ * The Base section's slot for the newest Tailor resume draft of this template on this device:
+ * Start from it copies that draft into the Base section (nothing is saved until Save as base).
+ * Drafts never leave the device, so on another device there's nothing here.
+ */
+export function LatestTailorDraft({ t, unsaved, onUse }: {
+  t: Pick<TemplateRow, "id" | "name">;
+  /** The Base section's draft has changes Save as base hasn't written: Start from it asks first. */
+  unsaved: boolean;
+  onUse: (draft: Draft) => void;
+}) {
+  const [latest, setLatest] = useState<(StoredDraft & { owner: JobOwner }) | null | undefined>(undefined);
+  const [asking, setAsking] = useState(false);
+  // Read again whenever another tab saves a draft (the builder autosaves), so Start from it
+  // always takes the draft as it is now.
   useEffect(() => {
     const read = () => {
-      let next: (StoredDraft & { owner: DraftOwner }) | null = null;
+      let next: (StoredDraft & { owner: JobOwner }) | null = null;
       try {
         next = latestDraft(localStorage, t.id);
       } catch {}
@@ -203,27 +242,38 @@ export function BaseFromBuilder({ t }: { t: TemplateRow }) {
       window.removeEventListener("focus", read);
     };
   }, [t.id]);
-  const href = latest ? (latest.owner.kind === "application" ? `/tabs/applications/${latest.owner.id}/resume` : `/tabs/applications/to-apply/${latest.owner.id}/resume`) : null;
+  useEffect(() => setAsking(false), [latest, t.id]);
+  if (!latest) return null;
+  const use = () => {
+    setAsking(false);
+    onUse(latest.draft);
+  };
   return (
-    <div className={s.slot}>
-      <p style={{ margin: 0 }}>Base resume: {baseSummary(t.baseSelection)}.</p>
-      {latest === undefined ? null : latest ? (
-        <>
-          <p style={{ margin: 0 }}>
-            Current resume: the {t.name} draft for {latest.company || "an application"} in the builder, edited{" "}
-            {fmtDay(toISO(new Date(latest.draft.updatedAt)))}
-            {href && (
-              <>
-                {" "}
-                (<Link href={href}>open it</Link>)
-              </>
-            )}
-            .
+    <div className={r.section}>
+      <p className={r.note} style={{ margin: 0 }}>
+        Newest Tailor resume: the {t.name} draft for {latest.company || "an application"}, edited {fmtDay(toISO(new Date(latest.draft.updatedAt)))} (
+        <Link href={jobResumeHref(latest.owner)}>open it</Link>).
+      </p>
+      {asking ? (
+        <div className={s.form} role="alertdialog" aria-label="Replace this draft">
+          <p className={r.warn} style={{ margin: 0 }}>
+            This replaces the draft here, whose changes aren&apos;t saved as the base.
           </p>
-          <UseAsBase template={t} draft={latest.draft} />
-        </>
+          <div className={s.row}>
+            <button type="button" className="btn btn-sm btn-primary" onClick={use}>
+              Replace
+            </button>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAsking(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
       ) : (
-        <p style={{ margin: 0 }}>Open Tailor resume on an application to build one, then use it as the base from there or here.</p>
+        <div className={s.row}>
+          <button type="button" className="btn btn-sm" onClick={() => (unsaved ? setAsking(true) : use())}>
+            Start from it
+          </button>
+        </div>
       )}
     </div>
   );

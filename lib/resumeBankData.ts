@@ -31,6 +31,8 @@ export interface TemplateRow {
   name: string;
   preambleTex: string;
   headerTex: string;
+  /** The skills block's opening; '' means the default (SKILLS_OPEN). */
+  skillsOpenTex: string;
   sectionOrder: string[];
   baseSelection: BaseSelection;
   baseText: string;
@@ -55,7 +57,7 @@ export async function loadBank(): Promise<Bank | null> {
     db.from("resume_entries").select("id, kind, title, org, tech, dates_text, url, raw_tex, tags, created_at").is("deleted_at", null).order("created_at").order("id"),
     db.from("resume_bullets").select("id, entry_id, body, format, tags, source, created_at").is("deleted_at", null).order("created_at").order("id"),
     db.from("resume_skill_lines").select("id, category, body, tags, created_at").is("deleted_at", null).order("created_at").order("id"),
-    db.from("resume_templates").select("id, name, preamble_tex, header_tex, section_order, base_selection, base_text").is("deleted_at", null).order("created_at").order("name"),
+    db.from("resume_templates").select("id, name, preamble_tex, header_tex, skills_open_tex, section_order, base_selection, base_text").is("deleted_at", null).order("created_at").order("name"),
   ]);
   if (e.error || b.error || s.error || t.error) return null;
   const live = new Set(e.data.map((x) => x.id));
@@ -68,6 +70,7 @@ export async function loadBank(): Promise<Bank | null> {
       name: r.name,
       preambleTex: r.preamble_tex,
       headerTex: r.header_tex,
+      skillsOpenTex: r.skills_open_tex,
       sectionOrder: r.section_order,
       baseSelection: readBaseSelection(r.base_selection),
       baseText: r.base_text ?? "",
@@ -170,16 +173,17 @@ export const bankApi = {
 
   deleteSkillLine: async (id: string) => parse(await db().rpc("delete_skill_line", { p_id: id }), "Removed: skill line"),
 
-  /** Fields left undefined keep their value. Preamble and header are saved exactly as typed. */
+  /** Fields left undefined keep their value. Preamble, header and skills opening are saved exactly as typed. */
   updateTemplate: async (
     t: Pick<TemplateRow, "id" | "name">,
-    f: { name?: string; preambleTex?: string; headerTex?: string; sectionOrder?: string[]; baseSelection?: BaseSelection; baseText?: string },
+    f: { name?: string; preambleTex?: string; headerTex?: string; skillsOpenTex?: string; sectionOrder?: string[]; baseSelection?: BaseSelection; baseText?: string },
   ) =>
     parse(await db().rpc("update_resume_template", {
       p_id: t.id,
       p_name: f.name ?? null,
       p_preamble_tex: f.preambleTex ?? null,
       p_header_tex: f.headerTex ?? null,
+      p_skills_open_tex: f.skillsOpenTex ?? null,
       p_section_order: f.sectionOrder ?? null,
       p_base_selection: (f.baseSelection ?? null) as Json | null,
       p_base_text: f.baseText ?? null,

@@ -29,9 +29,14 @@ export function normalizeForGolden(tex: string): string {
  * files equal here differ only in layout: indentation, line breaks between macros, and a
  * bullet's closing brace on the next line. A moved paragraph break or comment boundary inside
  * a bullet is a difference.
+ * Spaces on either side of a `\\` line break are dropped too: `\\` starts with `\unskip` and
+ * looks ahead for `*` or `[` past spaces, so `JUnit\\`, `JUnit \\` and `\\%comment` then the
+ * next line all read the same. (A paragraph break on either side is kept.)
  */
 export function layoutForGolden(tex: string): string {
-  return texReading(normalizeForGolden(tex));
+  // Escape pairs are matched as tokens, so the `\\` found is a real line break, not the second
+  // half of one; a control space (`\ `) is never dropped.
+  return texReading(normalizeForGolden(tex)).replace(/(\\\\) +|(\\[\s\S])| +(?=\\\\)/g, (_m, br?: string, esc?: string) => br ?? esc ?? "");
 }
 
 export interface GoldenResult {
@@ -65,7 +70,7 @@ export function compareGolden(sourceTex: string, template: TemplateTex & { hasDo
     source = source.replace(/^([ \t]*)section(\*?[ \t]*\{)/gm, "$1\\section$2");
     const end = findUncommented(source, "\\end{document}", 0);
     if (end >= 0) source = source.slice(0, end);
-    generated = generateSections(template.sectionOrder, selection);
+    generated = generateSections(template.sectionOrder, selection, template.skillsOpenTex);
   } else {
     generated = generate(template, selection);
   }

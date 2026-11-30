@@ -1,16 +1,15 @@
 "use client";
 
 // The bullet bank (laptop layout): entries grouped by kind with their bullets and tags, skill
-// lines, templates, and a bullet search. Everything is shown and edited as plain text; nothing
-// is ever set as HTML. Editing here changes the bank only, never an application's saved resume.
+// lines, and a bullet search (the Resume tab's Bank section), and the templates (its Templates
+// section). Everything is shown and edited as plain text; nothing is ever set as HTML. Editing
+// here changes the bank only, never an application's saved resume.
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
-import { ScreenHeader } from "@/components/ui";
 import {
   BANK_TAGS,
-  baseSummary,
   bulletCountLine,
   bulletWarnings,
   entryLabel,
@@ -26,9 +25,11 @@ import {
   type TemplateText,
 } from "@/lib/resumeBank";
 import { bankApi, useResumeBank, type BankWrite, type BulletSearch, type EntryFields, type SkillLineRow, type TemplateRow } from "@/lib/resumeBankData";
+import { SKILLS_OPEN } from "@/lib/resumeTex";
 import { showToast } from "@/lib/undo";
 import { Snippet } from "./JdSearch";
-import { BaseFromBuilder } from "./UseAsBase";
+import { BaseLink } from "./UseAsBase";
+import { resumeHref } from "@/lib/resumeTab";
 import s from "./bank.module.css";
 import r from "./resume.module.css";
 
@@ -484,16 +485,18 @@ function TemplateCard({ t }: { t: TemplateRow }) {
   const [name, setName] = useState(t.name);
   const [preamble, setPreamble] = useState(t.preambleTex);
   const [header, setHeader] = useState(t.headerTex);
+  const [skillsOpen, setSkillsOpen] = useState(t.skillsOpenTex);
   const [order, setOrder] = useState(t.sectionOrder);
   // What the form opened with: a save sends only what changed since, even if the bank reloads meanwhile.
   const [opened, setOpened] = useState<TemplateText>(t);
   const [error, setError] = useState<string | null>(null);
   const unknown = unknownSections(order);
   const reset = () => {
-    setOpened({ name: t.name, preambleTex: t.preambleTex, headerTex: t.headerTex, sectionOrder: [...t.sectionOrder] });
+    setOpened({ name: t.name, preambleTex: t.preambleTex, headerTex: t.headerTex, skillsOpenTex: t.skillsOpenTex, sectionOrder: [...t.sectionOrder] });
     setName(t.name);
     setPreamble(t.preambleTex);
     setHeader(t.headerTex);
+    setSkillsOpen(t.skillsOpenTex);
     setOrder([...t.sectionOrder]);
     setError(null);
   };
@@ -503,7 +506,7 @@ function TemplateCard({ t }: { t: TemplateRow }) {
         <div>
           <div className={s.entryTitle}>{t.name}</div>
           <div className={s.entryMeta}>
-            {baseSummary(t.baseSelection)} · {t.sectionOrder.join(", ")}
+            Sections: {t.sectionOrder.join(", ")}
           </div>
         </div>
         {!open && (
@@ -512,6 +515,7 @@ function TemplateCard({ t }: { t: TemplateRow }) {
           </button>
         )}
       </div>
+      <BaseLink t={t} />
       {open && (
         <div className={s.form}>
           <label className="field">
@@ -525,6 +529,10 @@ function TemplateCard({ t }: { t: TemplateRow }) {
           <label className="field">
             <span className="label">Header (name and contact block), saved exactly as typed and never part of the prompt text</span>
             <textarea className={`input ${s.tex}`} spellCheck={false} value={header} onChange={(e) => setHeader(e.target.value)} />
+          </label>
+          <label className="field">
+            <span className="label">Skills opening (the lines before the skills list), saved exactly as typed; leave empty for the default</span>
+            <textarea className={`input ${s.tex}`} spellCheck={false} value={skillsOpen} placeholder={SKILLS_OPEN} onChange={(e) => setSkillsOpen(e.target.value)} />
           </label>
           <div className="field" role="group" aria-label="Section order">
             <span className="label">Section order</span>
@@ -545,7 +553,6 @@ function TemplateCard({ t }: { t: TemplateRow }) {
               Not a known section, so it would be left out: {unknown.join(", ")}
             </p>
           )}
-          <BaseFromBuilder t={t} />
           {error && (
             <p className={r.error} role="alert">
               {error}
@@ -557,7 +564,7 @@ function TemplateCard({ t }: { t: TemplateRow }) {
               className="btn btn-sm btn-primary"
               onClick={async () => {
                 // Only the fields edited here, so a save never writes back another tab's older text.
-                const p = problemOf(await bankApi.updateTemplate(t, templateChanges(opened, { name, preambleTex: preamble, headerTex: header, sectionOrder: order })));
+                const p = problemOf(await bankApi.updateTemplate(t, templateChanges(opened, { name, preambleTex: preamble, headerTex: header, skillsOpenTex: skillsOpen, sectionOrder: order })));
                 setError(p);
                 if (!p) setOpen(false);
               }}
@@ -693,36 +700,46 @@ function BankSearch({ refresh }: { refresh: unknown }) {
 
 // ---- Page -----------------------------------------------------------------------------------
 
-export function ResumeBank() {
+/**
+ * A part of Recruiting › Resume (app/tabs/resume/ResumeTab.tsx), inside its screen: "bank" is the entries, bullets,
+ * skill lines and search; "templates" is each template's preamble, header, skills opening and
+ * section order, plus Add template.
+ */
+export function ResumeBank({ part }: { part: "bank" | "templates" }) {
   const { data, state, reload } = useResumeBank();
   if (state === "failed" && !data) {
     return (
-      <main className={`screen ${s.wide}`}>
-        <ScreenHeader title="Bullet bank" back="/tabs/recruiting?tab=applications" />
-        <p role="alert" className="muted">
-          Failed.{" "}
-          <button type="button" className="btn btn-sm" onClick={reload}>
-            Retry
-          </button>
-        </p>
-      </main>
+      <p role="alert" className="muted">
+        Failed.{" "}
+        <button type="button" className="btn btn-sm" onClick={reload}>
+          Retry
+        </button>
+      </p>
     );
   }
   if (!data) return <PageSkeleton />;
+  if (part === "templates") {
+    return (
+      <>
+        <p className="faint" style={{ margin: 0, fontSize: "var(--t-sm)" }}>
+          The LaTeX around your bullets, per template. The base resume itself is edited in <Link href={resumeHref("base")}>Base</Link>.
+        </p>
+        <Templates templates={data.templates} />
+      </>
+    );
+  }
   const groups = groupBank(data.entries, data.bullets);
   return (
-    <main className={`screen ${s.wide}`}>
-      <ScreenHeader title="Bullet bank" back="/tabs/recruiting?tab=applications" />
+    <>
       <p className="faint" style={{ margin: 0, fontSize: "var(--t-sm)" }}>
-        Your own bullets, by entry. Editing here changes the bank only; a resume already saved with an application never changes.
-        Base resumes for Copy as prompt are in <Link href="/settings/resumes">Settings › Resumes</Link>.
+        Your own bullets, by entry. Editing here changes the bank only; a resume already saved with an application never changes. To change a base
+        resume, use <Link href={resumeHref("base")}>Base</Link>.
       </p>
       <BankSearch refresh={data} />
       {groups.map((g) => (
         <EntryGroup key={g.kind} kind={g.kind} label={g.label} entries={g.entries} />
       ))}
       <SkillLines lines={data.skillLines} />
-      <Templates templates={data.templates} />
-    </main>
+    </>
   );
 }

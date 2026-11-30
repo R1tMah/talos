@@ -40,6 +40,7 @@ export const ABOUT_TABS: AboutTab[] = [
   { key: "runs", label: "Runs", where: "Tabs", about: "Distance, time and pace for each run, with weekly mileage." },
   { key: "applications", label: "Applications", where: "Tabs > Recruiting", about: "Job applications sent and their status, plus a list of postings to apply to, with reminders." },
   { key: "callbacks", label: "Callbacks", where: "Tabs > Recruiting", about: "Recruiter calls, online assessments and interviews, with scores and outcomes." },
+  { key: "resume", label: "Resume", where: "Recruiting", about: "The base resume for each template (SWE, AI/ML and any added), edited with the same builder as Tailor resume and saved as the base every new one starts from; the bullet bank; the templates' LaTeX; and the Copy as prompt wording, base text and resume files. Always on, kept out of chat and the review packet, and no model is called." },
   { key: "personal", label: "Personal Journal", where: "Tabs > Journals", about: "Personal journal entries in the owner's own words." },
   { key: "journal", label: "Work Journal", where: "Tabs > Journals", about: "Notes on work: what was done, learned, and decided." },
   { key: "content", label: "Content", where: "Tabs > Journals", about: "Ideas for content to make." },

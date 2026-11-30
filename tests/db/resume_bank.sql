@@ -2,6 +2,7 @@
 -- columns, bullet search and the one-time import. Spec tests I25-I36 (the parts the database
 -- decides), K56, K58, D66, S25 (bank search) and the security cases for the new tables.
 -- Names start with "Zz" so nothing here can meet real bank rows; it all rolls back anyway.
+-- The skills_open_tex cases cover 20261130100000_resume_skills_open, which adds that column.
 
 -- ---- Import (I) ------------------------------------------------------------------------------
 -- What scripts/import-resume.mts sends for two small files: Acme in both (one bullet shared,
@@ -31,6 +32,7 @@ select pg_temp.put('payload', $json$
   ],
   "templates": [
     { "name": "Zz SWE", "preamble_tex": "\\documentclass{article}\n% preamble ", "header_tex": "\\begin{center}Zz Name\\end{center}",
+      "skills_open_tex": "\\begin{itemize}[leftmargin=0in, label={}]\n\\small{\\item{",
       "section_order": ["Education", "Experience", "Projects", "Technical Skills"], "base_text": "EXPERIENCE\nZz plain",
       "base_selection": { "entries": [ { "entry_key": "edu", "bullet_keys": [] },
                                        { "entry_key": "beta", "bullet_keys": ["beta#b0"] },
@@ -113,6 +115,9 @@ select pg_temp.ok('#I26 the template gets its preamble, header, section order an
   (select preamble_tex = E'\\documentclass{article}\n% preamble ' and header_tex = '\begin{center}Zz Name\end{center}'
       and section_order = '{Education,Experience,Projects,"Technical Skills"}' and base_text = E'EXPERIENCE\nZz plain'
    from public.resume_templates where id = pg_temp.get('swe')::uuid));
+select pg_temp.ok('the template gets its skills opening exactly as sent, and none (the default) when the payload has none',
+  (select skills_open_tex = E'\\begin{itemize}[leftmargin=0in, label={}]\n\\small{\\item{' from public.resume_templates where id = pg_temp.get('swe')::uuid)
+  and (select skills_open_tex = '' from public.resume_templates where id = pg_temp.get('aiml')::uuid));
 select pg_temp.ok('an empty base_text is stored as none',
   (select base_text is null from public.resume_templates where id = pg_temp.get('aiml')::uuid));
 
@@ -297,6 +302,17 @@ select pg_temp.ok('#K58 fields left null keep their value',
   (select base_text = E'EXPERIENCE\nZz plain' and section_order = '{Education,Experience,Projects,"Technical Skills"}'
    from public.resume_templates where id = pg_temp.get('swe')::uuid));
 select public.undo_action((pg_temp.get('t1')::jsonb->>'action_id')::uuid);
+select pg_temp.put('t2', public.update_resume_template(pg_temp.get('swe')::uuid, p_skills_open_tex => E'  \\begin{itemize}[leftmargin=1in]\n\\small{\\item{ ')::text);
+select pg_temp.ok('#K58 a skills opening edit saves exactly as typed',
+  pg_temp.get('t2')::jsonb->>'status' = 'saved'
+  and (select skills_open_tex = E'  \\begin{itemize}[leftmargin=1in]\n\\small{\\item{ ' from public.resume_templates where id = pg_temp.get('swe')::uuid));
+-- Undo in its own statement: a later subquery in the same statement would still see the edit.
+select pg_temp.put('t2u', public.undo_action((pg_temp.get('t2')::jsonb->>'action_id')::uuid)->>'status');
+select pg_temp.ok('#K58 Undo restores the skills opening',
+  pg_temp.get('t2u') = 'done'
+  and (select skills_open_tex = E'\\begin{itemize}[leftmargin=0in, label={}]\n\\small{\\item{' from public.resume_templates where id = pg_temp.get('swe')::uuid));
+select pg_temp.ok('a skills opening over 2,000 characters is refused',
+  (public.update_resume_template(pg_temp.get('swe')::uuid, p_skills_open_tex => repeat('x', 2001))->>'status') = 'invalid');
 select pg_temp.ok('Undo restores the template',
   (select preamble_tex = E'\\documentclass{article}\n% preamble ' from public.resume_templates where id = pg_temp.get('swe')::uuid));
 select pg_temp.ok('base_selection naming an unknown row is refused',
@@ -317,8 +333,9 @@ select pg_temp.ok('slice 1''s base text editing still works on a template with L
 -- #D66 Add template copies an existing one under a new name; editing the copy never changes the original.
 select pg_temp.put('c1', public.add_resume_template(pg_temp.get('swe')::uuid, ' Zz Startup ')::text);
 select pg_temp.put('copy', pg_temp.get('c1')::jsonb->'row'->>'id');
-select pg_temp.ok('#D66 Add template copies preamble, header, section order, base selection and base text under the new name',
-  (select c.name = 'Zz Startup' and c.preamble_tex = o.preamble_tex and c.header_tex = o.header_tex and c.section_order = o.section_order
+select pg_temp.ok('#D66 Add template copies preamble, header, skills opening, section order, base selection and base text under the new name',
+  (select c.name = 'Zz Startup' and c.preamble_tex = o.preamble_tex and c.header_tex = o.header_tex and c.skills_open_tex = o.skills_open_tex
+      and c.section_order = o.section_order
       and c.base_selection = o.base_selection and c.base_text = o.base_text and c.id <> o.id
    from public.resume_templates c, public.resume_templates o
    where c.id = pg_temp.get('copy')::uuid and o.id = pg_temp.get('swe')::uuid)
@@ -446,4 +463,5 @@ select pg_temp.ok('undo covers the bank tables, and still covers slice 1''s and 
 select pg_temp.ok('every logged template row carries the LaTeX columns, so older Undo still works',
   not exists (select 1 from public.actions
               where table_name = 'resume_templates'
-                and ((after is not null and not after ? 'preamble_tex') or (before is not null and not before ? 'base_selection'))));
+                and ((after is not null and not after ? 'preamble_tex') or (before is not null and not before ? 'base_selection')
+                     or (after is not null and not after ? 'skills_open_tex') or (before is not null and not before ? 'skills_open_tex'))));

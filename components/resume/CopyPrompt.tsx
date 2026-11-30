@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Segmented } from "@/components/ui";
 import { fillPrompt, hasJobDescription } from "@/lib/resume";
+import { resumeHref } from "@/lib/resumeTab";
 import { lastBase, rememberBase, usePromptSources, type JobTarget } from "@/lib/resumeData";
+import { baseHref } from "./UseAsBase";
 import s from "./resume.module.css";
 
 /**
@@ -90,8 +92,8 @@ export function CopyPrompt({ target }: { target: JobTarget }) {
           ) : (
             data && chosen && !chosen.text.trim() && (
               <p className={s.warn}>
-                No {chosen.name} base resume yet, so the resume part will be empty. Paste it in{" "}
-                <Link href="/settings/resumes">Settings › Resumes</Link>.
+                No {chosen.name} base resume yet, so the resume part will be empty. Save one in{" "}
+                <Link href={baseHref(chosen.id)}>Resume › Base</Link>, or paste it in <Link href={resumeHref("files")}>Resume › Files &amp; prompt</Link>.
               </p>
             )
           )}

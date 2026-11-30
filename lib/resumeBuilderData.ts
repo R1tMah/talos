@@ -7,7 +7,7 @@
 import { createClient } from "@/utils/supabase/client";
 import type { Json } from "./database.types";
 import type { BankBulletRow } from "./resumeBank";
-import type { DraftOwner, StoredDraft } from "./resumeBuilder";
+import type { DraftOwner, JobOwner, StoredDraft } from "./resumeBuilder";
 import { carryDrafts, draftKey, pickKey, readStoredDraft } from "./resumeBuilder";
 import { texHash, type Selection } from "./resumeTex/index";
 
@@ -17,7 +17,7 @@ export type SnapshotResult = { status: "saved"; actionId: string | null } | { st
  * Saves what Copy LaTeX copied: the exact tex, its SHA-256 (the database checks it), the frozen
  * selection and the template. The same tex already saved for this item comes back 'exists'.
  */
-export async function saveSnapshot(owner: DraftOwner, templateId: string | null, selection: Selection, tex: string): Promise<SnapshotResult> {
+export async function saveSnapshot(owner: JobOwner, templateId: string | null, selection: Selection, tex: string): Promise<SnapshotResult> {
   const hash = await texHash(tex);
   const { data, error } = await createClient().rpc("save_resume_snapshot", {
     p_application_id: owner.kind === "application" ? owner.id : null,
@@ -68,6 +68,17 @@ export function storeDraft(owner: DraftOwner, d: StoredDraft): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * The Base section only: drops its stored draft for a template once the draft is exactly the
+ * saved base, so a later visit rebuilds it from the saved base and the bank as they are then
+ * (after an Undo, or a bank edit) instead of showing an old copy as unsaved changes.
+ */
+export function forgetBaseDraft(templateId: string): void {
+  try {
+    localStorage.removeItem(draftKey({ kind: "base" }, templateId));
+  } catch {}
 }
 
 /** The base last picked in this item's builder. */

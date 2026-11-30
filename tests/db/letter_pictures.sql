@@ -1,0 +1,98 @@
+-- Letter pictures (20261127100000): the owner can add pictures to a new or sealed letter
+-- but can't read, list or sign them until the letter is open; an open letter's pictures
+-- can be read but not added to or deleted from the app; paths that aren't
+-- <uuid>/<name>.jpg are refused or simply match nothing, without errors.
+--
+-- Objects are written straight into storage.objects here (what the Storage API does
+-- under the owner's role), so the policies are what's tested, not the API.
+
+select pg_temp.put('sealed', '11111111-2222-4333-8444-555555555551');
+select pg_temp.put('opened', '11111111-2222-4333-8444-555555555552');
+select pg_temp.put('new', '11111111-2222-4333-8444-555555555553');
+
+-- A sealed letter with one picture marker, sealed with an id the app chose.
+select pg_temp.ok('a letter can be sealed with an id the app chose',
+  pg_temp.err(format(
+    'insert into public.future_letters (id, body, deliver_at) values (%L, %L, now() + interval ''1 year'')',
+    pg_temp.get('sealed'), 'ZZ before' || chr(10) || '[[picture:' || pg_temp.get('sealed') || '/a.jpg]]' || chr(10) || 'after'
+  )) is null);
+
+-- A letter that will be opened below; sealed for now so its picture can be added.
+select pg_temp.ok('a second letter seals',
+  pg_temp.err(format(
+    'insert into public.future_letters (id, body, deliver_at) values (%L, %L, now() + interval ''1 year'')',
+    pg_temp.get('opened'), '[[picture:' || pg_temp.get('opened') || '/b.jpg]]'
+  )) is null);
+
+-- ---- Adding ----------------------------------------------------------------------------
+
+select pg_temp.ok('a picture can be added for a letter that does not exist yet',
+  pg_temp.err(format('insert into storage.objects (bucket_id, name) values (''letter-pictures'', %L)', pg_temp.get('new') || '/n.jpg')) is null);
+select pg_temp.ok('a picture can be added to a sealed letter',
+  pg_temp.err(format('insert into storage.objects (bucket_id, name) values (''letter-pictures'', %L)', pg_temp.get('sealed') || '/a.jpg')) is null);
+select pg_temp.ok('a picture can be added to the letter that is about to open',
+  pg_temp.err(format('insert into storage.objects (bucket_id, name) values (''letter-pictures'', %L)', pg_temp.get('opened') || '/b.jpg')) is null);
+select pg_temp.ok('a path whose folder is not a uuid is refused',
+  pg_temp.err('insert into storage.objects (bucket_id, name) values (''letter-pictures'', ''not-a-uuid/x.jpg'')') = '42501');
+select pg_temp.ok('a path that is not <uuid>/<name>.jpg is refused',
+  pg_temp.err(format('insert into storage.objects (bucket_id, name) values (''letter-pictures'', %L)', pg_temp.get('new') || '/deep/x.jpg')) = '42501');
+
+-- ---- Reading a sealed letter's pictures ------------------------------------------------
+
+select pg_temp.ok('a sealed letter''s picture cannot be read',
+  not exists (select 1 from storage.objects where bucket_id = 'letter-pictures' and name = pg_temp.get('sealed') || '/a.jpg'));
+select pg_temp.ok('a picture for a letter not sealed yet cannot be read either',
+  not exists (select 1 from storage.objects where bucket_id = 'letter-pictures' and name = pg_temp.get('new') || '/n.jpg'));
+select pg_temp.ok('listing the bucket shows no sealed picture',
+  not exists (select 1 from storage.objects where bucket_id = 'letter-pictures' and name like '11111111-2222-4333-8444-%'));
+select pg_temp.ok('a delete does not hand back a sealed picture''s row',
+  pg_temp.err(format(
+    'do $d$ begin if exists (with d as (delete from storage.objects where bucket_id = ''letter-pictures'' and name = %L returning name) select 1 from d) then raise exception ''returned''; end if; end $d$',
+    pg_temp.get('sealed') || '/a.jpg')) is null);
+-- Counting is allowed, without the body.
+select pg_temp.ok('a sealed letter''s pictures are counted',
+  (select n from public.letter_picture_counts() where id = pg_temp.get('sealed')::uuid) = 1);
+select pg_temp.ok('the body still cannot be selected',
+  pg_temp.err('select body from public.future_letters') = '42501');
+
+-- ---- The letter opens (as the server would) --------------------------------------------
+
+reset role;
+update public.future_letters set deliver_at = now() - interval '1 minute', written_at = now() - interval '1 day', opened_at = now()
+where id = pg_temp.get('opened')::uuid;
+set local role authenticated;
+
+select pg_temp.ok('an open letter''s picture can be read',
+  exists (select 1 from storage.objects where bucket_id = 'letter-pictures' and name = pg_temp.get('opened') || '/b.jpg'));
+select pg_temp.ok('the sealed letter''s picture still cannot',
+  not exists (select 1 from storage.objects where bucket_id = 'letter-pictures' and name = pg_temp.get('sealed') || '/a.jpg'));
+select pg_temp.ok('an open letter is not counted as sealed',
+  not exists (select 1 from public.letter_picture_counts() where id = pg_temp.get('opened')::uuid));
+select pg_temp.ok('no picture can be added to an open letter',
+  pg_temp.err(format('insert into storage.objects (bucket_id, name) values (''letter-pictures'', %L)', pg_temp.get('opened') || '/late.jpg')) = '42501');
+
+select pg_temp.err(format('update storage.objects set name = %L where bucket_id = ''letter-pictures'' and name = %L',
+  pg_temp.get('opened') || '/moved.jpg', pg_temp.get('opened') || '/b.jpg'));
+select pg_temp.ok('a picture cannot be renamed or replaced (no UPDATE policy)',
+  exists (select 1 from storage.objects where bucket_id = 'letter-pictures' and name = pg_temp.get('opened') || '/b.jpg'));
+
+-- Supabase blocks plain SQL deletes on storage tables unless this is set; the policies
+-- are what's under test, so allow the statement through.
+select set_config('storage.allow_delete_query', 'true', true);
+select pg_temp.err(format('delete from storage.objects where bucket_id = ''letter-pictures'' and name = %L', pg_temp.get('opened') || '/b.jpg'));
+select pg_temp.ok('an open letter''s picture cannot be deleted from the app',
+  exists (select 1 from storage.objects where bucket_id = 'letter-pictures' and name = pg_temp.get('opened') || '/b.jpg'));
+
+-- ---- Paths that aren't a letter's ------------------------------------------------------
+
+reset role;
+insert into storage.objects (bucket_id, name) values ('letter-pictures', 'not-a-uuid/x.jpg');
+set local role authenticated;
+
+select pg_temp.ok('a picture under a non-uuid folder is never readable, and reading does not raise',
+  pg_temp.err('select count(*) from storage.objects where bucket_id = ''letter-pictures''') is null
+  and not exists (select 1 from storage.objects where bucket_id = 'letter-pictures' and name = 'not-a-uuid/x.jpg'));
+select pg_temp.ok('a non-uuid folder reads as no letter',
+  public.letter_picture_letter('not-a-uuid/x.jpg') is null
+  and public.letter_picture_letter('x.jpg') is null
+  and public.letter_picture_letter(pg_temp.get('new') || '/n.jpg') = pg_temp.get('new')::uuid);

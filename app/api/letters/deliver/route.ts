@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { renderLetter } from "@/lib/email/letter";
 import { sendToSelf } from "@/lib/google/gmail";
+import { letterEmailPictures } from "@/lib/letterPictures";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 const fromCron = (req: Request) => {
@@ -38,8 +39,9 @@ export async function POST(req: Request) {
   let sent = 0;
   for (const letter of due.data) {
     try {
-      const mail = renderLetter(letter, settings.data.timezone, new URL(req.url).origin);
-      await sendToSelf(admin, mail.subject, mail.text, mail.html);
+      const pictures = await letterEmailPictures(admin, letter);
+      const mail = renderLetter(letter, settings.data.timezone, new URL(req.url).origin, pictures.cids);
+      await sendToSelf(admin, mail.subject, mail.text, mail.html, pictures.inline);
       await admin.from("future_letters").update({ emailed_at: new Date().toISOString(), email_error: null }).eq("id", letter.id);
       sent++;
     } catch (e) {

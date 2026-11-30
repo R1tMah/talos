@@ -4524,40 +4524,20 @@ button.cal-day:active {
 }
 
 /* ---- Future Letters ---- */
-.letter-composer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-  padding: var(--s-4);
-}
 
-.letter-text {
-  min-height: 260px;
-  padding: var(--s-3);
-  resize: vertical;
-  font: inherit;
-  line-height: 1.55;
-}
 
 /* Blind paste: the text is there but not drawn. The caret still shows where you are. */
-.letter-hidden {
+.letter-writer textarea.letter-hidden {
   color: transparent;
   caret-color: var(--accent);
   text-shadow: none;
 }
 
-.letter-hidden::selection {
+.letter-writer textarea.letter-hidden::selection {
   color: transparent;
   background: var(--accent-soft);
 }
 
-.letter-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-3);
-  font-size: var(--t-sm);
-}
 
 .letter-hide {
   display: flex;
@@ -4565,16 +4545,7 @@ button.cal-day:active {
   gap: var(--s-2);
 }
 
-.letter-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-1);
-}
 
-.letter-note {
-  font-size: var(--t-xs);
-  margin: 0;
-}
 
 .letter-problem {
   color: var(--danger);
@@ -4635,21 +4606,8 @@ button.cal-day:active {
   flex: 1 1 150px;
 }
 
-.letter-open {
-  padding: var(--s-3) var(--s-4);
-}
 
-.letter-open summary {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--s-3);
-  cursor: pointer;
-  list-style: none;
-}
 
-.letter-open summary::-webkit-details-marker {
-  display: none;
-}
 
 .letter-body {
   margin: var(--s-3) 0;
@@ -4658,6 +4616,171 @@ button.cal-day:active {
   font-family: Georgia, "Times New Roman", serif;
   font-size: 1.02rem;
   line-height: 1.6;
+}
+
+.letter-write {
+  width: 100%;
+  margin-bottom: var(--s-3);
+}
+
+.letter-list {
+  margin-top: var(--s-3);
+}
+
+.letter-empty {
+  margin-top: var(--s-3);
+}
+
+/* The writer and the reader: the .editor overlay, kept above the iOS keyboard. */
+html.kb-open .letter-writer {
+  bottom: var(--kb);
+}
+
+.letter-strip {
+  max-width: 560px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--gutter);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--t-sm);
+}
+
+.letter-strip-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-3);
+}
+
+.letter-strip-field {
+  flex: 1 1 140px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.letter-strip-field .input {
+  padding-block: 6px;
+}
+
+.letter-count {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+}
+
+/* Hide text on: thumbnails go too, and the text box is shorter while the keyboard is up. */
+.letter-pics-note {
+  max-width: 560px;
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--s-2) var(--gutter) calc(var(--safe-b) + var(--s-2));
+  font-size: var(--t-sm);
+}
+
+.letter-pics {
+  max-width: 560px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  gap: var(--s-2);
+  overflow-x: auto;
+  padding: var(--s-2) var(--gutter) calc(var(--safe-b) + var(--s-2));
+  border-top: 1px solid var(--border);
+}
+
+html.kb-open .letter-pics,
+html.kb-open .letter-pics-note {
+  padding-bottom: var(--s-2);
+}
+
+.letter-thumb {
+  position: relative;
+  flex: none;
+  margin: 0;
+  width: 64px;
+  height: 64px;
+}
+
+.letter-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 10px;
+  display: block;
+}
+
+.letter-thumb figcaption {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: var(--t-xs);
+  text-align: center;
+}
+
+.letter-thumb-x {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.letter-row-btn {
+  width: 100%;
+  text-align: left;
+  align-items: center;
+}
+
+.letter-chev {
+  flex: none;
+  font-size: 1.3rem;
+}
+
+.letter-read {
+  flex: 1;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: var(--s-4) var(--gutter) calc(var(--safe-b) + var(--s-6));
+}
+
+.letter-pic {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: var(--s-3) 0;
+  border-radius: 10px;
+}
+
+.letter-pic-wait,
+.letter-pic-missing {
+  width: 100%;
+  min-height: 72px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--text-3);
+  font-family: inherit;
+  font-size: var(--t-sm);
 }
 
 /* Hidden but still reachable by keyboard and screen readers (e.g. a file input behind a styled picker). */

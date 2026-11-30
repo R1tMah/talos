@@ -1,0 +1,55 @@
+// Future Letters' pictures, server side, with the service-role client (it bypasses the
+// bucket's policies, so these only run from route handlers that have already decided the
+// letter may be emailed or removed). The browser can never read a sealed letter's
+// pictures: migration 20261127100000.
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/database.types";
+import type { InlineImage } from "@/lib/google/gmail";
+import { LETTER_PICTURES_BUCKET, letterParts, ownPicture } from "@/lib/letters";
+
+type Admin = SupabaseClient<Database>;
+
+/** Gmail takes up to 35 MB a message; base64 adds a third, so the pictures stop well short. */
+const EMAIL_PICTURE_BUDGET = 24 * 1024 * 1024;
+
+/**
+ * An opened letter's pictures as inline email images, and which path each is attached as
+ * (path -> Content-ID). Only the letter's own pictures are fetched: a marker naming another
+ * letter's folder is never followed, so one letter can't pull out another's sealed picture.
+ * A picture that can't be downloaded, or doesn't fit, is left out (it reads "[picture
+ * unavailable]" in the email).
+ */
+export async function letterEmailPictures(admin: Admin, letter: { id: string; body: string }) {
+  const paths = [...new Set(letterParts(letter.body).flatMap((p) => (p.kind === "picture" && ownPicture(letter.id, p.path) ? [p.path] : [])))];
+  const inline: InlineImage[] = [];
+  const cids = new Map<string, string>();
+  let total = 0;
+  for (const [i, path] of paths.entries()) {
+    const { data, error } = await admin.storage.from(LETTER_PICTURES_BUCKET).download(path);
+    if (error || !data) continue;
+    const bytes = new Uint8Array(await data.arrayBuffer());
+    if (total + bytes.length > EMAIL_PICTURE_BUDGET) continue;
+    total += bytes.length;
+    const cid = `picture-${i + 1}@talos`;
+    inline.push({ cid, contentType: "image/jpeg", filename: `picture-${i + 1}.jpg`, data: bytes });
+    cids.set(path, cid);
+  }
+  return { inline, cids };
+}
+
+/** Removes every picture in a letter's folder. Throws when the folder can't be listed or emptied. */
+export async function removeLetterPictures(admin: Admin, letterId: string): Promise<number> {
+  const bucket = admin.storage.from(LETTER_PICTURES_BUCKET);
+  let removed = 0;
+  for (;;) {
+    const { data, error } = await bucket.list(letterId, { limit: 100 });
+    if (error) throw new Error(`couldn't list pictures: ${error.message}`);
+    const files = data.filter((f) => f.id != null).map((f) => `${letterId}/${f.name}`);
+    if (!files.length) return removed;
+    const del = await bucket.remove(files);
+    if (del.error) throw new Error(`couldn't remove pictures: ${del.error.message}`);
+    if (!del.data.length) throw new Error("couldn't remove pictures"); // listed but not removed: don't loop
+    removed += del.data.length;
+  }
+}

@@ -2632,6 +2632,14 @@ export type Database = {
       update_saved_spend: { Args: { p_id: string; p_name: string; p_aliases: string[]; p_amount: number | null; p_category: string; p_tool?: string }; Returns: Json }
       delete_saved_spend: { Args: { p_id: string; p_tool?: string }; Returns: Json }
       log_saved_spend: { Args: { p_date: string; p_id: string; p_count?: number; p_amount?: number | null; p_tool?: string }; Returns: Json }
+      letter_picture_counts: {
+        Args: never
+        Returns: {
+          id: string
+          n: number
+        }[]
+      }
+      letter_picture_letter: { Args: { p_name: string }; Returns: string | null }
       opened_letters: {
         Args: never
         Returns: {

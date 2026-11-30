@@ -261,20 +261,13 @@ describe("log_weight", () => {
     expect(await weigh(m, { value: 164, unit: "bananas", source_text: "164" })).toMatchObject({ status: "refused", code: "invalid_input" });
   });
 
-  it("logged_on picks another day; a future, malformed or very old date is refused", async () => {
+  it("a weight always goes on today: day words and logged_on are ignored, and 2am is still the previous logical day", async () => {
     const m = model();
-    expect(receipt(await weigh(m, { value: 164, logged_on: "2026-11-27", source_text: "164 on friday" })).logical_date).toBe("2026-11-27");
-    expect(await weigh(m, { value: 164, logged_on: "2026-11-30", source_text: "164" })).toMatchObject({ status: "refused", code: "future_date" });
-    expect(await weigh(m, { value: 164, logged_on: "2026-02-30", source_text: "164" })).toMatchObject({ status: "refused", code: "invalid_input" });
-    expect(await weigh(m, { value: 164, logged_on: "2025-11-29", source_text: "164" })).toMatchObject({ status: "refused", code: "too_old" });
-  });
-
-  it("the day the owner's words name is used, and a logged_on that contradicts them is asked", async () => {
-    const m = model();
-    expect(receipt(await weigh(m, { value: 164, source_text: "164 yesterday" })).logical_date).toBe("2026-11-28");
-    expect(await weigh(m, { value: 165, logged_on: "2026-11-28", source_text: "165 today" }))
-      .toEqual({ status: "needs_input", question: "Which day is this weight for: Nov 29 or Nov 28?", options: [TODAY, "2026-11-28"] });
+    expect(receipt(await weigh(m, { value: 164, source_text: "164 yesterday" })).logical_date).toBe(TODAY);
+    expect(receipt(await weigh(m, { value: 165, logged_on: "2026-11-27", source_text: "165 on friday" })).logical_date).toBe(TODAY);
     expect(m.live("weights")).toHaveLength(1);
+    // 2am on Nov 29: the logical day is still Nov 28.
+    expect(receipt(await weigh(model(), { value: 164, source_text: "164 last night" }, TWO_AM)).logical_date).toBe("2026-11-28");
   });
 
   it("a unit is read from the word after the number: '164 lb ... down 1 kg' with unit kg is asked, not saved as 361.6 lb", async () => {
@@ -289,45 +282,10 @@ describe("log_weight", () => {
     expect(await weigh(model(), { value: 350, source_text: "lunch was 350 calories" })).toMatchObject({ status: "refused", code: "not_a_weight" });
   });
 
-  it("a date written in the message decides the day; a logged_on that disagrees is asked", async () => {
-    const m = model();
-    expect(receipt(await weigh(m, { value: 164, source_text: "164 on 2026-11-28" })).logical_date).toBe("2026-11-28");
-    expect(await weigh(m, { value: 163, logged_on: "2026-11-27", source_text: "163 on 2026-11-28" })).toMatchObject({ status: "needs_input", options: ["2026-11-28", "2026-11-27"] });
-    expect(receipt(await weigh(m, { value: 162, source_text: "162 3 days ago" })).logical_date).toBe("2026-11-26");
-  });
-
-  it("words naming several days need logged_on, and it must be one of them", async () => {
-    const m = model();
-    expect(await weigh(m, { value: 164, source_text: "164 yesterday, logging it today" })).toMatchObject({ status: "needs_input", options: ["2026-11-28", TODAY] });
-    expect(receipt(await weigh(m, { value: 164, logged_on: "2026-11-28", source_text: "164 yesterday, logging it today" })).logical_date).toBe("2026-11-28");
-    expect(await weigh(m, { value: 165, logged_on: "2026-11-20", source_text: "165 yesterday, logging it today" })).toMatchObject({ status: "needs_input" });
-  });
-
-  it("no day in the words: a logged_on for another day is asked, since nothing in the message says so", async () => {
-    const m = model();
-    expect(await weigh(m, { value: 164, logged_on: "2026-11-27", source_text: "164" })).toMatchObject({ status: "needs_input", options: [TODAY, "2026-11-27"] });
-    expect(writes(m)).toEqual([]);
-  });
-
   it("a minus sign or a hyphenated unit makes a number not a weight", async () => {
     expect(await weigh(model(), { value: 164, source_text: "-164 lb" })).toMatchObject({ status: "refused", code: "not_a_weight" });
     expect(receipt(await weigh(model(), { value: 164, source_text: "164 lb, lunch was a 350-calorie bowl" })).weight_lb).toBe(164);
     expect(receipt(await weigh(model(), { value: 164, source_text: "164 on 2026-11-28" })).weight_lb).toBe(164);
-  });
-
-  it("a slash pair (a date or a rating, '10/10') is never placed: with no logged_on it asks, never saves to a guessed day", async () => {
-    const m = model();
-    expect(await weigh(m, { value: 164, source_text: "164 lb, energy 10/10" })).toEqual({ status: "needs_input", question: "Which day is this weight for? (YYYY-MM-DD)" });
-    expect(await weigh(m, { value: 164, source_text: "164 on 11/28" })).toMatchObject({ status: "needs_input" });
-    expect(writes(m)).toEqual([]);
-    expect(receipt(await weigh(m, { value: 164, logged_on: "2026-11-28", source_text: "164 on 11/28" })).logical_date).toBe("2026-11-28");
-  });
-
-  it("spelled-out counts and 'last night' after midnight land on the right day", async () => {
-    expect(receipt(await weigh(model(), { value: 164, source_text: "164 two days ago" })).logical_date).toBe("2026-11-27");
-    // 2am on Nov 29: the logical day is Nov 28, and last night (10pm Nov 28) is that same day.
-    expect(receipt(await weigh(model(), { value: 164, source_text: "164 last night at 10 pm" }, TWO_AM)).logical_date).toBe("2026-11-28");
-    expect(receipt(await weigh(model(), { value: 164, source_text: "164 last night" })).logical_date).toBe("2026-11-28");
   });
 
   it("the same value again writes nothing and offers no Undo of its own; 'last' still reaches the write that's there (a retry is safe)", async () => {
@@ -407,7 +365,7 @@ describe("undo_last", () => {
 
   it("#18 undoing twice is refused, and never walks back into an older write", async () => {
     const m = model();
-    receipt(await weigh(m, { value: 163, logged_on: "2026-11-28", source_text: "163 yesterday" }));
+    await TOOLS.log_weight.commit({ date: "2026-11-28", weight_lb: 163, note: null }, m.db as never);
     const w = receipt(await weigh(m, { value: 164, source_text: "164" }));
     receipt(await undo(m, { source_text: "undo" }));
     expect(await undo(m, { source_text: "undo" })).toMatchObject({ status: "refused", code: "already_undone" });
@@ -420,11 +378,12 @@ describe("undo_last", () => {
     receipt(await weigh(m, { value: 164, source_text: "164" }));
     receipt(await weigh(m, { value: 166, source_text: "166" }));
     receipt(await undo(m, { source_text: "undo" }));
-    const w = receipt(await weigh(m, { value: 165, logged_on: "2026-11-28", source_text: "165 yesterday" }));
-    receipt(await undo(m, { which: w.action_id, source_text: "undo" }));
+    // A weight on another day (chat can log one), then undo it: soft-deleted, still there.
+    const c = (await TOOLS.log_weight.commit({ date: "2026-11-28", weight_lb: 165, note: null }, m.db as never)) as { actionId: string };
+    receipt(await undo(m, { which: c.actionId, source_text: "undo" }));
     expect(m.tables.weights).toHaveLength(2);
     expect(m.tables.actions).toHaveLength(5);
-    expect(m.tables.weights.find((x) => x.id === w.row_id)!.deleted_at).toEqual(expect.any(String));
+    expect(m.tables.weights.find((x) => x.logical_date === "2026-11-28")!.deleted_at).toEqual(expect.any(String));
   });
 
   it("#19a undoing a same-day replace restores the earlier value", async () => {

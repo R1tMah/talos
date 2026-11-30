@@ -6,8 +6,9 @@
 // log_spending writes through saveSpending, the function chat's log_spending uses
 // (lib/agent/tools.ts), for today's logical day, with an amount the owner typed with a $.
 // spending_totals reads the Spending tab's numbers: this month and the last 30 days, by
-// category, from the same summaries the tab shows (lib/spending.ts), over the rows logged by
-// hand: a row added from a bank transaction (finance_transaction_id) is Finances data, left out.
+// category, from the same summaries the tab shows (lib/spending.ts), over every spending row,
+// including ones the owner added from a bank transaction ("Add to spending"): the owner chose
+// to count those, so the totals match the Spending tab and the weekly email. No bank data is read.
 
 import { saveSpending } from "@/lib/agent/tools";
 import { fmtDay } from "@/lib/date";
@@ -103,7 +104,7 @@ const spendingTotals: ConnectorTool = {
   title: "Spending totals",
   description:
     "The owner's logged spending from TALOS Spending, totalled by category: this calendar month so far and the last 30 days (both through today). " +
-    "Manual spending only: rows added from a bank transaction aren't counted, and no bank data is read. A period with nothing logged says \"no entries\". Report the numbers as returned; no advice or judgments.",
+    "Everything in the Spending tab, including rows the owner added there from a bank transaction; no bank data is read. A period with nothing logged says \"no entries\". Report the numbers as returned; no advice or judgments.",
   annotations: { readOnlyHint: true, destructiveHint: false },
   inputSchema: { type: "object", additionalProperties: false, properties: {} },
 
@@ -113,7 +114,7 @@ const spendingTotals: ConnectorTool = {
     const monthStart = `${month}-01` < SPENDING_SINCE ? SPENDING_SINCE : `${month}-01`;
     const from = [monthStart, rollingStart(today)].sort()[0];
     const { data, error } = await db.from("spending").select("id, logical_date, created_at, amount, what, category")
-      .is("deleted_at", null).is("finance_transaction_id", null).gte("logical_date", from).lte("logical_date", today);
+      .is("deleted_at", null).gte("logical_date", from).lte("logical_date", today);
     if (error || !data) throw new Error("couldn't read spending");
     const all: Spend[] = data.map((r) => ({
       id: r.id, date: r.logical_date, time: r.created_at, amount: Number(r.amount), what: r.what,

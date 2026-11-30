@@ -26,7 +26,7 @@ The tools enforce the rules; this is how to use them well.
 ## Spending
 
 - Money spent that isn't food they ate: `log_spending`, one call per purchase, with the amount only if they typed it with a $. Food with a price goes through `log_food`'s `price`.
-- "How much have I spent": `spending_totals`, this month and the last 30 days. It's the Spending tab's logged spending only, never bank data.
+- "How much have I spent": `spending_totals`, this month and the last 30 days. The same totals as the Spending tab; it never reads bank data.
 
 ## Talos Improvements
 

@@ -700,14 +700,14 @@ describe("chat's writes after the extraction", () => {
 // ---- Review round 1 fixes ----------------------------------------------------------------------
 
 describe("review round 1", () => {
-  it("R1-1 spending_totals leaves out rows added from a bank transaction", async () => {
+  it("spending_totals counts rows the owner added from a bank transaction, as the Spending tab does", async () => {
     const DEC3 = new Date("2026-12-03T17:00:00Z");
     const row = (id: string, amount: number, fin: string | null) =>
       ({ id, created_at: "2026-12-02T12:00:00Z", logical_date: "2026-12-02", amount, what: id, category: "Groceries", note: null, food_log_id: null, finance_transaction_id: fin, deleted_at: null });
     const m = model({ spending: [row("hand", 20, null), row("bank", 80, "tx1")] });
     const d = data(await run(m, "spending_totals", {}, DEC3));
-    expect(d.this_month).toMatchObject({ total: 20, entries: 1 });
-    expect(d.last_30_days).toMatchObject({ total: 20, entries: 1 });
+    expect(d.this_month).toMatchObject({ total: 100, entries: 2 });
+    expect(d.last_30_days).toMatchObject({ total: 100, entries: 2 });
   });
 
   it("R1-3 a number with a thousands comma is read whole: 1,200 is 1200, and 200 isn't in it", async () => {

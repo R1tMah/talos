@@ -22,16 +22,24 @@ const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64");
 const encodedWord = (s: string) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${b64(s)}?=`);
 const lines76 = (s: string) => s.replace(/.{1,76}/g, "$&\r\n");
 
-/** The RFC 2822 message: plain text and HTML alternatives, both base64. Pure, for tests. */
-export function mimeMessage(to: string, subject: string, text: string, html: string): string {
-  const boundary = `talos-${Math.random().toString(36).slice(2)}`;
-  return [
-    `To: ${to}`,
-    `From: TALOS <${to}>`,
-    `Subject: ${encodedWord(subject)}`,
-    "MIME-Version: 1.0",
-    `Content-Type: multipart/alternative; boundary="${boundary}"`,
-    "",
+/** An image shown inside the HTML (`<img src="cid:…">`), sent as a multipart/related part. */
+export interface InlineImage {
+  cid: string;
+  contentType: string;
+  filename: string;
+  data: Uint8Array;
+}
+
+const boundaryFor = (kind = "") => `talos-${kind}${Math.random().toString(36).slice(2)}`;
+const imageType = (t: string) => (/^image\/[a-z0-9.+-]+$/i.test(t) ? t : "application/octet-stream");
+
+/**
+ * The RFC 2822 message: plain text and HTML alternatives, both base64. With inline images,
+ * the alternatives go inside a multipart/related along with each image. Pure, for tests.
+ */
+export function mimeMessage(to: string, subject: string, text: string, html: string, inline: InlineImage[] = []): string {
+  const boundary = boundaryFor();
+  const alternative = [
     `--${boundary}`,
     "Content-Type: text/plain; charset=UTF-8",
     "Content-Transfer-Encoding: base64",
@@ -43,22 +51,61 @@ export function mimeMessage(to: string, subject: string, text: string, html: str
     "",
     lines76(b64(html)),
     `--${boundary}--`,
+  ];
+  const headers = [`To: ${to}`, `From: TALOS <${to}>`, `Subject: ${encodedWord(subject)}`, "MIME-Version: 1.0"];
+  if (!inline.length) {
+    return [...headers, `Content-Type: multipart/alternative; boundary="${boundary}"`, "", ...alternative, ""].join("\r\n");
+  }
+  const related = boundaryFor("rel-");
+  const safe = (s: string) => s.replace(/[^A-Za-z0-9@._-]/g, "_");
+  return [
+    ...headers,
+    `Content-Type: multipart/related; type="multipart/alternative"; boundary="${related}"`,
+    "",
+    `--${related}`,
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    "",
+    ...alternative,
+    ...inline.flatMap((img) => [
+      `--${related}`,
+      `Content-Type: ${imageType(img.contentType)}; name="${safe(img.filename)}"`,
+      "Content-Transfer-Encoding: base64",
+      `Content-ID: <${safe(img.cid)}>`,
+      `Content-Disposition: inline; filename="${safe(img.filename)}"`,
+      "",
+      lines76(Buffer.from(img.data).toString("base64")),
+    ]),
+    `--${related}--`,
     "",
   ].join("\r\n");
 }
 
-/** Sends one email from the connected account to that same account. */
-export async function sendToSelf(admin: Admin, subject: string, text: string, html: string): Promise<void> {
+const UPLOAD_URL = "https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media";
+
+/**
+ * Sends one email from the connected account to that same account. With inline images
+ * it goes through Gmail's upload endpoint (up to 35 MB) instead of the JSON one.
+ */
+export async function sendToSelf(admin: Admin, subject: string, text: string, html: string, inline: InlineImage[] = []): Promise<void> {
   const { data } = await admin.from("google_auth").select("email").eq("id", 1).maybeSingle();
   if (!data?.email) throw new Error("Google isn't connected. Connect it from a Watch calendar's settings.");
-  const raw = Buffer.from(mimeMessage(data.email, subject, text, html), "utf8").toString("base64url");
-  const res = await fetch(SEND_URL, {
-    method: "POST",
-    headers: { authorization: `Bearer ${await accessToken(admin)}`, "content-type": "application/json" },
-    body: JSON.stringify({ raw }),
-    cache: "no-store",
-    signal: AbortSignal.timeout(15_000),
-  });
+  const message = mimeMessage(data.email, subject, text, html, inline);
+  const token = await accessToken(admin);
+  const res = inline.length
+    ? await fetch(UPLOAD_URL, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "message/rfc822" },
+      body: message,
+      cache: "no-store",
+      signal: AbortSignal.timeout(60_000),
+    })
+    : await fetch(SEND_URL, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ raw: Buffer.from(message, "utf8").toString("base64url") }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
   if (res.status === 403) {
     const why = (await res.json().catch(() => ({}))) as { error?: { details?: { reason?: string }[]; errors?: { reason?: string }[] } };
     const reasons = [...(why.error?.details ?? []), ...(why.error?.errors ?? [])].map((d) => d.reason);

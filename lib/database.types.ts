@@ -120,6 +120,8 @@ export type Database = {
           created_at: string
           deleted_at: string | null
           id: string
+          job_description: string | null
+          job_description_updated_at: string | null
           noted_date: string
           position: string
         }
@@ -129,6 +131,8 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           id?: string
+          job_description?: string | null
+          job_description_updated_at?: string | null
           noted_date: string
           position: string
         }
@@ -138,6 +142,8 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           id?: string
+          job_description?: string | null
+          job_description_updated_at?: string | null
           noted_date?: string
           position?: string
         }
@@ -151,6 +157,76 @@ export type Database = {
           },
         ]
       }
+      application_resumes: {
+        Row: {
+          application_id: string | null
+          created_at: string
+          deleted_at: string | null
+          id: string
+          pdf_bytes: number | null
+          pdf_name: string | null
+          pdf_path: string | null
+          pdf_purged_at: string | null
+          reminder_id: string | null
+          selection: Json | null
+          template_id: string | null
+          tex: string | null
+          tex_hash: string | null
+        }
+        Insert: {
+          application_id?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          pdf_bytes?: number | null
+          pdf_name?: string | null
+          pdf_path?: string | null
+          pdf_purged_at?: string | null
+          reminder_id?: string | null
+          selection?: Json | null
+          template_id?: string | null
+          tex?: string | null
+          tex_hash?: string | null
+        }
+        Update: {
+          application_id?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          pdf_bytes?: number | null
+          pdf_name?: string | null
+          pdf_path?: string | null
+          pdf_purged_at?: string | null
+          reminder_id?: string | null
+          selection?: Json | null
+          template_id?: string | null
+          tex?: string | null
+          tex_hash?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_resumes_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "application_resumes_reminder_id_fkey"
+            columns: ["reminder_id"]
+            isOneToOne: false
+            referencedRelation: "application_reminders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "application_resumes_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "resume_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       applications: {
         Row: {
           applied_date: string
@@ -158,6 +234,8 @@ export type Database = {
           created_at: string
           deleted_at: string | null
           id: string
+          job_description: string | null
+          job_description_updated_at: string | null
           position: string
           resume_name: string | null
           status: string
@@ -168,6 +246,8 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           id?: string
+          job_description?: string | null
+          job_description_updated_at?: string | null
           position: string
           resume_name?: string | null
           status: string
@@ -178,6 +258,8 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           id?: string
+          job_description?: string | null
+          job_description_updated_at?: string | null
           position?: string
           resume_name?: string | null
           status?: string
@@ -601,6 +683,8 @@ export type Database = {
         Row: {
           amount: number | null
           calories: number
+          calories_high: number | null
+          calories_low: number | null
           carbs_g: number | null
           created_at: string
           deleted_at: string | null
@@ -608,8 +692,11 @@ export type Database = {
           fat_g: number | null
           food_id: string | null
           id: string
+          is_estimate: boolean
           logical_date: string
           protein_g: number
+          protein_high: number | null
+          protein_low: number | null
           saved_meal_name: string | null
           source: string
           unit: string | null
@@ -617,6 +704,8 @@ export type Database = {
         Insert: {
           amount?: number | null
           calories: number
+          calories_high?: number | null
+          calories_low?: number | null
           carbs_g?: number | null
           created_at?: string
           deleted_at?: string | null
@@ -624,8 +713,11 @@ export type Database = {
           fat_g?: number | null
           food_id?: string | null
           id?: string
+          is_estimate?: boolean
           logical_date: string
           protein_g: number
+          protein_high?: number | null
+          protein_low?: number | null
           saved_meal_name?: string | null
           source: string
           unit?: string | null
@@ -633,6 +725,8 @@ export type Database = {
         Update: {
           amount?: number | null
           calories?: number
+          calories_high?: number | null
+          calories_low?: number | null
           carbs_g?: number | null
           created_at?: string
           deleted_at?: string | null
@@ -640,8 +734,11 @@ export type Database = {
           fat_g?: number | null
           food_id?: string | null
           id?: string
+          is_estimate?: boolean
           logical_date?: string
           protein_g?: number
+          protein_high?: number | null
+          protein_low?: number | null
           saved_meal_name?: string | null
           source?: string
           unit?: string | null
@@ -698,6 +795,24 @@ export type Database = {
           serving_amount?: number
           serving_unit?: string
           source?: string
+        }
+        Relationships: []
+      }
+      future_letter_ids: {
+        Row: {
+          deleted_at: string | null
+          id: string
+          pictures_removed_at: string | null
+        }
+        Insert: {
+          deleted_at?: string | null
+          id: string
+          pictures_removed_at?: string | null
+        }
+        Update: {
+          deleted_at?: string | null
+          id?: string
+          pictures_removed_at?: string | null
         }
         Relationships: []
       }
@@ -1316,6 +1431,164 @@ export type Database = {
         }
         Relationships: []
       }
+      resume_entries: {
+        Row: {
+          created_at: string
+          dates_text: string | null
+          deleted_at: string | null
+          id: string
+          kind: string
+          org: string | null
+          raw_tex: string | null
+          tags: string[]
+          tech: string | null
+          title: string | null
+          updated_at: string
+          url: string | null
+        }
+        Insert: {
+          created_at?: string
+          dates_text?: string | null
+          deleted_at?: string | null
+          id?: string
+          kind: string
+          org?: string | null
+          raw_tex?: string | null
+          tags?: string[]
+          tech?: string | null
+          title?: string | null
+          updated_at?: string
+          url?: string | null
+        }
+        Update: {
+          created_at?: string
+          dates_text?: string | null
+          deleted_at?: string | null
+          id?: string
+          kind?: string
+          org?: string | null
+          raw_tex?: string | null
+          tags?: string[]
+          tech?: string | null
+          title?: string | null
+          updated_at?: string
+          url?: string | null
+        }
+        Relationships: []
+      }
+      resume_bullets: {
+        Row: {
+          body: string
+          created_at: string
+          deleted_at: string | null
+          entry_id: string
+          format: string
+          id: string
+          source: string
+          tags: string[]
+          updated_at: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          deleted_at?: string | null
+          entry_id: string
+          format?: string
+          id?: string
+          source?: string
+          tags?: string[]
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          deleted_at?: string | null
+          entry_id?: string
+          format?: string
+          id?: string
+          source?: string
+          tags?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "resume_bullets_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "resume_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      resume_skill_lines: {
+        Row: {
+          body: string
+          category: string
+          created_at: string
+          deleted_at: string | null
+          id: string
+          tags: string[]
+          updated_at: string
+        }
+        Insert: {
+          body: string
+          category: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          tags?: string[]
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          category?: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          tags?: string[]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      resume_templates: {
+        Row: {
+          base_selection: Json
+          base_text: string | null
+          created_at: string
+          deleted_at: string | null
+          header_tex: string
+          id: string
+          name: string
+          preamble_tex: string
+          section_order: string[]
+          updated_at: string
+        }
+        Insert: {
+          base_selection?: Json
+          base_text?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          header_tex?: string
+          id?: string
+          name: string
+          preamble_tex?: string
+          section_order?: string[]
+          updated_at?: string
+        }
+        Update: {
+          base_selection?: Json
+          base_text?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          header_tex?: string
+          id?: string
+          name?: string
+          preamble_tex?: string
+          section_order?: string[]
+          updated_at?: string
+        }
+        Relationships: []
+      }
       runs: {
         Row: {
           calories_est: number | null
@@ -1576,6 +1849,7 @@ export type Database = {
           context_blurb: string | null
           id: number
           protein_target_g: number
+          resume_prompt: string | null
           rest_seconds: number
           timezone: string
         }
@@ -1586,6 +1860,7 @@ export type Database = {
           context_blurb?: string | null
           id?: number
           protein_target_g?: number
+          resume_prompt?: string | null
           rest_seconds?: number
           timezone?: string
         }
@@ -1596,6 +1871,7 @@ export type Database = {
           context_blurb?: string | null
           id?: number
           protein_target_g?: number
+          resume_prompt?: string | null
           rest_seconds?: number
           timezone?: string
         }
@@ -2296,6 +2572,47 @@ export type Database = {
       }
     }
     Functions: {
+      add_resume_entry: {
+        Args: {
+          p_kind: string; p_title: string | null; p_org: string | null; p_tech: string | null; p_dates_text: string | null
+          p_url: string | null; p_raw_tex: string | null; p_tags?: string[]; p_tool?: string
+        }
+        Returns: Json
+      }
+      update_resume_entry: {
+        Args: {
+          p_id: string; p_title: string | null; p_org: string | null; p_tech: string | null; p_dates_text: string | null
+          p_url: string | null; p_raw_tex: string | null; p_tags: string[]; p_tool?: string
+        }
+        Returns: Json
+      }
+      delete_resume_entry: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      save_bullet_to_bank: {
+        Args: { p_entry_id: string; p_body: string; p_format?: string; p_tags?: string[]; p_source?: string; p_tool?: string }
+        Returns: Json
+      }
+      update_resume_bullet: { Args: { p_id: string; p_body: string; p_format: string; p_tags: string[]; p_tool?: string }; Returns: Json }
+      delete_resume_bullet: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      add_skill_line: { Args: { p_category: string; p_body: string; p_tags?: string[]; p_tool?: string }; Returns: Json }
+      update_skill_line: { Args: { p_id: string; p_category: string; p_body: string; p_tags: string[]; p_tool?: string }; Returns: Json }
+      delete_skill_line: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      update_resume_template: {
+        Args: {
+          p_id: string; p_name?: string | null; p_preamble_tex?: string | null; p_header_tex?: string | null
+          p_section_order?: string[] | null; p_base_selection?: Json | null; p_base_text?: string | null; p_tool?: string
+        }
+        Returns: Json
+      }
+      add_resume_template: { Args: { p_source_id: string; p_name: string; p_tool?: string }; Returns: Json }
+      search_resume_bullets: { Args: { p_q: string; p_substring?: boolean }; Returns: Json }
+      save_resume_snapshot: {
+        Args: {
+          p_application_id: string | null; p_reminder_id: string | null; p_template_id: string | null
+          p_selection: Json; p_tex: string; p_tex_hash: string; p_tool?: string
+        }
+        Returns: Json
+      }
+      import_resume_bank: { Args: { p_payload: Json; p_tool?: string }; Returns: Json }
       import_liftoff: { Args: { p_sets: Json; p_tool?: string }; Returns: Json }
       owner_today: { Args: never; Returns: string }
       add_callback_update: {
@@ -2348,6 +2665,14 @@ export type Database = {
       update_saved_spend: { Args: { p_id: string; p_name: string; p_aliases: string[]; p_amount: number | null; p_category: string; p_tool?: string }; Returns: Json }
       delete_saved_spend: { Args: { p_id: string; p_tool?: string }; Returns: Json }
       log_saved_spend: { Args: { p_date: string; p_id: string; p_count?: number; p_amount?: number | null; p_tool?: string }; Returns: Json }
+      letter_picture_counts: {
+        Args: never
+        Returns: {
+          id: string
+          n: number
+        }[]
+      }
+      letter_picture_letter: { Args: { p_name: string }; Returns: string | null }
       opened_letters: {
         Args: never
         Returns: {
@@ -2598,6 +2923,18 @@ export type Database = {
         }
         Returns: Json
       }
+      log_food_estimate: {
+        Args: {
+          p_calories_high: number
+          p_calories_low: number
+          p_date: string
+          p_description: string
+          p_protein_high: number
+          p_protein_low: number
+          p_tool?: string
+        }
+        Returns: Json
+      }
       log_food_item: {
         Args: {
           p_date: string
@@ -2672,6 +3009,7 @@ export type Database = {
           p_amount: number
           p_category?: string
           p_date: string
+          p_food_log_id?: string
           p_note?: string
           p_tool?: string
           p_what: string
@@ -2860,6 +3198,42 @@ export type Database = {
       }
       undo_action: { Args: { p_action_id?: string }; Returns: Json }
       undoable_table: { Args: { p_table: string }; Returns: boolean }
+      attach_resume_pdf: {
+        Args: { p_application_id: string | null; p_path: string; p_reminder_id: string | null; p_tool?: string }
+        Returns: Json
+      }
+      list_resume_files: {
+        Args: { p_application_id: string | null; p_reminder_id: string | null }
+        Returns: Database["public"]["Tables"]["application_resumes"]["Row"][]
+      }
+      begin_resume_purge: { Args: { p_orphans: string[]; p_rows: Json; p_tool?: string }; Returns: Json }
+      list_resume_pdfs: {
+        Args: never
+        Returns: Database["public"]["Tables"]["application_resumes"]["Row"][]
+      }
+      remove_resume_file: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      resume_orphan_paths: { Args: never; Returns: string[] }
+      resume_purge_status: { Args: never; Returns: Json }
+      resume_path_state: { Args: { p_path: string }; Returns: string }
+      resume_pdf_name: { Args: { p_company: string; p_day: string; p_n?: number }; Returns: string }
+      resume_pdf_slug: { Args: { p_company: string }; Returns: string }
+      search_job_descriptions: {
+        Args: { p_q: string; p_substring?: boolean }
+        Returns: Json
+      }
+      set_job_description: {
+        Args: { p_application_id: string; p_text: string; p_tool?: string }
+        Returns: Json
+      }
+      set_reminder_job_description: {
+        Args: { p_reminder_id: string; p_text: string; p_tool?: string }
+        Returns: Json
+      }
+      set_resume_prompt: { Args: { p_text: string; p_tool?: string; p_if_current?: string }; Returns: Json }
+      set_template_base_text: {
+        Args: { p_id: string; p_text: string; p_tool?: string }
+        Returns: Json
+      }
       update_application: {
         Args: {
           p_applied_date: string

@@ -19,6 +19,17 @@ export interface TabExport {
   body?: string;
 }
 
+/**
+ * A switch on an export that, when on, replaces the screen's rows with a fuller version
+ * (Applications: "Include job descriptions"). Off by default; `load` runs only when it's
+ * switched on, and null means the read failed.
+ */
+export interface ExportOption {
+  /** "job descriptions" reads as "Include job descriptions". */
+  label: string;
+  load: () => Promise<TabExport | null>;
+}
+
 const cell = (v: string) => v.replace(/\|/g, "\\|").replace(/\n/g, " ");
 
 /** How a short field reads inside a markdown entry heading. */

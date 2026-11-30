@@ -1,0 +1,195 @@
+/* Resume Studio, slice 3: the builder (a laptop layout). Colors come from globals.css tokens. */
+
+.wide {
+  max-width: 1180px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--s-4);
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  position: sticky;
+  top: var(--s-2);
+  max-height: calc(100vh - var(--s-4));
+  overflow-y: auto;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-3);
+  padding: var(--s-3) var(--s-4);
+}
+
+.counts {
+  font-size: var(--t-sm);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.counts .base {
+  color: var(--text-3);
+}
+
+.blockers {
+  margin: 0;
+  padding: 0 var(--s-4) var(--s-3);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--t-sm);
+  color: var(--danger, var(--text));
+}
+
+.bulletText {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--t-sm);
+  line-height: 1.5;
+}
+
+.raw {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: var(--t-xs);
+}
+
+.bulletTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  max-width: 50%;
+}
+
+.badge {
+  font-size: var(--t-xs);
+  color: var(--accent);
+  margin-left: var(--s-1, 4px);
+}
+
+.problem {
+  font-size: var(--t-xs);
+  color: var(--danger, var(--text));
+  margin: 2px 0 0;
+}
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.pick {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border);
+  padding: var(--s-2) var(--s-3);
+  font: inherit;
+  font-size: var(--t-sm);
+  color: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.pick:first-child {
+  border-top: 0;
+}
+
+.pick:disabled {
+  color: var(--text-3);
+  cursor: default;
+}
+
+.pickMeta {
+  display: block;
+  font-size: var(--t-xs);
+  color: var(--text-3);
+}
+
+.skill {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) auto;
+  gap: var(--s-2);
+  align-items: center;
+}
+
+.skillCat {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.editorBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  min-height: 0;
+}
+
+.editorNotes {
+  padding: var(--s-2) var(--gutter) 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mono textarea,
+textarea.mono {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 14px;
+}
+
+.texView {
+  flex: 1;
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  padding: var(--s-4) var(--gutter) calc(var(--safe-b) + var(--s-6));
+  white-space: pre;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}

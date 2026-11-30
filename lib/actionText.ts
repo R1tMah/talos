@@ -62,6 +62,17 @@ export function describeRow(table: string, r: Row | null): string {
       return `${r.status === "completed" ? "experience" : "recommendation"} "${str(r.title)}"`;
     case "chess_notes":
       return "chess game note";
+    case "application_resumes":
+      return `resume ${str(r.pdf_name) || "snapshot"}`;
+    case "resume_templates":
+      return `${str(r.name)} base resume`;
+    // Bank rows are described by kind only: no bullet text in a toast.
+    case "resume_entries":
+      return r.kind === "education" ? "bank education entry" : `bank ${str(r.kind)} entry`;
+    case "resume_bullets":
+      return "bank bullet";
+    case "resume_skill_lines":
+      return "bank skill line";
     default:
       return table;
   }

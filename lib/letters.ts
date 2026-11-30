@@ -67,3 +67,112 @@ export function untilText(when: Date, now = new Date()): string {
   if (months < 24) return `in ${months} months`;
   return `in ${Math.round(days / 365.25)} years`;
 }
+
+// ---- Pictures ---------------------------------------------------------------------------
+//
+// A picture sits in a letter's body as a line of its own: [[picture:<letter id>/<file>.jpg]]
+// once sealed (the file is in the private letter-pictures bucket, readable only once the
+// letter is open: migration 20261127100000), and [[picture:<n>]] while it's being written,
+// n numbering the writer's pictures 1, 2, … for display only.
+
+export const LETTER_PICTURES_BUCKET = "letter-pictures";
+export const MAX_PICTURES = 10;
+export const MAX_PICTURE_BYTES = 10 * 1024 * 1024; // before downscaling
+
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+/** A stored marker. Same shape as the migration's insert policy and picture count. */
+const STORED = new RegExp(`\\[\\[picture:(${UUID}/[A-Za-z0-9_-]{1,64}\\.jpg)\\]\\]`, "g");
+/** A marker in the writer, before sealing. */
+const DRAFT = /\[\[picture:(\d{1,4})\]\]/g;
+
+export type LetterPart = { kind: "text"; text: string } | { kind: "picture"; path: string };
+
+/**
+ * A body as text and pictures, in order. Anything that isn't a well-formed stored marker
+ * stays text. The line break on either side of a picture belongs to the picture's own
+ * line, so it isn't kept in the text around it.
+ */
+export function letterParts(body: string): LetterPart[] {
+  const raw: LetterPart[] = [];
+  let at = 0;
+  for (const m of body.matchAll(STORED)) {
+    raw.push({ kind: "text", text: body.slice(at, m.index) });
+    raw.push({ kind: "picture", path: m[1] });
+    at = m.index + m[0].length;
+  }
+  raw.push({ kind: "text", text: body.slice(at) });
+  return raw
+    .map((p, i) => {
+      if (p.kind !== "text") return p;
+      let text = p.text;
+      if (raw[i - 1]?.kind === "picture") text = text.replace(/^\r?\n/, "");
+      if (raw[i + 1]?.kind === "picture") text = text.replace(/\r?\n$/, "");
+      return { kind: "text" as const, text };
+    })
+    .filter((p) => p.kind === "picture" || p.text !== "");
+}
+
+/** True when a picture's path is in this letter's own folder (only those are shown). */
+export const ownPicture = (letterId: string, path: string) => path.startsWith(`${letterId}/`);
+
+/** A body for places that only show text: each picture becomes "[picture]". */
+export const letterPlainText = (body: string) => body.replace(STORED, "[picture]");
+
+/** The writer: puts [[picture:n]] on its own line at the cursor. Returns the new body and cursor. */
+export function insertPictureMarker(body: string, cursor: number, n: number): { body: string; cursor: number } {
+  const at = cursor < 0 || cursor > body.length ? body.length : cursor;
+  const before = body.slice(0, at);
+  const after = body.slice(at);
+  const lead = before === "" || before.endsWith("\n") ? "" : "\n";
+  const trail = after.startsWith("\n") ? "" : "\n";
+  const inserted = `${lead}[[picture:${n}]]${trail}`;
+  // The caret goes to the start of the line after the picture.
+  return { body: before + inserted + after, cursor: at + inserted.length + (trail ? 0 : 1) };
+}
+
+/**
+ * Sealing strips a pasted FutureMe page (stripFutureMeChrome), which could cut a picture
+ * added in the part that goes (say, at the end, after the page's footer). Pictures the
+ * strip took out are put back: before the kept text if they were above it, after it if
+ * they were below.
+ */
+export function keepPictureMarkers(original: string, stripped: string): string {
+  if (stripped === original) return original;
+  const kept = draftPictureNumbers(stripped);
+  const start = original.indexOf(stripped);
+  const end = start < 0 ? original.length : start + stripped.length;
+  const above: string[] = [];
+  const below: string[] = [];
+  for (const m of original.matchAll(DRAFT)) {
+    if (kept.has(Number(m[1]))) continue;
+    (start >= 0 && m.index < start ? above : m.index >= end || start < 0 ? below : above).push(m[0]);
+  }
+  return [...above, stripped, ...below].filter((s) => s !== "").join("\n");
+}
+
+/** The writer: takes picture n's marker out, and the line it sat on when it had one to itself. */
+export function removePictureMarker(body: string, n: number): string {
+  const marker = `[[picture:${n}]]`;
+  let out = body;
+  for (let i = out.indexOf(marker); i >= 0; i = out.indexOf(marker)) {
+    const end = i + marker.length;
+    const ownLine = (i === 0 || out[i - 1] === "\n") && (end === out.length || out[end] === "\n");
+    if (!ownLine) out = out.slice(0, i) + out.slice(end);
+    else if (end < out.length) out = out.slice(0, i) + out.slice(end + 1); // the line and its break
+    else out = out.slice(0, Math.max(0, i - 1)); // the last line: the break before it
+  }
+  return out;
+}
+
+/** The writer's picture numbers still in the text (a marker deleted by hand drops its picture). */
+export function draftPictureNumbers(body: string): Set<number> {
+  return new Set([...body.matchAll(DRAFT)].map((m) => Number(m[1])));
+}
+
+/** On sealing: each [[picture:n]] becomes its stored [[picture:<path>]]. Unknown numbers stay as typed. */
+export function bindPictureMarkers(body: string, paths: Map<number, string>): string {
+  return body.replace(DRAFT, (whole, n: string) => {
+    const path = paths.get(Number(n));
+    return path ? `[[picture:${path}]]` : whole;
+  });
+}

@@ -83,7 +83,7 @@ describe("validateCapture", () => {
     const v = validateCapture(good);
     expect(v.ok && v.input).toEqual({
       action: "to_apply", company: "Stripe", role: "SWE", url: "https://stripe.com/jobs/1?gh_src=x", job_description: `  ${JD}\n`,
-      reminder_date: null, confirm_replace_reminder: false, update_existing_description: false,
+      reminder_date: null, confirm_replace_reminder: null, update_existing_description: null,
     });
   });
   it.each([
@@ -152,7 +152,7 @@ function fakeDb(answers: Record<string, unknown>, tokens = [{ id: "tok", token_h
 
 const input = (over: Partial<CaptureInput> = {}): CaptureInput => ({
   action: "to_apply", company: "Stripe", role: "SWE", url: "https://stripe.com/jobs/1", job_description: JD,
-  reminder_date: null, confirm_replace_reminder: false, update_existing_description: false, ...over,
+  reminder_date: null, confirm_replace_reminder: null, update_existing_description: null, ...over,
 });
 const savedRow = { status: "saved", action_id: "11111111-1111-1111-1111-111111111111", row: { kind: "to_apply", id: "t1", company: "Stripe", position: "SWE" }, reminder_set: false };
 
@@ -172,7 +172,7 @@ describe("runCapture", () => {
   });
   it("asked to, a duplicate's description is updated through set_*_job_description", async () => {
     const f = fakeDb({ extension_find_matches: [m("to_apply", "t1")], set_reminder_job_description: { status: "saved", action_id: "a" } });
-    const out = await runCapture(f.db as never, input({ update_existing_description: true }));
+    const out = await runCapture(f.db as never, input({ update_existing_description: { id: "t1", had_description: false } }));
     expect(out.body).toMatchObject({ status: "updated", action_id: "a" });
     expect(f.calls[1]).toEqual({ fn: "set_reminder_job_description", args: { p_reminder_id: "t1", p_text: JD, p_tool: "extension" } });
   });
@@ -183,8 +183,33 @@ describe("runCapture", () => {
     expect(f.calls[1].args.p_reminder_id).toBe("t1");
     expect(out.body).toMatchObject({ status: "saved", description_kept: true, from_to_apply: true });
     const g = fakeDb({ extension_find_matches: [], extension_mark_applied: app });
-    await runCapture(g.db as never, input({ action: "applied", confirm_replace_reminder: true }));
-    expect(g.calls[1].args).toMatchObject({ p_reminder_id: null, p_replace_reminder: true });
+    await runCapture(g.db as never, input({ action: "applied", confirm_replace_reminder: { id: "r", due_date: "2026-12-01" } }));
+    expect(g.calls[1].args).toMatchObject({ p_reminder_id: null, p_replace_reminder_id: "r", p_replace_due: "2026-12-01" });
+  });
+  it("an approved description update applies only to the row shown, in the state shown, and never creates a job", async () => {
+    // A description was added in TALOS meanwhile: ask again, write nothing.
+    const a = fakeDb({ extension_find_matches: [{ ...m("to_apply", "t1"), has_description: true }] });
+    expect((await runCapture(a.db as never, input({ update_existing_description: { id: "t1", had_description: false } }))).body).toMatchObject({ status: "exists", has_description: true });
+    expect(a.calls.map((c) => c.fn)).toEqual(["extension_find_matches"]);
+    // A different row now matches: ask again.
+    const b = fakeDb({ extension_find_matches: [m("application", "a9")] });
+    expect((await runCapture(b.db as never, input({ update_existing_description: { id: "t1", had_description: false } }))).body).toMatchObject({ status: "exists", row: { id: "a9" } });
+    expect(b.calls).toHaveLength(1);
+    // The row is gone: 409, and no new job.
+    const c = fakeDb({ extension_find_matches: [] });
+    expect((await runCapture(c.db as never, input({ update_existing_description: { id: "t1", had_description: false } }))).http).toBe(409);
+    expect(c.calls).toHaveLength(1);
+  });
+  it("already saved with a picked date says the reminder wasn't set", async () => {
+    const f = fakeDb({ extension_find_matches: [m("application", "a1")] });
+    expect((await runCapture(f.db as never, input({ action: "applied", reminder_date: "2026-12-09" }))).body).toMatchObject({ status: "exists", reminder_not_set: true });
+  });
+  it("approvals must name the row or reminder shown", () => {
+    expect(validateCapture({ ...good, update_existing_description: true }).ok).toBe(false);
+    expect(validateCapture({ ...good, confirm_replace_reminder: true }).ok).toBe(false);
+    const id = "22222222-2222-2222-2222-222222222222";
+    const v = validateCapture({ ...good, confirm_replace_reminder: { id, due_date: "2026-12-01" }, update_existing_description: { id, had_description: true } });
+    expect(v.ok && [v.input.confirm_replace_reminder, v.input.update_existing_description]).toEqual([{ id, due_date: "2026-12-01" }, { id, had_description: true }]);
   });
   it("passes a reminder confirmation question back", async () => {
     const f = fakeDb({ extension_find_matches: [], extension_mark_applied: { status: "confirm_reminder", existing: { id: "r", due_date: "2026-12-01" } } });

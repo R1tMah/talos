@@ -20,9 +20,11 @@ function gatherPage() {
     .slice(0, 20)
     .map((s) => (s.textContent || "").slice(0, 500000));
   const selection = window.getSelection ? String(window.getSelection()) : "";
+  // With a selection, the page text isn't read at all.
+  if (selection.trim()) return { url: location.href, title: document.title, jsonLd, selection, mainText: "" };
   const main = document.querySelector('main, [role="main"], article');
-  const mainText = main && (main.innerText || "").trim().length > 200 ? main.innerText : document.body ? document.body.innerText : "";
-  return { url: location.href, title: document.title, jsonLd, selection, mainText: (mainText || "").slice(0, 50001) };
+  const mainText = main && (main.innerText || "").trim() ? main.innerText : document.body ? document.body.innerText : "";
+  return { url: location.href, title: document.title, jsonLd, selection: "", mainText: (mainText || "").slice(0, 50001) };
 }
 
 function message(text, isError = false) {
@@ -34,7 +36,7 @@ function message(text, isError = false) {
 
 function updateCount() {
   const n = $("description").value.length;
-  const note = $("description").dataset.cut === "1" && n >= MAX_DESCRIPTION ? " Cut at 50,000 characters." : "";
+  const note = $("description").dataset.cut === "1" ? ` The page text was cut at ${MAX_DESCRIPTION.toLocaleString()} characters.` : "";
   $("count").textContent = `${n.toLocaleString()} characters${$("description").dataset.source === "selection" ? " (your selection)" : " (page text)"}.${note}`;
 }
 
@@ -72,6 +74,7 @@ async function post(path, body) {
     body: JSON.stringify(body),
     credentials: "omit",
     cache: "no-store",
+    redirect: "error",
   });
   let data = {};
   try {
@@ -113,7 +116,8 @@ async function save(action, extra = {}) {
     out = await post("capture", { action, ...c, ...extra });
   } catch {
     setBusy(false);
-    showResult("Couldn't reach TALOS. Nothing was saved.", { isError: true, primary: backToCard });
+    // The request may have reached TALOS before the connection dropped: don't claim either way.
+    showResult("Lost the connection to TALOS, so it isn't known whether this was saved. Check TALOS before trying again (a second try will say \"already saved\" if it was).", { isError: true, primary: backToCard });
     return;
   }
   setBusy(false);
@@ -133,13 +137,17 @@ async function save(action, extra = {}) {
       return savedWithUndo(`Description updated on the ${what(data.row)}.`, data.action_id);
     case "exists": {
       const offer = c.job_description.trim()
-        ? { label: data.has_description ? "Replace its description" : "Add this description", run: () => save(action, { update_existing_description: true }) }
+        ? {
+            label: data.has_description ? "Replace its description" : "Add this description",
+            run: () => save(action, { update_existing_description: { id: data.row.id, had_description: data.has_description } }),
+          }
         : null;
-      return showResult(`Already saved as an ${what(data.row)}. Nothing new was created.`, { primary: offer, secondary: { label: "Close", run: () => window.close() } });
+      const note = data.reminder_not_set ? " The reminder date wasn't set; set it in TALOS." : "";
+      return showResult(`Already saved as an ${what(data.row)}. Nothing new was created.${note}`, { primary: offer, secondary: { label: "Close", run: () => window.close() } });
     }
     case "confirm_reminder":
       return showResult(`This job already has a reminder for ${data.existing.due_date ?? "no date"}. Replace it with ${c.reminder_date}?`, {
-        primary: { label: "Replace", run: () => save(action, { confirm_replace_reminder: true }) },
+        primary: { label: "Replace", run: () => save(action, { confirm_replace_reminder: { id: data.existing.id, due_date: data.existing.due_date ?? null } }) },
         secondary: { label: "Keep it", run: backToCard.run },
       });
     default:
@@ -172,7 +180,7 @@ async function undo(actionId) {
     out = await post("undo", { action_id: actionId });
   } catch {
     setBusy(false);
-    return showResult("Couldn't reach TALOS. Undo it in TALOS instead.", { isError: true });
+    return showResult("Lost the connection to TALOS, so it isn't known whether this was undone. Check it in TALOS.", { isError: true });
   }
   setBusy(false);
   if (out.data.status === "undone" || out.data.status === "already_undone") return showResult("Undone.", { primary: backToCard });

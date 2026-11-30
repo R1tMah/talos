@@ -65,6 +65,16 @@ describe("extract: job description (spec 3)", () => {
     expect(long).toMatchObject({ chars: 50_000, cut: true });
     expect(extractJob({ mainText: "b".repeat(MAX_DESCRIPTION) }).cut).toBe(false);
   });
+  it("text past the limit is reported as cut even when the cut lands on a space", () => {
+    const f = extractJob({ mainText: `${"a".repeat(MAX_DESCRIPTION - 1)} more` });
+    expect(f).toMatchObject({ cut: true, chars: MAX_DESCRIPTION - 1 });
+  });
+  it("with a selection, the page text isn't read", () => {
+    const js = read("popup.js");
+    const gather = js.slice(js.indexOf("function gatherPage()"), js.indexOf("function message("));
+    expect(gather.indexOf("if (selection.trim()) return")).toBeGreaterThan(0);
+    expect(gather.indexOf("if (selection.trim()) return")).toBeLessThan(gather.indexOf("innerText"));
+  });
   it("never splits an emoji at the cut", () => {
     const f = extractJob({ mainText: `${"a".repeat(MAX_DESCRIPTION - 1)}\u{1F600}tail` });
     expect(f.cut).toBe(true);
@@ -72,7 +82,7 @@ describe("extract: job description (spec 3)", () => {
   });
   it("the popup shows the count and the cut note", () => {
     const js = read("popup.js");
-    expect(js).toContain("Cut at 50,000 characters.");
+    expect(js).toContain("was cut at");
     expect(js).toMatch(/characters\$\{/);
   });
 });
@@ -103,7 +113,9 @@ describe("extension settings", () => {
     expect(normalizeBase("")).toBe(DEFAULT_BASE);
     expect(DEFAULT_BASE).toBe("https://talos-ap6p.vercel.app");
     expect(normalizeBase("http://localhost:3000/settings")).toBe("http://localhost:3000");
-    expect(normalizeBase("https://talos.example.com/")).toBe("https://talos.example.com");
+    expect(normalizeBase("https://talos.example.com/")).toBeNull();
+    expect(normalizeBase("https://talos-ap6p.vercel.app/x?y")).toBe("https://talos-ap6p.vercel.app");
+    expect(normalizeBase("http://localhost:3001")).toBeNull();
     expect(normalizeBase("http://talos.example.com")).toBeNull();
     expect(normalizeBase("https://user:pw@talos.example.com")).toBeNull();
     expect(normalizeBase("javascript:alert(1)")).toBeNull();

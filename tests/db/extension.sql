@@ -63,7 +63,7 @@ select pg_temp.ok('a second to-apply save for the same company and role creates 
 
 -- ---- Mark applied on the to-apply item (spec 6) ----------------------------------------------
 select pg_temp.put('ap', public.extension_mark_applied(((pg_temp.get('ta'))::jsonb->'row'->>'id')::uuid, 'Zeta Ext Co', 'Backend Engineer',
-  'https://jobs.example.com/zeta/1?utm_source=x', 'a different description', null, false)::text);
+  'https://jobs.example.com/zeta/1?utm_source=x', 'a different description', null, null, null)::text);
 select pg_temp.ok('mark applied moves the to-apply item',
   (pg_temp.get('ap'))::jsonb->>'status' = 'saved' and ((pg_temp.get('ap'))::jsonb->>'from_to_apply')::boolean, pg_temp.get('ap'));
 select pg_temp.ok('the application keeps the to-apply item''s description and link, dated today, status Applied',
@@ -98,13 +98,35 @@ select pg_temp.ok('the to-apply item and its reminder are soft-deleted, not remo
   and not exists (select 1 from public.reminders where body = 'Apply: Mu Ext, Data Engineer' and deleted_at is null));
 
 -- ---- Mark applied with no to-apply item (spec 7) -------------------------------------------------
-select pg_temp.put('new', public.extension_mark_applied(null, 'Eta Ext Inc', 'ML Engineer', 'https://eta.example.com/job', 'Eta JD', null, false)::text);
+select pg_temp.put('new', public.extension_mark_applied(null, 'Eta Ext Inc', 'ML Engineer', 'https://eta.example.com/job', 'Eta JD', null, null, null)::text);
 select pg_temp.ok('a new application, today''s logical day, with the description and link',
   (select a.applied_date = public.owner_today() and a.job_description = 'Eta JD' and a.posting_url = 'https://eta.example.com/job'
    from public.applications a where a.id = ((pg_temp.get('new'))::jsonb->'row'->>'id')::uuid), pg_temp.get('new'));
 
+-- ---- A different role at a company with one open to-apply item -----------------------------------
+-- The capture found no match, so the new application must not take the other item's
+-- description, link or reminder, nor close it.
+select pg_temp.put('nu', public.extension_save_to_apply('Nu Ext', 'Backend Engineer', 'https://nu.example.com/be', 'BE JD', '2099-05-01')::text);
+select pg_temp.put('nf', public.extension_mark_applied(null, 'Nu Ext', 'Frontend Engineer', 'https://nu.example.com/fe', 'FE JD', null, null, null)::text);
+select pg_temp.ok('the new application keeps its own description and link and has no reminder',
+  (select a.job_description = 'FE JD' and a.posting_url = 'https://nu.example.com/fe' and a.reminder_id is null
+   from public.applications a where a.id = ((pg_temp.get('nf'))::jsonb->'row'->>'id')::uuid)
+  and ((pg_temp.get('nf'))::jsonb->>'description_kept')::boolean = false, pg_temp.get('nf'));
+select pg_temp.ok('the other role''s to-apply item stays open',
+  exists (select 1 from public.open_application_reminders where id = ((pg_temp.get('nu'))::jsonb->'row'->>'id')::uuid));
+select pg_temp.ok('the setting is cleared: chat''s company-only rule still applies afterwards',
+  coalesce(current_setting('talos.exact_capture', true), '') = '');
+
+-- ---- Any action of a capture undoes the whole capture -----------------------------------------------
+select pg_temp.put('child', (select c.action_id::text from public.extension_capture_actions c
+  where c.capture_action_id = ((pg_temp.get('nf'))::jsonb->>'action_id')::uuid and c.action_id <> c.capture_action_id limit 1));
+select pg_temp.put('uchild', public.extension_undo(pg_temp.get('child')::uuid)->>'status');
+select pg_temp.ok('undo by a child action id undoes the whole capture',
+  pg_temp.get('uchild') = 'done'
+  and (select deleted_at is not null from public.applications where id = ((pg_temp.get('nf'))::jsonb->'row'->>'id')::uuid), pg_temp.get('child'));
+
 -- ---- Reminder (spec 10) ----------------------------------------------------------------------------
-select pg_temp.put('r1', public.extension_mark_applied(null, 'Theta Ext', 'SWE', '', '', '2099-01-10', false)::text);
+select pg_temp.put('r1', public.extension_mark_applied(null, 'Theta Ext', 'SWE', '', '', '2099-01-10', null, null)::text);
 select pg_temp.ok('a picked date sets a reminder on the application',
   (pg_temp.get('r1'))::jsonb->>'reminder' = 'set'
   and (select r.due_date = '2099-01-10' and r.body = 'Follow up: Theta Ext, SWE' from public.applications a join public.reminders r on r.id = a.reminder_id
@@ -115,13 +137,19 @@ select pg_temp.put('t2', public.extension_save_to_apply('Iota Ext', 'SRE', '', '
 select pg_temp.ok('a to-apply item with a date gets an Apply reminder',
   (select r.due_date = '2099-02-01' and r.body = 'Apply: Iota Ext, SRE' from public.application_reminders t join public.reminders r on r.id = t.reminder_id
    where t.id = ((pg_temp.get('t2'))::jsonb->'row'->>'id')::uuid));
-select pg_temp.put('c', public.extension_mark_applied(((pg_temp.get('t2'))::jsonb->'row'->>'id')::uuid, 'Iota Ext', 'SRE', '', '', '2099-03-01', false)::text);
+select pg_temp.put('c', public.extension_mark_applied(((pg_temp.get('t2'))::jsonb->'row'->>'id')::uuid, 'Iota Ext', 'SRE', '', '', '2099-03-01', null, null)::text);
 select pg_temp.ok('a second reminder date asks before replacing and writes nothing',
   (pg_temp.get('c'))::jsonb->>'status' = 'confirm_reminder'
   and (pg_temp.get('c'))::jsonb->'existing'->>'due_date' = '2099-02-01'
   and exists (select 1 from public.open_application_reminders where id = ((pg_temp.get('t2'))::jsonb->'row'->>'id')::uuid)
   and not exists (select 1 from public.applications where company = 'Iota Ext'), pg_temp.get('c'));
-select pg_temp.put('c2', public.extension_mark_applied(((pg_temp.get('t2'))::jsonb->'row'->>'id')::uuid, 'Iota Ext', 'SRE', '', '', '2099-03-01', true)::text);
+-- "Replace" for a reminder that isn't the one shown, or not at the date shown, asks again.
+select pg_temp.ok('a replace approval for a different date is asked again, nothing written',
+  public.extension_mark_applied(((pg_temp.get('t2'))::jsonb->'row'->>'id')::uuid, 'Iota Ext', 'SRE', '', '', '2099-03-01',
+    ((pg_temp.get('c'))::jsonb->'existing'->>'id')::uuid, '2099-01-31')->>'status' = 'confirm_reminder'
+  and not exists (select 1 from public.applications where company = 'Iota Ext'));
+select pg_temp.put('c2', public.extension_mark_applied(((pg_temp.get('t2'))::jsonb->'row'->>'id')::uuid, 'Iota Ext', 'SRE', '', '', '2099-03-01',
+  ((pg_temp.get('c'))::jsonb->'existing'->>'id')::uuid, '2099-02-01')::text);
 select pg_temp.ok('confirmed, the existing reminder moves to the new date',
   (pg_temp.get('c2'))::jsonb->>'reminder' = 'replaced'
   and (select r.due_date = '2099-03-01' from public.applications a join public.reminders r on r.id = a.reminder_id

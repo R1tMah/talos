@@ -150,7 +150,9 @@ begin
     where lower(btrim(x.position)) = lower(btrim(coalesce(new.position, '')))
     limit 1;
   end if;
-  if v_pick.id is null and cardinality(v_open) = 1 then
+  -- The company-only guess, except for an extension capture that found no matching item
+  -- (talos.exact_capture): that's a different job at the same company.
+  if v_pick.id is null and cardinality(v_open) = 1 and coalesce(current_setting('talos.exact_capture', true), '') <> 'on' then
     v_pick := v_open[1];
   end if;
 
@@ -166,6 +168,74 @@ begin
       new.reminder_id := v_pick.reminder_id;
     end if;
   end if;
+  return new;
+end;
+$$;
+
+-- As 20261126130000_resume_builder defines it, apart from the marked line: an extension
+-- capture that found no matching to-apply item (talos.exact_capture, set by
+-- extension_mark_applied) closes only same-role items, never the company's only open item
+-- for another role. Start from this definition when changing it.
+create or replace function public.close_apply_reminders()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_open public.application_reminders[];
+  v_ids uuid[];
+  v_old_apps uuid[];
+  v_before public.application_resumes;
+  v_row public.application_resumes;
+  v_dupe boolean;
+  v_exact boolean := coalesce(current_setting('talos.exact_capture', true), '') = 'on';  -- new
+begin
+  select coalesce(array_agg(r), '{}') into v_open
+  from public.application_reminders r
+  left join public.applications a on a.id = r.application_id and a.deleted_at is null
+  where r.deleted_at is null and a.id is null
+    and lower(btrim(r.company)) = lower(btrim(new.company));
+
+  -- Same position, or the only open reminder for that company (not for an exact capture).
+  select coalesce(array_agg(x.id), '{}'),
+         coalesce(array_agg(x.application_id) filter (where x.application_id is not null), '{}')
+    into v_ids, v_old_apps
+  from unnest(v_open) x
+  where lower(btrim(x.position)) = lower(btrim(coalesce(new.position, ''))) or (cardinality(v_open) = 1 and not v_exact);
+
+  if cardinality(v_ids) = 0 then
+    return new;
+  end if;
+
+  -- Lock the reminders before reading their files: a snapshot being saved to one of them right
+  -- now (save_resume_snapshot holds a share lock on it) commits first, and the select below, a
+  -- later statement, then sees and moves it too.
+  perform 1 from public.application_reminders r where r.id = any (v_ids) order by r.id for update;
+
+  for v_before in
+    select f.* from public.application_resumes f
+    where f.reminder_id = any (v_ids) or f.application_id = any (v_old_apps)
+    order by f.created_at, f.id
+    for update
+  loop
+    v_dupe := v_before.deleted_at is null and v_before.tex_hash is not null
+      and exists (select 1 from public.application_resumes o
+                  where o.application_id = new.id and o.deleted_at is null and o.tex_hash = v_before.tex_hash);
+
+    update public.application_resumes
+    set application_id = new.id, reminder_id = null,
+        deleted_at = case when v_dupe then now() else deleted_at end
+    where id = v_before.id
+    returning * into v_row;
+
+    insert into public.actions (tool, table_name, row_id, before, after)
+    values ('apply', 'application_resumes', v_before.id, to_jsonb(v_before), to_jsonb(v_row));
+  end loop;
+
+  update public.application_reminders r
+  set application_id = new.id
+  where r.id = any (v_ids);
+
   return new;
 end;
 $$;
@@ -320,11 +390,15 @@ $$;
 -- link), or, with none, records a new application dated today (4am logical day). The
 -- preview's job description and link fill in only what's empty; an existing one is kept
 -- (description_kept). A picked date sets a reminder; if the job already has an open one,
--- nothing is written and 'confirm_reminder' comes back, unless p_replace_reminder, which
--- moves the existing reminder to the new date (update_reminder, so Undo restores it).
+-- nothing is written and 'confirm_reminder' comes back with that reminder's id and date. The
+-- owner's "Replace" sends both back (p_replace_reminder_id, p_replace_due); only if the
+-- reminder is still that one with that date is it moved to the new date (update_reminder, so
+-- Undo restores it); otherwise the question comes back with what's there now.
+-- With no to-apply item, the insert doesn't take another role's item at the same company
+-- (talos.exact_capture, read by carry_job_description and close_apply_reminders).
 create function public.extension_mark_applied(p_reminder_id uuid, p_company text, p_position text, p_url text, p_jd text,
-                                              p_remind_on date default null, p_replace_reminder boolean default false,
-                                              p_tool text default 'extension')
+                                              p_remind_on date default null, p_replace_reminder_id uuid default null,
+                                              p_replace_due date default null, p_tool text default 'extension')
 returns jsonb
 language plpgsql
 set search_path = ''
@@ -345,7 +419,9 @@ begin
     if p_reminder_id is not null then
       v_out := public.apply_application_reminder(p_reminder_id, v_today, null, p_tool);
     else
+      perform set_config('talos.exact_capture', 'on', true);
       v_out := public.save_application(btrim(p_company), btrim(p_position), v_today, 'Applied', null, p_tool);
+      perform set_config('talos.exact_capture', '', true);
     end if;
     if v_out->>'status' <> 'saved' then
       return jsonb_build_object('status', coalesce(v_out->>'status', 'failed'));
@@ -370,7 +446,8 @@ begin
       where r.id = v_app.reminder_id and r.deleted_at is null and r.done_at is null;
       if v_old.id is not null and v_old.due_date is not distinct from p_remind_on then
         v_reminder := 'unchanged';
-      elsif v_old.id is not null and not coalesce(p_replace_reminder, false) then
+      elsif v_old.id is not null
+            and (p_replace_reminder_id is distinct from v_old.id or p_replace_due is distinct from v_old.due_date) then
         v_out := jsonb_build_object('status', 'confirm_reminder', 'existing', jsonb_build_object('id', v_old.id, 'due_date', v_old.due_date));
         raise exception using errcode = 'TX002';
       elsif v_old.id is not null then
@@ -424,12 +501,15 @@ begin
   if v_act.tool <> 'extension' then
     return jsonb_build_object('status', 'not_extension');
   end if;
+  -- Any action of a capture stands for the whole capture.
+  select coalesce((select c.capture_action_id from public.extension_capture_actions c where c.action_id = p_action_id), p_action_id)
+    into v_id;
 
   select coalesce(array_agg(a.id), '{}') into v_left
   from public.actions a
   where a.undone_at is null and a.row_id is not null
-    and (a.id = p_action_id
-         or a.id in (select c.action_id from public.extension_capture_actions c where c.capture_action_id = p_action_id));
+    and (a.id = v_id
+         or a.id in (select c.action_id from public.extension_capture_actions c where c.capture_action_id = v_id));
   if cardinality(v_left) = 0 then
     return jsonb_build_object('status', 'already_undone');
   end if;
@@ -471,7 +551,7 @@ revoke execute on function
   public.extension_find_matches(text, text, text),
   public.extension_link_job(text, uuid, text, uuid, text),
   public.extension_save_to_apply(text, text, text, text, date, text),
-  public.extension_mark_applied(uuid, text, text, text, text, date, boolean, text),
+  public.extension_mark_applied(uuid, text, text, text, text, date, uuid, date, text),
   public.extension_undo(uuid)
 from public, anon;
 
@@ -490,7 +570,7 @@ grant execute on function
   public.extension_find_matches(text, text, text),
   public.extension_link_job(text, uuid, text, uuid, text),
   public.extension_save_to_apply(text, text, text, text, date, text),
-  public.extension_mark_applied(uuid, text, text, text, text, date, boolean, text),
+  public.extension_mark_applied(uuid, text, text, text, text, date, uuid, date, text),
   public.extension_undo(uuid)
 to authenticated;
 
@@ -500,6 +580,6 @@ grant execute on function
   public.extension_find_matches(text, text, text),
   public.extension_link_job(text, uuid, text, uuid, text),
   public.extension_save_to_apply(text, text, text, text, date, text),
-  public.extension_mark_applied(uuid, text, text, text, text, date, boolean, text),
+  public.extension_mark_applied(uuid, text, text, text, text, date, uuid, date, text),
   public.extension_undo(uuid)
 to service_role;

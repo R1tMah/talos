@@ -25,8 +25,10 @@ export interface CaptureInput {
   url: string;
   job_description: string;
   reminder_date: string | null;
-  confirm_replace_reminder: boolean;
-  update_existing_description: boolean;
+  /** The reminder a confirm_reminder answer showed, sent back with "Replace": it's replaced only if it's still that one, with that date. */
+  confirm_replace_reminder: { id: string; due_date: string | null } | null;
+  /** The "already saved" row the owner chose to update, as it was shown: updated only if it's still that row, in that state. */
+  update_existing_description: { id: string; had_description: boolean } | null;
 }
 
 export type Validated = { ok: true; input: CaptureInput } | { ok: false; error: string };
@@ -58,8 +60,21 @@ export function validateCapture(body: unknown): Validated {
     if (typeof b.reminder_date !== "string" || !isDate(b.reminder_date)) return { ok: false, error: "reminder_date must be a date (YYYY-MM-DD)." };
     reminder = b.reminder_date;
   }
-  for (const k of ["confirm_replace_reminder", "update_existing_description"] as const) {
-    if (b[k] != null && typeof b[k] !== "boolean") return { ok: false, error: `${k} must be true or false.` };
+  let replace: CaptureInput["confirm_replace_reminder"] = null;
+  if (b.confirm_replace_reminder != null) {
+    const r = b.confirm_replace_reminder as Record<string, unknown>;
+    if (typeof r !== "object" || typeof r.id !== "string" || !UUID.test(r.id) || !(r.due_date === null || (typeof r.due_date === "string" && isDate(r.due_date)))) {
+      return { ok: false, error: "confirm_replace_reminder must be the reminder shown: { id, due_date }." };
+    }
+    replace = { id: r.id, due_date: r.due_date as string | null };
+  }
+  let update: CaptureInput["update_existing_description"] = null;
+  if (b.update_existing_description != null) {
+    const u = b.update_existing_description as Record<string, unknown>;
+    if (typeof u !== "object" || typeof u.id !== "string" || !UUID.test(u.id) || typeof u.had_description !== "boolean") {
+      return { ok: false, error: "update_existing_description must be the row shown: { id, had_description }." };
+    }
+    update = { id: u.id, had_description: u.had_description };
   }
   return {
     ok: true,
@@ -70,8 +85,8 @@ export function validateCapture(body: unknown): Validated {
       url,
       job_description: jd,
       reminder_date: reminder,
-      confirm_replace_reminder: b.confirm_replace_reminder === true,
-      update_existing_description: b.update_existing_description === true,
+      confirm_replace_reminder: replace,
+      update_existing_description: update,
     },
   };
 }
@@ -132,12 +147,19 @@ export async function runCapture(db: ExtensionDb, input: CaptureInput): Promise<
   const found = await call(db, "extension_find_matches", { p_url: input.url, p_company: input.company, p_position: input.role });
   if (found.error || !Array.isArray(found.data)) return fail("find_matches", found.error?.code);
   const decision = decide(input.action, found.data as Match[]);
+  const asked = input.update_existing_description;
+
+  // An approved description update applies only to the row the owner was shown, still in the
+  // state shown. Anything else (gone, a different row, a description added meanwhile) asks
+  // again, and an approved update never falls through to creating a job.
+  if (asked && (decision.kind !== "exists" || decision.match.id !== asked.id || decision.match.has_description !== asked.had_description)) {
+    if (decision.kind === "exists") return { http: 200, body: existsBody(decision.match, input) };
+    return { http: 409, body: { status: "changed", error: "That entry changed in TALOS meanwhile. Nothing was saved; open the popup again." } };
+  }
 
   if (decision.kind === "exists") {
     const m = decision.match;
-    if (!input.update_existing_description) {
-      return { http: 200, body: { status: "exists", row: rowOut(m), has_description: m.has_description } };
-    }
+    if (!asked) return { http: 200, body: existsBody(m, input) };
     if (!input.job_description) return { http: 400, body: { status: "invalid", error: "There's no description to save." } };
     const fn = m.kind === "application" ? "set_job_description" : "set_reminder_job_description";
     const idArg = m.kind === "application" ? { p_application_id: m.id } : { p_reminder_id: m.id };
@@ -160,9 +182,25 @@ export async function runCapture(db: ExtensionDb, input: CaptureInput): Promise<
   const out = await call(db, "extension_mark_applied", {
     p_reminder_id: decision.kind === "apply_to_apply" ? decision.match.id : null,
     p_company: input.company, p_position: input.role, p_url: input.url, p_jd: input.job_description,
-    p_remind_on: input.reminder_date, p_replace_reminder: input.confirm_replace_reminder, p_tool: EXTENSION_TOOL,
+    p_remind_on: input.reminder_date,
+    p_replace_reminder_id: input.confirm_replace_reminder?.id ?? null,
+    p_replace_due: input.confirm_replace_reminder?.due_date ?? null,
+    p_tool: EXTENSION_TOOL,
   });
   return saved(out, "mark_applied");
+}
+
+/**
+ * "Already saved", with what the owner needs to approve an update. A picked reminder date
+ * isn't applied to a job that's already saved (reminder_not_set says so); set it in TALOS.
+ */
+function existsBody(m: Match, input: CaptureInput) {
+  return {
+    status: "exists",
+    row: rowOut(m),
+    has_description: m.has_description,
+    ...(input.reminder_date ? { reminder_not_set: true } : {}),
+  };
 }
 
 function saved(out: Rpc, what: string): Outcome {

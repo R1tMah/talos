@@ -14,7 +14,7 @@ async function init() {
     const base = normalizeBase($("base").value);
     const token = $("token").value.trim();
     if (!base) {
-      $("status").textContent = "The address must start with https:// (or be http://localhost).";
+      $("status").textContent = "Use https://talos-ap6p.vercel.app or http://localhost:3000.";
       return;
     }
     if (token && !validToken(token)) {

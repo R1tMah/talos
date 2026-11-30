@@ -106,8 +106,12 @@ export function extractJob({ url = "", title = "", jsonLd = [], selection = "", 
   const ld = fromJsonLd(jsonLd);
   const tt = fromTitle(title);
   const hasSelection = typeof selection === "string" && selection.trim() !== "";
-  const source = hasSelection ? selection : typeof mainText === "string" ? mainText.trim() : "";
-  const { text, cut } = cutAt(source, MAX_DESCRIPTION);
+  // Page text: leading space dropped before the cut, trailing space after it, so text that
+  // runs past the limit is always reported as cut.
+  const source = hasSelection ? selection : typeof mainText === "string" ? mainText.trimStart() : "";
+  const c = cutAt(source, MAX_DESCRIPTION);
+  const text = hasSelection ? c.text : c.text.trimEnd();
+  const cut = c.cut;
   return {
     company: ld.company || tt.company,
     role: ld.role || tt.role,

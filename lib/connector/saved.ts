@@ -9,7 +9,7 @@
 import { bareProteinG, exactMatches, saveNewFood, saveNewMeal } from "@/lib/agent/tools";
 import { fmtNum } from "@/lib/date";
 import { foodWarnings } from "@/lib/validate";
-import { loadSaved, numbersOf, type Saved } from "./food";
+import { loadSaved, type Saved } from "./food";
 import type { ConnectorTool, ToolOutcome } from "./types";
 import { numberTyped, ownWords } from "./words";
 
@@ -18,6 +18,9 @@ export const SAVE_SAVED_FOOD_TOOL = "mcp:save_saved_food";
 const refused = (reason: string, code: string): ToolOutcome => ({ status: "refused", reason, code });
 const ask = (question: string): ToolOutcome => ({ status: "needs_input", question });
 const cal = (n: number) => fmtNum(Math.round(n));
+
+/** A saved item's numbers exactly as stored (13.25 g stays 13.25). */
+const exactNumbers = (s: Saved) => `${cal(s.calories)} cal, ${s.protein} g protein per ${s.per}`;
 
 const view = (s: Saved) => ({
   saved_id: s.id, name: s.name, aliases: s.aliases, per: s.per, calories: s.calories, protein_g: s.protein,
@@ -48,7 +51,7 @@ const listSavedFoods: ConnectorTool = {
     const meals = hits.filter((s) => s.kind === "meal");
     const foods = hits.filter((s) => s.kind === "food");
     const line = (xs: Saved[], what: string) =>
-      xs.length ? `${what}: ${xs.map((s) => `${s.name} (${numbersOf(s)})`).join("; ")}.` : `${what}: none saved.`;
+      xs.length ? `${what}: ${xs.map((s) => `${s.name} (${exactNumbers(s)})`).join("; ")}.` : `${what}: none saved.`;
     return {
       status: "ok",
       data: {
@@ -143,7 +146,7 @@ const saveSavedFood: ConnectorTool = {
     if (!saved) throw new Error("couldn't read saved meals and foods");
     const taken = exactMatches(name, saved.filter((s) => s.kind === kind));
     if (taken.length) {
-      return refused(`${taken[0].name} is already saved (${numbersOf(taken[0])}). Nothing was saved; change it in TALOS.`, "already_saved");
+      return refused(`${taken[0].name} is already saved (${exactNumbers(taken[0])}). Nothing was saved; change it in TALOS.`, "already_saved");
     }
 
     const what = `${kind === "meal" ? "saved meal" : "food"} ${name}: ${cal(calories)} cal, ${protein} g protein per ${per}` +

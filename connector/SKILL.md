@@ -45,7 +45,8 @@ The tools enforce the rules; this is how to use them well.
 - `source_text` is every message the owner sent about this food, exactly as written, in order, one per line ("I ate\nChicken bowl 600\n40 g"). Every number you pass must be one they typed, except an estimate's range and `servings`, which is how many they said in words ("two", "half"). Leave `servings` out when they didn't say.
 - Never say something was saved until the tool returns `saved`. Then repeat its receipt summary.
 - If it returns `needs_input`, ask its question.
-  - Options listed: each ends with an id in brackets (`saved_id` for saved items, `reminder_id` for reminders). Show the owner the options without the ids, then call again with that id field set to the id in the option they pick. If you can't tell which one they mean, ask again rather than guessing.
+  - Options that end with an id in brackets (`saved_id` for saved items, `reminder_id` for reminders): show the owner the options without the ids, then call again with that id field set to the id in the option they pick. If you can't tell which one they mean, ask again rather than guessing.
+  - Other options (a weight's `lb` or `kg`, which number is the weight, which date): call again with the picked one as that field (`unit`, `value`, `show_from`).
   - It asks for something (protein, calories, what they ate): call again with their answer added to `source_text`.
   - It asks whether to log something as it is ("Log it as typed?"): call again with `confirmed: true` only if they say yes; if they say no, log nothing.
 - A price counts only when they wrote it with a dollar sign: "$14", "$14.50". If they gave one without it ("paid 14"), ask them to type it with the sign ("$14"), and add that reply to `source_text`; a plain "yes" isn't enough.

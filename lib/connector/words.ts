@@ -15,8 +15,8 @@ export function ownWords(s: unknown, text: string): string | null {
   return null;
 }
 
-/** Every number in `text`, each read whole: "1,200" is 1200, "2.7" is 2.7. */
-const NUMBER = /\d{1,3}(?:,\d{3})+(?!\d)(?:\.\d+)?|\d+(?:\.\d+)?/g;
+/** Every number in `text`, each read whole: "1,200" is 1200, "2.7" is 2.7, ".5" is 0.5 (not 5). */
+const NUMBER = /\d{1,3}(?:,\d{3})+(?!\d)(?:\.\d+)?|\d*\.\d+|\d+/g;
 
 /** True when `n` is one of the numbers the owner typed, read whole. */
 export function numberTyped(n: unknown, text: string): n is number {

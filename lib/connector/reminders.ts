@@ -78,6 +78,11 @@ const addReminder: ConnectorTool = {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(show) || !realDate(show)) {
       return ask(`Which day should it show up? "${show}" isn't one calendar date.`);
     }
+    // A date the owner wrote out (2026-12-04) can be checked literally: the day must be one of theirs.
+    const written: string[] = text.match(/\b\d{4}-\d{2}-\d{2}\b/g) ?? [];
+    if (written.length && !written.includes(show)) {
+      return ask(`Which day should it show up? The message says ${[...new Set(written)].join(" or ")}, not ${show}.`, [...new Set(written)]);
+    }
     if (show < today) return refused(`${fmtSetFor(show, today)} has already passed (today is ${fmtSetFor(today, today)}). Nothing was saved.`, "past_date");
     const last = latestDay(today);
     if (show > last) return refused(`${fmtSetFor(show, today)} is more than two years out (the latest is ${fmtSetFor(last, today)}). Nothing was saved.`, "too_far");
@@ -126,7 +131,7 @@ const addReminder: ConnectorTool = {
     if (out?.status !== "saved" || !out.row) throw new Error("add_reminder failed");
     const row = out.row;
     const where = surface
-      ? `It shows in the TALOS reminders banner from then, and on the Long-Term Reminders tab until then.`
+      ? `It's on the Long-Term Reminders tab now and joins the TALOS reminders banner on ${fmtSetFor(show, today)}.`
       : `It's in the TALOS reminders banner now.`;
     return {
       status: "saved",
@@ -214,7 +219,7 @@ const listReminders: ConnectorTool = {
  */
 const SKIP = new Set(["the", "a", "an", "to", "my", "reminder", "about", "for"]);
 const words = (s: string) =>
-  s.toLowerCase().split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}+#]+$/gu, "")).filter((w) => w && !SKIP.has(w));
+  s.toLowerCase().split(/[\s/]+/).map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}+#]+$/gu, "")).filter((w) => w && !SKIP.has(w));
 
 /** One rule: a reminder matches when every word of what the owner said is a word of it. */
 export function matchReminders(said: string, open: Open[]): Open[] {
@@ -228,7 +233,7 @@ export function matchReminders(said: string, open: Open[]): Open[] {
 
 /** A reminder as the owner tells it apart: its words, plus its day when it has one. */
 const labelOf = (o: Open, today: string) =>
-  o.label + (o.show_from && o.show_from > today ? ` (set for ${fmtSetFor(o.show_from, today)})` : "") + (o.due ? ` (due ${fmtSetFor(o.due, today)})` : "");
+  o.label + (o.show_from ? ` (set for ${fmtSetFor(o.show_from, today)})` : "") + (o.due ? ` (due ${fmtSetFor(o.due, today)})` : "");
 const optionOf = (o: Open, today: string) => `${labelOf(o, today)} [reminder_id ${o.id}]`;
 
 const completeReminder: ConnectorTool = {

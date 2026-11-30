@@ -239,7 +239,7 @@ describe("add_reminder", () => {
   it("#3 a relative date is echoed back in the receipt, and stored as the show-from day", async () => {
     const m = model();
     const r = receipt(await run(m, "add_reminder", { text: "send the rent", show_from: "2026-12-04", source_text: "remind me friday to send the rent" }));
-    expect(r.summary).toBe('Reminder: "send the rent". Set for Fri Dec 4. It shows in the TALOS reminders banner from then, and on the Long-Term Reminders tab until then.');
+    expect(r.summary).toBe("Reminder: \"send the rent\". Set for Fri Dec 4. It's on the Long-Term Reminders tab now and joins the TALOS reminders banner on Fri Dec 4.");
     expect(r.show_from).toBe("2026-12-04");
     expect(m.tables.reminders[0]).toMatchObject({ surface_date: "2026-12-04", due_date: null, noted_date: TODAY });
     expect(fmtSetFor("2027-03-01", TODAY)).toBe("Mon Mar 1, 2027");
@@ -785,5 +785,50 @@ describe("review round 1", () => {
   it("R1-11 a large amount is asked about neutrally", async () => {
     const o = await run(model(), "log_spending", { amount: 1250, what: "laptop", source_text: "laptop $1,250" });
     expect(o).toEqual({ status: "needs_input", question: "Log $1250.00 for laptop?" });
+  });
+});
+
+describe("review round 2", () => {
+  it("R2-3 a leading-decimal number is read whole: .5 is 0.5, and 5 isn't in it", async () => {
+    const src = "save oats: .5 cup, 150 calories, 6g protein";
+    const m = model();
+    receipt(await run(m, "save_saved_food", { kind: "food", name: "oats", unit: "cup", serving_amount: 0.5, calories: 150, protein: 6, confirmed: true, source_text: src }));
+    expect(m.rpcs[0].args).toMatchObject({ p_serving_amount: 0.5 });
+    expect(await run(model(), "save_saved_food", { kind: "food", name: "oats", unit: "cup", serving_amount: 5, calories: 150, protein: 6, confirmed: true, source_text: src }))
+      .toMatchObject({ status: "refused", code: "not_in_source_text" });
+  });
+
+  it("R2-5 the list summary gives the stored protein exactly", async () => {
+    const d = data(await run(model({ foods: [{ ...FOOD, protein_g: 13.25 }] }), "list_saved_foods", {}));
+    expect(d.summary).toContain("Egg (70 cal, 13.25 g protein per egg)");
+  });
+
+  it("R2-7 a slash separates words", () => {
+    const o = (id: string, label: string) => ({ kind: "reminder" as const, id, label, show_from: null, due: null });
+    expect(matchReminders("landlord", [o("1", "email landlord/agent"), o("2", "call landlord")]).map((x) => x.id)).toEqual(["1", "2"]);
+  });
+
+  it("R2-8 options keep a show-from day that has already come", async () => {
+    const m = model({
+      reminders: [
+        { id: "55555555-5555-4555-8555-555555555555", created_at: "1", body: "send rent", due_date: null, surface_date: "2026-11-01", done_at: null, deleted_at: null },
+        { id: "66666666-6666-4666-8666-666666666666", created_at: "2", body: "send rent", due_date: null, surface_date: "2026-11-15", done_at: null, deleted_at: null },
+      ],
+    });
+    expect(await run(m, "complete_reminder", { text: "rent", source_text: "sent the rent" })).toMatchObject({
+      options: [
+        "send rent (set for Sun Nov 1) [reminder_id 55555555-5555-4555-8555-555555555555]",
+        "send rent (set for Sun Nov 15) [reminder_id 66666666-6666-4666-8666-666666666666]",
+      ],
+    });
+  });
+
+  it("R2-13 a date the owner wrote out must be the one passed", async () => {
+    const m = model();
+    expect(await run(m, "add_reminder", { text: "call mom", show_from: "2026-12-14", source_text: "remind me to call mom on 2026-12-04" }))
+      .toEqual({ status: "needs_input", question: "Which day should it show up? The message says 2026-12-04, not 2026-12-14.", options: ["2026-12-04"] });
+    expect(await run(m, "add_reminder", { text: "call mom", source_text: "remind me to call mom on 2026-12-04" })).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "add_reminder", { text: "call mom", show_from: "2026-12-04", source_text: "remind me to call mom on 2026-12-04" }));
   });
 });

@@ -521,11 +521,46 @@ export function baseCopyToast(clipboard: boolean): string {
 export function baseState(draft: Draft, bank: BuilderBank, template: Pick<BuilderTemplate, "baseSelection" | "sectionOrder">): { saved: boolean; leftOut: number } {
   const p = baseFromDraft(draft, bank, template.sectionOrder, () => "");
   const saved = template.baseSelection;
+  // A second copy of a bullet or line maps to the same id (and a base can't hold it twice), so
+  // it's a change, not the saved base.
+  const pieces = draft.entries.reduce((n, e) => n + 1 + e.bullets.length, 0) + draft.skills.length;
+  const kept = p.base.entries.reduce((n, e) => n + 1 + e.bullet_ids.length, 0) + p.base.skill_lines.length;
   const same =
+    pieces === kept &&
     p.base.skill_lines.join("\n") === saved.skill_lines.join("\n") &&
     p.base.entries.length === saved.entries.length &&
     p.base.entries.every((e, i) => e.entry_id === saved.entries[i].entry_id && e.bullet_ids.join("\n") === saved.entries[i].bullet_ids.join("\n"));
   return { saved: same && p.leftOut.length === 0, leftOut: p.leftOut.length };
+}
+
+/**
+ * A job's draft taken into the Base section (Start from it): the same text, with each bullet's
+ * and skill line's Reset to base pointing at the template's current base. A bullet whose bank
+ * row (or whose own origin's row) is in that entry's base resets to the base's text; any other
+ * gets no reset target and reads as added.
+ */
+export function adoptDraft(draft: Draft, template: BuilderTemplate, bank: BuilderBank): Draft {
+  const base = draftFromBase(template, bank);
+  const baseBullets = new Map(base.entries.map((e) => [e.entryId, new Map(e.bullets.map((b) => [b.bankId, b]))]));
+  const baseLines = new Map(base.skills.map((l) => [l.bankId, l]));
+  return {
+    ...draft,
+    templateId: template.id,
+    entries: draft.entries.map((e) => {
+      const inBase = baseBullets.get(e.entryId);
+      return {
+        ...e,
+        bullets: e.bullets.map((b) => {
+          const hit = inBase?.get(b.origin?.bankId ?? null) ?? inBase?.get(b.bankId);
+          return { ...b, origin: hit?.origin ?? null };
+        }),
+      };
+    }),
+    skills: draft.skills.map((l) => {
+      const hit = baseLines.get(l.origin?.bankId ?? null) ?? baseLines.get(l.bankId);
+      return { ...l, origin: hit?.origin ?? null };
+    }),
+  };
 }
 
 /** Storage with writes, for carrying drafts over. */

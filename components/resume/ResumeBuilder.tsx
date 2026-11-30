@@ -17,6 +17,7 @@ import { ScreenHeader, Segmented } from "@/components/ui";
 import { BANK_TAGS, bulletWarnings, entryLabel, toggleTag, type BankBulletRow, type BankEntryRow } from "@/lib/resumeBank";
 import {
   addEntry,
+  adoptDraft,
   bankBulletFor,
   baseCopyToast,
   baseState,
@@ -39,6 +40,7 @@ import {
   templateTag,
   toggleMode,
   toSelection,
+  type BuilderTemplate,
   type BulletText,
   type Draft,
   type DraftBullet,
@@ -599,15 +601,29 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
   const [stored, setStored] = useState(true);
   const box = useRef<HTMLTextAreaElement>(null);
   const dirty = useRef(false);
-  // Base section: true while the draft is just the saved base (nothing stored for it).
-  const [startsFromBase] = useState(() => !isJobOwner(owner) && !loadDraft(owner, template.id));
-  const followsBase = useRef(startsFromBase);
+  const draftNow = useRef(draft);
+  draftNow.current = draft;
+  // Base section, one rule: the draft is stored only once you change it. Until then (and again
+  // after Start over, a complete Save as base, or another tab doing either) nothing is stored
+  // and the draft follows the saved base: it's rebuilt when the template or bank changes.
+  // A job's builder always keeps its own draft.
+  const [startsLocal] = useState(() => isJobOwner(owner) || !!loadDraft(owner, template.id));
+  const local = useRef(startsLocal);
   const tag = templateTag(template.name);
 
   // Every change is made from the latest draft (so a slow Save to bank can't undo a newer edit).
   const change = useCallback((f: (d: Draft) => Draft) => {
     dirty.current = true;
+    local.current = true;
     setDraft((d) => ({ ...f(d), updatedAt: new Date().toISOString() }));
+  }, []);
+
+  /** Base section: back to following the saved base, with nothing stored. */
+  const followBase = useCallback((t: BuilderTemplate, from: Bank) => {
+    dirty.current = false;
+    local.current = false;
+    forgetBaseDraft(t.id);
+    setDraft(draftFromBase(t, from));
   }, []);
 
   // The same builder open in another tab: its autosave becomes this tab's draft, so an edit here
@@ -615,37 +631,34 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
   useEffect(() => {
     const key = draftKey(owner, template.id);
     const onStorage = (e: StorageEvent) => {
+      // Base: the other tab went back to the saved base (its stored draft was dropped).
+      if (e.key === key && e.newValue === null && !isJobOwner(owner)) return followBase(template, bank);
       if (e.key !== key || e.newValue === null) return;
       const theirs = readStoredDraft(e.newValue, template.id);
       if (!theirs) return;
       dirty.current = false;
-      followsBase.current = false;
+      if (theirs.draft.updatedAt > draftNow.current.updatedAt) local.current = true;
       setDraft((mine) => (theirs.draft.updatedAt > mine.updatedAt ? theirs.draft : mine));
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [owner, template.id]);
+  }, [owner, template, bank, followBase]);
 
   // Autosave on this device after each change. Nothing goes to the server here.
   useEffect(() => {
     if (!dirty.current) return;
-    // The Base section stores only a draft that differs from the saved base; one that matches
-    // it follows the saved base from then on (see the effect below).
-    if (!isJobOwner(owner) && baseState(draft, bank, template).saved) {
-      forgetBaseDraft(template.id);
-      followsBase.current = true;
-      setStored(true);
-      return;
-    }
-    followsBase.current = false;
     setStored(storeDraft(owner, { draft, company: job?.company ?? "" }));
-  }, [draft, owner, job?.company, bank, template]);
+  }, [draft, owner, job?.company]);
 
-  // Base section: a draft with no changes of its own is rebuilt whenever the saved base or the
-  // bank changes (a Save as base elsewhere, an Undo, a bank edit), so it always shows them.
+  // Base section: a following draft is rebuilt when the saved base or the bank changes (a Save
+  // as base elsewhere, an Undo, a bank edit), but not while the bullet editor is open, and only
+  // when the resume it gives differs (so open pickers keep their place).
   useEffect(() => {
-    if (!isJobOwner(owner) && followsBase.current) setDraft(draftFromBase(template, bank));
-  }, [owner, template, bank]);
+    if (isJobOwner(owner) || local.current || editing) return;
+    const next = draftFromBase(template, bank);
+    const same = (d: Draft) => JSON.stringify(toSelection(d, bank, template.sectionOrder)) === JSON.stringify(toSelection(next, bank, template.sectionOrder));
+    setDraft((d) => (same(d) ? d : next));
+  }, [owner, template, bank, editing]);
 
   const pick = (tid: string) => {
     const t = bank.templates.find((x) => x.id === tid);
@@ -660,7 +673,7 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
     dirty.current = false;
     setTemplateId(tid);
     const kept = loadDraft(owner, tid);
-    followsBase.current = !isJobOwner(owner) && !kept;
+    local.current = isJobOwner(owner) || !!kept;
     setDraft(kept?.draft ?? draftFromBase(t, bank));
     setOpen(null);
     setFallback(null);
@@ -668,8 +681,10 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
 
   // Saved as this item's draft (not just cleared), so a draft carried over from its to-apply
   // item can't come back on the next visit.
+  // In the Base section it goes back to following the saved base instead.
   const startOver = () => {
-    change(() => draftFromBase(template, bank));
+    if (isJobOwner(owner)) change(() => draftFromBase(template, bank));
+    else followBase(template, bank);
     setOpen(null);
   };
 
@@ -761,12 +776,12 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
   const skillsSection = template.sectionOrder.some((t) => resolveSection(t)?.kind === "skills");
   // Base section only: whether this draft is what the template's saved base already is.
   const saved = job ? null : baseState(draft, bank, template);
-  // After Save as base wrote everything (nothing left out), the draft starts again from the new
-  // base, so its "edited" marks and Reset to base compare against what was just saved. The same
-  // text, now with the new base as its origin; skipped if the draft changed meanwhile.
+  // After Save as base wrote everything (nothing left out), the draft follows the new base, so
+  // its "edited" marks and Reset to base compare against what was just saved. The same text, now
+  // with the new base as its origin; skipped if the draft changed meanwhile.
   const rebase = (s: BaseSaved) => {
-    if (s.leftOut || s.template.id !== template.id) return;
-    change((d) => (d === s.draft ? draftFromBase({ ...s.template, baseSelection: s.base }, s.bank) : d));
+    if (s.leftOut || s.template.id !== template.id || draftNow.current !== s.draft) return;
+    followBase({ ...s.template, baseSelection: s.base }, s.bank);
   };
 
   const layout = (
@@ -881,7 +896,7 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
                 Tailor resume starts from it; resumes already saved with an application never change.
               </p>
               <UseAsBase template={template} draft={draft} label="Save as base" onSaved={rebase} />
-              <LatestTailorDraft t={template} unsaved={!saved?.saved} onUse={(d) => (change(() => ({ ...d, templateId: template.id })), setOpen(null))} />
+              <LatestTailorDraft t={template} unsaved={!saved?.saved} onUse={(d) => (change(() => adoptDraft(d, template, bank)), setOpen(null))} />
             </section>
           )}
         </aside>

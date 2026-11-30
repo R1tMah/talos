@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { BankBulletRow, BankEntryRow } from "@/lib/resumeBank";
 import {
+  adoptDraft,
   BASE_DRAFT_PREFIX,
   baseCopyToast,
   baseFromDraft,
@@ -173,14 +174,24 @@ describe("Base mode (owner kind 'base')", () => {
     expect(baseState(typed, bank, swe)).toEqual({ saved: false, leftOut: 1 });
   });
 
-  it("(R1 #1) a Base draft that matches the saved base isn't stored, and follows the saved base and bank when they change", () => {
+  it("(R1 #1, R2 #1 #7-#10) a Base draft is stored only once changed; otherwise it follows the saved base and bank", () => {
     const ui = read("components/resume/ResumeBuilder.tsx");
-    const save = ui.slice(ui.indexOf("// Autosave on this device"), ui.indexOf("const pick = "));
-    expect(save).toMatch(/if \(!isJobOwner\(owner\) && baseState\(draft, bank, template\)\.saved\) \{\n\s+forgetBaseDraft\(template\.id\);\n\s+followsBase\.current = true;/);
-    expect(save).toMatch(/followsBase\.current = false;\n\s+setStored\(storeDraft\(owner/);
-    expect(save).toMatch(/if \(!isJobOwner\(owner\) && followsBase\.current\) setDraft\(draftFromBase\(template, bank\)\);\n\s+\}, \[owner, template, bank\]\);/);
-    // Starts following only with nothing stored; a job's builder never does.
-    expect(ui).toMatch(/useState\(\(\) => !isJobOwner\(owner\) && !loadDraft\(owner, template\.id\)\)/);
+    // A change makes the draft local; following resets it and drops the stored copy.
+    expect(ui).toMatch(/dirty\.current = true;\n\s+local\.current = true;\n\s+setDraft\(\(d\) => \(\{ \.\.\.f\(d\)/);
+    expect(ui).toMatch(/const followBase = useCallback\(\(t: BuilderTemplate, from: Bank\) => \{\n\s+dirty\.current = false;\n\s+local\.current = false;\n\s+forgetBaseDraft\(t\.id\);\n\s+setDraft\(draftFromBase\(t, from\)\);/);
+    // The job autosave is as it was: after each change, on the draft, the owner and the company only (R2 #9).
+    expect(ui).toMatch(/if \(!dirty\.current\) return;\n\s+setStored\(storeDraft\(owner, \{ draft, company: job\?\.company \?\? "" \}\)\);\n\s+\}, \[draft, owner, job\?\.company\]\);/);
+    // Rebuilt only while following, never while the bullet editor is open (R2 #8), and only when it differs.
+    expect(ui).toMatch(/if \(isJobOwner\(owner\) \|\| local\.current \|\| editing\) return;/);
+    expect(ui).toMatch(/setDraft\(\(d\) => \(same\(d\) \? d : next\)\);\n\s+\}, \[owner, template, bank, editing\]\);/);
+    // Start over in Base follows again (R2 #10); a job's start over still saves its draft.
+    const start = ui.slice(ui.indexOf("const startOver = () => {"), ui.indexOf("const startOver = () => {") + 200);
+    expect(start).toMatch(/if \(isJobOwner\(owner\)\) change\(\(\) => draftFromBase\(template, bank\)\);\n\s+else followBase\(template, bank\);/);
+    // Another tab dropping its Base draft makes this one follow too (R2 #7); an older event changes nothing.
+    expect(ui).toMatch(/if \(e\.key === key && e\.newValue === null && !isJobOwner\(owner\)\) return followBase\(template, bank\);/);
+    expect(ui).toMatch(/if \(theirs\.draft\.updatedAt > draftNow\.current\.updatedAt\) local\.current = true;/);
+    // Local only when something is stored; a job's builder always is.
+    expect(ui).toMatch(/useState\(\(\) => isJobOwner\(owner\) \|\| !!loadDraft\(owner, template\.id\)\)/);
     expect(read("lib/resumeBuilderData.ts")).toMatch(/localStorage\.removeItem\(draftKey\(\{ kind: "base" \}, templateId\)\)/);
     // After an Undo of a swap the saved base is the original again: a following draft rebuilt
     // from it is the saved base, while the swapped one isn't.
@@ -194,6 +205,30 @@ describe("Base mode (owner kind 'base')", () => {
     const edited = { ...bank, bullets: bank.bullets.map((x) => (x.id === "a0" ? { ...x, body: "Cut latency 45% on the API" } : x)) };
     expect(baseState(d, edited, swe).saved).toBe(false);
     expect(draftFromBase(swe, edited).entries[0].bullets[0].body).toBe("Cut latency 45% on the API");
+  });
+
+  it("(R2 #3) a second copy of a base bullet isn't the saved base, so the status says so", () => {
+    const { bank, swe } = fixture();
+    const d = draftFromBase(swe, bank);
+    const twice: Draft = { ...d, entries: d.entries.map((e, i) => (i === 0 ? { ...e, bullets: [...e.bullets, { ...e.bullets[0], key: "copy" }] } : e)) };
+    expect(baseState(twice, bank, swe).saved).toBe(false);
+    const line: Draft = { ...d, skills: [...d.skills, { ...d.skills[0], key: "copy" }] };
+    expect(baseState(line, bank, swe).saved).toBe(false);
+  });
+
+  it("(R2 #11) Start from it resets bullets to the current base, and others get no reset target", () => {
+    const { bank, swe } = fixture();
+    // A job draft made when the base used a1 (its origin), with a0 still as it was and a typed one.
+    const job = draftFromBase({ ...swe, baseSelection: { entries: [{ entry_id: "acme", bullet_ids: ["a1", "a0"] }], skill_lines: ["l0"] } }, bank);
+    job.entries[0].bullets[0] = { ...job.entries[0].bullets[0], body: "Tailored", format: "plain", bankId: null };
+    job.entries[0].bullets.push({ key: "typed", body: "New", format: "plain", bankId: null, origin: null });
+    const adopted = adoptDraft(job, swe, bank);
+    // a1 isn't in the current base: no reset target. a0 is: resets to the base's a0.
+    expect(adopted.entries[0].bullets.map((b) => b.origin?.bankId ?? null)).toEqual([null, "a0", null]);
+    expect(adopted.entries[0].bullets.map((b) => b.body)).toEqual(["Tailored", "Cut latency 40% on the API", "New"]);
+    expect(adopted.skills[0].origin?.bankId).toBe("l0");
+    expect(adopted.templateId).toBe("tswe");
+    expect(read("components/resume/ResumeBuilder.tsx")).toMatch(/onUse=\{\(d\) => \(change\(\(\) => adoptDraft\(d, template, bank\)\), setOpen\(null\)\)\}/);
   });
 
   it("rebuilding the draft from what Save as base wrote keeps the same resume, with no edits left", () => {
@@ -232,8 +267,8 @@ describe("Base mode (owner kind 'base')", () => {
     expect(ui).toMatch(/<UseAsBase template=\{template\} draft=\{draft\} label="Save as base" onSaved=\{rebase\} \/>/);
     // The rebuild happens only when nothing was left out, for the template saved, and on the draft that was saved.
     const rebase = ui.slice(ui.indexOf("const rebase = "), ui.indexOf("const layout = "));
-    expect(rebase).toMatch(/if \(s\.leftOut \|\| s\.template\.id !== template\.id\) return;/);
-    expect(rebase).toMatch(/d === s\.draft \?/);
+    expect(rebase).toMatch(/if \(s\.leftOut \|\| s\.template\.id !== template\.id \|\| draftNow\.current !== s\.draft\) return;/);
+    expect(rebase).toMatch(/followBase\(\{ \.\.\.s\.template, baseSelection: s\.base \}, s\.bank\);/);
     // Copy as prompt and the job header only render with a job.
     expect(ui).toMatch(/\{job \? \(\n\s+<>[\s\S]*<CopyPrompt target=\{job\} \/>/);
     expect(ui).toMatch(/if \(!job\) return layout;/);

@@ -1,0 +1,202 @@
+"use client";
+
+// Saved spendings: purchases made often, saved once. Shown in Finances > Spending (the full
+// list, with search and editing) and on Home (one-tap chips while the Spending chip is
+// picked). One linked to a saved meal also logs that meal, with one Undo for both.
+
+import { useMemo, useState } from "react";
+import { FormSheet, type Field } from "@/components/FormSheet";
+import { SectionTitle } from "@/components/ui";
+import { fmtMoney } from "@/lib/finances";
+import { amountWhenLinking, linkOptions, matchesSaved, NO_MEAL, pickByName } from "@/lib/savedSpendLinks";
+import { showToast } from "@/lib/undo";
+import { SPEND_CATEGORIES, type SpendCategory } from "@/lib/spending";
+import { savedSpendsApi, useSavedSpends, type MealChoice, type SavedSpend, type SavedSpendInput, type WriteResult } from "@/lib/spendingData";
+
+const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+const savedFields = (meals: MealChoice[]): Field[] => [
+  { name: "name", label: "Name", placeholder: "Iced latte, gym day pass, Uber home…", full: true },
+  { name: "amount", label: "Amount ($)", type: "number", step: "0.01", optional: true, placeholder: "Blank if it varies" },
+  { name: "category", label: "Category", type: "select", options: [...SPEND_CATEGORIES] },
+  { name: "aliases", label: "Other names (for chat)", placeholder: "latte, coffee", full: true, optional: true },
+  // Only when there are saved meals to link to.
+  ...(meals.length ? [{ name: "meal", label: "Also logs saved meal", type: "select", options: linkOptions(meals.map((m) => m.name)), full: true } as Field] : []),
+];
+
+/** Form values to a write. Newly linking to a priced meal with no amount takes the meal's price. */
+export function toSavedInput(v: Record<string, unknown>, meals: MealChoice[], wasMealId: string | null = null): SavedSpendInput {
+  const meal = pickByName(meals, v.meal);
+  const typedAmount = finite(v.amount) ? Math.round(v.amount * 100) / 100 : null;
+  return {
+    name: String(v.name).trim(),
+    amount: meal && meal.id !== wasMealId ? amountWhenLinking(typedAmount, meal.price) : typedAmount,
+    category: v.category as SpendCategory,
+    aliases: [...new Set(String(v.aliases ?? "").split(",").map((a) => a.trim()).filter(Boolean))],
+    mealId: meal?.id ?? null,
+  };
+}
+
+const checkSaved = (v: Record<string, unknown>) =>
+  !String(v.name ?? "").trim() ? "Give it a name." : finite(v.amount) && v.amount <= 0 ? "Amount must be more than 0, or blank." : null;
+
+/** Starting values for a new saved spending, or one prefilled from a logged entry. */
+export type SavedDraft = { name: string; amount: number | ""; category: SpendCategory; aliases: string; meal: string };
+const BLANK: SavedDraft = { name: "", amount: "", category: "Food & drink", aliases: "", meal: NO_MEAL };
+
+/** The add/edit sheet. `edit` is the saved spending, or a draft for a new one. */
+export function SavedSpendSheet({
+  edit, meals, onClose, write,
+}: {
+  edit: SavedSpend | SavedDraft;
+  meals: MealChoice[];
+  onClose: () => void;
+  write: (w: Promise<WriteResult>, conflict: string) => void;
+}) {
+  const existing = "id" in edit ? edit : null;
+  return (
+    <FormSheet
+      title={existing ? `Edit ${existing.name}` : "Save a spending"}
+      fields={savedFields(meals)}
+      validate={checkSaved}
+      initial={
+        existing
+          ? { name: existing.name, amount: existing.amount ?? "", category: existing.category, aliases: existing.aliases.join(", "), meal: existing.mealName ?? NO_MEAL }
+          : edit
+      }
+      onClose={onClose}
+      onDelete={existing ? () => (write(savedSpendsApi.remove(existing.id), "Failed."), onClose()) : undefined}
+      onSubmit={(v) => {
+        const input = toSavedInput(v, meals, existing?.mealId ?? null);
+        write(existing ? savedSpendsApi.update(existing.id, input) : savedSpendsApi.save(input), `There's already a saved spending named ${input.name}.`);
+        onClose();
+      }}
+    />
+  );
+}
+
+/** Logging one: a tap logs it for `date`; one with no amount asks for it first. */
+function useLogSaved(date: string | null, write: (w: Promise<WriteResult>) => void) {
+  const [ask, setAsk] = useState<SavedSpend | null>(null);
+  const log = (s: SavedSpend, amount?: number) => date && write(savedSpendsApi.log(s.id, date, amount));
+  const tap = (s: SavedSpend) => (s.amount == null ? setAsk(s) : log(s));
+  const sheet = ask && (
+    <FormSheet
+      title={`Log ${ask.name}`}
+      fields={[{ name: "amount", label: "Amount ($)", type: "number", step: "0.01", full: true }]}
+      validate={(v) => (finite(v.amount) && v.amount > 0 ? null : "Amount must be more than 0.")}
+      initial={{ amount: "" }}
+      onClose={() => setAsk(null)}
+      onSubmit={(v) => {
+        log(ask, Math.round((v.amount as number) * 100) / 100);
+        setAsk(null);
+      }}
+    />
+  );
+  return { tap, sheet };
+}
+
+const sub = (s: SavedSpend) => [s.category, s.amount == null ? "amount each time" : null, s.mealName ? `+ ${s.mealName}` : null].filter(Boolean).join(" · ");
+
+/**
+ * Finances > Spending's Saved section. A tap logs one for today (with Undo); search by name
+ * and other names. `date` is null when an earlier month is shown: logging is for today, so
+ * the list is hidden then. `draft` opens the form prefilled ("Save this" on an entry).
+ */
+export function SavedSpends({
+  date, onDone, draft, onDraftClose,
+}: {
+  date: string | null;
+  onDone: () => void;
+  draft?: SavedDraft | null;
+  onDraftClose?: () => void;
+}) {
+  const { rows, meals, reload } = useSavedSpends();
+  const [edit, setEdit] = useState<SavedSpend | SavedDraft | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+
+  const after = async (write: Promise<WriteResult>, conflict = "Failed.") => {
+    setNotice(null);
+    const out = (await write).status;
+    if (out === "conflict") setNotice(conflict);
+    else if (out === "not_found") setNotice("That was deleted meanwhile.");
+    else if (out !== "saved") setNotice("Failed.");
+    await Promise.all([reload(), onDone()]);
+  };
+  const { tap, sheet } = useLogSaved(date, (w) => void after(w));
+
+  // Every typed word must match the name or one of the other names.
+  const visible = useMemo(() => (rows ?? []).filter((s) => matchesSaved(s, query)), [rows, query]);
+
+  const open = edit ?? draft ?? null;
+  const closeForm = () => (edit ? setEdit(null) : onDraftClose?.());
+  const form = open && rows && <SavedSpendSheet edit={open} meals={meals} onClose={closeForm} write={(w, c) => void after(w, c)} />;
+
+  if (!rows) return null;
+  if (!date) return form || null;
+  return (
+    <>
+      <SectionTitle right={<button type="button" className="btn btn-sm" onClick={() => setEdit(BLANK)}>Add</button>}>Saved</SectionTitle>
+      {rows.length > 4 && (
+        <input
+          className="input"
+          type="search"
+          placeholder="Search saved spendings"
+          aria-label="Search saved spendings"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      )}
+      {rows.length ? (
+        visible.length ? (
+          <div className="card list" aria-label="Saved spendings">
+            {visible.map((s) => (
+              <div key={s.id} className="row">
+                <button type="button" className="row-label saved-spend" onClick={() => tap(s)} aria-label={`Log ${s.name}`}>
+                  <span className="cell-main">{s.name}</span>
+                  <span className="cell-sub">{sub(s)}</span>
+                </button>
+                <span className="num">{s.amount == null ? "" : fmtMoney(s.amount)}</span>
+                <button type="button" className="btn btn-sm" onClick={() => setEdit(s)} aria-label={`Edit ${s.name}`}>Edit</button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="faint" style={{ fontSize: "var(--t-sm)", margin: 0 }}>No saved spendings match “{query.trim()}”.</p>
+        )
+      ) : (
+        <p className="faint" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
+          Save things you buy often, then log them with one tap (or tell chat their name).
+        </p>
+      )}
+      {notice && <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>{notice}</p>}
+      {form}
+      {sheet}
+    </>
+  );
+}
+
+/** Home: one chip per saved spending; a tap logs it for today. Nothing when there are none. */
+export function SavedSpendChips({ date }: { date: string }) {
+  const { rows, reload } = useSavedSpends();
+  const { tap, sheet } = useLogSaved(date, async (w) => {
+    const out = (await w).status;
+    if (out === "not_found") await reload();
+    if (out !== "saved") showToast({ text: out === "not_found" ? "That saved spending was deleted." : "Failed", tone: "error" });
+  });
+  if (!rows?.length) return null;
+  return (
+    <>
+      <div className="tab-chips saved-chips" role="group" aria-label="Log a saved spending">
+        {rows.map((s) => (
+          <button key={s.id} type="button" className="tab-chip" onClick={() => tap(s)} aria-label={`Log ${s.name}${s.mealName ? ` and ${s.mealName}` : ""}`}>
+            {s.name}
+            {s.amount != null && <span className="faint num"> {fmtMoney(s.amount)}</span>}
+          </button>
+        ))}
+      </div>
+      {sheet}
+    </>
+  );
+}

@@ -126,10 +126,32 @@ function finish(r: UndoResult): UndoResult {
  * Call after a successful write from a tab: shows "Saved: ... · Undo".
  * `out` is the jsonb a write function returned ({ row, action_id }).
  */
-export function announceWrite(table: string, out: { row?: Json; action_id?: string | null } | null) {
+export function announceWrite(table: string, out: { row?: Json; action_id?: string | null; action_ids?: string[] | null } | null) {
   if (!out?.action_id) return; // unchanged text etc.: nothing was written
   const row = out.row as Row | undefined;
   const verb = row?.deleted_at ? "Deleted" : "Saved";
   const actionId = out.action_id;
-  showToast({ text: `${verb}: ${describeRow(table, row ?? null)}`, action: { label: "Undo", run: () => undo(actionId) } });
+  // One write that changed several rows (e.g. a saved spending taking a meal's link from
+  // another one) lists every action; the one Undo reverts them all.
+  const rest = (out.action_ids ?? []).filter((id) => id !== actionId).reverse();
+  showToast({ text: `${verb}: ${describeRow(table, row ?? null)}`, action: { label: "Undo", run: () => void undoAll(actionId, rest) } });
+}
+
+/**
+ * Undoes `actionId` (with the usual toast), then, if that worked, the other actions of the
+ * same write, newest first. Redo brings back the main one only.
+ */
+export async function undoAll(actionId: string, rest: string[]): Promise<UndoResult> {
+  const r = await undo(actionId);
+  if (r.status !== "done" || !rest.length) return r;
+  const db = createClient();
+  for (const id of rest) {
+    const { data, error } = await db.rpc("undo_action", { p_action_id: id });
+    if (error || (data as { status?: string } | null)?.status !== "done") {
+      showToast({ text: "Undid part of it; some of the change is still there.", tone: "error" });
+      break;
+    }
+  }
+  dataChanged();
+  return r;
 }

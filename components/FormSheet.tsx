@@ -59,7 +59,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
  * old to new values and waits for Confirm.
  */
 export function FormSheet({
-  title, fields, initial, onSubmit, onClose, onDelete, submitLabel = "Save", confirm = false, confirmDelete, validate,
+  title, fields, initial, onSubmit, onClose, onDelete, submitLabel = "Save", confirm = false, confirmDelete, validate, extra,
 }: {
   title: string;
   fields: Field[];
@@ -74,6 +74,8 @@ export function FormSheet({
   confirmDelete?: boolean;
   /** Return a message to block saving. */
   validate?: (values: Values) => string | null;
+  /** One more action beside Save (e.g. "Save this" on a spending entry). */
+  extra?: { label: string; run: () => void };
 }) {
   const init = initial as Values;
   const [vals, setVals] = useState<Record<string, string | boolean>>(() =>
@@ -201,6 +203,11 @@ export function FormSheet({
               {onDelete && (
                 <button type="button" className="btn btn-ghost" style={{ color: "var(--danger)", flex: "none" }} onClick={startDelete}>
                   Delete
+                </button>
+              )}
+              {extra && (
+                <button type="button" className="btn" onClick={extra.run}>
+                  {extra.label}
                 </button>
               )}
               <button type="submit" className="btn btn-primary">

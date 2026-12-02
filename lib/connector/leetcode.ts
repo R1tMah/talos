@@ -12,7 +12,7 @@ import { fmtDay } from "@/lib/date";
 import { parseMinutes, rpc, saveLeetcode } from "@/lib/agent/tools";
 import { matchTitle } from "@/lib/agent/lcMatch";
 import { leetcodeWarnings } from "@/lib/validate";
-import { ask, dateConflict, dayArg, dayLabel, idArg, isOutcome, likePattern, noChange, NO_SOURCE, ownerDay, ownWords, refused, sameName, sourceText, str } from "./args";
+import { ask, CONFIRM_TOKEN_PROP, confirmGate, dateConflict, dayArg, dayLabel, idArg, isOutcome, likePattern, noChange, NO_SOURCE, ownerDay, ownWords, refused, sameName, sourceText, str } from "./args";
 import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
 
 export const LOG_LEETCODE_TOOL = "mcp:log_leetcode";
@@ -52,7 +52,7 @@ const logLeetcode: ConnectorTool = {
     "hints: none, small (one or two small hints) or multiple. time_text is the time exactly as written ('25 minutes', '28:14'). notes: any other remark, copied exactly. " +
     "redo true only if they say to redo it or put it in the redo queue; the tool then asks the owner to confirm that before logging. difficulty and topic only matter for a problem not in the catalog. date only when they named a day (YYYY-MM-DD); leave out for today. " +
     "Returns saved (with a receipt), needs_input (when it lists problem titles, ask which one they meant and call again with title set to it; for the option ending '(as typed)', " +
-    "call again with as_typed true; when it asks to confirm, call again with confirmed true only if they say yes), or refused (say why).",
+    "call again with as_typed true; when it asks to confirm, call again with confirmed true and the question's confirm_token only if they say yes), or refused (say why).",
   annotations: { readOnlyHint: false, destructiveHint: false },
   inputSchema: {
     type: "object",
@@ -70,6 +70,7 @@ const logLeetcode: ConnectorTool = {
       topic: { type: "string", description: "Only used if the problem isn't in the catalog." },
       date: { type: "string", description: "YYYY-MM-DD, only when the owner named a day. Leave out for today." },
       confirmed: { type: "boolean", description: "True only after the owner said yes to a question this tool asked." },
+      confirm_token: CONFIRM_TOKEN_PROP,
       source_text: { type: "string", description: "Every message the owner sent about this problem, exactly as written, in order, one per line." },
     },
   },
@@ -124,12 +125,13 @@ const logLeetcode: ConnectorTool = {
       name = hits[0].title;
     }
 
-    // One rule for confirming: everything to approve goes into one question; confirmed true answers all of it.
+    // One rule for confirming (confirmGate): everything to approve goes into one question, and its token answers all of it.
     const questions = [...leetcodeWarnings(minutes)];
     // Putting a problem on the redo queue always needs the owner's yes, whatever their words say
     // ("don't put it in redo" mentions redo too): it's part of the one question.
     if (input.redo === true) questions.push(`This puts ${name} on the redo queue.`);
-    if (questions.length && input.confirmed !== true) return ask(`${questions.join(" ")} Log it like that?`);
+    const gate = confirmGate(input, "log_leetcode", questions.length ? `${questions.join(" ")} Log ${name} like that?` : null);
+    if (gate) return gate;
 
     const { today } = await ownerDay(db, now);
     const date = dayArg(input.date, today, 60, 0);

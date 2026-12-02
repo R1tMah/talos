@@ -15,6 +15,7 @@ import { fmtDay } from "@/lib/date";
 import {
   isSpendCategory, monthLabel, monthOf, monthSummary, rollingStart, rollingSummary, SPEND_CATEGORIES, SPENDING_SINCE, type Spend, type SpendCategory,
 } from "@/lib/spending";
+import { CONFIRM_TOKEN_PROP, confirmGate } from "./args";
 import { moneyTyped } from "./food";
 import type { ConnectorTool, ToolOutcome } from "./types";
 import { ownerToday } from "./weight";
@@ -34,7 +35,7 @@ const logSpending: ConnectorTool = {
     "Logs money the owner spent to TALOS Spending, for today's logical day (days start at 4am). One call per purchase. " +
     "amount is only an amount the owner typed with a $ ('$12', '$14.50'); what is what they bought, copied from their words; " +
     "category is the closest of the fixed ones ('Other' if none fits). Food they ate with a price goes through log_food's price instead. " +
-    "The result is saved (with a receipt), needs_input (ask its question; call again with confirmed true only if they say yes), or refused (say why).",
+    "The result is saved (with a receipt), needs_input (ask its question; call again with confirmed true and the question's confirm_token only if they say yes), or refused (say why).",
   annotations: { readOnlyHint: false, destructiveHint: false },
   inputSchema: {
     type: "object",
@@ -45,6 +46,7 @@ const logSpending: ConnectorTool = {
       what: { type: "string", description: "What they bought or paid for, copied exactly from their words, without the amount." },
       category: { type: "string", enum: [...SPEND_CATEGORIES], description: "The closest category. Defaults to Other." },
       confirmed: { type: "boolean", description: "True only after the owner said yes to a question this tool asked." },
+      confirm_token: CONFIRM_TOKEN_PROP,
       source_text: { type: "string", description: "Every message the owner sent about this purchase, exactly as written, in order, one per line." },
     },
   },
@@ -64,9 +66,8 @@ const logSpending: ConnectorTool = {
     if (input.category != null && !isSpendCategory(input.category)) return refused(`category must be one of: ${SPEND_CATEGORIES.join(", ")}.`, "bad_input");
     const category: SpendCategory = (input.category as SpendCategory | undefined) ?? "Other";
     const cents = Math.round(amount * 100) / 100;
-    if (cents > LARGE && input.confirmed !== true) {
-      return { status: "needs_input", question: `Log ${money(cents)} for ${what}?` };
-    }
+    const gate = confirmGate(input, "log_spending", cents > LARGE ? `Log ${money(cents)} for ${what}?` : null);
+    if (gate) return gate;
 
     const date = await ownerToday(db, now);
     const out = await saveSpending(db, { date, amount: cents, what, category }, LOG_SPENDING_TOOL);

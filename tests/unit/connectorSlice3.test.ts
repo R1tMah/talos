@@ -14,6 +14,7 @@ import { CONNECTOR_TOOLS } from "@/lib/connector/registry";
 import { slice3Tools } from "@/lib/connector/slice3";
 import type { ConnectorDb, Receipt, ToolOutcome } from "@/lib/connector/types";
 import { UNDO_TABLES, undoLastTool } from "@/lib/connector/undo";
+import { confirming, yes } from "../helpers/confirm";
 import { ctxFor, fakeDb } from "../helpers/fakeDb";
 
 type Row = Record<string, unknown>;
@@ -227,6 +228,8 @@ function model(seed: Record<string, Row[]> = {}) {
 
 type M = ReturnType<typeof model>;
 const run = (m: M, name: string, input: Row) => tool(name).run(m.db, input, { now: NOW });
+/** The owner says yes to whatever the call asks to confirm (tests/helpers/confirm.ts). */
+const runYes = (m: M, name: string, input: Row) => confirming((i) => run(m, name, i), input);
 const receipt = (o: ToolOutcome): Receipt => {
   if (o.status !== "saved") throw new Error(`expected saved, got ${JSON.stringify(o)}`);
   return o.receipt;
@@ -527,7 +530,7 @@ describe("add_application", () => {
     const o = await run(m, "add_application", { company: "Stripe", source_text: "applied to Stripe" });
     expect(o).toMatchObject({ status: "needs_input" });
     expect(m.writes()).toEqual([]);
-    receipt(await run(m, "add_application", { company: "Stripe", confirmed: true, source_text: "applied to Stripe" }));
+    receipt(await run(m, "add_application", { company: "Stripe", ...yes(o), source_text: "applied to Stripe" }));
     expect(m.live("applications")).toHaveLength(2);
   });
 
@@ -687,7 +690,7 @@ describe("log_leetcode", () => {
   it("over the minutes limit asks first; redo true puts it on the queue", async () => {
     const m = model({ lc_catalog: CATALOG });
     expect(await run(m, "log_leetcode", { title: "Two Sum", time_text: "500 minutes", source_text: "two sum 500 minutes" })).toMatchObject({ status: "needs_input" });
-    const r = receipt(await run(m, "log_leetcode", { title: "Two Sum", redo: true, confirmed: true, source_text: "two sum, redo it" }));
+    const r = receipt(await runYes(m, "log_leetcode", { title: "Two Sum", redo: true, source_text: "two sum, redo it" }));
     expect(r.summary).toContain("redo queue");
     expect(receiptless(await run(m, "list_redo_queue", {}))).toMatchObject({ items: [{ redo_id: r.row_id, title: "Two Sum" }] });
   });
@@ -788,11 +791,11 @@ describe("review round 1 fixes", () => {
 
   it("finding 7: a backdated attempt marked redo says it isn't on the queue when a later attempt is the latest", async () => {
     const m = model({ lc_catalog: CATALOG, leetcode_log: [attempt(62, "Two Sum", TODAY)] });
-    const r = receipt(await run(m, "log_leetcode", { title: "Two Sum", redo: true, confirmed: true, date: "2026-11-29", source_text: "two sum yesterday, redo it" }));
+    const r = receipt(await runYes(m, "log_leetcode", { title: "Two Sum", redo: true, date: "2026-11-29", source_text: "two sum yesterday, redo it" }));
     expect(r.on_redo_queue).toBe(false);
     expect(r.summary).toContain("isn't on the redo queue");
     expect(r.summary).not.toContain("On the redo queue");
-    const fresh = receipt(await run(model({ lc_catalog: CATALOG }), "log_leetcode", { title: "Two Sum", redo: true, confirmed: true, source_text: "two sum, redo it" }));
+    const fresh = receipt(await runYes(model({ lc_catalog: CATALOG }), "log_leetcode", { title: "Two Sum", redo: true, source_text: "two sum, redo it" }));
     expect(fresh).toMatchObject({ on_redo_queue: true });
   });
 
@@ -855,7 +858,7 @@ describe("review round 2 fixes", () => {
       Object.assign(b, { select: () => b, eq: () => b, then: (r: (v: unknown) => void) => r({ data: null, error: { message: "timeout" } }) });
       return b;
     };
-    const r = receipt(await run(m, "log_leetcode", { title: "Two Sum", redo: true, confirmed: true, source_text: "two sum, redo it" }));
+    const r = receipt(await runYes(m, "log_leetcode", { title: "Two Sum", redo: true, source_text: "two sum, redo it" }));
     expect(r).toMatchObject({ on_redo_queue: null, action_id: expect.any(String) });
     expect(m.live("leetcode_log")).toHaveLength(1);
   });
@@ -867,7 +870,7 @@ describe("review round 2 fixes", () => {
     expect(o).toMatchObject({ status: "needs_input" });
     if (o.status === "needs_input") expect(o.question).toContain("Stripe ML");
     expect(m.writes()).toEqual([]);
-    receipt(await run(m, "add_application", { company: "Stripe", position: "Infrastructure", confirmed: true, source_text: "I applied to Stripe for Infrastructure" }));
+    receipt(await run(m, "add_application", { company: "Stripe", position: "Infrastructure", ...yes(o), source_text: "I applied to Stripe for Infrastructure" }));
     // Two open entries for other roles: the database closes neither, so nothing is asked.
     const two = model({ application_reminders: [rem, { ...rem, id: uuid(71), position: "Data" }] });
     receipt(await run(two, "add_application", { company: "Stripe", position: "Infrastructure", source_text: "I applied to Stripe for Infrastructure" }));
@@ -889,7 +892,7 @@ describe("review round 2 fixes", () => {
     const m = model({ lc_catalog: CATALOG });
     expect(await run(m, "log_leetcode", { title: "Two Sum", redo: true, source_text: "two sum, failed" })).toMatchObject({ status: "needs_input" });
     expect(m.writes()).toEqual([]);
-    receipt(await run(m, "log_leetcode", { title: "Two Sum", redo: true, confirmed: true, source_text: "two sum, failed" }));
+    receipt(await runYes(m, "log_leetcode", { title: "Two Sum", redo: true, source_text: "two sum, failed" }));
   });
 });
 
@@ -919,7 +922,7 @@ describe("review round 3 fixes", () => {
     const o = await run(m, "add_application", { company: "Stripe", source_text: "applied to Stripe" });
     expect(o).toMatchObject({ status: "needs_input" });
     expect(m.writes()).toEqual([]);
-    const r = receipt(await run(m, "add_application", { company: "Stripe", confirmed: true, source_text: "applied to Stripe" }));
+    const r = receipt(await run(m, "add_application", { company: "Stripe", ...yes(o), source_text: "applied to Stripe" }));
     expect(r.closed_reminders).toEqual([uuid(80), uuid(81)]);
   });
 
@@ -1011,5 +1014,56 @@ describe("chat's job-search commits make the same database calls", () => {
     expect(both).toMatchObject({ status: "ambiguous" });
     const ml = await TOOLS.update_application.check!({ company: "Google", which: "ML", status: "rejected", position: null, resume_name: null }, ctxFor("Google ML rejected", f.db));
     expect(ml).toMatchObject({ status: "ready", resolved: { id: "a2", status: "Rejected" } });
+  });
+});
+
+// ---- A yes is tied to exactly what was shown (confirmGate) ------------------------------------
+
+describe("confirm tokens", () => {
+  const rem = { id: uuid(90), company: "Stripe", position: "SWE", noted_date: "2026-11-20", application_id: null, created_at: "x", deleted_at: null };
+
+  it("add_application: a yes covers only the To apply entries its question listed", async () => {
+    const m = model({ application_reminders: [rem, { ...rem, id: uuid(91), noted_date: "2026-11-25" }] });
+    const input = { company: "Stripe", source_text: "applied to Stripe" };
+    const o = await run(m, "add_application", input);
+    expect(o).toMatchObject({ status: "needs_input" });
+    // Meanwhile the second entry is replaced by another one, worded the same: the question's text is
+    // unchanged, but the yes would close an entry the owner never saw.
+    m.tables.application_reminders[1].deleted_at = "2026-11-30T12:00:00Z";
+    m.tables.application_reminders.push({ ...rem, id: uuid(92), noted_date: "2026-11-29" });
+    const again = await run(m, "add_application", { ...input, ...yes(o) });
+    expect(again).toMatchObject({ status: "needs_input" });
+    expect(again.status === "needs_input" && again.question).toMatch(/^What this would save changed since the question the owner answered, so nothing was saved\./);
+    expect(m.writes()).toEqual([]);
+    // A yes to the new question saves, closing exactly the entries it listed.
+    const r = receipt(await run(m, "add_application", { ...input, ...yes(again) }));
+    expect(r.closed_reminders).toEqual([uuid(90), uuid(92)]);
+  });
+
+  it("add_application: confirmed true without the token asks again and writes nothing", async () => {
+    const m = model({ applications: [{ ...stripeApp, position: "SWE", applied_date: TODAY }] });
+    const o = await run(m, "add_application", { company: "Stripe", confirmed: true, source_text: "applied to Stripe" });
+    expect(o.status === "needs_input" && o.question).toMatch(/^A yes needs the confirm_token/);
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("log_callback: a yes to one duplicate doesn't cover another", async () => {
+    const cb = { id: uuid(95), company: "Ramp", kind: "OA", logical_date: TODAY, score: null, outcome: null, debrief: null, deleted_at: null };
+    const m = model({ callbacks: [cb] });
+    const input = { company: "Ramp", kind: "OA", source_text: "Ramp OA today" };
+    const o = await run(m, "log_callback", input);
+    expect(o).toMatchObject({ status: "needs_input" });
+    m.tables.callbacks[0].deleted_at = "2026-11-30T12:00:00Z";
+    m.tables.callbacks.push({ ...cb, id: uuid(96) });
+    expect(await run(m, "log_callback", { ...input, ...yes(o) })).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("log_leetcode: a yes to one problem on the redo queue doesn't log another", async () => {
+    const m = model({ lc_catalog: CATALOG });
+    const o = await run(m, "log_leetcode", { title: "Two Sum", redo: true, source_text: "two sum, redo it; house robber, redo it" });
+    const other = await run(m, "log_leetcode", { title: "House Robber", redo: true, ...yes(o), source_text: "two sum, redo it; house robber, redo it" });
+    expect(other.status === "needs_input" && other.question).toContain("This puts House Robber on the redo queue.");
+    expect(m.writes()).toEqual([]);
   });
 });

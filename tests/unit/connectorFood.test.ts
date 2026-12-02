@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { foodTools, LOG_FOOD_TOOL } from "@/lib/connector/food";
 import type { ConnectorDb, ToolOutcome } from "@/lib/connector/types";
 import { TOOLS } from "@/lib/agent/tools";
+import { tokenOf, yes } from "../helpers/confirm";
 import { fakeDb } from "../helpers/fakeDb";
 
 type Row = Record<string, unknown>;
@@ -80,6 +81,12 @@ async function food(input: Row, opts: { tables?: Record<string, Row[]>; now?: Da
   return { out, writes: f.writes() };
 }
 
+/** The owner's yes: the call's confirm question first, then the same call with its token. */
+async function foodYes(input: Row, opts: { tables?: Record<string, Row[]>; now?: Date } = {}) {
+  const q = await food(input, opts);
+  return food({ ...input, ...yes(q.out) }, opts);
+}
+
 const saved = (o: ToolOutcome) => {
   if (o.status !== "saved") throw new Error(`expected saved, got ${JSON.stringify(o)}`);
   return o.receipt;
@@ -134,7 +141,8 @@ describe("log_food: saved path (spec 6)", () => {
     const asked = await food({ saved_name: "banana", servings: 12, source_text: "12 bananas" });
     expect(asked.out.status).toBe("needs_input");
     expect(asked.writes).toEqual([]);
-    const done = await food({ saved_name: "banana", servings: 12, confirmed: true, source_text: "12 bananas" });
+    expect((await food({ saved_name: "banana", servings: 12, confirmed: true, source_text: "12 bananas" })).out.status).toBe("needs_input");
+    const done = await food({ saved_name: "banana", servings: 12, ...yes(asked.out), source_text: "12 bananas" });
     expect(done.out.status).toBe("saved");
   });
 });
@@ -196,16 +204,22 @@ describe("log_food: stated path (spec 7)", () => {
 describe("log_food: estimate path (spec 8, 9)", () => {
   const est = { name: "pasta", calories_low: 700, calories_high: 950, protein_low: 25, protein_high: 36, source_text: "[photo of pasta]" };
 
-  it("an estimate not confirmed is refused, and nothing is written", async () => {
-    for (const confirmed of [false, undefined, "yes"]) {
+  it("an estimate is asked about first, showing the ranges, and nothing is written until a yes with its token", async () => {
+    for (const confirmed of [false, undefined, "yes", true]) {
       const { out, writes } = await food({ ...est, confirmed });
-      expect(out).toMatchObject({ status: "refused", code: "not_confirmed" });
+      expect(out).toMatchObject({ status: "needs_input" });
+      expect(out.status === "needs_input" && out.question).toContain("Log pasta as an estimate: 700–950 cal, 25–36 g protein?");
       expect(writes).toEqual([]);
     }
+    // A yes to one range doesn't log another.
+    const q = await food(est);
+    const other = await food({ ...est, calories_high: 1200, ...yes(q.out) });
+    expect(other.out).toMatchObject({ status: "needs_input" });
+    expect(other.writes).toEqual([]);
   });
 
   it("a confirmed estimate saves with is_estimate, the range kept, and the midpoint shown", async () => {
-    const { out, writes } = await food({ ...est, confirmed: true });
+    const { out, writes } = await foodYes(est);
     expect(writes).toEqual([{
       fn: "log_food_estimate",
       args: { p_date: TODAY, p_description: "pasta", p_calories_low: 700, p_calories_high: 950, p_protein_low: 25, p_protein_high: 36, p_tool: LOG_FOOD_TOOL },
@@ -280,7 +294,7 @@ describe("log_food: two saved matches (spec 10)", () => {
 
   it("a yes/no check offers no options, so a 'no' can't be sent back as a saved name", async () => {
     const { out } = await food({ saved_name: "banana", servings: 12, source_text: "12 bananas" });
-    expect(out).toEqual({ status: "needs_input", question: "12 portions is a lot for one entry. Log 12 of Banana?" });
+    expect(out).toEqual({ status: "needs_input", question: `12 portions is a lot for one entry. Log 12 of Banana? [confirm_token ${tokenOf(out)}]` });
   });
 });
 

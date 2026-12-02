@@ -16,6 +16,7 @@ import { fmtSetFor, latestDay, matchReminders } from "@/lib/connector/reminders"
 import { slice2Tools } from "@/lib/connector/slice2";
 import type { ConnectorDb, Receipt, ToolOutcome } from "@/lib/connector/types";
 import { inScope, undoLastTool, UNDO_TABLES } from "@/lib/connector/undo";
+import { confirming, tokenOf, yes } from "../helpers/confirm";
 import { fakeDb } from "../helpers/fakeDb";
 
 type Row = Record<string, unknown>;
@@ -192,6 +193,8 @@ function model(seed: Record<string, Row[]> = {}, today = TODAY) {
 type M = ReturnType<typeof model>;
 const tool = (name: string) => slice2Tools.find((t) => t.name === name)!;
 const run = (m: M, name: string, input: Row, now = NOW) => tool(name).run(m.db, input, { now });
+/** The owner says yes to whatever the call asks to confirm (tests/helpers/confirm.ts). */
+const runYes = (m: M, name: string, input: Row, now = NOW) => confirming((i) => run(m, name, i, now), input);
 const undo = (m: M, input: Row) => undoLastTool.run(m.db, { source_text: "undo that", ...input }, { now: NOW });
 const receipt = (o: ToolOutcome): Receipt => {
   if (o.status !== "saved") throw new Error(`expected saved, got ${JSON.stringify(o)}`);
@@ -447,17 +450,23 @@ describe("list_saved_foods", () => {
 describe("save_saved_food", () => {
   const meal = { kind: "meal", name: "flatbread pizza", unit: "pizza", calories: 820, protein: 45, source_text: "save my Flatbread Pizza: 820 cal, 45g protein per pizza" };
 
-  it("isn't saved until the owner confirms the numbers", async () => {
+  it("isn't saved until the owner confirms the numbers, with the question's token", async () => {
     const m = model();
     const o = await run(m, "save_saved_food", meal);
-    expect(o).toMatchObject({ status: "refused", code: "not_confirmed" });
-    expect(o.status === "refused" && o.reason).toContain("Flatbread Pizza: 820 cal, 45 g protein per pizza");
+    expect(o).toMatchObject({ status: "needs_input" });
+    expect(o.status === "needs_input" && o.question).toContain("Save the new saved meal Flatbread Pizza: 820 cal, 45 g protein per pizza?");
+    expect(await run(m, "save_saved_food", { ...meal, confirmed: true })).toMatchObject({ status: "needs_input" });
+    expect(await run(m, "save_saved_food", { ...meal, confirmed: true, confirm_token: "0000000000ab" })).toMatchObject({ status: "needs_input" });
+    // A yes to these numbers doesn't save other ones.
+    const other = { ...meal, calories: 82, source_text: `${meal.source_text}, 82` };
+    expect(await run(m, "save_saved_food", { ...other, ...yes(o) })).toMatchObject({ status: "needs_input" });
     expect(m.writes()).toEqual([]);
+    receipt(await run(m, "save_saved_food", { ...meal, ...yes(o) }));
   });
 
   it("confirmed: saves through save_meal with the owner's words and its own tool name; Undo removes it", async () => {
     const m = model();
-    const r = receipt(await run(m, "save_saved_food", { ...meal, aliases: ["PIZZA night"], source_text: `${meal.source_text}, call it pizza night`, confirmed: true }));
+    const r = receipt(await runYes(m, "save_saved_food", { ...meal, aliases: ["PIZZA night"], source_text: `${meal.source_text}, call it pizza night` }));
     expect(m.rpcs[0]).toEqual({
       fn: "save_meal",
       args: { p_name: "Flatbread Pizza", p_aliases: ["pizza night"], p_portion_unit: "pizza", p_calories: 820, p_protein_g: 45, p_tool: "mcp:save_saved_food" },
@@ -469,7 +478,7 @@ describe("save_saved_food", () => {
 
   it("a food saves through save_food with its serving", async () => {
     const m = model();
-    receipt(await run(m, "save_saved_food", { kind: "food", name: "rice", unit: "g", serving_amount: 100, calories: 130, protein: 2.7, confirmed: true, source_text: "save rice: 100 g is 130 cal 2.7g protein" }));
+    receipt(await runYes(m, "save_saved_food", { kind: "food", name: "rice", unit: "g", serving_amount: 100, calories: 130, protein: 2.7, source_text: "save rice: 100 g is 130 cal 2.7g protein" }));
     expect(m.rpcs[0]).toEqual({
       fn: "save_food",
       args: { p_name: "rice", p_aliases: [], p_serving_amount: 100, p_serving_unit: "g", p_calories: 130, p_protein_g: 2.7, p_tool: "mcp:save_saved_food" },
@@ -481,27 +490,27 @@ describe("save_saved_food", () => {
     ["protein", { protein: 50 }],
   ])("%s the owner didn't type is refused", async (_, over) => {
     const m = model();
-    expect(await run(m, "save_saved_food", { ...meal, ...over, confirmed: true })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(await runYes(m, "save_saved_food", { ...meal, ...over })).toMatchObject({ status: "refused", code: "not_in_source_text" });
     expect(m.writes()).toEqual([]);
   });
 
   it("a name or unit not in the owner's words is refused", async () => {
     const m = model();
-    expect(await run(m, "save_saved_food", { ...meal, name: "pizza flatbread", confirmed: true })).toMatchObject({ status: "refused", code: "not_in_source_text" });
-    expect(await run(m, "save_saved_food", { ...meal, unit: "slice", confirmed: true })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(await runYes(m, "save_saved_food", { ...meal, name: "pizza flatbread" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(await runYes(m, "save_saved_food", { ...meal, unit: "slice" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
   });
 
   it("missing numbers ask", async () => {
     const m = model();
-    expect(await run(m, "save_saved_food", { kind: "meal", name: "bowl", source_text: "save bowl" })).toMatchObject({ status: "needs_input" });
-    expect(await run(m, "save_saved_food", { kind: "meal", name: "bowl", calories: 600, source_text: "save bowl 600 cal 40g" })).toMatchObject({ status: "needs_input" });
-    receipt(await run(m, "save_saved_food", { kind: "meal", name: "bowl", calories: 600, protein: 40, confirmed: true, source_text: "save bowl 600 cal 40g" }));
+    expect(await runYes(m, "save_saved_food", { kind: "meal", name: "bowl", source_text: "save bowl" })).toMatchObject({ status: "needs_input" });
+    expect(await runYes(m, "save_saved_food", { kind: "meal", name: "bowl", calories: 600, source_text: "save bowl 600 cal 40g" })).toMatchObject({ status: "needs_input" });
+    receipt(await runYes(m, "save_saved_food", { kind: "meal", name: "bowl", calories: 600, protein: 40, source_text: "save bowl 600 cal 40g" }));
     expect(m.rpcs[0].args).toMatchObject({ p_calories: 600, p_protein_g: 40 });
   });
 
   it("an item already saved (by name or alias) is refused, never changed", async () => {
     const m = model({ saved_meals: [MEAL] });
-    const o = await run(m, "save_saved_food", { kind: "meal", name: "usual bowl", calories: 700, protein: 50, confirmed: true, source_text: "save usual bowl 700 cal 50g protein" });
+    const o = await runYes(m, "save_saved_food", { kind: "meal", name: "usual bowl", calories: 700, protein: 50, source_text: "save usual bowl 700 cal 50g protein" });
     expect(o).toMatchObject({ status: "refused", code: "already_saved" });
     expect(m.writes()).toEqual([]);
   });
@@ -542,7 +551,10 @@ describe("log_spending", () => {
     const m = model();
     expect(await run(m, "log_spending", { amount: 1250, what: "laptop", category: "Shopping", source_text: "laptop $1,250" })).toMatchObject({ status: "needs_input" });
     expect(m.writes()).toEqual([]);
-    receipt(await run(m, "log_spending", { amount: 1250, what: "laptop", category: "Shopping", confirmed: true, source_text: "laptop $1,250" }));
+    const q = await run(m, "log_spending", { amount: 1250, what: "laptop", category: "Shopping", source_text: "laptop $1,250" });
+    expect(await run(m, "log_spending", { amount: 1250, what: "laptop", category: "Shopping", confirmed: true, source_text: "laptop $1,250" })).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "log_spending", { amount: 1250, what: "laptop", category: "Shopping", ...yes(q), source_text: "laptop $1,250" }));
   });
 
   it("a missing amount asks for it typed with a $", async () => {
@@ -732,10 +744,10 @@ describe("review round 1", () => {
   it("R1-3 a number with a thousands comma is read whole: 1,200 is 1200, and 200 isn't in it", async () => {
     const src = "save my big bowl: 1,200 calories, 60g protein";
     const m = model();
-    receipt(await run(m, "save_saved_food", { kind: "meal", name: "big bowl", calories: 1200, protein: 60, confirmed: true, source_text: src }));
+    receipt(await runYes(m, "save_saved_food", { kind: "meal", name: "big bowl", calories: 1200, protein: 60, source_text: src }));
     expect(m.rpcs[0].args).toMatchObject({ p_calories: 1200 });
     const m2 = model();
-    expect(await run(m2, "save_saved_food", { kind: "meal", name: "big bowl", calories: 200, protein: 60, confirmed: true, source_text: src }))
+    expect(await runYes(m2, "save_saved_food", { kind: "meal", name: "big bowl", calories: 200, protein: 60, source_text: src }))
       .toMatchObject({ status: "refused", code: "not_in_source_text" });
   });
 
@@ -750,8 +762,8 @@ describe("review round 1", () => {
     const m = model();
     const src = "save oats: 1.25 cups is 380 cal 13.25g protein";
     const o = await run(m, "save_saved_food", { kind: "food", name: "oats", unit: "cups", serving_amount: 1.25, calories: 380, protein: 13.25, source_text: src });
-    expect(o.status === "refused" && o.reason).toContain("oats: 380 cal, 13.25 g protein per 1.25 cups");
-    const r = receipt(await run(m, "save_saved_food", { kind: "food", name: "oats", unit: "cups", serving_amount: 1.25, calories: 380, protein: 13.25, confirmed: true, source_text: src }));
+    expect(o.status === "needs_input" && o.question).toContain("oats: 380 cal, 13.25 g protein per 1.25 cups");
+    const r = receipt(await runYes(m, "save_saved_food", { kind: "food", name: "oats", unit: "cups", serving_amount: 1.25, calories: 380, protein: 13.25, source_text: src }));
     expect(r.summary).toContain("per 1.25 cups");
     const list = data(await run(m, "list_saved_foods", {}));
     expect(list.foods).toMatchObject([{ per: "1.25 cups" }]);
@@ -803,7 +815,7 @@ describe("review round 1", () => {
 
   it("R1-11 a large amount is asked about neutrally", async () => {
     const o = await run(model(), "log_spending", { amount: 1250, what: "laptop", source_text: "laptop $1,250" });
-    expect(o).toEqual({ status: "needs_input", question: "Log $1250.00 for laptop?" });
+    expect(o).toEqual({ status: "needs_input", question: `Log $1250.00 for laptop? [confirm_token ${tokenOf(o)}]` });
   });
 });
 
@@ -811,9 +823,9 @@ describe("review round 2", () => {
   it("R2-3 a leading-decimal number is read whole: .5 is 0.5, and 5 isn't in it", async () => {
     const src = "save oats: .5 cup, 150 calories, 6g protein";
     const m = model();
-    receipt(await run(m, "save_saved_food", { kind: "food", name: "oats", unit: "cup", serving_amount: 0.5, calories: 150, protein: 6, confirmed: true, source_text: src }));
+    receipt(await runYes(m, "save_saved_food", { kind: "food", name: "oats", unit: "cup", serving_amount: 0.5, calories: 150, protein: 6, source_text: src }));
     expect(m.rpcs[0].args).toMatchObject({ p_serving_amount: 0.5 });
-    expect(await run(model(), "save_saved_food", { kind: "food", name: "oats", unit: "cup", serving_amount: 5, calories: 150, protein: 6, confirmed: true, source_text: src }))
+    expect(await runYes(model(), "save_saved_food", { kind: "food", name: "oats", unit: "cup", serving_amount: 5, calories: 150, protein: 6, source_text: src }))
       .toMatchObject({ status: "refused", code: "not_in_source_text" });
   });
 
@@ -856,22 +868,22 @@ describe("review round 3", () => {
 
   it("R4-16 a fraction is one number: 1/2 is 0.5, and neither 1 nor 2 is in it", async () => {
     const src = "save oats: 1/2 cup, 150 calories, 6g protein";
-    const food = { kind: "food", name: "oats", unit: "cup", calories: 150, protein: 6, confirmed: true, source_text: src };
+    const food = { kind: "food", name: "oats", unit: "cup", calories: 150, protein: 6, source_text: src };
     for (const bad of [1, 2]) {
-      expect(await run(model(), "save_saved_food", { ...food, serving_amount: bad })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+      expect(await runYes(model(), "save_saved_food", { ...food, serving_amount: bad })).toMatchObject({ status: "refused", code: "not_in_source_text" });
     }
     const m = model();
-    receipt(await run(m, "save_saved_food", { ...food, serving_amount: 0.5 }));
+    receipt(await runYes(m, "save_saved_food", { ...food, serving_amount: 0.5 }));
     expect(m.rpcs[0].args).toMatchObject({ p_serving_amount: 0.5 });
   });
 
   it("R3-3 every number is passed and read whole with its sign: no protein guessed from '.5g', no 5 from '-5'", async () => {
     const m = model();
-    expect(await run(m, "save_saved_food", { kind: "meal", name: "yogurt", calories: 80, source_text: "save yogurt: 80 calories, .5g" }))
+    expect(await runYes(m, "save_saved_food", { kind: "meal", name: "yogurt", calories: 80, source_text: "save yogurt: 80 calories, .5g" }))
       .toMatchObject({ status: "needs_input" });
-    expect(await run(m, "save_saved_food", { kind: "meal", name: "yogurt", calories: 80, protein: 5, confirmed: true, source_text: "save yogurt: 80 calories, -5g" }))
+    expect(await runYes(m, "save_saved_food", { kind: "meal", name: "yogurt", calories: 80, protein: 5, source_text: "save yogurt: 80 calories, -5g" }))
       .toMatchObject({ status: "refused", code: "not_in_source_text" });
-    receipt(await run(m, "save_saved_food", { kind: "meal", name: "yogurt", calories: 80, protein: 0.5, confirmed: true, source_text: "save yogurt: 80 calories, .5g" }));
+    receipt(await runYes(m, "save_saved_food", { kind: "meal", name: "yogurt", calories: 80, protein: 0.5, source_text: "save yogurt: 80 calories, .5g" }));
     expect(m.rpcs[0].args).toMatchObject({ p_protein_g: 0.5 });
   });
 });
@@ -883,7 +895,7 @@ const EGG_SAVE = { kind: "food", name: "egg", calories: 70, protein: 6, source_t
 describe("undo_last and a saved food in a saved meal", () => {
   it("refuses to undo a food's add while a live saved meal lists it, naming the meal; nothing is written", async () => {
     const m = model({ saved_meals: [{ ...MEAL }] });
-    const r = receipt(await run(m, "save_saved_food", { ...EGG_SAVE, confirmed: true }));
+    const r = receipt(await runYes(m, "save_saved_food", { ...EGG_SAVE }));
     m.tables.saved_meal_items.push({ id: "i1", saved_meal_id: MEAL.id, food_id: r.row_id, servings: 2, deleted_at: null });
     const before = m.tables.actions.length;
     const o = await undo(m, { which: r.action_id });
@@ -895,7 +907,7 @@ describe("undo_last and a saved food in a saved meal", () => {
 
   it("once that meal is deleted, the undo goes through", async () => {
     const m = model({ saved_meals: [{ ...MEAL, deleted_at: "2026-11-30T01:00:00Z" }] });
-    const r = receipt(await run(m, "save_saved_food", { ...EGG_SAVE, confirmed: true }));
+    const r = receipt(await runYes(m, "save_saved_food", { ...EGG_SAVE }));
     m.tables.saved_meal_items.push({ id: "i1", saved_meal_id: MEAL.id, food_id: r.row_id, servings: 2, deleted_at: null });
     receipt(await undo(m, { which: r.action_id }));
     expect(m.live("foods")).toEqual([]);

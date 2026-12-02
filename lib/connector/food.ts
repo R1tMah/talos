@@ -12,6 +12,7 @@ import {
   bareProteinG, exactMatches, rpc, saveFoodItem, saveSavedMeal, saveSpending, saveTypedFood, typed, type RpcOut,
 } from "@/lib/agent/tools";
 import { foodWarnings, portionWarnings } from "@/lib/validate";
+import { CONFIRM_TOKEN_PROP, confirmGate } from "./args";
 import type { ConnectorDb, ConnectorTool, Receipt, ToolOutcome } from "./types";
 
 /** What the actions log records as the writer, so connector writes can be told apart from chat's. */
@@ -203,13 +204,13 @@ const logFood: ConnectorTool = {
     "leave it out (1) when they didn't say.\n" +
     "2. Stated: name plus calories (and protein if given), only numbers the owner typed. Every number must appear in source_text.\n" +
     "3. Estimate (a photo, or a restaurant meal with no numbers): name plus calories_low, calories_high, protein_low, protein_high. " +
-    "Show the owner the ranges, say it is an estimate, and set confirmed to true only after they say yes.\n" +
+    "It asks a question showing the ranges: show it to the owner, say it is an estimate, and call again with confirmed true and the question's confirm_token only after they say yes.\n" +
     "price is optional: only a price the owner typed with a $ ('$14.50'); it is logged as Food & drink spending linked to the entry. " +
     "source_text is every message the owner sent about this food, exactly as written, in order, one per line, so every number " +
     "they gave appears in it. The result is saved (with a receipt), needs_input (ask the owner its question; when it lists options, " +
     "they are saved items: call again with saved_id set to the id in the chosen option (the part after 'saved_id'); when it asks for something (a number, a name), " +
-    "call again with their answer added to source_text; when it asks whether to log something as it is, call again with confirmed " +
-    "true only if they say yes, and log nothing if they say no), or refused (say why). " +
+    "call again with their answer added to source_text; when it asks whether to log something (as it is, or an estimate), call again with confirmed " +
+    "true and the question's confirm_token only if they say yes, and log nothing if they say no), or refused (say why). " +
     "Never say something was logged unless the result is saved.",
   annotations: { readOnlyHint: false, destructiveHint: false },
   inputSchema: {
@@ -237,8 +238,9 @@ const logFood: ConnectorTool = {
       protein_high: { type: "number", minimum: 0, description: "Estimate: high end of the protein range, in grams." },
       confirmed: {
         type: "boolean",
-        description: "True only after the owner said yes: to the estimate ranges you showed, or to a question this tool asked.",
+        description: "True only after the owner said yes to a question this tool asked (the estimate ranges, or logging something as it is).",
       },
+      confirm_token: CONFIRM_TOKEN_PROP,
     },
   },
 
@@ -248,7 +250,6 @@ const logFood: ConnectorTool = {
     const savedName = strArg(input.saved_name);
     const savedId = strArg(input.saved_id);
     const name = strArg(input.name);
-    const confirmed = input.confirmed === true;
 
     const nums = {
       servings: numArg(input.servings), calories: numArg(input.calories), protein: numArg(input.protein), price: numArg(input.price),
@@ -301,9 +302,9 @@ const logFood: ConnectorTool = {
       if (!savedName && !savedId && estimate && !stated) {
         return ask(`${s.name} is saved: ${numbersOf(s)}. Log the saved ${s.name} instead of an estimate?`, [optionOf(s)]);
       }
-      if (!confirmed && portionWarnings(servings).length) {
-        return ask(`${portionWarnings(servings)[0]} Log ${g(servings)} of ${s.name}?`);
-      }
+      const portion = portionWarnings(servings);
+      const gate = confirmGate(input, "log_food", portion.length ? `${portion[0]} Log ${g(servings)} of ${s.name}?` : null, [`saved:${s.id}`]);
+      if (gate) return gate;
       const given = [
         n.calories != null ? `${cal(n.calories)} cal` : null,
         n.protein != null ? `${g(n.protein)} g protein` : null,
@@ -325,7 +326,8 @@ const logFood: ConnectorTool = {
       const protein = n.protein ?? bareProteinG(text, [n.calories]);
       if (protein == null) return ask(`How much protein was in ${what}?`);
       const warnings = foodWarnings(calories, protein);
-      if (!confirmed && warnings.length) return ask(`${warnings.join(" ")} Log it as typed?`);
+      const gate = confirmGate(input, "log_food", warnings.length ? `${warnings.join(" ")} Log ${what} as typed: ${cal(calories)} cal, ${g(protein)} g protein?` : null);
+      if (gate) return gate;
       const out = await saveTypedFood(db, { date, description: what, calories, protein_g: protein }, LOG_FOOD_TOOL);
       if (out?.status !== "saved" || !out.row) return dbFailed();
       return finish(db, out, { label: what, source: "stated", price });
@@ -339,12 +341,8 @@ const logFood: ConnectorTool = {
         return refused("An estimate needs calories_low, calories_high, protein_low and protein_high.", "incomplete_estimate");
       }
       if (cl > ch || pl > ph) return refused("Each range's low end must be at or below its high end.", "bad_range");
-      if (!confirmed) {
-        return refused(
-          `Not logged: show the owner the estimate (${cal(cl)}–${cal(ch)} cal, ${g(pl)}–${g(ph)} g protein) and call again with confirmed true once they say yes.`,
-          "not_confirmed",
-        );
-      }
+      const gate = confirmGate(input, "log_food", `Log ${what} as an estimate: ${cal(cl)}–${cal(ch)} cal, ${g(pl)}–${g(ph)} g protein?`);
+      if (gate) return gate;
       const out = await rpc(db, "log_food_estimate", {
         p_date: date, p_description: what, p_calories_low: cl, p_calories_high: ch, p_protein_low: pl, p_protein_high: ph, p_tool: LOG_FOOD_TOOL,
       });

@@ -1,6 +1,7 @@
 // Argument helpers shared by the connector's recruiting, LeetCode and interview tools
 // (slice 3). Each returns the checked value or a ToolOutcome saying what's wrong.
 
+import { createHash } from "node:crypto";
 import { addDays, fmtDay, fmtDow, logicalDateIn } from "@/lib/date";
 import type { ConnectorDb, ToolOutcome } from "./types";
 
@@ -140,4 +141,34 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function idArg(v: unknown): string | null | "bad" {
   if (v === undefined || v === null || v === "") return null;
   return typeof v === "string" && UUID.test(v) ? v : "bad";
+}
+
+/**
+ * One rule for confirming, shared by every tool that asks the owner's yes. Everything to approve
+ * goes into one question, which ends with a confirm_token: a short hash of the tool, the question's
+ * exact text and the ids behind it (the To apply entries it closes, the duplicate it names). A yes
+ * is confirmed true with that token passed back. Each call recomputes the question from the data as
+ * it is now, so a token that's missing or doesn't match (what the save would do changed since the
+ * question) asks again, with the current effects, and nothing is written. Null: nothing to ask, or
+ * this exact question was answered yes.
+ */
+export const CONFIRM_TOKEN_PROP = {
+  type: "string",
+  description: "With confirmed true: the confirm_token from the end of the question the owner said yes to, copied exactly.",
+} as const;
+
+export function confirmToken(tool: string, question: string, ids: readonly string[] = []): string {
+  return createHash("sha256").update(JSON.stringify([tool, question, [...ids].sort()])).digest("hex").slice(0, 12);
+}
+
+export function confirmGate(input: Record<string, unknown>, tool: string, question: string | null, ids: readonly string[] = []): ToolOutcome | null {
+  if (!question) return null;
+  const token = confirmToken(tool, question, ids);
+  if (input.confirmed === true && input.confirm_token === token) return null;
+  const lead = input.confirmed !== true
+    ? ""
+    : str(input.confirm_token)
+      ? "What this would save changed since the question the owner answered, so nothing was saved. Ask again: "
+      : "A yes needs the confirm_token of the question the owner answered, so nothing was saved. Ask again: ";
+  return ask(`${lead}${question} [confirm_token ${token}]`);
 }

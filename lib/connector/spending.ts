@@ -5,23 +5,28 @@
 //
 // log_spending writes through saveSpending, the function chat's log_spending uses
 // (lib/agent/tools.ts), for today's logical day, with an amount the owner typed with a $.
+// update_spending changes one existing entry through update_spending, the function the
+// Spending tab's edit uses (lib/spendingData.ts), which logs an actions row, so Undo puts the
+// old values back. Rows added from a bank transaction stay as Finances made them.
 // spending_totals reads the Spending tab's numbers: this month and the last 30 days, by
 // category, from the same summaries the tab shows (lib/spending.ts), over every spending row,
 // including ones the owner added from a bank transaction ("Add to spending"): the owner chose
 // to count those, so the totals match the Spending tab and the weekly email. No bank data is read.
 
-import { saveSpending } from "@/lib/agent/tools";
-import { fmtDay } from "@/lib/date";
+import { rpc, saveSpending } from "@/lib/agent/tools";
+import { addDays, fmtDay } from "@/lib/date";
 import {
   isSpendCategory, monthLabel, monthOf, monthSummary, rollingStart, rollingSummary, SPEND_CATEGORIES, SPENDING_SINCE, type Spend, type SpendCategory,
 } from "@/lib/spending";
-import { CONFIRM_TOKEN_PROP, confirmGate } from "./args";
+import { ask, CONFIRM_TOKEN_PROP, confirmGate, dateConflict, idArg, noChange, ownerDay, realDate } from "./args";
 import { moneyTyped } from "./food";
 import type { ConnectorTool, ToolOutcome } from "./types";
+import { fmtSetFor } from "./reminders";
 import { ownerToday } from "./weight";
 import { ownWords } from "./words";
 
 export const LOG_SPENDING_TOOL = "mcp:log_spending";
+export const UPDATE_SPENDING_TOOL = "mcp:update_spending";
 
 const refused = (reason: string, code: string): ToolOutcome => ({ status: "refused", reason, code });
 const money = (n: number) => `$${n.toFixed(2)}`;
@@ -89,6 +94,163 @@ const logSpending: ConnectorTool = {
   },
 };
 
+// ---- update_spending -------------------------------------------------------------------------
+
+type SpendRow = {
+  id: string; logical_date: string; created_at: string; amount: number; what: string; category: string; note: string | null;
+  food_log_id: string | null; finance_transaction_id: string | null;
+};
+const SPEND_COLS = "id, logical_date, created_at, amount, what, category, note, food_log_id, finance_transaction_id";
+/** How far back a change can reach, for finding an entry and for a new date: a year, as add_reminder reaches forward. */
+const BACK = 365;
+
+const spendOption = (r: SpendRow, today: string) =>
+  `${r.what}, ${money(Number(r.amount))} (${r.category}), ${fmtSetFor(r.logical_date, today)} [spending_id ${r.id}]`;
+const BANK = "It was added from a bank transaction, so it stays as Finances made it and can't be changed here. Nothing was changed.";
+
+const updateSpending: ConnectorTool = {
+  name: "update_spending",
+  title: "Change a spending entry",
+  description:
+    "Changes one spending entry the owner already logged ('I paid $14 for that, not $12', 'that was Transport', 'that was yesterday'). Not for new spending (log_spending). " +
+    "Find it by spending_id (from a receipt's row_id or an option this tool returned), or by what (words from the entry, e.g. 'uber'), optionally with its amount and its date. " +
+    "Then only what the owner changes: new_amount (only an amount they typed with a $), new_what (their words), new_category (one of the fixed ones), " +
+    "new_date (YYYY-MM-DD by the 4am logical day: today or earlier, within a year). Everything else stays as it is. " +
+    "Entries added from a bank transaction can't be changed here. Returns saved (with a receipt: each change from and to), " +
+    "needs_input (when it lists options, show the owner the entries without the ids and call again with spending_id set to the one they pick; " +
+    "when it asks to confirm, call again with confirmed true and the question's confirm_token only if they say yes), or refused (say why).",
+  annotations: { readOnlyHint: false, destructiveHint: true },
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["source_text"],
+    properties: {
+      spending_id: { type: "string", description: "The entry's id: a log_spending receipt's row_id, or the spending_id from an option this tool returned." },
+      what: { type: "string", description: "Words from the entry to find it by, e.g. 'uber'. Not needed with spending_id." },
+      amount: { type: "number", exclusiveMinimum: 0, description: "The entry's current amount, to narrow the search. Leave out if not known." },
+      date: { type: "string", description: "The entry's day (YYYY-MM-DD), to narrow the search. Leave out if not known." },
+      new_amount: { type: "number", exclusiveMinimum: 0, description: "The right amount, only as the owner typed it with a $ (14 for '$14')." },
+      new_what: { type: "string", description: "What it was for, in the owner's words. Leave out unless they change it." },
+      new_category: { type: "string", enum: [...SPEND_CATEGORIES], description: "The category, when the owner changes it." },
+      new_date: { type: "string", description: "The right day, YYYY-MM-DD, when the owner changes it: today or earlier, within a year." },
+      confirmed: { type: "boolean", description: "True only after the owner said yes to a question this tool asked." },
+      confirm_token: CONFIRM_TOKEN_PROP,
+      source_text: { type: "string", description: "Every message the owner sent about this entry and the change, exactly as written, in order, one per line." },
+    },
+  },
+
+  async run(db, input, { now }) {
+    const text = typeof input.source_text === "string" ? input.source_text : "";
+    if (!text.trim()) return refused("source_text is required: pass the owner's exact words.", "missing_source_text");
+    const id = idArg(input.spending_id);
+    if (id === "bad") return refused("spending_id must be a receipt's row_id or an id from an option this tool returned.", "bad_input");
+    const { today } = await ownerDay(db, now);
+    const from = addDays(today, -BACK);
+
+    // ---- The changes, each checked on its own.
+    const change: { amount?: number; what?: string; category?: SpendCategory; date?: string } = {};
+    if (input.new_amount != null) {
+      const a = input.new_amount;
+      if (typeof a !== "number" || !Number.isFinite(a) || a <= 0) return refused("new_amount must be a number more than 0.", "bad_input");
+      if (!moneyTyped(a, text)) return refused(`The owner didn't write $${a}, so it can't be the new amount. An amount is written with a $.`, "not_in_source_text");
+      change.amount = Math.round(a * 100) / 100;
+    }
+    if (input.new_what != null) {
+      const w = typeof input.new_what === "string" && input.new_what.trim() ? ownWords(input.new_what.trim(), text) : null;
+      if (!w) return refused(`"${String(input.new_what)}" isn't in the owner's words, so it can't be what it was for.`, "not_in_source_text");
+      change.what = w;
+    }
+    if (input.new_category != null) {
+      if (!isSpendCategory(input.new_category)) return refused(`new_category must be one of: ${SPEND_CATEGORIES.join(", ")}.`, "bad_input");
+      change.category = input.new_category;
+    }
+    if (input.new_date != null) {
+      const d = typeof input.new_date === "string" ? input.new_date.trim() : "";
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !realDate(d)) return ask(`Which day was it? "${String(input.new_date)}" isn't one calendar date.`);
+      if (d > today) return refused(`${fmtSetFor(d, today)} is after today (${fmtSetFor(today, today)}). Nothing was changed.`, "future_date");
+      if (d < from) return refused(`${fmtSetFor(d, today)} is more than a year ago (the earliest is ${fmtSetFor(from, today)}). Nothing was changed.`, "too_far");
+      const conflict = dateConflict(d, text);
+      if (conflict) return conflict;
+      change.date = d;
+    }
+    if (!Object.keys(change).length) return ask("What should change: the amount, what it was for, the category or the day?");
+
+    // ---- Which entry.
+    let row: SpendRow;
+    if (id) {
+      const { data, error } = await db.from("spending").select(SPEND_COLS).eq("id", id).is("deleted_at", null).maybeSingle();
+      if (error) throw new Error("couldn't read spending");
+      if (!data) return refused("No spending entry has that spending_id (or it was removed). Nothing was changed.", "not_found");
+      row = data as SpendRow;
+    } else {
+      const words = typeof input.what === "string" ? input.what.trim() : "";
+      if (!words) return ask("Which entry? Say what it was for.");
+      const amount = input.amount;
+      if (amount != null && (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0)) return refused("amount must be a number more than 0.", "bad_input");
+      const day = input.date;
+      if (day != null && (typeof day !== "string" || !realDate(day))) return refused("date must be a real date as YYYY-MM-DD.", "bad_input");
+      const { data, error } = await db.from("spending").select(SPEND_COLS).is("deleted_at", null).gte("logical_date", from).lte("logical_date", today);
+      if (error || !data) throw new Error("couldn't read spending");
+      const want = words.toLowerCase();
+      const hits = (data as SpendRow[])
+        .filter((r) => r.what.toLowerCase().includes(want))
+        .filter((r) => amount == null || Number(r.amount) === Math.round(Number(amount) * 100) / 100)
+        .filter((r) => day == null || r.logical_date === day)
+        .sort((a, b) => (b.logical_date + b.created_at).localeCompare(a.logical_date + a.created_at));
+      if (!hits.length) return refused(`No spending entry in the last year matches "${words}"${amount != null ? ` for ${money(Number(amount))}` : ""}${day ? ` on ${fmtSetFor(String(day), today)}` : ""}. Nothing was changed.`, "not_found");
+      const editable = hits.filter((r) => r.finance_transaction_id == null);
+      if (hits.length === 1) row = hits[0];
+      else if (!editable.length) return refused(`Every entry matching "${words}" was added from a bank transaction. ${BANK}`, "bank_transaction");
+      else {
+        const bank = hits.length - editable.length;
+        const shown = editable.slice(0, 10);
+        return ask(
+          `"${words}" matches ${hits.length} entries: ${shown.map((r) => spendOption(r, today)).join("; ")}` +
+            `${editable.length > shown.length ? ` (the ${shown.length} latest shown)` : ""}.` +
+            `${bank ? ` ${bank} more ${bank === 1 ? "was" : "were"} added from a bank transaction and can't be changed here.` : ""} Which one?`,
+          shown.map((r) => spendOption(r, today)),
+        );
+      }
+    }
+    if (row.finance_transaction_id != null) return refused(`${row.what}, ${money(Number(row.amount))} on ${fmtSetFor(row.logical_date, today)}: ${BANK}`, "bank_transaction");
+
+    // ---- What changes: only the fields named; the rest are re-sent as they are.
+    const old = { amount: Number(row.amount), what: row.what, category: row.category, date: row.logical_date };
+    const next = { ...old, ...change };
+    const show = {
+      amount: (v: number) => money(v), what: (v: string) => `"${v}"`, category: (v: string) => v, date: (v: string) => fmtSetFor(v, today),
+    } as const;
+    const diffs = (Object.keys(change) as (keyof typeof old)[]).filter((k) => next[k] !== old[k]);
+    const label = `${row.what}, ${money(old.amount)} on ${fmtSetFor(old.date, today)}`;
+    if (!diffs.length) return noChange(`${label} already has ${(Object.keys(change) as (keyof typeof old)[]).map((k) => `${k} ${(show[k] as (v: unknown) => string)(next[k])}`).join(", ")}.`);
+    const line = diffs.map((k) => `${k} ${(show[k] as (v: unknown) => string)(old[k])} → ${(show[k] as (v: unknown) => string)(next[k])}`).join(", ");
+
+    const gate = confirmGate(input, "update_spending", diffs.includes("amount") && next.amount > LARGE ? `Change ${label}: ${line}?` : null, [row.id]);
+    if (gate) return gate;
+
+    const out = await rpc(db, "update_spending", {
+      p_id: row.id, p_date: next.date, p_amount: next.amount, p_what: next.what, p_category: next.category, p_note: row.note, p_tool: UPDATE_SPENDING_TOOL,
+    });
+    if (out?.status === "not_found") return refused(`${label} was removed meanwhile. Nothing was changed.`, "not_found");
+    if (out?.status !== "saved" || !out.row) throw new Error("update_spending failed");
+    const saved = out.row as unknown as SpendRow;
+    return {
+      status: "saved",
+      receipt: {
+        summary: `Changed spending: ${label}: ${line}.`,
+        table: "spending",
+        row_id: String(saved.id),
+        logical_date: String(saved.logical_date),
+        action_id: out.action_id ?? null,
+        changes: Object.fromEntries(diffs.map((k) => [k, { from: old[k], to: next[k] }])),
+        amount: Number(saved.amount),
+        what: String(saved.what),
+        category: String(saved.category),
+      },
+    };
+  },
+};
+
 type Summary = ReturnType<typeof monthSummary>;
 
 /** A period's numbers, or "no entries" when nothing was logged in it. */
@@ -129,4 +291,4 @@ const spendingTotals: ConnectorTool = {
   },
 };
 
-export const spendingTools: ConnectorTool[] = [logSpending, spendingTotals];
+export const spendingTools: ConnectorTool[] = [logSpending, updateSpending, spendingTotals];

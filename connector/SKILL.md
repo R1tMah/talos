@@ -42,6 +42,7 @@ The tools enforce the rules; this is how to use them well.
 ## Spending
 
 - Money spent that isn't food they ate: `log_spending`, one call per purchase, with the amount only if they typed it with a $. Food with a price goes through `log_food`'s `price`.
+- "I paid $14 for that, not $12", "that was Transport", "that was yesterday": `update_spending`, with the receipt's `row_id` as `spending_id` when the entry was logged in this conversation, else `what` (words from the entry) to find it. Pass only what changes (`new_amount` typed with a $, `new_what` in their words, `new_category`, `new_date`). Repeat the receipt's from and to. Entries added from a bank transaction can't be changed here.
 - "How much have I spent": `spending_totals`, this month and the last 30 days. The same totals as the Spending tab; it never reads bank data.
 
 ## Talos Improvements

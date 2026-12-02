@@ -88,6 +88,17 @@ function model(seed: Record<string, Row[]> = {}, today = TODAY) {
       id: id(), created_at: stamp(), logical_date: a.p_date, amount: a.p_amount, what: String(a.p_what).trim(), category: a.p_category ?? "Other",
       note: null, food_log_id: a.p_food_log_id ?? null, finance_transaction_id: null, deleted_at: null,
     }),
+    update_spending: (a) => {
+      const row = tables.spending.find((r) => r.id === a.p_id && r.deleted_at == null);
+      if (!row) return { status: "not_found" };
+      const before = copy(row);
+      Object.assign(row, {
+        logical_date: a.p_date, amount: a.p_amount, what: String(a.p_what).trim(), category: a.p_category ?? "Other",
+        note: typeof a.p_note === "string" && a.p_note.trim() ? a.p_note.trim() : null,
+      });
+      const act = log(String(a.p_tool ?? "manual"), "spending", String(row.id), before, row);
+      return { status: "saved", row: copy(row), action_id: act.id };
+    },
     save_meal: (a) => {
       const t = taken("saved_meals", a.p_name);
       if (t) return { status: "conflict", existing: copy(t) };
@@ -663,7 +674,7 @@ describe("undo_last scope for slice 2", () => {
 describe("slice 2 tools", () => {
   it("are served by the connector, each with a title and annotations, reads marked read-only", () => {
     const names = slice2Tools.map((t) => t.name);
-    expect(names).toEqual(["list_saved_foods", "save_saved_food", "log_spending", "spending_totals", "add_talos_improvement", "add_reminder", "list_reminders", "complete_reminder"]);
+    expect(names).toEqual(["list_saved_foods", "save_saved_food", "log_spending", "update_spending", "spending_totals", "add_talos_improvement", "add_reminder", "list_reminders", "complete_reminder"]);
     for (const t of slice2Tools) {
       expect(CONNECTOR_TOOLS).toContain(t);
       expect(t.title.trim()).not.toBe("");
@@ -911,5 +922,115 @@ describe("undo_last and a saved food in a saved meal", () => {
     m.tables.saved_meal_items.push({ id: "i1", saved_meal_id: MEAL.id, food_id: r.row_id, servings: 2, deleted_at: null });
     receipt(await undo(m, { which: r.action_id }));
     expect(m.live("foods")).toEqual([]);
+  });
+});
+
+// ---- update_spending ----------------------------------------------------------------------------
+
+describe("update_spending", () => {
+  const spend = (id: string, over: Row = {}): Row => ({
+    id, created_at: `2026-11-29T1${id.slice(-1)}:00:00Z`, logical_date: "2026-11-29", amount: 12, what: "Uber home", category: "Transport",
+    note: "work trip", food_log_id: null, finance_transaction_id: null, deleted_at: null, ...over,
+  });
+
+  it("\"I paid $14 for that, not $12\": only the amount changes, the rest is re-sent as it is; Undo puts $12 back", async () => {
+    const m = model();
+    const logged = receipt(await run(m, "log_spending", { amount: 12, what: "uber home", category: "Transport", source_text: "Uber home $12" }));
+    const src = "Uber home $12\nI paid $14 for that, not $12";
+    const r = receipt(await run(m, "update_spending", { spending_id: logged.row_id, new_amount: 14, source_text: src }));
+    expect(m.rpcs.at(-1)).toEqual({
+      fn: "update_spending",
+      args: { p_id: logged.row_id, p_date: TODAY, p_amount: 14, p_what: "Uber home", p_category: "Transport", p_note: null, p_tool: "mcp:update_spending" },
+    });
+    expect(r).toMatchObject({ table: "spending", row_id: logged.row_id, logical_date: TODAY, action_id: m.tables.actions.at(-1)!.id, amount: 14, changes: { amount: { from: 12, to: 14 } } });
+    expect(r.summary).toBe("Changed spending: Uber home, $12.00 on Mon Nov 30: amount $12.00 → $14.00.");
+    expect(writtenActionIds({ status: "saved", receipt: r })).toEqual([r.action_id]);
+    receipt(await undo(m, { which: r.action_id }));
+    expect(m.live("spending")).toMatchObject([{ amount: 12, what: "Uber home" }]);
+  });
+
+  it("several matching entries: options carrying spending_id; the picked one changes, with its note kept", async () => {
+    const m = model({ spending: [spend("s1"), spend("s2", { logical_date: "2026-11-28", amount: 9 })] });
+    const src = "the uber was Transport... actually it was $15, the uber from yesterday";
+    const o = await run(m, "update_spending", { what: "uber", new_amount: 15, source_text: src });
+    expect(o).toMatchObject({ status: "needs_input" });
+    if (o.status !== "needs_input") return;
+    expect(o.options).toEqual(["Uber home, $12.00 (Transport), Sun Nov 29 [spending_id s1]", "Uber home, $9.00 (Transport), Sat Nov 28 [spending_id s2]"]);
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "update_spending", { spending_id: undefined, what: "uber", amount: 9, new_amount: 15, source_text: src }));
+    expect(m.rpcs.at(-1)!.args).toMatchObject({ p_id: "s2", p_amount: 15, p_date: "2026-11-28", p_note: "work trip" });
+  });
+
+  it("several words, category and day change together; a new day is echoed with its weekday", async () => {
+    const m = model({ spending: [spend("s1")] });
+    const r = receipt(await run(m, "update_spending", {
+      what: "uber", new_what: "Lyft to airport", new_category: "Shopping", new_date: "2026-11-27", source_text: "that uber was a Lyft to airport, Nov 27",
+    }));
+    expect(m.rpcs.at(-1)!.args).toMatchObject({ p_date: "2026-11-27", p_what: "Lyft to airport", p_category: "Shopping", p_amount: 12 });
+    expect(r.summary).toBe('Changed spending: Uber home, $12.00 on Sun Nov 29: what "Uber home" → "Lyft to airport", category Transport → Shopping, date Sun Nov 29 → Fri Nov 27.');
+  });
+
+  it("no match is refused; a change that changes nothing is refused no_change; nothing to change asks", async () => {
+    const m = model({ spending: [spend("s1")] });
+    expect(await run(m, "update_spending", { what: "coffee", new_amount: 5, source_text: "coffee was $5" })).toMatchObject({ status: "refused", code: "not_found" });
+    expect(await run(m, "update_spending", { what: "uber", new_amount: 12, source_text: "uber was $12" })).toMatchObject({ status: "refused", code: "no_change" });
+    expect(await run(m, "update_spending", { what: "uber", source_text: "fix the uber" })).toMatchObject({ status: "needs_input" });
+    expect(await run(m, "update_spending", { spending_id: "00000000-0000-4000-8000-000000009999", new_amount: 5, source_text: "$5" })).toMatchObject({ status: "refused", code: "not_found" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("a new amount must be typed with a $; new words must be the owner's; the category one of the fixed ones", async () => {
+    const m = model({ spending: [spend("s1")] });
+    expect(await run(m, "update_spending", { what: "uber", new_amount: 14, source_text: "uber was 14" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(await run(m, "update_spending", { what: "uber", new_what: "taxi", source_text: "uber was a cab" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(await run(m, "update_spending", { what: "uber", new_category: "Cars", source_text: "uber was cars" })).toMatchObject({ status: "refused", code: "bad_input" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("a new date is today or earlier, within a year, a real day", async () => {
+    const m = model({ spending: [spend("s1")] });
+    expect(await run(m, "update_spending", { what: "uber", new_date: "2026-12-01", source_text: "uber was tomorrow" })).toMatchObject({ status: "refused", code: "future_date" });
+    expect(await run(m, "update_spending", { what: "uber", new_date: "2025-11-29", source_text: "uber was last year" })).toMatchObject({ status: "refused", code: "too_far" });
+    expect(await run(m, "update_spending", { what: "uber", new_date: "last week", source_text: "uber was last week" })).toMatchObject({ status: "needs_input" });
+    expect(await run(m, "update_spending", { what: "uber", new_date: "2026-11-27", source_text: "uber was on Nov 26" })).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+    // At 2am Dec 1 the logical day is still Nov 30: Nov 30 is today, not the future.
+    receipt(await run(m, "update_spending", { what: "uber", new_date: TODAY, source_text: "uber was today" }, TWO_AM));
+    receipt(await run(model({ spending: [spend("s1")] }), "update_spending", { what: "uber", new_date: "2025-11-30", source_text: "uber was a year ago" }));
+  });
+
+  it("an entry added from a bank transaction is refused, by id or by words; other matches are offered without it", async () => {
+    const BANK_ID = "00000000-0000-4000-8000-00000000b001";
+    const bank = spend(BANK_ID, { finance_transaction_id: "tx-1" });
+    const m = model({ spending: [bank] });
+    const byId = await run(m, "update_spending", { spending_id: BANK_ID, new_amount: 14, source_text: "$14" });
+    expect(byId).toMatchObject({ status: "refused", code: "bank_transaction" });
+    expect(await run(m, "update_spending", { spending_id: "s9", new_amount: 14, source_text: "$14" })).toMatchObject({ status: "refused", code: "bad_input" });
+    const one = await run(m, "update_spending", { what: "uber", new_amount: 14, source_text: "uber was $14" });
+    expect(one).toMatchObject({ status: "refused", code: "bank_transaction" });
+    expect(one.status === "refused" && one.reason).toContain("added from a bank transaction");
+    const mixed = model({ spending: [bank, spend("s1")] });
+    const o = await run(mixed, "update_spending", { what: "uber", new_amount: 14, source_text: "uber was $14" });
+    expect(o.status === "needs_input" && o.options).toEqual(["Uber home, $12.00 (Transport), Sun Nov 29 [spending_id s1]"]);
+    expect(o.status === "needs_input" && o.question).toContain("1 more was added from a bank transaction");
+    expect(m.writes()).toEqual([]);
+    expect(mixed.writes()).toEqual([]);
+  });
+
+  it("an entry linked to a food is changed like any other", async () => {
+    const m = model({ spending: [spend("s1", { what: "ramen", category: "Food & drink", food_log_id: "fl-1" })] });
+    receipt(await run(m, "update_spending", { what: "ramen", new_amount: 17, source_text: "the ramen was $17" }));
+    expect(m.live("spending")[0]).toMatchObject({ amount: 17, food_log_id: "fl-1" });
+  });
+
+  it("a new amount over $1,000 asks first, as log_spending does, and saves with the question's token", async () => {
+    const m = model({ spending: [spend("s1", { what: "laptop", category: "Shopping", amount: 1200 })] });
+    const input = { what: "laptop", new_amount: 1250, source_text: "the laptop was $1,250" };
+    const q = await run(m, "update_spending", input);
+    expect(q.status === "needs_input" && q.question).toContain("Change laptop, $1200.00 on Sun Nov 29: amount $1200.00 → $1250.00?");
+    expect(await run(m, "update_spending", { ...input, confirmed: true })).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "update_spending", { ...input, ...yes(q) }));
+    expect(m.live("spending")[0].amount).toBe(1250);
   });
 });

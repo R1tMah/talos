@@ -584,7 +584,7 @@ describe("the MCP endpoint", () => {
     expect(tools.map((t: Row) => t.name)).toEqual([
       "log_weight", "log_food", "today_totals", "undo_last",
       "week_overview", "period_overview", "day_rows", "lift_history",
-      "list_saved_foods", "save_saved_food", "log_spending", "spending_totals", "add_talos_improvement", "add_reminder", "list_reminders", "complete_reminder",
+      "list_saved_foods", "save_saved_food", "log_spending", "update_spending", "spending_totals", "add_talos_improvement", "add_reminder", "list_reminders", "complete_reminder",
       "add_application", "update_application_status", "log_callback", "log_leetcode", "list_redo_queue", "add_to_redo_queue", "clear_redo_item",
       "interview_day_sheet", "add_callback_note",
     ]);
@@ -593,7 +593,7 @@ describe("the MCP endpoint", () => {
     expect(readOnly).toEqual({
       log_weight: false, log_food: false, today_totals: true, undo_last: false,
       week_overview: true, period_overview: true, day_rows: true, lift_history: true,
-      list_saved_foods: true, save_saved_food: false, log_spending: false, spending_totals: true,
+      list_saved_foods: true, save_saved_food: false, log_spending: false, update_spending: false, spending_totals: true,
       add_talos_improvement: false, add_reminder: false, list_reminders: true, complete_reminder: false,
       add_application: false, update_application_status: false, log_callback: false, log_leetcode: false, list_redo_queue: true,
       add_to_redo_queue: false, clear_redo_item: false, interview_day_sheet: true, add_callback_note: false,

@@ -96,8 +96,8 @@ export type WriteResult =
   | { status: "conflict"; kind: "meal" | "food"; name: string }
   | { status: "in_use"; meals: string[] }
   | { status: "not_found" }
-  /** log_saved_meal: its linked saved spending has no amount now; nothing was written. */
-  | { status: "missing_amount" }
+  /** log_saved_meal: its linked saved spending (spendId) has no amount now; nothing was written. */
+  | { status: "missing_amount"; spendId: string | null }
   /** log_saved_meal: the amount was typed for a saved spending the meal is no longer linked to; nothing was written. */
   | { status: "link_changed" }
   | { status: "failed" };
@@ -213,7 +213,7 @@ function parse(table: string, res: { data: Json | null; error: unknown }): Write
   if (out.status === "conflict" && out.existing)
     return { status: "conflict", kind: table === "foods" ? "food" : "meal", name: out.existing.name };
   if (out.status === "in_use") return { status: "in_use", meals: out.meals ?? [] };
-  if (out.status === "missing_amount") return { status: "missing_amount" };
+  if (out.status === "missing_amount") return { status: "missing_amount", spendId: (out as { saved?: { id?: string } }).saved?.id ?? null };
   if (out.status === "link_changed") return { status: "link_changed" };
   if (out.status === "saved" || out.status === "not_found") return { status: out.status };
   return { status: "failed" };

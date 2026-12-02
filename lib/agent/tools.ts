@@ -222,7 +222,11 @@ export const saveTypedFood = (
  */
 export const saveSavedMeal = (
   db: Db,
-  a: { date: unknown; mealId: unknown; portions: unknown; minus: unknown; spend: boolean; spendEach?: number | null; requireAmount?: boolean },
+  a: {
+    date: unknown; mealId: unknown; portions: unknown; minus: unknown; spend: boolean; spendEach?: number | null; requireAmount?: boolean;
+    /** The saved spending `spendEach` was asked for: if the meal's link moved since, nothing is written (link_changed). */
+    spendFor?: string | null;
+  },
   tool: string,
 ) =>
   rpc(db, "log_saved_meal", {
@@ -230,6 +234,7 @@ export const saveSavedMeal = (
     ...(a.spendEach != null ? { p_spend_amount: a.spendEach } : {}),
     // requireAmount: a linked saved spending with no amount returns missing_amount, writing nothing.
     ...(a.requireAmount ? { p_require_amount: true } : {}),
+    ...(a.spendEach != null && a.spendFor ? { p_spend_for: a.spendFor } : {}),
   });
 
 /** Money spent. `foodLogId` links it to a food entry, so the two are undone and moved together. */
@@ -887,7 +892,7 @@ const logSavedMeal: ToolDef = {
       if (alias) fields.push(["Adds alias", alias]);
       return {
         resolved: {
-          date, meal_id: m.id, portions, alias, spend, needs_amount: ms?.kind === "ask",
+          date, meal_id: m.id, portions, alias, spend, needs_amount: ms?.kind === "ask", spend_for: m.spend?.id ?? null,
           minus: minus.map((x) => ({ food_id: x.food.id, servings: x.servings })),
           extras: extras.map((x) => ({ food_id: x.food.id, servings: x.servings })),
         } as Resolved,
@@ -947,13 +952,19 @@ const logSavedMeal: ToolDef = {
       {
         date: r.date, mealId: r.meal_id, portions: r.portions, minus: r.minus ?? [], spend: r.spend !== false,
         spendEach: typeof r.spend_amount === "number" ? r.spend_amount : null, requireAmount: r.spend !== false,
+        spendFor: typeof r.spend_for === "string" ? r.spend_for : null,
       },
       "log_saved_meal",
     );
     // Its linked saved spending lost its amount since the message was read: ask, then log both.
     if (out?.status === "missing_amount") {
-      return { status: "missing", tool: "log_saved_meal", resolved: r, title: "How much was it?", missing: [{ name: "spend_amount", label: "Amount ($ per portion)" }] };
+      const saved = (out as { saved?: { id?: string } }).saved;
+      return {
+        status: "missing", tool: "log_saved_meal", resolved: { ...r, spend_for: saved?.id ?? null }, title: "How much was it?",
+        missing: [{ name: "spend_amount", label: "Amount ($ per portion)" }],
+      };
     }
+    if (out?.status === "link_changed") return { status: "failed", detail: "That meal's saved spending changed since, so nothing was logged. Say it again." };
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     const row = out.row;
     const saved: Commit = {

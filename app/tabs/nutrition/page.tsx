@@ -196,17 +196,22 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
     } else await run(Promise.resolve(r));
   };
 
-  /** Logs a meal; one linked to a saved spending with no amount asks for the amount first. */
-  const logMeal = async (meal: Meal, portions: number, d: string, minus: MealItem[], extra: MealItem[], each?: number) => {
+  /**
+   * Logs a meal; one linked to a saved spending with no amount asks for the amount first.
+   * `each` is that amount, and `spendFor` the saved spending it was asked for: if the link
+   * has moved since, nothing is written.
+   */
+  const logMeal = async (meal: Meal, portions: number, d: string, minus: MealItem[], extra: MealItem[], each?: number, spendFor?: string | null) => {
     const s = mealSpend(meal, portions, each);
     if (s?.kind === "ask") {
-      setSheet({ kind: "spendAmount", meal, log: (x) => void logMeal(meal, portions, d, minus, extra, x) });
+      const id = meal.spend?.id ?? null;
+      setSheet({ kind: "spendAmount", meal, log: (x) => void logMeal(meal, portions, d, minus, extra, x, id) });
       return;
     }
     setSheet(null);
     // Extras (more of an ingredient, or a food not in the meal) are their own entries, each with its own Undo.
     const more = extra.length ? ` Plus ${extra.map((x) => `${grams(x.servings)}× ${foodById.get(x.foodId)?.name ?? "food"}`).join(", ")}.` : "";
-    const r = await nutritionApi.logMeal(d, meal.id, portions, minus, each, meal.spend?.id);
+    const r = await nutritionApi.logMeal(d, meal.id, portions, minus, each, spendFor ?? meal.spend?.id);
     if (r.status === "link_changed") {
       setNotice({ text: `${meal.name}'s saved spending changed since, so nothing was logged. Log it again.`, ok: false });
       await reload();
@@ -214,9 +219,11 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
     }
     if (r.status === "missing_amount") {
       await reload();
-      setSheet({ kind: "spendAmount", meal, log: (x) => void logMeal(meal, portions, d, minus, extra, x) });
+      setSheet({ kind: "spendAmount", meal, log: (x) => void logMeal(meal, portions, d, minus, extra, x, r.spendId) });
       return;
     }
+    // Nothing logged (the meal was deleted meanwhile, say): its extras aren't logged either.
+    if (r.status !== "saved") return void (await run(Promise.resolve(r)));
     // What was spent comes from what the database wrote, not from this screen's copy of the link.
     const spent = r.status !== "saved" ? ""
       : r.spent ? ` Added ${money(r.spent.amount)} to spending (${r.spent.what}).`

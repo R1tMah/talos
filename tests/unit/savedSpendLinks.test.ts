@@ -131,7 +131,7 @@ describe("chat: log_saved_meal with a linked saved spending", () => {
     expect(filled).toMatchObject({ spend_amount: 6.5 });
     const { db, calls } = fakeDb({ log_saved_meal: { status: "saved", row: { description: "Smoothie", amount: 1, unit: "cup", calories: 300, protein_g: 20 }, action_id: "a1" } });
     await TOOLS.log_saved_meal.commit(filled as never, db);
-    expect(calls[0]).toMatchObject({ fn: "log_saved_meal", args: { p_spend: true, p_spend_amount: 6.5 } });
+    expect(calls[0]).toMatchObject({ fn: "log_saved_meal", args: { p_spend: true, p_spend_amount: 6.5, p_spend_for: "shake" } });
   });
 
   it("a typed amount still means log_spending covers the money", async () => {

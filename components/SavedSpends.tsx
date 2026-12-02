@@ -33,12 +33,14 @@ const savedFields = (meals: MealChoice[]): Field[] => [
 export function toSavedInput(v: Record<string, unknown>, meals: MealChoice[], was: SavedSpend | null = null): SavedSpendInput {
   const meal = pickByName(meals, v.meal);
   const mealId = meal?.id ?? null;
+  // No picker shown (saved meals didn't load): not a link edit.
+  const shown = typeof v.meal === "string";
   return {
     name: String(v.name).trim(),
     amount: finite(v.amount) ? Math.round(v.amount * 100) / 100 : null,
     category: v.category as SpendCategory,
     aliases: [...new Set(String(v.aliases ?? "").split(",").map((a) => a.trim()).filter(Boolean))],
-    mealId: linkToSend(mealId, was),
+    mealId: !shown ? (was ? undefined : null) : linkToSend(mealId, was),
   };
 }
 
@@ -115,13 +117,15 @@ function useLogSaved(enabled: boolean, write: (w: Promise<WriteResult>) => void)
   const tap = (s: SavedSpend) => {
     if (!enabled) return;
     const date = logicalToday();
-    if (s.amount == null) return setAsk({ s, date });
-    // Its amount was cleared since this screen loaded: nothing was written, so ask for it.
-    const w = savedSpendsApi.log(s.id, date).then((r) => (r.status === "missing_amount" && setAsk({ s, date }), r));
+    if (s.amount == null) return setAsk((cur) => cur ?? { s, date });
+    // Its amount was cleared since this screen loaded: nothing was written, so ask for it,
+    // unless another amount sheet is already open (a late answer never replaces it).
+    const w = savedSpendsApi.log(s.id, date).then((r) => (r.status === "missing_amount" && setAsk((cur) => cur ?? { s, date }), r));
     write(w);
   };
   const sheet = ask && createPortal(
     <FormSheet
+      key={`${ask.s.id}:${ask.date}`}
       title={`Log ${ask.s.name}`}
       fields={[{ name: "amount", label: "Amount ($)", type: "number", step: "0.01", full: true }]}
       validate={(v) => (finite(v.amount) && Math.round(v.amount * 100) > 0 ? null : "Amount must be at least $0.01.")}
@@ -173,10 +177,11 @@ export function SavedSpends({
 
   const open = edit ?? draft ?? null;
   const closeForm = () => (edit ? setEdit(null) : onDraftClose?.());
-  const form = open && rows && <SavedSpendSheet edit={open} meals={meals} onClose={closeForm} write={(w, c) => void after(w, c)} />;
+  // Not tied to the list loading: "Save this" opens even if saved spendings couldn't be read.
+  const form = open && <SavedSpendSheet edit={open} meals={meals} onClose={closeForm} write={(w, c) => void after(w, c)} />;
 
   const alert = notice && <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>{notice}</p>;
-  if (!rows) return null;
+  if (!rows) return <>{alert}{form}</>;
   // An earlier month: no list, but "Save this" still works, and says why it didn't.
   if (!date) return <>{alert}{form}</>;
   return (

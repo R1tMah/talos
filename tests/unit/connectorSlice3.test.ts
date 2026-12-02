@@ -687,7 +687,7 @@ describe("log_leetcode", () => {
   it("over the minutes limit asks first; redo true puts it on the queue", async () => {
     const m = model({ lc_catalog: CATALOG });
     expect(await run(m, "log_leetcode", { title: "Two Sum", time_text: "500 minutes", source_text: "two sum 500 minutes" })).toMatchObject({ status: "needs_input" });
-    const r = receipt(await run(m, "log_leetcode", { title: "Two Sum", redo: true, source_text: "two sum, redo it" }));
+    const r = receipt(await run(m, "log_leetcode", { title: "Two Sum", redo: true, confirmed: true, source_text: "two sum, redo it" }));
     expect(r.summary).toContain("redo queue");
     expect(receiptless(await run(m, "list_redo_queue", {}))).toMatchObject({ items: [{ redo_id: r.row_id, title: "Two Sum" }] });
   });
@@ -788,11 +788,11 @@ describe("review round 1 fixes", () => {
 
   it("finding 7: a backdated attempt marked redo says it isn't on the queue when a later attempt is the latest", async () => {
     const m = model({ lc_catalog: CATALOG, leetcode_log: [attempt(62, "Two Sum", TODAY)] });
-    const r = receipt(await run(m, "log_leetcode", { title: "Two Sum", redo: true, date: "2026-11-29", source_text: "two sum yesterday, redo it" }));
+    const r = receipt(await run(m, "log_leetcode", { title: "Two Sum", redo: true, confirmed: true, date: "2026-11-29", source_text: "two sum yesterday, redo it" }));
     expect(r.on_redo_queue).toBe(false);
     expect(r.summary).toContain("isn't on the redo queue");
     expect(r.summary).not.toContain("On the redo queue");
-    const fresh = receipt(await run(model({ lc_catalog: CATALOG }), "log_leetcode", { title: "Two Sum", redo: true, source_text: "two sum, redo it" }));
+    const fresh = receipt(await run(model({ lc_catalog: CATALOG }), "log_leetcode", { title: "Two Sum", redo: true, confirmed: true, source_text: "two sum, redo it" }));
     expect(fresh).toMatchObject({ on_redo_queue: true });
   });
 
@@ -855,7 +855,7 @@ describe("review round 2 fixes", () => {
       Object.assign(b, { select: () => b, eq: () => b, then: (r: (v: unknown) => void) => r({ data: null, error: { message: "timeout" } }) });
       return b;
     };
-    const r = receipt(await run(m, "log_leetcode", { title: "Two Sum", redo: true, source_text: "two sum, redo it" }));
+    const r = receipt(await run(m, "log_leetcode", { title: "Two Sum", redo: true, confirmed: true, source_text: "two sum, redo it" }));
     expect(r).toMatchObject({ on_redo_queue: null, action_id: expect.any(String) });
     expect(m.live("leetcode_log")).toHaveLength(1);
   });
@@ -871,6 +871,18 @@ describe("review round 2 fixes", () => {
     // Two open entries for other roles: the database closes neither, so nothing is asked.
     const two = model({ application_reminders: [rem, { ...rem, id: uuid(71), position: "Data" }] });
     receipt(await run(two, "add_application", { company: "Stripe", position: "Infrastructure", source_text: "I applied to Stripe for Infrastructure" }));
+  });
+
+  it("redo is always asked first, even when the owner's words mention redo", async () => {
+    for (const src of ["two sum, redo it", "two sum, don't put it in redo"]) {
+      const m = model({ lc_catalog: CATALOG });
+      const o = await run(m, "log_leetcode", { title: "Two Sum", redo: true, source_text: src });
+      expect(o).toMatchObject({ status: "needs_input" });
+      expect(o.status === "needs_input" && o.question).toContain("This puts Two Sum on the redo queue.");
+      expect(m.writes()).toEqual([]);
+    }
+    // Without redo, nothing about the queue is asked.
+    receipt(await run(model({ lc_catalog: CATALOG }), "log_leetcode", { title: "Two Sum", source_text: "two sum, redo it later maybe" }));
   });
 
   it("finding 17: redo the owner's words don't mention is asked first", async () => {

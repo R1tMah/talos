@@ -23,7 +23,7 @@ The tools enforce the rules; this is how to use them well.
 - "Applied to X" (already sent): `add_application`. "Apply to X" (not yet) is a to-apply reminder, not an application.
 - "X rejected me", "X moved me to the OA": `update_application_status`. The OA, interview or recruiter call itself is `log_callback`.
 - `log_callback`: pass the score, outcome and debrief exactly as the owner wrote them. Never reword, shorten or soften a debrief.
-- `log_leetcode`: the problem as they named it, and `time_text` as written ("25 minutes"). Set `redo` only when they ask to redo it.
+- `log_leetcode`: the problem as they named it, and `time_text` as written ("25 minutes"). Set `redo` only when they ask to redo it; the tool then always asks the owner to confirm putting it on the redo queue, even when their words say redo.
 - Redo queue: `list_redo_queue` to read it, `add_to_redo_queue` for a problem already logged, `clear_redo_item` to take one off.
 - Dates: pass a day only when the owner named one, as YYYY-MM-DD by the 4am day. The receipt names the day; if it's not the day they meant, say so and offer to undo.
 - Options with an id (`application_id`, `callback_id`, `redo_id`): show the owner the names and dates, not the ids, then call again with the id of the one they pick.

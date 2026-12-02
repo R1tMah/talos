@@ -50,7 +50,7 @@ const logLeetcode: ConnectorTool = {
     "Log a LeetCode problem the owner attempted ('Koko eating bananas 25 minutes, solved, no hints'). title is the problem as they named it; it's matched to the TALOS catalog " +
     "(which sets difficulty and topic). result only from their words: solved/done = solved, optimal only if they say optimal, not optimal = suboptimal, gave up/looked at the answer = failed. " +
     "hints: none, small (one or two small hints) or multiple. time_text is the time exactly as written ('25 minutes', '28:14'). notes: any other remark, copied exactly. " +
-    "redo true only if they say to redo it or put it in the redo queue. difficulty and topic only matter for a problem not in the catalog. date only when they named a day (YYYY-MM-DD); leave out for today. " +
+    "redo true only if they say to redo it or put it in the redo queue; the tool then asks the owner to confirm that before logging. difficulty and topic only matter for a problem not in the catalog. date only when they named a day (YYYY-MM-DD); leave out for today. " +
     "Returns saved (with a receipt), needs_input (when it lists problem titles, ask which one they meant and call again with title set to it; for the option ending '(as typed)', " +
     "call again with as_typed true; when it asks to confirm, call again with confirmed true only if they say yes), or refused (say why).",
   annotations: { readOnlyHint: false, destructiveHint: false },
@@ -126,8 +126,9 @@ const logLeetcode: ConnectorTool = {
 
     // One rule for confirming: everything to approve goes into one question; confirmed true answers all of it.
     const questions = [...leetcodeWarnings(minutes)];
-    // Redo only when the owner's words name it; otherwise it's part of the question.
-    if (input.redo === true && !/\bre-?do\b/i.test(text)) questions.push(`The owner's words don't mention redo, and this puts ${name} on the redo queue.`);
+    // Putting a problem on the redo queue always needs the owner's yes, whatever their words say
+    // ("don't put it in redo" mentions redo too): it's part of the one question.
+    if (input.redo === true) questions.push(`This puts ${name} on the redo queue.`);
     if (questions.length && input.confirmed !== true) return ask(`${questions.join(" ")} Log it like that?`);
 
     const { today } = await ownerDay(db, now);

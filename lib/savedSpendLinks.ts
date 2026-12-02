@@ -1,4 +1,4 @@
-// Saved spendings and saved meals, linked (20261201100000_saved_spend_links.sql): logging
+// Saved spendings and saved meals, linked (20261201120000_saved_spend_links.sql): logging
 // either one logs both. Plain helpers shared by the Spending tab, Home, the Nutrition tab
 // and chat. No "use client": chat's tools import these on the server.
 

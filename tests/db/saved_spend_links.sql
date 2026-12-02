@@ -1,4 +1,4 @@
--- Saved meals linked to saved spendings (20261201100000_saved_spend_links): logging either
+-- Saved meals linked to saved spendings (20261201120000_saved_spend_links): logging either
 -- logs both, one Undo takes both back, one live link per meal, the link replaces the
 -- meal's price, and deleting either side (then Undo) keeps the link.
 

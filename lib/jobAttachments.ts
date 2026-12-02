@@ -1,6 +1,6 @@
 // Job attachments: the checks and names the app makes before writing, with no database or
 // browser access, so they can be unit tested. The database enforces the same rules
-// (20261201110000_job_attachments.sql); these give a clear message before an upload.
+// (20261201130000_job_attachments.sql); these give a clear message before an upload.
 
 /** The bucket's limit, as the migration sets it (file_size_limit 10485760). */
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;

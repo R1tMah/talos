@@ -2994,7 +2994,7 @@ export type Database = {
           updated_at: string
         }[]
       }
-      // Job attachments (20261201110000_job_attachments).
+      // Job attachments (20261201130000_job_attachments).
       add_job_attachment: {
         Args: { p_application_id: string | null; p_reminder_id: string | null; p_kind: string; p_text: string; p_label?: string | null; p_tool?: string }
         Returns: Json

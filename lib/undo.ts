@@ -61,7 +61,7 @@ export async function undo(actionId?: string | null): Promise<UndoResult> {
   // An Undo that raced a purge is stopped by keep_resume_purged (the trigger in the slice 4
   // migration): the same "can't be restored" message as the conflict below.
   if (error && error.code === "23514" && /purged file cannot be restored/.test(error.message ?? "")) {
-    // keep_job_attachment_purged (20261201110000_job_attachments) raises the same for attachments.
+    // keep_job_attachment_purged (20261201130000_job_attachments) raises the same for attachments.
     showToast({ text: /^job_attachments /.test(error.message ?? "") ? PURGED_ATTACHMENT : PURGED, tone: "error" });
     return { status: "conflict" };
   }

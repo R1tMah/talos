@@ -426,7 +426,8 @@ end;
 $$;
 
 -- ---- Applying moves a to-apply item's attachments onto the application -----------------------
--- 20261126130000_resume_builder's definition (start from this one when changing it), plus
+-- 20261201100000_extension's definition (resume_builder's plus its exact-capture rule; start
+-- from this one when changing it), plus
 -- the job_attachments loop at the end: every attachment of the reminders the new application
 -- closes (and of the deleted applications they were linked to) moves to the new application,
 -- removed rows too, one actions row each (tool 'apply', before and after), exactly as
@@ -445,6 +446,7 @@ declare
   v_dupe boolean;
   v_att_before public.job_attachments;
   v_att public.job_attachments;
+  v_exact boolean := coalesce(current_setting('talos.exact_capture', true), '') = 'on';
 begin
   select coalesce(array_agg(r), '{}') into v_open
   from public.application_reminders r
@@ -452,12 +454,12 @@ begin
   where r.deleted_at is null and a.id is null
     and lower(btrim(r.company)) = lower(btrim(new.company));
 
-  -- Same position, or the only open reminder for that company.
+  -- Same position, or the only open reminder for that company (not for an exact capture).
   select coalesce(array_agg(x.id), '{}'),
          coalesce(array_agg(x.application_id) filter (where x.application_id is not null), '{}')
     into v_ids, v_old_apps
   from unnest(v_open) x
-  where lower(btrim(x.position)) = lower(btrim(coalesce(new.position, ''))) or cardinality(v_open) = 1;
+  where lower(btrim(x.position)) = lower(btrim(coalesce(new.position, ''))) or (cardinality(v_open) = 1 and not v_exact);
 
   if cardinality(v_ids) = 0 then
     return new;

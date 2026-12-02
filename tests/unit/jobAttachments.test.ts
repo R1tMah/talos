@@ -2,7 +2,7 @@
 // static checks that they match the migration. The database side is in
 // tests/db/job_attachments.sql.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   ATTACHMENT_ACCEPT, ATTACHMENT_TYPES, MAX_ATTACHMENT_BYTES, attachmentPath, attachmentPurgeWhat, attachmentType,
@@ -10,7 +10,7 @@ import {
 } from "@/lib/jobAttachments";
 import { describeRow } from "@/lib/actionText";
 
-const migration = readFileSync(new URL("../../supabase/migrations/20261201110000_job_attachments.sql", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../../supabase/migrations/20261201130000_job_attachments.sql", import.meta.url), "utf8");
 
 describe("attachmentType", () => {
   it("takes the browser's type when it's allowed", () => {
@@ -121,6 +121,16 @@ describe("the migration", () => {
     expect(fn).toContain("update public.application_resumes");
     expect(fn).toContain("v_dupe");
     expect(fn).toContain("update public.job_attachments");
+  });
+  it("keeps the extension's exact-capture rule (20261201100000_extension) on apply", () => {
+    const fn = /create or replace function public\.close_apply_reminders\(\)[\s\S]*?\$\$;/.exec(migration)?.[0] ?? "";
+    expect(fn).toContain("current_setting('talos.exact_capture', true)");
+    expect(fn).toContain("(cardinality(v_open) = 1 and not v_exact)");
+  });
+  it("sorts after every other migration that redefines close_apply_reminders", () => {
+    const dir = new URL("../../supabase/migrations/", import.meta.url);
+    const others = readdirSync(dir).filter((f) => f !== "20261201130000_job_attachments.sql" && /close_apply_reminders\(\)\s*\nreturns trigger/.test(readFileSync(new URL(f, dir), "utf8")));
+    for (const f of others) expect(f < "20261201130000_job_attachments.sql").toBe(true);
   });
   it("grants no DELETE on the table and nothing to anon", () => {
     expect(migration).not.toMatch(/grant[^;]*delete[^;]*job_attachments/i);

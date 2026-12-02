@@ -2,7 +2,7 @@
 
 // Job attachments: reads and writes for the Attachments section on a job's page, the
 // paperclip counts on the list rows, and the purge in Resume › Files & prompt. Writes go
-// through the database functions (20261201110000_job_attachments), which log an actions
+// through the database functions (20261201130000_job_attachments), which log an actions
 // row, so each gets an Undo toast. Same shape as the resume files (lib/resumeData.ts).
 
 import { useCallback, useEffect, useState } from "react";

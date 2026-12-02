@@ -49,7 +49,10 @@ function meta(a: JobAttachment): string {
 }
 
 /** One item, editable in place: its name, and a note's text or a link's address. */
-function EditItem({ item, onDone }: { item: JobAttachment; onDone: () => void }) {
+function EditItem({ item: current, onDone }: { item: JobAttachment; onDone: () => void }) {
+  // What the editor opened with, kept as is: a reload meanwhile (an Undo, another device) must
+  // not make untouched fields look changed, or Save would write the old draft back over it.
+  const [item] = useState(current);
   const [label, setLabel] = useState(item.label);
   const [text, setText] = useState(item.kind === "note" ? (item.body ?? "") : item.kind === "link" ? (item.url ?? "") : "");
   const [busy, setBusy] = useState(false);
@@ -71,7 +74,7 @@ function EditItem({ item, onDone }: { item: JobAttachment; onDone: () => void })
         <textarea className="input" aria-label="Note" rows={4} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} />
       )}
       {item.kind === "link" && (
-        <input className="input" aria-label="Link" type="url" inputMode="url" value={text} onChange={(e) => setText(e.target.value)} />
+        <input className="input" aria-label="Link" type="text" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
       )}
       <div className={s.actions}>
         <button type="submit" className="btn btn-sm" disabled={busy || !label.trim()}>

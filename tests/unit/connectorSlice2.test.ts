@@ -34,7 +34,7 @@ const UNDOABLE = new Set(["spending", "saved_meals", "foods", "notes", "reminder
 function model(seed: Record<string, Row[]> = {}, today = TODAY) {
   const tables: Record<string, Row[]> = {
     settings: [{ id: 1, timezone: TZ }], actions: [], reminders: [], application_reminders: [], applications: [],
-    notes: [], spending: [], saved_meals: [], foods: [], ...seed,
+    notes: [], spending: [], saved_meals: [], foods: [], saved_meal_items: [], ...seed,
   };
   let n = 0;
   let tick = Date.parse("2026-11-30T00:00:00Z");
@@ -110,6 +110,12 @@ function model(seed: Record<string, Row[]> = {}, today = TODAY) {
       const cur = copy(row);
       if (!same(cur, act.after)) return { status: "conflict", action: copy(act) };
       const target = act.before == null ? { ...cur, deleted_at: stamp() } : copy(act.before as Row);
+      // 20261201100000_undo_food_in_meal: a food a live saved meal uses is never left deleted.
+      if (table === "foods" && target.deleted_at != null) {
+        const meals = [...new Set(tables.saved_meal_items.filter((i) => i.food_id === act.row_id && i.deleted_at == null)
+          .map((i) => tables.saved_meals.find((x) => x.id === i.saved_meal_id && x.deleted_at == null)?.name).filter((x) => x != null))];
+        if (meals.length) return { status: "conflict", detail: "food_in_meal", meals, action: copy(act) };
+      }
       for (const [k, v] of Object.entries(target)) if (k !== "id") row[k] = v;
       const tool = act.tool === "undo" ? "redo" : "undo";
       if (tool === "redo") tables.actions.find((x) => x.id === act.reverts)!.undone_at = null;
@@ -867,5 +873,31 @@ describe("review round 3", () => {
       .toMatchObject({ status: "refused", code: "not_in_source_text" });
     receipt(await run(m, "save_saved_food", { kind: "meal", name: "yogurt", calories: 80, protein: 0.5, confirmed: true, source_text: "save yogurt: 80 calories, .5g" }));
     expect(m.rpcs[0].args).toMatchObject({ p_protein_g: 0.5 });
+  });
+});
+
+// ---- Undo leaves a food a saved meal uses (20261201100000_undo_food_in_meal) -------------------
+
+const EGG_SAVE = { kind: "food", name: "egg", calories: 70, protein: 6, source_text: "add egg to my foods: 70 cal 6g protein" };
+
+describe("undo_last and a saved food in a saved meal", () => {
+  it("refuses to undo a food's add while a live saved meal lists it, naming the meal; nothing is written", async () => {
+    const m = model({ saved_meals: [{ ...MEAL }] });
+    const r = receipt(await run(m, "save_saved_food", { ...EGG_SAVE, confirmed: true }));
+    m.tables.saved_meal_items.push({ id: "i1", saved_meal_id: MEAL.id, food_id: r.row_id, servings: 2, deleted_at: null });
+    const before = m.tables.actions.length;
+    const o = await undo(m, { which: r.action_id });
+    expect(o).toMatchObject({ status: "refused", code: "food_in_meal" });
+    expect(o.status === "refused" && o.reason).toContain(`That food is an ingredient in ${MEAL.name}`);
+    expect(m.live("foods")).toHaveLength(1);
+    expect(m.tables.actions).toHaveLength(before);
+  });
+
+  it("once that meal is deleted, the undo goes through", async () => {
+    const m = model({ saved_meals: [{ ...MEAL, deleted_at: "2026-11-30T01:00:00Z" }] });
+    const r = receipt(await run(m, "save_saved_food", { ...EGG_SAVE, confirmed: true }));
+    m.tables.saved_meal_items.push({ id: "i1", saved_meal_id: MEAL.id, food_id: r.row_id, servings: 2, deleted_at: null });
+    receipt(await undo(m, { which: r.action_id }));
+    expect(m.live("foods")).toEqual([]);
   });
 });

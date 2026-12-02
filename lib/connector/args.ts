@@ -146,24 +146,25 @@ export function idArg(v: unknown): string | null | "bad" {
 /**
  * One rule for confirming, shared by every tool that asks the owner's yes. Everything to approve
  * goes into one question, which ends with a confirm_token: a short hash of the tool, the question's
- * exact text and the ids behind it (the To apply entries it closes, the duplicate it names). A yes
- * is confirmed true with that token passed back. Each call recomputes the question from the data as
- * it is now, so a token that's missing or doesn't match (what the save would do changed since the
- * question) asks again, with the current effects, and nothing is written. Null: nothing to ask, or
- * this exact question was answered yes.
+ * exact text and the write it approves, resolved as the tool would make it now (every value sent to
+ * the database: the day, the amounts, a saved item's numbers, the ids of the To apply entries it
+ * closes and of the duplicate it names). A yes is confirmed true with that token passed back. Each
+ * call recomputes the question and the write from the data as it is now, so a token that's missing
+ * or doesn't match (what the save would do changed since the question) asks again, with the current
+ * effects, and nothing is written. Null: nothing to ask, or this exact question was answered yes.
  */
 export const CONFIRM_TOKEN_PROP = {
   type: "string",
   description: "With confirmed true: the confirm_token from the end of the question the owner said yes to, copied exactly.",
 } as const;
 
-export function confirmToken(tool: string, question: string, ids: readonly string[] = []): string {
-  return createHash("sha256").update(JSON.stringify([tool, question, [...ids].sort()])).digest("hex").slice(0, 12);
+export function confirmToken(tool: string, question: string, write: unknown): string {
+  return createHash("sha256").update(JSON.stringify([tool, question, write ?? null])).digest("hex").slice(0, 12);
 }
 
-export function confirmGate(input: Record<string, unknown>, tool: string, question: string | null, ids: readonly string[] = []): ToolOutcome | null {
+export function confirmGate(input: Record<string, unknown>, tool: string, question: string | null, write: unknown): ToolOutcome | null {
   if (!question) return null;
-  const token = confirmToken(tool, question, ids);
+  const token = confirmToken(tool, question, write);
   if (input.confirmed === true && input.confirm_token === token) return null;
   const lead = input.confirmed !== true
     ? ""

@@ -147,6 +147,7 @@ function model(seed: Record<string, Row[]> = {}, today = TODAY) {
   const from = (t: string) => {
     let out = views[t] ? views[t]() : [...(tables[t] ??= [])];
     let cols = "*";
+    const orders: [string, number][] = [];
     const b: Row = {};
     const chain = (f: (xs: Row[]) => Row[]) => ((out = f(out)), b);
     const project = (r: Row) => {
@@ -170,13 +171,25 @@ function model(seed: Record<string, Row[]> = {}, today = TODAY) {
       in: (c: string, vs: unknown[]) => chain((xs) => xs.filter((r) => vs.includes(r[c]))),
       gte: (c: string, v: string) => chain((xs) => xs.filter((r) => String(r[c]) >= v)),
       lte: (c: string, v: string) => chain((xs) => xs.filter((r) => String(r[c]) <= v)),
-      order: (c: string, o?: { ascending?: boolean }) =>
-        chain((xs) => [...xs].sort((x, z) => (String(x[c]) < String(z[c]) ? -1 : String(x[c]) > String(z[c]) ? 1 : 0) * (o?.ascending === false ? -1 : 1))),
+      // Each order() adds a key after the ones before it, as PostgREST reads them.
+      order: (c: string, o?: { ascending?: boolean }) => {
+        orders.push([c, o?.ascending === false ? -1 : 1]);
+        return chain((xs) => [...xs].sort((x, z) => {
+          for (const [k, dir] of orders) {
+            const d = String(x[k]) < String(z[k]) ? -1 : String(x[k]) > String(z[k]) ? 1 : 0;
+            if (d) return d * dir;
+          }
+          return 0;
+        }));
+      },
+      ilike: (c: string, p: string) => chain((xs) => xs.filter((r) =>
+        new RegExp(`^${p.split("").map((ch) => (ch === "%" ? ".*" : ch === "_" ? "." : ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("")}$`, "is").test(String(r[c] ?? "")))),
       limit: (k: number) => chain((xs) => xs.slice(0, k)),
       range: (a: number, z: number) => chain((xs) => xs.slice(a, z + 1)),
       single: () => done((xs) => (xs[0] ? { data: xs[0], error: null } : { data: null, error: { message: "no rows" } })),
       maybeSingle: () => done((xs) => ({ data: xs[0] ?? null, error: null })),
-      then: (r: (v: unknown) => void, j?: (e: unknown) => void) => done((xs) => ({ data: xs, error: null })).then(r, j),
+      // PostgREST returns at most max_rows (1000, supabase/config.toml) rows a request.
+      then: (r: (v: unknown) => void, j?: (e: unknown) => void) => done((xs) => ({ data: xs.slice(0, 1000), error: null })).then(r, j),
       update: () => {
         throw new Error(`direct update on ${t}`);
       },
@@ -826,7 +839,7 @@ describe("review round 1", () => {
 
   it("R1-11 a large amount is asked about neutrally", async () => {
     const o = await run(model(), "log_spending", { amount: 1250, what: "laptop", source_text: "laptop $1,250" });
-    expect(o).toEqual({ status: "needs_input", question: `Log $1250.00 for laptop? [confirm_token ${tokenOf(o)}]` });
+    expect(o).toEqual({ status: "needs_input", question: `Log $1250.00 for laptop, Mon Nov 30? [confirm_token ${tokenOf(o)}]` });
   });
 });
 
@@ -1032,5 +1045,51 @@ describe("update_spending", () => {
     expect(m.writes()).toEqual([]);
     receipt(await run(m, "update_spending", { ...input, ...yes(q) }));
     expect(m.live("spending")[0].amount).toBe(1250);
+  });
+});
+
+// ---- Review round 1 of the follow-ups ------------------------------------------------------------
+
+describe("follow-ups review round 1", () => {
+  const spend = (id: string, over: Row = {}): Row => ({
+    id, created_at: "2026-11-29T12:00:00Z", logical_date: "2026-11-29", amount: 12, what: "Uber home", category: "Transport",
+    note: null, food_log_id: null, finance_transaction_id: null, deleted_at: null, ...over,
+  });
+
+  it("F3 log_spending: a yes before the 4am rollover doesn't log onto the next day", async () => {
+    const m = model();
+    const input = { amount: 1250, what: "laptop", source_text: "laptop $1,250" };
+    const before4 = new Date("2026-11-30T08:50:00Z"); // 03:50 in New York on Nov 30: still logical Nov 29
+    const q = await run(m, "log_spending", input, before4);
+    expect(q.status === "needs_input" && q.question).toContain("Sun Nov 29");
+    const after4 = new Date("2026-11-30T09:10:00Z"); // 04:10 in New York: logical Nov 30
+    const again = await run(m, "log_spending", { ...input, ...yes(q) }, after4);
+    expect(again.status === "needs_input" && again.question).toContain("changed since");
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("F4 a lookup by words searches the database, not the first 1,000 rows: a second match beyond them is asked about", async () => {
+    const lunches = Array.from({ length: 1100 }, (_, i) => spend(`l${i}`, { what: "Lunch", amount: 10 }));
+    const m = model({ spending: [spend("s-old", { logical_date: "2026-11-20" }), ...lunches, spend("s-new")] });
+    const o = await run(m, "update_spending", { what: "uber", new_amount: 14, source_text: "the uber was $14" });
+    expect(o.status === "needs_input" && o.options).toEqual([
+      "Uber home, $12.00 (Transport), Sun Nov 29 [spending_id s-new]", "Uber home, $12.00 (Transport), Fri Nov 20 [spending_id s-old]",
+    ]);
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("F5 the day named to find the entry doesn't block its new day", async () => {
+    const m = model({ spending: [spend("s1")] });
+    receipt(await run(m, "update_spending", { what: "uber", date: "2026-11-29", new_date: "2026-11-30", source_text: "move the Nov 29 Uber to today" }));
+    expect(m.live("spending")[0].logical_date).toBe("2026-11-30");
+    // Another day written out still has to agree.
+    const m2 = model({ spending: [spend("s1")] });
+    expect(await run(m2, "update_spending", { what: "uber", new_date: "2026-11-30", source_text: "move the Nov 29 Uber to Nov 28" })).toMatchObject({ status: "needs_input" });
+  });
+
+  it("F6 an entry older than a year is found by words and its day, and can be corrected", async () => {
+    const m = model({ spending: [spend("s1", { logical_date: "2025-06-01" })] });
+    const r = receipt(await run(m, "update_spending", { what: "uber", date: "2025-06-01", new_amount: 14, source_text: "the June 1 2025 uber was $14" }));
+    expect(r.changes).toEqual({ amount: { from: 12, to: 14 } });
   });
 });

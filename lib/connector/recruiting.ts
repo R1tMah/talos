@@ -128,8 +128,11 @@ const addApplication: ConnectorTool = {
           `and move its saved resumes onto this application.`,
       );
     }
-    const gate = confirmGate(input, "add_application", questions.length ? `${questions.join(" ")} Save ${company} ${position} anyway?` : null,
-      [...(same ? [`duplicate:${same.id}`] : []), ...extra.map((r) => `closes:${r.id}`)]);
+    // When there's a question, it names the entry being checked off too, so the yes covers every entry the save closes.
+    if (questions.length && reminder) questions.push(`It checks off "apply to ${reminder.company} ${reminder.position}" on the to-apply list.`);
+    const gate = confirmGate(input, "add_application", questions.length ? `${questions.join(" ")} Save ${company} ${position} anyway?` : null, {
+      company, position, date, status, resume, duplicate: same?.id ?? null, checks_off: reminder?.id ?? null, closes: closes.map((r) => r.id).sort(),
+    });
     if (gate) return gate;
 
     let out = reminder ? await applyReminder(db, { id: reminder.id!, date, resume_name: resume }, ADD_APPLICATION_TOOL) : null;
@@ -304,7 +307,7 @@ const logCallback: ConnectorTool = {
     if (dupRead.error) throw new Error("couldn't read callbacks");
     const dup = (dupRead.data ?? []).filter((c) => sameName(c.company, company));
     const gate = confirmGate(input, "log_callback", dup.length ? `A ${dup[0].company} ${kind} is already logged for ${fmtDay(date)}. Log another?` : null,
-      dup.map((c) => `duplicate:${c.id}`));
+      { date, company, kind, ...words, duplicates: dup.map((c) => c.id).sort() });
     if (gate) return gate;
 
     const out = await saveCallback(db, { date, company, kind, ...words }, LOG_CALLBACK_TOOL);

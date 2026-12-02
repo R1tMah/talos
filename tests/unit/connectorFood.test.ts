@@ -473,3 +473,14 @@ describe("chat's food and spending writes are unchanged by the shared functions"
     ]);
   });
 });
+
+describe("follow-ups review round 1", () => {
+  it("F3 log_food: a yes to 12 portions doesn't cover a saved meal whose price changed since", async () => {
+    const input = { saved_name: "usual bowl", servings: 12, price: undefined, source_text: "12 usual bowls" };
+    const asked = await food(input);
+    const repriced = { saved_meals: MEALS.map((x) => (x.id === "m-bowl" ? { ...x, price: 20 } : x)) };
+    const again = await food({ ...input, ...yes(asked.out) }, { tables: repriced });
+    expect(again.out.status === "needs_input" && again.out.question).toContain("changed since");
+    expect(again.writes).toEqual([]);
+  });
+});

@@ -125,19 +125,30 @@ const logLeetcode: ConnectorTool = {
       name = hits[0].title;
     }
 
-    // One rule for confirming (confirmGate): everything to approve goes into one question, and its token answers all of it.
-    const questions = [...leetcodeWarnings(minutes)];
-    // Putting a problem on the redo queue always needs the owner's yes, whatever their words say
-    // ("don't put it in redo" mentions redo too): it's part of the one question.
-    if (input.redo === true) questions.push(`This puts ${name} on the redo queue.`);
-    const gate = confirmGate(input, "log_leetcode", questions.length ? `${questions.join(" ")} Log ${name} like that?` : null);
-    if (gate) return gate;
-
     const { today } = await ownerDay(db, now);
     const date = dayArg(input.date, today, 60, 0);
     if (isOutcome(date)) return date;
     const conflict = dateConflict(date, text);
     if (conflict) return conflict;
+
+    // One rule for confirming (confirmGate): everything to approve goes into one question, and its token answers all of it.
+    const questions = [...leetcodeWarnings(minutes)];
+    // Marking redo always needs the owner's yes, whatever their words say ("don't put it in redo"
+    // mentions redo too). The queue holds each problem's latest attempt, so the question says
+    // what the queue will actually show: a backdated attempt behind a later one isn't on it.
+    let later: string[] = [];
+    if (input.redo === true) {
+      const { data, error } = await db.from("leetcode_log").select("id, title, logical_date").ilike("title", likePattern(name)).is("deleted_at", null);
+      if (error) throw new Error("couldn't read LeetCode attempts");
+      later = ((data ?? []) as Row[]).filter((r) => sameName(r.title, name) && String(r.logical_date) > date).map((r) => String(r.id)).sort();
+      questions.push(later.length
+        ? `This marks the ${dayLabel(date)} attempt of ${name} redo, but it won't be on the redo queue: a later attempt is ${name}'s latest.`
+        : `This puts ${name} on the redo queue.`);
+    }
+    const gate = confirmGate(input, "log_leetcode", questions.length ? `${questions.join(" ")} Log ${name} like that?` : null, {
+      date, title: name, minutes, hints, result, redo: input.redo === true, notes, later,
+    });
+    if (gate) return gate;
 
     const out = await saveLeetcode(db, {
       date, title: name, minutes, hints, result, redo: input.redo === true, notes, difficulty, topic: str(input.topic),

@@ -1067,3 +1067,25 @@ describe("confirm tokens", () => {
     expect(m.writes()).toEqual([]);
   });
 });
+
+describe("follow-ups review round 1", () => {
+  it("F2 add_application: the question names the entry it checks off, and a yes doesn't cover a replacement of it", async () => {
+    const rem = { id: uuid(110), company: "Stripe", position: "SWE", noted_date: "2026-11-20", application_id: null, created_at: "x", deleted_at: null };
+    const m = model({ applications: [{ ...stripeApp, position: "SWE", applied_date: TODAY }], application_reminders: [rem] });
+    const input = { company: "Stripe", source_text: "applied to Stripe" };
+    const o = await run(m, "add_application", input);
+    expect(o.status === "needs_input" && o.question).toContain('It checks off "apply to Stripe SWE" on the to-apply list.');
+    // The entry is replaced by another worded the same: the question reads the same, the entry isn't.
+    m.tables.application_reminders[0].deleted_at = "2026-11-30T12:00:00Z";
+    m.tables.application_reminders.push({ ...rem, id: uuid(111) });
+    expect(await run(m, "add_application", { ...input, ...yes(o) })).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("F7 log_leetcode: a backdated redo behind a later attempt says it won't be on the queue", async () => {
+    const m = model({ lc_catalog: CATALOG, leetcode_log: [attempt(120, "Two Sum", TODAY)] });
+    const o = await run(m, "log_leetcode", { title: "Two Sum", redo: true, date: "2026-11-29", source_text: "two sum yesterday, redo it" });
+    expect(o.status === "needs_input" && o.question).toContain("it won't be on the redo queue: a later attempt is Two Sum's latest.");
+    expect(o.status === "needs_input" && o.question).not.toContain("This puts Two Sum on the redo queue.");
+  });
+});

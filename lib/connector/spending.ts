@@ -18,7 +18,7 @@ import { addDays, fmtDay } from "@/lib/date";
 import {
   isSpendCategory, monthLabel, monthOf, monthSummary, rollingStart, rollingSummary, SPEND_CATEGORIES, SPENDING_SINCE, type Spend, type SpendCategory,
 } from "@/lib/spending";
-import { ask, CONFIRM_TOKEN_PROP, confirmGate, dateConflict, idArg, noChange, ownerDay, realDate } from "./args";
+import { ask, CONFIRM_TOKEN_PROP, confirmGate, dayLabel, idArg, likePattern, noChange, ownerDay, realDate, writtenDays } from "./args";
 import { moneyTyped } from "./food";
 import type { ConnectorTool, ToolOutcome } from "./types";
 import { fmtSetFor } from "./reminders";
@@ -71,10 +71,10 @@ const logSpending: ConnectorTool = {
     if (input.category != null && !isSpendCategory(input.category)) return refused(`category must be one of: ${SPEND_CATEGORIES.join(", ")}.`, "bad_input");
     const category: SpendCategory = (input.category as SpendCategory | undefined) ?? "Other";
     const cents = Math.round(amount * 100) / 100;
-    const gate = confirmGate(input, "log_spending", cents > LARGE ? `Log ${money(cents)} for ${what}?` : null);
-    if (gate) return gate;
-
     const date = await ownerToday(db, now);
+    if (!date) throw new Error("couldn't read settings");
+    const gate = confirmGate(input, "log_spending", cents > LARGE ? `Log ${money(cents)} for ${what}, ${fmtSetFor(date, date)}?` : null, { date, amount: cents, what, category });
+    if (gate) return gate;
     const out = await saveSpending(db, { date, amount: cents, what, category }, LOG_SPENDING_TOOL);
     if (out?.status !== "saved" || !out.row) throw new Error("log_spending failed");
     const row = out.row;
@@ -101,8 +101,10 @@ type SpendRow = {
   food_log_id: string | null; finance_transaction_id: string | null;
 };
 const SPEND_COLS = "id, logical_date, created_at, amount, what, category, note, food_log_id, finance_transaction_id";
-/** How far back a change can reach, for finding an entry and for a new date: a year, as add_reminder reaches forward. */
+/** How far back a new date can go: a year, as add_reminder reaches forward. */
 const BACK = 365;
+/** Entries read for a lookup by words: enough to show options, and one more than that shows there are more. */
+const LOOKUP = 50;
 
 const spendOption = (r: SpendRow, today: string) =>
   `${r.what}, ${money(Number(r.amount))} (${r.category}), ${fmtSetFor(r.logical_date, today)} [spending_id ${r.id}]`;
@@ -113,7 +115,7 @@ const updateSpending: ConnectorTool = {
   title: "Change a spending entry",
   description:
     "Changes one spending entry the owner already logged ('I paid $14 for that, not $12', 'that was Transport', 'that was yesterday'). Not for new spending (log_spending). " +
-    "Find it by spending_id (from a receipt's row_id or an option this tool returned), or by what (words from the entry, e.g. 'uber'), optionally with its amount and its date. " +
+    "Find it by spending_id (from a receipt's row_id or an option this tool returned), or by what (words from the entry, e.g. 'uber'), optionally with its current amount and its day. " +
     "Then only what the owner changes: new_amount (only an amount they typed with a $), new_what (their words), new_category (one of the fixed ones), " +
     "new_date (YYYY-MM-DD by the 4am logical day: today or earlier, within a year). Everything else stays as it is. " +
     "Entries added from a bank transaction can't be changed here. Returns saved (with a receipt: each change from and to), " +
@@ -169,8 +171,6 @@ const updateSpending: ConnectorTool = {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !realDate(d)) return ask(`Which day was it? "${String(input.new_date)}" isn't one calendar date.`);
       if (d > today) return refused(`${fmtSetFor(d, today)} is after today (${fmtSetFor(today, today)}). Nothing was changed.`, "future_date");
       if (d < from) return refused(`${fmtSetFor(d, today)} is more than a year ago (the earliest is ${fmtSetFor(from, today)}). Nothing was changed.`, "too_far");
-      const conflict = dateConflict(d, text);
-      if (conflict) return conflict;
       change.date = d;
     }
     if (!Object.keys(change).length) return ask("What should change: the amount, what it was for, the category or the day?");
@@ -189,23 +189,24 @@ const updateSpending: ConnectorTool = {
       if (amount != null && (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0)) return refused("amount must be a number more than 0.", "bad_input");
       const day = input.date;
       if (day != null && (typeof day !== "string" || !realDate(day))) return refused("date must be a real date as YYYY-MM-DD.", "bad_input");
-      const { data, error } = await db.from("spending").select(SPEND_COLS).is("deleted_at", null).gte("logical_date", from).lte("logical_date", today);
+      // Filtered in the database (any age), newest first, so a match is unique only when it's the only one there is.
+      let q = db.from("spending").select(SPEND_COLS).is("deleted_at", null).ilike("what", `%${likePattern(words)}%`);
+      if (amount != null) q = q.eq("amount", Math.round(Number(amount) * 100) / 100);
+      if (day != null) q = q.eq("logical_date", String(day));
+      const { data, error } = await q.order("logical_date", { ascending: false }).order("created_at", { ascending: false }).limit(LOOKUP + 1);
       if (error || !data) throw new Error("couldn't read spending");
       const want = words.toLowerCase();
-      const hits = (data as SpendRow[])
-        .filter((r) => r.what.toLowerCase().includes(want))
-        .filter((r) => amount == null || Number(r.amount) === Math.round(Number(amount) * 100) / 100)
-        .filter((r) => day == null || r.logical_date === day)
-        .sort((a, b) => (b.logical_date + b.created_at).localeCompare(a.logical_date + a.created_at));
-      if (!hits.length) return refused(`No spending entry in the last year matches "${words}"${amount != null ? ` for ${money(Number(amount))}` : ""}${day ? ` on ${fmtSetFor(String(day), today)}` : ""}. Nothing was changed.`, "not_found");
+      const hits = (data as SpendRow[]).filter((r) => r.what.toLowerCase().includes(want));
+      if (!hits.length) return refused(`No spending entry matches "${words}"${amount != null ? ` for ${money(Number(amount))}` : ""}${day ? ` on ${fmtSetFor(String(day), today)}` : ""}. Nothing was changed.`, "not_found");
       const editable = hits.filter((r) => r.finance_transaction_id == null);
-      if (hits.length === 1) row = hits[0];
+      if (hits.length === 1 && data.length <= LOOKUP) row = hits[0];
       else if (!editable.length) return refused(`Every entry matching "${words}" was added from a bank transaction. ${BANK}`, "bank_transaction");
       else {
         const bank = hits.length - editable.length;
+        const many = data.length > LOOKUP ? "more than " + LOOKUP : String(hits.length);
         const shown = editable.slice(0, 10);
         return ask(
-          `"${words}" matches ${hits.length} entries: ${shown.map((r) => spendOption(r, today)).join("; ")}` +
+          `"${words}" matches ${many} entries: ${shown.map((r) => spendOption(r, today)).join("; ")}` +
             `${editable.length > shown.length ? ` (the ${shown.length} latest shown)` : ""}.` +
             `${bank ? ` ${bank} more ${bank === 1 ? "was" : "were"} added from a bank transaction and can't be changed here.` : ""} Which one?`,
           shown.map((r) => spendOption(r, today)),
@@ -213,6 +214,16 @@ const updateSpending: ConnectorTool = {
       }
     }
     if (row.finance_transaction_id != null) return refused(`${row.what}, ${money(Number(row.amount))} on ${fmtSetFor(row.logical_date, today)}: ${BANK}`, "bank_transaction");
+
+    // A new day must agree with the days the owner wrote out, other than the entry's own day (the
+    // one they named to find it): "move the Nov 29 Uber to yesterday" names Nov 29 only to find it.
+    if (change.date) {
+      const said = writtenDays(text);
+      for (const d of [row.logical_date, typeof input.date === "string" ? input.date : ""]) if (d) (said.delete(d), said.delete(d.slice(5)));
+      if (said.size && !said.has(change.date) && !said.has(change.date.slice(5))) {
+        return ask(`The owner wrote ${[...said].join(", ")}, which isn't ${dayLabel(change.date)}. Which day should it be? Pass it as new_date (YYYY-MM-DD).`);
+      }
+    }
 
     // ---- What changes: only the fields named; the rest are re-sent as they are.
     const old = { amount: Number(row.amount), what: row.what, category: row.category, date: row.logical_date };
@@ -225,7 +236,7 @@ const updateSpending: ConnectorTool = {
     if (!diffs.length) return noChange(`${label} already has ${(Object.keys(change) as (keyof typeof old)[]).map((k) => `${k} ${(show[k] as (v: unknown) => string)(next[k])}`).join(", ")}.`);
     const line = diffs.map((k) => `${k} ${(show[k] as (v: unknown) => string)(old[k])} → ${(show[k] as (v: unknown) => string)(next[k])}`).join(", ");
 
-    const gate = confirmGate(input, "update_spending", diffs.includes("amount") && next.amount > LARGE ? `Change ${label}: ${line}?` : null, [row.id]);
+    const gate = confirmGate(input, "update_spending", diffs.includes("amount") && next.amount > LARGE ? `Change ${label}: ${line}?` : null, { id: row.id, old, next });
     if (gate) return gate;
 
     const out = await rpc(db, "update_spending", {

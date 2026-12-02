@@ -155,7 +155,8 @@ const saveSavedFood: ConnectorTool = {
     const what = `${kind === "meal" ? "saved meal" : "food"} ${name}: ${cal(calories)} cal, ${protein} g protein per ${per}` +
       (aliases.length ? ` (also called ${aliases.join(", ")})` : "");
     const warn = foodWarnings(calories, protein);
-    const gate = confirmGate(input, "save_saved_food", `Save the new ${what}?${warn.length ? ` ${warn.join(" ")}` : ""}`);
+    const gate = confirmGate(input, "save_saved_food", `Save the new ${what}?${warn.length ? ` ${warn.join(" ")}` : ""}`,
+      { kind, name, aliases, unit, serving_amount: n.serving_amount ?? 1, calories, protein });
     if (gate) return gate;
 
     const out = kind === "meal"

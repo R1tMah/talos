@@ -39,6 +39,8 @@ select pg_temp.ok('undo of an edit to a food a meal uses still works',
 
 -- Once the meal is deleted, nothing live uses the first food: its Undo goes through.
 select public.delete_meal(pg_temp.get('meal')::uuid);
-select pg_temp.ok('undo of a food no live meal uses still works',
-  public.undo_action(((pg_temp.get('food'))::jsonb->>'action_id')::uuid)->>'status' = 'done'
-  and (select deleted_at is not null from public.foods where id = pg_temp.get('food_id')::uuid));
+select pg_temp.put('undo_free', public.undo_action(((pg_temp.get('food'))::jsonb->>'action_id')::uuid)::text);
+select pg_temp.ok('undo of a food no live meal uses still works', (pg_temp.get('undo_free'))::jsonb->>'status' = 'done', pg_temp.get('undo_free'));
+-- A separate statement, so it sees what the undo wrote.
+select pg_temp.ok('that food is now deleted',
+  (select deleted_at is not null from public.foods where id = pg_temp.get('food_id')::uuid));

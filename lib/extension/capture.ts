@@ -5,7 +5,7 @@
 // by the database (extension_find_matches: same link, or same company and role, among live
 // applications and open to-apply items), and the writes go through the functions chat uses,
 // wrapped so one capture is one transaction with one action_id for Undo
-// (20261130160000_extension.sql). The owner's text is passed on exactly as sent.
+// (20261201100000_extension.sql). The owner's text is passed on exactly as sent.
 //
 // Privacy: job descriptions are never logged, never echoed back, never put in an error.
 

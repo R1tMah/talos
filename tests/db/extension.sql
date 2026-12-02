@@ -1,4 +1,4 @@
--- The Chrome extension's database side (20261130160000_extension): tokens, captures, Undo.
+-- The Chrome extension's database side (20261201100000_extension): tokens, captures, Undo.
 -- Spec "TALOS Chrome Extension", tests 5-11 (the database parts).
 
 -- ---- Tokens (spec 11) ------------------------------------------------------------------------

@@ -215,7 +215,7 @@ drop function public.log_saved_meal(date, uuid, numeric, text, jsonb, boolean);
 create function public.log_saved_meal(
   p_date date, p_meal_id uuid, p_portions numeric default 1, p_tool text default 'manual',
   p_minus jsonb default '[]', p_spend boolean default true, p_spend_amount numeric default null,
-  p_require_amount boolean default false
+  p_require_amount boolean default false, p_spend_for uuid default null
 )
 returns jsonb
 language plpgsql
@@ -251,6 +251,12 @@ begin
   -- amount (and none given) returns 'missing_amount' before anything is written, so they
   -- can ask. Other callers (the connector) get the food alone and spend_missing.
   select * into v_link from public.saved_spends where meal_id = p_meal_id and deleted_at is null;
+  -- p_spend_for: the saved spending p_spend_amount was typed for. If the link has moved
+  -- (or gone) since, nothing is written and 'link_changed' comes back, so the amount is
+  -- never applied to a different saved spending or to the meal's price.
+  if p_spend_for is not null and p_spend_amount is not null and v_link.id is distinct from p_spend_for then
+    return jsonb_build_object('status', 'link_changed');
+  end if;
   if coalesce(p_require_amount, false) and coalesce(p_spend, true) and v_link.id is not null
      and p_spend_amount is null and v_link.amount is null then
     return jsonb_build_object('status', 'missing_amount', 'saved', to_jsonb(v_link));
@@ -432,7 +438,7 @@ revoke execute on function
   public.save_saved_spend(text, text[], numeric, text, text, uuid),
   public.update_saved_spend(uuid, text, text[], numeric, text, text, uuid, boolean),
   public.set_meal_spend(uuid, uuid, text, numeric),
-  public.log_saved_meal(date, uuid, numeric, text, jsonb, boolean, numeric, boolean)
+  public.log_saved_meal(date, uuid, numeric, text, jsonb, boolean, numeric, boolean, uuid)
 from public, anon;
 grant execute on function
   public.undo_actions(uuid[], uuid),
@@ -440,5 +446,5 @@ grant execute on function
   public.save_saved_spend(text, text[], numeric, text, text, uuid),
   public.update_saved_spend(uuid, text, text[], numeric, text, text, uuid, boolean),
   public.set_meal_spend(uuid, uuid, text, numeric),
-  public.log_saved_meal(date, uuid, numeric, text, jsonb, boolean, numeric, boolean)
+  public.log_saved_meal(date, uuid, numeric, text, jsonb, boolean, numeric, boolean, uuid)
 to authenticated;

@@ -206,7 +206,12 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
     setSheet(null);
     // Extras (more of an ingredient, or a food not in the meal) are their own entries, each with its own Undo.
     const more = extra.length ? ` Plus ${extra.map((x) => `${grams(x.servings)}× ${foodById.get(x.foodId)?.name ?? "food"}`).join(", ")}.` : "";
-    const r = await nutritionApi.logMeal(d, meal.id, portions, minus, each);
+    const r = await nutritionApi.logMeal(d, meal.id, portions, minus, each, meal.spend?.id);
+    if (r.status === "link_changed") {
+      setNotice({ text: `${meal.name}'s saved spending changed since, so nothing was logged. Log it again.`, ok: false });
+      await reload();
+      return;
+    }
     if (r.status === "missing_amount") {
       await reload();
       setSheet({ kind: "spendAmount", meal, log: (x) => void logMeal(meal, portions, d, minus, extra, x) });

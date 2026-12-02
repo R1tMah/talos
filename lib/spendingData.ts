@@ -7,7 +7,10 @@ import { toHM } from "./date";
 import { isSpendCategory, type Spend, type SpendCategory } from "./spending";
 import { announceWrite, useDataChanged } from "./undo";
 
-export type WriteResult = { status: "saved" } | { status: "not_found" } | { status: "conflict" } | { status: "failed" };
+export type WriteResult =
+  | { status: "saved" } | { status: "not_found" } | { status: "conflict" } | { status: "failed" }
+  /** log_saved_spend: it has no amount now (cleared since this screen loaded); nothing was written. */
+  | { status: "missing_amount" };
 
 /** Every live spending entry, newest first. Reloads after any write or undo anywhere. */
 export function useSpending() {
@@ -134,7 +137,8 @@ function parseSaved(res: { data: Json | null; error: unknown }, table: "saved_sp
   const out = res.data as { status?: string } | null;
   if (res.error || !out) return { status: "failed" };
   announceWrite(table, out as { row?: Json; action_id?: string | null; action_ids?: string[] | null });
-  return out.status === "saved" || out.status === "not_found" || out.status === "conflict" ? { status: out.status } : { status: "failed" };
+  return out.status === "saved" || out.status === "not_found" || out.status === "conflict" || out.status === "missing_amount"
+    ? { status: out.status } : { status: "failed" };
 }
 
 // Generated arg types mark a nullable numeric arg as `number`; null means "asked each time".

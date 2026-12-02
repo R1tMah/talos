@@ -129,3 +129,8 @@ select pg_temp.ok('p_require_amount returns missing_amount and writes nothing',
   and (select count(*) from public.food_log where saved_meal_name = 'ZZ Link wrap')::text = pg_temp.get('before_n'));
 select pg_temp.ok('undo_actions refuses a null id',
   public.undo_actions(array[null::uuid], null)->>'status' = 'failed');
+select pg_temp.ok('an amount typed for one saved spending is not applied once the meal links to another',
+  public.log_saved_meal('2099-04-04', pg_temp.get('meal3')::uuid, 1, 'manual', '[]', true, 7, true, pg_temp.get('bar')::uuid)->>'status' = 'link_changed'
+  and (select count(*) from public.food_log where saved_meal_name = 'ZZ Link wrap')::text = pg_temp.get('before_n'));
+select pg_temp.ok('and is applied while the link is still that one',
+  (public.log_saved_meal('2099-04-04', pg_temp.get('meal3')::uuid, 1, 'manual', '[]', true, 7, true, pg_temp.get('wrapspot')::uuid)->'spending'->>'amount')::numeric = 7);

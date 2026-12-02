@@ -115,8 +115,10 @@ function useLogSaved(enabled: boolean, write: (w: Promise<WriteResult>) => void)
   const tap = (s: SavedSpend) => {
     if (!enabled) return;
     const date = logicalToday();
-    if (s.amount == null) setAsk({ s, date });
-    else write(savedSpendsApi.log(s.id, date));
+    if (s.amount == null) return setAsk({ s, date });
+    // Its amount was cleared since this screen loaded: nothing was written, so ask for it.
+    const w = savedSpendsApi.log(s.id, date).then((r) => (r.status === "missing_amount" && setAsk({ s, date }), r));
+    write(w);
   };
   const sheet = ask && createPortal(
     <FormSheet
@@ -158,6 +160,7 @@ export function SavedSpends({
   const after = async (write: Promise<WriteResult>, conflict = "Failed.") => {
     setNotice(null);
     const out = (await write).status;
+    if (out === "missing_amount") return void (await Promise.all([reload(), onDone()]));
     if (out === "conflict") setNotice(conflict);
     else if (out === "not_found") setNotice("That was deleted meanwhile.");
     else if (out !== "saved") setNotice("Failed.");
@@ -223,8 +226,8 @@ export function SavedSpendChips() {
   const { rows, reload } = useSavedSpends();
   const { tap, sheet } = useLogSaved(true, async (w) => {
     const out = (await w).status;
-    if (out === "not_found") await reload();
-    if (out !== "saved") showToast({ text: out === "not_found" ? "That saved spending was deleted." : "Failed", tone: "error" });
+    if (out === "not_found" || out === "missing_amount") await reload();
+    if (out !== "saved" && out !== "missing_amount") showToast({ text: out === "not_found" ? "That saved spending was deleted." : "Failed", tone: "error" });
   });
   if (!rows?.length) return null;
   return (

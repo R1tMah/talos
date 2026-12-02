@@ -3041,6 +3041,7 @@ export type Database = {
           p_spend?: boolean
           p_spend_amount?: number | null
           p_require_amount?: boolean
+          p_spend_for?: string | null
           p_tool?: string
         }
         Returns: Json

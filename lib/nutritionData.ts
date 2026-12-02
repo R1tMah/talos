@@ -98,6 +98,8 @@ export type WriteResult =
   | { status: "not_found" }
   /** log_saved_meal: its linked saved spending has no amount now; nothing was written. */
   | { status: "missing_amount" }
+  /** log_saved_meal: the amount was typed for a saved spending the meal is no longer linked to; nothing was written. */
+  | { status: "link_changed" }
   | { status: "failed" };
 
 const num = (v: number | null) => (v == null ? null : Number(v));
@@ -212,6 +214,7 @@ function parse(table: string, res: { data: Json | null; error: unknown }): Write
     return { status: "conflict", kind: table === "foods" ? "food" : "meal", name: out.existing.name };
   if (out.status === "in_use") return { status: "in_use", meals: out.meals ?? [] };
   if (out.status === "missing_amount") return { status: "missing_amount" };
+  if (out.status === "link_changed") return { status: "link_changed" };
   if (out.status === "saved" || out.status === "not_found") return { status: out.status };
   return { status: "failed" };
 }
@@ -259,7 +262,7 @@ export const nutritionApi = {
    * else a priced meal logs Food & drink spending (price × portions). Either is linked to this
    * entry, so its Undo removes both.
    */
-  logMeal: async (date: string, mealId: string, portions: number, minus: MealItem[] = [], spendEach?: number) =>
+  logMeal: async (date: string, mealId: string, portions: number, minus: MealItem[] = [], spendEach?: number, spendFor?: string) =>
     parse(
       "food_log",
       await createClient().rpc("log_saved_meal", {
@@ -267,6 +270,8 @@ export const nutritionApi = {
         // A linked saved spending with no amount (cleared since this screen loaded): nothing is
         // written and missing_amount comes back, so the amount is asked for.
         p_require_amount: true,
+        // The saved spending `spendEach` was typed for: if the link moved since, nothing is written.
+        ...(spendEach != null && spendFor ? { p_spend_for: spendFor } : {}),
       }),
     ),
   /** A food from the library: its macros × servings, copied into one entry. */

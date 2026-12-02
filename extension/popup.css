@@ -1,0 +1,62 @@
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --text: #16181d;
+  --muted: #5d6470;
+  --line: #d6d9df;
+  --accent: #2456d6;
+  --danger: #b42318;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171c;
+    --text: #eceef2;
+    --muted: #a0a6b1;
+    --line: #353a44;
+    --accent: #7aa2ff;
+    --danger: #ff8a80;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  width: 380px;
+  padding: 12px 14px 14px;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+h1 { font-size: 14px; margin: 0; }
+label { display: block; margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+label.inline { display: flex; align-items: center; gap: 8px; }
+input, textarea {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+label.inline input { width: auto; margin-top: 0; }
+textarea { resize: vertical; min-height: 110px; }
+.note { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
+.buttons { display: flex; gap: 8px; margin-top: 12px; }
+button {
+  flex: 1;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+button#toApply, button#primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.link { flex: none; border: none; padding: 0; color: var(--accent); background: none; }
+#message { margin: 8px 0; }
+#message.error, #resultText.error { color: var(--danger); }

@@ -1,0 +1,253 @@
+// The popup: reads the active tab once (only because the owner clicked the icon), shows an
+// editable preview, and sends it to TALOS only when a save button is pressed. No analytics,
+// no other calls, and nothing is logged.
+
+import { extractJob, isLinkedIn, isReadablePage, MAX_DESCRIPTION } from "./extract.js";
+import { DEFAULT_BASE, normalizeBase, validToken } from "./settings.js";
+
+const $ = (id) => document.getElementById(id);
+const UNDO_SECONDS = 10;
+
+let settings = { base: DEFAULT_BASE, token: "" };
+let undoTimer = null;
+
+/**
+ * Runs in the page (chrome.scripting.executeScript), so it must not use anything outside
+ * itself. It only gathers raw inputs; extract.js decides the fields in the popup.
+ */
+function gatherPage() {
+  const jsonLd = Array.from(document.querySelectorAll('script[type="application/ld+json"]'))
+    .slice(0, 20)
+    .map((s) => (s.textContent || "").slice(0, 500000));
+  const selection = window.getSelection ? String(window.getSelection()) : "";
+  // With a selection, the page text isn't read at all.
+  if (selection.trim()) return { url: location.href, title: document.title, jsonLd, selection, mainText: "" };
+  const main = document.querySelector('main, [role="main"], article');
+  const mainText = main && (main.innerText || "").trim() ? main.innerText : document.body ? document.body.innerText : "";
+  // Leading space dropped before the cut, so the 50,001st character is real text.
+  return { url: location.href, title: document.title, jsonLd, selection: "", mainText: (mainText || "").trimStart().slice(0, 50001) };
+}
+
+function message(text, isError = false) {
+  const m = $("message");
+  m.textContent = text;
+  m.className = isError ? "error" : "";
+  m.hidden = !text;
+}
+
+function updateCount() {
+  const n = $("description").value.length;
+  const note = $("description").dataset.cut === "1" ? ` The page text was cut at ${MAX_DESCRIPTION.toLocaleString()} characters.` : "";
+  $("count").textContent = `${n.toLocaleString()} characters${$("description").dataset.source === "selection" ? " (your selection)" : " (page text)"}.${note}`;
+}
+
+function fill(fields) {
+  $("company").value = fields.company;
+  $("role").value = fields.role;
+  $("url").value = fields.url;
+  $("description").value = fields.description;
+  $("description").dataset.cut = fields.cut ? "1" : "";
+  $("description").dataset.source = fields.descriptionSource;
+  updateCount();
+  $("card").hidden = false;
+}
+
+/** While a request runs, nothing in the card can change, so the answer matches what was sent. */
+function setBusy(busy) {
+  for (const id of ["toApply", "applied", "primary", "secondary", "company", "role", "url", "description", "reminder"]) $(id).disabled = busy;
+}
+
+/** What the owner sees in the preview, exactly. */
+function card() {
+  return {
+    company: $("company").value,
+    role: $("role").value,
+    url: $("url").value,
+    job_description: $("description").value,
+    reminder_date: $("reminder").value || null,
+  };
+}
+
+/** The only network call: POST to the owner's TALOS. Called from button handlers only. */
+async function post(path, body) {
+  const res = await fetch(`${settings.base}/api/extension/${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${settings.token}` },
+    body: JSON.stringify(body),
+    credentials: "omit",
+    cache: "no-store",
+    redirect: "error",
+  });
+  let data = {};
+  try {
+    data = await res.json();
+  } catch {
+    data = {};
+  }
+  return { http: res.status, data };
+}
+
+function showResult(text, { isError = false, primary = null, secondary = null } = {}) {
+  $("card").hidden = true;
+  $("result").hidden = false;
+  $("resultText").textContent = text;
+  $("resultText").className = isError ? "error" : "";
+  for (const [id, b] of [["primary", primary], ["secondary", secondary]]) {
+    const el = $(id);
+    el.hidden = !b;
+    el.disabled = false;
+    el.textContent = b ? b.label : "";
+    el.onclick = b ? b.run : null;
+  }
+}
+
+const backToCard = { label: "Back", run: () => ((($("result").hidden = true), ($("card").hidden = false))) };
+const what = (row) => `${row.kind === "application" ? "application" : "to-apply item"}: ${row.company}, ${row.role}`;
+
+const UNKNOWN = "TALOS didn't answer clearly, so it isn't known whether this was saved. Reload TALOS to check before trying again (a second try will say \"already saved\" if it was).";
+
+/**
+ * Saves the card. extra: { confirm_replace_reminder } or { update_existing_description }.
+ * A follow-up (Replace, Update its description) sends `shown`: exactly what the first press
+ * sent, so the answer always matches the question the owner saw.
+ */
+async function save(action, extra = {}, shown = null) {
+  const c = shown || card();
+  if (!c.company.trim() || !c.role.trim()) {
+    message("Fill in company and role.", true);
+    return;
+  }
+  message("");
+  setBusy(true);
+  let out;
+  try {
+    out = await post("capture", { action, ...c, ...extra });
+  } catch {
+    setBusy(false);
+    // The request may have reached TALOS before the connection dropped: don't claim either way.
+    showResult(UNKNOWN, { isError: true, primary: backToCard });
+    return;
+  }
+  setBusy(false);
+  const { http, data } = out;
+  if (http === 401) return showResult("Token missing or revoked. Create one in TALOS Settings > Extension and paste it in Options.", { isError: true, primary: { label: "Options", run: () => chrome.runtime.openOptionsPage() } });
+
+  switch (data.status) {
+    case "saved": {
+      const notes = [];
+      if (data.description_kept) notes.push("The description already saved on the to-apply item was kept.");
+      if (data.reminder === "set") notes.push("Reminder set.");
+      if (data.reminder === "replaced") notes.push("Reminder moved to the new date.");
+      const head = action === "applied" ? (data.from_to_apply ? "Moved to applied" : "Saved as applied") : "Added to to-apply";
+      return savedWithUndo(`${head}: ${data.row.company}, ${data.row.role}. ${notes.join(" ")}`.trim(), data.action_id);
+    }
+    case "updated":
+      return savedWithUndo(`Description updated on the ${what(data.row)}.`, data.action_id);
+    case "exists": {
+      const offer = c.job_description.trim()
+        ? {
+            label: data.has_description ? "Replace its description" : "Add this description",
+            run: () => save(action, { update_existing_description: { id: data.row.id, description_version: data.description_version } }, c),
+          }
+        : null;
+      const note = data.reminder_not_set ? " The reminder date wasn't set; set it in TALOS." : "";
+      return showResult(`Already saved as an ${what(data.row)}. Nothing new was created.${note}`, { primary: offer, secondary: { label: "Close", run: () => window.close() } });
+    }
+    case "confirm_reminder":
+      return showResult(`This job already has a reminder for ${data.existing.due_date ?? "no date"}. Replace it with ${c.reminder_date}?`, {
+        // Both answers are bound to the to-apply item the question was about: if it's gone, nothing is written.
+        primary: {
+          label: "Replace",
+          run: () => save(action, { confirm_replace_reminder: { id: data.existing.id, due_date: data.existing.due_date ?? null }, expected_to_apply_id: data.to_apply_id }, c),
+        },
+        // Save without touching the reminder: the same card, no date.
+        secondary: { label: "Keep current reminder", run: () => save(action, { expected_to_apply_id: data.to_apply_id }, { ...c, reminder_date: null }) },
+      });
+    case "invalid":
+    case "changed":
+    case "refused":
+    case "error":
+      // TALOS's own answers: its database step is all-or-nothing, so nothing was saved.
+      return showResult(data.error || "Nothing was saved.", { isError: true, primary: backToCard });
+    default:
+      // No recognisable answer (a gateway timeout page, say): the save may still have happened.
+      return showResult(UNKNOWN, { isError: true, primary: backToCard });
+  }
+}
+
+function savedWithUndo(text, actionId) {
+  let left = UNDO_SECONDS;
+  const label = () => `Undo (${left})`;
+  showResult(text, actionId ? { primary: { label: label(), run: () => undo(actionId) } } : {});
+  clearInterval(undoTimer);
+  if (!actionId) return;
+  undoTimer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) {
+      clearInterval(undoTimer);
+      $("primary").hidden = true;
+    } else {
+      $("primary").textContent = label();
+    }
+  }, 1000);
+}
+
+async function undo(actionId) {
+  clearInterval(undoTimer);
+  setBusy(true);
+  let out;
+  try {
+    out = await post("undo", { action_id: actionId });
+  } catch {
+    setBusy(false);
+    return showResult(UNDO_UNKNOWN, { isError: true });
+  }
+  setBusy(false);
+  const s = out.data.status;
+  if (s === "undone" || s === "already_undone") return showResult("Undone.", { primary: backToCard });
+  // TALOS's own refusals: nothing was undone.
+  if (s === "conflict" || s === "refused" || s === "not_found" || s === "invalid") return showResult(out.data.error || "Couldn't undo. Undo it in TALOS instead.", { isError: true });
+  // Anything else (a lost reply, a gateway page): the undo may still have happened.
+  return showResult(UNDO_UNKNOWN, { isError: true });
+}
+
+const UNDO_UNKNOWN = "It isn't known whether this was undone. Reload TALOS to check.";
+
+async function init() {
+  $("options").addEventListener("click", () => chrome.runtime.openOptionsPage());
+  $("description").addEventListener("input", updateCount);
+  $("toApply").addEventListener("click", () => save("to_apply"));
+  $("applied").addEventListener("click", () => save("applied"));
+
+  const stored = await chrome.storage.local.get(["base", "token"]);
+  settings = { base: normalizeBase(stored.base) || DEFAULT_BASE, token: String(stored.token || "").trim() };
+
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const url = (tab && tab.url) || "";
+  if (isLinkedIn(url)) {
+    for (const id of ["toApply", "applied"]) $(id).disabled = true;
+    message("LinkedIn isn't supported: its terms don't allow extensions to read its pages. Paste this job into TALOS by hand.", true);
+    return;
+  }
+  if (!tab || !isReadablePage(url)) {
+    message("Open a job posting, then click the extension.", true);
+    return;
+  }
+
+  let fields;
+  try {
+    const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: gatherPage });
+    fields = extractJob(res && res.result ? res.result : { url });
+  } catch {
+    fields = extractJob({ url });
+    message("Couldn't read this page. Fill in the fields yourself.", true);
+  }
+  fill(fields);
+
+  if (!validToken(settings.token)) {
+    for (const id of ["toApply", "applied"]) $(id).disabled = true;
+    message("Set your TALOS token in Options first.", true);
+  }
+}
+
+init();

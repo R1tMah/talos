@@ -946,7 +946,7 @@ const logSavedMeal: ToolDef = {
       db,
       {
         date: r.date, mealId: r.meal_id, portions: r.portions, minus: r.minus ?? [], spend: r.spend !== false,
-        spendEach: typeof r.spend_amount === "number" ? r.spend_amount : null, requireAmount: true,
+        spendEach: typeof r.spend_amount === "number" ? r.spend_amount : null, requireAmount: r.spend !== false,
       },
       "log_saved_meal",
     );

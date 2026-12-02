@@ -1734,14 +1734,16 @@ html.kb-open .chat {
   font-size: var(--t-sm);
 }
 
+/* Your message: a soft, fully rounded box on the right, like Claude's chat. */
 .msg-user {
   align-self: flex-end;
   max-width: 82%;
-  padding: var(--s-2) var(--s-3);
-  border-radius: 14px 14px 4px 14px;
+  padding: 10px 16px;
+  border-radius: 18px;
   background: var(--surface-2);
-  color: var(--text-2);
-  font-size: var(--t-md);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   display: flex;
@@ -1770,7 +1772,6 @@ html.kb-open .chat {
   background: var(--bar-bg);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
-  border-top: 1px solid var(--border);
   padding: var(--s-2) var(--gutter);
   transition: bottom var(--dur) var(--ease);
 }
@@ -1850,34 +1851,38 @@ html.kb-open .composer {
   color: var(--text-3);
 }
 
+/* One large rounded box holding the field and its buttons, like Claude's input. */
 .composer-inner {
   max-width: 528px;
   margin: 0 auto;
   display: flex;
   align-items: flex-end;
-  gap: var(--s-2);
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  transition: border-color var(--dur) var(--ease);
+}
+
+.composer-inner:focus-within {
+  border-color: var(--border-strong);
 }
 
 .composer-field {
   flex: 1;
   display: flex;
   flex-direction: column;
-  min-height: var(--tap);
-  border: 1px solid var(--border);
-  border-radius: 22px;
-  background: var(--surface);
-  transition: border-color var(--dur) var(--ease);
-}
-
-.composer-field:focus-within {
-  border-color: var(--border-strong);
+  min-height: 36px;
+  background: transparent;
 }
 
 .composer textarea {
   width: 100%;
-  min-height: 42px;
+  min-height: 36px;
   max-height: 140px;
-  padding: 10px 16px;
+  padding: 7px 8px;
   border: 0;
   outline: none;
   background: transparent;
@@ -1937,6 +1942,30 @@ html.kb-open .composer {
 .round-btn.send:disabled {
   background: var(--surface-2);
   border-color: var(--border);
+  color: var(--text-3);
+}
+
+/* Inside the composer box: quiet icon buttons, and send as a small rounded square. */
+.composer-inner .round-btn {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: transparent;
+}
+
+.composer-inner .round-btn.listening {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.composer-inner .round-btn.send {
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.composer-inner .round-btn.send:disabled {
+  background: transparent;
   color: var(--text-3);
 }
 
@@ -3613,24 +3642,21 @@ button.cal-day:active {
   min-width: 0;
 }
 
-/* The card becomes a speech bubble: squared corner and a small tail toward Talos. */
+/* A reply is plain text on the page, like Claude's chat: no bubble, border or tail. Cards
+   with buttons keep their buttons. */
 .talos-row .rc {
-  position: relative;
-  border-radius: 4px var(--r-lg) var(--r-lg) var(--r-lg);
-  border-color: var(--accent-line);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 2px 0 0;
 }
 
-.talos-row.first .rc::before {
-  content: "";
-  position: absolute;
-  top: 10px;
-  left: -6px;
-  width: 10px;
-  height: 10px;
-  background: var(--surface);
-  border-left: 1px solid var(--accent-line);
-  border-bottom: 1px solid var(--accent-line);
-  transform: rotate(45deg);
+.talos-row .rc-text,
+.talos-row .rc-title {
+  font-family: var(--font-reply), Georgia, "Times New Roman", serif;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--text);
 }
 
 /* Thinking: three dots in a bubble. */

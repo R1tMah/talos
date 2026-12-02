@@ -8,6 +8,7 @@ import { ScreenHeader, StatusPill } from "@/components/ui";
 import { fmtDay } from "@/lib/date";
 import { useJobTarget, type JobTarget } from "@/lib/resumeData";
 import { CopyPrompt } from "./CopyPrompt";
+import { JobAttachmentsSection } from "./JobAttachments";
 import { JobDescriptionEditor, JobDescriptionSection } from "./JobDescription";
 import { ResumeFilesSection } from "./ResumeFiles";
 import s from "./resume.module.css";
@@ -15,8 +16,8 @@ import s from "./resume.module.css";
 const LIST = "/tabs/recruiting?tab=applications";
 
 /**
- * One application or "to apply" item: its job description, Copy as prompt and resume files.
- * A to-apply item's files move to the application when it's marked applied. Works on a phone.
+ * One application or "to apply" item: its job description, Copy as prompt, resume files and attachments.
+ * A to-apply item's files and attachments move to the application when it's marked applied. Works on a phone.
  */
 export function JobPage({ kind, id }: { kind: JobTarget["kind"]; id: string }) {
   const { data, state, reload } = useJobTarget(kind, id);
@@ -55,6 +56,8 @@ export function JobPage({ kind, id }: { kind: JobTarget["kind"]; id: string }) {
       </section>
 
       <JobDescriptionSection target={data} onEdit={() => setEditing(true)} />
+      {/* Near the top: the quick place for an interview packet, a photo, a note or a link. */}
+      <JobAttachmentsSection owner={data} />
       <CopyPrompt target={data} />
       <section className={`card pad ${s.section}`} aria-label="Tailor resume">
         <div className={s.head}>

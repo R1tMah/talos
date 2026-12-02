@@ -61,7 +61,8 @@ export async function undo(actionId?: string | null): Promise<UndoResult> {
   // An Undo that raced a purge is stopped by keep_resume_purged (the trigger in the slice 4
   // migration): the same "can't be restored" message as the conflict below.
   if (error && error.code === "23514" && /purged file cannot be restored/.test(error.message ?? "")) {
-    showToast({ text: PURGED, tone: "error" });
+    // keep_job_attachment_purged (20261201110000_job_attachments) raises the same for attachments.
+    showToast({ text: /^job_attachments /.test(error.message ?? "") ? PURGED_ATTACHMENT : PURGED, tone: "error" });
     return { status: "conflict" };
   }
   if (error || !out) return finish({ status: "failed" });
@@ -75,6 +76,10 @@ export async function undo(actionId?: string | null): Promise<UndoResult> {
     // A resume whose file was purged can never come back; say so rather than "changed since".
     if (out.action?.table_name === "application_resumes" && (await isPurged(out.action as ActionRow & { row_id?: string }))) {
       showToast({ text: PURGED, tone: "error" });
+      return { status: "conflict" };
+    }
+    if (out.action?.table_name === "job_attachments" && (await isAttachmentPurged(out.action as ActionRow & { row_id?: string }))) {
+      showToast({ text: PURGED_ATTACHMENT, tone: "error" });
       return { status: "conflict" };
     }
     return finish({ status: "conflict" });
@@ -109,6 +114,15 @@ async function isPurged(a: { row_id?: string }): Promise<boolean> {
   if (!a.row_id) return false;
   const { data } = await createClient().from("application_resumes").select("pdf_purged_at").eq("id", a.row_id).maybeSingle();
   return !!data?.pdf_purged_at;
+}
+
+const PURGED_ATTACHMENT = "That attachment's file was purged, so it can't be restored.";
+
+/** The same for a job attachment (its file_purged_at). */
+async function isAttachmentPurged(a: { row_id?: string }): Promise<boolean> {
+  if (!a.row_id) return false;
+  const { data } = await createClient().from("job_attachments").select("file_purged_at").eq("id", a.row_id).maybeSingle();
+  return !!data?.file_purged_at;
 }
 
 function finish(r: UndoResult): UndoResult {

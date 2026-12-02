@@ -73,6 +73,9 @@ export function describeRow(table: string, r: Row | null): string {
       return "bank bullet";
     case "resume_skill_lines":
       return "bank skill line";
+    // Attachments by kind only: no label, note or link in a toast.
+    case "job_attachments":
+      return `job ${str(r.kind) || "attachment"}`; // "job file", "job note", "job link"
     default:
       return table;
   }

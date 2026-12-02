@@ -161,3 +161,9 @@ export const IconRefresh = (p: P) => (
     <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4" />
   </Base>
 );
+
+export const IconPaperclip = (p: P) => (
+  <Base {...p}>
+    <path d="M20 11.5 12.6 18.9a5 5 0 0 1-7.1-7.1l7.8-7.8a3.3 3.3 0 0 1 4.7 4.7l-7.8 7.8a1.7 1.7 0 0 1-2.4-2.4l7.1-7.1" />
+  </Base>
+);

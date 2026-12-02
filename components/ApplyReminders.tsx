@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { fmtOpenFor, logicalToday } from "@/lib/date";
+import { useAttachmentCounts } from "@/lib/jobAttachmentsData";
 import { remindersApi, useReminders, type Reminder } from "@/lib/remindersData";
 import { showToast } from "@/lib/undo";
 import { FormSheet } from "./FormSheet";
+import { AttachmentCount } from "./resume/JobAttachments";
 import { IconCheck, IconPlus, IconX } from "./Icons";
 import { Tag } from "./ui";
 
@@ -16,6 +18,8 @@ import { Tag } from "./ui";
  */
 export function ApplyReminders({ variant }: { variant: "banner" | "list" }) {
   const { rows } = useReminders();
+  // The paperclip on items with attachments (the list only; the banner stays compact).
+  const attachments = useAttachmentCounts(rows, variant === "list");
   const [applying, setApplying] = useState<Reminder | null>(null);
   const [adding, setAdding] = useState(false);
 
@@ -50,6 +54,7 @@ export function ApplyReminders({ variant }: { variant: "banner" | "list" }) {
                 <span className="cell-main">Apply to {r.company}</span>
                 <span className="reminder-meta">
                   <Tag tone="tag-outline">{fmtOpenFor(r.created)}</Tag>
+                  {variant === "list" && <AttachmentCount n={attachments?.reminders[r.id]} />}
                   <span className="cell-sub">{r.position}</span>
                 </span>
               </Link>

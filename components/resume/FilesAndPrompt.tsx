@@ -11,6 +11,7 @@ import { PageSkeleton } from "@/components/Skeleton";
 import { contactDetails, STARTER_PROMPT } from "@/lib/resume";
 import { resumeApi, usePromptSources, type BaseResume, type ResumeWrite } from "@/lib/resumeData";
 import { DownloadAllResumes, PurgeRemovedResumes } from "./ResumeArchive";
+import { PurgeRemovedAttachments } from "./JobAttachments";
 
 type Editing = { kind: "prompt" } | { kind: "base"; base: BaseResume } | null;
 
@@ -154,6 +155,7 @@ export function FilesAndPrompt({ onFullScreen }: { onFullScreen?: (open: boolean
       <span className="label group-title">Files</span>
       <DownloadAllResumes />
       <PurgeRemovedResumes />
+      <PurgeRemovedAttachments />
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
         The zip holds every resume PDF that isn&apos;t removed, under its saved name. Purging deletes removed files for good.
       </p>

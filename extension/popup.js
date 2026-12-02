@@ -200,12 +200,18 @@ async function undo(actionId) {
     out = await post("undo", { action_id: actionId });
   } catch {
     setBusy(false);
-    return showResult("Lost the connection to TALOS, so it isn't known whether this was undone. Check it in TALOS.", { isError: true });
+    return showResult(UNDO_UNKNOWN, { isError: true });
   }
   setBusy(false);
-  if (out.data.status === "undone" || out.data.status === "already_undone") return showResult("Undone.", { primary: backToCard });
-  return showResult(out.data.error || "Couldn't undo. Undo it in TALOS instead.", { isError: true });
+  const s = out.data.status;
+  if (s === "undone" || s === "already_undone") return showResult("Undone.", { primary: backToCard });
+  // TALOS's own refusals: nothing was undone.
+  if (s === "conflict" || s === "refused" || s === "not_found" || s === "invalid") return showResult(out.data.error || "Couldn't undo. Undo it in TALOS instead.", { isError: true });
+  // Anything else (a lost reply, a gateway page): the undo may still have happened.
+  return showResult(UNDO_UNKNOWN, { isError: true });
 }
+
+const UNDO_UNKNOWN = "It isn't known whether this was undone. Reload TALOS to check.";
 
 async function init() {
   $("options").addEventListener("click", () => chrome.runtime.openOptionsPage());

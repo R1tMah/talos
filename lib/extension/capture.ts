@@ -162,7 +162,8 @@ const fail = (what: string, code?: string): Outcome => {
  */
 const unknown = (what: string, code?: string): Outcome => {
   console.error(`extension ${what}:`, code ?? "no data");
-  return { http: 502, body: { status: "unknown", error: "It isn't known whether this was saved. Reload TALOS to check before trying again." } };
+  const done = what === "undo" ? "undone" : "saved";
+  return { http: 502, body: { status: "unknown", error: `It isn't known whether this was ${done}. Reload TALOS to check before trying again.` } };
 };
 
 const changed: Outcome = { http: 409, body: { status: "changed", error: "That job changed in TALOS meanwhile. Nothing was saved; open the popup again." } };

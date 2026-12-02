@@ -446,7 +446,12 @@ begin
     if p_remind_on is not null then
       select r.* into v_old from public.reminders r
       where r.id = v_app.reminder_id and r.deleted_at is null and r.done_at is null;
-      if v_old.id is not null and v_old.due_date is not distinct from p_remind_on then
+      if v_old.id is null and p_replace_reminder_id is not null then
+        -- "Replace" was approved for a reminder that's no longer open (done or dismissed since):
+        -- nothing is written, not even the move to applied.
+        v_out := jsonb_build_object('status', 'conflict');
+        raise exception using errcode = 'TX002';
+      elsif v_old.id is not null and v_old.due_date is not distinct from p_remind_on then
         v_reminder := 'unchanged';
       elsif v_old.id is not null
             and (p_replace_reminder_id is distinct from v_old.id or p_replace_due is distinct from v_old.due_date) then

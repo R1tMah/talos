@@ -157,6 +157,11 @@ describe("popup answers", () => {
   it("Keep current reminder saves the job without touching the reminder", () => {
     expect(popup).toMatch(/label: "Keep current reminder", run: \(\) => save\(action, \{ expected_to_apply_id: data\.to_apply_id \}, \{ \.\.\.c, reminder_date: null \}\)/);
   });
+  it("Undo: only TALOS's own refusals say it wasn't undone; anything else says it's unknown", () => {
+    const u = popup.slice(popup.indexOf("async function undo("), popup.indexOf("async function init()"));
+    expect(u).toMatch(/\/\/ Anything else[^\n]*\n\s*return showResult\(UNDO_UNKNOWN/);
+    expect(popup).toMatch(/const UNDO_UNKNOWN = "It isn't known whether this was undone/);
+  });
   it("only TALOS's own JSON answers say nothing was saved; anything else says it's unknown", () => {
     const sw = popup.slice(popup.indexOf("switch (data.status)"), popup.indexOf("function savedWithUndo"));
     expect(sw).toMatch(/default:\s*\n\s*\/\/[^\n]*\n\s*return showResult\(UNKNOWN/);

@@ -146,6 +146,16 @@ select pg_temp.ok('a second reminder date asks before replacing and writes nothi
   and (pg_temp.get('c'))::jsonb->'existing'->>'due_date' = '2099-02-01'
   and exists (select 1 from public.open_application_reminders where id = ((pg_temp.get('t2'))::jsonb->'row'->>'id')::uuid)
   and not exists (select 1 from public.applications where company = 'Iota Ext'), pg_temp.get('c'));
+-- "Replace" approved for a reminder that was completed meanwhile: nothing is written at all.
+select pg_temp.put('t3', public.extension_save_to_apply('Xi Ext', 'QA', '', '', '2099-06-01')::text);
+select pg_temp.put('q3', public.extension_mark_applied(((pg_temp.get('t3'))::jsonb->'row'->>'id')::uuid, 'Xi Ext', 'QA', '', '', '2099-07-01', null, null)::text);
+update public.reminders set done_at = now() where id = ((pg_temp.get('q3'))::jsonb->'existing'->>'id')::uuid;
+select pg_temp.ok('replacing a reminder that is no longer open writes nothing, not even the move',
+  public.extension_mark_applied(((pg_temp.get('t3'))::jsonb->'row'->>'id')::uuid, 'Xi Ext', 'QA', '', '', '2099-07-01',
+    ((pg_temp.get('q3'))::jsonb->'existing'->>'id')::uuid, '2099-06-01')->>'status' = 'conflict'
+  and not exists (select 1 from public.applications where company = 'Xi Ext')
+  and not exists (select 1 from public.reminders where body like 'Follow up: Xi Ext%'), pg_temp.get('q3'));
+
 -- "Replace" for a reminder that isn't the one shown, or not at the date shown, asks again.
 select pg_temp.ok('a replace approval for a different date is asked again, nothing written',
   public.extension_mark_applied(((pg_temp.get('t2'))::jsonb->'row'->>'id')::uuid, 'Iota Ext', 'SRE', '', '', '2099-03-01',

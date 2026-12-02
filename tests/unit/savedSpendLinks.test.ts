@@ -2,7 +2,7 @@
 // logs both. These cover the code side: the shared helpers, chat's two tools, and the search.
 
 import { describe, expect, it } from "vitest";
-import { dropLinkedTwins } from "@/lib/agent/run";
+import { decide, linkedTwins } from "@/lib/agent/run";
 import { TOOLS, type Ctx, type Db, type SavedMeal, type SavedSpendRow } from "@/lib/agent/tools";
 import { linkToSend, priceToOffer, linkOptions, matchesSaved, mealSpend, NO_MEAL, pickByName, savedFromEntry } from "@/lib/savedSpendLinks";
 
@@ -154,31 +154,49 @@ describe("chat: log_saved_meal with a linked saved spending", () => {
   });
 });
 
-describe("chat: a message naming both halves of a linked pair logs it once", () => {
-  it("drops the saved spending call when the meal call covers it", async () => {
-    const meal = { name: "log_saved_meal", input: { meal: "bowl", portions: null, without: [], extra: [], days_ago: null, confidence: 0.9 } };
-    const spend = { name: "log_saved_spend", input: { name: "chipotle", count: null, amount: null, days_ago: null, confidence: 0.9 } };
-    const gas = { name: "log_saved_spend", input: { name: "gas", count: null, amount: 40, days_ago: null, confidence: 0.9 } };
-    expect(await dropLinkedTwins([meal, spend, gas], ctx("chipotle bowl, gas 40"))).toEqual([meal, gas]);
-    expect(await dropLinkedTwins([spend], ctx("chipotle"))).toEqual([spend]);
+describe("chat: a message naming both halves of a linked pair is asked about, never guessed", () => {
+  const meal = (input: Record<string, unknown> = {}) =>
+    ({ name: "log_saved_meal", input: { meal: "bowl", portions: null, without: [], extra: [], days_ago: null, confidence: 0.95, ...input } });
+  const spend = (input: Record<string, unknown> = {}) =>
+    ({ name: "log_saved_spend", input: { name: "chipotle", count: null, amount: null, days_ago: null, confidence: 0.95, ...input } });
+
+  it("pairs a meal call with its linked saved spending's call on the same day", async () => {
+    const gas = spend({ name: "gas", amount: 40 });
+    expect(await linkedTwins([meal(), spend(), gas], ctx("chipotle bowl, gas 40"))).toEqual([[0, 1]]);
+    expect(await linkedTwins([spend()], ctx("chipotle"))).toEqual([]);
   });
 
-  it("different days are different purchases: both kept", async () => {
-    const meal = { name: "log_saved_meal", input: { meal: "bowl", portions: null, without: [], extra: [], days_ago: 1, confidence: 0.9 } };
-    const spend = { name: "log_saved_spend", input: { name: "chipotle", count: null, amount: null, days_ago: null, confidence: 0.9 } };
-    expect(await dropLinkedTwins([meal, spend], ctx("bowl yesterday and chipotle today"))).toEqual([meal, spend]);
+  it("different days are different purchases: not paired", async () => {
+    expect(await linkedTwins([meal({ days_ago: 1 }), spend()], ctx("bowl yesterday and chipotle today"))).toEqual([]);
   });
 
-  it("the spending call is kept when it carries the price the owner typed", async () => {
-    const meal = { name: "log_saved_meal", input: { meal: "bowl", portions: null, without: [], extra: [], days_ago: null, confidence: 0.9 } };
-    const spend = { name: "log_saved_spend", input: { name: "chipotle", count: null, amount: 16, days_ago: null, confidence: 0.9 } };
-    expect(await dropLinkedTwins([meal, spend], ctx("bowl from chipotle for $16"))).toEqual([spend]);
+  it("pairs guesses on either side too", async () => {
+    expect(await linkedTwins([meal({ meal: "chipotle bwl" }), spend()], ctx("chipotle bwl from chipotle"))).toEqual([[0, 1]]);
+    expect(await linkedTwins([meal(), spend({ name: "chipotlee" })], ctx("bowl from chipotlee"))).toEqual([[0, 1]]);
   });
 
-  it("the spending call is kept when the meal is only a guess", async () => {
-    const meal = { name: "log_saved_meal", input: { meal: "chipotle bwl", portions: null, without: [], extra: [], days_ago: null, confidence: 0.9 } };
-    const spend = { name: "log_saved_spend", input: { name: "chipotle", count: null, amount: null, days_ago: null, confidence: 0.9 } };
-    expect(await dropLinkedTwins([meal, spend], ctx("chipotle bwl from chipotle"))).toEqual([spend]);
+  it("writes nothing: one card offers both readings", async () => {
+    const { db, calls } = fakeDb({});
+    let n = 0;
+    const cards = await decide([meal(), spend({ amount: 16 })], { ...ctx("bowl from chipotle $16"), db }, 0.5, async () => `p${++n}`);
+    expect(calls).toHaveLength(0);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ kind: "unsure", title: expect.stringContaining("One purchase, or two?") });
+    if (cards[0].kind === "unsure") expect(cards[0].options.map((o) => o.tool)).toEqual(["Saved meal", "Saved spending"]);
+  });
+});
+
+describe("chat: an amount cleared since the message was read is asked for, nothing written", () => {
+  it("log_saved_meal sends p_require_amount and turns missing_amount into a question", async () => {
+    const { db, calls } = fakeDb({ log_saved_meal: { status: "missing_amount" } });
+    const r = { date: "2026-12-01", meal_id: "bowl", portions: 1, spend: true };
+    expect(await TOOLS.log_saved_meal.commit(r, db)).toMatchObject({ status: "missing", tool: "log_saved_meal", missing: [{ name: "spend_amount" }] });
+    expect(calls[0].args).toMatchObject({ p_require_amount: true });
+  });
+  it("log_saved_spend turns missing_amount into a question", async () => {
+    const { db } = fakeDb({ log_saved_spend: { status: "missing_amount" } });
+    expect(await TOOLS.log_saved_spend.commit({ date: "2026-12-01", saved_id: "gas", name: "Gas", count: 1, amount: null }, db))
+      .toMatchObject({ status: "missing", tool: "log_saved_spend", missing: [{ name: "amount" }] });
   });
 });
 

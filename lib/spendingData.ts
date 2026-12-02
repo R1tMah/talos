@@ -106,10 +106,13 @@ export function useSavedSpends() {
       db.from("saved_spends").select("id, name, aliases, amount, category, meal_id").is("deleted_at", null).order("name"),
       db.from("saved_meals").select("id, name, price").is("deleted_at", null).order("name"),
     ]);
-    if (res.error || meals.error) return setFailed(true);
+    if (res.error) return setFailed(true);
     setFailed(false);
-    const live = new Map(meals.data.map((m) => [m.id, m.name]));
-    setMeals(meals.data.map((m) => ({ id: m.id, name: m.name, price: m.price == null ? null : Number(m.price) })));
+    // Meals only add the links: if they can't be read, the list still shows (unlinked, and an
+    // edit then leaves each stored link alone).
+    const mealRows = meals.data ?? [];
+    const live = new Map(mealRows.map((m) => [m.id, m.name]));
+    setMeals(mealRows.map((m) => ({ id: m.id, name: m.name, price: m.price == null ? null : Number(m.price) })));
     setRows(res.data.map((r) => {
       // A link to a deleted meal is dormant: it logs spending only, so it's shown as unlinked.
       const mealName = r.meal_id ? (live.get(r.meal_id) ?? null) : null;

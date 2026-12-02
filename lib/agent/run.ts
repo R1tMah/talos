@@ -288,44 +288,60 @@ async function candidates(calls: Call[], ctx: Ctx) {
 /**
  * A saved meal and a saved spending linked to each other log both from either one. When a
  * message's calls name both halves of one pair for the same day ("burrito bowl from
- * chipotle"), only one is kept, so the pair is logged once:
- * - the saved spending's call, when the meal is only a guess ("did you mean") or the
- *   spending call carries a price the owner typed (the meal call would log no spending then);
- * - otherwise the meal's call (it carries portions, left-outs and extras).
- * Different days are different purchases, and both are kept.
+ * chipotle"), they may be one purchase or two, so neither is logged on a guess: the pair
+ * becomes one "which did you mean" card with both readings, and the owner picks. Returns
+ * the call indexes paired up this way.
  */
-export async function dropLinkedTwins(calls: Call[], ctx: Ctx): Promise<Call[]> {
+export async function linkedTwins(calls: Call[], ctx: Ctx): Promise<[number, number][]> {
   const checks = await Promise.all(
     calls.map((c) => (c.name === "log_saved_meal" || c.name === "log_saved_spend" ? TOOLS[c.name].check!(c.input, ctx) : null)),
   );
-  const mealsOf = (k: number): { id: unknown; date: unknown; exact: boolean }[] => {
+  // Every reading of a call: its resolved args, or each "did you mean" option's.
+  const readings = (k: number): Resolved[] => {
     const r = checks[k];
-    if (calls[k].name !== "log_saved_meal" || !r) return [];
-    if (r.status === "ready" || r.status === "missing") return [{ id: r.resolved.meal_id, date: r.resolved.date, exact: true }];
-    if (r.status === "ambiguous") return r.options.map((o) => ({ id: o.resolved.meal_id, date: o.resolved.date, exact: false }));
+    if (!r) return [];
+    if (r.status === "ready" || r.status === "missing") return [r.resolved];
+    if (r.status === "ambiguous") return r.options.map((o) => o.resolved);
     return [];
   };
-  const drop = new Set<number>();
+  const mealOfSpend = (x: Resolved) => ctx.savedSpends?.find((s) => s.id === x.saved_id)?.meal?.id;
+  const pairs: [number, number][] = [];
+  const used = new Set<number>();
   calls.forEach((c, i) => {
-    const r = checks[i];
-    if (c.name !== "log_saved_spend" || !r || (r.status !== "ready" && r.status !== "missing")) return;
-    const meal = ctx.savedSpends?.find((x) => x.id === r.resolved.saved_id)?.meal;
-    if (!meal) return;
-    const same = (x: { id: unknown; date: unknown }) => x.id === meal.id && x.date === r.resolved.date;
-    const j = calls.findIndex((_, k) => !drop.has(k) && mealsOf(k).some(same));
+    if (c.name !== "log_saved_spend" || used.has(i)) return;
+    const spends = readings(i);
+    const j = calls.findIndex((m, k) =>
+      m.name === "log_saved_meal" && !used.has(k)
+      && readings(k).some((x) => spends.some((y) => mealOfSpend(y) === x.meal_id && y.date === x.date)));
     if (j < 0) return;
-    const exact = mealsOf(j).some((x) => x.exact && same(x));
-    drop.add(!exact || r.resolved.amount != null ? j : i);
+    used.add(i).add(j);
+    pairs.push([j, i]);
   });
-  return calls.filter((_, i) => !drop.has(i));
+  return pairs;
 }
 
 export async function decide(rawCalls: Call[], ctx: Ctx, threshold: number, propose: Propose): Promise<ChatCard[]> {
   const calls = chainEventStarts(rawCalls);
   const alts = await candidates(calls, ctx);
   const runnerUp = Math.max(0, ...alts.map((a) => a.confidence));
-  const writes = await dropLinkedTwins(calls.filter((c) => c.name !== "no_match" && TOOLS[c.name]?.check), ctx);
+  const all = calls.filter((c) => c.name !== "no_match" && TOOLS[c.name]?.check);
   const cards: ChatCard[] = [];
+  // Both halves of a linked saved meal and saved spending: one card, the owner picks.
+  const twins = await linkedTwins(all, ctx);
+  for (const pair of twins) {
+    const options: CardOption[] = [];
+    for (const k of pair) {
+      const check = await TOOLS[all[k].name].check!(all[k].input, ctx);
+      // A reading still missing a value is offered as is: committing it asks for the value.
+      const fromCheck = check.status === "missing"
+        ? [{ tool: TOOLS[all[k].name].display, fields: [["", check.title]] as [string, string][], proposalId: await propose(all[k].name, check.resolved, true), tab: tabOf(all[k].name, check.resolved) ?? undefined }]
+        : await optionsFrom(all[k].name, check, propose);
+      options.push(...fromCheck.slice(0, 2));
+    }
+    cards.push({ kind: "unsure", title: "One purchase, or two? Each logs the meal and the spending.", options });
+  }
+  const paired = new Set(twins.flat());
+  const writes = all.filter((_, i) => !paired.has(i));
   const saved: { name: string; resolved: Resolved }[] = [];
 
   for (const call of writes) {
@@ -380,7 +396,7 @@ export async function decide(rawCalls: Call[], ctx: Ctx, threshold: number, prop
     if (left) cards.push(left);
   }
 
-  if (!writes.length) {
+  if (!all.length) {
     const options: CardOption[] = [];
     for (const a of alts.sort((x, y) => y.confidence - x.confidence)) if (options.length < 3) options.push(...(await optionsFrom(a.name, a.check, propose)));
     cards.push(options.length ? { kind: "unsure", options: options.slice(0, 3) } : { kind: "failed", detail: "Couldn't tell where this goes." });

@@ -119,3 +119,13 @@ select pg_temp.ok('and redoing them in reverse moves it again',
 select pg_temp.ok('a group with an action that can''t be undone undoes none of it',
   public.undo_actions(array[(pg_temp.get('steal2')::jsonb->'action_ids'->>1)::uuid, gen_random_uuid()], gen_random_uuid())->>'status' in ('failed', 'conflict')
   and (select meal_id from public.saved_spends where id = pg_temp.get('bar')::uuid) = pg_temp.get('meal3')::uuid);
+
+-- The app's callers ask first: nothing is written when the linked amount is missing.
+select pg_temp.put('before_n', (select count(*) from public.food_log where saved_meal_name = 'ZZ Link wrap')::text);
+update public.saved_spends set amount = null where id = pg_temp.get('wrapspot')::uuid;
+select public.set_meal_spend(pg_temp.get('meal3')::uuid, pg_temp.get('wrapspot')::uuid);
+select pg_temp.ok('p_require_amount returns missing_amount and writes nothing',
+  public.log_saved_meal('2099-04-04', pg_temp.get('meal3')::uuid, 1, 'manual', '[]', true, null, true)->>'status' = 'missing_amount'
+  and (select count(*) from public.food_log where saved_meal_name = 'ZZ Link wrap')::text = pg_temp.get('before_n'));
+select pg_temp.ok('undo_actions refuses a null id',
+  public.undo_actions(array[null::uuid], null)->>'status' = 'failed');

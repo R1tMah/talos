@@ -96,6 +96,8 @@ export type WriteResult =
   | { status: "conflict"; kind: "meal" | "food"; name: string }
   | { status: "in_use"; meals: string[] }
   | { status: "not_found" }
+  /** log_saved_meal: its linked saved spending has no amount now; nothing was written. */
+  | { status: "missing_amount" }
   | { status: "failed" };
 
 const num = (v: number | null) => (v == null ? null : Number(v));
@@ -209,6 +211,7 @@ function parse(table: string, res: { data: Json | null; error: unknown }): Write
   if (out.status === "conflict" && out.existing)
     return { status: "conflict", kind: table === "foods" ? "food" : "meal", name: out.existing.name };
   if (out.status === "in_use") return { status: "in_use", meals: out.meals ?? [] };
+  if (out.status === "missing_amount") return { status: "missing_amount" };
   if (out.status === "saved" || out.status === "not_found") return { status: out.status };
   return { status: "failed" };
 }
@@ -261,6 +264,9 @@ export const nutritionApi = {
       "food_log",
       await createClient().rpc("log_saved_meal", {
         p_date: date, p_meal_id: mealId, p_portions: portions, p_minus: itemsJson(minus), ...(spendEach != null ? { p_spend_amount: spendEach } : {}),
+        // A linked saved spending with no amount (cleared since this screen loaded): nothing is
+        // written and missing_amount comes back, so the amount is asked for.
+        p_require_amount: true,
       }),
     ),
   /** A food from the library: its macros × servings, copied into one entry. */

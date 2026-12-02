@@ -221,11 +221,15 @@ export const saveTypedFood = (
  * amount, or `spendEach`, × portions), else a priced meal logs its price; linked to the entry.
  */
 export const saveSavedMeal = (
-  db: Db, a: { date: unknown; mealId: unknown; portions: unknown; minus: unknown; spend: boolean; spendEach?: number | null }, tool: string,
+  db: Db,
+  a: { date: unknown; mealId: unknown; portions: unknown; minus: unknown; spend: boolean; spendEach?: number | null; requireAmount?: boolean },
+  tool: string,
 ) =>
   rpc(db, "log_saved_meal", {
     p_date: a.date, p_meal_id: a.mealId, p_portions: a.portions, p_tool: tool, p_minus: a.minus, p_spend: a.spend,
     ...(a.spendEach != null ? { p_spend_amount: a.spendEach } : {}),
+    // requireAmount: a linked saved spending with no amount returns missing_amount, writing nothing.
+    ...(a.requireAmount ? { p_require_amount: true } : {}),
   });
 
 /** Money spent. `foodLogId` links it to a food entry, so the two are undone and moved together. */
@@ -537,7 +541,7 @@ const logSavedSpend: ToolDef = {
   },
   async commit(r, db) {
     const out = await rpc(db, "log_saved_spend", { p_date: r.date, p_id: r.saved_id, p_count: r.count ?? 1, p_amount: r.amount ?? null, p_tool: "log_saved_spend" });
-    if (out?.status === "missing_amount") return { status: "failed", detail: "Say how much it was." };
+    if (out?.status === "missing_amount") return { status: "missing", tool: "log_saved_spend", resolved: r, title: `Spending: ${String(r.name ?? "")}`, missing: [{ name: "amount", label: "Amount ($)" }] };
     if (out?.status === "not_found") return { status: "failed", detail: "That saved spending was deleted." };
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     // Linked to a meal: the food entry came with it, and the card's Undo (its action) takes both back.
@@ -942,10 +946,14 @@ const logSavedMeal: ToolDef = {
       db,
       {
         date: r.date, mealId: r.meal_id, portions: r.portions, minus: r.minus ?? [], spend: r.spend !== false,
-        spendEach: typeof r.spend_amount === "number" ? r.spend_amount : null,
+        spendEach: typeof r.spend_amount === "number" ? r.spend_amount : null, requireAmount: true,
       },
       "log_saved_meal",
     );
+    // Its linked saved spending lost its amount since the message was read: ask, then log both.
+    if (out?.status === "missing_amount") {
+      return { status: "missing", tool: "log_saved_meal", resolved: r, title: "How much was it?", missing: [{ name: "spend_amount", label: "Amount ($ per portion)" }] };
+    }
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     const row = out.row;
     const saved: Commit = {

@@ -214,7 +214,8 @@ drop function public.log_saved_meal(date, uuid, numeric, text, jsonb, boolean);
 
 create function public.log_saved_meal(
   p_date date, p_meal_id uuid, p_portions numeric default 1, p_tool text default 'manual',
-  p_minus jsonb default '[]', p_spend boolean default true, p_spend_amount numeric default null
+  p_minus jsonb default '[]', p_spend boolean default true, p_spend_amount numeric default null,
+  p_require_amount boolean default false
 )
 returns jsonb
 language plpgsql
@@ -243,6 +244,16 @@ begin
 
   if p_spend_amount is not null and p_spend_amount <= 0 then
     raise exception 'p_spend_amount must be more than 0';
+  end if;
+
+  -- The linked saved spending, when there is one, is the meal's spending in place of the
+  -- price. The app's own callers pass p_require_amount: then a linked saved spending with no
+  -- amount (and none given) returns 'missing_amount' before anything is written, so they
+  -- can ask. Other callers (the connector) get the food alone and spend_missing.
+  select * into v_link from public.saved_spends where meal_id = p_meal_id and deleted_at is null;
+  if coalesce(p_require_amount, false) and coalesce(p_spend, true) and v_link.id is not null
+     and p_spend_amount is null and v_link.amount is null then
+    return jsonb_build_object('status', 'missing_amount', 'saved', to_jsonb(v_link));
   end if;
 
   if jsonb_typeof(coalesce(p_minus, '[]')) <> 'array' then
@@ -283,9 +294,6 @@ begin
   insert into public.actions (tool, table_name, row_id, before, after)
   values (p_tool, 'food_log', v_row.id, null, to_jsonb(v_row))
   returning id into v_action;
-
-  -- New: the linked saved spending, when there is one, in place of the price.
-  select * into v_link from public.saved_spends where meal_id = p_meal_id and deleted_at is null;
 
   if coalesce(p_spend, true) then
     if v_link.id is not null then
@@ -394,6 +402,9 @@ declare
   v_main jsonb;
   v_redo jsonb := '[]'::jsonb;
 begin
+  if p_ids is null or array_position(p_ids, null) is not null then
+    raise exception 'undo_actions needs explicit action ids';
+  end if;
   foreach v_id in array p_ids loop
     v_out := public.undo_action(v_id);
     if v_out->>'status' <> 'done' then
@@ -421,7 +432,7 @@ revoke execute on function
   public.save_saved_spend(text, text[], numeric, text, text, uuid),
   public.update_saved_spend(uuid, text, text[], numeric, text, text, uuid, boolean),
   public.set_meal_spend(uuid, uuid, text, numeric),
-  public.log_saved_meal(date, uuid, numeric, text, jsonb, boolean, numeric)
+  public.log_saved_meal(date, uuid, numeric, text, jsonb, boolean, numeric, boolean)
 from public, anon;
 grant execute on function
   public.undo_actions(uuid[], uuid),
@@ -429,5 +440,5 @@ grant execute on function
   public.save_saved_spend(text, text[], numeric, text, text, uuid),
   public.update_saved_spend(uuid, text, text[], numeric, text, text, uuid, boolean),
   public.set_meal_spend(uuid, uuid, text, numeric),
-  public.log_saved_meal(date, uuid, numeric, text, jsonb, boolean, numeric)
+  public.log_saved_meal(date, uuid, numeric, text, jsonb, boolean, numeric, boolean)
 to authenticated;

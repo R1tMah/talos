@@ -64,12 +64,12 @@ create table public.job_attachments (
   deleted_at timestamptz,
   file_purged_at timestamptz,          -- the file was deleted for good (see the purge below)
   constraint one_parent check ((application_id is null) <> (reminder_id is null)),
-  constraint label_ok check (btrim(label) <> '' and length(label) <= 200),
+  constraint label_ok check (label ~ '\S' and length(label) <= 200),
   constraint kind_shape check (
     (kind = 'file' and file_path is not null and file_name is not null and body is null and url is null)
-    or (kind = 'note' and body is not null and btrim(body) <> '' and length(body) <= 20000
+    or (kind = 'note' and body is not null and body ~ '\S' and length(body) <= 20000
         and file_path is null and url is null)
-    or (kind = 'link' and url is not null and url ~* '^https?://[^\s/]+' and url !~ '\s' and length(url) <= 2000
+    or (kind = 'link' and url is not null and url ~* '^https?://[^\s/]+' and url !~ '\s' and length(url) <= 8000
         and file_path is null and body is null)
   ),
   -- A purged row stays removed: nothing can bring back a row whose file is gone.
@@ -193,7 +193,7 @@ set search_path = ''
 as $$
   select left(coalesce(nullif(btrim(case p_kind
     when 'link' then regexp_replace(substring(p_text from '^[A-Za-z]+://(?:[^/?#@]*@)?([^/?#:]+)'), '^www\.', '', 'i')
-    when 'note' then left((select btrim(l) from regexp_split_to_table(p_text, E'\\r?\\n') l where btrim(l) <> '' limit 1), 80)
+    when 'note' then left((select btrim(l, E' \t\r\n') from regexp_split_to_table(p_text, E'\\r?\\n') l where l ~ '\S' limit 1), 80)
     else p_text
   end), ''), case p_kind when 'link' then 'Link' when 'note' then 'Note' else 'File' end), 200)
 $$;
@@ -265,7 +265,7 @@ begin
 
   insert into public.job_attachments (application_id, reminder_id, kind, label, file_path, file_name, file_type, file_bytes)
   values (p_application_id, p_reminder_id, 'file',
-          coalesce(nullif(btrim(p_label), ''), public.job_attachment_default_label('file', v_name)),
+          coalesce(nullif(btrim(p_label, E' \t\r\n'), ''), public.job_attachment_default_label('file', v_name)),
           p_path, v_name, v_mime, v_size::int)
   returning * into v_row;
 
@@ -278,7 +278,7 @@ end;
 $$;
 
 -- A note or a link. p_text is the note's text (kept exactly as typed, at most 20,000
--- characters) or the link (http or https, no spaces, at most 2,000 characters; the app adds
+-- characters) or the link (http or https, no spaces, at most 8,000 characters; the app adds
 -- https:// to a bare host before calling). p_label defaults as job_attachment_default_label.
 create function public.add_job_attachment(p_application_id uuid, p_reminder_id uuid, p_kind text, p_text text,
                                           p_label text default null, p_tool text default 'manual')
@@ -296,11 +296,14 @@ begin
     return jsonb_build_object('status', 'invalid', 'detail', 'Add a note or a link.');
   end if;
   if p_kind = 'link' then
-    v_text := btrim(coalesce(p_text, ''));
-    if v_text !~* '^https?://[^\s/]+' or v_text ~ '\s' or length(v_text) > 2000 then
+    v_text := btrim(coalesce(p_text, ''), E' \t\r\n');
+    if v_text !~* '^https?://[^\s/]+' or v_text ~ '\s' then
       return jsonb_build_object('status', 'invalid', 'detail', 'That isn''t a web link.');
     end if;
-  elsif btrim(coalesce(p_text, '')) = '' then
+    if length(v_text) > 8000 then
+      return jsonb_build_object('status', 'invalid', 'detail', 'The link is over 8,000 characters.');
+    end if;
+  elsif coalesce(p_text, '') !~ '\S' then
     return jsonb_build_object('status', 'invalid', 'detail', 'The note is empty.');
   elsif length(p_text) > 20000 then
     return jsonb_build_object('status', 'invalid', 'detail', 'The note is over 20,000 characters.');
@@ -316,7 +319,7 @@ begin
 
   insert into public.job_attachments (application_id, reminder_id, kind, label, body, url)
   values (p_application_id, p_reminder_id, p_kind,
-          coalesce(nullif(btrim(p_label), ''), public.job_attachment_default_label(p_kind, v_text)),
+          coalesce(nullif(btrim(p_label, E' \t\r\n'), ''), public.job_attachment_default_label(p_kind, v_text)),
           case when p_kind = 'note' then v_text end, case when p_kind = 'link' then v_text end)
   returning * into v_row;
 
@@ -349,7 +352,7 @@ begin
     return jsonb_build_object('status', 'not_found');
   end if;
 
-  v_label := coalesce(btrim(p_label), v_before.label);
+  v_label := coalesce(btrim(p_label, E' \t\r\n'), v_before.label);
   if v_label = '' then
     return jsonb_build_object('status', 'invalid', 'detail', 'A name is required.');
   end if;
@@ -361,11 +364,14 @@ begin
     if v_before.kind = 'file' then
       return jsonb_build_object('status', 'invalid', 'detail', 'A file''s contents can''t be edited.');
     elsif v_before.kind = 'link' then
-      v_text := btrim(v_text);
-      if v_text !~* '^https?://[^\s/]+' or v_text ~ '\s' or length(v_text) > 2000 then
+      v_text := btrim(v_text, E' \t\r\n');
+      if v_text !~* '^https?://[^\s/]+' or v_text ~ '\s' then
         return jsonb_build_object('status', 'invalid', 'detail', 'That isn''t a web link.');
       end if;
-    elsif btrim(v_text) = '' then
+      if length(v_text) > 8000 then
+        return jsonb_build_object('status', 'invalid', 'detail', 'The link is over 8,000 characters.');
+      end if;
+    elsif v_text !~ '\S' then
       return jsonb_build_object('status', 'invalid', 'detail', 'The note is empty.');
     elsif length(v_text) > 20000 then
       return jsonb_build_object('status', 'invalid', 'detail', 'The note is over 20,000 characters.');

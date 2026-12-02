@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Database, Json } from "./database.types";
-import { attachmentPath, checkAttachment, classifyInfo } from "./jobAttachments";
+import { attachmentPath, checkAttachment, classifyInfo, MAX_LINK_CHARS, normalizeLink } from "./jobAttachments";
 import { purgeOutcome, type PurgeResult, type PurgeRow, type PurgeStatus, type ResumeOwner } from "./resumeData";
 import { dataChanged, showToast, undo, useDataChanged } from "./undo";
 
@@ -138,7 +138,9 @@ export const attachmentsApi = {
     let path = uploaded;
     if (!path) {
       const next = attachmentPath(owner.id, crypto.randomUUID());
-      const up = await db.storage.from("job-attachments").upload(next, file, {
+      // As a Blob of the checked type: a File goes up with its own type in the multipart body,
+      // and a phone's HEIC (no type) or a .pages file ("application/zip") would be refused.
+      const up = await db.storage.from("job-attachments").upload(next, new Blob([file], { type: check.type }), {
         contentType: check.type,
         upsert: false,
         // Not kept in browser or CDN caches, so an opened link doesn't outlive its 60 seconds there.
@@ -172,6 +174,7 @@ export const attachmentsApi = {
   addInfo: async (owner: AttachmentOwner, text: string): Promise<AttachmentWrite> => {
     const info = classifyInfo(text);
     if (!info) return { status: "invalid", detail: "Type a note or paste a link." };
+    if (info.kind === "link" && info.url.length > MAX_LINK_CHARS) return { status: "invalid", detail: "That link is over 8,000 characters." };
     return parse(
       await createClient().rpc("add_job_attachment", {
         ...ids(owner),
@@ -182,12 +185,26 @@ export const attachmentsApi = {
     );
   },
 
-  /** Renames an item and, for a note or link, changes its text (null keeps it). */
-  update: async (item: JobAttachment, label: string, text: string | null): Promise<AttachmentWrite> =>
-    parse(
-      await createClient().rpc("update_job_attachment", { p_id: item.id, p_label: label, p_text: text }),
-      `Saved: ${label.trim() || item.label}`,
-    ),
+  /**
+   * Renames an item and, for a note or link, changes its text. Only what changed from what
+   * the editor opened with is sent (null keeps it), so renaming here never writes back a
+   * note's text that another device changed meanwhile. A link is normalized as when added.
+   */
+  update: async (item: JobAttachment, label: string, text: string | null): Promise<AttachmentWrite> => {
+    const newLabel = label.trim() !== item.label ? label : null;
+    let newText = item.kind !== "file" && text !== null && text !== (item.kind === "note" ? item.body : item.url) ? text : null;
+    if (newText !== null && item.kind === "link") {
+      const url = normalizeLink(newText);
+      if (!url) return { status: "invalid", detail: "That isn't a web link." };
+      if (url.length > MAX_LINK_CHARS) return { status: "invalid", detail: "That link is over 8,000 characters." };
+      newText = url === item.url ? null : url;
+    }
+    if (newLabel === null && newText === null) return { status: "saved" };
+    return parse(
+      await createClient().rpc("update_job_attachment", { p_id: item.id, p_label: newLabel, p_text: newText }),
+      `Saved: ${newLabel?.trim() || item.label}`,
+    );
+  },
 
   /** Soft delete; a file stays stored, so Undo brings it back. */
   remove: async (item: JobAttachment) =>
@@ -198,9 +215,14 @@ export const attachmentsApi = {
    * downloads it under that name instead of opening it.
    */
   signedUrl: async (path: string, downloadAs?: string): Promise<string | null> => {
-    const { data, error } = await createClient().storage.from("job-attachments")
-      .createSignedUrl(path, 60, downloadAs ? { download: downloadAs } : undefined);
-    return error || !data ? null : data.signedUrl;
+    const { data, error } = await createClient().storage.from("job-attachments").createSignedUrl(path, 60);
+    if (error || !data) return null;
+    if (!downloadAs) return data.signedUrl;
+    // Set here rather than through the SDK's `download` option, which encodes the name twice
+    // ("Résumé (Onsite).docx" would download as "R%C3%A9sum%C3%A9 %28Onsite%29.docx").
+    const url = new URL(data.signedUrl);
+    url.searchParams.set("download", downloadAs);
+    return url.toString();
   },
 
   /** What "Purge removed attachments" would delete. Null when the read fails. */

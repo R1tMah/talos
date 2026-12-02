@@ -67,7 +67,9 @@ describe("classifyInfo and normalizeLink", () => {
     expect(normalizeLink("ftp://a.com/x")).toBeNull();
     expect(normalizeLink("mailto:a@b.com")).toBeNull();
     expect(normalizeLink("https://intranet")).toBeNull();
-    expect(normalizeLink(`https://a.com/${"x".repeat(2000)}`)).toBeNull();
+    // A long link is still a link (the app then refuses it over 8,000 characters with a message).
+    const long = `https://a.com/${"x".repeat(9000)}`;
+    expect(classifyInfo(long)).toEqual({ kind: "link", url: long });
   });
   it("linkHost drops www.", () => {
     expect(linkHost("https://www.example.com/a")).toBe("example.com");

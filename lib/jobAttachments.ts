@@ -99,24 +99,27 @@ export function classifyInfo(text: string): { kind: "link"; url: string } | { ki
 }
 
 /**
- * A web address as stored: http(s) with a host that has a dot (or is localhost), no spaces,
- * at most 2,000 characters. "example.com/x" becomes "https://example.com/x". Null otherwise.
+ * A web address as stored: http(s) with a host that has a dot (or is localhost), no spaces.
+ * "example.com/x" becomes "https://example.com/x". Null otherwise. Length isn't checked
+ * here, so a long link is still taken as a link (and refused with a message, MAX_LINK_CHARS).
  */
 export function normalizeLink(text: string): string | null {
   const t = text.trim();
-  if (!t || /\s/.test(t) || t.length > 2000) return null;
+  if (!t || /\s/.test(t)) return null;
   const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(t) ? t : /^[\w-]+(\.[\w-]+)+(?::\d+)?([/?#]|$)/.test(t) ? `https://${t}` : null;
   if (!withScheme) return null;
   try {
     const u = new URL(withScheme);
     if (u.protocol !== "http:" && u.protocol !== "https:") return null;
     if (!u.hostname.includes(".") && u.hostname !== "localhost") return null;
-    if (withScheme.length > 2000) return null;
     return withScheme;
   } catch {
     return null;
   }
 }
+
+/** The longest link kept, as the migration's limit. */
+export const MAX_LINK_CHARS = 8000;
 
 /** "jobs.lever.co" from a stored link, for the row's second line. */
 export function linkHost(url: string): string {

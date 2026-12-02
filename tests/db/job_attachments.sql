@@ -116,6 +116,8 @@ select pg_temp.put('n1id', pg_temp.get('n1')::jsonb->'row'->>'id');
 select public.update_job_attachment(pg_temp.get('n1id')::uuid, null, 'New text');
 select pg_temp.ok('a note''s text can be changed, its label kept',
   (select body = 'New text' and label = 'Recruiter: Sam Lee' from public.job_attachments where id = pg_temp.get('n1id')::uuid));
+select pg_temp.ok('a note can''t be edited down to blank lines',
+  public.update_job_attachment(pg_temp.get('n1id')::uuid, null, E'\n\t\n')->>'status' = 'invalid');
 select pg_temp.ok('a link''s address must stay a link',
   public.update_job_attachment((pg_temp.get('l1')::jsonb->'row'->>'id')::uuid, null, 'nope')->>'status' = 'invalid');
 

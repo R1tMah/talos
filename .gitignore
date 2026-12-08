@@ -11,3 +11,5 @@ data/
 
 # Claude Code agent worktrees (each is its own checkout)
 .claude/worktrees/
+.vercel
+.env*

@@ -19,6 +19,7 @@ import { closest, nameScore } from "./fuzzy";
 import { matchTitle } from "./lcMatch";
 import { CADENCES, cadenceIn, priceLabel, type Cadence } from "@/lib/subscriptions";
 import { EXPERIENCE_CATEGORIES, isExperienceCategory, type ExperienceCategory } from "@/lib/experiences";
+import { mealSpend, type LinkedSpend } from "@/lib/savedSpendLinks";
 
 export type Db = SupabaseClient<Database>;
 
@@ -27,8 +28,10 @@ export interface SavedMeal {
   name: string;
   aliases: string[];
   unit: string;
-  /** Dollars per portion. When set, logging the meal also logs spending. */
+  /** Dollars per portion. When set, logging the meal also logs spending (unless linked). */
   price?: number | null;
+  /** The saved spending linked to it: logging the meal logs it too, in place of the price. */
+  spend?: LinkedSpend | null;
   /** Ingredient tags: servings of a library food per portion. Empty when untagged. */
   items: { foodId: string; servings: number }[];
 }
@@ -63,6 +66,8 @@ export interface SavedSpendRow {
   aliases: string[];
   amount: number | null; // null: asked each time
   category: string;
+  /** The live saved meal it's linked to: logging it logs the meal too. */
+  meal?: { id: string; name: string } | null;
 }
 
 /** Arguments after code checks: everything a commit needs. Stored in pending_proposals. */
@@ -93,6 +98,8 @@ export type Commit =
       then?: { tool: string; resolved: Resolved }[];
     }
   | { status: "confirm"; title: string; changes: Change[]; tool: string; resolved: Resolved }
+  /** Nothing written yet: a value is still needed (asked on a card, then committed again). */
+  | { status: "missing"; title: string; missing: MissingField[]; tool: string; resolved: Resolved }
   | { status: "failed"; detail?: string };
 
 export interface ToolDef {
@@ -169,8 +176,14 @@ export function parseMinutes(t: string | null): number | null {
 
 export type RpcOut = {
   status?: string; row?: Record<string, unknown>; action_id?: string | null; existing?: Record<string, unknown>;
-  /** log_saved_meal on a priced meal: the spending row it also logged. */
+  /** log_saved_meal on a priced or linked meal: the spending row it also logged. */
   spending?: Record<string, unknown> | null; spending_action_id?: string | null;
+  /** log_saved_meal: the linked saved spending, when it has no amount and none was given (so no spending was logged). */
+  spend_missing?: Record<string, unknown> | null;
+  /** log_saved_meal: where its spending came from, the linked saved spending or the meal's price. */
+  spend_source?: "link" | "price" | null;
+  /** log_saved_spend linked to a meal: the food entry it also logged (action_id is then that entry's, which undoes both). */
+  food?: Record<string, unknown> | null; food_action_id?: string | null;
 };
 
 /** The owner typed an amount ("$14", "spent", "paid"): chat's log_spending covers the money. */
@@ -203,9 +216,26 @@ export const saveTypedFood = (
     p_carbs_g: a.carbs_g ?? null, p_fat_g: a.fat_g ?? null, p_tool: tool,
   });
 
-/** A saved meal times the portions. `spend`: a priced meal also logs its spending, linked to the entry. */
-export const saveSavedMeal = (db: Db, a: { date: unknown; mealId: unknown; portions: unknown; minus: unknown; spend: boolean }, tool: string) =>
-  rpc(db, "log_saved_meal", { p_date: a.date, p_meal_id: a.mealId, p_portions: a.portions, p_tool: tool, p_minus: a.minus, p_spend: a.spend });
+/**
+ * A saved meal times the portions. `spend`: a meal linked to a saved spending logs that (its
+ * amount, or `spendEach`, × portions), else a priced meal logs its price; linked to the entry.
+ */
+export const saveSavedMeal = (
+  db: Db,
+  a: {
+    date: unknown; mealId: unknown; portions: unknown; minus: unknown; spend: boolean; spendEach?: number | null; requireAmount?: boolean;
+    /** The saved spending `spendEach` was asked for: if the meal's link moved since, nothing is written (link_changed). */
+    spendFor?: string | null;
+  },
+  tool: string,
+) =>
+  rpc(db, "log_saved_meal", {
+    p_date: a.date, p_meal_id: a.mealId, p_portions: a.portions, p_tool: tool, p_minus: a.minus, p_spend: a.spend,
+    ...(a.spendEach != null ? { p_spend_amount: a.spendEach } : {}),
+    // requireAmount: a linked saved spending with no amount returns missing_amount, writing nothing.
+    ...(a.requireAmount ? { p_require_amount: true } : {}),
+    ...(a.spendEach != null && a.spendFor ? { p_spend_for: a.spendFor } : {}),
+  });
 
 /** Money spent. `foodLogId` links it to a food entry, so the two are undone and moved together. */
 export const saveSpending = (db: Db, a: { date: unknown; amount: unknown; what: unknown; category: unknown; foodLogId?: string }, tool: string) =>
@@ -485,6 +515,8 @@ const logSavedSpend: ToolDef = {
     const resolvedFor = (s: SavedSpendRow): Resolved => ({ saved_id: s.id, name: s.name, category: s.category, count, amount: typedAmount, date });
     const fieldsFor = (s: SavedSpendRow, each: number): [string, string][] => [
       ["What", s.name], ["Amount", count === 1 ? money(each) : `${money(each * count)} (${count} × ${money(each)})`], ["Category", s.category], ["Date", fmtDay(date)],
+      // Linked to a saved meal: logging it logs the meal too.
+      ...(s.meal ? [["Also logs", count === 1 ? s.meal.name : `${s.meal.name} × ${count}`] as [string, string]] : []),
     ];
 
     const names = (s: SavedSpendRow) => [s.name, ...s.aliases].map(norm);
@@ -508,16 +540,18 @@ const logSavedSpend: ToolDef = {
     return { status: "ambiguous", title: "Did you mean…", options };
   },
   fill(r, values) {
-    const v = Number(values.amount);
+    const v = Math.round(Number(values.amount) * 100) / 100;
     if (!Number.isFinite(v) || v <= 0) return "Amount must be more than 0.";
-    return { ...r, amount: Math.round(v * 100) / 100 };
+    return { ...r, amount: v };
   },
   async commit(r, db) {
     const out = await rpc(db, "log_saved_spend", { p_date: r.date, p_id: r.saved_id, p_count: r.count ?? 1, p_amount: r.amount ?? null, p_tool: "log_saved_spend" });
-    if (out?.status === "missing_amount") return { status: "failed", detail: "Say how much it was." };
+    if (out?.status === "missing_amount") return { status: "missing", tool: "log_saved_spend", resolved: r, title: `Spending: ${String(r.name ?? "")}`, missing: [{ name: "amount", label: "Amount ($)" }] };
     if (out?.status === "not_found") return { status: "failed", detail: "That saved spending was deleted." };
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
-    return { status: "saved", label: `Spent $${num(out.row.amount).toFixed(2)}, ${String(out.row.what)} (${String(out.row.category)})`, actionId: out.action_id ?? null };
+    // Linked to a meal: the food entry came with it, and the card's Undo (its action) takes both back.
+    const food = out.food ? `, plus ${itemLabel(out.food)}` : "";
+    return { status: "saved", label: `Spent $${num(out.row.amount).toFixed(2)}, ${String(out.row.what)} (${String(out.row.category)})${food}`, actionId: out.action_id ?? null };
   },
 };
 
@@ -843,33 +877,45 @@ const logSavedMeal: ToolDef = {
     // log_spending records what they typed and this would count it twice.
     const typedMoney = TYPED_SPEND.test(ctx.text);
 
+    // A meal linked to a saved spending logs that instead of its price; one with no saved
+    // amount asks for it (an exact match) or is offered without the spending (a guess).
     const toOption = (m: SavedMeal, alias: string | null = null) => {
       const minus = minusFor(m);
       if (typeof minus === "string") return minus;
-      const spend = m.price != null && !typedMoney;
+      const ms = typedMoney ? null : mealSpend(m, portions);
+      const spend = ms != null;
       const fields: [string, string][] = [["Meal", m.name], ["Portions", `${portions} ${m.unit}`], ["Date", fmtDay(date)]];
-      if (spend) fields.push(["Spending", `$${Math.max(0.01, Math.round(m.price! * portions * 100) / 100).toFixed(2)}`]);
+      if (ms?.kind === "price") fields.push(["Spending", money(ms.amount)]);
+      if (ms?.kind === "linked") fields.push(["Spending", `${money(ms.amount)}, ${ms.name}`]);
       if (minus.length) fields.push(["Without", minus.map((x) => (x.servings === x.has ? x.food.name : `${g(x.servings)} of ${g(x.has)} ${x.food.name}`)).join(", ")]);
       if (extras.length) fields.push(["Plus", extras.map((x) => countName(x.servings, x.food.name)).join(", ")]);
       if (alias) fields.push(["Adds alias", alias]);
       return {
         resolved: {
-          date, meal_id: m.id, portions, alias, spend,
+          date, meal_id: m.id, portions, alias, spend, needs_amount: ms?.kind === "ask", spend_for: m.spend?.id ?? null,
           minus: minus.map((x) => ({ food_id: x.food.id, servings: x.servings })),
           extras: extras.map((x) => ({ food_id: x.food.id, servings: x.servings })),
         } as Resolved,
         fields,
+        ask: ms?.kind === "ask" ? ms.name : null,
       };
     };
     type Opt = Exclude<ReturnType<typeof toOption>, string>;
-    const usable = (list: ReturnType<typeof toOption>[]) => list.filter((o): o is Opt => typeof o !== "string");
+    // Picking one whose linked saved spending has no amount asks for it before anything is written (commit).
+    const usable = (list: ReturnType<typeof toOption>[]) =>
+      list.filter((o): o is Opt => typeof o !== "string").map(({ resolved, fields, ask }) =>
+        ({ resolved, fields: ask ? [...fields, ["Spending", `${ask}, amount asked next`] as [string, string]] : fields }));
 
     const names = (m: SavedMeal) => [m.name, ...m.aliases].map(norm);
     const exact = exactMatches(q, ctx.meals);
     if (exact.length === 1) {
       const o = toOption(exact[0]);
       if (typeof o === "string") return { status: "invalid", detail: o };
-      return { status: "ready", ...o, warnings: [...portionWarnings(portions), ...extras.flatMap((x) => portionWarnings(x.servings))] };
+      // Linked to a saved spending with no amount: ask for it, as log_saved_spend does.
+      if (o.ask) {
+        return { status: "missing", resolved: o.resolved, title: `${exact[0].name}: ${o.ask}`, missing: [{ name: "spend_amount", label: `${o.ask} amount ($ per portion)` }] };
+      }
+      return { status: "ready", resolved: o.resolved, fields: o.fields, warnings: [...portionWarnings(portions), ...extras.flatMap((x) => portionWarnings(x.servings))] };
     }
     if (exact.length > 1) {
       const all = exact.slice(0, 3).map((m) => toOption(m));
@@ -891,10 +937,34 @@ const logSavedMeal: ToolDef = {
     const options = usable(all);
     return options.length ? { status: "ambiguous", title: "Did you mean…", options } : { status: "invalid", detail: String(all[0]) };
   },
+  fill(r, values) {
+    const v = Math.round(Number(values.spend_amount) * 100) / 100;
+    if (!Number.isFinite(v) || v <= 0) return "Amount must be more than 0.";
+    return { ...r, spend_amount: v };
+  },
   async commit(r, db) {
+    // Picked from "did you mean": its linked saved spending has no amount, so ask first.
+    if (r.needs_amount === true && r.spend !== false && typeof r.spend_amount !== "number") {
+      return { status: "missing", tool: "log_saved_meal", resolved: r, title: "How much was it?", missing: [{ name: "spend_amount", label: "Amount ($ per portion)" }] };
+    }
     const out = await saveSavedMeal(
-      db, { date: r.date, mealId: r.meal_id, portions: r.portions, minus: r.minus ?? [], spend: r.spend !== false }, "log_saved_meal",
+      db,
+      {
+        date: r.date, mealId: r.meal_id, portions: r.portions, minus: r.minus ?? [], spend: r.spend !== false,
+        spendEach: typeof r.spend_amount === "number" ? r.spend_amount : null, requireAmount: r.spend !== false,
+        spendFor: typeof r.spend_for === "string" ? r.spend_for : null,
+      },
+      "log_saved_meal",
     );
+    // Its linked saved spending lost its amount since the message was read: ask, then log both.
+    if (out?.status === "missing_amount") {
+      const saved = (out as { saved?: { id?: string } }).saved;
+      return {
+        status: "missing", tool: "log_saved_meal", resolved: { ...r, spend_for: saved?.id ?? null }, title: "How much was it?",
+        missing: [{ name: "spend_amount", label: "Amount ($ per portion)" }],
+      };
+    }
+    if (out?.status === "link_changed") return { status: "failed", detail: "That meal's saved spending changed since, so nothing was logged. Say it again." };
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     const row = out.row;
     const saved: Commit = {
@@ -903,9 +973,13 @@ const logSavedMeal: ToolDef = {
       actionId: out.action_id ?? null,
       also: [],
     };
-    // Priced meal: the spending it logged, with its own Undo.
+    // The spending it logged. A linked saved spending is part of the same card: the meal's Undo
+    // takes both back. A priced meal's spending keeps its own card and Undo, as before.
     const spent = out.spending;
-    if (spent) saved.also!.push({ label: `Spent $${num(spent.amount).toFixed(2)}, ${String(spent.what)} (${String(spent.category)})`, actionId: out.spending_action_id ?? null });
+    const spentText = spent ? `spent $${num(spent.amount).toFixed(2)}, ${String(spent.what)} (${String(spent.category)})` : "";
+    if (spent && out.spend_source === "link") saved.label += `; ${spentText}`;
+    else if (spent) saved.also!.push({ label: spentText.charAt(0).toUpperCase() + spentText.slice(1), actionId: out.spending_action_id ?? null });
+    else if (out.spend_missing) saved.also!.push({ label: `No spending logged: ${String(out.spend_missing.name)} has no saved amount.`, actionId: null });
     // Foods eaten with it: each its own entry, with its own Undo.
     for (const x of (r.extras ?? []) as { food_id: string; servings: number }[]) {
       const e = await saveFoodItem(db, { date: r.date, foodId: x.food_id, servings: x.servings }, "log_saved_meal");

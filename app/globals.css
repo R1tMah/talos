@@ -5259,6 +5259,18 @@ html.kb-open .letter-pics-note {
   min-width: 0;
 }
 
+/* Home, with the Spending chip picked: saved spendings as one-tap chips, above the tab chips. */
+.saved-chips {
+  margin-bottom: var(--s-1);
+}
+
+.saved-chips .tab-chip {
+  max-width: 70vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ============================================================
    Weather search (a weather source's page)
    ============================================================ */

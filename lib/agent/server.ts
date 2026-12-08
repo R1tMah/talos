@@ -22,9 +22,14 @@ export async function loadCtx(db: Db, text: string): Promise<{ ctx: Ctx; thresho
     db.from("saved_meals").select("id, name, aliases, portion_unit, price").is("deleted_at", null).order("name"),
     db.from("foods").select("id, name, aliases, serving_unit").is("deleted_at", null).order("name"),
     db.from("saved_meal_items").select("saved_meal_id, food_id, servings").is("deleted_at", null).order("created_at"),
-    db.from("saved_spends").select("id, name, aliases, amount, category").is("deleted_at", null).order("name"),
+    db.from("saved_spends").select("id, name, aliases, amount, category, meal_id").is("deleted_at", null).order("name"),
   ]);
   if (settings.error || meals.error || foods.error || items.error) return null;
+  // Saved meals and saved spendings linked to each other (logging either logs both). A link to
+  // a deleted meal is dormant, so only live meals count.
+  const spendRows = spends.data ?? [];
+  const mealName = new Map(meals.data.map((m) => [m.id, m.name]));
+  const linked = (id: string) => spendRows.find((s) => s.meal_id === id);
   // Saved spendings are a nice-to-have for chat: if they can't be read, chat still works without them.
   return {
     threshold: Number(settings.data.confidence_threshold),
@@ -35,10 +40,14 @@ export async function loadCtx(db: Db, text: string): Promise<{ ctx: Ctx; thresho
       clock: clockIn(settings.data.timezone),
       meals: meals.data.map((m) => ({
         id: m.id, name: m.name, aliases: m.aliases, unit: m.portion_unit, price: m.price == null ? null : Number(m.price),
+        spend: ((s) => (s ? { id: s.id, name: s.name, amount: s.amount == null ? null : Number(s.amount), category: s.category } : null))(linked(m.id)),
         items: items.data.filter((i) => i.saved_meal_id === m.id).map((i) => ({ foodId: i.food_id, servings: Number(i.servings) })),
       })),
       foods: foods.data.map((f) => ({ id: f.id, name: f.name, aliases: f.aliases, unit: f.serving_unit })),
-      savedSpends: (spends.data ?? []).map((s) => ({ id: s.id, name: s.name, aliases: s.aliases, amount: s.amount == null ? null : Number(s.amount), category: s.category })),
+      savedSpends: spendRows.map((s) => ({
+        id: s.id, name: s.name, aliases: s.aliases, amount: s.amount == null ? null : Number(s.amount), category: s.category,
+        meal: s.meal_id && mealName.has(s.meal_id) ? { id: s.meal_id, name: mealName.get(s.meal_id)! } : null,
+      })),
       archived: new Set(settings.data.archived_tabs),
     },
   };

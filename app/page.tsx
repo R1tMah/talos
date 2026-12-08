@@ -2,6 +2,8 @@
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FormSheet } from "@/components/FormSheet";
+import { SavedSpendChips } from "@/components/SavedSpends";
+import { FLAGS } from "@/lib/flags";
 import { IconArrowUp, IconMic, IconStop } from "@/components/Icons";
 import { ResultCard, type CardHandlers } from "@/components/ResultCard";
 import { TalosAvatar } from "@/components/TalosAvatar";
@@ -82,6 +84,15 @@ export default function ChatPage() {
     const h = composerRef.current?.offsetHeight ?? 72;
     document.documentElement.style.setProperty("--composer-h", `${h}px`);
   }, [text, chips.length]);
+
+  // The composer also grows when a row appears in it after loading (saved spendings).
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty("--composer-h", `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const append = (...m: Msg[]) => setMsgs((xs) => [...xs, ...m]);
   const reply = (card: ChatCard): Msg => ({ id: uid(), role: "app", card, ts: Date.now() });
@@ -348,6 +359,8 @@ export default function ChatPage() {
       </main>
 
       <div className="composer" ref={composerRef}>
+        {/* Spending picked: saved spendings as one-tap logs for today (Finances > Spending has the full list). */}
+        {chosen === "spending" && !eod && FLAGS.finances && !archived?.has("spending") && <SavedSpendChips />}
         <div className="tab-chips" role="group" aria-label="Log to a tab">
           {[...first, ...rest].map((c, i) => (
             <Fragment key={c.key}>

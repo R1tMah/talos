@@ -17,7 +17,7 @@ const TABLES = [
   "finance_transactions", "checking_balances", "vanguard_holdings", "net_worth_snapshots", "spending",
   "curriculums", "curriculum_modules", "module_messages",
   "mock_sessions", "mock_questions", "mock_answers",
-  "life_experiences", "chess_notes",
+  "life_experiences", "chess_notes", "saved_spends",
   "resume_templates", "application_resumes", "resume_entries", "resume_bullets", "resume_skill_lines",
 ] as const satisfies readonly (keyof Database["public"]["Tables"])[];
 

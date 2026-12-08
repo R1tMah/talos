@@ -131,10 +131,33 @@ function finish(r: UndoResult): UndoResult {
  * Call after a successful write from a tab: shows "Saved: ... · Undo".
  * `out` is the jsonb a write function returned ({ row, action_id }).
  */
-export function announceWrite(table: string, out: { row?: Json; action_id?: string | null } | null) {
+export function announceWrite(table: string, out: { row?: Json; action_id?: string | null; action_ids?: string[] | null } | null) {
   if (!out?.action_id) return; // unchanged text etc.: nothing was written
   const row = out.row as Row | undefined;
   const verb = row?.deleted_at ? "Deleted" : "Saved";
   const actionId = out.action_id;
-  showToast({ text: `${verb}: ${describeRow(table, row ?? null)}`, action: { label: "Undo", run: () => undo(actionId) } });
+  // One write that changed several rows (e.g. a saved spending taking a meal's link from
+  // another one) lists every action; the one Undo reverts them all, newest first.
+  const all = [actionId, ...(out.action_ids ?? []).filter((id) => id !== actionId).reverse()];
+  const run = all.length > 1 ? () => void revertAll(all, actionId) : () => void undo(actionId);
+  showToast({ text: `${verb}: ${describeRow(table, row ?? null)}`, action: { label: "Undo", run } });
+}
+
+/**
+ * Reverts several actions of one write, all or none (undo_actions runs them in one
+ * transaction), and says what happened to `main`. Its Redo replays them in the opposite
+ * order, so a link that moved between rows moves back cleanly.
+ */
+export async function revertAll(ids: string[], main: string): Promise<void> {
+  const { data, error } = await createClient().rpc("undo_actions", { p_ids: ids, p_main: main });
+  const out = data as { status?: string; kind?: string; action?: ActionRow; redo_ids?: string[] } | null;
+  if (error || out?.status !== "done") {
+    showToast({ text: out?.status === "conflict" ? "That entry changed since, so nothing was undone." : "Failed, so nothing was undone.", tone: "error" });
+    return;
+  }
+  dataChanged();
+  const text = out.action ? `${out.kind === "redo" ? "Redid" : "Undid"}: ${describeAction(out.action)}` : "Done";
+  // Redo ids come back in the order undone; main was first, so it's last on the way back.
+  const back = [...(out.redo_ids ?? [])].reverse();
+  showToast({ text, action: back.length ? { label: "Redo", run: () => void revertAll(back, back[back.length - 1]) } : undefined });
 }

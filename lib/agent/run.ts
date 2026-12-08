@@ -161,7 +161,7 @@ Job applications go by the owner's verb: "apply to X" (want to, need to, remind 
 
 Call one tool per distinct item in the message; a message can hold several. A saved meal with changes is one item: what was left out and what came with it go in that log_saved_meal call, not separate calls. Foods and saved meals are matched against the owner's lists in the context; copy names the way the owner wrote them. Copy only what the owner actually wrote. Never estimate, calculate, convert units or fill in defaults: if a field wasn't said, leave it null. Dates are handled by code; only set days_ago when the owner names another day.
 
-Money spent with an amount ("$14 chipotle", "uber 18.40") is log_spending. If what they paid for is food or drink they had, also call log_food for the food (a priced meal is both); a non-food purchase is log_spending only. A purchase named after one of the owner's saved spendings (in the context, by name or other name) is log_saved_spend instead of log_spending, with or without an amount.
+Money spent with an amount ("$14 chipotle", "uber 18.40") is log_spending. If what they paid for is food or drink they had, also call log_food for the food (a priced meal is both); a non-food purchase is log_spending only. A purchase named after one of the owner's saved spendings (in the context, by name or other name) is log_saved_spend instead of log_spending, with or without an amount. A saved meal and a saved spending linked to each other (marked "logs both" in the context) are one item: call only one of them, whichever the owner named.
 
 Something recommended to the owner (a book, show, album, restaurant, trip, hobby, money move) is add_experience; finishing something from that list ("I finished Atomic Habits", "checked off the Japan trip") is complete_experience. "Sarah recommended…" names who recommended it, not a callback or journal entry.
 
@@ -197,7 +197,8 @@ export async function callModel(ctx: Ctx, only?: readonly string[]): Promise<Cal
           const items = m.items.length
             ? `; ingredients: ${m.items.map((i) => `${i.servings === 1 ? "" : `${i.servings}× `}${foodName.get(i.foodId) ?? "?"}`).join(", ")}`
             : "";
-          return `- ${m.name} (per ${m.unit})${aliases}${items}`;
+          const spend = m.spend ? `; logs both with saved spending ${m.spend.name}` : "";
+          return `- ${m.name} (per ${m.unit})${aliases}${items}${spend}`;
         })
         .join("\n")
     : "(none)";
@@ -205,7 +206,9 @@ export async function callModel(ctx: Ctx, only?: readonly string[]): Promise<Cal
     ? ctx.foods.map((f) => `- ${f.name} (per ${f.unit})${f.aliases.length ? `; aliases: ${f.aliases.join(", ")}` : ""}`).join("\n")
     : "(none)";
   const spends = ctx.savedSpends?.length
-    ? ctx.savedSpends.map((s) => `- ${s.name} (${s.amount == null ? "amount varies" : `$${s.amount.toFixed(2)}`}, ${s.category})${s.aliases.length ? `; aliases: ${s.aliases.join(", ")}` : ""}`).join("\n")
+    ? ctx.savedSpends
+        .map((s) => `- ${s.name} (${s.amount == null ? "amount varies" : `$${s.amount.toFixed(2)}`}, ${s.category})${s.aliases.length ? `; aliases: ${s.aliases.join(", ")}` : ""}${s.meal ? `; logs both with saved meal ${s.meal.name}` : ""}`)
+        .join("\n")
     : "(none)";
   try {
     const res = await anthropic().messages.create({
@@ -282,12 +285,63 @@ async function candidates(calls: Call[], ctx: Ctx) {
   return out;
 }
 
+/**
+ * A saved meal and a saved spending linked to each other log both from either one. When a
+ * message's calls name both halves of one pair for the same day ("burrito bowl from
+ * chipotle"), they may be one purchase or two, so neither is logged on a guess: the pair
+ * becomes one "which did you mean" card with both readings, and the owner picks. Returns
+ * the call indexes paired up this way.
+ */
+export async function linkedTwins(calls: Call[], ctx: Ctx): Promise<[number, number][]> {
+  const checks = await Promise.all(
+    calls.map((c) => (c.name === "log_saved_meal" || c.name === "log_saved_spend" ? TOOLS[c.name].check!(c.input, ctx) : null)),
+  );
+  // Every reading of a call: its resolved args, or each "did you mean" option's.
+  const readings = (k: number): Resolved[] => {
+    const r = checks[k];
+    if (!r) return [];
+    if (r.status === "ready" || r.status === "missing") return [r.resolved];
+    if (r.status === "ambiguous") return r.options.map((o) => o.resolved);
+    return [];
+  };
+  const mealOfSpend = (x: Resolved) => ctx.savedSpends?.find((s) => s.id === x.saved_id)?.meal?.id;
+  const pairs: [number, number][] = [];
+  const used = new Set<number>();
+  calls.forEach((c, i) => {
+    if (c.name !== "log_saved_spend" || used.has(i)) return;
+    const spends = readings(i);
+    const j = calls.findIndex((m, k) =>
+      m.name === "log_saved_meal" && !used.has(k)
+      && readings(k).some((x) => spends.some((y) => mealOfSpend(y) === x.meal_id && y.date === x.date)));
+    if (j < 0) return;
+    used.add(i).add(j);
+    pairs.push([j, i]);
+  });
+  return pairs;
+}
+
 export async function decide(rawCalls: Call[], ctx: Ctx, threshold: number, propose: Propose): Promise<ChatCard[]> {
   const calls = chainEventStarts(rawCalls);
   const alts = await candidates(calls, ctx);
   const runnerUp = Math.max(0, ...alts.map((a) => a.confidence));
-  const writes = calls.filter((c) => c.name !== "no_match" && TOOLS[c.name]?.check);
+  const all = calls.filter((c) => c.name !== "no_match" && TOOLS[c.name]?.check);
   const cards: ChatCard[] = [];
+  // Both halves of a linked saved meal and saved spending: one card, the owner picks.
+  const twins = await linkedTwins(all, ctx);
+  for (const pair of twins) {
+    const options: CardOption[] = [];
+    for (const k of pair) {
+      const check = await TOOLS[all[k].name].check!(all[k].input, ctx);
+      // A reading still missing a value is offered as is: committing it asks for the value.
+      const fromCheck = check.status === "missing"
+        ? [{ tool: TOOLS[all[k].name].display, fields: [["", check.title]] as [string, string][], proposalId: await propose(all[k].name, check.resolved, true), tab: tabOf(all[k].name, check.resolved) ?? undefined }]
+        : await optionsFrom(all[k].name, check, propose);
+      options.push(...fromCheck.slice(0, 2));
+    }
+    cards.push({ kind: "unsure", title: "One purchase, or two? Each logs the meal and the spending.", options });
+  }
+  const paired = new Set(twins.flat());
+  const writes = all.filter((_, i) => !paired.has(i));
   const saved: { name: string; resolved: Resolved }[] = [];
 
   for (const call of writes) {
@@ -342,7 +396,7 @@ export async function decide(rawCalls: Call[], ctx: Ctx, threshold: number, prop
     if (left) cards.push(left);
   }
 
-  if (!writes.length) {
+  if (!all.length) {
     const options: CardOption[] = [];
     for (const a of alts.sort((x, y) => y.confidence - x.confidence)) if (options.length < 3) options.push(...(await optionsFrom(a.name, a.check, propose)));
     cards.push(options.length ? { kind: "unsure", options: options.slice(0, 3) } : { kind: "failed", detail: "Couldn't tell where this goes." });
@@ -410,6 +464,7 @@ async function commitCards(name: string, resolved: Resolved, ctx: Pick<Ctx, "db"
   if (tab && archived.has(tab)) return [{ kind: "failed", detail: archivedMessage(tab) }];
   const out = await tool.commit(resolved, ctx.db);
   if (out.status === "confirm") return [{ kind: "confirm", title: out.title, changes: out.changes, proposalId: await propose(out.tool, out.resolved) }];
+  if (out.status === "missing") return [{ kind: "missing", title: out.title, missing: out.missing, proposalId: await propose(out.tool, out.resolved) }];
   if (out.status === "failed") return [{ kind: "failed", detail: out.detail }];
   const cards: ChatCard[] = [{ kind: "saved", label: out.label, actionId: out.actionId, ...(out.googleEvent ? { googleEvent: out.googleEvent } : {}) }];
   for (const extra of out.also ?? []) cards.push({ kind: "saved", label: extra.label, actionId: extra.actionId });

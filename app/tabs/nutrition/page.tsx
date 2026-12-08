@@ -14,8 +14,9 @@ import { Fab, ScreenHeader, SectionTitle, Segmented, Tag } from "@/components/ui
 import { addDays, fmtDay, fmtDow, fmtNum, fromISO, logicalToday, weekStart } from "@/lib/date";
 import {
   nutritionApi, useNutritionData, type Food, type FoodInput, type FoodSource, type LogEntry, type Macros, type Meal, type MealInput,
-  type WriteResult,
+  type MealItem, type SpendChoice, type WriteResult,
 } from "@/lib/nutritionData";
+import { linkOptions, mealSpend, NO_MEAL, pickByName, priceToOffer } from "@/lib/savedSpendLinks";
 
 type View = "log" | "meals" | "foods";
 
@@ -31,12 +32,18 @@ const PORTION_FIELDS: Field[] = [
   { name: "date", label: "Date", type: "date" },
 ];
 
-const MEAL_FIELDS: Field[] = [
+// With saved spendings, a meal can link to one: logging either logs both, and the link
+// takes the place of the price (a linked saved spending with no amount takes the price).
+const mealFields = (spends: SpendChoice[]): Field[] => [
   { name: "name", label: "Name", full: true },
   { name: "aliases", label: "Aliases", full: true, placeholder: "Comma separated, e.g. flatbread dinner" },
   { name: "unit", label: "One portion is", placeholder: "serving, oz, scoop" },
   ...MACROS,
-  { name: "price", label: "Price ($ per portion)", type: "number", optional: true, placeholder: "Optional: logging it adds spending" },
+  {
+    name: "price", label: spends.length ? "Price ($ per portion, if no saved spending)" : "Price ($ per portion)", type: "number", optional: true,
+    placeholder: "Optional: logging it adds spending",
+  },
+  ...(spends.length ? [{ name: "spend", label: "Also logs saved spending", type: "select", options: linkOptions(spends.map((x) => x.name)), full: true } as Field] : []),
 ];
 
 const FOOD_FIELDS: Field[] = [
@@ -119,6 +126,8 @@ type SheetState =
   | { kind: "typed"; row?: LogEntry }
   | { kind: "portions"; row: LogEntry }
   | { kind: "logMeal"; meal?: Meal }
+  | { kind: "spendAmount"; meal: Meal; log: (each: number) => void }
+  | { kind: "priceOffer"; row?: Meal; values: Record<string, unknown>; spend: string; price: number }
   | { kind: "logFood"; food: Food }
   | { kind: "mealHub"; meal: Meal }
   | { kind: "ingredients"; meal: Meal }
@@ -164,7 +173,68 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
     );
   }
 
-  const { entries, days, targets, meals, foods } = data;
+  const { entries, days, targets, meals, foods, spends } = data;
+
+  /**
+   * Saves the meal's details, and its saved-spending link when that changed: one write as far
+   * as Undo goes. Linking a saved spending with no amount to a meal with a price first offers
+   * the price as its amount.
+   */
+  const saveMeal = async (row: Meal | undefined, v: Record<string, unknown>, usePrice?: boolean) => {
+    const input = mealOf(v);
+    const picked = pickByName(spends, v.spend);
+    const linkChanged = spends.length > 0 && (picked?.id ?? null) !== (row?.spend?.id ?? null);
+    if (linkChanged && picked && usePrice === undefined && priceToOffer(picked.amount, input.price) != null) {
+      setSheet({ kind: "priceOffer", row, values: v, spend: picked.name, price: input.price! });
+      return;
+    }
+    setSheet(null);
+    const r = await nutritionApi.saveMealWithLink(row?.id ?? null, input, linkChanged ? { spend: picked, usePrice: usePrice === true } : undefined);
+    if (r.status === "link_failed") {
+      setNotice({ text: `Saved ${input.name}, but its saved spending link didn't change.`, ok: false });
+      await reload();
+    } else await run(Promise.resolve(r));
+  };
+
+  /**
+   * Logs a meal; one linked to a saved spending with no amount asks for the amount first.
+   * `each` is that amount, and `spendFor` the saved spending it was asked for: if the link
+   * has moved since, nothing is written.
+   */
+  const logMeal = async (meal: Meal, portions: number, d: string, minus: MealItem[], extra: MealItem[], each?: number, spendFor?: string | null) => {
+    const s = mealSpend(meal, portions, each);
+    if (s?.kind === "ask") {
+      const id = meal.spend?.id ?? null;
+      setSheet({ kind: "spendAmount", meal, log: (x) => void logMeal(meal, portions, d, minus, extra, x, id) });
+      return;
+    }
+    setSheet(null);
+    // Extras (more of an ingredient, or a food not in the meal) are their own entries, each with its own Undo.
+    const more = extra.length ? ` Plus ${extra.map((x) => `${grams(x.servings)}× ${foodById.get(x.foodId)?.name ?? "food"}`).join(", ")}.` : "";
+    const r = await nutritionApi.logMeal(d, meal.id, portions, minus, each, spendFor ?? meal.spend?.id);
+    if (r.status === "link_changed") {
+      setNotice({ text: `${meal.name}'s saved spending changed since, so nothing was logged. Log it again.`, ok: false });
+      await reload();
+      return;
+    }
+    if (r.status === "missing_amount") {
+      await reload();
+      setSheet({ kind: "spendAmount", meal, log: (x) => void logMeal(meal, portions, d, minus, extra, x, r.spendId) });
+      return;
+    }
+    // Nothing logged (the meal was deleted meanwhile, say): its extras aren't logged either.
+    if (r.status !== "saved") return void (await run(Promise.resolve(r)));
+    // What was spent comes from what the database wrote, not from this screen's copy of the link.
+    const spent = r.status !== "saved" ? ""
+      : r.spent ? ` Added ${money(r.spent.amount)} to spending (${r.spent.what}).`
+      : r.spendMissing ? ` No spending logged: ${r.spendMissing} has no amount now.` : "";
+    await run(Promise.resolve(r), `Logged ${meal.name} to ${fmtDay(d)}.${more}${spent}`);
+    for (const x of extra) {
+      const r = await nutritionApi.logFood(d, x.foodId, x.servings);
+      if (r.status !== "saved") setNotice({ text: `Logged ${meal.name}, but not the extra ${foodById.get(x.foodId)?.name ?? "food"}.`, ok: false });
+    }
+    if (extra.length) await reload();
+  };
   const foodById = new Map(foods.map((f) => [f.id, f]));
   const usedIn = (f: Food) => meals.filter((m) => m.items.some((i) => i.foodId === f.id)).length;
   const day = days.find((d) => d.date === date);
@@ -320,7 +390,7 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
                   <div className="cell-main">{r.name}</div>
                   <div className="cell-sub">
                     per {r.unit}
-                    {r.price != null && ` · ${money(r.price)}`}
+                    {r.spend ? ` · + ${r.spend.name}${r.spend.amount != null ? ` ${money(r.spend.amount)}` : ""}` : r.price != null && ` · ${money(r.price)}`}
                     {r.aliases.length > 0 && ` · ${r.aliases.join(", ")}`}
                   </div>
                   {r.items.length > 0 && <div className="ing-summary">{itemsSummary(r.items, foodById)}</div>}
@@ -472,19 +542,30 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
           initialMealId={sheet.meal?.id}
           initialDate={date}
           onClose={() => setSheet(null)}
-          onLog={async (mealId, portions, d, minus, extra) => {
-            const meal = meals.find((m) => m.id === mealId)!;
-            const spent = meal.price == null ? "" : ` Added ${money(Math.max(0.01, Math.round(meal.price * portions * 100) / 100))} to spending.`;
-            setSheet(null);
-            // Extras (more of an ingredient, or a food not in the meal) are their own entries, each with its own Undo.
-            const more = extra.length ? ` Plus ${extra.map((x) => `${grams(x.servings)}× ${foodById.get(x.foodId)?.name ?? "food"}`).join(", ")}.` : "";
-            await run(nutritionApi.logMeal(d, mealId, portions, minus), `Logged ${meal.name} to ${fmtDay(d)}.${more}${spent}`);
-            for (const x of extra) {
-              const r = await nutritionApi.logFood(d, x.foodId, x.servings);
-              if (r.status !== "saved") setNotice({ text: `Logged ${meal.name}, but not the extra ${foodById.get(x.foodId)?.name ?? "food"}.`, ok: false });
-            }
-            if (extra.length) await reload();
-          }}
+          onLog={(mealId, portions, d, minus, extra) => void logMeal(meals.find((m) => m.id === mealId)!, portions, d, minus, extra)}
+        />
+      )}
+
+      {sheet?.kind === "priceOffer" && (
+        <Sheet title="Use the meal's price?" onClose={() => setSheet(null)}>
+          <p className="muted" style={{ margin: 0 }}>
+            {sheet.spend} has no amount. Linked, it&apos;s this meal&apos;s price instead of {money(sheet.price)}. Use {money(sheet.price)} as its amount, or ask each time?
+          </p>
+          <div className="sheet-actions">
+            <button type="button" className="btn" onClick={() => void saveMeal(sheet.row, sheet.values, false)}>Ask each time</button>
+            <button type="button" className="btn btn-primary" onClick={() => void saveMeal(sheet.row, sheet.values, true)}>Use {money(sheet.price)}</button>
+          </div>
+        </Sheet>
+      )}
+
+      {sheet?.kind === "spendAmount" && (
+        <FormSheet
+          title={`${sheet.meal.spend?.name ?? "Spending"}: how much?`}
+          fields={[{ name: "amount", label: "Amount ($ per portion)", type: "number", step: "0.01", full: true }]}
+          validate={(v) => (typeof v.amount === "number" && Number.isFinite(v.amount) && Math.round(v.amount * 100) > 0 ? null : "Amount must be at least $0.01.")}
+          initial={{ amount: "" }}
+          onClose={() => setSheet(null)}
+          onSubmit={(v) => sheet.log(Math.round((v.amount as number) * 100) / 100)}
         />
       )}
 
@@ -531,17 +612,17 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
       {sheet?.kind === "meal" && (
         <FormSheet
           title={sheet.row ? "Edit saved meal" : "Add saved meal"}
-          fields={MEAL_FIELDS}
+          fields={mealFields(spends)}
           confirm={!!sheet.row}
           validate={checkMeal}
-          initial={sheet.row ? { ...sheet.row, aliases: sheet.row.aliases.join(", ") } : { unit: "serving" }}
+          initial={
+            sheet.row
+              ? { ...sheet.row, aliases: sheet.row.aliases.join(", "), spend: sheet.row.spend?.name ?? NO_MEAL }
+              : { unit: "serving", spend: NO_MEAL }
+          }
           onClose={() => setSheet(null)}
           onDelete={sheet.row ? () => (run(nutritionApi.removeMeal(sheet.row!.id)), setSheet(null)) : undefined}
-          onSubmit={(v) => {
-            if (sheet.row) run(nutritionApi.updateMeal(sheet.row.id, mealOf(v)));
-            else run(nutritionApi.saveMeal(mealOf(v)));
-            setSheet(null);
-          }}
+          onSubmit={(v) => void saveMeal(sheet.row, v)}
         />
       )}
     </main>

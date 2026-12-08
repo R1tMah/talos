@@ -1743,10 +1743,12 @@ export type Database = {
         ]
       }
       saved_spends: {
-        Row: { aliases: string[]; amount: number | null; category: string; created_at: string; deleted_at: string | null; id: string; name: string }
-        Insert: { aliases?: string[]; amount?: number | null; category?: string; created_at?: string; deleted_at?: string | null; id?: string; name: string }
-        Update: { aliases?: string[]; amount?: number | null; category?: string; created_at?: string; deleted_at?: string | null; id?: string; name?: string }
-        Relationships: []
+        Row: { aliases: string[]; amount: number | null; category: string; created_at: string; deleted_at: string | null; id: string; meal_id: string | null; name: string }
+        Insert: { aliases?: string[]; amount?: number | null; category?: string; created_at?: string; deleted_at?: string | null; id?: string; meal_id?: string | null; name: string }
+        Update: { aliases?: string[]; amount?: number | null; category?: string; created_at?: string; deleted_at?: string | null; id?: string; meal_id?: string | null; name?: string }
+        Relationships: [
+          { foreignKeyName: "saved_spends_meal_id_fkey"; columns: ["meal_id"]; isOneToOne: false; referencedRelation: "saved_meals"; referencedColumns: ["id"] },
+        ]
       }
       saved_meals: {
         Row: {
@@ -2742,8 +2744,11 @@ export type Database = {
         Returns: Json
       }
       apply_inbox_update: { Args: { p_id: string }; Returns: Json }
-      save_saved_spend: { Args: { p_name: string; p_aliases: string[]; p_amount: number | null; p_category: string; p_tool?: string }; Returns: Json }
-      update_saved_spend: { Args: { p_id: string; p_name: string; p_aliases: string[]; p_amount: number | null; p_category: string; p_tool?: string }; Returns: Json }
+      save_saved_spend: { Args: { p_name: string; p_aliases: string[]; p_amount: number | null; p_category: string; p_tool?: string; p_meal_id?: string | null }; Returns: Json }
+      update_saved_spend: { Args: { p_id: string; p_name: string; p_aliases: string[]; p_amount: number | null; p_category: string; p_tool?: string; p_meal_id?: string | null; p_set_meal?: boolean }; Returns: Json }
+      set_meal_spend: { Args: { p_meal_id: string; p_spend_id: string | null; p_tool?: string; p_amount_if_blank?: number | null }; Returns: Json }
+      undo_actions: { Args: { p_ids: string[]; p_main: string }; Returns: Json }
+      unlink_meal_spends: { Args: { p_meal_id: string; p_except: string | null; p_tool: string }; Returns: string }
       delete_saved_spend: { Args: { p_id: string; p_tool?: string }; Returns: Json }
       log_saved_spend: { Args: { p_date: string; p_id: string; p_count?: number; p_amount?: number | null; p_tool?: string }; Returns: Json }
       letter_picture_counts: {
@@ -3064,6 +3069,9 @@ export type Database = {
           p_minus?: Json
           p_portions?: number
           p_spend?: boolean
+          p_spend_amount?: number | null
+          p_require_amount?: boolean
+          p_spend_for?: string | null
           p_tool?: string
         }
         Returns: Json

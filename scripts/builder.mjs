@@ -2,7 +2,8 @@
 // Builders: background Claude Code sessions that each make one change in their own worktree,
 // on their own branch, while you (or the session that briefed them) keep working.
 //
-//   npm run builder -- start <name> <brief.md> [--from <branch>] [--model <model>]
+//   npm run builder -- start <name> <brief.md> [--from <branch>] [--model <model>] [--wait]
+//   npm run builder -- wait <name> [<name> ...]
 //   npm run builder -- status
 //   npm run builder -- log <name> [--all]
 //   npm run builder -- resume <name> [message]
@@ -11,6 +12,12 @@
 // A builder lives in .claude/worktrees/<name> on branch <name>. Its brief, process id,
 // progress notes and log sit in that worktree's .builder/ folder, which git ignores.
 // It commits but never pushes or merges: review its branch, then merge it yourself.
+//
+// A builder is its own process, so nothing tells the session that started it when it ends.
+// \`wait\` is how a session finds out: it blocks until each named builder has stopped, prints
+// how each one ended, and exits 0 only if every one finished without an error. A Claude Code
+// session runs it as a background command, which wakes the session when it exits.
+// \`start --wait\` waits the same way right after launching.
 // Set CLAUDE_BIN if `claude` isn't on your PATH.
 
 import { spawn, spawnSync } from "node:child_process";
@@ -32,7 +39,9 @@ const RULES = `You are a TALOS builder: a background Claude Code session working
 
 const [command, ...args] = process.argv.slice(2);
 const main = worktrees()[0].path;
-const commands = { start, status, log, resume, stop };
+const commands = { start, wait, status, log, resume, stop };
+const POLL_MS = 5000;
+const VALUE_FLAGS = new Set(["--from", "--model"]); // the flags followed by a value
 
 if (!commands[command]) {
   console.error("usage: npm run builder -- start|status|log|resume|stop ... (see scripts/builder.mjs)");
@@ -41,8 +50,8 @@ if (!commands[command]) {
 commands[command](args);
 
 function start(args) {
-  const [name, briefFile] = args.filter((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
-  if (!name || !briefFile) die("usage: npm run builder -- start <name> <brief.md> [--from <branch>] [--model <model>]");
+  const [name, briefFile] = args.filter((a, i) => !a.startsWith("--") && !VALUE_FLAGS.has(args[i - 1]));
+  if (!name || !briefFile) die("usage: npm run builder -- start <name> <brief.md> [--from <branch>] [--model <model>] [--wait]");
   if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) die("name: lowercase letters, digits and dashes only");
   const brief = resolve(process.cwd(), briefFile);
   if (!existsSync(brief)) die(`no brief at ${brief}`);
@@ -71,21 +80,40 @@ function start(args) {
   copyFileSync(brief, join(dir, ".builder", "brief.md"));
   launch(name, ["-p", "Your brief is in .builder/brief.md. Read it, then do the work.", ...modelArgs(args)]);
   console.log(`Builder ${name} started in ${dir}. Check on it with \`npm run builder -- status\`.`);
+  if (args.includes("--wait")) return wait([name]);
+  console.log(`To be told when it ends, run \`npm run builder -- wait ${name}\` in the background.`);
+}
+
+async function wait(args) {
+  const names = args.filter((a) => !a.startsWith("--"));
+  if (!names.length) die("usage: npm run builder -- wait <name> [<name> ...]");
+  for (const name of names) stateOf(name); // an unknown name fails now, not after the others end
+  console.log(`Waiting for ${names.join(", ")}…`);
+  const pending = new Set(names);
+  while (pending.size) {
+    for (const name of pending) if (!stateOf(name).running) pending.delete(name);
+    if (pending.size) await new Promise((r) => setTimeout(r, POLL_MS));
+  }
+  const ended = names.map((name) => ({ name, ...outcome(stateOf(name)) }));
+  for (const e of ended) console.log(`${e.name}: ${e.text}`);
+  console.log("Review a branch with `npm run builder -- log <name>` and its .builder/progress.md.");
+  process.exit(ended.every((e) => e.ok) ? 0 : 1);
+}
+
+/** How a builder that isn't running ended, for status and wait. */
+function outcome(state) {
+  if (state.running) return { ok: false, text: "running" };
+  if (!state.result) return { ok: false, text: "stopped before finishing" };
+  if (state.result.is_error) return { ok: false, text: `failed: ${oneLine(state.result.result ?? state.result.subtype)}` };
+  return { ok: true, text: `finished: ${oneLine(state.result.result)}` };
 }
 
 function status() {
   const builders = worktrees().filter((wt) => builderState(wt.path));
   if (!builders.length) return console.log("No builders.");
   for (const wt of builders) {
-    const state = builderState(wt.path);
     const ahead = wt.branch ? git(["rev-list", "--count", `main..${wt.branch}`], main) : "?";
-    let line = "running";
-    if (!state.running) {
-      if (!state.result) line = "stopped before finishing";
-      else if (state.result.is_error) line = `failed: ${oneLine(state.result.result ?? state.result.subtype)}`;
-      else line = `finished: ${oneLine(state.result.result)}`;
-    }
-    console.log(`${wt.branch ?? wt.path}  (${ahead} commits ahead of main)  ${line}`);
+    console.log(`${wt.branch ?? wt.path}  (${ahead} commits ahead of main)  ${outcome(builderState(wt.path)).text}`);
   }
 }
 

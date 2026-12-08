@@ -39,7 +39,13 @@ Next code.
   installed. Check on builders with `npm run builder -- status`, and read one's work with
   `npm run builder -- log <name>`. After a stop, or to answer a question it left in
   `.builder/progress.md`, run `npm run builder -- resume <name> [message]`.
-  A builder commits but never pushes or merges.
+  A builder commits but never pushes or merges. `claude` may not be on PATH (the VS Code
+  extension ships its own copy): set `CLAUDE_BIN` to it if `start` can't find it.
+- **Nothing tells you when a builder ends.** It's its own process, not a subagent. Right
+  after starting one, run `npm run builder -- wait <name>` as a **background** command, or
+  start it with `--wait`, also in the background. `wait` exits when the builder stops,
+  printing how it ended (exit 0 only if it finished without an error), and that exit wakes
+  you up.
 - **A good brief** gives:
   - the goal and why it matters;
   - the files and docs to read;
@@ -47,8 +53,11 @@ Next code.
   - what's out of scope;
   - how to check the work is done.
   The builder knows only what the brief, `CLAUDE.md` and the code tell it.
-- **After a builder finishes**, review its branch, merge it into `main` yourself, then run
-  `npm run cleanup`. Cleanup lists each worktree and whether it can go: no uncommitted
+- **Reviews are done by builders.** The owner doesn't use Codex. When a change needs another
+  review round, brief a builder to do it.
+- **After a builder finishes**, review its branch: its log, `.builder/progress.md`, `git log`,
+  and `npx tsc --noEmit` plus `npm run test:unit` re-run in its worktree. Then merge it into
+  `main` yourself, and run `npm run cleanup`. Cleanup lists each worktree and whether it can go: no uncommitted
   changes, no builder running, and all its work in main, whether merged, rebased or
   squashed. `npm run cleanup -- --remove` removes those worktrees, and adding
   `--delete-branches` deletes their branches too. Ask the owner before removing anything.

@@ -1,4 +1,4 @@
-// Saved meals linked to saved spendings (20261201120000_saved_spend_links.sql): logging either
+// Saved meals linked to saved spendings (20261208140000_saved_spend_links.sql): logging either
 // logs both. These cover the code side: the shared helpers, chat's two tools, and the search.
 
 import { describe, expect, it } from "vitest";

@@ -10,7 +10,7 @@ import {
 } from "@/lib/jobAttachments";
 import { describeRow } from "@/lib/actionText";
 
-const migration = readFileSync(new URL("../../supabase/migrations/20261201130000_job_attachments.sql", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../../supabase/migrations/20261208150000_job_attachments.sql", import.meta.url), "utf8");
 
 describe("attachmentType", () => {
   it("takes the browser's type when it's allowed", () => {
@@ -129,8 +129,8 @@ describe("the migration", () => {
   });
   it("sorts after every other migration that redefines close_apply_reminders", () => {
     const dir = new URL("../../supabase/migrations/", import.meta.url);
-    const others = readdirSync(dir).filter((f) => f !== "20261201130000_job_attachments.sql" && /close_apply_reminders\(\)\s*\nreturns trigger/.test(readFileSync(new URL(f, dir), "utf8")));
-    for (const f of others) expect(f < "20261201130000_job_attachments.sql").toBe(true);
+    const others = readdirSync(dir).filter((f) => f !== "20261208150000_job_attachments.sql" && /close_apply_reminders\(\)\s*\nreturns trigger/.test(readFileSync(new URL(f, dir), "utf8")));
+    for (const f of others) expect(f < "20261208150000_job_attachments.sql").toBe(true);
   });
   it("grants no DELETE on the table and nothing to anon", () => {
     expect(migration).not.toMatch(/grant[^;]*delete[^;]*job_attachments/i);

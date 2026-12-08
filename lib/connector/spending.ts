@@ -5,7 +5,10 @@
 //
 // log_spending writes through saveSpending, the function chat's log_spending uses
 // (lib/agent/tools.ts), for today's logical day or a day the owner named within the last 7
-// (logDay in args.ts), with an amount the owner typed with a $.
+// (logDay in args.ts). The amount and what was bought come from the owner's message: written as
+// money ("$12", "12 bucks") and in their words, they log straight away; a bare number or a label
+// that isn't their words asks one question first (amountIn, wordsIn). With no category given,
+// guessSpendCategory picks one from words that nearly always mean it, else Other.
 // update_spending changes one existing entry through update_spending, the function the
 // Spending tab's edit uses (lib/spendingData.ts), which logs an actions row, so Undo puts the
 // old values back. Rows added from a bank transaction stay as Finances made them.
@@ -20,11 +23,12 @@ import {
   isSpendCategory, monthLabel, monthOf, monthSummary, rollingStart, rollingSummary, SPEND_CATEGORIES, SPENDING_SINCE, type Spend, type SpendCategory,
 } from "@/lib/spending";
 import { ask, CONFIRM_TOKEN_PROP, confirmGate, dateConflict, dayLabel, idArg, isOutcome, likePattern, logDay, noChange, ownerDay, pastDayLead, realDate, writtenDays } from "./args";
-import { moneyTyped } from "./food";
+import { amountIn } from "./amountIn";
+import { guessSpendCategory } from "./guessSpendCategory";
 import type { ConnectorTool, ToolOutcome } from "./types";
 import { fmtSetFor } from "./reminders";
 import { ownerToday } from "./weight";
-import { ownWords } from "./words";
+import { wordsIn } from "./wordsIn";
 
 export const LOG_SPENDING_TOOL = "mcp:log_spending";
 export const UPDATE_SPENDING_TOOL = "mcp:update_spending";
@@ -40,8 +44,10 @@ const logSpending: ConnectorTool = {
   description:
     "Logs money the owner spent to TALOS Spending, for today's logical day (days start at 4am), or for a day the owner named: date, YYYY-MM-DD, " +
     "today or up to 7 days back (older days are logged in TALOS, Finances > Spending). Today and yesterday log straight away; 2 to 7 days back asks first, naming the day. One call per purchase. " +
-    "amount is only an amount the owner typed with a $ ('$12', '$14.50'); what is what they bought, copied from their words; " +
-    "category is the closest of the fixed ones ('Other' if none fits). Food they ate with a price goes through log_food's price instead. " +
+    "amount is the amount the owner typed: as money ('$12', '12 bucks', '12 dollars') it logs straight away; a plain number ('spent 12 on lunch') asks them first. " +
+    "what is what they bought, in their words (their own phrase, or their words in another order); any other label asks them first. " +
+    "category is the closest of the fixed ones; leave it out when unsure and the tool guesses from the words (else Other), and the receipt says it was guessed. " +
+    "Food they ate with a price goes through log_food's price instead. " +
     "The result is saved (with a receipt), needs_input (ask its question; call again with confirmed true and the question's confirm_token only if they say yes), or refused (say why).",
   annotations: { readOnlyHint: false, destructiveHint: false },
   inputSchema: {
@@ -49,9 +55,9 @@ const logSpending: ConnectorTool = {
     additionalProperties: false,
     required: ["amount", "what", "source_text"],
     properties: {
-      amount: { type: "number", exclusiveMinimum: 0, description: "Dollars the owner typed with a $, e.g. 14.5 for '$14.50'." },
-      what: { type: "string", description: "What they bought or paid for, copied exactly from their words, without the amount." },
-      category: { type: "string", enum: [...SPEND_CATEGORIES], description: "The closest category. Defaults to Other." },
+      amount: { type: "number", exclusiveMinimum: 0, description: "The dollars the owner typed, e.g. 14.5 for '$14.50' or '14.50 bucks'." },
+      what: { type: "string", description: "What they bought or paid for, in their words, without the amount." },
+      category: { type: "string", enum: [...SPEND_CATEGORIES], description: "The closest category. Leave out when unsure: the tool guesses, else Other." },
       date: { type: "string", description: "YYYY-MM-DD by the 4am logical day, only when the owner named a day ('yesterday', 'on Monday'): today or up to 7 days back. Leave out for today." },
       confirmed: { type: "boolean", description: "True only after the owner said yes to a question this tool asked." },
       confirm_token: CONFIRM_TOKEN_PROP,
@@ -63,16 +69,16 @@ const logSpending: ConnectorTool = {
     const text = typeof input.source_text === "string" ? input.source_text : "";
     if (!text.trim()) return refused("source_text is required: pass the owner's exact words.", "missing_source_text");
     const amount = input.amount;
-    if (amount == null) return { status: "needs_input", question: "How much was it? Type it with a $ (\"$12\")." };
+    if (amount == null) return { status: "needs_input", question: "How much was it?" };
     if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) return refused("amount must be a number more than 0.", "bad_input");
-    if (!moneyTyped(amount, text)) {
-      return refused(`The owner didn't write $${amount}, so it can't be logged. An amount is written with a $.`, "not_in_source_text");
-    }
+    const written = amountIn(amount, text);
+    if (!written) return refused(`The owner didn't write ${amount}, so it can't be the amount.`, "not_in_source_text");
     if (typeof input.what !== "string" || !input.what.trim()) return { status: "needs_input", question: "What was it for?" };
-    const what = ownWords(input.what.trim(), text);
-    if (!what) return refused(`"${input.what}" isn't in the owner's words, so it can't be what was bought.`, "not_in_source_text");
+    const label = wordsIn(input.what, text);
+    const what = label.text;
     if (input.category != null && !isSpendCategory(input.category)) return refused(`category must be one of: ${SPEND_CATEGORIES.join(", ")}.`, "bad_input");
-    const category: SpendCategory = (input.category as SpendCategory | undefined) ?? "Other";
+    const guessed = input.category == null ? guessSpendCategory(what, text) : null;
+    const category: SpendCategory = (input.category as SpendCategory | undefined) ?? guessed ?? "Other";
     const cents = Math.round(amount * 100) / 100;
     const today = await ownerToday(db, now);
     if (!today) throw new Error("couldn't read settings");
@@ -81,8 +87,13 @@ const logSpending: ConnectorTool = {
     const conflict = dateConflict(date, text);
     if (conflict) return conflict;
     const plain = `Log ${money(cents)} for ${what} (${category}), ${fmtSetFor(date, today)}?`;
-    const lead = pastDayLead(date, today);
-    const question = lead ? `${lead} ${plain}` : cents > LARGE ? plain : null;
+    // Every reason to ask goes in one question; with none, it logs straight away.
+    const why = [
+      pastDayLead(date, today),
+      written === "bare" ? `The owner wrote ${amount} without a $ or "dollars".` : null,
+      label.match === "other" ? `"${what}" isn't in the owner's words.` : null,
+    ].filter((x): x is string => !!x);
+    const question = why.length ? `${why.join(" ")} ${plain}` : cents > LARGE ? plain : null;
     const gate = confirmGate(input, "log_spending", question, { date, amount: cents, what, category }, plain);
     if (gate) return gate;
     const out = await saveSpending(db, { date, amount: cents, what, category }, LOG_SPENDING_TOOL);
@@ -91,7 +102,7 @@ const logSpending: ConnectorTool = {
     return {
       status: "saved",
       receipt: {
-        summary: `Spent ${money(Number(row.amount))}, ${String(row.what)} (${String(row.category)}), ${fmtDay(String(row.logical_date))}.`,
+        summary: `Spent ${money(Number(row.amount))}, ${String(row.what)} (${String(row.category)}${guessed ? ", guessed: change it with update_spending if it's wrong" : ""}), ${fmtDay(String(row.logical_date))}.`,
         table: "spending",
         row_id: String(row.id),
         logical_date: String(row.logical_date),
@@ -99,6 +110,7 @@ const logSpending: ConnectorTool = {
         amount: Number(row.amount),
         what: String(row.what),
         category: String(row.category),
+        category_guessed: guessed != null,
       },
     };
   },
@@ -126,7 +138,7 @@ const updateSpending: ConnectorTool = {
   description:
     "Changes one spending entry the owner already logged ('I paid $14 for that, not $12', 'that was Transport', 'that was yesterday'). Not for new spending (log_spending). " +
     "Find it by spending_id (from a receipt's row_id or an option this tool returned), or by what (words from the entry, e.g. 'uber'), optionally with its current amount and its day. " +
-    "Then only what the owner changes: new_amount (only an amount they typed with a $), new_what (their words), new_category (one of the fixed ones), " +
+    "Then only what the owner changes: new_amount (the amount they typed; a plain number without a $ or 'dollars' asks first), new_what (their words; any other label asks first), new_category (one of the fixed ones), " +
     "new_date (YYYY-MM-DD by the 4am logical day: today or earlier, within a year). Everything else stays as it is. " +
     "Entries added from a bank transaction can't be changed here. Returns saved (with a receipt: each change from and to), " +
     "needs_input (when it lists options, show the owner the entries without the ids and call again with spending_id set to the one they pick; " +
@@ -141,7 +153,7 @@ const updateSpending: ConnectorTool = {
       what: { type: "string", description: "Words from the entry to find it by, e.g. 'uber'. Not needed with spending_id." },
       amount: { type: "number", exclusiveMinimum: 0, description: "The entry's current amount, to narrow the search. Leave out if not known." },
       date: { type: "string", description: "The entry's day (YYYY-MM-DD), to narrow the search. Leave out if not known." },
-      new_amount: { type: "number", exclusiveMinimum: 0, description: "The right amount, only as the owner typed it with a $ (14 for '$14')." },
+      new_amount: { type: "number", exclusiveMinimum: 0, description: "The right amount, as the owner typed it (14 for '$14' or '14 bucks')." },
       new_what: { type: "string", description: "What it was for, in the owner's words. Leave out unless they change it." },
       new_category: { type: "string", enum: [...SPEND_CATEGORIES], description: "The category, when the owner changes it." },
       new_date: { type: "string", description: "The right day, YYYY-MM-DD, when the owner changes it: today or earlier, within a year." },
@@ -161,16 +173,21 @@ const updateSpending: ConnectorTool = {
 
     // ---- The changes, each checked on its own.
     const change: { amount?: number; what?: string; category?: SpendCategory; date?: string } = {};
+    // Reasons to ask before saving (a bare amount, a label not in the owner's words), in one question.
+    const why: string[] = [];
     if (input.new_amount != null) {
       const a = input.new_amount;
       if (typeof a !== "number" || !Number.isFinite(a) || a <= 0) return refused("new_amount must be a number more than 0.", "bad_input");
-      if (!moneyTyped(a, text)) return refused(`The owner didn't write $${a}, so it can't be the new amount. An amount is written with a $.`, "not_in_source_text");
+      const written = amountIn(a, text);
+      if (!written) return refused(`The owner didn't write ${a}, so it can't be the new amount.`, "not_in_source_text");
+      if (written === "bare") why.push(`The owner wrote ${a} without a $ or "dollars".`);
       change.amount = Math.round(a * 100) / 100;
     }
     if (input.new_what != null) {
-      const w = typeof input.new_what === "string" && input.new_what.trim() ? ownWords(input.new_what.trim(), text) : null;
-      if (!w) return refused(`"${String(input.new_what)}" isn't in the owner's words, so it can't be what it was for.`, "not_in_source_text");
-      change.what = w;
+      if (typeof input.new_what !== "string" || !input.new_what.trim()) return ask("What was it for?");
+      const w = wordsIn(input.new_what, text);
+      if (w.match === "other") why.push(`"${w.text}" isn't in the owner's words.`);
+      change.what = w.text;
     }
     if (input.new_category != null) {
       if (!isSpendCategory(input.new_category)) return refused(`new_category must be one of: ${SPEND_CATEGORIES.join(", ")}.`, "bad_input");
@@ -260,7 +277,8 @@ const updateSpending: ConnectorTool = {
     const line = diffs.map((k) => `${k} ${(show[k] as (v: unknown) => string)(old[k])} → ${(show[k] as (v: unknown) => string)(next[k])}`).join(", ");
 
     const plain = `Change ${label}: ${line}?`;
-    const gate = confirmGate(input, "update_spending", diffs.includes("amount") && next.amount > LARGE ? plain : null, { id: row.id, old, next }, plain);
+    const question = why.length ? `${why.join(" ")} ${plain}` : diffs.includes("amount") && next.amount > LARGE ? plain : null;
+    const gate = confirmGate(input, "update_spending", question, { id: row.id, old, next }, plain);
     if (gate) return gate;
 
     const out = await rpc(db, "update_spending", {

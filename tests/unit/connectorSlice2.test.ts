@@ -558,21 +558,38 @@ describe("log_spending", () => {
   });
 
   it.each([
-    ["without a $", "uber home 18.40"],
     ["a different amount", "uber home $18"],
     ["a negative one", "uber refund -$18.40"],
+    ["part of a date", "uber home 12/3"],
+    ["part of another number", "uber home 600cal"],
   ])("an amount %s is refused", async (_, src) => {
     const m = model();
-    expect(await run(m, "log_spending", { amount: 18.4, what: "uber", source_text: src })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    const amount = src.includes("12/3") ? 12 : src.includes("600") ? 600 : 18.4;
+    expect(await run(m, "log_spending", { amount, what: "uber", source_text: src })).toMatchObject({ status: "refused", code: "not_in_source_text" });
     expect(m.writes()).toEqual([]);
   });
 
-  it("what must be the owner's words; the category must be one of the fixed ones (Other by default)", async () => {
+  it("an amount without a $ or money word asks first, and a yes logs it", async () => {
     const m = model();
-    expect(await run(m, "log_spending", { amount: 12, what: "lunch", source_text: "$12 sandwich" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    const input = { amount: 18.4, what: "uber home", source_text: "uber home 18.40" };
+    const q = await run(m, "log_spending", input);
+    expect(q).toMatchObject({ status: "needs_input" });
+    expect(String((q as { question?: string }).question)).toContain("without a $");
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "log_spending", { ...input, ...yes(q) }));
+    expect(m.rpcs[0].args).toMatchObject({ p_amount: 18.4, p_what: "uber home" });
+  });
+
+  it("a label that isn't the owner's words asks first; the category must be one of the fixed ones (Other when none fits)", async () => {
+    const m = model();
+    const q = await run(m, "log_spending", { amount: 12, what: "lunch", source_text: "$12 sandwich" });
+    expect(q).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "log_spending", { amount: 12, what: "lunch", source_text: "$12 sandwich", ...yes(q) }));
+    expect(m.rpcs[0].args).toMatchObject({ p_what: "lunch", p_category: "Food & drink" });
     expect(await run(m, "log_spending", { amount: 12, what: "sandwich", category: "Food", source_text: "$12 sandwich" })).toMatchObject({ status: "refused", code: "bad_input" });
     receipt(await run(m, "log_spending", { amount: 12, what: "sandwich", source_text: "$12 sandwich" }));
-    expect(m.rpcs[0].args.p_category).toBe("Other");
+    expect(m.rpcs[1].args.p_category).toBe("Other");
   });
 
   it("over $1,000 asks first, as chat warns, and saves once confirmed", async () => {
@@ -587,6 +604,48 @@ describe("log_spending", () => {
 
   it("a missing amount asks for it typed with a $", async () => {
     expect(await run(model(), "log_spending", { what: "lunch", source_text: "paid for lunch" })).toMatchObject({ status: "needs_input" });
+  });
+});
+
+describe("log_spending: money words, the owner's words in any order, and a guessed category", () => {
+  it.each([
+    ["12 bucks", "lunch 12 bucks"],
+    ["12 dollars", "lunch was 12 dollars"],
+    ["12$", "lunch 12$"],
+    ["USD 12", "lunch USD 12"],
+  ])("%s logs straight away, like $12", async (_, src) => {
+    const m = model();
+    receipt(await run(m, "log_spending", { amount: 12, what: "lunch", category: "Food & drink", source_text: src }));
+    expect(m.rpcs[0].args).toMatchObject({ p_amount: 12, p_what: "lunch" });
+  });
+
+  it("the owner's words in another order or plural log straight away, as given", async () => {
+    const m = model();
+    receipt(await run(m, "log_spending", { amount: 12, what: "Chipotle bowls", category: "Food & drink", source_text: "$12 chipotle bowl" }));
+    expect(m.rpcs[0].args.p_what).toBe("Chipotle bowls");
+    receipt(await run(m, "log_spending", { amount: 9, what: "bowl chipotle", category: "Food & drink", source_text: "$9 chipotle bowl" }));
+    expect(m.rpcs[1].args.p_what).toBe("bowl chipotle");
+  });
+
+  it("a bare amount and a label not in the owner's words ask one question naming both", async () => {
+    const m = model();
+    const q = await run(m, "log_spending", { amount: 12, what: "meal", source_text: "chipotle 12" });
+    const question = String((q as { question?: string }).question);
+    expect(question).toContain("without a $");
+    expect(question).toContain("\"meal\" isn't in the owner's words");
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("with no category, it's guessed from the words and the receipt says so; a given one is kept", async () => {
+    const m = model();
+    const r = receipt(await run(m, "log_spending", { amount: 18.4, what: "uber home", source_text: "Uber home $18.40" }));
+    expect(m.rpcs[0].args.p_category).toBe("Transport");
+    expect(r).toMatchObject({ category: "Transport", category_guessed: true });
+    expect(r.summary).toContain("guessed");
+    const given = receipt(await run(m, "log_spending", { amount: 18.4, what: "uber home", category: "Other", source_text: "Uber home $18.40" }));
+    expect(m.rpcs[1].args.p_category).toBe("Other");
+    expect(given).toMatchObject({ category_guessed: false });
+    expect(given.summary).not.toContain("guessed");
   });
 });
 
@@ -996,12 +1055,24 @@ describe("update_spending", () => {
     expect(m.writes()).toEqual([]);
   });
 
-  it("a new amount must be typed with a $; new words must be the owner's; the category one of the fixed ones", async () => {
+  it("a bare new amount or a label not in the owner's words asks first; an amount never typed is refused; the category one of the fixed ones", async () => {
     const m = model({ spending: [spend("s1")] });
-    expect(await run(m, "update_spending", { what: "uber", new_amount: 14, source_text: "uber was 14" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
-    expect(await run(m, "update_spending", { what: "uber", new_what: "taxi", source_text: "uber was a cab" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    const bare = { what: "uber", new_amount: 14, source_text: "uber was 14" };
+    const q = await run(m, "update_spending", bare);
+    expect(q).toMatchObject({ status: "needs_input" });
+    expect(String((q as { question?: string }).question)).toContain("without a $");
+    expect(await run(m, "update_spending", { what: "uber", new_what: "taxi", source_text: "uber was a cab" })).toMatchObject({ status: "needs_input" });
+    expect(await run(m, "update_spending", { what: "uber", new_amount: 15, source_text: "uber was 14" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
     expect(await run(m, "update_spending", { what: "uber", new_category: "Cars", source_text: "uber was cars" })).toMatchObject({ status: "refused", code: "bad_input" });
     expect(m.writes()).toEqual([]);
+    receipt(await run(m, "update_spending", { ...bare, ...yes(q) }));
+    expect(m.rpcs.at(-1)!.args).toMatchObject({ p_amount: 14 });
+  });
+
+  it("money words change the amount straight away", async () => {
+    const m = model({ spending: [spend("s1")] });
+    receipt(await run(m, "update_spending", { what: "uber", new_amount: 14, source_text: "uber was 14 bucks" }));
+    expect(m.rpcs.at(-1)!.args).toMatchObject({ p_amount: 14 });
   });
 
   it("a new date is today or earlier, within a year, a real day", async () => {

@@ -741,3 +741,20 @@ describe("log_weight on a past day", () => {
     expect(r).toMatchObject({ logical_date: TODAY, weight_lb: 164, replaced: { weight_lb: 165 } });
   });
 });
+
+describe("log_weight on a past day: a weight saved during the call", () => {
+  it("isn't replaced: only the weight the owner was shown is", async () => {
+    const m = model();
+    const input = { value: 164, date: "2026-11-28", source_text: "164 yesterday" };
+    // Another device saves a weight for that day between the read and save_weight.
+    type Rpc = (fn: string, args: Row) => Promise<unknown>;
+    const db = m.db as unknown as { rpc: Rpc };
+    const rpc = db.rpc.bind(db);
+    db.rpc = async (fn, args) => {
+      if (fn === "save_weight") m.tables.weights.push({ id: "w-race", logical_date: "2026-11-28", weight_lb: 170, note: null, deleted_at: null });
+      return rpc(fn, args);
+    };
+    expect(await weigh(m, input)).toMatchObject({ status: "refused", code: "conflict", reason: expect.stringContaining("170.0 lb") });
+    expect(m.tables.weights).toMatchObject([{ id: "w-race", weight_lb: 170 }]);
+  });
+});

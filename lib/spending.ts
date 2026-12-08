@@ -65,8 +65,23 @@ function bankKey(bank: string | null | undefined): SpendKey {
   return "other";
 }
 
-/** Tracking starts here: nothing earlier counts, in either the month or the rolling view. */
+/** Where tracking starts by default: nothing earlier counts, in either the month or the rolling view. The owner can change it. */
 export const SPENDING_SINCE = "2026-10-25";
+
+/** The window Spending counts over (settings.spending_since and spending_rolling_days). */
+export interface SpendingWindow {
+  /** Nothing earlier counts. */
+  since: string;
+  /** The rolling view is the last this-many days, today included. */
+  days: number;
+}
+
+/** Why a window can't be saved (the database's rules, said in the form), or null. */
+export function windowProblem(since: unknown, days: unknown): string | null {
+  if (typeof since !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(since)) return "Pick the day Spending starts counting from.";
+  if (typeof days !== "number" || !Number.isInteger(days) || days < 1 || days > 365) return "The rolling view is 1 to 365 days.";
+  return null;
+}
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -97,7 +112,10 @@ export function monthSummary(all: Spend[], month: string, today: string, since =
   return summarize(all.filter((s) => monthOf(s.date) === month && s.date >= since), days, order);
 }
 
+/** The rolling view's length by default. */
 export const ROLLING_DAYS = 30;
+
+export const DEFAULT_WINDOW: SpendingWindow = { since: SPENDING_SINCE, days: ROLLING_DAYS };
 
 /** The first day of the rolling window that ends today ("last 30 days" includes today), never before `since`. */
 export function rollingStart(today: string, days = ROLLING_DAYS, since = SPENDING_SINCE) {
@@ -108,8 +126,8 @@ export function rollingStart(today: string, days = ROLLING_DAYS, since = SPENDIN
 }
 
 /**
- * The last 30 days through today, whatever months they span, starting no earlier than
- * `since`. Per day is over the days actually in the window (1 on the first day, 30 once full).
+ * The last `days` days through today, whatever months they span, starting no earlier than
+ * `since`. Per day is over the days actually in the window (1 on the first day, `days` once full).
  */
 export function rollingSummary(all: Spend[], today: string, days = ROLLING_DAYS, since = SPENDING_SINCE, order: readonly string[] = DEFAULT_ORDER) {
   const from = rollingStart(today, days, since);

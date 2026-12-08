@@ -14,7 +14,7 @@
 // update_spending changes one existing entry through update_spending, the function the
 // Spending tab's edit uses (lib/spendingData.ts), which logs an actions row, so Undo puts the
 // old values back. Rows added from a bank transaction stay as Finances made them.
-// spending_totals reads the Spending tab's numbers: this month and the last 30 days, by
+// spending_totals reads the Spending tab's numbers: this month and the owner's rolling window, by
 // category, from the same summaries the tab shows (lib/spending.ts), over every spending row,
 // including ones the owner added from a bank transaction ("Add to spending"): the owner chose
 // to count those, so the totals match the Spending tab and the weekly email. No bank data is read.
@@ -22,8 +22,9 @@
 import { rpc, saveSpending } from "@/lib/agent/tools";
 import { addDays, fmtDay } from "@/lib/date";
 import { loadOwnerList } from "@/lib/loadOwnerList";
+import { loadSpendingWindow } from "@/lib/loadSpendingWindow";
 import {
-  liveCategories, liveCategory, monthLabel, monthOf, monthSummary, rollingStart, rollingSummary, ROLLING_DAYS, shownCategory, SPENDING_SINCE, type Spend,
+  liveCategories, liveCategory, monthLabel, monthOf, monthSummary, rollingStart, rollingSummary, shownCategory, type Spend,
   type SpendCategory, type SpendCategoryRow,
 } from "@/lib/spending";
 import { ask, CONFIRM_TOKEN_PROP, confirmGate, dateConflict, dayLabel, idArg, isOutcome, likePattern, logDay, noChange, ownerDay, pastDayLead, realDate, writtenDays } from "./args";
@@ -338,16 +339,17 @@ const spendingTotals: ConnectorTool = {
   name: "spending_totals",
   title: "Spending totals",
   description:
-    "The owner's logged spending from TALOS Spending, totalled by category: this calendar month so far and the last 30 days (both through today). " +
+    "The owner's logged spending from TALOS Spending, totalled by category: this calendar month so far and the owner's rolling window (the last 30 days unless they changed it), both through today, counting nothing before the day the owner's Spending counts from. " +
     "Everything in the Spending tab, including rows the owner added there from a bank transaction; no bank data is read. A period with nothing logged says \"no entries\". Report the numbers as returned; no advice or judgments.",
   annotations: { readOnlyHint: true, destructiveHint: false },
   inputSchema: { type: "object", additionalProperties: false, properties: {} },
 
   async run(db, _input, { now }) {
-    const today = await ownerToday(db, now);
+    const [today, win] = await Promise.all([ownerToday(db, now), loadSpendingWindow(db)]);
+    if (!win) throw new Error("couldn't read the spending window");
     const month = monthOf(today);
-    const monthStart = `${month}-01` < SPENDING_SINCE ? SPENDING_SINCE : `${month}-01`;
-    const from = [monthStart, rollingStart(today)].sort()[0];
+    const monthStart = `${month}-01` < win.since ? win.since : `${month}-01`;
+    const from = [monthStart, rollingStart(today, win.days, win.since)].sort()[0];
     const [{ data, error }, list] = await Promise.all([
       db.from("spending").select("id, logical_date, created_at, amount, what, category").is("deleted_at", null).gte("logical_date", from).lte("logical_date", today),
       categoriesOf(db),
@@ -358,10 +360,10 @@ const spendingTotals: ConnectorTool = {
     }));
 
     const order = list.map((c) => c.name);
-    const m = period(monthSummary(all, month, today, SPENDING_SINCE, order), monthStart, today, monthLabel(month));
-    const roll = rollingSummary(all, today, ROLLING_DAYS, SPENDING_SINCE, order);
-    const r = period(roll, roll.from, today, "Last 30 days");
-    return { status: "ok", data: { today, this_month: m.data, last_30_days: r.data, summary: `${m.text} ${r.text}` } };
+    const m = period(monthSummary(all, month, today, win.since, order), monthStart, today, monthLabel(month));
+    const roll = rollingSummary(all, today, win.days, win.since, order);
+    const r = period(roll, roll.from, today, `Last ${win.days} ${win.days === 1 ? "day" : "days"}`);
+    return { status: "ok", data: { today, counting_from: win.since, this_month: m.data, rolling: r.data, summary: `${m.text} ${r.text}` } };
   },
 };
 

@@ -13,12 +13,14 @@ import { Fab, SectionTitle, Segmented } from "@/components/ui";
 import { fmtDay, logicalToday } from "@/lib/date";
 import { fmtMoney } from "@/lib/finances";
 import {
-  ROLLING_DAYS, SPENDING_SINCE, categoryFor, monthLabel, monthOf, monthSummary, rollingSummary, shiftMonth, shownCategory, type Spend,
+  categoryFor, monthLabel, monthOf, monthSummary, rollingSummary, shiftMonth, shownCategory, windowProblem, type Spend,
   type SpendCategoryRow,
 } from "@/lib/spending";
 import { ownerListField } from "@/components/ownerListField";
 import { OwnerListSheet } from "@/components/OwnerListSheet";
 import { useOwnerList } from "@/lib/useOwnerList";
+import { useSpendingWindow } from "@/lib/useSpendingWindow";
+import { saveSpendingWindow } from "@/lib/saveSpendingWindow";
 import { SavedSpends, type SavedDraft } from "@/components/SavedSpends";
 import { savedFromEntry } from "@/lib/savedSpendLinks";
 import { spendingApi, useSpending, type SpendInput, type WriteResult } from "@/lib/spendingData";
@@ -49,6 +51,8 @@ export function SpendingView() {
   const { rows: stored, failed, reload } = useSpending();
   const { list: categories, loaded } = useOwnerList("spend");
   const [editCategories, setEditCategories] = useState(false);
+  const { window: win } = useSpendingWindow();
+  const [editWindow, setEditWindow] = useState(false);
   const today = logicalToday();
   const [range, setRange] = useState<"month" | "rolling">("month");
   const [month, setMonth] = useState(() => monthOf(today));
@@ -80,15 +84,15 @@ export function SpendingView() {
   const rows = loaded ? stored.map((s) => ({ ...s, category: shownCategory(categories, s.category) })) : stored;
   const order = categories.map((c) => c.name);
   const rolling = range === "rolling";
-  const last = rolling ? rollingSummary(rows, today, ROLLING_DAYS, SPENDING_SINCE, order) : null;
-  const m = last ?? monthSummary(rows, month, today, SPENDING_SINCE, order);
+  const last = rolling ? rollingSummary(rows, today, win.days, win.since, order) : null;
+  const m = last ?? monthSummary(rows, month, today, win.since, order);
   const isNow = rolling || month === monthOf(today);
   const period = last ? `${fmtDay(last.from)} – ${fmtDay(today)}` : monthLabel(month);
 
   return (
     <>
       <Segmented
-        options={[{ value: "month", label: "Month" }, { value: "rolling", label: `Last ${ROLLING_DAYS} days` }]}
+        options={[{ value: "month", label: "Month" }, { value: "rolling", label: `Last ${win.days} ${win.days === 1 ? "day" : "days"}` }]}
         value={range}
         onChange={setRange}
       />
@@ -97,7 +101,7 @@ export function SpendingView() {
           <span className="label" style={{ margin: "0 auto" }}>{period}</span>
         ) : (
           <>
-            <button type="button" className="icon-btn" aria-label="Previous month" disabled={month <= monthOf(SPENDING_SINCE)} onClick={() => setMonth(shiftMonth(month, -1))}>
+            <button type="button" className="icon-btn" aria-label="Previous month" disabled={month <= monthOf(win.since)} onClick={() => setMonth(shiftMonth(month, -1))}>
               <IconBack />
             </button>
             <span className="label">{period}</span>
@@ -108,9 +112,14 @@ export function SpendingView() {
         )}
       </div>
 
+      <p className="faint" style={{ margin: 0, fontSize: "var(--t-sm)", display: "flex", alignItems: "center", gap: "var(--s-2)", flexWrap: "wrap" }}>
+        Counting from {fmtDay(win.since)}{win.since.slice(0, 4) !== today.slice(0, 4) ? `, ${win.since.slice(0, 4)}` : ""}
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditWindow(true)}>Change</button>
+      </p>
+
       <SummaryStrip
         items={[
-          { label: rolling ? `Last ${ROLLING_DAYS} days` : isNow ? "This month" : "Spent", value: fmtMoney(m.total), sub: `${m.count} ${m.count === 1 ? "purchase" : "purchases"}` },
+          { label: rolling ? `Last ${win.days} ${win.days === 1 ? "day" : "days"}` : isNow ? "This month" : "Spent", value: fmtMoney(m.total), sub: `${m.count} ${m.count === 1 ? "purchase" : "purchases"}` },
           { label: "Per day", value: m.perDay == null ? "–" : fmtMoney(m.perDay), sub: last ? `over ${last.days} ${last.days === 1 ? "day" : "days"}` : isNow ? "so far" : "average" },
         ]}
       />
@@ -145,7 +154,7 @@ export function SpendingView() {
       <SectionTitle>Purchases</SectionTitle>
       <DataTable
         rows={m.rows}
-        empty={isNow ? `Nothing logged ${rolling ? `in the last ${ROLLING_DAYS} days` : "this month"}. Add one, or tell chat “spent $12 on lunch”.` : "Nothing logged this month."}
+        empty={isNow ? `Nothing logged ${rolling ? `in the last ${win.days} ${win.days === 1 ? "day" : "days"}` : "this month"}. Add one, or tell chat “spent $12 on lunch”.` : "Nothing logged this month."}
         onAdd={() => setSheet("new")}
         onRowClick={(s) => setSheet(s)}
         onDelete={(s) => run(spendingApi.remove(s.id))}
@@ -165,6 +174,25 @@ export function SpendingView() {
       />
       {/* Add from anywhere on the page; the screen's bottom padding keeps it off the last row. */}
       <Fab onClick={() => setSheet("new")} label="Add purchase" />
+
+      {editWindow && (
+        <FormSheet
+          title="Spending window"
+          submitLabel="Save"
+          fields={[
+            { name: "since", label: "Count from", type: "date" },
+            { name: "days", label: "Rolling view (days)", type: "number", step: "1" },
+          ]}
+          initial={{ since: win.since, days: win.days }}
+          validate={(v) => windowProblem(v.since, v.days)}
+          onClose={() => setEditWindow(false)}
+          onSubmit={async (v) => {
+            setEditWindow(false);
+            const out = await saveSpendingWindow(String(v.since), Number(v.days));
+            setNotice(out.status === "invalid" ? out.detail : out.status === "failed" ? "Failed" : null);
+          }}
+        />
+      )}
 
       {editCategories && <OwnerListSheet kind="spend" list={categories} onClose={() => setEditCategories(false)} />}
 

@@ -35,7 +35,7 @@ const UNDOABLE = new Set(["spending", "saved_meals", "foods", "notes", "reminder
 
 function model(seed: Record<string, Row[]> = {}, today = TODAY) {
   const tables: Record<string, Row[]> = {
-    settings: [{ id: 1, timezone: TZ }], actions: [], reminders: [], application_reminders: [], applications: [],
+    settings: [{ id: 1, timezone: TZ, spending_since: "2026-10-25", spending_rolling_days: 30 }], actions: [], reminders: [], application_reminders: [], applications: [],
     notes: [], spending: [], saved_meals: [], foods: [], saved_meal_items: [], spend_categories: spendCategoryRows(), ...seed,
   };
   let n = 0;
@@ -659,7 +659,7 @@ describe("spending_totals", () => {
   it("no spending says no entries for both periods, never zero", async () => {
     const d = data(await run(model(), "spending_totals", {}, DEC3));
     expect(d.this_month).toMatchObject({ label: "December 2026", total: "no entries" });
-    expect(d.last_30_days).toMatchObject({ label: "Last 30 days", total: "no entries" });
+    expect(d.rolling).toMatchObject({ label: "Last 30 days", total: "no entries" });
     expect(d.summary).toBe("December 2026: no entries. Last 30 days: no entries.");
   });
 
@@ -679,11 +679,24 @@ describe("spending_totals", () => {
       label: "December 2026", from: "2026-12-01", to: "2026-12-03", total: 38.15, entries: 3,
       categories: [{ category: "Food & drink", amount: 19.75 }, { category: "Transport", amount: 18.4 }],
     });
-    expect(d.last_30_days).toEqual({
+    expect(d.rolling).toEqual({
       label: "Last 30 days", from: "2026-11-04", to: "2026-12-03", total: 78.15, entries: 4,
       categories: [{ category: "Groceries", amount: 40 }, { category: "Food & drink", amount: 19.75 }, { category: "Transport", amount: 18.4 }],
     });
     expect(String(d.summary)).not.toMatch(ADVICE);
+  });
+
+  it("follows the owner's window: their rolling length, and nothing before the day they count from", async () => {
+    const m = model({
+      settings: [{ id: 1, timezone: TZ, spending_since: "2026-12-02", spending_rolling_days: 7 }],
+      spending: [s("a", "2026-12-01", 12.5, "Food & drink"), s("b", "2026-12-03", 18.4, "Transport"), s("c", "2026-11-28", 9, "Transport")],
+    });
+    const d = data(await run(m, "spending_totals", {}, DEC3));
+    expect(d.counting_from).toBe("2026-12-02");
+    expect(d.this_month).toMatchObject({ from: "2026-12-02", total: 18.4, entries: 1 });
+    expect(d.rolling).toMatchObject({ label: "Last 7 days", from: "2026-12-02", total: 18.4 });
+    m.tables.settings[0].spending_since = "2026-11-01";
+    expect(data(await run(m, "spending_totals", {}, DEC3)).rolling).toMatchObject({ from: "2026-11-27", total: 39.9, entries: 3 });
   });
 
   it("reads only the spending table, never the bank side of Finances", async () => {
@@ -826,7 +839,7 @@ describe("review round 1", () => {
     const m = model({ spending: [row("hand", 20, null), row("bank", 80, "tx1")] });
     const d = data(await run(m, "spending_totals", {}, DEC3));
     expect(d.this_month).toMatchObject({ total: 100, entries: 2 });
-    expect(d.last_30_days).toMatchObject({ total: 100, entries: 2 });
+    expect(d.rolling).toMatchObject({ total: 100, entries: 2 });
   });
 
   it("R1-3 a number with a thousands comma is read whole: 1,200 is 1200, and 200 isn't in it", async () => {

@@ -51,7 +51,7 @@ The tools enforce the rules; this is how to use them well.
 
 - Money spent that isn't food they ate: `log_spending`, one call per purchase. Pass the amount they typed, however they wrote it ("$12", "12 bucks", "12 dollars", or just "12"): the tool logs money words straight away and asks before using a plain number. Pass `what` in their words; their words in another order or plural are fine, and any other label makes the tool ask. Leave `category` out unless it's clear: the tool guesses from words like "uber" or "trader joe's", or the name of a category the owner made (else Other), and the receipt says when it guessed. Categories are the owner's own list (they add, rename and remove them in TALOS); a category that isn't on it is refused with the current list, so pick from that list and call again. Food with a price goes through `log_food`'s `price`.
 - "I paid $14 for that, not $12", "that was Transport", "that was yesterday": `update_spending`, with the receipt's `row_id` as `spending_id` when the entry was logged in this conversation, else `what` (words from the entry) to find it. Pass only what changes (`new_amount` as they typed it, `new_what` in their words, `new_category`, `new_date`); a plain number or a label that isn't their words makes the tool ask first. Repeat the receipt's from and to. Entries added from a bank transaction can't be changed here.
-- "How much have I spent": `spending_totals`, this month and the last 30 days. The same totals as the Spending tab; it never reads bank data.
+- "How much have I spent": `spending_totals`, this month and the owner's rolling window (30 days unless they changed it in Spending). The same totals as the Spending tab; it never reads bank data.
 
 ## Talos Improvements
 

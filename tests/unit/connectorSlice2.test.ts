@@ -18,6 +18,7 @@ import type { ConnectorDb, Receipt, ToolOutcome } from "@/lib/connector/types";
 import { inScope, undoLastTool, UNDO_TABLES } from "@/lib/connector/undo";
 import { confirming, tokenOf, yes } from "../helpers/confirm";
 import { fakeDb } from "../helpers/fakeDb";
+import { spendCategoryRows } from "../helpers/spendCategoryRows";
 
 type Row = Record<string, unknown>;
 
@@ -35,7 +36,7 @@ const UNDOABLE = new Set(["spending", "saved_meals", "foods", "notes", "reminder
 function model(seed: Record<string, Row[]> = {}, today = TODAY) {
   const tables: Record<string, Row[]> = {
     settings: [{ id: 1, timezone: TZ }], actions: [], reminders: [], application_reminders: [], applications: [],
-    notes: [], spending: [], saved_meals: [], foods: [], saved_meal_items: [], ...seed,
+    notes: [], spending: [], saved_meals: [], foods: [], saved_meal_items: [], spend_categories: spendCategoryRows(), ...seed,
   };
   let n = 0;
   let tick = Date.parse("2026-11-30T00:00:00Z");

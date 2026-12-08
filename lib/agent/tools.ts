@@ -11,7 +11,7 @@ import type { Database, Json } from "@/lib/database.types";
 import { addDays, daysBetween, fmtDay } from "@/lib/date";
 import type { Change } from "@/lib/types";
 import { fmtDuration, parseDuration } from "@/lib/duration";
-import { isSpendCategory, SPEND_CATEGORIES, type SpendCategory } from "@/lib/spending";
+import { DEFAULT_CATEGORY_ROWS, liveCategories, liveCategory, type SpendCategoryRow } from "@/lib/spending";
 import { importSummary, parseLiftoff, sessionKey } from "@/lib/liftoff";
 import { foodWarnings, leetcodeWarnings, portionWarnings, runWarnings, weightWarnings } from "@/lib/validate";
 import type { MissingField } from "./cards";
@@ -58,6 +58,8 @@ export interface Ctx {
   tab?: import("@/lib/tabs").ChatTab;
   /** Saved spendings (Finances > Spending), for log_saved_spend. */
   savedSpends?: SavedSpendRow[];
+  /** The owner's spending categories (removed ones too), for log_spending. The starting list when unset. */
+  spendCategories?: SpendCategoryRow[];
 }
 
 export interface SavedSpendRow {
@@ -447,7 +449,8 @@ const logSpending: ToolDef = {
       properties: {
         amount: { type: ["number", "null"], description: "The amount the owner typed, unchanged (14.5 for '$14.50'). Null if not said." },
         what: { type: "string", description: "What they bought or paid for, copied exactly as written ('chipotle bowl', 'uber home'), without the amount." },
-        category: { type: "string", enum: [...SPEND_CATEGORIES], description: "The closest category for what was bought. 'Other' if none fits." },
+        // The enum is the owner's live list, filled in per message (withSpendCategories).
+        category: { type: "string", enum: liveCategories(DEFAULT_CATEGORY_ROWS), description: "The closest of the owner's categories for what was bought. 'Other' if none fits." },
         days_ago: daysAgo,
         confidence,
       },
@@ -459,7 +462,7 @@ const logSpending: ToolDef = {
     const date = dateFor(input, ctx.today);
     // Only a number the owner actually typed; never an estimate.
     const amount = typed(input.amount, ctx.text) && (input.amount as number) > 0 ? Math.round((input.amount as number) * 100) / 100 : null;
-    const category: SpendCategory = isSpendCategory(input.category) ? input.category : "Other";
+    const category = liveCategory(ctx.spendCategories ?? DEFAULT_CATEGORY_ROWS, input.category) ?? "Other";
     const resolved: Resolved = { what, amount, category, date };
     if (amount == null) return { status: "missing", resolved, title: `Spending: ${what}`, missing: [{ name: "amount", label: "Amount ($)" }] };
     const fields: [string, string][] = [["What", what], ["Amount", `$${amount.toFixed(2)}`], ["Category", category], ["Date", fmtDay(date)]];

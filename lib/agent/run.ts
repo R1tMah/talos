@@ -13,6 +13,8 @@ import { learnedTab, loadPastPicks, suggest } from "./learned";
 import { inScope } from "./scope";
 import type { CardOption, ChatCard } from "./cards";
 import { isLiftoffCsv } from "@/lib/liftoff";
+import { DEFAULT_CATEGORY_ROWS } from "@/lib/spending";
+import { withSpendCategories } from "./withSpendCategories";
 import { chainEventStarts, LONG_TERM_NAMED, MODEL_TOOLS, TOOLS, type Check, type Ctx, type Resolved } from "./tools";
 
 export const MODEL = "claude-haiku-5-5";
@@ -217,9 +219,12 @@ export async function callModel(ctx: Ctx, only?: readonly string[]): Promise<Cal
       output_config: { effort: "low" },
       system: SYSTEM,
       // A tab chip narrows the tools to that tab's (plus no_match); otherwise all of them.
-      tools: only
-        ? MODEL_TOOLS.filter((t) => t.name === "no_match" || only.includes(t.name))
-        : ctx.tab ? MODEL_TOOLS.filter((t) => t.name === "no_match" || inScope(ctx.tab, t.name)) : MODEL_TOOLS,
+      tools: withSpendCategories(
+        only
+          ? MODEL_TOOLS.filter((t) => t.name === "no_match" || only.includes(t.name))
+          : ctx.tab ? MODEL_TOOLS.filter((t) => t.name === "no_match" || inScope(ctx.tab, t.name)) : MODEL_TOOLS,
+        ctx.spendCategories ?? DEFAULT_CATEGORY_ROWS,
+      ),
       tool_choice: { type: "auto" },
       messages: [
         {

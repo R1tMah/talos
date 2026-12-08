@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Json } from "./database.types";
 import { toHM } from "./date";
-import { isSpendCategory, type Spend, type SpendCategory } from "./spending";
+import type { Spend, SpendCategory } from "./spending";
 import { announceWrite, useDataChanged } from "./undo";
 
 export type WriteResult =
@@ -24,7 +24,7 @@ export function useSpending() {
     setFailed(false);
     setRows(res.data.map((r) => ({
       id: r.id, date: r.logical_date, time: toHM(new Date(r.created_at)), amount: Number(r.amount), what: r.what,
-      category: isSpendCategory(r.category) ? r.category : "Other", note: r.note, txnId: r.finance_transaction_id,
+      category: r.category, note: r.note, txnId: r.finance_transaction_id,
     })));
   }, []);
 
@@ -121,7 +121,7 @@ export function useSavedSpends() {
       const mealName = r.meal_id ? (live.get(r.meal_id) ?? null) : null;
       return {
         id: r.id, name: r.name, aliases: r.aliases, amount: r.amount == null ? null : Number(r.amount),
-        category: isSpendCategory(r.category) ? r.category : "Other", mealId: mealName ? r.meal_id : null, mealName,
+        category: r.category, mealId: mealName ? r.meal_id : null, mealName,
       };
     }));
   }, []);

@@ -12,16 +12,22 @@ import { SummaryStrip } from "@/components/StatCard";
 import { Fab, SectionTitle, Segmented } from "@/components/ui";
 import { fmtDay, logicalToday } from "@/lib/date";
 import { fmtMoney } from "@/lib/finances";
-import { ROLLING_DAYS, SPENDING_SINCE, SPEND_CATEGORIES, monthLabel, monthOf, monthSummary, rollingSummary, shiftMonth, type Spend, type SpendCategory } from "@/lib/spending";
+import {
+  ROLLING_DAYS, SPENDING_SINCE, categoryFor, monthLabel, monthOf, monthSummary, rollingSummary, shiftMonth, shownCategory, type Spend,
+  type SpendCategoryRow,
+} from "@/lib/spending";
+import { categoryField } from "@/components/categoryField";
+import { SpendCategoriesSheet } from "@/components/SpendCategoriesSheet";
+import { useSpendCategories } from "@/lib/useSpendCategories";
 import { SavedSpends, type SavedDraft } from "@/components/SavedSpends";
 import { savedFromEntry } from "@/lib/savedSpendLinks";
 import { spendingApi, useSpending, type SpendInput, type WriteResult } from "@/lib/spendingData";
 
 /** The spending form, shared with Finances > Accounts' "add to spending" button. */
-export const SPEND_FIELDS: Field[] = [
+export const spendFields = (categories: SpendCategoryRow[]): Field[] => [
   { name: "amount", label: "Amount ($)", type: "number", step: "0.01" },
   { name: "what", label: "What", placeholder: "Chipotle, Uber home, textbook…", full: true },
-  { name: "category", label: "Category", type: "select", options: [...SPEND_CATEGORIES] },
+  categoryField(categories),
   { name: "date", label: "Date", type: "date" },
   { name: "note", label: "Note", placeholder: "Optional", full: true },
 ];
@@ -32,7 +38,7 @@ export const toSpendInput = (v: Record<string, unknown>): SpendInput => ({
   date: v.date as string,
   amount: Math.round((v.amount as number) * 100) / 100,
   what: String(v.what).trim(),
-  category: v.category as SpendCategory,
+  category: String(v.category),
   note: String(v.note ?? "").trim() || null,
 });
 
@@ -40,7 +46,9 @@ export const checkSpend = (v: Record<string, unknown>) =>
   !finite(v.amount) || v.amount <= 0 ? "Amount must be more than 0." : !String(v.what ?? "").trim() ? "Say what it was." : !v.date ? "Date is required." : null;
 
 export function SpendingView() {
-  const { rows, failed, reload } = useSpending();
+  const { rows: stored, failed, reload } = useSpending();
+  const { list: categories } = useSpendCategories();
+  const [editCategories, setEditCategories] = useState(false);
   const today = logicalToday();
   const [range, setRange] = useState<"month" | "rolling">("month");
   const [month, setMonth] = useState(() => monthOf(today));
@@ -55,7 +63,7 @@ export function SpendingView() {
     await reload();
   };
 
-  if (!rows) {
+  if (!stored) {
     return failed ? (
       <p role="alert" className="muted">
         Failed.{" "}
@@ -68,9 +76,12 @@ export function SpendingView() {
     );
   }
 
+  // A category the list doesn't have (only if one was lost to a rename) shows and totals as Other.
+  const rows = stored.map((s) => ({ ...s, category: shownCategory(categories, s.category) }));
+  const order = categories.map((c) => c.name);
   const rolling = range === "rolling";
-  const last = rolling ? rollingSummary(rows, today) : null;
-  const m = last ?? monthSummary(rows, month, today);
+  const last = rolling ? rollingSummary(rows, today, ROLLING_DAYS, SPENDING_SINCE, order) : null;
+  const m = last ?? monthSummary(rows, month, today, SPENDING_SINCE, order);
   const isNow = rolling || month === monthOf(today);
   const period = last ? `${fmtDay(last.from)} – ${fmtDay(today)}` : monthLabel(month);
 
@@ -110,9 +121,8 @@ export function SpendingView() {
         </p>
       )}
 
+      <SectionTitle right={<button type="button" className="btn btn-sm" onClick={() => setEditCategories(true)}>Edit categories</button>}>Where it went</SectionTitle>
       {m.categories.length > 0 && (
-        <>
-          <SectionTitle>Where it went</SectionTitle>
           <div className="card list" aria-label={`Spending by category, ${period}`}>
             {m.categories.map((c) => (
               <div key={c.category} className="row" style={{ flexDirection: "column", alignItems: "stretch", gap: 6 }}>
@@ -128,7 +138,6 @@ export function SpendingView() {
               </div>
             ))}
           </div>
-        </>
       )}
 
       <SavedSpends date={isNow ? today : null} onDone={reload} draft={draft} onDraftClose={() => setDraft(null)} />
@@ -157,15 +166,17 @@ export function SpendingView() {
       {/* Add from anywhere on the page; the screen's bottom padding keeps it off the last row. */}
       <Fab onClick={() => setSheet("new")} label="Add purchase" />
 
+      {editCategories && <SpendCategoriesSheet list={categories} onClose={() => setEditCategories(false)} />}
+
       {sheet && (
         <FormSheet
           title={sheet === "new" ? "Add purchase" : "Edit purchase"}
-          fields={SPEND_FIELDS}
+          fields={spendFields(categories)}
           confirm={sheet !== "new"}
           validate={checkSpend}
           initial={
             sheet === "new"
-              ? { amount: "", what: "", category: "Food & drink", date: isNow ? today : `${month}-01`, note: "" }
+              ? { amount: "", what: "", category: categoryFor(categories, "food"), date: isNow ? today : `${month}-01`, note: "" }
               : { amount: sheet.amount, what: sheet.what, category: sheet.category, date: sheet.date, note: sheet.note ?? "" }
           }
           onClose={() => setSheet(null)}

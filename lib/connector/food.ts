@@ -11,6 +11,8 @@ import { fmtDay, fmtNum, logicalDateIn } from "@/lib/date";
 import {
   bareProteinG, exactMatches, rpc, saveFoodItem, saveSavedMeal, saveSpending, saveTypedFood, typed, type RpcOut,
 } from "@/lib/agent/tools";
+import { loadSpendCategories } from "@/lib/loadSpendCategories";
+import { DEFAULT_SPEND_CATEGORIES } from "@/lib/spending";
 import { foodWarnings, portionWarnings } from "@/lib/validate";
 import { CONFIRM_TOKEN_PROP, confirmGate, dateConflict, isOutcome, logDay, pastDayLead } from "./args";
 import type { ConnectorDb, ConnectorTool, Receipt, ToolOutcome } from "./types";
@@ -155,8 +157,10 @@ async function finish(
   let spentAction = out.spending_action_id ?? null;
   // A price the owner typed: logged here, linked to the entry, so undoing the food undoes it too.
   if (o.price != null) {
-    const s = await saveSpending(
-      db, { date, amount: o.price, what: String(row.description), category: "Food & drink", foodLogId: String(row.id) }, LOG_FOOD_TOOL,
+    // Food & drink by key, so it follows a rename (Other once it's removed).
+    const category = await db.rpc("spend_category_for", { p_key: "food" });
+    const s = category.error ? null : await saveSpending(
+      db, { date, amount: o.price, what: String(row.description), category: category.data, foodLogId: String(row.id) }, LOG_FOOD_TOOL,
     );
     if (s?.status === "saved" && s.row) {
       spent = s.row;
@@ -168,7 +172,7 @@ async function finish(
   }
   if (spent) {
     receipt.spending = { row_id: String(spent.id), amount: Number(spent.amount), action_id: spentAction };
-    summary += ` Spent ${money(Number(spent.amount))} (Food & drink).`;
+    summary += ` Spent ${money(Number(spent.amount))} (${String(spent.category)}).`;
   }
   if (o.ignored) {
     receipt.ignored = o.ignored;
@@ -414,15 +418,16 @@ const todayTotals: ConnectorTool = {
       if (!date) return refused("Couldn't read the owner's timezone from TALOS settings.", "db_error");
     }
 
-    const [day, estimates, targets, weight, spending] = await Promise.all([
+    const [day, estimates, targets, weight, spending, categories] = await Promise.all([
       db.from("daily_totals").select("calories, protein_g, entries").eq("logical_date", date).maybeSingle(),
       db.from("food_log").select("id", { count: "exact", head: true }).eq("logical_date", date).eq("is_estimate", true).is("deleted_at", null),
       db.rpc("targets_for", { p_date: date }),
       db.from("weights").select("weight_lb, logical_date").is("deleted_at", null).lte("logical_date", date).order("logical_date", { ascending: false }).limit(1),
-      // Food prices only: what chat and this connector log for food is Food & drink.
-      db.from("spending").select("amount").eq("logical_date", date).eq("category", "Food & drink").is("deleted_at", null),
+      // Food prices only: what chat and this connector log for food is the Food & drink category (found by key).
+      db.from("spending").select("amount, category").eq("logical_date", date).is("deleted_at", null),
+      loadSpendCategories(db),
     ]);
-    if (day.error || estimates.error || targets.error || weight.error || spending.error) {
+    if (day.error || estimates.error || targets.error || weight.error || spending.error || !categories) {
       return refused("Couldn't read the day's totals from TALOS.", "db_error");
     }
 
@@ -454,11 +459,12 @@ const todayTotals: ConnectorTool = {
       parts.push(`Latest weight: ${Number(w.weight_lb).toFixed(1)} lb (${fmtDay(w.logical_date)}).`);
     }
 
-    const spent = spending.data ?? [];
+    const food = categories.find((c) => c.key === "food")?.name ?? DEFAULT_SPEND_CATEGORIES.food;
+    const spent = (spending.data ?? []).filter((s) => s.category === food);
     if (spent.length) {
       const total = Math.round(spent.reduce((sum, s) => sum + Number(s.amount), 0) * 100) / 100;
       data.spending = { total, entries: spent.length };
-      parts.push(`Food & drink spending: ${money(total)} across ${spent.length} ${spent.length === 1 ? "entry" : "entries"}.`);
+      parts.push(`${food} spending: ${money(total)} across ${spent.length} ${spent.length === 1 ? "entry" : "entries"}.`);
     }
 
     data.summary = parts.join(" ");

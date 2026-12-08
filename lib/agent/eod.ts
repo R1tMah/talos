@@ -7,7 +7,8 @@
 // words, and an amount has to be a number they typed.
 
 import type Anthropic from "@anthropic-ai/sdk";
-import { isSpendCategory, SPEND_CATEGORIES } from "@/lib/spending";
+import { loadSpendCategories } from "@/lib/loadSpendCategories";
+import { DEFAULT_CATEGORY_ROWS, liveCategories } from "@/lib/spending";
 import { isSkip, isToolTarget, targetLabel, type EodAnswer, type EodDraft, type EodEntry, type EodNoteKind, type EodSpend, type EodTarget, type EodToolTarget } from "@/lib/eod";
 import type { ChatTab } from "@/lib/tabs";
 import { anthropic, callModel, logUsage, MODEL, settleApplications } from "./run";
@@ -21,6 +22,8 @@ export interface Extraction {
   content_idea: string | null;
   talos_idea: string | null;
   spending: { amount: number | null; what: string; category: string }[];
+  /** The categories the model was offered (the owner's live ones); the starting list when unset. */
+  categories?: string[];
 }
 
 const FIELD: Record<EodNoteKind, keyof Omit<Extraction, "spending">> = {
@@ -30,7 +33,8 @@ const FIELD: Record<EodNoteKind, keyof Omit<Extraction, "spending">> = {
   talos: "talos_idea",
 };
 
-const TOOL: Anthropic.Tool = {
+/** The tool, with the category enum set to the owner's live categories. */
+const tool = (categories: string[]): Anthropic.Tool => ({
   name: "record_eod",
   description: "Record the owner's end-of-day entries, sorted by where each goes.",
   strict: true,
@@ -53,13 +57,13 @@ const TOOL: Anthropic.Tool = {
           properties: {
             amount: { type: ["number", "null"], description: "The amount exactly as typed (12 for '$12'). Null if no amount was given." },
             what: { type: "string", description: "What was bought, copied exactly as written, without the amount." },
-            category: { type: "string", enum: [...SPEND_CATEGORIES] },
+            category: { type: "string", enum: categories },
           },
         },
       },
     },
   },
-};
+});
 
 const SYSTEM =
   "You sort a person's end-of-day message into entries by calling record_eod exactly once. " +
@@ -70,19 +74,21 @@ const SYSTEM =
 /** One model call. Null when the model can't be reached or doesn't answer with the tool. */
 export async function extract(db: Db, text: string): Promise<Extraction | null> {
   try {
+    const categories = liveCategories((await loadSpendCategories(db)) ?? DEFAULT_CATEGORY_ROWS);
+    const recordEod = tool(categories);
     const res = await anthropic().messages.create({
       model: MODEL,
       max_tokens: 2000,
       output_config: { effort: "low" },
       system: SYSTEM,
-      tools: [TOOL],
+      tools: [recordEod],
       tool_choice: { type: "auto" },
       messages: [{ role: "user", content: `<message>\n${text}\n</message>` }],
     });
     await logUsage({ db }, res);
     if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") return null;
-    const call = res.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use" && b.name === TOOL.name);
-    return call ? (call.input as Extraction) : null;
+    const call = res.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use" && b.name === recordEod.name);
+    return call ? { ...(call.input as Extraction), categories } : null;
   } catch (e) {
     const err = e as { status?: number; message?: string };
     console.error(`[eod] model call failed: ${err.status ?? ""} ${String(err.message ?? e).slice(0, 300)}`);
@@ -96,7 +102,8 @@ function spendingFrom(ex: Extraction | null, text: string): EodSpend[] {
   for (const s of ex?.spending ?? []) {
     const what = verbatim(s.what, text);
     if (!what || !typed(s.amount, text) || s.amount <= 0) continue;
-    out.push({ amount: Math.round(s.amount * 100) / 100, what: what.trim(), category: isSpendCategory(s.category) ? s.category : "Other" });
+    const known = ex?.categories ?? liveCategories(DEFAULT_CATEGORY_ROWS);
+    out.push({ amount: Math.round(s.amount * 100) / 100, what: what.trim(), category: known.includes(s.category) ? s.category : "Other" });
   }
   return out;
 }

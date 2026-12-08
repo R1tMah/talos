@@ -1811,6 +1811,12 @@ export type Database = {
           },
         ]
       }
+      spend_categories: {
+        Row: { created_at: string; deleted_at: string | null; id: string; key: string | null; name: string; position: number }
+        Insert: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name: string; position: number }
+        Update: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name?: string; position?: number }
+        Relationships: []
+      }
       saved_spends: {
         Row: { aliases: string[]; amount: number | null; category: string; created_at: string; deleted_at: string | null; id: string; meal_id: string | null; name: string }
         Insert: { aliases?: string[]; amount?: number | null; category?: string; created_at?: string; deleted_at?: string | null; id?: string; meal_id?: string | null; name: string }
@@ -2813,6 +2819,11 @@ export type Database = {
         Returns: Json
       }
       apply_inbox_update: { Args: { p_id: string }; Returns: Json }
+      add_spend_category: { Args: { p_name: string; p_tool?: string }; Returns: Json }
+      rename_spend_category: { Args: { p_id: string; p_name: string; p_tool?: string }; Returns: Json }
+      remove_spend_category: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      move_spend_category: { Args: { p_id: string; p_by: number; p_tool?: string }; Returns: Json }
+      spend_category_for: { Args: { p_key: string }; Returns: string }
       save_saved_spend: { Args: { p_name: string; p_aliases: string[]; p_amount: number | null; p_category: string; p_tool?: string; p_meal_id?: string | null }; Returns: Json }
       update_saved_spend: { Args: { p_id: string; p_name: string; p_aliases: string[]; p_amount: number | null; p_category: string; p_tool?: string; p_meal_id?: string | null; p_set_meal?: boolean }; Returns: Json }
       set_meal_spend: { Args: { p_meal_id: string; p_spend_id: string | null; p_tool?: string; p_amount_if_blank?: number | null }; Returns: Json }

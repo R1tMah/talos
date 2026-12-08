@@ -1,5 +1,5 @@
 // Chat's Undo button (lib/undo.ts): what its toast says for the conflicts undo_action explains
-// with a detail. food_in_meal (20261201100000_undo_food_in_meal.sql): a saved food a live saved
+// with a detail. food_in_meal (20261208100000_undo_food_in_meal.sql): a saved food a live saved
 // meal lists as an ingredient isn't removed, and the toast names the meals.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

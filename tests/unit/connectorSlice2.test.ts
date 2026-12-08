@@ -122,7 +122,7 @@ function model(seed: Record<string, Row[]> = {}, today = TODAY) {
       const cur = copy(row);
       if (!same(cur, act.after)) return { status: "conflict", action: copy(act) };
       const target = act.before == null ? { ...cur, deleted_at: stamp() } : copy(act.before as Row);
-      // 20261201100000_undo_food_in_meal: a food a live saved meal uses is never left deleted.
+      // 20261208100000_undo_food_in_meal: a food a live saved meal uses is never left deleted.
       if (table === "foods" && target.deleted_at != null) {
         const meals = [...new Set(tables.saved_meal_items.filter((i) => i.food_id === act.row_id && i.deleted_at == null)
           .map((i) => tables.saved_meals.find((x) => x.id === i.saved_meal_id && x.deleted_at == null)?.name).filter((x) => x != null))];
@@ -916,7 +916,7 @@ describe("review round 3", () => {
   });
 });
 
-// ---- Undo leaves a food a saved meal uses (20261201100000_undo_food_in_meal) -------------------
+// ---- Undo leaves a food a saved meal uses (20261208100000_undo_food_in_meal) -------------------
 
 const EGG_SAVE = { kind: "food", name: "egg", calories: 70, protein: 6, source_text: "add egg to my foods: 70 cal 6g protein" };
 

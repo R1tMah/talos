@@ -1,4 +1,4 @@
--- Undo and Redo never remove a saved food a live saved meal uses (20261201100000_undo_food_in_meal).
+-- Undo and Redo never remove a saved food a live saved meal uses (20261208100000_undo_food_in_meal).
 
 select pg_temp.put('food', public.save_food('ZZ undo food', 1, 'serving', 100, 5)::text);
 select pg_temp.put('food_id', (pg_temp.get('food'))::jsonb->'row'->>'id');

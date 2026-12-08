@@ -125,6 +125,30 @@ export function dayArg(v: unknown, today: string, back: number, ahead: number, n
   return v;
 }
 
+/**
+ * The day log_weight, log_food and log_spending write to (the owner's decision): today when left
+ * out, else today or one of the LOG_BACK days before it. Older days are entered in TALOS, on the
+ * tab named by `tab`. A future day is refused.
+ */
+export const LOG_BACK = 7;
+export function logDay(v: unknown, today: string, tab: string): string | ToolOutcome {
+  if (typeof v === "string" && realDate(v) && v < addDays(today, -LOG_BACK)) {
+    return refused(`${fmtDay(v)} is more than ${LOG_BACK} days ago, so nothing was saved. Log it in TALOS, on the ${tab} tab.`, "out_of_range");
+  }
+  return dayArg(v, today, LOG_BACK, 0);
+}
+
+/**
+ * Today and yesterday write straight away; 2 to LOG_BACK days back needs the owner's yes. The
+ * lead of that question names the day ("That's Thu, Dec 3, 5 days ago."), else null. Its date is
+ * part of every write the token covers, so a yes for one day never logs to another.
+ */
+export function pastDayLead(date: string, today: string): string | null {
+  if (date >= addDays(today, -1)) return null;
+  const back = Math.round((Date.parse(today) - Date.parse(date)) / 86_400_000);
+  return `That's ${fmtDow(date)}, ${fmtDay(date)}, ${back} days ago.`;
+}
+
 /** How a receipt names a day it saved to, weekday first ("Fri Nov 27"), so a wrong day is easy to spot. */
 export const dayLabel = (d: string) => `${fmtDow(d)} ${fmtDay(d)}`;
 

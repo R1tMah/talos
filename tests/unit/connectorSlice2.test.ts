@@ -1122,3 +1122,54 @@ describe("follow-ups review round 2", () => {
     expect(m.writes()).toEqual([]);
   });
 });
+
+describe("log_spending on a past day", () => {
+  const uber = { amount: 12, what: "uber", category: "Transport", source_text: "uber $12" };
+
+  it("yesterday writes straight away, and the receipt names the day", async () => {
+    const m = model();
+    const r = receipt(await run(m, "log_spending", { ...uber, date: "2026-11-29" }));
+    expect(r).toMatchObject({ logical_date: "2026-11-29", amount: 12 });
+    expect(r.summary).toBe("Spent $12.00, uber (Transport), Nov 29.");
+  });
+
+  it("3 days back asks, naming the day and what's logged; a yes with its token writes to that day", async () => {
+    const m = model();
+    const input = { ...uber, date: "2026-11-27" };
+    const q = await run(m, "log_spending", input);
+    expect(q).toEqual({ status: "needs_input", question: `That's Fri, Nov 27, 3 days ago. Log $12.00 for uber (Transport), Fri Nov 27? [confirm_token ${tokenOf(q)}]` });
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "log_spending", { ...input, ...yes(q) }));
+    expect(m.live("spending")).toMatchObject([{ logical_date: "2026-11-27", amount: 12, what: "uber" }]);
+  });
+
+  it("a yes with another day's token asks again and writes nothing", async () => {
+    const m = model();
+    const q = await run(m, "log_spending", { ...uber, date: "2026-11-27" });
+    const again = await run(m, "log_spending", { ...uber, date: "2026-11-26", ...yes(q) });
+    expect(again.status === "needs_input" && again.question).toContain("That's Thu, Nov 26, 4 days ago.");
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("8 days back is refused, pointing to Finances > Spending; tomorrow is refused", async () => {
+    const m = model();
+    expect(await run(m, "log_spending", { ...uber, date: "2026-11-22" })).toMatchObject({
+      status: "refused", code: "out_of_range", reason: expect.stringContaining("Finances > Spending"),
+    });
+    expect(await run(m, "log_spending", { ...uber, date: "2026-12-01" })).toMatchObject({ status: "refused", code: "out_of_range" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("7 days back is the oldest it logs", async () => {
+    const m = model();
+    const q = await run(m, "log_spending", { ...uber, date: "2026-11-23" });
+    expect(q.status === "needs_input" && q.question).toContain("That's Mon, Nov 23, 7 days ago.");
+  });
+
+  it("a written day that isn't the date passed asks which", async () => {
+    const m = model();
+    const o = await run(m, "log_spending", { amount: 12, what: "uber", date: "2026-11-29", source_text: "uber $12 on Nov 27" });
+    expect(o.status === "needs_input" && o.question).toContain("The owner wrote 11-27");
+    expect(m.writes()).toEqual([]);
+  });
+});

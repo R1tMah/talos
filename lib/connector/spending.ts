@@ -4,7 +4,8 @@
 // the bank side of Finances (Plaid accounts, transactions, balances, Vanguard).
 //
 // log_spending writes through saveSpending, the function chat's log_spending uses
-// (lib/agent/tools.ts), for today's logical day, with an amount the owner typed with a $.
+// (lib/agent/tools.ts), for today's logical day or a day the owner named within the last 7
+// (logDay in args.ts), with an amount the owner typed with a $.
 // update_spending changes one existing entry through update_spending, the function the
 // Spending tab's edit uses (lib/spendingData.ts), which logs an actions row, so Undo puts the
 // old values back. Rows added from a bank transaction stay as Finances made them.
@@ -18,7 +19,7 @@ import { addDays, fmtDay } from "@/lib/date";
 import {
   isSpendCategory, monthLabel, monthOf, monthSummary, rollingStart, rollingSummary, SPEND_CATEGORIES, SPENDING_SINCE, type Spend, type SpendCategory,
 } from "@/lib/spending";
-import { ask, CONFIRM_TOKEN_PROP, confirmGate, dayLabel, idArg, likePattern, noChange, ownerDay, realDate, writtenDays } from "./args";
+import { ask, CONFIRM_TOKEN_PROP, confirmGate, dateConflict, dayLabel, idArg, isOutcome, likePattern, logDay, noChange, ownerDay, pastDayLead, realDate, writtenDays } from "./args";
 import { moneyTyped } from "./food";
 import type { ConnectorTool, ToolOutcome } from "./types";
 import { fmtSetFor } from "./reminders";
@@ -37,7 +38,8 @@ const logSpending: ConnectorTool = {
   name: "log_spending",
   title: "Log spending",
   description:
-    "Logs money the owner spent to TALOS Spending, for today's logical day (days start at 4am). One call per purchase. " +
+    "Logs money the owner spent to TALOS Spending, for today's logical day (days start at 4am), or for a day the owner named: date, YYYY-MM-DD, " +
+    "today or up to 7 days back (older days are logged in TALOS, Finances > Spending). Today and yesterday log straight away; 2 to 7 days back asks first, naming the day. One call per purchase. " +
     "amount is only an amount the owner typed with a $ ('$12', '$14.50'); what is what they bought, copied from their words; " +
     "category is the closest of the fixed ones ('Other' if none fits). Food they ate with a price goes through log_food's price instead. " +
     "The result is saved (with a receipt), needs_input (ask its question; call again with confirmed true and the question's confirm_token only if they say yes), or refused (say why).",
@@ -50,6 +52,7 @@ const logSpending: ConnectorTool = {
       amount: { type: "number", exclusiveMinimum: 0, description: "Dollars the owner typed with a $, e.g. 14.5 for '$14.50'." },
       what: { type: "string", description: "What they bought or paid for, copied exactly from their words, without the amount." },
       category: { type: "string", enum: [...SPEND_CATEGORIES], description: "The closest category. Defaults to Other." },
+      date: { type: "string", description: "YYYY-MM-DD by the 4am logical day, only when the owner named a day ('yesterday', 'on Monday'): today or up to 7 days back. Leave out for today." },
       confirmed: { type: "boolean", description: "True only after the owner said yes to a question this tool asked." },
       confirm_token: CONFIRM_TOKEN_PROP,
       source_text: { type: "string", description: "Every message the owner sent about this purchase, exactly as written, in order, one per line." },
@@ -71,10 +74,16 @@ const logSpending: ConnectorTool = {
     if (input.category != null && !isSpendCategory(input.category)) return refused(`category must be one of: ${SPEND_CATEGORIES.join(", ")}.`, "bad_input");
     const category: SpendCategory = (input.category as SpendCategory | undefined) ?? "Other";
     const cents = Math.round(amount * 100) / 100;
-    const date = await ownerToday(db, now);
-    if (!date) throw new Error("couldn't read settings");
-    const plain = `Log ${money(cents)} for ${what} (${category}), ${fmtSetFor(date, date)}?`;
-    const gate = confirmGate(input, "log_spending", cents > LARGE ? plain : null, { date, amount: cents, what, category }, plain);
+    const today = await ownerToday(db, now);
+    if (!today) throw new Error("couldn't read settings");
+    const date = logDay(input.date, today, "Finances > Spending");
+    if (isOutcome(date)) return date;
+    const conflict = dateConflict(date, text);
+    if (conflict) return conflict;
+    const plain = `Log ${money(cents)} for ${what} (${category}), ${fmtSetFor(date, today)}?`;
+    const lead = pastDayLead(date, today);
+    const question = lead ? `${lead} ${plain}` : cents > LARGE ? plain : null;
+    const gate = confirmGate(input, "log_spending", question, { date, amount: cents, what, category }, plain);
     if (gate) return gate;
     const out = await saveSpending(db, { date, amount: cents, what, category }, LOG_SPENDING_TOOL);
     if (out?.status !== "saved" || !out.row) throw new Error("log_spending failed");

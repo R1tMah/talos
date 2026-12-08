@@ -18,6 +18,14 @@ The tools enforce the rules; this is how to use them well.
 - "How am I doing today", "today's totals": `today_totals`.
 - "Undo that": `undo_last`, with `which` set to the `action_id` from the receipt of the write they mean. Use `last` only when there's no such receipt in the conversation. A `refused` with code `no_change` wrote nothing, so there's nothing of it to undo.
 
+## Which day (weight, food, spending)
+
+- `log_weight`, `log_food` and `log_spending` go on today (the day starts at 4am). Pass `date` (YYYY-MM-DD by the 4am day) only when the owner named a day: "yesterday", "on Monday", "Dec 3".
+- Today or up to 7 days back. Older days, and future days, are refused: say so in the tool's words (it names the TALOS tab to use).
+- Today and yesterday log straight away. 2 to 7 days back asks a question naming the day ("That's Thu, Dec 3, 5 days ago."): confirm it the way every question is confirmed (below). The yes is tied to that day.
+- A weight: a second one today replaces the first (Undo restores it). A past day that already has a weight asks first and shows the weight saved there; a yes replaces it (Undo restores it).
+- A priced food's spending goes on the same day as the food.
+
 ## Recruiting and LeetCode
 
 - "Applied to X" (already sent): `add_application`. "Apply to X" (not yet) is a to-apply reminder, not an application.

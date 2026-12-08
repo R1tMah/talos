@@ -12,7 +12,7 @@ import {
   bareProteinG, exactMatches, rpc, saveFoodItem, saveSavedMeal, saveSpending, saveTypedFood, typed, type RpcOut,
 } from "@/lib/agent/tools";
 import { foodWarnings, portionWarnings } from "@/lib/validate";
-import { CONFIRM_TOKEN_PROP, confirmGate } from "./args";
+import { CONFIRM_TOKEN_PROP, confirmGate, dateConflict, isOutcome, logDay, pastDayLead } from "./args";
 import type { ConnectorDb, ConnectorTool, Receipt, ToolOutcome } from "./types";
 
 /** What the actions log records as the writer, so connector writes can be told apart from chat's. */
@@ -198,7 +198,9 @@ const logFood: ConnectorTool = {
   name: "log_food",
   title: "Log food",
   description:
-    "Logs something the owner ate to TALOS, for today's logical day. Three ways, and code picks in this order:\n" +
+    "Logs something the owner ate to TALOS, for today's logical day (days start at 4am), or for a day the owner named: date, YYYY-MM-DD, " +
+    "today or up to 7 days back (older days are logged in the TALOS Nutrition tab). Today and yesterday log straight away; 2 to 7 days back asks first, naming the day. " +
+    "A price goes on the same day as the food. Three ways, and code picks in this order:\n" +
     "1. Saved: saved_name is one of the owner's saved meals or foods (exact name or alias). Its saved numbers are used; " +
     "any numbers passed are ignored. servings is how many the owner said, read from their words ('two' = 2, 'half' = 0.5); " +
     "leave it out (1) when they didn't say.\n" +
@@ -232,6 +234,7 @@ const logFood: ConnectorTool = {
       calories: { type: "number", minimum: 0, description: "Calories the owner typed." },
       protein: { type: "number", minimum: 0, description: "Grams of protein the owner typed." },
       price: { type: "number", exclusiveMinimum: 0, description: "Dollars the owner typed for it, e.g. 14.5 for '$14.50'." },
+      date: { type: "string", description: "YYYY-MM-DD by the 4am logical day, only when the owner named a day ('yesterday', 'on Monday'): today or up to 7 days back. Leave out for today." },
       calories_low: { type: "number", minimum: 0, description: "Estimate: low end of the calorie range." },
       calories_high: { type: "number", minimum: 0, description: "Estimate: high end of the calorie range." },
       protein_low: { type: "number", minimum: 0, description: "Estimate: low end of the protein range, in grams." },
@@ -274,8 +277,18 @@ const logFood: ConnectorTool = {
     const query = savedName ?? name;
     if (!query && !savedId) return ask("What did you eat?");
 
-    const [date, saved] = await Promise.all([ownerToday(db, ctx.now), loadSaved(db)]);
-    if (!date || !saved) return refused("Couldn't read TALOS settings or saved foods. Nothing was logged.", "db_error");
+    const [today, saved] = await Promise.all([ownerToday(db, ctx.now), loadSaved(db)]);
+    if (!today || !saved) return refused("Couldn't read TALOS settings or saved foods. Nothing was logged.", "db_error");
+    const date = logDay(input.date, today, "Nutrition");
+    if (isOutcome(date)) return date;
+    const conflict = dateConflict(date, text);
+    if (conflict) return conflict;
+    // 2 to 7 days back: every path asks, its question led by the day (the token covers the date).
+    const lead = pastDayLead(date, today);
+    const asking = (...why: (string | null | undefined)[]) => {
+      const parts = [lead, ...why].filter((x): x is string => !!x);
+      return parts.length ? parts.join(" ") : null;
+    };
 
     const stated = n.calories != null;
     const estimate = [n.calories_low, n.calories_high, n.protein_low, n.protein_high].some((v) => v != null);
@@ -307,7 +320,8 @@ const logFood: ConnectorTool = {
       const spend = price ?? (s.kind === "meal" && s.price != null ? Math.round(s.price * servings * 100) / 100 : null);
       const plain = `Log ${g(servings)} of ${s.name} (${cal(s.calories * servings)} cal, ${g(s.protein * servings)} g protein` +
         `${spend != null ? `, ${money(spend)} spending` : ""}), ${fmtDay(date)}?`;
-      const gate = confirmGate(input, "log_food", portion.length ? `${portion[0]} ${plain}` : null, { date, saved: s, servings, price }, plain);
+      const why = asking(portion[0]);
+      const gate = confirmGate(input, "log_food", why ? `${why} ${plain}` : null, { date, saved: s, servings, price }, plain);
       if (gate) return gate;
       const given = [
         n.calories != null ? `${cal(n.calories)} cal` : null,
@@ -331,7 +345,8 @@ const logFood: ConnectorTool = {
       if (protein == null) return ask(`How much protein was in ${what}?`);
       const warnings = foodWarnings(calories, protein);
       const plain = `Log ${what} as typed: ${cal(calories)} cal, ${g(protein)} g protein${price != null ? `, ${money(price)} spending` : ""}, ${fmtDay(date)}?`;
-      const gate = confirmGate(input, "log_food", warnings.length ? `${warnings.join(" ")} ${plain}` : null, { date, what, calories, protein, price }, plain);
+      const why = asking(...warnings);
+      const gate = confirmGate(input, "log_food", why ? `${why} ${plain}` : null, { date, what, calories, protein, price }, plain);
       if (gate) return gate;
       const out = await saveTypedFood(db, { date, description: what, calories, protein_g: protein }, LOG_FOOD_TOOL);
       if (out?.status !== "saved" || !out.row) return dbFailed();
@@ -347,7 +362,7 @@ const logFood: ConnectorTool = {
       }
       if (cl > ch || pl > ph) return refused("Each range's low end must be at or below its high end.", "bad_range");
       const plain = `Log ${what} as an estimate: ${cal(cl)}–${cal(ch)} cal, ${g(pl)}–${g(ph)} g protein${price != null ? `, ${money(price)} spending` : ""}, ${fmtDay(date)}?`;
-      const gate = confirmGate(input, "log_food", plain, { date, what, range: [cl, ch, pl, ph], price }, plain);
+      const gate = confirmGate(input, "log_food", lead ? `${lead} ${plain}` : plain, { date, what, range: [cl, ch, pl, ph], price }, plain);
       if (gate) return gate;
       const out = await rpc(db, "log_food_estimate", {
         p_date: date, p_description: what, p_calories_low: cl, p_calories_high: ch, p_protein_low: pl, p_protein_high: ph, p_tool: LOG_FOOD_TOOL,

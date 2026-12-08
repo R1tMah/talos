@@ -15,7 +15,9 @@ const roughChars = (n: number) => (n < 1000 ? plural(n, "character", "characters
 
 /** Settings > Export: tick tabs, then copy or download all their exports as one markdown document. */
 export default function ExportAllPage() {
-  const archived = useArchivedTabs();
+  const tabs = useArchivedTabs();
+  // If archived tabs can't be read, offer every tab (as chat's chips do) rather than wait forever.
+  const archived = tabs.archived ?? (tabs.failed ? new Set<never>() : null);
   const [picked, setPicked] = useState<Set<ExportKey>>(new Set());
   // Off each time, as on the tab's own sheet.
   const [options, setOptions] = useState<Set<ExportKey>>(new Set());

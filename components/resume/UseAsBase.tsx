@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { baseSummary, entryLabel, type BaseSelection } from "@/lib/resumeBank";
 import { fmtDay, toISO } from "@/lib/date";
 import { resumeHref } from "@/lib/resumeTab";
+import { tailorHref } from "@/lib/tailorHref";
 import { baseFromDraft, baseTextOf, latestDraft, sameProposal, type Draft, type EntryFieldsTex, type JobOwner, type LeftOut, type StoredDraft } from "@/lib/resumeBuilder";
 import { copyLatexBlockers, type CopyBlocker } from "@/lib/resumeTex/index";
 import { bankApi, loadBank, type Bank, type TemplateRow } from "@/lib/resumeBankData";
@@ -209,8 +210,6 @@ export function BaseLink({ t }: { t: TemplateRow }) {
   );
 }
 
-const jobResumeHref = (o: JobOwner) => (o.kind === "application" ? `/tabs/applications/${o.id}/resume` : `/tabs/applications/to-apply/${o.id}/resume`);
-
 /**
  * The Base section's slot for the newest Tailor resume draft of this template on this device:
  * Start from it copies that draft into the Base section (nothing is saved until Save as base).
@@ -252,7 +251,7 @@ export function LatestTailorDraft({ t, unsaved, onUse }: {
     <div className={r.section}>
       <p className={r.note} style={{ margin: 0 }}>
         Newest Tailor resume: the {t.name} draft for {latest.company || "an application"}, edited {fmtDay(toISO(new Date(latest.draft.updatedAt)))} (
-        <Link href={jobResumeHref(latest.owner)}>open it</Link>).
+        <Link href={tailorHref(latest.owner)}>open it</Link>).
       </p>
       {asking ? (
         <div className={s.form} role="alertdialog" aria-label="Replace this draft">

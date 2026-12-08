@@ -4,62 +4,17 @@
 // wording, each template's base resume as plain text (what {{resume}} becomes), and the resume
 // files (download all, purge removed). Base resumes should carry no contact details.
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { FullScreenEditor } from "@/components/Editor";
+import { useEffect, useState } from "react";
 import { IconChevron } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
-import { contactDetails, STARTER_PROMPT } from "@/lib/resume";
-import { resumeApi, usePromptSources, type BaseResume, type ResumeWrite } from "@/lib/resumeData";
+import { contactDetails, PROMPT_NOTE } from "@/lib/resume";
+import { resumeApi, usePromptSources, type BaseResume } from "@/lib/resumeData";
 import { DownloadAllResumes, PurgeRemovedResumes } from "./ResumeArchive";
 import { PurgeRemovedAttachments } from "./JobAttachments";
+import { PromptEditor } from "./PromptEditor";
+import { TextEditor } from "./TextEditor";
 
 type Editing = { kind: "prompt" } | { kind: "base"; base: BaseResume } | null;
-
-/** A plain-text editor that saves on Done and when the app goes to the background. */
-function TextEditor({
-  title, initial, placeholder, save, onDone, left,
-}: {
-  title: string;
-  initial: string;
-  placeholder: string;
-  save: (text: string) => Promise<ResumeWrite>;
-  onDone: () => void;
-  left?: (set: (t: string) => void) => React.ReactNode;
-}) {
-  const [text, setText] = useState(initial);
-  const [error, setError] = useState(false);
-  const saved = useRef(initial);
-
-  const flush = useCallback(async () => {
-    if (text === saved.current) return true;
-    const res = await save(text);
-    if (res.status !== "saved") {
-      setError(true);
-      return false;
-    }
-    saved.current = text;
-    setError(false);
-    return true;
-  }, [save, text]);
-
-  useEffect(() => {
-    const onHide = () => document.visibilityState === "hidden" && flush();
-    document.addEventListener("visibilitychange", onHide);
-    return () => document.removeEventListener("visibilitychange", onHide);
-  }, [flush]);
-
-  return (
-    <FullScreenEditor
-      title={title}
-      value={text}
-      placeholder={placeholder}
-      onChange={setText}
-      onDone={async () => (await flush()) && onDone()}
-      left={left?.(setText)}
-      right={error ? <span style={{ color: "var(--danger)", fontSize: "var(--t-sm)", alignSelf: "center" }}>Failed</span> : undefined}
-    />
-  );
-}
 
 /** `onFullScreen` hears when an editor covers the screen (the Resume tab hides its switch then). */
 export function FilesAndPrompt({ onFullScreen }: { onFullScreen?: (open: boolean) => void }) {
@@ -85,23 +40,7 @@ export function FilesAndPrompt({ onFullScreen }: { onFullScreen?: (open: boolean
 
   const done = () => (setEditing(null), reload());
 
-  if (editing?.kind === "prompt") {
-    return (
-      <TextEditor
-        title="Prompt wording"
-        initial={data.prompt}
-        placeholder="Wording for Copy as prompt"
-        // Saving the starter wording unchanged keeps following it (stored as none).
-        save={(t) => resumeApi.setPrompt(t === STARTER_PROMPT ? "" : t)}
-        onDone={done}
-        left={(set) => (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => set(STARTER_PROMPT)}>
-            Reset
-          </button>
-        )}
-      />
-    );
-  }
+  if (editing?.kind === "prompt") return <PromptEditor initial={data.prompt} onDone={done} />;
   if (editing?.kind === "base") {
     const b = editing.base;
     return (
@@ -126,7 +65,7 @@ export function FilesAndPrompt({ onFullScreen }: { onFullScreen?: (open: boolean
         </button>
       </div>
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
-        {"{{job_description}}, {{resume}}, {{company}} and {{role}} are filled in wherever they appear. Copying makes no network request and calls no model."}
+        {PROMPT_NOTE} Copying makes no network request and calls no model.
       </p>
 
       <span className="label group-title">Base resume text</span>

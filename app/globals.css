@@ -774,6 +774,24 @@ html.kb-open .tabbar {
   background: var(--dot, var(--text-3));
 }
 
+/* A pill you tap (a list row's status): the pill's look, with a finger-sized target around it. */
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -11px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pill-btn:hover .pill {
+  border-color: var(--text-3);
+}
+
 .inf {
   display: inline-block;
   margin-left: 4px;
@@ -2492,6 +2510,15 @@ html.kb-open .composer {
   min-height: 52px;
   padding: 0 var(--s-2);
   border-bottom: 1px solid var(--border);
+}
+
+.editor-note {
+  max-width: 560px;
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--s-2) var(--gutter) 0;
+  font-size: var(--t-sm);
+  color: var(--text-3);
 }
 
 .editor-title {

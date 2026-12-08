@@ -28,6 +28,10 @@ export interface JobTarget {
   date: string | null;
   jobDescription: string;
   jobDescriptionUpdatedAt: string | null;
+  /** The posting's link, or ''. */
+  postingUrl: string;
+  /** Applications: the resume name typed when it was logged. Reminders: null. */
+  resume: string | null;
   /** A reminder that's been applied: the application it became. */
   applicationId: string | null;
 }
@@ -70,18 +74,19 @@ export function useJobTarget(kind: JobTarget["kind"], id: string): Load<JobTarge
     const db = createClient();
     if (kind === "application") {
       const { data: r, error } = await db.from("applications")
-        .select("id, company, position, status, applied_date, job_description, job_description_updated_at")
+        .select("id, company, position, status, applied_date, resume_name, posting_url, job_description, job_description_updated_at")
         .eq("id", id).is("deleted_at", null).maybeSingle();
       if (error) return setState("failed");
       if (!r) return setState("missing");
       setData({
         kind, id: r.id, company: r.company, position: r.position, status: r.status, date: r.applied_date,
         jobDescription: r.job_description ?? "", jobDescriptionUpdatedAt: r.job_description_updated_at, applicationId: r.id,
+        postingUrl: r.posting_url ?? "", resume: r.resume_name,
       });
     } else {
       const { data: r, error } = await db.from("application_reminders")
         // Named foreign key: application_resumes links the two tables as well.
-        .select("id, company, position, noted_date, application_id, job_description, job_description_updated_at, applications!application_reminders_application_id_fkey(deleted_at)")
+        .select("id, company, position, noted_date, application_id, posting_url, job_description, job_description_updated_at, applications!application_reminders_application_id_fkey(deleted_at)")
         .eq("id", id).is("deleted_at", null).maybeSingle();
       if (error) return setState("failed");
       if (!r) return setState("missing");
@@ -89,6 +94,7 @@ export function useJobTarget(kind: JobTarget["kind"], id: string): Load<JobTarge
       setData({
         kind, id: r.id, company: r.company, position: r.position, status: null, date: r.noted_date,
         jobDescription: r.job_description ?? "", jobDescriptionUpdatedAt: r.job_description_updated_at,
+        postingUrl: r.posting_url ?? "", resume: null,
         applicationId: r.application_id && app && !app.deleted_at ? r.application_id : null,
       });
     }

@@ -2895,6 +2895,19 @@ export type Database = {
         Args: { p_aliases?: string[]; p_name: string; p_tool?: string }
         Returns: Json
       }
+      add_job: {
+        Args: {
+          p_applied?: boolean
+          p_company: string
+          p_date: string
+          p_jd: string
+          p_position: string
+          p_status?: string
+          p_tool?: string
+          p_url: string
+        }
+        Returns: Json
+      }
       add_holding: {
         Args: {
           p_fund: string
@@ -3355,6 +3368,10 @@ export type Database = {
         }
         Returns: Json
       }
+      set_application_link: {
+        Args: { p_id: string; p_tool?: string; p_url: string }
+        Returns: Json
+      }
       set_checking_balance: {
         Args: { p_balance: number; p_date: string; p_tool?: string }
         Returns: Json
@@ -3512,6 +3529,17 @@ export type Database = {
           p_resume_name: string
           p_status: string
           p_tool?: string
+        }
+        Returns: Json
+      }
+      update_application_reminder: {
+        Args: {
+          p_company: string
+          p_id: string
+          p_noted_date: string
+          p_position: string
+          p_tool?: string
+          p_url: string
         }
         Returns: Json
       }

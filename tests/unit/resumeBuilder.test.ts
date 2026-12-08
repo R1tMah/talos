@@ -611,8 +611,7 @@ describe("Slice 3 wiring, privacy and security (D67, X59-X64)", () => {
   it("#D67 Tailor resume appears on applications and to-apply items, and the builder runs on both", () => {
     const page = read("components/resume/JobPage.tsx");
     expect(page).toMatch(/Tailor resume/);
-    expect(page).toMatch(/\/tabs\/applications\/\$\{data\.id\}\/resume/);
-    expect(page).toMatch(/\/tabs\/applications\/to-apply\/\$\{data\.id\}\/resume/);
+    expect(page).toMatch(/href=\{tailorHref\(data\)\}/);
     expect(read("app/tabs/applications/[id]/resume/page.tsx")).toMatch(/<ResumeBuilder kind="application"/);
     expect(read("app/tabs/applications/to-apply/[id]/resume/page.tsx")).toMatch(/<ResumeBuilder kind="reminder"/);
   });

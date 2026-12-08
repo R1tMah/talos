@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Json } from "./database.types";
-import { isExperienceCategory, type Experience, type ExperienceCategory } from "./experiences";
+import type { Experience } from "./experiences";
 import { announceWrite, useDataChanged } from "./undo";
 
 export type WriteResult = { status: "saved"; id?: string } | { status: "conflict"; title: string } | { status: "not_found" } | { status: "failed" };
@@ -11,7 +11,7 @@ export type WriteResult = { status: "saved"; id?: string } | { status: "conflict
 const toExperience = (r: Record<string, unknown>): Experience => ({
   id: String(r.id),
   title: String(r.title),
-  category: isExperienceCategory(r.category) ? r.category : "Books",
+  category: String(r.category),
   recommendedBy: (r.recommended_by as string | null) ?? null,
   status: r.status === "completed" ? "completed" : "pending",
   createdAt: String(r.created_at),
@@ -51,7 +51,7 @@ function parse(res: { data: Json | null; error: unknown }): WriteResult {
 
 export interface ExperienceInput {
   title: string;
-  category: ExperienceCategory;
+  category: string;
   recommendedBy: string | null;
   completed: boolean;
   note: string | null;

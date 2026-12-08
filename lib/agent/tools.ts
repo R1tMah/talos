@@ -11,14 +11,16 @@ import type { Database, Json } from "@/lib/database.types";
 import { addDays, daysBetween, fmtDay } from "@/lib/date";
 import type { Change } from "@/lib/types";
 import { fmtDuration, parseDuration } from "@/lib/duration";
-import { isSpendCategory, SPEND_CATEGORIES, type SpendCategory } from "@/lib/spending";
+import { DEFAULT_CATEGORY_ROWS, liveCategories, liveCategory, type SpendCategoryRow } from "@/lib/spending";
 import { importSummary, parseLiftoff, sessionKey } from "@/lib/liftoff";
 import { foodWarnings, leetcodeWarnings, portionWarnings, runWarnings, weightWarnings } from "@/lib/validate";
 import type { MissingField } from "./cards";
 import { closest, nameScore } from "./fuzzy";
 import { matchTitle } from "./lcMatch";
 import { CADENCES, cadenceIn, priceLabel, type Cadence } from "@/lib/subscriptions";
-import { EXPERIENCE_CATEGORIES, isExperienceCategory, type ExperienceCategory } from "@/lib/experiences";
+import { DEFAULT_EXPERIENCE_ROWS } from "@/lib/experiences";
+import { appliedStatus, DEFAULT_STATUS_ROWS, statusOf } from "@/lib/applicationStatuses";
+import { liveMatch, liveNames, type ListRow } from "@/lib/ownerLists";
 import { mealSpend, type LinkedSpend } from "@/lib/savedSpendLinks";
 
 export type Db = SupabaseClient<Database>;
@@ -58,6 +60,12 @@ export interface Ctx {
   tab?: import("@/lib/tabs").ChatTab;
   /** Saved spendings (Finances > Spending), for log_saved_spend. */
   savedSpends?: SavedSpendRow[];
+  /** The owner's spending categories (removed ones too), for log_spending. The starting list when unset. */
+  spendCategories?: SpendCategoryRow[];
+  /** The owner's application statuses (removed ones too). The starting list when unset. */
+  statuses?: ListRow[];
+  /** The owner's Recommendations categories (removed ones too). The starting list when unset. */
+  experienceCategories?: ListRow[];
 }
 
 export interface SavedSpendRow {
@@ -447,7 +455,8 @@ const logSpending: ToolDef = {
       properties: {
         amount: { type: ["number", "null"], description: "The amount the owner typed, unchanged (14.5 for '$14.50'). Null if not said." },
         what: { type: "string", description: "What they bought or paid for, copied exactly as written ('chipotle bowl', 'uber home'), without the amount." },
-        category: { type: "string", enum: [...SPEND_CATEGORIES], description: "The closest category for what was bought. 'Other' if none fits." },
+        // The enum is the owner's live list, filled in per message (withOwnerLists).
+        category: { type: "string", enum: liveCategories(DEFAULT_CATEGORY_ROWS), description: "The closest of the owner's categories for what was bought. 'Other' if none fits." },
         days_ago: daysAgo,
         confidence,
       },
@@ -459,7 +468,7 @@ const logSpending: ToolDef = {
     const date = dateFor(input, ctx.today);
     // Only a number the owner actually typed; never an estimate.
     const amount = typed(input.amount, ctx.text) && (input.amount as number) > 0 ? Math.round((input.amount as number) * 100) / 100 : null;
-    const category: SpendCategory = isSpendCategory(input.category) ? input.category : "Other";
+    const category = liveCategory(ctx.spendCategories ?? DEFAULT_CATEGORY_ROWS, input.category) ?? "Other";
     const resolved: Resolved = { what, amount, category, date };
     if (amount == null) return { status: "missing", resolved, title: `Spending: ${what}`, missing: [{ name: "amount", label: "Amount ($)" }] };
     const fields: [string, string][] = [["What", what], ["Amount", `$${amount.toFixed(2)}`], ["Category", category], ["Date", fmtDay(date)]];
@@ -1579,19 +1588,8 @@ const applyFoodUpdate: ToolDef = {
 
 // ---- Job search ----------------------------------------------------------------------
 
-// Mirrors BASE_STATUSES in lib/applicationsData.ts (a client module, so not imported here).
-export const STATUSES = ["Applied", "OA Stage", "Interview", "Offer", "Rejected"];
-
 /** The role chat uses for an application or to-apply entry when the owner names none. */
 export const DEFAULT_POSITION = "SWE";
-
-/** The owner's status word mapped onto a known status; anything else is kept as typed. */
-export function statusOf(s: unknown): string | null {
-  if (typeof s !== "string" || !s.trim()) return null;
-  const t = s.trim().toLowerCase();
-  const alias: Record<string, string> = { rejected: "Rejected", reject: "Rejected", denied: "Rejected", oa: "OA Stage", "oa stage": "OA Stage", interview: "Interview", interviewing: "Interview", offer: "Offer", applied: "Applied" };
-  return alias[t] ?? STATUSES.find((x) => x.toLowerCase() === t) ?? s.trim();
-}
 
 // Only these columns: chat never reads an application's job description (see appsFor).
 export type AppRow = Pick<Database["public"]["Tables"]["applications"]["Row"], "id" | "company" | "position" | "applied_date" | "status" | "resume_name" | "created_at" | "deleted_at">;
@@ -1694,11 +1692,11 @@ export function narrowApps<T extends Pick<AppRow, "position" | "status">>(apps: 
 }
 
 /** The fields a new application still needs, asked for rather than defaulted. */
-function missingAppFields(r: Resolved): MissingField[] {
+function missingAppFields(r: Resolved, statuses: string[] = []): MissingField[] {
   const m: MissingField[] = [];
   if (!r.position) m.push({ name: "position", label: "Position", type: "text" });
   if (!r.applied_date) m.push({ name: "applied_date", label: "Date applied", type: "date" });
-  if (!r.status) m.push({ name: "status", label: "Status", type: "select", options: STATUSES });
+  if (!r.status) m.push({ name: "status", label: "Status", type: "select", options: statuses });
   if (r.resume_name == null) m.push({ name: "resume_name", label: "Resume name", type: "text", optional: true });
   return m;
 }
@@ -1732,20 +1730,24 @@ const addApplication: ToolDef = {
     const company = String(input.company ?? "").trim();
     if (!company) return { status: "invalid", detail: "No company named." };
     const days = input.applied_days_ago;
+    const statuses = ctx.statuses ?? DEFAULT_STATUS_ROWS;
     const resolved: Resolved = {
       company,
       // The owner's defaults: a role not named is SWE, and a status not named is Applied.
       position: typeof input.position === "string" && input.position.trim() ? input.position.trim() : DEFAULT_POSITION,
       // No day named means today; "yesterday", "3 days ago" etc. come through as applied_days_ago.
       applied_date: typeof days === "number" && Number.isInteger(days) && days >= 0 && days <= 365 ? addDays(ctx.today, -days) : ctx.today,
-      status: statusOf(input.status) ?? "Applied",
+      // A status that isn't one of the owner's is asked for, from their list.
+      status: typeof input.status === "string" && input.status.trim() ? statusOf(input.status, statuses) : appliedStatus(statuses),
       resume_name: verbatim(input.resume_name, ctx.text),
+      // Their name for Applied: only an application recorded as applied checks a "to apply" entry off.
+      applied_status: appliedStatus(statuses),
     };
     // Applying to something on the "to apply" list checks that reminder off instead of adding a
     // second row. Looked up as soon as the position is known; used only if the status is Applied
     // (which may still be filled in on the missing-fields card).
     if (resolved.position) resolved.reminder_id = (await reminderFor(ctx.db, company, String(resolved.position)))?.id ?? null;
-    const missing = missingAppFields(resolved);
+    const missing = missingAppFields(resolved, liveNames(statuses));
     if (missing.length) return { status: "missing", resolved, title: `Application: ${company}`, missing };
     // Several applications at one company are normal (different roles, or the same role re-posted).
     // Only the same role on the same day looks like a double entry.
@@ -1753,7 +1755,7 @@ const addApplication: ToolDef = {
       (a) => a.position.toLowerCase() === String(resolved.position).toLowerCase() && a.applied_date === resolved.applied_date,
     );
     const fields: [string, string][] = [["Company", company], ...appFields(resolved as unknown as AppRow)];
-    if (resolved.reminder_id && resolved.status === "Applied") fields.push(["Reminder", "checked off"]);
+    if (resolved.reminder_id && resolved.status === resolved.applied_status) fields.push(["Reminder", "checked off"]);
     return {
       status: "ready",
       resolved,
@@ -1768,14 +1770,15 @@ const addApplication: ToolDef = {
       const v = String(values[k] ?? "").trim();
       if (!v) return "Fill in position, date and status.";
       if (k === "applied_date" && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return "Date must be a date.";
-      out[k] = k === "status" ? statusOf(v) : v;
+      out[k] = v;
     }
     if (out.resume_name == null) out.resume_name = String(values.resume_name ?? "").trim() || null;
     return out;
   },
   async commit(r, db) {
     if (missingAppFields(r).some((m) => !m.optional)) return { status: "failed", detail: "Position, date and status are required." };
-    if (typeof r.reminder_id === "string" && r.status === "Applied") {
+    // A card made before statuses were the owner's has no applied_status: Applied, as then.
+    if (typeof r.reminder_id === "string" && r.status === (r.applied_status ?? "Applied")) {
       const done = await applyReminder(db, { id: r.reminder_id, date: r.applied_date, resume_name: r.resume_name }, "add_application");
       if (done?.status === "saved" && done.row) {
         const row = done.row;
@@ -1874,7 +1877,11 @@ const updateApplication: ToolDef = {
     const company = String(input.company ?? "").trim();
     const apps = company ? await appsFor(ctx.db, company) : [];
     if (!apps.length) return { status: "invalid", detail: `No application for ${company || "that company"}.` };
-    const status = statusOf(input.status);
+    const statuses = ctx.statuses ?? DEFAULT_STATUS_ROWS;
+    const status = statusOf(input.status, statuses);
+    if (input.status != null && String(input.status).trim() && !status) {
+      return { status: "invalid", detail: `"${String(input.status).trim()}" isn't one of your statuses (${liveNames(statuses).join(", ")}). Add it in Applications first.` };
+    }
     const position = typeof input.position === "string" && input.position.trim() ? input.position.trim() : null;
     const resume = verbatim(input.resume_name, ctx.text);
     if (!status && !position && !resume) return { status: "invalid", detail: "Nothing to change." };
@@ -2708,7 +2715,9 @@ async function pendingExperiences(db: Db): Promise<PendingExp[]> {
   return data ?? [];
 }
 
-const expCategory = (v: unknown): ExperienceCategory | null => (isExperienceCategory(v) ? v : null);
+/** The owner's live Recommendations category it names (any case), or null. */
+const expCategory = (v: unknown, ctx: Pick<Ctx, "experienceCategories">) => liveMatch(ctx.experienceCategories ?? DEFAULT_EXPERIENCE_ROWS, v);
+const categoryOptions = (ctx: Pick<Ctx, "experienceCategories">) => liveNames(ctx.experienceCategories ?? DEFAULT_EXPERIENCE_ROWS);
 
 /** Card fields for checking a pending item off. */
 const completeOption = (e: PendingExp) => ({
@@ -2741,7 +2750,8 @@ const addExperience: ToolDef = {
       required: ["title", "category", "recommended_by", "completed", "confidence"],
       properties: {
         title: { type: "string", description: "The thing itself, copied as the owner wrote it ('Atomic Habits', 'Japan trip')." },
-        category: { type: ["string", "null"], enum: [...EXPERIENCE_CATEGORIES, null], description: "The closest category. Null if none fits." },
+        // The enum is the owner's live list, filled in per message (withOwnerLists).
+        category: { type: ["string", "null"], enum: [...liveNames(DEFAULT_EXPERIENCE_ROWS), null], description: "The closest of the owner's categories. Null if none fits." },
         recommended_by: { type: ["string", "null"], description: "Who or what recommended it, copied as written ('Sarah', 'Twitter'). Null if not said." },
         completed: { type: "boolean", description: "True only if the owner says they already did it." },
         confidence,
@@ -2753,7 +2763,7 @@ const addExperience: ToolDef = {
     if (!title) return { status: "invalid", detail: "Couldn't tell what the recommendation is." };
     const recommendedBy = verbatim(input.recommended_by, ctx.text)?.trim() || null;
     const completed = input.completed === true;
-    const category = expCategory(input.category);
+    const category = expCategory(input.category, ctx);
     // Already on the list and now done: check that one off rather than add a second.
     if (completed) {
       const hit = pickPending(title, await pendingExperiences(ctx.db));
@@ -2762,17 +2772,20 @@ const addExperience: ToolDef = {
         return { status: "ready", ...o, warnings: [] };
       }
     }
-    const resolved: Resolved = { mode: "add", title, category, recommended_by: recommendedBy, completed };
+    // The categories on offer, so fill can check the card's pick (it has no ctx).
+    const resolved: Resolved = { mode: "add", title, category, recommended_by: recommendedBy, completed, category_options: categoryOptions(ctx) };
     if (!category) {
       return { status: "missing", resolved, title: completed ? `Experience: ${title}` : `Recommendation: ${title}`,
-        missing: [{ name: "category", label: "Category", type: "select", options: [...EXPERIENCE_CATEGORIES] }] };
+        missing: [{ name: "category", label: "Category", type: "select", options: categoryOptions(ctx) }] };
     }
     const fields: [string, string][] = [[completed ? "Done" : "To try", title], ["Category", category]];
     if (recommendedBy) fields.push(["Recommended by", recommendedBy]);
     return { status: "ready", resolved, fields, warnings: [] };
   },
   fill(r, values) {
-    const category = expCategory(values.category);
+    const options = Array.isArray(r.category_options) ? (r.category_options as string[]) : liveNames(DEFAULT_EXPERIENCE_ROWS);
+    const want = String(values.category ?? "").trim().toLowerCase();
+    const category = options.find((c) => c.toLowerCase() === want);
     return category ? { ...r, category } : "Pick a category.";
   },
   commit: commitExperience,
@@ -2809,9 +2822,9 @@ const completeExperience: ToolDef = {
     // Not on the list: offer to log it straight to Experiences.
     return {
       status: "missing",
-      resolved: { mode: "add", title, category: null, recommended_by: null, completed: true },
+      resolved: { mode: "add", title, category: null, recommended_by: null, completed: true, category_options: categoryOptions(ctx) },
       title: `"${title}" isn't on your list. Log it as an experience?`,
-      missing: [{ name: "category", label: "Category", type: "select", options: [...EXPERIENCE_CATEGORIES] }],
+      missing: [{ name: "category", label: "Category", type: "select", options: categoryOptions(ctx) }],
     };
   },
   fill: (r, values) => addExperience.fill!(r, values),
@@ -2825,7 +2838,7 @@ async function commitExperience(r: Resolved, db: Db): Promise<Commit> {
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     return { status: "saved", label: `Done: ${String(out.row.title)} (${String(out.row.category)}). Add a note or rating in Recommendations.`, actionId: out.action_id ?? null };
   }
-  if (!expCategory(r.category)) return { status: "failed", detail: "Pick a category." };
+  if (typeof r.category !== "string" || !r.category) return { status: "failed", detail: "Pick a category." };
   const out = await rpc(db, "add_experience", {
     p_title: r.title, p_category: r.category, p_recommended_by: r.recommended_by, p_completed: r.completed === true, p_tool: "add_experience",
   });

@@ -8,24 +8,29 @@
 // (logDay in args.ts). The amount and what was bought come from the owner's message: written as
 // money ("$12", "12 bucks") and in their words, they log straight away; a bare number or a label
 // that isn't their words asks one question first (amountIn, wordsIn). With no category given,
-// guessSpendCategory picks one from words that nearly always mean it, else Other.
+// guessSpendCategory picks one from words that nearly always mean it, else Other. Categories
+// are the owner's own list (spend_categories), read on each call: one not in it is refused,
+// naming the ones there are.
 // update_spending changes one existing entry through update_spending, the function the
 // Spending tab's edit uses (lib/spendingData.ts), which logs an actions row, so Undo puts the
 // old values back. Rows added from a bank transaction stay as Finances made them.
-// spending_totals reads the Spending tab's numbers: this month and the last 30 days, by
+// spending_totals reads the Spending tab's numbers: this month and the owner's rolling window, by
 // category, from the same summaries the tab shows (lib/spending.ts), over every spending row,
 // including ones the owner added from a bank transaction ("Add to spending"): the owner chose
 // to count those, so the totals match the Spending tab and the weekly email. No bank data is read.
 
 import { rpc, saveSpending } from "@/lib/agent/tools";
 import { addDays, fmtDay } from "@/lib/date";
+import { loadOwnerList } from "@/lib/loadOwnerList";
+import { loadSpendingWindow } from "@/lib/loadSpendingWindow";
 import {
-  isSpendCategory, monthLabel, monthOf, monthSummary, rollingStart, rollingSummary, SPEND_CATEGORIES, SPENDING_SINCE, type Spend, type SpendCategory,
+  liveCategories, liveCategory, monthLabel, monthOf, monthSummary, rollingStart, rollingSummary, shownCategory, type Spend,
+  type SpendCategory, type SpendCategoryRow,
 } from "@/lib/spending";
 import { ask, CONFIRM_TOKEN_PROP, confirmGate, dateConflict, dayLabel, idArg, isOutcome, likePattern, logDay, noChange, ownerDay, pastDayLead, realDate, writtenDays } from "./args";
 import { amountIn } from "./amountIn";
 import { guessSpendCategory } from "./guessSpendCategory";
-import type { ConnectorTool, ToolOutcome } from "./types";
+import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
 import { fmtSetFor } from "./reminders";
 import { ownerToday } from "./weight";
 import { wordsIn } from "./wordsIn";
@@ -35,6 +40,16 @@ export const UPDATE_SPENDING_TOOL = "mcp:update_spending";
 
 const refused = (reason: string, code: string): ToolOutcome => ({ status: "refused", reason, code });
 const money = (n: number) => `$${n.toFixed(2)}`;
+
+/** The owner's categories, or a thrown error when they can't be read. */
+async function categoriesOf(db: ConnectorDb): Promise<SpendCategoryRow[]> {
+  const list = await loadOwnerList(db, "spend");
+  if (!list) throw new Error("couldn't read spending categories");
+  return list;
+}
+
+const notACategory = (arg: string, given: unknown, list: SpendCategoryRow[]) =>
+  refused(`"${String(given)}" isn't one of the owner's spending categories. ${arg} must be one of: ${liveCategories(list).join(", ")}. Nothing was saved.`, "bad_input");
 /** Chat asks before saving more than this for one purchase (its log_spending warning). */
 const LARGE = 1000;
 
@@ -46,7 +61,8 @@ const logSpending: ConnectorTool = {
     "today or up to 7 days back (older days are logged in TALOS, Finances > Spending). Today and yesterday log straight away; 2 to 7 days back asks first, naming the day. One call per purchase. " +
     "amount is the amount the owner typed: as money ('$12', '12 bucks', '12 dollars') it logs straight away; a plain number ('spent 12 on lunch') asks them first. " +
     "what is what they bought, in their words (their own phrase, or their words in another order); any other label asks them first. " +
-    "category is the closest of the fixed ones; leave it out when unsure and the tool guesses from the words (else Other), and the receipt says it was guessed. " +
+    "category is the closest of the owner's spending categories (Food & drink, Groceries, Transport, Shopping, Entertainment, School, Health and Other to start; they can rename, remove and add their own, " +
+    "and an unknown one is refused with the current list); leave it out when unsure and the tool guesses from the words (else Other), and the receipt says it was guessed. " +
     "Food they ate with a price goes through log_food's price instead. " +
     "The result is saved (with a receipt), needs_input (ask its question; call again with confirmed true and the question's confirm_token only if they say yes), or refused (say why).",
   annotations: { readOnlyHint: false, destructiveHint: false },
@@ -57,7 +73,7 @@ const logSpending: ConnectorTool = {
     properties: {
       amount: { type: "number", exclusiveMinimum: 0, description: "The dollars the owner typed, e.g. 14.5 for '$14.50' or '14.50 bucks'." },
       what: { type: "string", description: "What they bought or paid for, in their words, without the amount." },
-      category: { type: "string", enum: [...SPEND_CATEGORIES], description: "The closest category. Leave out when unsure: the tool guesses, else Other." },
+      category: { type: "string", description: "The closest of the owner's spending categories, by name. Leave out when unsure: the tool guesses, else Other." },
       date: { type: "string", description: "YYYY-MM-DD by the 4am logical day, only when the owner named a day ('yesterday', 'on Monday'): today or up to 7 days back. Leave out for today." },
       confirmed: { type: "boolean", description: "True only after the owner said yes to a question this tool asked." },
       confirm_token: CONFIRM_TOKEN_PROP,
@@ -76,9 +92,11 @@ const logSpending: ConnectorTool = {
     if (typeof input.what !== "string" || !input.what.trim()) return { status: "needs_input", question: "What was it for?" };
     const label = wordsIn(input.what, text);
     const what = label.text;
-    if (input.category != null && !isSpendCategory(input.category)) return refused(`category must be one of: ${SPEND_CATEGORIES.join(", ")}.`, "bad_input");
-    const guessed = input.category == null ? guessSpendCategory(what, text) : null;
-    const category: SpendCategory = (input.category as SpendCategory | undefined) ?? guessed ?? "Other";
+    const list = await categoriesOf(db);
+    const named = input.category == null ? null : liveCategory(list, input.category);
+    if (input.category != null && !named) return notACategory("category", input.category, list);
+    const guessed = named ? null : guessSpendCategory(what, text, list);
+    const category: SpendCategory = named ?? guessed ?? "Other";
     const cents = Math.round(amount * 100) / 100;
     const today = await ownerToday(db, now);
     if (!today) throw new Error("couldn't read settings");
@@ -138,7 +156,7 @@ const updateSpending: ConnectorTool = {
   description:
     "Changes one spending entry the owner already logged ('I paid $14 for that, not $12', 'that was Transport', 'that was yesterday'). Not for new spending (log_spending). " +
     "Find it by spending_id (from a receipt's row_id or an option this tool returned), or by what (words from the entry, e.g. 'uber'), optionally with its current amount and its day. " +
-    "Then only what the owner changes: new_amount (the amount they typed; a plain number without a $ or 'dollars' asks first), new_what (their words; any other label asks first), new_category (one of the fixed ones), " +
+    "Then only what the owner changes: new_amount (the amount they typed; a plain number without a $ or 'dollars' asks first), new_what (their words; any other label asks first), new_category (one of the owner's spending categories; an unknown one is refused with the list), " +
     "new_date (YYYY-MM-DD by the 4am logical day: today or earlier, within a year). Everything else stays as it is. " +
     "Entries added from a bank transaction can't be changed here. Returns saved (with a receipt: each change from and to), " +
     "needs_input (when it lists options, show the owner the entries without the ids and call again with spending_id set to the one they pick; " +
@@ -155,7 +173,7 @@ const updateSpending: ConnectorTool = {
       date: { type: "string", description: "The entry's day (YYYY-MM-DD), to narrow the search. Leave out if not known." },
       new_amount: { type: "number", exclusiveMinimum: 0, description: "The right amount, as the owner typed it (14 for '$14' or '14 bucks')." },
       new_what: { type: "string", description: "What it was for, in the owner's words. Leave out unless they change it." },
-      new_category: { type: "string", enum: [...SPEND_CATEGORIES], description: "The category, when the owner changes it." },
+      new_category: { type: "string", description: "The category, by name, when the owner changes it." },
       new_date: { type: "string", description: "The right day, YYYY-MM-DD, when the owner changes it: today or earlier, within a year." },
       confirmed: { type: "boolean", description: "True only after the owner said yes to a question this tool asked." },
       confirm_token: CONFIRM_TOKEN_PROP,
@@ -190,8 +208,10 @@ const updateSpending: ConnectorTool = {
       change.what = w.text;
     }
     if (input.new_category != null) {
-      if (!isSpendCategory(input.new_category)) return refused(`new_category must be one of: ${SPEND_CATEGORIES.join(", ")}.`, "bad_input");
-      change.category = input.new_category;
+      const list = await categoriesOf(db);
+      const named = liveCategory(list, input.new_category);
+      if (!named) return notACategory("new_category", input.new_category, list);
+      change.category = named;
     }
     if (input.new_date != null) {
       const d = typeof input.new_date === "string" ? input.new_date.trim() : "";
@@ -319,28 +339,31 @@ const spendingTotals: ConnectorTool = {
   name: "spending_totals",
   title: "Spending totals",
   description:
-    "The owner's logged spending from TALOS Spending, totalled by category: this calendar month so far and the last 30 days (both through today). " +
+    "The owner's logged spending from TALOS Spending, totalled by category: this calendar month so far and the owner's rolling window (the last 30 days unless they changed it), both through today, counting nothing before the day the owner's Spending counts from. " +
     "Everything in the Spending tab, including rows the owner added there from a bank transaction; no bank data is read. A period with nothing logged says \"no entries\". Report the numbers as returned; no advice or judgments.",
   annotations: { readOnlyHint: true, destructiveHint: false },
   inputSchema: { type: "object", additionalProperties: false, properties: {} },
 
   async run(db, _input, { now }) {
-    const today = await ownerToday(db, now);
+    const [today, win] = await Promise.all([ownerToday(db, now), loadSpendingWindow(db)]);
+    if (!win) throw new Error("couldn't read the spending window");
     const month = monthOf(today);
-    const monthStart = `${month}-01` < SPENDING_SINCE ? SPENDING_SINCE : `${month}-01`;
-    const from = [monthStart, rollingStart(today)].sort()[0];
-    const { data, error } = await db.from("spending").select("id, logical_date, created_at, amount, what, category")
-      .is("deleted_at", null).gte("logical_date", from).lte("logical_date", today);
+    const monthStart = `${month}-01` < win.since ? win.since : `${month}-01`;
+    const from = [monthStart, rollingStart(today, win.days, win.since)].sort()[0];
+    const [{ data, error }, list] = await Promise.all([
+      db.from("spending").select("id, logical_date, created_at, amount, what, category").is("deleted_at", null).gte("logical_date", from).lte("logical_date", today),
+      categoriesOf(db),
+    ]);
     if (error || !data) throw new Error("couldn't read spending");
     const all: Spend[] = data.map((r) => ({
-      id: r.id, date: r.logical_date, time: r.created_at, amount: Number(r.amount), what: r.what,
-      category: isSpendCategory(r.category) ? r.category : "Other", note: null,
+      id: r.id, date: r.logical_date, time: r.created_at, amount: Number(r.amount), what: r.what, category: shownCategory(list, r.category), note: null,
     }));
 
-    const m = period(monthSummary(all, month, today), monthStart, today, monthLabel(month));
-    const roll = rollingSummary(all, today);
-    const r = period(roll, roll.from, today, "Last 30 days");
-    return { status: "ok", data: { today, this_month: m.data, last_30_days: r.data, summary: `${m.text} ${r.text}` } };
+    const order = list.map((c) => c.name);
+    const m = period(monthSummary(all, month, today, win.since, order), monthStart, today, monthLabel(month));
+    const roll = rollingSummary(all, today, win.days, win.since, order);
+    const r = period(roll, roll.from, today, `Last ${win.days} ${win.days === 1 ? "day" : "days"}`);
+    return { status: "ok", data: { today, counting_from: win.since, this_month: m.data, rolling: r.data, summary: `${m.text} ${r.text}` } };
   },
 };
 

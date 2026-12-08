@@ -3,6 +3,7 @@
 // answered by per-test handlers (or a generic "saved" reply).
 
 import type { Ctx, Db, LibFood, SavedMeal } from "@/lib/agent/tools";
+import { ownerListRows } from "./ownerListRows";
 
 type Row = Record<string, unknown>;
 type Handler = (args: Record<string, unknown>) => unknown;
@@ -15,7 +16,7 @@ export interface FakeDb {
   writes: () => { fn: string; args: Record<string, unknown> }[];
 }
 
-const READ_RPCS = new Set(["lc_lookup", "targets_for", "is_owner", "leetcode_counts"]);
+const READ_RPCS = new Set(["lc_lookup", "targets_for", "is_owner", "leetcode_counts", "spend_category_for"]);
 
 function query(rows: Row[]) {
   let out = [...rows];
@@ -59,12 +60,20 @@ function echo(fn: string, args: Record<string, unknown>): Row {
 export function fakeDb(opts: { tables?: Record<string, Row[]>; rpc?: Record<string, Handler> } = {}): FakeDb {
   const rpcs: FakeDb["rpcs"] = [];
   let n = 0;
+  // The owner's lists as they start, unless a test gives its own.
+  const tables: Record<string, Row[]> = {
+    spend_categories: ownerListRows("spend"), application_statuses: ownerListRows("status"), experience_categories: ownerListRows("experience"), ...opts.tables,
+  };
   const db = {
-    from: (t: string) => query(opts.tables?.[t] ?? []),
+    from: (t: string) => query(tables[t] ?? []),
     rpc: async (fn: string, args: Record<string, unknown> = {}) => {
       rpcs.push({ fn, args });
       if (opts.rpc?.[fn]) return { data: opts.rpc[fn](args), error: null };
       if (fn === "lc_lookup") return { data: [], error: null };
+      if (fn === "spend_category_for") {
+        const live = tables.spend_categories.find((c) => c.key === args.p_key && c.deleted_at == null);
+        return { data: live?.name ?? "Other", error: null };
+      }
       return { data: { status: "saved", row: echo(fn, args), action_id: `act-${++n}` }, error: null };
     },
   } as unknown as Db;

@@ -19,7 +19,15 @@ export interface Field {
   trim?: boolean;
   /** Number fields: an empty input becomes null instead of 0 (missing is not zero). */
   optional?: boolean;
+  /**
+   * Selects: a last option ("New category…") that asks for a name, makes it with `add`, and
+   * picks it. `add` gives back the name to pick, or a message to show.
+   */
+  addOption?: { label: string; placeholder?: string; add: (name: string) => Promise<{ name: string } | { error: string }> };
 }
+
+// The "New…" option's value. Names are stored trimmed, so none starts with a space.
+const NEW_OPTION = " new";
 
 type Values = Record<string, unknown>;
 
@@ -84,6 +92,29 @@ export function FormSheet({
   const [changes, setChanges] = useState<Change[] | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A select's "New…" option in use: the field, the name typed so far, and any problem.
+  const [adding, setAdding] = useState<{ field: string; name: string; busy?: boolean; error?: string } | null>(null);
+  // Options made here, until the caller's list has them.
+  const [added, setAdded] = useState<Record<string, string[]>>({});
+
+  const addNew = async (f: Field) => {
+    if (!adding || !f.addOption || adding.busy) return;
+    const name = adding.name.trim();
+    if (!name) return setAdding({ ...adding, error: "Give it a name." });
+    setAdding({ ...adding, busy: true, error: undefined });
+    const out = await f.addOption.add(name);
+    if ("error" in out) return setAdding({ ...adding, busy: false, error: out.error });
+    setAdded((a) => ({ ...a, [f.name]: [...(a[f.name] ?? []), out.name] }));
+    setVals((v) => ({ ...v, [f.name]: out.name }));
+    setAdding(null);
+  };
+
+  /** A select's choices: the caller's, any made here, and the current value if neither has it (e.g. a removed category). */
+  const choices = (f: Field) => {
+    const list = [...(f.options ?? []), ...(added[f.name] ?? []).filter((o) => !f.options?.includes(o))];
+    const cur = vals[f.name];
+    return typeof cur === "string" && cur && !list.includes(cur) ? [cur, ...list] : list;
+  };
 
   const parsed = (): Values =>
     Object.fromEntries(
@@ -144,11 +175,37 @@ export function FormSheet({
                     placeholder={f.placeholder}
                     onChange={(e) => setVals({ ...vals, [f.name]: e.target.value })}
                   />
+                ) : f.type === "select" && adding?.field === f.name && f.addOption ? (
+                  <span style={{ display: "flex", gap: "var(--s-2)", alignItems: "center", flexWrap: "wrap" }}>
+                    <input
+                      className="input"
+                      style={{ flex: 1, minWidth: 0 }}
+                      autoFocus
+                      maxLength={40}
+                      aria-label={f.addOption.label.replace(/…$/, "")}
+                      placeholder={f.addOption.placeholder}
+                      value={adding.name}
+                      onChange={(e) => setAdding({ ...adding, name: e.target.value, error: undefined })}
+                      onKeyDown={(e) => {
+                        // Enter adds it; it never submits the whole form from here.
+                        if (e.key === "Enter") (e.preventDefault(), addNew(f));
+                        if (e.key === "Escape") (e.preventDefault(), e.stopPropagation(), setAdding(null));
+                      }}
+                    />
+                    <button type="button" className="btn btn-sm" disabled={adding.busy} onClick={() => addNew(f)}>Add</button>
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAdding(null)}>Cancel</button>
+                    {adding.error && <span role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", width: "100%" }}>{adding.error}</span>}
+                  </span>
                 ) : f.type === "select" ? (
-                  <select className="input" value={vals[f.name] as string} onChange={(e) => setVals({ ...vals, [f.name]: e.target.value })}>
-                    {f.options?.map((o) => (
+                  <select
+                    className="input"
+                    value={vals[f.name] as string}
+                    onChange={(e) => (e.target.value === NEW_OPTION ? setAdding({ field: f.name, name: "" }) : setVals({ ...vals, [f.name]: e.target.value }))}
+                  >
+                    {choices(f).map((o) => (
                       <option key={o}>{o}</option>
                     ))}
+                    {f.addOption && <option value={NEW_OPTION}>{f.addOption.label}</option>}
                   </select>
                 ) : f.type === "toggle" ? (
                   <span className="toggle">

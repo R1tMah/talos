@@ -12,16 +12,24 @@ import { SummaryStrip } from "@/components/StatCard";
 import { Fab, SectionTitle, Segmented } from "@/components/ui";
 import { fmtDay, logicalToday } from "@/lib/date";
 import { fmtMoney } from "@/lib/finances";
-import { ROLLING_DAYS, SPENDING_SINCE, SPEND_CATEGORIES, monthLabel, monthOf, monthSummary, rollingSummary, shiftMonth, type Spend, type SpendCategory } from "@/lib/spending";
+import {
+  categoryFor, monthLabel, monthOf, monthSummary, rollingSummary, shiftMonth, shownCategory, windowProblem, type Spend,
+  type SpendCategoryRow,
+} from "@/lib/spending";
+import { ownerListField } from "@/components/ownerListField";
+import { OwnerListSheet } from "@/components/OwnerListSheet";
+import { useOwnerList } from "@/lib/useOwnerList";
+import { useSpendingWindow } from "@/lib/useSpendingWindow";
+import { saveSpendingWindow } from "@/lib/saveSpendingWindow";
 import { SavedSpends, type SavedDraft } from "@/components/SavedSpends";
 import { savedFromEntry } from "@/lib/savedSpendLinks";
 import { spendingApi, useSpending, type SpendInput, type WriteResult } from "@/lib/spendingData";
 
 /** The spending form, shared with Finances > Accounts' "add to spending" button. */
-export const SPEND_FIELDS: Field[] = [
+export const spendFields = (categories: SpendCategoryRow[]): Field[] => [
   { name: "amount", label: "Amount ($)", type: "number", step: "0.01" },
   { name: "what", label: "What", placeholder: "Chipotle, Uber home, textbook…", full: true },
-  { name: "category", label: "Category", type: "select", options: [...SPEND_CATEGORIES] },
+  ownerListField("spend", categories, { name: "category", label: "Category" }),
   { name: "date", label: "Date", type: "date" },
   { name: "note", label: "Note", placeholder: "Optional", full: true },
 ];
@@ -32,7 +40,7 @@ export const toSpendInput = (v: Record<string, unknown>): SpendInput => ({
   date: v.date as string,
   amount: Math.round((v.amount as number) * 100) / 100,
   what: String(v.what).trim(),
-  category: v.category as SpendCategory,
+  category: String(v.category),
   note: String(v.note ?? "").trim() || null,
 });
 
@@ -40,7 +48,11 @@ export const checkSpend = (v: Record<string, unknown>) =>
   !finite(v.amount) || v.amount <= 0 ? "Amount must be more than 0." : !String(v.what ?? "").trim() ? "Say what it was." : !v.date ? "Date is required." : null;
 
 export function SpendingView() {
-  const { rows, failed, reload } = useSpending();
+  const { rows: stored, failed, reload } = useSpending();
+  const { list: categories, loaded } = useOwnerList("spend");
+  const [editCategories, setEditCategories] = useState(false);
+  const { window: win } = useSpendingWindow();
+  const [editWindow, setEditWindow] = useState(false);
   const today = logicalToday();
   const [range, setRange] = useState<"month" | "rolling">("month");
   const [month, setMonth] = useState(() => monthOf(today));
@@ -55,7 +67,7 @@ export function SpendingView() {
     await reload();
   };
 
-  if (!rows) {
+  if (!stored) {
     return failed ? (
       <p role="alert" className="muted">
         Failed.{" "}
@@ -68,16 +80,19 @@ export function SpendingView() {
     );
   }
 
+  // A category the list doesn't have (only if one was lost to a rename) shows and totals as Other.
+  const rows = loaded ? stored.map((s) => ({ ...s, category: shownCategory(categories, s.category) })) : stored;
+  const order = categories.map((c) => c.name);
   const rolling = range === "rolling";
-  const last = rolling ? rollingSummary(rows, today) : null;
-  const m = last ?? monthSummary(rows, month, today);
+  const last = rolling ? rollingSummary(rows, today, win.days, win.since, order) : null;
+  const m = last ?? monthSummary(rows, month, today, win.since, order);
   const isNow = rolling || month === monthOf(today);
   const period = last ? `${fmtDay(last.from)} – ${fmtDay(today)}` : monthLabel(month);
 
   return (
     <>
       <Segmented
-        options={[{ value: "month", label: "Month" }, { value: "rolling", label: `Last ${ROLLING_DAYS} days` }]}
+        options={[{ value: "month", label: "Month" }, { value: "rolling", label: `Last ${win.days} ${win.days === 1 ? "day" : "days"}` }]}
         value={range}
         onChange={setRange}
       />
@@ -86,7 +101,7 @@ export function SpendingView() {
           <span className="label" style={{ margin: "0 auto" }}>{period}</span>
         ) : (
           <>
-            <button type="button" className="icon-btn" aria-label="Previous month" disabled={month <= monthOf(SPENDING_SINCE)} onClick={() => setMonth(shiftMonth(month, -1))}>
+            <button type="button" className="icon-btn" aria-label="Previous month" disabled={month <= monthOf(win.since)} onClick={() => setMonth(shiftMonth(month, -1))}>
               <IconBack />
             </button>
             <span className="label">{period}</span>
@@ -97,9 +112,14 @@ export function SpendingView() {
         )}
       </div>
 
+      <p className="faint" style={{ margin: 0, fontSize: "var(--t-sm)", display: "flex", alignItems: "center", gap: "var(--s-2)", flexWrap: "wrap" }}>
+        Counting from {fmtDay(win.since)}{win.since.slice(0, 4) !== today.slice(0, 4) ? `, ${win.since.slice(0, 4)}` : ""}
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditWindow(true)}>Change</button>
+      </p>
+
       <SummaryStrip
         items={[
-          { label: rolling ? `Last ${ROLLING_DAYS} days` : isNow ? "This month" : "Spent", value: fmtMoney(m.total), sub: `${m.count} ${m.count === 1 ? "purchase" : "purchases"}` },
+          { label: rolling ? `Last ${win.days} ${win.days === 1 ? "day" : "days"}` : isNow ? "This month" : "Spent", value: fmtMoney(m.total), sub: `${m.count} ${m.count === 1 ? "purchase" : "purchases"}` },
           { label: "Per day", value: m.perDay == null ? "–" : fmtMoney(m.perDay), sub: last ? `over ${last.days} ${last.days === 1 ? "day" : "days"}` : isNow ? "so far" : "average" },
         ]}
       />
@@ -110,25 +130,23 @@ export function SpendingView() {
         </p>
       )}
 
+      <SectionTitle right={<button type="button" className="btn btn-sm" onClick={() => setEditCategories(true)}>Edit categories</button>}>Where it went</SectionTitle>
       {m.categories.length > 0 && (
-        <>
-          <SectionTitle>Where it went</SectionTitle>
-          <div className="card list" aria-label={`Spending by category, ${period}`}>
-            {m.categories.map((c) => (
-              <div key={c.category} className="row" style={{ flexDirection: "column", alignItems: "stretch", gap: 6 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--s-2)" }}>
-                  <span className="row-label">{c.category}</span>
-                  <span className="num">
-                    {fmtMoney(c.amount)} <span className="faint">{Math.round(c.share * 100)}%</span>
-                  </span>
-                </div>
-                <div className="meter" aria-hidden>
-                  <div style={{ width: `${Math.max(2, c.share * 100)}%` }} />
-                </div>
+        <div className="card list" aria-label={`Spending by category, ${period}`}>
+          {m.categories.map((c) => (
+            <div key={c.category} className="row" style={{ flexDirection: "column", alignItems: "stretch", gap: 6 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--s-2)" }}>
+                <span className="row-label">{c.category}</span>
+                <span className="num">
+                  {fmtMoney(c.amount)} <span className="faint">{Math.round(c.share * 100)}%</span>
+                </span>
               </div>
-            ))}
-          </div>
-        </>
+              <div className="meter" aria-hidden>
+                <div style={{ width: `${Math.max(2, c.share * 100)}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
       )}
 
       <SavedSpends date={isNow ? today : null} onDone={reload} draft={draft} onDraftClose={() => setDraft(null)} />
@@ -136,7 +154,7 @@ export function SpendingView() {
       <SectionTitle>Purchases</SectionTitle>
       <DataTable
         rows={m.rows}
-        empty={isNow ? `Nothing logged ${rolling ? `in the last ${ROLLING_DAYS} days` : "this month"}. Add one, or tell chat “spent $12 on lunch”.` : "Nothing logged this month."}
+        empty={isNow ? `Nothing logged ${rolling ? `in the last ${win.days} ${win.days === 1 ? "day" : "days"}` : "this month"}. Add one, or tell chat “spent $12 on lunch”.` : "Nothing logged this month."}
         onAdd={() => setSheet("new")}
         onRowClick={(s) => setSheet(s)}
         onDelete={(s) => run(spendingApi.remove(s.id))}
@@ -157,15 +175,36 @@ export function SpendingView() {
       {/* Add from anywhere on the page; the screen's bottom padding keeps it off the last row. */}
       <Fab onClick={() => setSheet("new")} label="Add purchase" />
 
+      {editWindow && (
+        <FormSheet
+          title="Spending window"
+          submitLabel="Save"
+          fields={[
+            { name: "since", label: "Count from", type: "date" },
+            { name: "days", label: "Rolling view (days)", type: "number", step: "1" },
+          ]}
+          initial={{ since: win.since, days: win.days }}
+          validate={(v) => windowProblem(v.since, v.days)}
+          onClose={() => setEditWindow(false)}
+          onSubmit={async (v) => {
+            setEditWindow(false);
+            const out = await saveSpendingWindow(String(v.since), Number(v.days));
+            setNotice(out.status === "invalid" ? out.detail : out.status === "failed" ? "Failed" : null);
+          }}
+        />
+      )}
+
+      {editCategories && <OwnerListSheet kind="spend" list={categories} onClose={() => setEditCategories(false)} />}
+
       {sheet && (
         <FormSheet
           title={sheet === "new" ? "Add purchase" : "Edit purchase"}
-          fields={SPEND_FIELDS}
+          fields={spendFields(categories)}
           confirm={sheet !== "new"}
           validate={checkSpend}
           initial={
             sheet === "new"
-              ? { amount: "", what: "", category: "Food & drink", date: isNow ? today : `${month}-01`, note: "" }
+              ? { amount: "", what: "", category: categoryFor(categories, "food"), date: isNow ? today : `${month}-01`, note: "" }
               : { amount: sheet.amount, what: sheet.what, category: sheet.category, date: sheet.date, note: sheet.note ?? "" }
           }
           onClose={() => setSheet(null)}

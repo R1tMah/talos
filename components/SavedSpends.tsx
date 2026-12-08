@@ -12,15 +12,17 @@ import { fmtMoney } from "@/lib/finances";
 import { logicalToday } from "@/lib/date";
 import { linkToSend, priceToOffer, linkOptions, matchesSaved, NO_MEAL, pickByName } from "@/lib/savedSpendLinks";
 import { showToast } from "@/lib/undo";
-import { SPEND_CATEGORIES, type SpendCategory } from "@/lib/spending";
+import { categoryFor, type SpendCategory, type SpendCategoryRow } from "@/lib/spending";
+import { ownerListField } from "@/components/ownerListField";
+import { useOwnerList } from "@/lib/useOwnerList";
 import { savedSpendsApi, useSavedSpends, type MealChoice, type SavedSpend, type SavedSpendInput, type WriteResult } from "@/lib/spendingData";
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-const savedFields = (meals: MealChoice[]): Field[] => [
+const savedFields = (meals: MealChoice[], categories: SpendCategoryRow[]): Field[] => [
   { name: "name", label: "Name", placeholder: "Iced latte, gym day pass, Uber home…", full: true },
   { name: "amount", label: "Amount ($)", type: "number", step: "0.01", optional: true, placeholder: "Blank if it varies" },
-  { name: "category", label: "Category", type: "select", options: [...SPEND_CATEGORIES] },
+  ownerListField("spend", categories, { name: "category", label: "Category" }),
   { name: "aliases", label: "Other names (for chat)", placeholder: "latte, coffee", full: true, optional: true },
   // Only when there are saved meals to link to.
   ...(meals.length ? [{ name: "meal", label: "Also logs saved meal", type: "select", options: linkOptions(meals.map((m) => m.name)), full: true } as Field] : []),
@@ -38,7 +40,7 @@ export function toSavedInput(v: Record<string, unknown>, meals: MealChoice[], wa
   return {
     name: String(v.name).trim(),
     amount: finite(v.amount) ? Math.round(v.amount * 100) / 100 : null,
-    category: v.category as SpendCategory,
+    category: String(v.category),
     aliases: [...new Set(String(v.aliases ?? "").split(",").map((a) => a.trim()).filter(Boolean))],
     mealId: !shown ? (was ? undefined : null) : linkToSend(mealId, was),
   };
@@ -49,7 +51,7 @@ const checkSaved = (v: Record<string, unknown>) =>
 
 /** Starting values for a new saved spending, or one prefilled from a logged entry. */
 export type SavedDraft = { name: string; amount: number | ""; category: SpendCategory; aliases: string; meal: string };
-const BLANK: SavedDraft = { name: "", amount: "", category: "Food & drink", aliases: "", meal: NO_MEAL };
+const blank = (categories: SpendCategoryRow[]): SavedDraft => ({ name: "", amount: "", category: categoryFor(categories, "food"), aliases: "", meal: NO_MEAL });
 
 /**
  * The add/edit sheet. `edit` is the saved spending, or a draft for a new one. Linking one with
@@ -65,6 +67,7 @@ export function SavedSpendSheet({
   write: (w: Promise<WriteResult>, conflict: string) => void;
 }) {
   const existing = "id" in edit ? edit : null;
+  const { list: categories } = useOwnerList("spend");
   const [offer, setOffer] = useState<{ input: SavedSpendInput; price: number; meal: string } | null>(null);
   const send = (input: SavedSpendInput) => {
     write(existing ? savedSpendsApi.update(existing.id, input) : savedSpendsApi.save(input), `There's already a saved spending named ${input.name}.`);
@@ -87,7 +90,7 @@ export function SavedSpendSheet({
   return (
     <FormSheet
       title={existing ? `Edit ${existing.name}` : "Save a spending"}
-      fields={savedFields(meals)}
+      fields={savedFields(meals, categories)}
       validate={checkSaved}
       initial={
         existing
@@ -156,7 +159,8 @@ export function SavedSpends({
   draft?: SavedDraft | null;
   onDraftClose?: () => void;
 }) {
-  const { rows, meals, reload } = useSavedSpends();
+  const { rows, meals, failed, reload } = useSavedSpends();
+  const { list: categories } = useOwnerList("spend");
   const [edit, setEdit] = useState<SavedSpend | SavedDraft | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -181,12 +185,16 @@ export function SavedSpends({
   const form = open && <SavedSpendSheet edit={open} meals={meals} onClose={closeForm} write={(w, c) => void after(w, c)} />;
 
   const alert = notice && <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>{notice}</p>;
-  if (!rows) return <>{alert}{form}</>;
+  // Not loaded: a short line, so a failed read never hides the whole section.
+  if (!rows) {
+    const line = failed && date && <p role="alert" className="muted" style={{ fontSize: "var(--t-sm)", margin: 0 }}>Couldn&rsquo;t load saved spendings.</p>;
+    return <>{line}{alert}{form}</>;
+  }
   // An earlier month: no list, but "Save this" still works, and says why it didn't.
   if (!date) return <>{alert}{form}</>;
   return (
     <>
-      <SectionTitle right={<button type="button" className="btn btn-sm" onClick={() => setEdit(BLANK)}>Add</button>}>Saved</SectionTitle>
+      <SectionTitle right={<button type="button" className="btn btn-sm" onClick={() => setEdit(blank(categories))}>Add</button>}>Saved</SectionTitle>
       {(rows.length > 4 || query) && (
         <input
           className="input"

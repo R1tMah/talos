@@ -10,16 +10,20 @@ import { JdSearch } from "@/components/resume/JdSearch";
 import { AttachmentCount } from "@/components/resume/JobAttachments";
 import Link from "next/link";
 import { FormSheet, type Field } from "@/components/FormSheet";
+import { OwnerListSheet } from "@/components/OwnerListSheet";
+import { ownerListField } from "@/components/ownerListField";
 import { PageSkeleton } from "@/components/Skeleton";
 import { SummaryStrip } from "@/components/StatCard";
 import { Fab, ScreenHeader, StatusPill } from "@/components/ui";
 import {
-  applicationsApi, BASE_STATUSES, useApplicationsData, type AppEntry, type AppInput, type WriteResult,
+  applicationsApi, useApplicationsData, type AppEntry, type AppInput, type WriteResult,
 } from "@/lib/applicationsData";
+import { appliedStatus, DEFAULT_STATUSES, shownStatuses } from "@/lib/applicationStatuses";
 import { fmtDay, logicalToday } from "@/lib/date";
 import { useAttachmentCounts } from "@/lib/jobAttachmentsData";
 import { applicationsExport, jdExportOption } from "@/lib/screenExports";
 import { countBy } from "@/lib/stats";
+import { useOwnerList } from "@/lib/useOwnerList";
 
 function validate(v: Record<string, unknown>) {
   if (!String(v.company ?? "").trim()) return "Company is required.";
@@ -56,11 +60,18 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
   }, []);
   const [notice, setNotice] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const { list: statusList } = useOwnerList("status");
+  const [editStatuses, setEditStatuses] = useState(false);
 
   const rows = useMemo(() => data ?? [], [data]);
   const counts = countBy(rows, (a) => a.status);
-  // Base statuses first, then any other status already used, in first-seen order.
-  const statuses = [...BASE_STATUSES, ...Object.keys(counts).filter((s) => !BASE_STATUSES.includes(s))];
+  // The owner's statuses in their order, then any other status in use.
+  const statuses = shownStatuses(statusList, Object.keys(counts));
+  // A renamed starting status keeps its color.
+  const colorOf = (status: string) => {
+    const key = statusList.find((c) => c.name === status)?.key;
+    return key && key in DEFAULT_STATUSES ? DEFAULT_STATUSES[key as keyof typeof DEFAULT_STATUSES] : status;
+  };
   // Every word must appear somewhere in company, position, status or resume.
   const visible = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -99,7 +110,7 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
   const fields: Field[] = [
     { name: "company", label: "Company" },
     { name: "position", label: "Position" },
-    { name: "status", label: "Status", type: "select", options: statuses },
+    ownerListField("status", statusList, { name: "status", label: "Status" }),
     { name: "date", label: "Date", type: "date" },
     { name: "resume", label: "Resume", placeholder: "Optional" },
   ];
@@ -114,9 +125,13 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
       <SummaryStrip
         items={[
           { label: "Total", value: rows.length },
-          ...statuses.filter((s) => BASE_STATUSES.includes(s) || counts[s]).map((s) => ({ label: s, value: counts[s] ?? 0 })),
+          ...statuses.map((s) => ({ label: s, value: counts[s] ?? 0 })),
         ]}
       />
+      <p style={{ margin: 0, display: "flex", justifyContent: "flex-end" }}>
+        <button type="button" className="btn btn-sm" onClick={() => setEditStatuses(true)}>Edit statuses</button>
+      </p>
+      {editStatuses && <OwnerListSheet kind="status" list={statusList} onClose={() => setEditStatuses(false)} />}
 
       {notice && (
         <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>
@@ -155,7 +170,7 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
               </>
             ),
           },
-          { key: "status", label: "Status", width: "auto", align: "right", render: (r) => <StatusPill status={r.status} /> },
+          { key: "status", label: "Status", width: "auto", align: "right", render: (r) => <StatusPill status={r.status} color={colorOf(r.status)} /> },
           // Opens the application's page (job description, resume, Copy as prompt); the row itself still edits.
           {
             key: "open", label: "", width: "32px", align: "right",
@@ -174,7 +189,7 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
           fields={fields}
           confirm={sheet !== "new"}
           validate={validate}
-          initial={sheet === "new" ? { date: logicalToday(), status: BASE_STATUSES[0], resume: "", ...prefill } : { ...sheet, resume: sheet.resume ?? "" }}
+          initial={sheet === "new" ? { date: logicalToday(), status: appliedStatus(statusList), resume: "", ...prefill } : { ...sheet, resume: sheet.resume ?? "" }}
           onClose={() => (setSheet(null), setPrefill({}))}
           onDelete={sheet !== "new" ? () => (run(applicationsApi.remove(sheet.id)), setSheet(null)) : undefined}
           onSubmit={(v) => {

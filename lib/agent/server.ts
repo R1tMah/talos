@@ -3,6 +3,7 @@
 
 import { cookies } from "next/headers";
 import { clockIn, logicalDateIn } from "@/lib/date";
+import { loadOwnerList } from "@/lib/loadOwnerList";
 import { createClient } from "@/utils/supabase/server";
 import type { Propose } from "./run";
 import type { Ctx, Db, Resolved } from "./tools";
@@ -17,12 +18,15 @@ export async function ownerDb(): Promise<Db | null> {
 }
 
 export async function loadCtx(db: Db, text: string): Promise<{ ctx: Ctx; threshold: number } | null> {
-  const [settings, meals, foods, items, spends] = await Promise.all([
+  const [settings, meals, foods, items, spends, categories, statuses, experienceCategories] = await Promise.all([
     db.from("settings").select("timezone, confidence_threshold, archived_tabs").eq("id", 1).single(),
     db.from("saved_meals").select("id, name, aliases, portion_unit, price").is("deleted_at", null).order("name"),
     db.from("foods").select("id, name, aliases, serving_unit").is("deleted_at", null).order("name"),
     db.from("saved_meal_items").select("saved_meal_id, food_id, servings").is("deleted_at", null).order("created_at"),
     db.from("saved_spends").select("id, name, aliases, amount, category, meal_id").is("deleted_at", null).order("name"),
+    loadOwnerList(db, "spend"),
+    loadOwnerList(db, "status"),
+    loadOwnerList(db, "experience"),
   ]);
   if (settings.error || meals.error || foods.error || items.error) return null;
   // Saved meals and saved spendings linked to each other (logging either logs both). A link to
@@ -49,6 +53,10 @@ export async function loadCtx(db: Db, text: string): Promise<{ ctx: Ctx; thresho
         meal: s.meal_id && mealName.has(s.meal_id) ? { id: s.meal_id, name: mealName.get(s.meal_id)! } : null,
       })),
       archived: new Set(settings.data.archived_tabs),
+      // Unread, chat offers the starting list (log_spending's commit still checks in the database).
+      ...(categories ? { spendCategories: categories } : {}),
+      ...(statuses ? { statuses } : {}),
+      ...(experienceCategories ? { experienceCategories } : {}),
     },
   };
 }

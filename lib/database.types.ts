@@ -1811,6 +1811,24 @@ export type Database = {
           },
         ]
       }
+      application_statuses: {
+        Row: { created_at: string; deleted_at: string | null; id: string; key: string | null; name: string; position: number }
+        Insert: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name: string; position: number }
+        Update: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name?: string; position?: number }
+        Relationships: []
+      }
+      experience_categories: {
+        Row: { created_at: string; deleted_at: string | null; id: string; key: string | null; name: string; position: number }
+        Insert: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name: string; position: number }
+        Update: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name?: string; position?: number }
+        Relationships: []
+      }
+      spend_categories: {
+        Row: { created_at: string; deleted_at: string | null; id: string; key: string | null; name: string; position: number }
+        Insert: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name: string; position: number }
+        Update: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name?: string; position?: number }
+        Relationships: []
+      }
       saved_spends: {
         Row: { aliases: string[]; amount: number | null; category: string; created_at: string; deleted_at: string | null; id: string; meal_id: string | null; name: string }
         Insert: { aliases?: string[]; amount?: number | null; category?: string; created_at?: string; deleted_at?: string | null; id?: string; meal_id?: string | null; name: string }
@@ -2004,6 +2022,8 @@ export type Database = {
           protein_target_g: number
           resume_prompt: string | null
           rest_seconds: number
+          spending_rolling_days: number
+          spending_since: string
           timezone: string
         }
         Insert: {
@@ -2016,6 +2036,8 @@ export type Database = {
           protein_target_g?: number
           resume_prompt?: string | null
           rest_seconds?: number
+          spending_rolling_days?: number
+          spending_since?: string
           timezone?: string
         }
         Update: {
@@ -2028,6 +2050,8 @@ export type Database = {
           protein_target_g?: number
           resume_prompt?: string | null
           rest_seconds?: number
+          spending_rolling_days?: number
+          spending_since?: string
           timezone?: string
         }
         Relationships: []
@@ -2816,6 +2840,21 @@ export type Database = {
         Returns: Json
       }
       apply_inbox_update: { Args: { p_id: string }; Returns: Json }
+      add_spend_category: { Args: { p_name: string; p_tool?: string }; Returns: Json }
+      rename_spend_category: { Args: { p_id: string; p_name: string; p_tool?: string }; Returns: Json }
+      remove_spend_category: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      move_spend_category: { Args: { p_id: string; p_by: number; p_tool?: string }; Returns: Json }
+      spend_category_for: { Args: { p_key: string }; Returns: string }
+      add_application_status: { Args: { p_name: string; p_tool?: string }; Returns: Json }
+      rename_application_status: { Args: { p_id: string; p_name: string; p_tool?: string }; Returns: Json }
+      remove_application_status: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      move_application_status: { Args: { p_id: string; p_by: number; p_tool?: string }; Returns: Json }
+      application_status_name: { Args: { p_status: string }; Returns: string }
+      add_experience_category: { Args: { p_name: string; p_tool?: string }; Returns: Json }
+      rename_experience_category: { Args: { p_id: string; p_name: string; p_tool?: string }; Returns: Json }
+      remove_experience_category: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      move_experience_category: { Args: { p_id: string; p_by: number; p_tool?: string }; Returns: Json }
+      set_spending_window: { Args: { p_since: string; p_days: number; p_tool?: string }; Returns: Json }
       save_saved_spend: { Args: { p_name: string; p_aliases: string[]; p_amount: number | null; p_category: string; p_tool?: string; p_meal_id?: string | null }; Returns: Json }
       update_saved_spend: { Args: { p_id: string; p_name: string; p_aliases: string[]; p_amount: number | null; p_category: string; p_tool?: string; p_meal_id?: string | null; p_set_meal?: boolean }; Returns: Json }
       set_meal_spend: { Args: { p_meal_id: string; p_spend_id: string | null; p_tool?: string; p_amount_if_blank?: number | null }; Returns: Json }

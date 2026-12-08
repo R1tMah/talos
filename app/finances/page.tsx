@@ -8,7 +8,7 @@ import { PlaidConnections } from "@/components/PlaidConnections";
 import { PageSkeleton } from "@/components/Skeleton";
 import { SummaryStrip } from "@/components/StatCard";
 import { SubscriptionsView } from "@/components/Subscriptions";
-import { SPEND_FIELDS, SpendingView, checkSpend, toSpendInput } from "@/components/Spending";
+import { SpendingView, checkSpend, spendFields, toSpendInput } from "@/components/Spending";
 import { IconCheck, IconWallet } from "@/components/Icons";
 import { Fab, ScreenHeader, Segmented, SectionTitle, Tag } from "@/components/ui";
 import { fmtDay, logicalToday } from "@/lib/date";
@@ -17,6 +17,7 @@ import { financesApi, useFinances, type TransactionInput, type WriteResult } fro
 import { FLAGS } from "@/lib/flags";
 import { financesExport } from "@/lib/screenExports";
 import { spendCategoryFor } from "@/lib/spending";
+import { useOwnerList } from "@/lib/useOwnerList";
 import { spendingApi, useSpending } from "@/lib/spendingData";
 
 // Finances: PNC checking (balance + transactions) and Vanguard holdings, synced from
@@ -68,6 +69,7 @@ export default function FinancesPage() {
   // A transaction being added to Spending (the wallet button on its row).
   const [spendSheet, setSpendSheet] = useState<Transaction | null>(null);
   const spending = useSpending();
+  const { list: spendCategories } = useOwnerList("spend");
   // Transactions already in Spending: their rows show a check instead of the button.
   const spent = useMemo(() => new Set((spending.rows ?? []).map((s) => s.txnId).filter(Boolean)), [spending.rows]);
   // Accounts (checking, Vanguard), Spending or Subscriptions; ?view=spending / ?view=subscriptions opens straight to one.
@@ -264,10 +266,10 @@ export default function FinancesPage() {
         <FormSheet
           title="Add to spending"
           submitLabel="Add"
-          fields={SPEND_FIELDS}
+          fields={spendFields(spendCategories)}
           validate={checkSpend}
           initial={{
-            amount: Math.abs(spendSheet.amount), what: spendSheet.description, category: spendCategoryFor(spendSheet.category),
+            amount: Math.abs(spendSheet.amount), what: spendSheet.description, category: spendCategoryFor(spendSheet.category, spendCategories),
             date: spendSheet.date, note: spendSheet.note ?? "",
           }}
           onClose={() => setSpendSheet(null)}

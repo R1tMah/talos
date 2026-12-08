@@ -19,9 +19,6 @@ export interface AppEntry {
   resume: string | null;
 }
 
-/** Status is free text in the database. These come first, in this order; anything else used follows. */
-export const BASE_STATUSES = ["Applied", "OA Stage", "Interview", "Offer", "Rejected"];
-
 export type WriteResult = { status: "saved" } | { status: "not_found" } | { status: "failed" };
 
 // Named columns: the list never loads job descriptions (long; read on the application's page).

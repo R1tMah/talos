@@ -16,6 +16,7 @@ import type { ConnectorDb, Receipt, ToolOutcome } from "@/lib/connector/types";
 import { UNDO_TABLES, undoLastTool } from "@/lib/connector/undo";
 import { confirming, yes } from "../helpers/confirm";
 import { ctxFor, fakeDb } from "../helpers/fakeDb";
+import { ownerListRows } from "../helpers/ownerListRows";
 
 type Row = Record<string, unknown>;
 
@@ -41,7 +42,7 @@ function model(seed: Record<string, Row[]> = {}) {
   const tables: Record<string, Row[]> = {
     settings: [{ id: 1, timezone: TZ }], actions: [], applications: [], application_reminders: [], application_resumes: [],
     callbacks: [], callback_updates: [], leetcode_log: [], lc_catalog: [], mock_sessions: [], mock_answers: [], notes: [], watch_sources: [],
-    future_letters: [], finance_transactions: [],
+    future_letters: [], finance_transactions: [], application_statuses: ownerListRows("status"),
     ...copy(seed),
   };
   let n = 100;
@@ -169,6 +170,7 @@ function model(seed: Record<string, Row[]> = {}) {
   const from = (t: string) => {
     let out = views[t] ? views[t]() : [...(tables[t] ??= [])];
     let cols = "*";
+    const orders: [string, number][] = [];
     const b: Row = {};
     const chain = (f: (xs: Row[]) => Row[]) => ((out = f(out)), b);
     const project = (r: Row) => {
@@ -197,7 +199,17 @@ function model(seed: Record<string, Row[]> = {}) {
       ilike: (c: string, p: string) => chain((xs) => xs.filter((r) => ilike(r[c], p))),
       gte: (c: string, v: string) => chain((xs) => xs.filter((r) => r[c] != null && String(r[c]) >= v)),
       lte: (c: string, v: string) => chain((xs) => xs.filter((r) => r[c] != null && String(r[c]) <= v)),
-      order: (c: string, o?: { ascending?: boolean }) => chain((xs) => [...xs].sort((x, z) => cmp(x[c], z[c]) * (o?.ascending === false ? -1 : 1))),
+      // Each order() adds a key after the ones before it, as PostgREST reads them.
+      order: (c: string, o?: { ascending?: boolean }) => {
+        orders.push([c, o?.ascending === false ? -1 : 1]);
+        return chain((xs) => [...xs].sort((x, z) => {
+          for (const [k, dir] of orders) {
+            const d = typeof x[k] === "number" && typeof z[k] === "number" ? (x[k] as number) - (z[k] as number) : cmp(x[k], z[k]);
+            if (d) return d * dir;
+          }
+          return 0;
+        }));
+      },
       limit: (k: number) => chain((xs) => xs.slice(0, k)),
       range: (a: number, z: number) => chain((xs) => xs.slice(a, z + 1)),
       single: () => done((xs) => (xs[0] ? { data: xs[0], error: null } : { data: null, error: { message: "no rows" } })),
@@ -1122,5 +1134,58 @@ describe("follow-ups review round 2", () => {
     expect(m.writes()).toEqual([]);
     receipt(await run(m, "log_leetcode", { ...input, ...yes(o) }));
     expect(m.live("leetcode_log")[0]).toMatchObject({ difficulty: "easy", redo: true });
+  });
+});
+
+// ---- The owner's statuses (application_statuses) ------------------------------------------
+
+describe("application statuses the owner made (connector)", () => {
+  /** Starting statuses with Rejected renamed Declined and Applied renamed Submitted, Offer removed, and the owner's Ghosted. */
+  const statuses = () => [
+    ...ownerListRows("status").map((c) =>
+      c.key === "rejected" ? { ...c, name: "Declined" } : c.key === "applied" ? { ...c, name: "Submitted" } : c.key === "offer" ? { ...c, deleted_at: "x" } : c),
+    { id: "status-ghosted", name: "Ghosted", key: null, position: 6, deleted_at: null },
+  ];
+
+  it("accepts a status the owner made, by name in any case", async () => {
+    const m = model({ applications: [stripeApp], application_statuses: statuses() });
+    const r = receipt(await run(m, "update_application_status", { company: "Stripe", status: "ghosted", source_text: "Stripe ghosted me" }));
+    expect(r).toMatchObject({ from: "Interview", to: "Ghosted" });
+  });
+
+  it("a starting status's usual word is the owner's name for it now", async () => {
+    const m = model({ applications: [stripeApp], application_statuses: statuses() });
+    expect(receipt(await run(m, "update_application_status", { company: "Stripe", status: "rejected", source_text: "Stripe rejected me" }))).toMatchObject({ to: "Declined" });
+  });
+
+  it("a status the owner doesn't have (or removed) is refused with their list, and nothing is written", async () => {
+    const m = model({ applications: [stripeApp], application_statuses: statuses() });
+    for (const status of ["withdrawn", "offer"]) {
+      const o = await run(m, "update_application_status", { company: "Stripe", status, source_text: `Stripe ${status}` });
+      expect(o).toMatchObject({ status: "refused", code: "bad_input" });
+      expect(o.status === "refused" && o.reason).toContain("Submitted, OA Stage, Interview, Declined, Ghosted");
+    }
+    expect(await run(m, "add_application", { company: "Ramp", status: "withdrawn", source_text: "applied to Ramp, withdrawn" })).toMatchObject({ status: "refused", code: "bad_input" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("asking for a status offers the owner's live list", async () => {
+    const m = model({ applications: [stripeApp], application_statuses: statuses() });
+    expect(await run(m, "update_application_status", { company: "Stripe", source_text: "update Stripe" })).toMatchObject({
+      status: "needs_input", options: ["Submitted", "OA Stage", "Interview", "Declined", "Ghosted"],
+    });
+  });
+
+  it("a new application starts in the owner's name for Applied, and still checks off a to-apply entry", async () => {
+    const m = model({
+      application_statuses: statuses(),
+      application_reminders: [{ id: uuid(11), company: "Figma", position: "SWE", noted_date: "2026-11-20", application_id: null, created_at: "x", deleted_at: null }],
+    });
+    const r = receipt(await run(m, "add_application", { company: "figma", source_text: "applied to figma" }));
+    expect(m.rpcs.map((x) => x.fn)).toEqual(["apply_application_reminder"]);
+    expect(r.checked_off_reminder).toBe(uuid(11));
+    const n = model({ application_statuses: statuses() });
+    receipt(await run(n, "add_application", { company: "Ramp", source_text: "applied to Ramp" }));
+    expect(n.live("applications")[0]).toMatchObject({ status: "Submitted" });
   });
 });

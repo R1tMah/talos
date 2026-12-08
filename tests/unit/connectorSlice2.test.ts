@@ -18,6 +18,7 @@ import type { ConnectorDb, Receipt, ToolOutcome } from "@/lib/connector/types";
 import { inScope, undoLastTool, UNDO_TABLES } from "@/lib/connector/undo";
 import { confirming, tokenOf, yes } from "../helpers/confirm";
 import { fakeDb } from "../helpers/fakeDb";
+import { spendCategoryRows } from "../helpers/spendCategoryRows";
 
 type Row = Record<string, unknown>;
 
@@ -34,8 +35,8 @@ const UNDOABLE = new Set(["spending", "saved_meals", "foods", "notes", "reminder
 
 function model(seed: Record<string, Row[]> = {}, today = TODAY) {
   const tables: Record<string, Row[]> = {
-    settings: [{ id: 1, timezone: TZ }], actions: [], reminders: [], application_reminders: [], applications: [],
-    notes: [], spending: [], saved_meals: [], foods: [], saved_meal_items: [], ...seed,
+    settings: [{ id: 1, timezone: TZ, spending_since: "2026-10-25", spending_rolling_days: 30 }], actions: [], reminders: [], application_reminders: [], applications: [],
+    notes: [], spending: [], saved_meals: [], foods: [], saved_meal_items: [], spend_categories: spendCategoryRows(), ...seed,
   };
   let n = 0;
   let tick = Date.parse("2026-11-30T00:00:00Z");
@@ -658,7 +659,7 @@ describe("spending_totals", () => {
   it("no spending says no entries for both periods, never zero", async () => {
     const d = data(await run(model(), "spending_totals", {}, DEC3));
     expect(d.this_month).toMatchObject({ label: "December 2026", total: "no entries" });
-    expect(d.last_30_days).toMatchObject({ label: "Last 30 days", total: "no entries" });
+    expect(d.rolling).toMatchObject({ label: "Last 30 days", total: "no entries" });
     expect(d.summary).toBe("December 2026: no entries. Last 30 days: no entries.");
   });
 
@@ -678,11 +679,24 @@ describe("spending_totals", () => {
       label: "December 2026", from: "2026-12-01", to: "2026-12-03", total: 38.15, entries: 3,
       categories: [{ category: "Food & drink", amount: 19.75 }, { category: "Transport", amount: 18.4 }],
     });
-    expect(d.last_30_days).toEqual({
+    expect(d.rolling).toEqual({
       label: "Last 30 days", from: "2026-11-04", to: "2026-12-03", total: 78.15, entries: 4,
       categories: [{ category: "Groceries", amount: 40 }, { category: "Food & drink", amount: 19.75 }, { category: "Transport", amount: 18.4 }],
     });
     expect(String(d.summary)).not.toMatch(ADVICE);
+  });
+
+  it("follows the owner's window: their rolling length, and nothing before the day they count from", async () => {
+    const m = model({
+      settings: [{ id: 1, timezone: TZ, spending_since: "2026-12-02", spending_rolling_days: 7 }],
+      spending: [s("a", "2026-12-01", 12.5, "Food & drink"), s("b", "2026-12-03", 18.4, "Transport"), s("c", "2026-11-28", 9, "Transport")],
+    });
+    const d = data(await run(m, "spending_totals", {}, DEC3));
+    expect(d.counting_from).toBe("2026-12-02");
+    expect(d.this_month).toMatchObject({ from: "2026-12-02", total: 18.4, entries: 1 });
+    expect(d.rolling).toMatchObject({ label: "Last 7 days", from: "2026-12-02", total: 18.4 });
+    m.tables.settings[0].spending_since = "2026-11-01";
+    expect(data(await run(m, "spending_totals", {}, DEC3)).rolling).toMatchObject({ from: "2026-11-27", total: 39.9, entries: 3 });
   });
 
   it("reads only the spending table, never the bank side of Finances", async () => {
@@ -825,7 +839,7 @@ describe("review round 1", () => {
     const m = model({ spending: [row("hand", 20, null), row("bank", 80, "tx1")] });
     const d = data(await run(m, "spending_totals", {}, DEC3));
     expect(d.this_month).toMatchObject({ total: 100, entries: 2 });
-    expect(d.last_30_days).toMatchObject({ total: 100, entries: 2 });
+    expect(d.rolling).toMatchObject({ total: 100, entries: 2 });
   });
 
   it("R1-3 a number with a thousands comma is read whole: 1,200 is 1200, and 200 isn't in it", async () => {
@@ -1242,5 +1256,56 @@ describe("log_spending on a past day", () => {
     const o = await run(m, "log_spending", { amount: 12, what: "uber", date: "2026-11-29", source_text: "uber $12 on Nov 27" });
     expect(o.status === "needs_input" && o.question).toContain("The owner wrote 11-27");
     expect(m.writes()).toEqual([]);
+  });
+});
+
+describe("spending categories the owner made (connector)", () => {
+  const cats = () => [
+    ...spendCategoryRows(),
+    { id: "cat-coffee", name: "Coffee", key: null, position: 9, deleted_at: null },
+    { id: "cat-old", name: "Old stuff", key: null, position: 9, deleted_at: "2026-11-01T00:00:00Z" },
+  ];
+
+  it("log_spending takes one, matched without regard to case, under its stored name", async () => {
+    const m = model({ spend_categories: cats() });
+    const r = receipt(await run(m, "log_spending", { amount: 5, what: "latte", category: "coffee", source_text: "latte $5" }));
+    expect(r).toMatchObject({ category: "Coffee", category_guessed: false });
+  });
+
+  it("an unknown or removed category is refused, naming the live ones, and nothing is written", async () => {
+    for (const category of ["Snacks", "Old stuff"]) {
+      const m = model({ spend_categories: cats() });
+      const out = await run(m, "log_spending", { amount: 5, what: "latte", category, source_text: "latte $5" });
+      expect(out).toMatchObject({ status: "refused", code: "bad_input" });
+      expect((out as { reason: string }).reason).toContain("Food & drink, Groceries, Transport, Shopping, Entertainment, School, Health, Other, Coffee.");
+      expect(m.writes()).toEqual([]);
+    }
+  });
+
+  it("with no category, one the owner made is guessed when its name is in their words", async () => {
+    const m = model({ spend_categories: cats() });
+    const r = receipt(await run(m, "log_spending", { amount: 5, what: "coffee beans", source_text: "coffee beans $5" }));
+    expect(r).toMatchObject({ category: "Coffee", category_guessed: true });
+  });
+
+  it("a renamed starting category is still guessed from its words, under its new name", async () => {
+    const renamed = spendCategoryRows().map((c) => (c.key === "transport" ? { ...c, name: "Getting around" } : c));
+    const m = model({ spend_categories: renamed });
+    expect(receipt(await run(m, "log_spending", { amount: 12, what: "uber", source_text: "uber $12" }))).toMatchObject({ category: "Getting around" });
+  });
+
+  it("update_spending moves an entry to one the owner made", async () => {
+    const m = model({ spend_categories: cats() });
+    const logged = receipt(await run(m, "log_spending", { amount: 5, what: "latte", category: "Food & drink", source_text: "latte $5" }));
+    const r = receipt(await run(m, "update_spending", { spending_id: logged.row_id, new_category: "COFFEE", source_text: "latte $5\nthat was Coffee" }));
+    expect(r).toMatchObject({ category: "Coffee", changes: { category: { from: "Food & drink", to: "Coffee" } } });
+  });
+
+  it("spending_totals keeps an entry under a removed category, and shows one the list lacks as Other", async () => {
+    const day = (id: string, category: string) =>
+      ({ id, created_at: "2026-12-01T12:00:00Z", logical_date: "2026-12-01", amount: 10, what: id, category, note: null, food_log_id: null, finance_transaction_id: null, deleted_at: null });
+    const m = model({ spend_categories: cats(), spending: [day("a", "Old stuff"), day("b", "Gone for good")] });
+    const d = data(await run(m, "spending_totals", {}, new Date("2026-12-03T17:00:00Z")));
+    expect(d.this_month).toMatchObject({ categories: [{ category: "Other", amount: 10 }, { category: "Old stuff", amount: 10 }] });
   });
 });

@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
+import { MarkApplied } from "@/components/MarkApplied";
 import { ScreenHeader, Segmented } from "@/components/ui";
 import { BANK_TAGS, bulletWarnings, entryLabel, toggleTag, type BankBulletRow, type BankEntryRow } from "@/lib/resumeBank";
 import {
@@ -942,7 +943,12 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
   if (!job) return layout;
   return (
     <main className={`screen ${b.wide}`}>
-      <ScreenHeader title={`Tailor · ${job.company}`} back={isJobOwner(owner) ? jobHref(owner) : resumeHref()} />
+      <ScreenHeader
+        title={`Tailor · ${job.company}`}
+        back={isJobOwner(owner) ? jobHref(owner) : resumeHref()}
+        // Sent it: the builder follows the item to its application, drafts and all (appliedAs).
+        right={owner.kind === "reminder" ? <MarkApplied item={job} /> : undefined}
+      />
       {layout}
     </main>
   );

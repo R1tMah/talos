@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader, StatusPill } from "@/components/ui";
-import { MarkAppliedSheet } from "@/components/MarkAppliedSheet";
+import { MarkApplied } from "@/components/MarkApplied";
 import { fmtDay } from "@/lib/date";
 import { linkHost } from "@/lib/linkHost";
 import { useJobTarget, type JobTarget } from "@/lib/resumeData";
@@ -29,7 +29,7 @@ const LIST = "/tabs/recruiting?tab=applications";
 export function JobPage({ kind, id }: { kind: JobTarget["kind"]; id: string }) {
   const { data, state, reload } = useJobTarget(kind, id);
   const [editing, setEditing] = useState(false);
-  const [sheet, setSheet] = useState<"details" | "applied" | null>(null);
+  const [details, setDetails] = useState(false);
   const { list: statuses } = useOwnerList("status");
   const router = useRouter();
   // A reminder that's been applied lives on as its application (which took its job
@@ -74,19 +74,14 @@ export function JobPage({ kind, id }: { kind: JobTarget["kind"]; id: string }) {
           <Link className="btn btn-sm btn-primary" href={tailorHref(data)}>
             Tailor resume
           </Link>
-          {kind === "reminder" && (
-            <button type="button" className="btn btn-sm" onClick={() => setSheet("applied")}>
-              Mark applied
-            </button>
-          )}
-          <button type="button" className="btn btn-sm" onClick={() => setSheet("details")}>
+          {/* Once applied, the page follows the item to its application (appliedAs above). */}
+          {kind === "reminder" && <MarkApplied item={data} />}
+          <button type="button" className="btn btn-sm" onClick={() => setDetails(true)}>
             Edit
           </button>
         </div>
       </section>
-      {sheet === "details" && <JobDetailsSheet target={data} onClose={() => setSheet(null)} />}
-      {/* Once applied, the page follows the item to its application (appliedAs above). */}
-      {sheet === "applied" && <MarkAppliedSheet item={data} onClose={() => setSheet(null)} />}
+      {details && <JobDetailsSheet target={data} onClose={() => setDetails(false)} />}
 
       <JobDescriptionSection target={data} onEdit={() => setEditing(true)} />
       {/* Near the top: the quick place for an interview packet, a photo, a note or a link. */}

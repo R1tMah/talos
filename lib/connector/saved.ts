@@ -9,6 +9,7 @@
 import { exactMatches, saveNewFood, saveNewMeal } from "@/lib/agent/tools";
 import { fmtNum } from "@/lib/date";
 import { foodWarnings } from "@/lib/validate";
+import { CONFIRM_TOKEN_PROP, confirmGate } from "./args";
 import { loadSaved, type Saved } from "./food";
 import type { ConnectorTool, ToolOutcome } from "./types";
 import { numberTyped, ownWords } from "./words";
@@ -76,7 +77,7 @@ const saveSavedFood: ConnectorTool = {
   description:
     "Adds a new saved meal (kind 'meal': one portion, e.g. 'my usual bowl') or library food (kind 'food': one serving, e.g. 'egg', '100 g rice') to TALOS, " +
     "so log_food can use it by name. Only numbers the owner typed: calories and protein per portion (and serving_amount for a food). " +
-    "Show the owner what will be saved and set confirmed to true only after they say yes. " +
+    "It first asks a question showing what will be saved: show it to the owner, and call again with confirmed true and the question's confirm_token only after they say yes. " +
     "name, unit and aliases are copied from the owner's words. It doesn't change an item that's already saved; that's done in TALOS. " +
     "The result is saved (with a receipt), needs_input (ask its question and add the answer to source_text), or refused (say why).",
   annotations: { readOnlyHint: false, destructiveHint: false },
@@ -93,6 +94,7 @@ const saveSavedFood: ConnectorTool = {
       calories: { type: "number", minimum: 0, description: "Calories per portion or serving, as the owner typed it." },
       protein: { type: "number", minimum: 0, description: "Grams of protein per portion or serving, as the owner typed it." },
       confirmed: { type: "boolean", description: "True only after the owner said yes to what will be saved." },
+      confirm_token: CONFIRM_TOKEN_PROP,
       source_text: { type: "string", description: "Every message the owner sent about this item, exactly as written, in order, one per line." },
     },
   },
@@ -152,13 +154,10 @@ const saveSavedFood: ConnectorTool = {
 
     const what = `${kind === "meal" ? "saved meal" : "food"} ${name}: ${cal(calories)} cal, ${protein} g protein per ${per}` +
       (aliases.length ? ` (also called ${aliases.join(", ")})` : "");
-    if (input.confirmed !== true) {
-      const warn = foodWarnings(calories, protein);
-      return refused(
-        `Not saved: show the owner the new ${what}${warn.length ? ` (${warn.join(" ")})` : ""} and call again with confirmed true once they say yes.`,
-        "not_confirmed",
-      );
-    }
+    const warn = foodWarnings(calories, protein);
+    const gate = confirmGate(input, "save_saved_food", `Save the new ${what}?${warn.length ? ` ${warn.join(" ")}` : ""}`,
+      { kind, name, aliases, unit, serving_amount: n.serving_amount ?? 1, calories, protein }, `Save the new ${what}?`);
+    if (gate) return gate;
 
     const out = kind === "meal"
       ? await saveNewMeal(db, { name, aliases, unit, calories, protein_g: protein }, SAVE_SAVED_FOOD_TOOL)

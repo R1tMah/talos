@@ -1,13 +1,15 @@
 // log_weight for the MCP connector (spec 5.1). Same checks and the same database
 // functions as chat's log_weight: the number must be one the owner typed, the range is
 // chat's (lib/validate.ts LIMITS), and the write goes through save_weight / update_weight.
-// Two differences, decided for the connector: a weight always goes on today, and a second
-// weight on the same logical day replaces the first without asking, logged as an edit so
-// Undo brings the old value back.
+// The connector's own rules, decided by the owner: a weight goes on today unless the owner
+// names a day within the last 7 (logDay); 2 to 7 days back asks first. A second weight today
+// replaces the first without asking, logged as an edit so Undo brings the old value back; a past
+// day that already has a weight asks first, showing the one saved there.
 
 import { replaceWeight, saveWeight, typed } from "@/lib/agent/tools";
 import { fmtDay, logicalDateIn } from "@/lib/date";
 import { LIMITS } from "@/lib/validate";
+import { CONFIRM_TOKEN_PROP, confirmGate, dateConflict, isOutcome, logDay, pastDayLead } from "./args";
 import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
 
 /** Who the actions log records as the writer, so connector writes can be told from chat's. */
@@ -45,10 +47,6 @@ export function readNumbers(text: string): Token[] {
   });
 }
 
-// ---- Which day ------------------------------------------------------------------------
-// One rule, decided for v1: a weight always goes on the owner's current logical day (the
-// day rolls over at 4am). Weights for other days are logged from the Weight tab.
-
 /** The owner's current logical day (4am rollover) in their saved timezone. Throws if settings can't be read. */
 export async function ownerToday(db: ConnectorDb, now: Date): Promise<string> {
   const { data, error } = await db.from("settings").select("timezone").eq("id", 1).single();
@@ -67,7 +65,10 @@ export const logWeightTool: ConnectorTool = {
   title: "Log weight",
   description:
     "Log the owner's body weight from a weigh-in to TALOS. Pass the number exactly as the owner wrote it and their exact words as source_text. " +
-    "It always goes on today (the day rolls over at 4am); weights for other days are logged in the TALOS Weight tab. A second weight for the same day replaces the first (Undo restores it). Returns saved with a receipt, needs_input with a question to ask, or refused with the reason. " +
+    "It goes on today (the day rolls over at 4am) unless the owner named a day: then pass date, YYYY-MM-DD, today or up to 7 days back; older weights are logged in the TALOS Weight tab. " +
+    "A second weight today replaces the first (Undo restores it). For 2 to 7 days back, or a past day that already has a weight, it asks first (showing the saved weight): " +
+    "call again with confirmed true and the question's confirm_token only if the owner says yes; a yes replaces the saved weight (Undo restores it). " +
+    "Returns saved with a receipt, needs_input with a question to ask, or refused with the reason. " +
     "Not for lifting weights or food.",
   annotations: { readOnlyHint: false, destructiveHint: true },
   inputSchema: {
@@ -77,6 +78,9 @@ export const logWeightTool: ConnectorTool = {
     properties: {
       value: { type: "number", description: "The weight number the owner typed, unchanged." },
       unit: { type: "string", enum: ["lb", "kg"], description: "Only if the owner said it. Defaults to lb, the unit TALOS keeps weights in." },
+      date: { type: "string", description: "YYYY-MM-DD by the 4am logical day, only when the owner named a day ('yesterday', 'on Monday'): today or up to 7 days back. Leave out for today." },
+      confirmed: { type: "boolean", description: "True only after the owner said yes to a question this tool asked." },
+      confirm_token: CONFIRM_TOKEN_PROP,
       source_text: { type: "string", description: "The owner's message, copied exactly." },
     },
   },
@@ -115,7 +119,29 @@ export const logWeightTool: ConnectorTool = {
       return { status: "needs_input", question: "Which number is the weight to log?", options: [value, ...others].map(String) };
     }
 
-    const date = await ownerToday(db, now);
+    const today = await ownerToday(db, now);
+    const date = logDay(input.date, today, "Weight");
+    if (isOutcome(date)) return date;
+    const conflict = dateConflict(date, text);
+    if (conflict) return conflict;
+
+    // A past day asks before it writes: 2 to 7 days back always, and any past day that already has
+    // a weight, showing it. The token covers the day, the weight and the row it would replace.
+    let had: { id: string; weight_lb: number } | undefined;
+    if (date < today) {
+      const { data, error } = await db.from("weights").select("id, weight_lb").eq("logical_date", date).is("deleted_at", null).limit(1);
+      if (error) throw new Error("couldn't read weights");
+      had = (data ?? [])[0] as typeof had;
+      if (had && Number(had.weight_lb) === weightLb) {
+        return saved({ ...had, logical_date: date }, null, `${lb1(had.weight_lb)} was already logged for ${fmtDay(date)}; nothing changed.`, null);
+      }
+      const lead = pastDayLead(date, today);
+      const question = had
+        ? `${lead ? `${lead} ` : ""}${fmtDay(date)} already has ${lb1(had.weight_lb)}. Replace it with ${lb1(weightLb)}?`
+        : lead ? `${lead} Log ${lb1(weightLb)} for ${fmtDay(date)}?` : null;
+      const gate = confirmGate(input, "log_weight", question, { date, weight_lb: weightLb, replaces: had?.id ?? null }, `Log ${lb1(weightLb)} for ${fmtDay(date)}?`);
+      if (gate) return gate;
+    }
 
     const first = await saveWeight(db, { date, weight_lb: weightLb, note: null }, WEIGHT_TOOL);
     if (!first) throw new Error("save_weight failed");
@@ -126,6 +152,10 @@ export const logWeightTool: ConnectorTool = {
 
     // The day already has a weight: replace it as an edit. The note stays, as chat's Update does when none is given.
     const e = first.existing;
+    // On a past day, only the weight the owner was shown (and said yes to replacing) is replaced.
+    if (date < today && e.id !== had?.id) {
+      return refused(`A weight for ${fmtDay(date)} was saved meanwhile (${lb1(e.weight_lb)}), so nothing was saved. Ask again.`, "conflict");
+    }
     // The same value again (a retry, or the owner repeating it): nothing is written, and the receipt
     // offers no Undo, since this request made no write of its own (the row's last action may be chat's
     // entry, or an undo). undo_last 'last' still reaches whatever write is there.

@@ -283,6 +283,25 @@ describe("period_overview", () => {
     expect(noDates.out.status).toBe("needs_input");
   });
 
+  it("a season's saved dates win over its updates' dates; a missing one falls back to them", async () => {
+    const dated = SEASONS.map((x) => (x.id === "s-fall" ? { ...x, starts_on: "2099-08-25", ends_on: "2099-12-15" } : x));
+    const both = await run("period_overview", { season_id: "s-fall" }, { tables: { seasons: dated, season_notes: SEASON_NOTES } });
+    expect(both.rpcs.find((r) => r.fn === "connector_period")?.args).toMatchObject({ p_from: "2099-08-25", p_to: "2099-12-15" });
+
+    const startOnly = SEASONS.map((x) => (x.id === "s-fall" ? { ...x, starts_on: "2099-08-25", ends_on: null } : x));
+    const half = await run("period_overview", { season_id: "s-fall" }, { tables: { seasons: startOnly, season_notes: SEASON_NOTES } });
+    expect(half.rpcs.find((r) => r.fn === "connector_period")?.args).toMatchObject({ p_from: "2099-08-25", p_to: "2099-11-20" });
+
+    // Dates saved, no dated updates: the saved dates are enough.
+    const noNotes = await run("period_overview", { season_id: "s-fall" }, { tables: { seasons: dated, season_notes: [] } });
+    expect(noNotes.rpcs.find((r) => r.fn === "connector_period")?.args).toMatchObject({ p_from: "2099-08-25", p_to: "2099-12-15" });
+
+    // Only a start and nothing else to go on: asks for the end.
+    const lone = await run("period_overview", { season_id: "s-fall" }, { tables: { seasons: startOnly, season_notes: [] } });
+    expect(lone.out).toMatchObject({ status: "needs_input" });
+    expect(String((lone.out as { question?: string }).question)).toContain("no saved end date");
+  });
+
   it("returns one row per week: days logged as \"n of 7\", an empty week says no entries", async () => {
     const d = ok((await run("period_overview", { start: "2099-01-01", end: "2099-01-14" })).out);
     const rows = d.rows as Row[];

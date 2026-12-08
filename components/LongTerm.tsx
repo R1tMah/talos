@@ -2,31 +2,54 @@
 
 import { useState, type ReactNode } from "react";
 import { FullScreenEditor } from "./Editor";
+import { FormSheet, Sheet } from "./FormSheet";
 import { IconChevron, IconPlus } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader } from "@/components/ui";
 import { ArchiveButton, ArchivedBar } from "./TabArchive";
 import { ExportButton } from "./ExportButton";
 import { logicalToday } from "@/lib/date";
+import { dateOrNull, seasonProblem, seasonRange } from "@/lib/seasons";
 import { seasonsApi, useSeasons, type Season, type SeasonNote } from "@/lib/seasonsData";
 import { longTermExport, longTermText } from "@/lib/screenExports";
 
 /** "Dec 16, 2023": seasons span years, so the year is always shown. */
 const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
+/** The heading a closing review is saved under, beside its date. */
+const REVIEW_LABEL = "Review";
+
 type Editing =
   | { kind: "plan"; season: Season; text: string }
-  | { kind: "note"; season: Season; note: SeasonNote | null; text: string };
+  | { kind: "note"; season: Season; note: SeasonNote | null; text: string }
+  // The closing review written before starting the next season; Done goes on to New season.
+  | { kind: "review"; season: Season; text: string };
+
+type SheetState =
+  | { kind: "wrapup"; season: Season } // offer a closing review of the current season
+  | { kind: "new" }
+  | { kind: "edit"; season: Season }; // name and dates
+
+const DATE_FIELDS = [
+  { name: "starts", label: "Starts", type: "date" as const },
+  { name: "ends", label: "Ends", type: "date" as const },
+];
 
 /**
  * Long Term: every season the owner planned (a semester, a summer, a winter break),
  * with the plan written at the start and the dated updates and reviews written along
  * the way. All of it is the owner's own text, shown and saved exactly as written.
+ *
+ * The newest season is the current one. "Start a new season" first offers a closing
+ * review of the current season, then asks for the new one's name and optional dates,
+ * then opens its plan. Any season's name and dates can be changed, and any season can get updates.
  */
 export function LongTermScreen({ title = "Long Term", switcher, back = "/tabs" }: { title?: string; switcher?: ReactNode; back?: string }) {
   const { rows, failed, reload } = useSeasons();
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [sheet, setSheet] = useState<SheetState | null>(null);
   const [error, setError] = useState(false);
+  const [sheetError, setSheetError] = useState(false);
 
   if (!rows) {
     return failed ? (
@@ -45,12 +68,23 @@ export function LongTermScreen({ title = "Long Term", switcher, back = "/tabs" }
     );
   }
 
+  const openSheet = (s: SheetState | null) => {
+    setSheetError(false);
+    setSheet(s);
+  };
+
+  const [current, ...past] = rows;
+
+  const startNewSeason = () => openSheet(current ? { kind: "wrapup", season: current } : { kind: "new" });
+
   const done = async () => {
     if (!editing) return;
     const e = editing;
     let res: { status: string } | null = null;
     if (e.kind === "plan") {
       if (e.text !== e.season.plan) res = await seasonsApi.update(e.season.id, e.season.name, e.text);
+    } else if (e.kind === "review") {
+      if (e.text.trim()) res = await seasonsApi.addNote(e.season.id, logicalToday(), e.text, REVIEW_LABEL);
     } else if (e.note) {
       // Clearing an update removes it, as in the notepads.
       if (!e.text.trim()) res = await seasonsApi.removeNote(e.note.id);
@@ -62,9 +96,50 @@ export function LongTermScreen({ title = "Long Term", switcher, back = "/tabs" }
     setError(false);
     setEditing(null);
     reload();
+    // The review is the first step of starting a season: on to naming it.
+    if (e.kind === "review") openSheet({ kind: "new" });
   };
 
-  const [current, ...past] = rows;
+  const addSeason = async (v: Record<string, unknown>) => {
+    const name = String(v.name);
+    const startsOn = dateOrNull(v.starts), endsOn = dateOrNull(v.ends);
+    const res = await seasonsApi.add(name, "", startsOn, endsOn);
+    if (res.status !== "saved") return setSheetError(true); // keep the sheet (and what's typed) open
+    openSheet(null);
+    reload();
+    // Straight into the new season's plan.
+    if (res.id) setEditing({ kind: "plan", season: { id: res.id, position: 0, name, plan: "", startsOn, endsOn, notes: [] }, text: "" });
+  };
+
+  // Only what changed is written: the name (with the plan as it is) and the dates are each one undoable action.
+  const saveSeason = async (s: Season, v: Record<string, unknown>) => {
+    const name = String(v.name);
+    const startsOn = dateOrNull(v.starts), endsOn = dateOrNull(v.ends);
+    if (name !== s.name) {
+      const res = await seasonsApi.update(s.id, name, s.plan);
+      if (res.status !== "saved") return setSheetError(true);
+    }
+    if (startsOn !== s.startsOn || endsOn !== s.endsOn) {
+      const res = await seasonsApi.setDates(s.id, startsOn, endsOn);
+      if (res.status !== "saved") {
+        reload(); // the name may have saved
+        return setSheetError(true);
+      }
+    }
+    openSheet(null);
+    reload();
+  };
+
+  const editorTitle = (e: Editing) =>
+    e.kind === "plan"
+      ? `${e.season.name}: plan`
+      : e.kind === "review"
+        ? `${e.season.name}: review`
+        : e.note?.date
+          ? fmtDate(e.note.date)
+          : e.season.id === current?.id
+            ? "New update"
+            : `${e.season.name}: new update`;
 
   return (
     <main className="screen">
@@ -77,47 +152,128 @@ export function LongTermScreen({ title = "Long Term", switcher, back = "/tabs" }
       <ArchivedBar tab="longterm" />
       {!current ? (
         <div className="card">
-          <div className="empty"><span>No seasons yet.</span></div>
+          <div className="empty">
+            <span>No seasons yet.</span>
+            <button type="button" className="btn btn-sm btn-primary" onClick={startNewSeason}>
+              <IconPlus size={14} /> Start a season
+            </button>
+          </div>
         </div>
       ) : (
         <>
-          <SeasonCard s={current} current onEdit={setEditing} />
+          <SeasonCard s={current} current onEdit={setEditing} onEditSeason={(s) => openSheet({ kind: "edit", season: s })} />
+          <button type="button" className="btn btn-block season-start" onClick={startNewSeason}>
+            <IconPlus size={14} /> Start a new season
+          </button>
           {past.length > 0 && <span className="label group-title">Past seasons</span>}
-          {past.map((s) => (
-            <details key={s.id} className="card archived-acc season-past">
-              <summary>
-                <span className="season-name">{s.name}</span>
-                <span className="faint season-meta">{s.notes.length ? `${s.notes.length} ${s.notes.length === 1 ? "update" : "updates"}` : ""}</span>
-                <IconChevron />
-              </summary>
-              <SeasonCard s={s} onEdit={setEditing} />
-            </details>
-          ))}
+          {past.map((s) => {
+            const range = seasonRange(s.startsOn, s.endsOn);
+            const updates = s.notes.length ? `${s.notes.length} ${s.notes.length === 1 ? "update" : "updates"}` : "";
+            return (
+              <details key={s.id} className="card archived-acc season-past">
+                <summary>
+                  <span className="season-name">{s.name}</span>
+                  <span className="faint season-meta">{[range, updates].filter(Boolean).join(" · ")}</span>
+                  <IconChevron />
+                </summary>
+                <SeasonCard s={s} onEdit={setEditing} onEditSeason={(x) => openSheet({ kind: "edit", season: x })} />
+              </details>
+            );
+          })}
         </>
       )}
 
       {editing && (
         <FullScreenEditor
-          title={editing.kind === "plan" ? `${editing.season.name}: plan` : editing.note?.date ? fmtDate(editing.note.date) : "New update"}
+          title={editorTitle(editing)}
           value={editing.text}
+          placeholder={
+            editing.kind === "review"
+              ? `How did ${editing.season.name} go? Leave it empty to skip.`
+              : editing.kind === "plan" && !editing.season.plan
+                ? "What's the plan for this season?"
+                : undefined
+          }
           onChange={(text) => setEditing({ ...editing, text })}
           onDone={done}
+          left={
+            editing.kind === "review" ? (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setError(false); setEditing(null); }}>
+                Cancel
+              </button>
+            ) : undefined
+          }
           right={error ? <span style={{ color: "var(--danger)", fontSize: "var(--t-sm)", alignSelf: "center" }}>Failed</span> : undefined}
+        />
+      )}
+
+      {sheet?.kind === "wrapup" && (
+        <Sheet title={`Wrap up ${sheet.season.name}?`} onClose={() => openSheet(null)}>
+          <p className="muted season-wrapup">
+            Before starting the next season, write a closing review of {sheet.season.name}. It&apos;s saved as today&apos;s
+            &ldquo;{REVIEW_LABEL}&rdquo; update, and {sheet.season.name} moves to Past seasons.
+          </p>
+          <div className="sheet-actions">
+            <button type="button" className="btn" onClick={() => openSheet({ kind: "new" })}>
+              Skip
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                const season = sheet.season;
+                openSheet(null);
+                setError(false);
+                setEditing({ kind: "review", season, text: "" });
+              }}
+            >
+              Write review
+            </button>
+          </div>
+        </Sheet>
+      )}
+
+      {sheet?.kind === "new" && (
+        <FormSheet
+          title={sheetError ? "New season: couldn't save, try again" : "New season"}
+          fields={[{ name: "name", label: "Name", type: "text", placeholder: "Spring 2027" }, ...DATE_FIELDS]}
+          initial={{ name: "", starts: logicalToday(), ends: "" }}
+          submitLabel="Start season"
+          validate={(v) => seasonProblem(v)}
+          onSubmit={addSeason}
+          onClose={() => openSheet(null)}
+        />
+      )}
+
+      {sheet?.kind === "edit" && (
+        <FormSheet
+          title={sheetError ? "Edit season: couldn't save, try again" : "Edit season"}
+          fields={[{ name: "name", label: "Name", type: "text" }, ...DATE_FIELDS]}
+          initial={{ name: sheet.season.name, starts: sheet.season.startsOn ?? "", ends: sheet.season.endsOn ?? "" }}
+          validate={(v) => seasonProblem(v)}
+          onSubmit={(v) => saveSeason(sheet.season, v)}
+          onClose={() => openSheet(null)}
         />
       )}
     </main>
   );
 }
 
-function SeasonCard({ s, current, onEdit }: { s: Season; current?: boolean; onEdit: (e: Editing) => void }) {
+function SeasonCard({ s, current, onEdit, onEditSeason }: { s: Season; current?: boolean; onEdit: (e: Editing) => void; onEditSeason: (s: Season) => void }) {
+  const range = seasonRange(s.startsOn, s.endsOn);
   return (
     <section className={current ? "card season season-current" : "season"}>
       {current && (
         <div className="season-head">
           <span className="label">Now</span>
-          <span className="season-name">{s.name}</span>
+          <button type="button" className="season-name season-name-btn" onClick={() => onEditSeason(s)} aria-label={`Edit ${s.name}: name and dates`}>
+            {s.name}
+          </button>
         </div>
       )}
+      <button type="button" className={`season-dates${range ? "" : " faint"}`} onClick={() => onEditSeason(s)}>
+        {range ? `${range} · Edit` : "Add dates · Rename"}
+      </button>
       <button type="button" className="season-text" onClick={() => onEdit({ kind: "plan", season: s, text: s.plan })}>
         {s.plan || <span className="faint">No plan written. Tap to add one.</span>}
       </button>
@@ -129,11 +285,9 @@ function SeasonCard({ s, current, onEdit }: { s: Season; current?: boolean; onEd
           </button>
         </div>
       ))}
-      {current && (
-        <button type="button" className="btn btn-sm season-add" onClick={() => onEdit({ kind: "note", season: s, note: null, text: "" })}>
-          <IconPlus size={14} /> Add update
-        </button>
-      )}
+      <button type="button" className="btn btn-sm season-add" onClick={() => onEdit({ kind: "note", season: s, note: null, text: "" })}>
+        <IconPlus size={14} /> Add update
+      </button>
     </section>
   );
 }

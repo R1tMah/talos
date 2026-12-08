@@ -9,9 +9,20 @@ import type { Json } from "./database.types";
 import { announceWrite, useDataChanged } from "./undo";
 
 export interface SeasonNote { id: string; date: string | null; label: string | null; body: string }
-export interface Season { id: string; position: number; name: string; plan: string; notes: SeasonNote[] }
+/** A season. The newest (highest position) is the current one; its dates are optional and only shown. */
+export interface Season {
+  id: string;
+  position: number;
+  name: string;
+  plan: string;
+  /** YYYY-MM-DD, or null when not set. */
+  startsOn: string | null;
+  endsOn: string | null;
+  notes: SeasonNote[];
+}
 
-export type WriteResult = { status: "saved" } | { status: "not_found" } | { status: "failed" };
+/** "invalid": the database refused the input (an empty name, or an end before the start). */
+export type WriteResult = { status: "saved"; id?: string } | { status: "not_found" } | { status: "invalid" } | { status: "failed" };
 
 /** Every season, newest (current) first; each season's notes in the order written. */
 export function useSeasons() {
@@ -21,7 +32,7 @@ export function useSeasons() {
   const reload = useCallback(async () => {
     const db = createClient();
     const [s, n] = await Promise.all([
-      db.from("seasons").select("id, position, name, plan").is("deleted_at", null).order("position", { ascending: false }),
+      db.from("seasons").select("id, position, name, plan, starts_on, ends_on").is("deleted_at", null).order("position", { ascending: false }),
       db.from("season_notes").select("id, season_id, noted_on, label, body, position").is("deleted_at", null).order("position"),
     ]);
     if (s.error || n.error) {
@@ -29,8 +40,10 @@ export function useSeasons() {
       return;
     }
     setFailed(false);
-    setRows(s.data.map((x) => ({
+    setRows(s.data.map(({ starts_on, ends_on, ...x }) => ({
       ...x,
+      startsOn: starts_on,
+      endsOn: ends_on,
       notes: n.data.filter((m) => m.season_id === x.id).map((m) => ({ id: m.id, date: m.noted_on, label: m.label, body: m.body })),
     })));
   }, []);
@@ -43,20 +56,26 @@ export function useSeasons() {
 }
 
 function parse(table: string, res: { data: Json | null; error: unknown }): WriteResult {
-  const out = res.data as { status?: string } | null;
+  const out = res.data as { status?: string; row?: { id?: string } } | null;
   if (res.error || !out) return { status: "failed" };
   announceWrite(table, out as { row?: Json; action_id?: string | null });
-  return out.status === "saved" || out.status === "not_found" ? { status: out.status } : { status: "failed" };
+  if (out.status === "saved") return { status: "saved", id: out.row?.id };
+  return out.status === "not_found" || out.status === "invalid" ? { status: out.status } : { status: "failed" };
 }
 
 const orNull = (v: string | null) => v as string; // the functions take null; generated arg types don't say so
 
 export const seasonsApi = {
-  add: async (name: string, plan: string) => parse("seasons", await createClient().rpc("add_season", { p_name: name, p_plan: plan })),
+  /** Starts a new season, which becomes the current one. */
+  add: async (name: string, plan: string, startsOn: string | null, endsOn: string | null) =>
+    parse("seasons", await createClient().rpc("add_season", { p_name: name, p_plan: plan, p_starts: orNull(startsOn), p_ends: orNull(endsOn) })),
+  setDates: async (id: string, startsOn: string | null, endsOn: string | null) =>
+    parse("seasons", await createClient().rpc("set_season_dates", { p_id: id, p_starts: orNull(startsOn), p_ends: orNull(endsOn) })),
   update: async (id: string, name: string, plan: string) =>
     parse("seasons", await createClient().rpc("update_season", { p_id: id, p_name: name, p_plan: plan })),
-  addNote: async (seasonId: string, date: string, body: string) =>
-    parse("season_notes", await createClient().rpc("add_season_note", { p_season_id: seasonId, p_date: date, p_label: orNull(null), p_body: body })),
+  /** `label` is a heading shown beside the date ("Review"); null for a plain update. */
+  addNote: async (seasonId: string, date: string, body: string, label: string | null = null) =>
+    parse("season_notes", await createClient().rpc("add_season_note", { p_season_id: seasonId, p_date: date, p_label: orNull(label), p_body: body })),
   updateNote: async (n: SeasonNote, body: string) =>
     parse("season_notes", await createClient().rpc("update_season_note", { p_id: n.id, p_date: orNull(n.date), p_label: orNull(n.label), p_body: body })),
   removeNote: async (id: string) => parse("season_notes", await createClient().rpc("delete_season_note", { p_id: id })),

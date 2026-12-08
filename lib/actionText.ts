@@ -62,6 +62,10 @@ export function describeRow(table: string, r: Row | null): string {
       return `${r.status === "completed" ? "experience" : "recommendation"} "${str(r.title)}"`;
     case "chess_notes":
       return "chess game note";
+    case "seasons":
+      return `season "${str(r.name)}"`;
+    case "season_notes":
+      return r.label === "Review" ? "season review" : "season update";
     case "application_resumes":
       return `resume ${str(r.pdf_name) || "snapshot"}`;
     case "resume_templates":
@@ -89,3 +93,16 @@ export function verbOf(a: Pick<ActionRow, "before" | "after">) {
 }
 
 export const describeAction = (a: ActionRow) => `${verbOf(a)} ${describeRow(a.table_name, a.after ?? a.before)}`;
+
+/**
+ * Why undo_action left a food alone (detail food_in_meal): "That food is an ingredient in Usual bowl
+ * and Wrap", from the saved meals it named. Chat's toast and the connector's undo_last both say it.
+ */
+export function mealsUsing(meals: unknown): string {
+  const names = Array.isArray(meals) ? meals.filter((m): m is string => typeof m === "string" && !!m) : [];
+  return names.length ? `That food is an ingredient in ${joinNames(names)}` : "That food is an ingredient in a saved meal";
+}
+
+function joinNames(names: string[]): string {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}

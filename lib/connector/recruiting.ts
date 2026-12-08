@@ -13,7 +13,7 @@ import {
   applyReminder, companyApps, DEFAULT_POSITION, roleMatches, saveApplication, saveCallback, statusOf, STATUSES,
   writeApplicationUpdate, type AppRow,
 } from "@/lib/agent/tools";
-import { ask, dateConflict, dayArg, dayLabel, idArg, isOutcome, likePattern, noChange, sameName, NO_SOURCE, ownerDay, ownWords, refused, sourceText, str } from "./args";
+import { ask, CONFIRM_TOKEN_PROP, confirmGate, dateConflict, dayArg, dayLabel, idArg, isOutcome, likePattern, noChange, sameName, NO_SOURCE, ownerDay, ownWords, refused, sourceText, str } from "./args";
 import type { ConnectorTool, ToolOutcome } from "./types";
 
 export const ADD_APPLICATION_TOOL = "mcp:add_application";
@@ -59,7 +59,7 @@ const addApplication: ConnectorTool = {
     "applied_date only when they named a day: turn 'yesterday' into YYYY-MM-DD by the 4am logical day; leave out for today. " +
     "resume_name only if they named the file. If the company and role are on the to-apply list, that entry is checked off. " +
     "source_text is every message the owner sent about it, exactly as written. Returns saved (with a receipt), needs_input (ask its question; " +
-    "call again with confirmed true only if they say yes), or refused (say why). Never say it was saved unless the result is saved.",
+    "call again with confirmed true and the question's confirm_token only if they say yes), or refused (say why). Never say it was saved unless the result is saved.",
   annotations: { readOnlyHint: false, destructiveHint: false },
   inputSchema: {
     type: "object",
@@ -72,6 +72,7 @@ const addApplication: ConnectorTool = {
       status: { type: "string", description: "Only if the owner said one (Applied, OA Stage, Interview, Offer, Rejected). Defaults to Applied." },
       resume_name: { type: "string", description: "The resume file name, exactly as the owner wrote it. Leave out if not said." },
       confirmed: { type: "boolean", description: "True only after the owner said yes to a question this tool asked." },
+      confirm_token: CONFIRM_TOKEN_PROP,
       source_text: { type: "string", description: "Every message the owner sent about this, exactly as written, in order, one per line." },
     },
   },
@@ -98,8 +99,9 @@ const addApplication: ConnectorTool = {
     const conflict = dateConflict(date, text);
     if (conflict) return conflict;
 
-    // One rule for confirming: every effect the owner should approve goes into one question, and
-    // confirmed true is only ever an answer to that whole question (it's recomputed the same way).
+    // One rule for confirming (confirmGate): every effect the owner should approve goes into one
+    // question, recomputed on every call; its token, tied to the duplicate and the entries it
+    // closes, is the only yes to it.
     const questions: string[] = [];
     // Several applications at one company are normal; only the same role on the same day looks like a double entry (chat's warning).
     const apps = await companyApps(db, likePattern(company));
@@ -126,7 +128,13 @@ const addApplication: ConnectorTool = {
           `and move its saved resumes onto this application.`,
       );
     }
-    if (questions.length && input.confirmed !== true) return ask(`${questions.join(" ")} Save ${company} ${position} anyway?`);
+    // When there's a question, it names the entry being checked off too, so the yes covers every entry the save closes.
+    if (questions.length && reminder) questions.push(`It checks off "apply to ${reminder.company} ${reminder.position}" on the to-apply list.`);
+    const checkOff = reminder ? `It checks off "apply to ${reminder.company} ${reminder.position}" on the to-apply list. ` : "";
+    const gate = confirmGate(input, "add_application", questions.length ? `${questions.join(" ")} Save ${company} ${position} anyway?` : null, {
+      company, position, date, status, resume, duplicate: same?.id ?? null, checks_off: reminder?.id ?? null, closes: closes.map((r) => r.id).sort(),
+    }, `${checkOff}Save ${company} ${position} (${status}), applied ${dayLabel(date)}?`);
+    if (gate) return gate;
 
     let out = reminder ? await applyReminder(db, { id: reminder.id!, date, resume_name: resume }, ADD_APPLICATION_TOOL) : null;
     const checkedOff = out?.status === "saved" && !!out.row;
@@ -251,7 +259,7 @@ const logCallback: ConnectorTool = {
     "Not for application status changes (update_application_status). kind is OA, Interview or Recruiter. score, outcome and debrief (the owner's own words on how it went) " +
     "are copied exactly from their words, never reworded. date only when they named a day (YYYY-MM-DD by the 4am logical day; a future day for one that's scheduled); leave out for today. " +
     "source_text is every message the owner sent about it, exactly as written. Returns saved (with a receipt), needs_input (ask its question; " +
-    "call again with confirmed true only if they say yes), or refused (say why).",
+    "call again with confirmed true and the question's confirm_token only if they say yes), or refused (say why).",
   annotations: { readOnlyHint: false, destructiveHint: false },
   inputSchema: {
     type: "object",
@@ -265,6 +273,7 @@ const logCallback: ConnectorTool = {
       debrief: { type: "string", description: "The owner's own words about how it went, copied exactly. Leave out if none." },
       date: { type: "string", description: "YYYY-MM-DD, only when the owner named a day. Leave out for today." },
       confirmed: { type: "boolean", description: "True only after the owner said yes to a question this tool asked." },
+      confirm_token: CONFIRM_TOKEN_PROP,
       source_text: { type: "string", description: "Every message the owner sent about this, exactly as written, in order, one per line." },
     },
   },
@@ -298,9 +307,9 @@ const logCallback: ConnectorTool = {
       .ilike("company", likePattern(company)).eq("kind", kind).eq("logical_date", date);
     if (dupRead.error) throw new Error("couldn't read callbacks");
     const dup = (dupRead.data ?? []).filter((c) => sameName(c.company, company));
-    if (dup.length && input.confirmed !== true) {
-      return ask(`A ${dup[0].company} ${kind} is already logged for ${fmtDay(date)}. Log another?`);
-    }
+    const gate = confirmGate(input, "log_callback", dup.length ? `A ${dup[0].company} ${kind} is already logged for ${fmtDay(date)}. Log another?` : null,
+      { date, company, kind, ...words, duplicates: dup.map((c) => c.id).sort() }, `Log ${company} ${kind}, ${dayLabel(date)}?`);
+    if (gate) return gate;
 
     const out = await saveCallback(db, { date, company, kind, ...words }, LOG_CALLBACK_TOOL);
     if (out?.status !== "saved" || !out.row) throw new Error("log_callback failed");

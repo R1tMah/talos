@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Json } from "./database.types";
-import { describeAction, describeRow, type ActionRow } from "./actionText";
+import { describeAction, describeRow, mealsUsing, type ActionRow } from "./actionText";
 import { cancelRest } from "./workoutClock";
 
 /**
@@ -14,7 +14,7 @@ import { cancelRest } from "./workoutClock";
 
 type Row = Record<string, unknown>;
 // The row descriptions live in actionText.ts (no "use client") so the MCP connector can share them.
-export { describeAction, describeRow, verbOf, type ActionRow } from "./actionText";
+export { describeAction, describeRow, mealsUsing, verbOf, type ActionRow } from "./actionText";
 
 export interface ToastAction {
   label: string;
@@ -57,7 +57,7 @@ export type UndoResult =
 /** Reverts one action (or the latest when no id), then reports it with a Redo link. */
 export async function undo(actionId?: string | null): Promise<UndoResult> {
   const { data, error } = await createClient().rpc("undo_action", actionId ? { p_action_id: actionId } : {});
-  const out = data as { status?: string; kind?: string; detail?: string; action?: ActionRow; redo_id?: string | null } | null;
+  const out = data as { status?: string; kind?: string; detail?: string; meals?: unknown; action?: ActionRow; redo_id?: string | null } | null;
   // An Undo that raced a purge is stopped by keep_resume_purged (the trigger in the slice 4
   // migration): the same "can't be restored" message as the conflict below.
   if (error && error.code === "23514" && /purged file cannot be restored/.test(error.message ?? "")) {
@@ -71,6 +71,11 @@ export async function undo(actionId?: string | null): Promise<UndoResult> {
     // Bringing a weight back onto a day that has another one would leave two (undo_action refuses it).
     if (out.detail === "day_taken") {
       showToast({ text: "That day already has another weight, so it wasn't brought back.", tone: "error" });
+      return { status: "conflict" };
+    }
+    // Removing a saved food a live saved meal lists as an ingredient (undo_action refuses it, as delete_food does).
+    if (out.detail === "food_in_meal") {
+      showToast({ text: `${mealsUsing(out.meals)}, so it wasn't removed.`, tone: "error" });
       return { status: "conflict" };
     }
     // A resume whose file was purged can never come back; say so rather than "changed since".

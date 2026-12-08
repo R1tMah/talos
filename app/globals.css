@@ -486,6 +486,38 @@ html[data-swipe] .screen:has(.header-sticky-back) {
 }
 .about-section p {
   margin: 0;
+  white-space: pre-line; /* an edited paragraph keeps its single line breaks */
+}
+.about-section strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.about-edited {
+  color: var(--text-3);
+  font-weight: 400;
+}
+.about-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--t-sm);
+}
+.about-hint {
+  margin: 0;
+  font-size: var(--t-sm);
+}
+.about-field + .about-field {
+  margin-top: var(--s-2);
+}
+.about-field .field-label {
+  justify-content: space-between;
+}
+.about-field-name {
+  color: var(--text);
+  font-weight: 600;
+}
+.about-field textarea.input {
+  min-height: 0;
+  font-size: 16px;
 }
 .about-section ul {
   margin: 0;
@@ -3036,6 +3068,49 @@ button.cal-day:active {
 
 .season-add {
   align-self: flex-start;
+}
+
+/* A season's dates (or "Add dates"): tap to change them. */
+.season-dates {
+  align-self: flex-start;
+  margin-top: calc(-1 * var(--s-2));
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--t-xs);
+  color: var(--text-2);
+}
+
+.season-name-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 650;
+  color: inherit;
+  text-align: left;
+}
+
+.season-dates.faint {
+  color: var(--text-3);
+}
+
+.season-past > .season > .season-dates {
+  margin-top: 0;
+}
+
+.season-start {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+}
+
+.season-wrapup {
+  margin: 0 0 var(--s-3);
+  font-size: var(--t-sm);
+  line-height: 1.5;
 }
 
 /* ---- Privacy policy and terms: plain reading pages ---- */

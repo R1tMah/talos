@@ -24,7 +24,7 @@ export default function WatchPage() {
   const { data, failed, reload } = useWatchSources();
   useFreshCalendars(data, reload);
   const learning = useCurriculums();
-  const archived = useArchivedTabs();
+  const { archived } = useArchivedTabs();
   const router = useRouter();
   const [adding, setAdding] = useState<WatchKind | "pick" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

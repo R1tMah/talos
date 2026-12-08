@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { Sheet } from "@/components/FormSheet";
+import { LoadFailed } from "@/components/LoadFailed";
 import { ScreenHeader } from "@/components/ui";
 import { setTabArchived, useArchivedTabs } from "@/lib/archivedTabs";
 import { ARCHIVABLE, type TabKey } from "@/lib/tabs";
 
 /** Settings > Tabs: show or archive each tab. Archiving asks first. */
 export default function TabsSettingsPage() {
-  const archived = useArchivedTabs();
+  const { archived, failed, reload } = useArchivedTabs();
   const [archiving, setArchiving] = useState<{ tab: TabKey; label: string; archive: boolean } | null>(null);
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
 
@@ -20,13 +21,14 @@ export default function TabsSettingsPage() {
           {notice.text}
         </p>
       )}
+      {!archived && failed && <LoadFailed onRetry={reload} />}
       <div className="card list">
         {ARCHIVABLE.map((t) => {
           const on = !archived?.has(t.key);
           return (
             <div key={t.key} className="row">
               <span className="row-label">{t.label}</span>
-              <span className="row-value">{on ? "Shown" : "Archived"}</span>
+              <span className="row-value">{!archived ? "" : on ? "Shown" : "Archived"}</span>
               <button
                 type="button"
                 role="switch"

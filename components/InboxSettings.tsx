@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { googleApi, type GoogleStatus } from "@/lib/watch/data";
+import { LoadFailed } from "./LoadFailed";
 
 interface Scan {
   enabled: boolean;
@@ -18,12 +19,14 @@ const when = (iso: string) => new Date(iso).toLocaleString([], { month: "short",
 
 export function InboxSettings() {
   const [scan, setScan] = useState<Scan | null>(null);
+  const [failed, setFailed] = useState(false);
   const [google, setGoogle] = useState<GoogleStatus | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await createClient().from("inbox_scan").select("enabled, started_at, last_scanned_at, last_error").eq("id", 1).maybeSingle();
+    const { data, error } = await createClient().from("inbox_scan").select("enabled, started_at, last_scanned_at, last_error").eq("id", 1).maybeSingle();
+    setFailed(!data || !!error);
     if (data) setScan(data);
   }, []);
   useEffect(() => {
@@ -31,7 +34,7 @@ export function InboxSettings() {
     googleApi.status().then(setGoogle);
   }, [load]);
 
-  if (!scan) return <p className="faint">Loading…</p>;
+  if (!scan) return failed ? <LoadFailed onRetry={load} /> : <p className="faint">Loading…</p>;
   const canRead = !!google?.canReadMail;
 
   const toggle = async () => {

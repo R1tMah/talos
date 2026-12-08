@@ -10,6 +10,7 @@ import { fmtDay } from "@/lib/date";
 import { DAYS, GROUPS, HOURS, ITEMS, hourLabel, isItem, type Item } from "@/lib/email/weekly";
 import { googleApi, type GoogleStatus } from "@/lib/watch/data";
 import { Sheet } from "./FormSheet";
+import { LoadFailed } from "./LoadFailed";
 
 interface Cfg {
   enabled: boolean;
@@ -24,13 +25,16 @@ type Editable = Pick<Cfg, "enabled" | "items" | "day" | "hour" | "hideEmpty">;
 
 export function WeeklyEmailSettings() {
   const [cfg, setCfg] = useState<Cfg | null>(null);
+  const [failed, setFailed] = useState(false);
   const [google, setGoogle] = useState<GoogleStatus | null | undefined>(undefined);
   const [busy, setBusy] = useState<"" | "Sending…" | "Loading…">("");
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const [preview, setPreview] = useState<{ subject: string; html: string } | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await createClient().from("weekly_email").select("*").eq("id", 1).maybeSingle();
+    const { data, error } = await createClient().from("weekly_email").select("*").eq("id", 1).maybeSingle();
+    // No row is as broken as an error: the page has nothing to show either way.
+    setFailed(!data || !!error);
     if (data) {
       setCfg({
         enabled: data.enabled, items: data.sections.filter(isItem), day: data.send_day, hour: data.send_hour, hideEmpty: data.hide_empty,
@@ -83,7 +87,7 @@ export function WeeklyEmailSettings() {
     else setNotice({ text: `Couldn't build the preview: ${out?.error ?? "failed"}`, ok: false });
   };
 
-  if (!cfg) return null;
+  if (!cfg) return failed ? <LoadFailed onRetry={load} /> : <p className="faint">Loading…</p>;
   const needsGoogle = google !== undefined && (!google?.connected || !google.canSendMail);
   const dim = cfg.enabled ? undefined : { color: "var(--text-3)" };
 

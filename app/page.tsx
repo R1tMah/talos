@@ -41,7 +41,7 @@ export default function ChatPage() {
   const dictation = useDictation(setText, (message) => showToast({ text: message, tone: "error" }));
 
   // Tab chips: every tab chat can log to, minus archived ones.
-  const archived = useArchivedTabs() as ReadonlySet<string> | null;
+  const archived = useArchivedTabs().archived as ReadonlySet<string> | null;
   const chips = CHAT_TABS.filter((t) => !archived?.has(t.key));
   // The three you're likeliest to use at this time of day go first (lib/chipRank.ts).
   const top = useTopChips(chips.map((c) => c.key));

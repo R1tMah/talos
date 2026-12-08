@@ -54,12 +54,12 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** The weekly email's row value ("Sun · 1 PM" or "Off"); null while loading. */
+/** The weekly email's row value ("Sun · 1 PM", "Off" or "Failed"); null while loading. */
 function useWeeklyEmailOn() {
   const [on, setOn] = useState<string | null>(null);
   useEffect(() => {
     createClient().from("weekly_email").select("enabled, send_day, send_hour").eq("id", 1).maybeSingle()
-      .then(({ data }) => data && setOn(data.enabled ? `${DAYS[data.send_day].slice(0, 3)} · ${hourLabel(data.send_hour)}` : "Off"));
+      .then(({ data }) => setOn(!data ? "Failed" : data.enabled ? `${DAYS[data.send_day].slice(0, 3)} · ${hourLabel(data.send_hour)}` : "Off"));
   }, []);
   return on;
 }
@@ -70,7 +70,7 @@ export default function SettingsPage() {
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const [copy, setCopy] = useState<"" | "Copying…" | "Copied" | "Failed">("");
   const [theme, setTheme] = useState<Theme>("system");
-  const archived = useArchivedTabs();
+  const { archived, failed: archivedFailed } = useArchivedTabs();
   const weeklyOn = useWeeklyEmailOn();
 
   useEffect(() => {
@@ -185,7 +185,7 @@ export default function SettingsPage() {
 
       <span className="label group-title">Tabs</span>
       <div className="card list">
-        <Row label="Shown and archived" value={archived ? `${ARCHIVABLE.length - archived.size} shown · ${archived.size} archived` : undefined} href="/settings/tabs" />
+        <Row label="Shown and archived" value={archived ? `${ARCHIVABLE.length - archived.size} shown · ${archived.size} archived` : archivedFailed ? "Failed" : undefined} href="/settings/tabs" />
       </div>
 
       <Group title="Chat">

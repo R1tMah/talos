@@ -11,7 +11,7 @@ import { GROUPS, type Group, type GroupTab, type GroupTabName } from "./tabGroup
  */
 export function useGroupTab<G extends Group>(group: G, initial: GroupTabName<G> | null) {
   const tabs = GROUPS[group] as readonly GroupTab[];
-  const archived = useArchivedTabs();
+  const { archived } = useArchivedTabs();
   const [tab, setTab] = useState<string>(initial ?? tabs.find((t) => !archived?.has(t.key))?.tab ?? tabs[0].tab);
   const current = tabs.find((t) => t.tab === tab)!;
   const options = tabs.filter((t) => t.tab === tab || !archived?.has(t.key)).map((t) => ({ value: t.tab, label: t.label }));

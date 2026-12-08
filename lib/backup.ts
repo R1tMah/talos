@@ -10,7 +10,7 @@ import type { Database } from "./database.types";
  * pending_proposals, lc_catalog.
  */
 const TABLES = [
-  "settings", "home_cards", "weights", "phases", "breaks",
+  "settings", "home_cards", "about_edits", "weights", "phases", "breaks",
   "food_log", "foods", "saved_meals", "saved_meal_items",
   "leetcode_log", "applications", "application_reminders", "reminders", "callbacks", "callback_updates", "notes",
   "runs", "workouts", "sets", "exercises", "plans", "plan_exercises", "workout_log",

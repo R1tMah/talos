@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { foodTools, LOG_FOOD_TOOL } from "@/lib/connector/food";
 import type { ConnectorDb, ToolOutcome } from "@/lib/connector/types";
 import { TOOLS } from "@/lib/agent/tools";
+import { tokenOf, yes } from "../helpers/confirm";
 import { fakeDb } from "../helpers/fakeDb";
 
 type Row = Record<string, unknown>;
@@ -80,6 +81,12 @@ async function food(input: Row, opts: { tables?: Record<string, Row[]>; now?: Da
   return { out, writes: f.writes() };
 }
 
+/** The owner's yes: the call's confirm question first, then the same call with its token. */
+async function foodYes(input: Row, opts: { tables?: Record<string, Row[]>; now?: Date } = {}) {
+  const q = await food(input, opts);
+  return food({ ...input, ...yes(q.out) }, opts);
+}
+
 const saved = (o: ToolOutcome) => {
   if (o.status !== "saved") throw new Error(`expected saved, got ${JSON.stringify(o)}`);
   return o.receipt;
@@ -134,7 +141,8 @@ describe("log_food: saved path (spec 6)", () => {
     const asked = await food({ saved_name: "banana", servings: 12, source_text: "12 bananas" });
     expect(asked.out.status).toBe("needs_input");
     expect(asked.writes).toEqual([]);
-    const done = await food({ saved_name: "banana", servings: 12, confirmed: true, source_text: "12 bananas" });
+    expect((await food({ saved_name: "banana", servings: 12, confirmed: true, source_text: "12 bananas" })).out.status).toBe("needs_input");
+    const done = await food({ saved_name: "banana", servings: 12, ...yes(asked.out), source_text: "12 bananas" });
     expect(done.out.status).toBe("saved");
   });
 });
@@ -196,16 +204,22 @@ describe("log_food: stated path (spec 7)", () => {
 describe("log_food: estimate path (spec 8, 9)", () => {
   const est = { name: "pasta", calories_low: 700, calories_high: 950, protein_low: 25, protein_high: 36, source_text: "[photo of pasta]" };
 
-  it("an estimate not confirmed is refused, and nothing is written", async () => {
-    for (const confirmed of [false, undefined, "yes"]) {
+  it("an estimate is asked about first, showing the ranges, and nothing is written until a yes with its token", async () => {
+    for (const confirmed of [false, undefined, "yes", true]) {
       const { out, writes } = await food({ ...est, confirmed });
-      expect(out).toMatchObject({ status: "refused", code: "not_confirmed" });
+      expect(out).toMatchObject({ status: "needs_input" });
+      expect(out.status === "needs_input" && out.question).toContain("Log pasta as an estimate: 700–950 cal, 25–36 g protein, Nov 29?");
       expect(writes).toEqual([]);
     }
+    // A yes to one range doesn't log another.
+    const q = await food(est);
+    const other = await food({ ...est, calories_high: 1200, ...yes(q.out) });
+    expect(other.out).toMatchObject({ status: "needs_input" });
+    expect(other.writes).toEqual([]);
   });
 
   it("a confirmed estimate saves with is_estimate, the range kept, and the midpoint shown", async () => {
-    const { out, writes } = await food({ ...est, confirmed: true });
+    const { out, writes } = await foodYes(est);
     expect(writes).toEqual([{
       fn: "log_food_estimate",
       args: { p_date: TODAY, p_description: "pasta", p_calories_low: 700, p_calories_high: 950, p_protein_low: 25, p_protein_high: 36, p_tool: LOG_FOOD_TOOL },
@@ -280,7 +294,7 @@ describe("log_food: two saved matches (spec 10)", () => {
 
   it("a yes/no check offers no options, so a 'no' can't be sent back as a saved name", async () => {
     const { out } = await food({ saved_name: "banana", servings: 12, source_text: "12 bananas" });
-    expect(out).toEqual({ status: "needs_input", question: "12 portions is a lot for one entry. Log 12 of Banana?" });
+    expect(out).toEqual({ status: "needs_input", question: `12 portions is a lot for one entry. Log 12 of Banana (1,260 cal, 15.6 g protein), Nov 29? [confirm_token ${tokenOf(out)}]` });
   });
 });
 
@@ -457,5 +471,90 @@ describe("chat's food and spending writes are unchanged by the shared functions"
       { fn: "log_food_item", args: { p_date: TODAY, p_food_id: "f-banana", p_servings: 1, p_tool: "log_saved_meal" } },
       { fn: "log_spending", args: { p_date: TODAY, p_amount: 14.5, p_what: "lunch", p_category: "Food & drink", p_tool: "log_spending" } },
     ]);
+  });
+});
+
+describe("follow-ups review round 1", () => {
+  it("F3 log_food: a yes to 12 portions doesn't cover a saved meal whose price changed since", async () => {
+    const input = { saved_name: "usual bowl", servings: 12, price: undefined, source_text: "12 usual bowls" };
+    const asked = await food(input);
+    const repriced = { saved_meals: MEALS.map((x) => (x.id === "m-bowl" ? { ...x, price: 20 } : x)) };
+    const again = await food({ ...input, ...yes(asked.out) }, { tables: repriced });
+    expect(again.out.status === "needs_input" && again.out.question).toContain("changed since");
+    expect(again.writes).toEqual([]);
+  });
+});
+
+describe("follow-ups review round 2", () => {
+  it("F11 a saved meal's portion question shows the totals, the spending it adds, and the day", async () => {
+    const { out, writes } = await food({ saved_name: "chipotle bowl", servings: 12, source_text: "12 chipotle bowls" });
+    expect(out.status === "needs_input" && out.question).toContain("Log 12 of Chipotle Bowl (7,800 cal, 624 g protein, $174.00 spending), Nov 29?");
+    expect(writes).toEqual([]);
+  });
+
+  it("F11 an estimate's question shows the typed price and the day", async () => {
+    const { out } = await food({
+      name: "pasta", calories_low: 700, calories_high: 950, protein_low: 25, protein_high: 36, price: 22, source_text: "pasta photo, $22",
+    });
+    expect(out.status === "needs_input" && out.question).toContain("Log pasta as an estimate: 700–950 cal, 25–36 g protein, $22.00 spending, Nov 29?");
+  });
+});
+
+describe("log_food on a past day", () => {
+  const ramen = { name: "ramen", calories: 900, protein: 35, source_text: "ramen 900 cal 35 protein" };
+
+  it("yesterday writes straight away, and the receipt names the day", async () => {
+    const { out, writes } = await food({ ...ramen, date: "2026-11-28" });
+    expect(writes.map((w) => [w.fn, w.args.p_date])).toEqual([["log_food", "2026-11-28"]]);
+    expect(saved(out).summary).toBe("Logged ramen: 900 cal, 35 g protein, Nov 28.");
+  });
+
+  it("3 days back asks, naming the day and what's logged; a yes with its token writes to that day", async () => {
+    const input = { ...ramen, date: "2026-11-26" };
+    const q = await food(input);
+    expect(q.out).toEqual({
+      status: "needs_input", question: `That's Thu, Nov 26, 3 days ago. Log ramen as typed: 900 cal, 35 g protein, Nov 26? [confirm_token ${tokenOf(q.out)}]`,
+    });
+    expect(q.writes).toEqual([]);
+    const { out, writes } = await foodYes(input);
+    expect(writes.map((w) => [w.fn, w.args.p_date])).toEqual([["log_food", "2026-11-26"]]);
+    expect(saved(out).logical_date).toBe("2026-11-26");
+  });
+
+  it("a yes with another day's token asks again and writes nothing", async () => {
+    const q = await food({ ...ramen, date: "2026-11-26" });
+    const { out, writes } = await food({ ...ramen, date: "2026-11-25", ...yes(q.out) });
+    expect(out.status === "needs_input" && out.question).toContain("That's Wed, Nov 25, 4 days ago.");
+    expect(writes).toEqual([]);
+  });
+
+  it("8 days back is refused, pointing to the Nutrition tab; tomorrow is refused", async () => {
+    expect((await food({ ...ramen, date: "2026-11-21" })).out).toMatchObject({ status: "refused", code: "out_of_range", reason: expect.stringContaining("Nutrition tab") });
+    expect((await food({ ...ramen, date: "2026-11-30" })).out).toMatchObject({ status: "refused", code: "out_of_range" });
+  });
+
+  it("a photo estimate 3 days back asks once, with the ranges and the day", async () => {
+    const est = { name: "pasta", calories_low: 700, calories_high: 950, protein_low: 25, protein_high: 36, source_text: "pasta photo", date: "2026-11-26" };
+    const q = await food(est);
+    expect(q.out.status === "needs_input" && q.out.question).toContain("That's Thu, Nov 26, 3 days ago. Log pasta as an estimate: 700–950 cal, 25–36 g protein, Nov 26?");
+    const { writes } = await foodYes(est);
+    expect(writes.map((w) => [w.fn, w.args.p_date])).toEqual([["log_food_estimate", "2026-11-26"]]);
+  });
+
+  it("a priced saved meal on a past day logs its spending on that same day", async () => {
+    // The saved meal's own spending is written by log_saved_meal with its p_date.
+    const meal = await foodYes({ saved_name: "chipotle bowl", date: "2026-11-27", source_text: "chipotle bowl friday" });
+    expect(meal.writes.map((w) => [w.fn, w.args.p_date, w.args.p_spend])).toEqual([["log_saved_meal", "2026-11-27", true]]);
+    expect(saved(meal.out).spending).toMatchObject({ amount: 14.5 });
+    // A typed price goes on the food's day too.
+    const typed = await food({ saved_name: "chipotle bowl", price: 16, date: "2026-11-28", source_text: "chipotle bowl yesterday, $16" });
+    expect(typed.writes.map((w) => [w.fn, w.args.p_date])).toEqual([["log_saved_meal", "2026-11-28"], ["log_spending", "2026-11-28"]]);
+  });
+
+  it("the past day's question shows the meal's spending; a yes for one day can't log the meal to another", async () => {
+    const input = { saved_name: "chipotle bowl", date: "2026-11-27", source_text: "chipotle bowl friday" };
+    const q = await food(input);
+    expect(q.out.status === "needs_input" && q.out.question).toContain("That's Fri, Nov 27, 2 days ago. Log 1 of Chipotle Bowl (650 cal, 52 g protein, $14.50 spending), Nov 27?");
+    expect((await food({ ...input, date: "2026-11-26", ...yes(q.out) })).writes).toEqual([]);
   });
 });

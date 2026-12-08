@@ -269,13 +269,13 @@ describe("Long Term export", () => {
   // As the screen has them: newest (highest position) first.
   const seasons = [
     {
-      id: "s2", position: 2, name: "Spring 2026", plan: "- Land an internship\n- Run a half",
+      id: "s2", position: 2, name: "Spring 2026", plan: "- Land an internship\n- Run a half", startsOn: "2026-01-12", endsOn: "2026-05-09",
       notes: [
         { id: "n3", date: "2026-03-01", label: null, body: "Two offers | one OA" },
         { id: "n4", date: null, label: "Update 5/17:", body: "Signed!\n\nStarting June." },
       ],
     },
-    { id: "s1", position: 1, name: "Winter break", plan: "", notes: [{ id: "n1", date: null, label: null, body: "rested" }] },
+    { id: "s1", position: 1, name: "Winter break", plan: "", startsOn: null, endsOn: null, notes: [{ id: "n1", date: null, label: null, body: "rested" }] },
   ];
 
   it("copies everything, oldest season first, the owner's text untouched", () => {
@@ -285,6 +285,7 @@ describe("Long Term export", () => {
         "## Winter break",
         "### Update\nrested",
         "## Spring 2026",
+        "Jan 12 – May 9, 2026",
         "### Plan\n- Land an internship\n- Run a half",
         "### Mar 1, 2026\nTwo offers | one OA",
         "### Update 5/17:\nSigned!\n\nStarting June.",
@@ -296,7 +297,7 @@ describe("Long Term export", () => {
   it("CSV has a row per plan and update, oldest first, and reads back exactly", () => {
     const t = longTermExport(seasons);
     expect(t.rows.map((r) => [r.season, r.heading])).toEqual([
-      ["Winter break", ""], ["Spring 2026", "Plan"], ["Spring 2026", ""], ["Spring 2026", "Update 5/17:"],
+      ["Winter break", ""], ["Spring 2026", "Dates"], ["Spring 2026", "Plan"], ["Spring 2026", ""], ["Spring 2026", "Update 5/17:"],
     ]);
     expectComplete(t);
     expectCsvRoundTrip(t);

@@ -13,7 +13,7 @@
 // into older writes. A priced food's spending row counts with its food: undoing the food
 // takes the spending with it (the food_log_sync_spending trigger).
 
-import { describeAction, type ActionRow } from "@/lib/actionText";
+import { describeAction, mealsUsing, type ActionRow } from "@/lib/actionText";
 import type { ConnectorTool, ToolOutcome } from "./types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,7 +42,7 @@ type Meta = {
   id: string; tool: string; table_name: string; row_id: string | null; undone_at: string | null;
   food_log_id: string | null; prior_id: string | null; note_kind?: string | null; finance_id?: string | null;
 };
-type UndoOut = { status?: string; kind?: string; action?: ActionRow & { row_id?: string | null }; redo_id?: string | null };
+type UndoOut = { status?: string; kind?: string; detail?: string; meals?: unknown; action?: ActionRow & { row_id?: string | null }; redo_id?: string | null };
 
 const refused = (reason: string, code: string): ToolOutcome => ({ status: "refused", reason, code });
 
@@ -61,7 +61,7 @@ export const undoLastTool: ConnectorTool = {
     "Undo a TALOS write of the kind this connector makes (weight, food, saved meal or food, spending, Talos Improvement, reminder, application, callback or note, LeetCode or redo queue), the same Undo as TALOS chat's button. " +
     "which: an action_id from a receipt (preferred), or 'last' for the most recent such write. " +
     "Works on entries logged from TALOS chat, the website or this connector. Undoing an undo is a redo. " +
-    "Returns saved with a receipt, or refused with the reason (already undone, changed since, not a kind this connector undoes).",
+    "Returns saved with a receipt, or refused with the reason (already undone, changed since, a saved food a saved meal uses, not a kind this connector undoes).",
   annotations: { readOnlyHint: false, destructiveHint: true },
   inputSchema: {
     type: "object",
@@ -142,6 +142,10 @@ export const undoLastTool: ConnectorTool = {
         };
       }
       case "conflict":
+        // A saved food a live saved meal lists as an ingredient stays (undo_action refuses it, as delete_food does).
+        if (out.detail === "food_in_meal") {
+          return refused(`${mealsUsing(out.meals)}, so ${describeAction(target)} wasn't reversed and nothing was changed.`, "food_in_meal");
+        }
         return refused(`That entry changed after it was logged (${describeAction(target)}), so it wasn't undone and nothing was changed.`, "conflict");
       case "not_found":
         return refused(`That write was already undone (${describeAction(target)}).`, "already_undone");

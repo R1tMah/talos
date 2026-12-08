@@ -3,14 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/dev.mjs",
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
     "test:db": "vitest run tests/db",
     "test:http": "vitest run tests/http",
-    "test:live": "LIVE=1 vitest run tests/live"
+    "test:live": "LIVE=1 vitest run tests/live",
+    "builder": "node scripts/builder.mjs",
+    "cleanup": "node scripts/cleanup.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.133.0",

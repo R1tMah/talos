@@ -47,7 +47,7 @@ export const checkSpend = (v: Record<string, unknown>) =>
 
 export function SpendingView() {
   const { rows: stored, failed, reload } = useSpending();
-  const { list: categories } = useSpendCategories();
+  const { list: categories, loaded } = useSpendCategories();
   const [editCategories, setEditCategories] = useState(false);
   const today = logicalToday();
   const [range, setRange] = useState<"month" | "rolling">("month");
@@ -77,7 +77,7 @@ export function SpendingView() {
   }
 
   // A category the list doesn't have (only if one was lost to a rename) shows and totals as Other.
-  const rows = stored.map((s) => ({ ...s, category: shownCategory(categories, s.category) }));
+  const rows = loaded ? stored.map((s) => ({ ...s, category: shownCategory(categories, s.category) })) : stored;
   const order = categories.map((c) => c.name);
   const rolling = range === "rolling";
   const last = rolling ? rollingSummary(rows, today, ROLLING_DAYS, SPENDING_SINCE, order) : null;
@@ -123,21 +123,21 @@ export function SpendingView() {
 
       <SectionTitle right={<button type="button" className="btn btn-sm" onClick={() => setEditCategories(true)}>Edit categories</button>}>Where it went</SectionTitle>
       {m.categories.length > 0 && (
-          <div className="card list" aria-label={`Spending by category, ${period}`}>
-            {m.categories.map((c) => (
-              <div key={c.category} className="row" style={{ flexDirection: "column", alignItems: "stretch", gap: 6 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--s-2)" }}>
-                  <span className="row-label">{c.category}</span>
-                  <span className="num">
-                    {fmtMoney(c.amount)} <span className="faint">{Math.round(c.share * 100)}%</span>
-                  </span>
-                </div>
-                <div className="meter" aria-hidden>
-                  <div style={{ width: `${Math.max(2, c.share * 100)}%` }} />
-                </div>
+        <div className="card list" aria-label={`Spending by category, ${period}`}>
+          {m.categories.map((c) => (
+            <div key={c.category} className="row" style={{ flexDirection: "column", alignItems: "stretch", gap: 6 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--s-2)" }}>
+                <span className="row-label">{c.category}</span>
+                <span className="num">
+                  {fmtMoney(c.amount)} <span className="faint">{Math.round(c.share * 100)}%</span>
+                </span>
               </div>
-            ))}
-          </div>
+              <div className="meter" aria-hidden>
+                <div style={{ width: `${Math.max(2, c.share * 100)}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
       )}
 
       <SavedSpends date={isNow ? today : null} onDone={reload} draft={draft} onDraftClose={() => setDraft(null)} />

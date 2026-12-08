@@ -999,6 +999,75 @@ export type Database = {
         }
         Relationships: []
       }
+      job_attachments: {
+        Row: {
+          application_id: string | null
+          body: string | null
+          created_at: string
+          deleted_at: string | null
+          file_bytes: number | null
+          file_name: string | null
+          file_path: string | null
+          file_purged_at: string | null
+          file_type: string | null
+          id: string
+          kind: string
+          label: string
+          reminder_id: string | null
+          updated_at: string
+          url: string | null
+        }
+        Insert: {
+          application_id?: string | null
+          body?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          file_bytes?: number | null
+          file_name?: string | null
+          file_path?: string | null
+          file_purged_at?: string | null
+          file_type?: string | null
+          id?: string
+          kind: string
+          label: string
+          reminder_id?: string | null
+          updated_at?: string
+          url?: string | null
+        }
+        Update: {
+          application_id?: string | null
+          body?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          file_bytes?: number | null
+          file_name?: string | null
+          file_path?: string | null
+          file_purged_at?: string | null
+          file_type?: string | null
+          id?: string
+          kind?: string
+          label?: string
+          reminder_id?: string | null
+          updated_at?: string
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_attachments_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_attachments_reminder_id_fkey"
+            columns: ["reminder_id"]
+            isOneToOne: false
+            referencedRelation: "application_reminders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lc_catalog: {
         Row: {
           aliases: string[]
@@ -2959,6 +3028,33 @@ export type Database = {
           scope: string
           updated_at: string
         }[]
+      }
+      // Job attachments (20261208150000_job_attachments).
+      add_job_attachment: {
+        Args: { p_application_id: string | null; p_reminder_id: string | null; p_kind: string; p_text: string; p_label?: string | null; p_tool?: string }
+        Returns: Json
+      }
+      attach_job_file: {
+        Args: { p_application_id: string | null; p_reminder_id: string | null; p_path: string; p_name: string; p_label?: string | null; p_tool?: string }
+        Returns: Json
+      }
+      begin_job_attachment_purge: { Args: { p_orphans: string[]; p_rows: Json; p_tool?: string }; Returns: Json }
+      job_attachment_counts: { Args: never; Returns: Json }
+      job_attachment_default_label: { Args: { p_kind: string; p_text: string }; Returns: string }
+      job_attachment_orphan_paths: { Args: never; Returns: string[] }
+      job_attachment_parent: { Args: { p_application_id: string | null; p_reminder_id: string | null }; Returns: Json }
+      job_attachment_path_state: { Args: { p_path: string }; Returns: string }
+      job_attachment_purge_status: { Args: never; Returns: Json }
+      job_attachment_row_version: { Args: { p_id: string }; Returns: number }
+      job_attachment_types: { Args: never; Returns: string[] }
+      list_job_attachments: {
+        Args: { p_application_id: string | null; p_reminder_id: string | null }
+        Returns: Database["public"]["Tables"]["job_attachments"]["Row"][]
+      }
+      remove_job_attachment: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      update_job_attachment: {
+        Args: { p_id: string; p_label?: string | null; p_text?: string | null; p_tool?: string }
+        Returns: Json
       }
       is_owner: { Args: never; Returns: boolean }
       lc_add_alias: {

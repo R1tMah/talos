@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Sheet } from "@/components/FormSheet";
 import { useJobTarget } from "@/lib/resumeData";
 import { createClient } from "@/utils/supabase/client";
+import { JobAttachmentsSection } from "./JobAttachments";
 import { JobDescriptionSection } from "./JobDescription";
 import { ResumeFilesSection } from "./ResumeFiles";
 import s from "./resume.module.css";
@@ -19,7 +20,7 @@ function useCallbackApplication(callbackId: string) {
   return appId;
 }
 
-/** The job description and resume files of one application, read-only, with a link to edit them. */
+/** The job description, resume files and attachments of one application, read-only, with a link to edit them. */
 export function ApplicationJobPanel({ applicationId, link = true }: { applicationId: string; link?: boolean }) {
   const { data, state } = useJobTarget("application", applicationId);
   if (state === "missing") return <p className={s.note}>The application was deleted.</p>;
@@ -29,6 +30,7 @@ export function ApplicationJobPanel({ applicationId, link = true }: { applicatio
     <div className={s.section}>
       <JobDescriptionSection target={data} />
       <ResumeFilesSection owner={{ kind: "application", id: applicationId }} readOnly />
+      <JobAttachmentsSection owner={{ kind: "application", id: applicationId }} readOnly />
       {link && (
         <Link href={`/tabs/applications/${applicationId}`} className="btn btn-sm" style={{ alignSelf: "flex-start" }}>
           Open application

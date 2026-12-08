@@ -7,6 +7,7 @@ import { ApplyReminders } from "@/components/ApplyReminders";
 import { ExportButton } from "@/components/ExportButton";
 import { IconChevron } from "@/components/Icons";
 import { JdSearch } from "@/components/resume/JdSearch";
+import { AttachmentCount } from "@/components/resume/JobAttachments";
 import Link from "next/link";
 import { FormSheet, type Field } from "@/components/FormSheet";
 import { PageSkeleton } from "@/components/Skeleton";
@@ -16,6 +17,7 @@ import {
   applicationsApi, BASE_STATUSES, useApplicationsData, type AppEntry, type AppInput, type WriteResult,
 } from "@/lib/applicationsData";
 import { fmtDay, logicalToday } from "@/lib/date";
+import { useAttachmentCounts } from "@/lib/jobAttachmentsData";
 import { applicationsExport, jdExportOption } from "@/lib/screenExports";
 import { countBy } from "@/lib/stats";
 
@@ -38,6 +40,8 @@ const toInput = (v: Record<string, unknown>): AppInput => ({
 /** The Applications tab of Recruiting. `switcher` is the Applications | Callbacks control. */
 export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
   const { data, failed, reload } = useApplicationsData();
+  // The paperclip on rows with attachments; read again whenever the list reloads.
+  const attachments = useAttachmentCounts(data);
   const [sheet, setSheet] = useState<AppEntry | "new" | null>(null);
   // Watch's job postings link here with ?add=1&company=…&position=… to open the form prefilled.
   const [prefill, setPrefill] = useState<{ company?: string; position?: string }>({});
@@ -143,7 +147,10 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
             key: "company", label: "Company", width: "1fr",
             render: (r) => (
               <>
-                <div className="cell-main">{r.company}</div>
+                <div style={{ display: "flex", alignItems: "center", minWidth: 0 }}>
+                  <div className="cell-main">{r.company}</div>
+                  <AttachmentCount n={attachments?.applications[r.id]} />
+                </div>
                 <div className="cell-sub">{r.position}</div>
               </>
             ),

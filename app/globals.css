@@ -3070,6 +3070,39 @@ button.cal-day:active {
   align-self: flex-start;
 }
 
+/* A season's dates (or "Add dates"): tap to change them. */
+.season-dates {
+  align-self: flex-start;
+  margin-top: calc(-1 * var(--s-2));
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--t-xs);
+  color: var(--text-2);
+}
+
+.season-dates.faint {
+  color: var(--text-3);
+}
+
+.season-past > .season > .season-dates {
+  margin-top: 0;
+}
+
+.season-start {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+}
+
+.season-wrapup {
+  margin: 0 0 var(--s-3);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+}
+
 /* ---- Privacy policy and terms: plain reading pages ---- */
 .legal {
   gap: var(--s-3);

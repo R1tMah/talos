@@ -12,6 +12,7 @@
 
 import { addDays, daysBetween, fmtDay } from "@/lib/date";
 import { setText } from "@/lib/liftoff";
+import { seasonSpan } from "@/lib/seasons";
 import { ownerToday, realDate } from "./food";
 import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
 
@@ -226,7 +227,7 @@ type Section = (typeof SECTIONS)[number];
 /** The most weekly rows a period gets; longer periods get monthly rows. */
 const MAX_WEEKS = 52;
 
-interface SeasonRow { id: string; name: string; plan: string }
+interface SeasonRow { id: string; name: string; plan: string; starts_on?: string | null; ends_on?: string | null }
 
 const periodOverview: ConnectorTool = {
   name: "period_overview",
@@ -236,8 +237,8 @@ const periodOverview: ConnectorTool = {
     "and days weighed, average calories and protein and days logged (\"5 of 7\"), workouts, and the best estimated 1RM each week for " +
     "the lifts trained most. Longer than 52 weeks, the rows are monthly and the result says so. Also the owner's own words, verbatim: " +
     "weight notes, the breaks marked on the weight chart, and, for a season, its plan and dated updates and reviews. " +
-    "Give start and end, or a season (season_id, or season_name as the owner calls it): a season runs from its first dated update to " +
-    "its last, unless start or end is given. include leaves sections out. Describe and compare the numbers as given; don't compute " +
+    "Give start and end, or a season (season_id, or season_name as the owner calls it): a season runs from its saved start and end " +
+    "dates, or where one isn't saved, from its first dated update or to its last; start or end, when given, wins. include leaves sections out. Describe and compare the numbers as given; don't compute " +
     "your own averages, rate the period, or give advice.",
   annotations: { readOnlyHint: true, destructiveHint: false },
   inputSchema: {
@@ -277,7 +278,7 @@ const periodOverview: ConnectorTool = {
     let season: SeasonRow | null = null;
     let seasonNotes: J[] = [];
     if (seasonId || seasonName) {
-      const all = await db.from("seasons").select("id, name, plan").is("deleted_at", null).order("position", { ascending: false });
+      const all = await db.from("seasons").select("id, name, plan, starts_on, ends_on").is("deleted_at", null).order("position", { ascending: false });
       if (all.error || !all.data) return dbError("seasons");
       const rows = all.data as SeasonRow[];
       const options = rows.map((r) => `${r.name} [season_id ${r.id}]`);
@@ -302,12 +303,13 @@ const periodOverview: ConnectorTool = {
 
     let start = s, end = e;
     if (season && (!start || !end)) {
-      const dated = seasonNotes.map((n) => n.noted_on).filter((d): d is string => typeof d === "string").sort();
-      if (!dated.length) {
-        return ask(`${season.name} has no dated updates, so its dates aren't saved. What are its start and end dates?`);
+      const dated = seasonNotes.map((n) => n.noted_on).filter((d): d is string => typeof d === "string");
+      const span = seasonSpan({ startsOn: season.starts_on ?? null, endsOn: season.ends_on ?? null }, dated);
+      start ??= span.start;
+      end ??= span.end;
+      if (!start || !end) {
+        return ask(`${season.name} has no saved ${!start && !end ? "dates" : !start ? "start date" : "end date"} and no dated updates to go by. What are its start and end dates?`);
       }
-      start ??= dated[0];
-      end ??= dated.at(-1)!;
     }
     if (!start || !end) return ask("Which dates? Give a start and an end, or a season.");
     if (start > end) return refused("start must be on or before end.", "bad_input");
@@ -333,7 +335,11 @@ const periodOverview: ConnectorTool = {
     if (words && (!words.data || typeof words.data !== "object")) return dbError("the period");
 
     const data: J = { from: start, to: end, days };
-    if (season) data.dates_from = s && e ? "start and end as given" : "the season's dated updates (first to last), unless start or end was given";
+    if (season) {
+      data.dates_from = s && e
+        ? "start and end as given"
+        : "the season's saved dates where set, else its dated updates (first to last), unless start or end was given";
+    }
     if (end > today) data.note_on_dates = `The period runs past today (${today}); days after today have no entries yet.`;
 
     if (fig) {

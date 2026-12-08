@@ -190,3 +190,11 @@
   white-space: nowrap;
   vertical-align: middle;
 }
+
+/* The posting's link on a job's page. */
+.link {
+  align-self: flex-start;
+  max-width: 100%;
+  font-size: var(--t-sm);
+  overflow-wrap: anywhere;
+}

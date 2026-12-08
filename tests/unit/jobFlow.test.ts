@@ -14,6 +14,7 @@ import { jobsApi, type NewJob } from "@/lib/jobsApi";
 import type { JobDetails } from "@/lib/jobDetails";
 import { jobHref } from "@/lib/jobHref";
 import { tailorHref } from "@/lib/tailorHref";
+import { linkHost } from "@/lib/linkHost";
 
 describe("jobLink", () => {
   it("keeps a web address, trimmed", () => {
@@ -121,4 +122,9 @@ describe("jobsApi.edit", () => {
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(announceWrite).not.toHaveBeenCalled();
   });
+});
+
+describe("linkHost", () => {
+  it("shows the site, without www", () => expect(linkHost("https://www.mongodb.com/careers/jobs/1")).toBe("mongodb.com"));
+  it("falls back to the link", () => expect(linkHost("not a url")).toBe("not a url"));
 });

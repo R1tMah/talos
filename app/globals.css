@@ -774,6 +774,24 @@ html.kb-open .tabbar {
   background: var(--dot, var(--text-3));
 }
 
+/* A pill you tap (a list row's status): the pill's look, with a finger-sized target around it. */
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -11px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pill-btn:hover .pill {
+  border-color: var(--text-3);
+}
+
 .inf {
   display: inline-block;
   margin-left: 4px;

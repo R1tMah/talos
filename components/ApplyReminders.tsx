@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { fmtOpenFor, logicalToday } from "@/lib/date";
+import { fmtOpenFor } from "@/lib/date";
 import { useAttachmentCounts } from "@/lib/jobAttachmentsData";
 import { remindersApi, useReminders, type Reminder } from "@/lib/remindersData";
+import { jobHref } from "@/lib/jobHref";
 import { showToast } from "@/lib/undo";
-import { FormSheet } from "./FormSheet";
+import { MarkAppliedSheet } from "./MarkAppliedSheet";
+import { NewJobSheet } from "./NewJobSheet";
 import { AttachmentCount } from "./resume/JobAttachments";
 import { IconCheck, IconPlus, IconX } from "./Icons";
 import { Tag } from "./ui";
@@ -23,9 +25,8 @@ export function ApplyReminders({ variant }: { variant: "banner" | "list" }) {
   const [applying, setApplying] = useState<Reminder | null>(null);
   const [adding, setAdding] = useState(false);
 
-  const report = (r: { status: string }, conflict?: string) => {
-    if (r.status === "conflict") showToast({ text: conflict ?? "Failed", tone: "error" });
-    else if (r.status !== "saved") showToast({ text: "Failed", tone: "error" });
+  const report = (r: { status: string }) => {
+    if (r.status !== "saved") showToast({ text: "Failed", tone: "error" });
   };
 
   if (!rows) return null;
@@ -50,7 +51,7 @@ export function ApplyReminders({ variant }: { variant: "banner" | "list" }) {
           rows.map((r) => (
             <div key={r.id} className="reminder-row">
               {/* Opens the item's page: job description and Copy as prompt, before applying. */}
-              <Link href={`/tabs/applications/to-apply/${r.id}`} className="reminder-text" style={{ color: "inherit", textDecoration: "none" }}>
+              <Link href={jobHref({ kind: "reminder", id: r.id })} className="reminder-text" style={{ color: "inherit", textDecoration: "none" }}>
                 <span className="cell-main">Apply to {r.company}</span>
                 <span className="reminder-meta">
                   <Tag tone="tag-outline">{fmtOpenFor(r.created)}</Tag>
@@ -69,46 +70,8 @@ export function ApplyReminders({ variant }: { variant: "banner" | "list" }) {
         )}
       </section>
 
-      {applying && (
-        <FormSheet
-          title={`Applied to ${applying.company}`}
-          submitLabel="Mark applied"
-          fields={[
-            { name: "date", label: "Date applied", type: "date" },
-            { name: "resume", label: "Resume", placeholder: "Optional", full: true },
-          ]}
-          validate={(v) => (!v.date ? "Date is required." : null)}
-          initial={{ date: logicalToday(), resume: "" }}
-          onClose={() => setApplying(null)}
-          onSubmit={async (v) => {
-            const r = applying;
-            setApplying(null);
-            report(await remindersApi.apply(r.id, v.date as string, (v.resume as string) || null));
-          }}
-        />
-      )}
-
-      {adding && (
-        <FormSheet
-          title="Reminder to apply"
-          submitLabel="Add"
-          fields={[
-            { name: "company", label: "Company", full: true },
-            { name: "position", label: "Position", full: true },
-          ]}
-          validate={(v) =>
-            !String(v.company ?? "").trim() ? "Company is required." : !String(v.position ?? "").trim() ? "Position is required." : null
-          }
-          initial={{ company: "", position: "" }}
-          onClose={() => setAdding(false)}
-          onSubmit={async (v) => {
-            setAdding(false);
-            const company = String(v.company).trim();
-            const position = String(v.position).trim();
-            report(await remindersApi.add(company, position, logicalToday()), `${company} ${position} is already on your list.`);
-          }}
-        />
-      )}
+      {applying && <MarkAppliedSheet item={applying} onClose={() => setApplying(null)} />}
+      {adding && <NewJobSheet onClose={() => setAdding(false)} />}
     </>
   );
 }

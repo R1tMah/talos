@@ -5,55 +5,42 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { DataTable } from "@/components/DataTable";
 import { ApplyReminders } from "@/components/ApplyReminders";
 import { ExportButton } from "@/components/ExportButton";
-import { IconChevron } from "@/components/Icons";
 import { JdSearch } from "@/components/resume/JdSearch";
 import { AttachmentCount } from "@/components/resume/JobAttachments";
-import Link from "next/link";
-import { FormSheet, type Field } from "@/components/FormSheet";
+import { useRouter } from "next/navigation";
+import { FormSheet } from "@/components/FormSheet";
+import { NewJobSheet } from "@/components/NewJobSheet";
 import { OwnerListSheet } from "@/components/OwnerListSheet";
 import { ownerListField } from "@/components/ownerListField";
 import { PageSkeleton } from "@/components/Skeleton";
 import { SummaryStrip } from "@/components/StatCard";
 import { Fab, ScreenHeader, StatusPill } from "@/components/ui";
-import {
-  applicationsApi, useApplicationsData, type AppEntry, type AppInput, type WriteResult,
-} from "@/lib/applicationsData";
-import { appliedStatus, DEFAULT_STATUSES, shownStatuses } from "@/lib/applicationStatuses";
-import { fmtDay, logicalToday } from "@/lib/date";
+import { applicationsApi, useApplicationsData, type AppEntry, type WriteResult } from "@/lib/applicationsData";
+import { shownStatuses } from "@/lib/applicationStatuses";
+import { fmtDay } from "@/lib/date";
+import { jobHref } from "@/lib/jobHref";
 import { useAttachmentCounts } from "@/lib/jobAttachmentsData";
 import { applicationsExport, jdExportOption } from "@/lib/screenExports";
 import { countBy } from "@/lib/stats";
+import { statusColor } from "@/lib/statusColor";
 import { useOwnerList } from "@/lib/useOwnerList";
-
-function validate(v: Record<string, unknown>) {
-  if (!String(v.company ?? "").trim()) return "Company is required.";
-  if (!String(v.position ?? "").trim()) return "Position is required.";
-  if (!v.date) return "Date is required.";
-  return null;
-}
-
-const toInput = (v: Record<string, unknown>): AppInput => ({
-  company: v.company as string,
-  position: v.position as string,
-  date: v.date as string,
-  status: v.status as string,
-  resume: (v.resume as string) || null,
-});
-
 
 /** The Applications tab of Recruiting. `switcher` is the Applications | Callbacks control. */
 export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
   const { data, failed, reload } = useApplicationsData();
   // The paperclip on rows with attachments; read again whenever the list reloads.
   const attachments = useAttachmentCounts(data);
-  const [sheet, setSheet] = useState<AppEntry | "new" | null>(null);
+  const router = useRouter();
+  const [adding, setAdding] = useState(false);
+  // The status pill's quick change, so a status update needn't open the job.
+  const [restatus, setRestatus] = useState<AppEntry | null>(null);
   // Watch's job postings link here with ?add=1&company=…&position=… to open the form prefilled.
   const [prefill, setPrefill] = useState<{ company?: string; position?: string }>({});
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (q.get("add") !== "1") return;
     setPrefill({ company: q.get("company") ?? undefined, position: q.get("position") ?? undefined });
-    setSheet("new");
+    setAdding(true);
     // Drop the prefill from the URL (so a refresh doesn't reopen the form); keep ?tab.
     for (const k of ["add", "company", "position"]) q.delete(k);
     window.history.replaceState(null, "", `${window.location.pathname}${q.size ? `?${q}` : ""}`);
@@ -67,11 +54,6 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
   const counts = countBy(rows, (a) => a.status);
   // The owner's statuses in their order, then any other status in use.
   const statuses = shownStatuses(statusList, Object.keys(counts));
-  // A renamed starting status keeps its color.
-  const colorOf = (status: string) => {
-    const key = statusList.find((c) => c.name === status)?.key;
-    return key && key in DEFAULT_STATUSES ? DEFAULT_STATUSES[key as keyof typeof DEFAULT_STATUSES] : status;
-  };
   // Every word must appear somewhere in company, position, status or resume.
   const visible = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -106,14 +88,6 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
       <PageSkeleton />
     );
   }
-
-  const fields: Field[] = [
-    { name: "company", label: "Company" },
-    { name: "position", label: "Position" },
-    ownerListField("status", statusList, { name: "status", label: "Status" }),
-    { name: "date", label: "Date", type: "date" },
-    { name: "resume", label: "Resume", placeholder: "Optional" },
-  ];
 
   return (
     <main className="screen">
@@ -153,8 +127,9 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
       <DataTable
         rows={visible}
         empty={query.trim() ? `No applications match “${query.trim()}”.` : "No applications."}
-        onAdd={query.trim() ? undefined : () => setSheet("new")}
-        onRowClick={(r) => setSheet(r)}
+        onAdd={query.trim() ? undefined : () => setAdding(true)}
+        // The job's page: its details (all editable), job description and Tailor resume.
+        onRowClick={(r) => router.push(jobHref({ kind: "application", id: r.id }))}
         onDelete={(r) => run(applicationsApi.remove(r.id))}
         columns={[
           { key: "date", label: "Date", width: "46px", render: (r) => <span className="faint">{fmtDay(r.date)}</span> },
@@ -170,32 +145,34 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
               </>
             ),
           },
-          { key: "status", label: "Status", width: "auto", align: "right", render: (r) => <StatusPill status={r.status} color={colorOf(r.status)} /> },
-          // Opens the application's page (job description, resume, Copy as prompt); the row itself still edits.
           {
-            key: "open", label: "", width: "32px", align: "right",
+            key: "status", label: "Status", width: "auto", align: "right",
             render: (r) => (
-              <Link href={`/tabs/applications/${r.id}`} className="icon-btn" aria-label={`Open ${r.company} ${r.position}`} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                <IconChevron />
-              </Link>
+              <button
+                type="button"
+                className="pill-btn"
+                aria-label={`Change status of ${r.company} ${r.position}, now ${r.status}`}
+                onClick={(e) => (e.stopPropagation(), setRestatus(r))}
+                onKeyDown={(e) => e.stopPropagation()}
+              >
+                <StatusPill status={r.status} color={statusColor(statusList, r.status)} />
+              </button>
             ),
           },
         ]}
       />
-      <Fab onClick={() => setSheet("new")} />
-      {sheet && (
+      <Fab onClick={() => setAdding(true)} />
+      {adding && <NewJobSheet prefill={prefill} onClose={() => (setAdding(false), setPrefill({}))} />}
+      {restatus && (
         <FormSheet
-          title={sheet === "new" ? "Add application" : "Edit application"}
-          fields={fields}
-          confirm={sheet !== "new"}
-          validate={validate}
-          initial={sheet === "new" ? { date: logicalToday(), status: appliedStatus(statusList), resume: "", ...prefill } : { ...sheet, resume: sheet.resume ?? "" }}
-          onClose={() => (setSheet(null), setPrefill({}))}
-          onDelete={sheet !== "new" ? () => (run(applicationsApi.remove(sheet.id)), setSheet(null)) : undefined}
+          title={`${restatus.company} · ${restatus.position}`}
+          submitLabel="Save status"
+          fields={[ownerListField("status", statusList, { name: "status", label: "Status", full: true })]}
+          initial={{ status: restatus.status }}
+          onClose={() => setRestatus(null)}
           onSubmit={(v) => {
-            run(sheet === "new" ? applicationsApi.save(toInput(v)) : applicationsApi.update(sheet.id, toInput(v)));
-            setSheet(null);
-            setPrefill({});
+            if (v.status !== restatus.status) run(applicationsApi.update(restatus.id, { ...restatus, status: v.status as string }));
+            setRestatus(null);
           }}
         />
       )}

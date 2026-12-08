@@ -62,6 +62,10 @@ export function describeRow(table: string, r: Row | null): string {
       return `${r.status === "completed" ? "experience" : "recommendation"} "${str(r.title)}"`;
     case "chess_notes":
       return "chess game note";
+    case "seasons":
+      return `season "${str(r.name)}"`;
+    case "season_notes":
+      return r.label === "Review" ? "season review" : "season update";
     case "application_resumes":
       return `resume ${str(r.pdf_name) || "snapshot"}`;
     case "resume_templates":

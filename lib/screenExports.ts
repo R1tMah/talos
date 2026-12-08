@@ -7,6 +7,7 @@ import { fmtDuration } from "./duration";
 import type { TabExport } from "./exportTab";
 import type { Transaction } from "./finances";
 import type { LiftSet } from "./liftoff";
+import { seasonRange } from "./seasons";
 import type { Season } from "./seasonsData";
 import { paceOf, type Run } from "./runsData";
 import { weightLogRows, type LogItem } from "./weightLog";
@@ -115,7 +116,7 @@ const fullDay = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Numbe
 const inOrder = (seasons: Season[]) => [...seasons].sort((a, b) => a.position - b.position);
 
 /**
- * All of Long Term as markdown, oldest season first: each season's name, its plan, then
+ * All of Long Term as markdown, oldest season first: each season's name, its dates if set, its plan, then
  * every update under its heading as written (or its date). The owner's text is copied
  * exactly; only the headings are added.
  */
@@ -123,6 +124,8 @@ export function longTermText(seasons: Season[]) {
   const blocks = [`# Long Term, ${seasons.length} ${seasons.length === 1 ? "season" : "seasons"}`];
   for (const s of inOrder(seasons)) {
     blocks.push(`## ${s.name}`);
+    const range = seasonRange(s.startsOn, s.endsOn);
+    if (range) blocks.push(range);
     if (s.plan.trim()) blocks.push(`### Plan\n${s.plan}`);
     for (const n of s.notes) {
       const head = n.label?.trim() || (n.date ? fullDay(n.date) : "Update");
@@ -132,10 +135,12 @@ export function longTermText(seasons: Season[]) {
   return blocks.join("\n\n") + "\n";
 }
 
-/** Spreadsheet rows, oldest season first: its plan, then one row per update. */
+/** Spreadsheet rows, oldest season first: its dates if set, its plan, then one row per update. */
 export function longTermExport(seasons: Season[]): TabExport {
   const rows: Record<string, string>[] = [];
   for (const s of inOrder(seasons)) {
+    const range = seasonRange(s.startsOn, s.endsOn);
+    if (range) rows.push({ season: s.name, date: s.startsOn ?? "", heading: "Dates", text: range });
     if (s.plan.trim()) rows.push({ season: s.name, date: "", heading: "Plan", text: s.plan });
     for (const n of s.notes) rows.push({ season: s.name, date: n.date ?? "", heading: n.label ?? "", text: n.body });
   }

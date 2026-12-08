@@ -39,6 +39,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      about_edits: {
+        Row: {
+          id: number
+          texts: Json
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          texts?: Json
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          texts?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       actions: {
         Row: {
           after: Json | null
@@ -1817,26 +1835,32 @@ export type Database = {
         Row: {
           created_at: string
           deleted_at: string | null
+          ends_on: string | null
           id: string
           name: string
           plan: string
           position: number
+          starts_on: string | null
         }
         Insert: {
           created_at?: string
           deleted_at?: string | null
+          ends_on?: string | null
           id?: string
           name: string
           plan?: string
           position: number
+          starts_on?: string | null
         }
         Update: {
           created_at?: string
           deleted_at?: string | null
+          ends_on?: string | null
           id?: string
           name?: string
           plan?: string
           position?: number
+          starts_on?: string | null
         }
         Relationships: []
       }
@@ -2797,7 +2821,13 @@ export type Database = {
       }
       add_scheduled_reminder: { Args: { p_body: string }; Returns: Json }
       add_season: {
-        Args: { p_name: string; p_plan: string; p_tool?: string }
+        Args: {
+          p_ends?: string
+          p_name: string
+          p_plan: string
+          p_starts?: string
+          p_tool?: string
+        }
         Returns: Json
       }
       add_season_note: {
@@ -3223,6 +3253,15 @@ export type Database = {
       }
       set_note_done: {
         Args: { p_done: boolean; p_id: string; p_tool?: string }
+        Returns: Json
+      }
+      set_season_dates: {
+        Args: {
+          p_ends: string
+          p_id: string
+          p_starts: string
+          p_tool?: string
+        }
         Returns: Json
       }
       set_subscription_cancelled: {

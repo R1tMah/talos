@@ -28,7 +28,7 @@ type Editing =
 type SheetState =
   | { kind: "wrapup"; season: Season } // offer a closing review of the current season
   | { kind: "new" }
-  | { kind: "dates"; season: Season };
+  | { kind: "edit"; season: Season }; // name and dates
 
 const DATE_FIELDS = [
   { name: "starts", label: "Starts", type: "date" as const },
@@ -42,7 +42,7 @@ const DATE_FIELDS = [
  *
  * The newest season is the current one. "Start a new season" first offers a closing
  * review of the current season, then asks for the new one's name and optional dates,
- * then opens its plan. Any season's dates can be changed, and any season can get updates.
+ * then opens its plan. Any season's name and dates can be changed, and any season can get updates.
  */
 export function LongTermScreen({ title = "Long Term", switcher, back = "/tabs" }: { title?: string; switcher?: ReactNode; back?: string }) {
   const { rows, failed, reload } = useSeasons();
@@ -111,9 +111,21 @@ export function LongTermScreen({ title = "Long Term", switcher, back = "/tabs" }
     if (res.id) setEditing({ kind: "plan", season: { id: res.id, position: 0, name, plan: "", startsOn, endsOn, notes: [] }, text: "" });
   };
 
-  const saveDates = async (s: Season, v: Record<string, unknown>) => {
-    const res = await seasonsApi.setDates(s.id, dateOrNull(v.starts), dateOrNull(v.ends));
-    if (res.status !== "saved") return setSheetError(true);
+  // Only what changed is written: the name (with the plan as it is) and the dates are each one undoable action.
+  const saveSeason = async (s: Season, v: Record<string, unknown>) => {
+    const name = String(v.name);
+    const startsOn = dateOrNull(v.starts), endsOn = dateOrNull(v.ends);
+    if (name !== s.name) {
+      const res = await seasonsApi.update(s.id, name, s.plan);
+      if (res.status !== "saved") return setSheetError(true);
+    }
+    if (startsOn !== s.startsOn || endsOn !== s.endsOn) {
+      const res = await seasonsApi.setDates(s.id, startsOn, endsOn);
+      if (res.status !== "saved") {
+        reload(); // the name may have saved
+        return setSheetError(true);
+      }
+    }
     openSheet(null);
     reload();
   };
@@ -149,7 +161,7 @@ export function LongTermScreen({ title = "Long Term", switcher, back = "/tabs" }
         </div>
       ) : (
         <>
-          <SeasonCard s={current} current onEdit={setEditing} onDates={(s) => openSheet({ kind: "dates", season: s })} />
+          <SeasonCard s={current} current onEdit={setEditing} onEditSeason={(s) => openSheet({ kind: "edit", season: s })} />
           <button type="button" className="btn btn-block season-start" onClick={startNewSeason}>
             <IconPlus size={14} /> Start a new season
           </button>
@@ -164,7 +176,7 @@ export function LongTermScreen({ title = "Long Term", switcher, back = "/tabs" }
                   <span className="faint season-meta">{[range, updates].filter(Boolean).join(" · ")}</span>
                   <IconChevron />
                 </summary>
-                <SeasonCard s={s} onEdit={setEditing} onDates={(x) => openSheet({ kind: "dates", season: x })} />
+                <SeasonCard s={s} onEdit={setEditing} onEditSeason={(x) => openSheet({ kind: "edit", season: x })} />
               </details>
             );
           })}
@@ -233,13 +245,13 @@ export function LongTermScreen({ title = "Long Term", switcher, back = "/tabs" }
         />
       )}
 
-      {sheet?.kind === "dates" && (
+      {sheet?.kind === "edit" && (
         <FormSheet
-          title={sheetError ? `${sheet.season.name}: couldn't save, try again` : `${sheet.season.name}: dates`}
-          fields={DATE_FIELDS}
-          initial={{ starts: sheet.season.startsOn ?? "", ends: sheet.season.endsOn ?? "" }}
-          validate={(v) => seasonProblem(v, false)}
-          onSubmit={(v) => saveDates(sheet.season, v)}
+          title={sheetError ? "Edit season: couldn't save, try again" : "Edit season"}
+          fields={[{ name: "name", label: "Name", type: "text" }, ...DATE_FIELDS]}
+          initial={{ name: sheet.season.name, starts: sheet.season.startsOn ?? "", ends: sheet.season.endsOn ?? "" }}
+          validate={(v) => seasonProblem(v)}
+          onSubmit={(v) => saveSeason(sheet.season, v)}
           onClose={() => openSheet(null)}
         />
       )}
@@ -247,18 +259,20 @@ export function LongTermScreen({ title = "Long Term", switcher, back = "/tabs" }
   );
 }
 
-function SeasonCard({ s, current, onEdit, onDates }: { s: Season; current?: boolean; onEdit: (e: Editing) => void; onDates: (s: Season) => void }) {
+function SeasonCard({ s, current, onEdit, onEditSeason }: { s: Season; current?: boolean; onEdit: (e: Editing) => void; onEditSeason: (s: Season) => void }) {
   const range = seasonRange(s.startsOn, s.endsOn);
   return (
     <section className={current ? "card season season-current" : "season"}>
       {current && (
         <div className="season-head">
           <span className="label">Now</span>
-          <span className="season-name">{s.name}</span>
+          <button type="button" className="season-name season-name-btn" onClick={() => onEditSeason(s)} aria-label={`Edit ${s.name}: name and dates`}>
+            {s.name}
+          </button>
         </div>
       )}
-      <button type="button" className={`season-dates${range ? "" : " faint"}`} onClick={() => onDates(s)}>
-        {range ?? "Add dates"}
+      <button type="button" className={`season-dates${range ? "" : " faint"}`} onClick={() => onEditSeason(s)}>
+        {range ? `${range} · Edit` : "Add dates · Rename"}
       </button>
       <button type="button" className="season-text" onClick={() => onEdit({ kind: "plan", season: s, text: s.plan })}>
         {s.plan || <span className="faint">No plan written. Tap to add one.</span>}

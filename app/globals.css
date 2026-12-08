@@ -3082,6 +3082,16 @@ button.cal-day:active {
   color: var(--text-2);
 }
 
+.season-name-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 650;
+  color: inherit;
+  text-align: left;
+}
+
 .season-dates.faint {
   color: var(--text-3);
 }

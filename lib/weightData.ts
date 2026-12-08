@@ -7,7 +7,7 @@ import { announceWrite, useDataChanged } from "./undo";
 import { toHM, logicalToday } from "./date";
 import type { WeekRow } from "./stats";
 import type { Break, Phase, WeightEntry } from "./types";
-import type { PhaseText, WeightNote } from "./weightLog";
+import { buildWeightLog, type LogItem, type PhaseText, type WeightNote } from "./weightLog";
 
 type Tables = Database["public"]["Tables"];
 type WeightRow = Tables["weights"]["Row"];
@@ -73,42 +73,58 @@ const toBreak = (r: Tables["breaks"]["Row"]): Break => ({
   label: r.label,
 });
 
+/** Everything the Weight tab shows, or null when a read fails. The tab and Settings > Export use it. */
+export async function loadWeightData(): Promise<WeightData | null> {
+  const db = createClient();
+  const [w, wk, ph, br, nt] = await Promise.all([
+    db.from("weights").select("*").is("deleted_at", null)
+      .order("logical_date", { ascending: false }).order("created_at", { ascending: false }),
+    db.from("weekly_weights").select("*").order("week_start", { ascending: false }),
+    db.from("phases").select("*").is("deleted_at", null).order("start_date"),
+    db.from("breaks").select("*").is("deleted_at", null).order("start_date", { ascending: false }),
+    db.from("notes").select("id, logical_date, body").eq("kind", "weight").is("deleted_at", null)
+      .order("logical_date").order("created_at"),
+  ]);
+  if (w.error || wk.error || ph.error || br.error || nt.error) return null;
+  return {
+    entries: w.data.map(toEntry),
+    weeks: wk.data.map((r) => ({
+      id: r.week_start!,
+      week: r.week_start!,
+      avg: Number(r.avg_lb),
+      days: Number(r.n),
+      partial: Number(r.n) < 7,
+    })),
+    phases: ph.data.map(toPhase),
+    breaks: br.data.map(toBreak),
+    phaseTexts: ph.data.map((p) => ({ id: p.id, start: p.start_date, calories: p.calorie_target, description: p.description })),
+    notes: nt.data.map((n) => ({ id: n.id, date: n.logical_date, body: n.body })),
+    phaseRows: ph.data.map(toPhaseRow),
+  };
+}
+
+/**
+ * The owner's own layout: numbered weeks, phases, trips and notes, oldest first (for the
+ * numbering and the export). The Weight tab shows it newest first.
+ */
+export const weightLogOf = (data: WeightData): LogItem[] =>
+  buildWeightLog({
+    entries: data.entries,
+    weeks: data.weeks.map((w) => ({ week: w.week, avg: w.avg, days: w.days })),
+    phases: data.phaseTexts,
+    breaks: data.breaks,
+    notes: data.notes,
+  });
+
 /** Loads everything the Weight tab shows. Call `reload` after a write. */
 export function useWeightData() {
   const [data, setData] = useState<WeightData | null>(null);
   const [failed, setFailed] = useState(false);
 
   const reload = useCallback(async () => {
-    const db = createClient();
-    const [w, wk, ph, br, nt] = await Promise.all([
-      db.from("weights").select("*").is("deleted_at", null)
-        .order("logical_date", { ascending: false }).order("created_at", { ascending: false }),
-      db.from("weekly_weights").select("*").order("week_start", { ascending: false }),
-      db.from("phases").select("*").is("deleted_at", null).order("start_date"),
-      db.from("breaks").select("*").is("deleted_at", null).order("start_date", { ascending: false }),
-      db.from("notes").select("id, logical_date, body").eq("kind", "weight").is("deleted_at", null)
-        .order("logical_date").order("created_at"),
-    ]);
-    if (w.error || wk.error || ph.error || br.error || nt.error) {
-      setFailed(true);
-      return;
-    }
-    setFailed(false);
-    setData({
-      entries: w.data.map(toEntry),
-      weeks: wk.data.map((r) => ({
-        id: r.week_start!,
-        week: r.week_start!,
-        avg: Number(r.avg_lb),
-        days: Number(r.n),
-        partial: Number(r.n) < 7,
-      })),
-      phases: ph.data.map(toPhase),
-      breaks: br.data.map(toBreak),
-      phaseTexts: ph.data.map((p) => ({ id: p.id, start: p.start_date, calories: p.calorie_target, description: p.description })),
-      notes: nt.data.map((n) => ({ id: n.id, date: n.logical_date, body: n.body })),
-      phaseRows: ph.data.map(toPhaseRow),
-    });
+    const d = await loadWeightData();
+    setFailed(!d);
+    if (d) setData(d);
   }, []);
 
   useDataChanged(reload);

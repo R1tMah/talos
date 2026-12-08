@@ -4,7 +4,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
+import type { TabExport } from "./exportTab";
 import type { LiftSet } from "./liftoff";
+import { liftsExport } from "./screenExports";
 import { useDataChanged } from "./undo";
 
 const PAGE = 1000; // PostgREST returns at most this many rows per request
@@ -30,6 +32,12 @@ export async function loadLiftSets(): Promise<LiftSet[] | null> {
 }
 
 /** Every live set, oldest first. Reloads after any write anywhere (an import from chat included). */
+/** Every Lifts set as an export (Weight's Lifts add-on, and Lifts in Settings > Export); null when the read fails. */
+export async function loadLiftsExport(): Promise<TabExport | null> {
+  const sets = await loadLiftSets();
+  return sets ? liftsExport(sets) : null;
+}
+
 export function useWorkoutLog() {
   const [sets, setSets] = useState<LiftSet[] | null>(null);
   const [failed, setFailed] = useState(false);

@@ -16,7 +16,8 @@ export interface FinancesData {
 
 export type WriteResult = { status: "saved" } | { status: "not_found" } | { status: "failed" };
 
-async function load(): Promise<FinancesData | null> {
+/** Everything the Finances tab shows, or null when a read fails. Settings > Export reads it too. */
+export async function loadFinances(): Promise<FinancesData | null> {
   const db = createClient();
   const [txns, bal, holds, conns] = await Promise.all([
     db.from("finance_transactions").select("*").is("deleted_at", null)
@@ -51,7 +52,7 @@ export function useFinances() {
   const [failed, setFailed] = useState(false);
 
   const reload = useCallback(async () => {
-    const d = await load();
+    const d = await loadFinances();
     setFailed(!d);
     if (d) setData(d);
   }, []);

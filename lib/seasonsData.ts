@@ -24,28 +24,31 @@ export interface Season {
 /** "invalid": the database refused the input (an empty name, or an end before the start). */
 export type WriteResult = { status: "saved"; id?: string } | { status: "not_found" } | { status: "invalid" } | { status: "failed" };
 
+/** Every season, newest (current) first, with its notes in the order written; null when a read fails. */
+export async function loadSeasons(): Promise<Season[] | null> {
+  const db = createClient();
+  const [s, n] = await Promise.all([
+    db.from("seasons").select("id, position, name, plan, starts_on, ends_on").is("deleted_at", null).order("position", { ascending: false }),
+    db.from("season_notes").select("id, season_id, noted_on, label, body, position").is("deleted_at", null).order("position"),
+  ]);
+  if (s.error || n.error) return null;
+  return s.data.map(({ starts_on, ends_on, ...x }) => ({
+    ...x,
+    startsOn: starts_on,
+    endsOn: ends_on,
+    notes: n.data.filter((m) => m.season_id === x.id).map((m) => ({ id: m.id, date: m.noted_on, label: m.label, body: m.body })),
+  }));
+}
+
 /** Every season, newest (current) first; each season's notes in the order written. */
 export function useSeasons() {
   const [rows, setRows] = useState<Season[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   const reload = useCallback(async () => {
-    const db = createClient();
-    const [s, n] = await Promise.all([
-      db.from("seasons").select("id, position, name, plan, starts_on, ends_on").is("deleted_at", null).order("position", { ascending: false }),
-      db.from("season_notes").select("id, season_id, noted_on, label, body, position").is("deleted_at", null).order("position"),
-    ]);
-    if (s.error || n.error) {
-      setFailed(true);
-      return;
-    }
-    setFailed(false);
-    setRows(s.data.map(({ starts_on, ends_on, ...x }) => ({
-      ...x,
-      startsOn: starts_on,
-      endsOn: ends_on,
-      notes: n.data.filter((m) => m.season_id === x.id).map((m) => ({ id: m.id, date: m.noted_on, label: m.label, body: m.body })),
-    })));
+    const d = await loadSeasons();
+    setFailed(!d);
+    if (d) setRows(d);
   }, []);
 
   useDataChanged(reload);

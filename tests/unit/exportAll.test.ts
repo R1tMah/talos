@@ -1,0 +1,252 @@
+// Settings > Export (lib/exportAll.ts): every tab's section is exactly what that tab's own
+// Export sheet copies for the same data, and the combined document keeps list order,
+// separators, Weight's Lifts add-on and the failed-tab rule.
+
+import { readFileSync } from "node:fs";
+import { execSync } from "node:child_process";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+type Row = Record<string, unknown>;
+const db = vi.hoisted(() => ({ tables: {} as Record<string, Row[]>, failing: new Set<string>() }));
+
+vi.mock("@/utils/supabase/client", () => ({
+  createClient: () => ({
+    rpc: async () => ({ data: [], error: null }),
+    from(table: string) {
+      const steps: [string, ...unknown[]][] = [];
+      const b: Record<string, unknown> = {};
+      for (const m of ["select", "eq", "is", "order", "gt", "limit", "range"]) b[m] = (...args: unknown[]) => (steps.push([m, ...args]), b);
+      b.then = (ok: (v: unknown) => void) => {
+        let rows = db.tables[table] ?? [];
+        for (const [m, c, v] of steps) {
+          if (m === "eq") rows = rows.filter((r) => r[c as string] === v);
+          if (m === "is" && v === null) rows = rows.filter((r) => r[c as string] == null);
+          if (m === "gt") rows = rows.filter((r) => String(r[c as string]) > String(v));
+        }
+        for (const [m, a, z] of steps) {
+          if (m === "limit") rows = rows.slice(0, a as number);
+          if (m === "range") rows = rows.slice(a as number, (z as number) + 1);
+        }
+        ok(db.failing.has(table) ? { data: null, error: { message: "boom" } } : { data: rows, error: null });
+      };
+      return b;
+    },
+  }),
+}));
+
+const { assembleExport, combineExports, EXPORTS, planExport } = await import("@/lib/exportAll");
+type ExportKey = import("@/lib/exportAll").ExportKey;
+const { loadExport } = await import("@/lib/exportLive");
+const { copyText } = await import("@/lib/exportTab");
+const { loadApplications } = await import("@/lib/applicationsData");
+const { loadFinances } = await import("@/lib/financesData");
+const { loadLiftSets } = await import("@/lib/liftoffData");
+const { loadRuns } = await import("@/lib/runsData");
+const { loadSeasons } = await import("@/lib/seasonsData");
+const { loadWeightData, weightLogOf } = await import("@/lib/weightData");
+const { weightLogText } = await import("@/lib/weightLog");
+const S = await import("@/lib/screenExports");
+const { GROUPS } = await import("@/lib/tabGroups");
+
+const at = (d: string) => `${d}T14:30:00Z`;
+const note = (id: string, kind: string, d: string, body: string) => ({ id, kind, logical_date: d, created_at: at(d), body, deleted_at: null });
+
+function seed() {
+  db.failing = new Set();
+  db.tables = {
+    weights: [
+      { id: "w2", logical_date: "2026-03-24", created_at: at("2026-03-24"), weight_lb: 194.8, note: null, deleted_at: null },
+      { id: "w1", logical_date: "2026-03-23", created_at: at("2026-03-23"), weight_lb: 195.1, note: "after trip", deleted_at: null },
+    ],
+    weekly_weights: [{ week_start: "2026-03-23", avg_lb: 194.95, n: 2 }],
+    phases: [{ id: "p1", start_date: "2026-03-01", end_date: null, name: "Cut", calorie_target: 2200, protein_target_g: 180, description: "Cutting at 2200", deleted_at: null }],
+    breaks: [{ id: "b1", start_date: "2026-03-25", end_date: "2026-03-27", label: "Boston", deleted_at: null }],
+    notes: [
+      note("n1", "weight", "2026-03-24", "Felt flat"),
+      note("n2", "content", "2026-03-20", "Video idea | with a pipe"),
+      note("n3", "journal", "2026-03-21", "Shipped exports"),
+      note("n4", "personal", "2026-03-22", "Long walk\n---\nsecond part"),
+      note("n5", "talos", "2026-03-22", "Combined export"),
+      note("n6", "sysdesign", "2026-03-19", "Design a cache"),
+      note("n7", "aiassisted", "2026-03-18", "Paired on a parser"),
+    ],
+    workout_log: [
+      { logical_date: "2026-03-23", started: at("2026-03-23"), duration: "1h", workout_name: "Push", exercise: "Bench", set_order: 1, weight: 185, reps: 5, distance: null, seconds: null, rpe: 8, notes: null, deleted_at: null },
+    ],
+    food_log: [{ logical_date: "2026-03-23", created_at: at("2026-03-23"), description: "Eggs", calories: 210, protein_g: 18, amount: 3, unit: "egg", source: "chat", deleted_at: null }],
+    leetcode_log: [{ logical_date: "2026-03-23", created_at: at("2026-03-23"), title: "Two Sum", difficulty: "Easy", result: "solved", minutes: 12, topic: "hash", hints: null, redo: true, inferred: false, notes: "Used a map", deleted_at: null }],
+    callbacks: [{ logical_date: "2026-03-22", created_at: at("2026-03-22"), company: "Acme", kind: "Interview", outcome: null, score: 4, debrief: "Went well", deleted_at: null }],
+    applications: [
+      { id: "a2", applied_date: "2026-03-21", created_at: at("2026-03-21"), company: "Beta", position: "SWE", status: "Applied", resume_name: null, job_description: "Build things", deleted_at: null },
+      { id: "a1", applied_date: "2026-03-20", created_at: at("2026-03-20"), company: "Acme", position: "SWE Intern", status: "Interview", resume_name: "base", job_description: null, deleted_at: null },
+    ],
+    runs: [{ id: "r1", logical_date: "2026-03-22", created_at: at("2026-03-22"), distance_mi: 3.1, duration_sec: 1550, calories_est: 320, weight_lb_used: 195, note: "easy", deleted_at: null }],
+    finance_transactions: [{ id: "t1", logical_date: "2026-03-22", created_at: at("2026-03-22"), amount: -12.5, description: "Lunch", category: "Food", note: null, pending: false, plaid_item: null, deleted_at: null }],
+    checking_balances: [],
+    vanguard_holdings: [],
+    seasons: [{ id: "s1", position: 1, name: "Spring", plan: "Get strong", starts_on: "2026-03-01", ends_on: null, deleted_at: null }],
+    season_notes: [{ id: "sn1", season_id: "s1", noted_on: "2026-03-15", label: null, body: "Halfway", position: 1, deleted_at: null }],
+  };
+}
+
+beforeEach(seed);
+
+const entry = (k: ExportKey) => EXPORTS.find((e) => e.key === k)!;
+
+/**
+ * What each tab's own Export sheet copies, composed the way its screen composes it
+ * (app/tabs/weight/page.tsx, components/LongTerm.tsx, ...) from what its hook loads.
+ */
+const own: Record<ExportKey, () => Promise<string>> = {
+  weight: async () => {
+    const log = weightLogOf((await loadWeightData())!);
+    return copyText(S.weightExport(log), weightLogText(log));
+  },
+  lifts: async () => copyText(S.liftsExport((await loadLiftSets())!)),
+  nutrition: async () => copyText(await loadExport("nutrition")),
+  runs: async () => copyText(S.runsExport((await loadRuns())!)),
+  finances: async () => copyText(S.financesExport((await loadFinances())!.transactions)),
+  applications: async () => copyText(S.applicationsExport((await loadApplications())!)),
+  callbacks: async () => copyText(await loadExport("callbacks")),
+  leetcode: async () => copyText(await loadExport("leetcode")),
+  sysdesign: async () => copyText(await loadExport("sysdesign")),
+  aiassisted: async () => copyText(await loadExport("aiassisted")),
+  personal: async () => copyText(await loadExport("personal")),
+  journal: async () => copyText(await loadExport("journal")),
+  content: async () => copyText(await loadExport("content")),
+  longterm: async () => {
+    const seasons = (await loadSeasons())!;
+    return copyText(S.longTermExport(seasons), S.longTermText(seasons));
+  },
+  talos: async () => copyText(await loadExport("talos")),
+};
+
+describe("each tab's section", () => {
+  it("lists every tab that has an Export button", () => {
+    const src = execSync("grep -rhoE '<ExportButton tab=[^ ]+' app components").toString();
+    const tabs = new Set([...src.matchAll(/tab="(\w+)"/g)].map((m) => m[1]));
+    // Notepad's button is tab={kind}: each NotepadScreen names its kind, and Journals' comes from its group.
+    const kinds = execSync(`grep -rhoE 'NotepadScreen kind="[a-z]+"' app components`).toString();
+    for (const m of kinds.matchAll(/kind="(\w+)"/g)) tabs.add(m[1]);
+    for (const t of GROUPS.journals) if (readFileSync("app/tabs/journals/Journals.tsx", "utf8").includes("kind={kind}")) tabs.add(t.key);
+    tabs.add("lifts"); // Weight's add-on
+    expect([...tabs].sort()).toEqual(EXPORTS.map((e) => e.key).sort());
+  });
+
+  for (const k of Object.keys(own) as ExportKey[]) {
+    it(`${k} is exactly what the tab's own Copy gives`, async () => {
+      const s = await entry(k).load({});
+      expect(s.count).toBeGreaterThan(0);
+      expect(s.text).toBe(await own[k]());
+    });
+  }
+
+  it("Weight with Lifts is Weight's Copy with the Lifts add-on switched on", async () => {
+    const log = weightLogOf((await loadWeightData())!);
+    const lifts = S.liftsExport((await loadLiftSets())!);
+    const s = await entry("weight").load({ withLifts: true });
+    expect(s.text).toBe(copyText(S.weightExport(log), weightLogText(log), lifts));
+    expect(s.text).toContain("3/23: 195.1 (after trip)");
+    expect(s.text).toContain("| 2026-03-23 | Push | Bench |");
+    expect(s.count).toBe(S.weightExport(log).rows.length + 1);
+  });
+
+  it("Applications with job descriptions is the sheet's option text", async () => {
+    const rows = (await loadApplications())!;
+    const s = await entry("applications").load({ option: true });
+    expect(s.text).toBe(copyText((await S.jdExportOption(rows).load())!));
+    expect(s.text).toContain("Build things");
+    expect((await entry("applications").load({})).text).not.toContain("Build things");
+  });
+
+  it("a failed read rejects instead of giving an empty section", async () => {
+    db.failing.add("runs");
+    await expect(entry("runs").load({})).rejects.toThrow();
+    db.failing = new Set(["workout_log"]);
+    await expect(entry("weight").load({ withLifts: true })).rejects.toThrow();
+    await expect(entry("weight").load({})).resolves.toBeTruthy();
+  });
+});
+
+describe("planExport", () => {
+  it("follows the list, not the order tabs were picked", () => {
+    const jobs = planExport(new Set<ExportKey>(["talos", "callbacks", "nutrition"]), new Set());
+    expect(jobs.map((j) => j.entry.key)).toEqual(["nutrition", "callbacks", "talos"]);
+  });
+
+  it("puts Lifts into Weight's section when both are picked, and on its own otherwise", () => {
+    const both = planExport(new Set<ExportKey>(["lifts", "weight"]), new Set());
+    expect(both.map((j) => [j.id, j.label, j.options.withLifts])).toEqual([["weight+lifts", "Weight and Lifts", true]]);
+    expect(planExport(new Set<ExportKey>(["lifts"]), new Set()).map((j) => j.id)).toEqual(["lifts"]);
+    expect(planExport(new Set<ExportKey>(["weight"]), new Set())[0].options.withLifts).toBe(false);
+  });
+
+  it("only Applications takes its option, and only when switched on", () => {
+    expect(planExport(new Set<ExportKey>(["applications"]), new Set())[0].options.option).toBe(false);
+    const on = planExport(new Set<ExportKey>(["applications", "runs"]), new Set<ExportKey>(["applications", "runs"]));
+    expect(on.map((j) => [j.id, j.options.option])).toEqual([["runs", false], ["applications+option", true]]);
+  });
+});
+
+describe("the combined document", () => {
+  const jobs = planExport(new Set<ExportKey>(["weight", "lifts", "applications", "callbacks"]), new Set());
+  const results = {
+    "weight+lifts": { text: "WEIGHT\n", count: 3 },
+    applications: { text: "# Applications, 2 entries", count: 2 },
+    callbacks: { text: "# Callbacks, 1 entries", count: 1 },
+  };
+
+  it("has a top line, then each section between rules with its ordering note", () => {
+    const doc = assembleExport(jobs, results, "2026-12-08");
+    expect(doc).toEqual({
+      status: "ready",
+      entries: 6,
+      sections: 3,
+      text: [
+        "TALOS export, 2026-12-08, 4 tabs: Weight and Lifts, Applications, Callbacks",
+        "---", "_Weight and Lifts, oldest first._", "WEIGHT\n",
+        "---", "_Applications, newest first._", "# Applications, 2 entries",
+        "---", "_Callbacks, newest first._", "# Callbacks, 1 entries",
+      ].join("\n\n") + "\n",
+    });
+  });
+
+  it("contains each picked tab's own export, in list order", async () => {
+    const picked = planExport(new Set<ExportKey>(["talos", "weight", "lifts", "applications", "longterm"]), new Set());
+    const loaded = Object.fromEntries(await Promise.all(picked.map(async (j) => [j.id, await j.entry.load(j.options)] as const)));
+    const doc = assembleExport(picked, loaded, "2026-12-08");
+    if (doc.status !== "ready") throw new Error(doc.status);
+    let from = 0;
+    for (const j of picked) {
+      const i = doc.text.indexOf(loaded[j.id].text.trimEnd(), from);
+      expect(i, j.id).toBeGreaterThan(from);
+      from = i;
+    }
+  });
+
+  it("waits while any section is loading", () => {
+    expect(assembleExport(jobs, { ...results, callbacks: "loading" }, "d")).toEqual({ status: "loading", done: 2, total: 3 });
+    expect(assembleExport(jobs, { applications: results.applications }, "d")).toEqual({ status: "loading", done: 1, total: 3 });
+  });
+
+  it("names the tabs that failed and gives no document until the owner leaves them out", () => {
+    const failing = { ...results, applications: "failed" as const };
+    const doc = assembleExport(jobs, failing, "d");
+    expect(doc.status).toBe("failed");
+    expect(doc.status === "failed" && doc.failed.map((j) => j.label)).toEqual(["Applications"]);
+
+    const without = assembleExport(jobs, failing, "d", new Set(["applications"]));
+    expect(without.status === "ready" && without.text).toBe(
+      combineExports("d", 3, [
+        { label: "Weight and Lifts", order: "oldest first", text: "WEIGHT\n" },
+        { label: "Callbacks", order: "newest first", text: "# Callbacks, 1 entries" },
+      ]),
+    );
+    // Leaving out one failure doesn't let a different one through.
+    expect(assembleExport(jobs, { ...failing, callbacks: "failed" }, "d", new Set(["applications"])).status).toBe("failed");
+  });
+
+  it("says 1 tab", () => {
+    expect(combineExports("d", 1, [{ label: "Runs", order: "newest first", text: "# Runs" }])).toBe("TALOS export, d, 1 tab: Runs\n\n---\n\n_Runs, newest first._\n\n# Runs\n");
+  });
+});

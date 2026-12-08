@@ -37,20 +37,22 @@ const toRun = (r: Row): Run => ({
 /** Seconds per mile. */
 export const paceOf = (r: Pick<Run, "miles" | "seconds">) => r.seconds / r.miles;
 
+/** All live runs, newest first; null when the read fails. */
+export async function loadRuns(): Promise<Run[] | null> {
+  const res = await createClient().from("runs").select("*").is("deleted_at", null)
+    .order("logical_date", { ascending: false }).order("created_at", { ascending: false });
+  return res.error ? null : res.data.map(toRun);
+}
+
 /** All live runs, newest first. Call `reload` after a write. */
 export function useRuns() {
   const [data, setData] = useState<Run[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   const reload = useCallback(async () => {
-    const res = await createClient().from("runs").select("*").is("deleted_at", null)
-      .order("logical_date", { ascending: false }).order("created_at", { ascending: false });
-    if (res.error) {
-      setFailed(true);
-      return;
-    }
-    setFailed(false);
-    setData(res.data.map(toRun));
+    const d = await loadRuns();
+    setFailed(!d);
+    if (d) setData(d);
   }, []);
 
   useDataChanged(reload);

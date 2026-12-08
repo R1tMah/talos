@@ -67,6 +67,16 @@ export function toMarkdown(t: TabExport) {
   ].join("\n");
 }
 
+/**
+ * What an export sheet's "Copy as markdown" gives: the tab's own text (Weight's week-by-week
+ * log, Long Term's seasons) or else its rows as markdown, then an add-on tab's rows if one is
+ * switched on. Settings > Export builds each section with this too, so the two can't drift.
+ */
+export function copyText(t: TabExport | undefined, text?: string, added?: TabExport | null) {
+  const own = text ?? (t ? toMarkdown(t) : "");
+  return added ? `${own}\n\n${toMarkdown(added)}` : own;
+}
+
 const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 
 export function toCsv(t: TabExport) {

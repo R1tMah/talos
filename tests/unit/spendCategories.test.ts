@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { draftFromAnswers, type Extraction } from "@/lib/agent/eod";
 import { MODEL_TOOLS, TOOLS } from "@/lib/agent/tools";
-import { withSpendCategories } from "@/lib/agent/withSpendCategories";
+import { withOwnerLists } from "@/lib/agent/withOwnerLists";
 import { guessSpendCategory } from "@/lib/connector/guessSpendCategory";
 import {
   DEFAULT_CATEGORY_ROWS, categoryFor, liveCategories, liveCategory, monthSummary, shownCategory, spendCategoryFor, type Spend, type SpendCategoryRow,
@@ -86,7 +86,7 @@ describe("guessSpendCategory with the owner's list", () => {
 
 describe("chat", () => {
   it("log_spending's enum is the owner's live list, and nothing else changes", () => {
-    const tools = withSpendCategories(MODEL_TOOLS, LIST);
+    const tools = withOwnerLists(MODEL_TOOLS, { spendCategories: LIST });
     const log = tools.find((t) => t.name === "log_spending")!;
     expect((log.input_schema.properties as Record<string, { enum?: string[] }>).category.enum).toEqual(liveCategories(LIST));
     expect(tools.filter((t) => t.name !== "log_spending")).toEqual(MODEL_TOOLS.filter((t) => t.name !== "log_spending"));

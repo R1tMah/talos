@@ -8,13 +8,16 @@
 // so undo_last works on it. Companies and applications are matched by exact name, ignoring
 // case, as chat matches them; several matches are a needs_input whose options carry ids.
 
+import { appliedStatus, statusOf } from "@/lib/applicationStatuses";
 import { fmtDay } from "@/lib/date";
+import { loadOwnerList } from "@/lib/loadOwnerList";
+import { liveNames, type ListRow } from "@/lib/ownerLists";
 import {
-  applyReminder, companyApps, DEFAULT_POSITION, roleMatches, saveApplication, saveCallback, statusOf, STATUSES,
+  applyReminder, companyApps, DEFAULT_POSITION, roleMatches, saveApplication, saveCallback,
   writeApplicationUpdate, type AppRow,
 } from "@/lib/agent/tools";
 import { ask, CONFIRM_TOKEN_PROP, confirmGate, dateConflict, dayArg, dayLabel, idArg, isOutcome, likePattern, noChange, sameName, NO_SOURCE, ownerDay, ownWords, refused, sourceText, str } from "./args";
-import type { ConnectorTool, ToolOutcome } from "./types";
+import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
 
 export const ADD_APPLICATION_TOOL = "mcp:add_application";
 export const UPDATE_APPLICATION_TOOL = "mcp:update_application_status";
@@ -26,14 +29,27 @@ const APP_COLS = "id, company, position, applied_date, status, resume_name, crea
 const notInText = (what: string, v: string) =>
   refused(`"${v}" isn't in the owner's words, so it can't be saved as the ${what}. Pass it exactly as they wrote it.`, "not_in_source_text");
 
+/** The owner's statuses (application_statuses), read on each call, or a thrown error when they can't be read. */
+async function statusesOf(db: ConnectorDb): Promise<ListRow[]> {
+  const list = await loadOwnerList(db, "status");
+  if (!list) throw new Error("couldn't read application statuses");
+  return list;
+}
+
 /**
- * A status the owner gave. One rule: it must be their words ("rejected", "OA stage"), and is
- * then mapped the way chat maps it ("rejected" -> Rejected); a word chat doesn't know is kept as typed.
+ * A status the owner gave. It must be their words ("rejected", "OA stage"), and one of their
+ * statuses, mapped the way chat maps it ("rejected" -> their name for Rejected). One they
+ * don't have is refused, naming the ones there are.
  */
-function statusArg(v: unknown, text: string): string | null | ToolOutcome {
+function statusArg(v: unknown, text: string, list: ListRow[]): string | null | ToolOutcome {
   const s = str(v);
   if (!s) return null;
-  return ownWords(s, text) ? statusOf(s)! : notInText("status", s);
+  if (!ownWords(s, text)) return notInText("status", s);
+  return statusOf(s, list) ?? refused(
+    `"${s}" isn't one of the owner's application statuses. status must be one of: ${liveNames(list).join(", ")} ` +
+      `(the owner adds statuses in TALOS, Applications). Nothing was saved.`,
+    "bad_input",
+  );
 }
 
 /** How an option names an application. Its id, passed back as application_id, picks exactly that one. */
@@ -69,7 +85,7 @@ const addApplication: ConnectorTool = {
       company: { type: "string", description: "The company, as the owner wrote it." },
       position: { type: "string", description: "The role, as the owner wrote it. Leave out if they didn't say (SWE)." },
       applied_date: { type: "string", description: "YYYY-MM-DD, only when the owner named a day. Leave out for today." },
-      status: { type: "string", description: "Only if the owner said one (Applied, OA Stage, Interview, Offer, Rejected). Defaults to Applied." },
+      status: { type: "string", description: "Only if the owner said one: one of their statuses (Applied, OA Stage, Interview, Offer, Rejected to start; they can rename these and add their own, and an unknown one is refused with the list). Defaults to Applied." },
       resume_name: { type: "string", description: "The resume file name, exactly as the owner wrote it. Leave out if not said." },
       confirmed: { type: "boolean", description: "True only after the owner said yes to a question this tool asked." },
       confirm_token: CONFIRM_TOKEN_PROP,
@@ -85,7 +101,9 @@ const addApplication: ConnectorTool = {
     if (!ownWords(company, text)) return notInText("company", company);
     const position = str(input.position) ?? DEFAULT_POSITION;
     if (str(input.position) && !ownWords(position, text)) return notInText("position", position);
-    const status = statusArg(input.status, text) ?? "Applied";
+    const statuses = await statusesOf(db);
+    const applied = appliedStatus(statuses);
+    const status = statusArg(input.status, text, statuses) ?? applied;
     if (isOutcome(status)) return status;
     let resume: string | null = null;
     if (str(input.resume_name)) {
@@ -114,7 +132,7 @@ const addApplication: ConnectorTool = {
     const rems = await db.from("open_application_reminders").select("id, company, position").ilike("company", likePattern(company));
     if (rems.error) throw new Error("couldn't read the to-apply list");
     const open = (rems.data ?? []).filter((r) => sameName(r.company, company));
-    const reminder = status === "Applied" ? open.find((r) => sameName(r.position, position)) ?? null : null;
+    const reminder = status === applied ? open.find((r) => sameName(r.position, position)) ?? null : null;
     // Any insert closes every entry close_apply_reminders matches (each one for the same role, or the
     // company's only entry) and moves their saved resumes onto the new application. (At most one job
     // description is carried over, so the question promises none.) Entries closed beyond the one
@@ -176,7 +194,7 @@ const updateApplicationStatus: ConnectorTool = {
   description:
     "Change an existing application's status ('Roblox rejected me', 'Stripe moved me to the OA stage'). Not for new applications, and not for logging the OA or interview itself (log_callback). " +
     "company matches the owner's applications by exact name, ignoring case; which is the role when the owner named one ('Google ML'). " +
-    "status in the owner's word ('rejected' is Rejected). source_text is the owner's exact words. Returns saved (with a receipt: from and to), " +
+    "status in the owner's word ('rejected' is Rejected): one of their statuses, which they can rename and add to in TALOS; an unknown one is refused with the list. source_text is the owner's exact words. Returns saved (with a receipt: from and to), " +
     "needs_input (when it lists options, show the owner the company, role and date, then call again with application_id set to the id in the one they pick), or refused (say why).",
   annotations: { readOnlyHint: false, destructiveHint: true },
   inputSchema: {
@@ -195,9 +213,10 @@ const updateApplicationStatus: ConnectorTool = {
   async run(db, input) {
     const text = sourceText(input);
     if (!text) return NO_SOURCE;
-    const status = statusArg(input.status, text);
+    const statuses = await statusesOf(db);
+    const status = statusArg(input.status, text, statuses);
     if (isOutcome(status)) return status;
-    if (!status) return ask("What's the application's new status?", STATUSES);
+    if (!status) return ask("What's the application's new status?", liveNames(statuses));
     const id = idArg(input.application_id);
     if (id === "bad") return refused("application_id must be an id from an option this tool returned.", "invalid_input");
 

@@ -60,6 +60,10 @@ export function describeRow(table: string, r: Row | null): string {
       return `spending $${Number(r.amount).toFixed(2)}, ${str(r.what)}`;
     case "spend_categories":
       return `spending category ${str(r.name)}`;
+    case "application_statuses":
+      return `application status ${str(r.name)}`;
+    case "experience_categories":
+      return `Recommendations category ${str(r.name)}`;
     case "life_experiences":
       return `${r.status === "completed" ? "experience" : "recommendation"} "${str(r.title)}"`;
     case "chess_notes":

@@ -17,7 +17,7 @@ import { financesApi, useFinances, type TransactionInput, type WriteResult } fro
 import { FLAGS } from "@/lib/flags";
 import { financesExport } from "@/lib/screenExports";
 import { spendCategoryFor } from "@/lib/spending";
-import { useSpendCategories } from "@/lib/useSpendCategories";
+import { useOwnerList } from "@/lib/useOwnerList";
 import { spendingApi, useSpending } from "@/lib/spendingData";
 
 // Finances: PNC checking (balance + transactions) and Vanguard holdings, synced from
@@ -69,7 +69,7 @@ export default function FinancesPage() {
   // A transaction being added to Spending (the wallet button on its row).
   const [spendSheet, setSpendSheet] = useState<Transaction | null>(null);
   const spending = useSpending();
-  const { list: spendCategories } = useSpendCategories();
+  const { list: spendCategories } = useOwnerList("spend");
   // Transactions already in Spending: their rows show a check instead of the button.
   const spent = useMemo(() => new Set((spending.rows ?? []).map((s) => s.txnId).filter(Boolean)), [spending.rows]);
   // Accounts (checking, Vanguard), Spending or Subscriptions; ?view=spending / ?view=subscriptions opens straight to one.

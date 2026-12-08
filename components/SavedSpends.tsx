@@ -13,8 +13,8 @@ import { logicalToday } from "@/lib/date";
 import { linkToSend, priceToOffer, linkOptions, matchesSaved, NO_MEAL, pickByName } from "@/lib/savedSpendLinks";
 import { showToast } from "@/lib/undo";
 import { categoryFor, type SpendCategory, type SpendCategoryRow } from "@/lib/spending";
-import { categoryField } from "@/components/categoryField";
-import { useSpendCategories } from "@/lib/useSpendCategories";
+import { ownerListField } from "@/components/ownerListField";
+import { useOwnerList } from "@/lib/useOwnerList";
 import { savedSpendsApi, useSavedSpends, type MealChoice, type SavedSpend, type SavedSpendInput, type WriteResult } from "@/lib/spendingData";
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -22,7 +22,7 @@ const finite = (v: unknown): v is number => typeof v === "number" && Number.isFi
 const savedFields = (meals: MealChoice[], categories: SpendCategoryRow[]): Field[] => [
   { name: "name", label: "Name", placeholder: "Iced latte, gym day pass, Uber home…", full: true },
   { name: "amount", label: "Amount ($)", type: "number", step: "0.01", optional: true, placeholder: "Blank if it varies" },
-  categoryField(categories),
+  ownerListField("spend", categories, { name: "category", label: "Category" }),
   { name: "aliases", label: "Other names (for chat)", placeholder: "latte, coffee", full: true, optional: true },
   // Only when there are saved meals to link to.
   ...(meals.length ? [{ name: "meal", label: "Also logs saved meal", type: "select", options: linkOptions(meals.map((m) => m.name)), full: true } as Field] : []),
@@ -67,7 +67,7 @@ export function SavedSpendSheet({
   write: (w: Promise<WriteResult>, conflict: string) => void;
 }) {
   const existing = "id" in edit ? edit : null;
-  const { list: categories } = useSpendCategories();
+  const { list: categories } = useOwnerList("spend");
   const [offer, setOffer] = useState<{ input: SavedSpendInput; price: number; meal: string } | null>(null);
   const send = (input: SavedSpendInput) => {
     write(existing ? savedSpendsApi.update(existing.id, input) : savedSpendsApi.save(input), `There's already a saved spending named ${input.name}.`);
@@ -160,7 +160,7 @@ export function SavedSpends({
   onDraftClose?: () => void;
 }) {
   const { rows, meals, failed, reload } = useSavedSpends();
-  const { list: categories } = useSpendCategories();
+  const { list: categories } = useOwnerList("spend");
   const [edit, setEdit] = useState<SavedSpend | SavedDraft | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [query, setQuery] = useState("");

@@ -11,7 +11,7 @@ import { fmtDay, fmtNum, logicalDateIn } from "@/lib/date";
 import {
   bareProteinG, exactMatches, rpc, saveFoodItem, saveSavedMeal, saveSpending, saveTypedFood, typed, type RpcOut,
 } from "@/lib/agent/tools";
-import { loadSpendCategories } from "@/lib/loadSpendCategories";
+import { loadOwnerList } from "@/lib/loadOwnerList";
 import { DEFAULT_SPEND_CATEGORIES } from "@/lib/spending";
 import { foodWarnings, portionWarnings } from "@/lib/validate";
 import { CONFIRM_TOKEN_PROP, confirmGate, dateConflict, isOutcome, logDay, pastDayLead } from "./args";
@@ -425,7 +425,7 @@ const todayTotals: ConnectorTool = {
       db.from("weights").select("weight_lb, logical_date").is("deleted_at", null).lte("logical_date", date).order("logical_date", { ascending: false }).limit(1),
       // Food prices only: what chat and this connector log for food is the Food & drink category (found by key).
       db.from("spending").select("amount, category").eq("logical_date", date).is("deleted_at", null),
-      loadSpendCategories(db),
+      loadOwnerList(db, "spend"),
     ]);
     if (day.error || estimates.error || targets.error || weight.error || spending.error || !categories) {
       return refused("Couldn't read the day's totals from TALOS.", "db_error");

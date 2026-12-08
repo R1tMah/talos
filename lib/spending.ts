@@ -1,6 +1,8 @@
 // Spending tracking: what the owner spends, by hand or from chat, out of curiosity.
 // Separate from the bank (lib/finances.ts). Pure: the Supabase side is lib/spendingData.ts.
 
+import { keyedName, liveMatch, liveNames, startingRows, type ListRow } from "./ownerLists";
+
 /**
  * The starting categories, by key (spend_categories.key). The owner can rename or remove
  * them and add their own; code that maps to one (bank imports, guesses, a priced meal) goes
@@ -14,13 +16,8 @@ export type SpendKey = keyof typeof DEFAULT_SPEND_CATEGORIES;
 /** A category's name, as spending and saved spendings store it. */
 export type SpendCategory = string;
 
-/** A row of spend_categories, in the owner's order. Removed ones stay, for the entries under them. */
-export interface SpendCategoryRow {
-  id: string;
-  name: string;
-  key: string | null;
-  removed: boolean;
-}
+/** A row of spend_categories. */
+export type SpendCategoryRow = ListRow;
 
 export interface Spend {
   id: string;
@@ -35,24 +32,18 @@ export interface Spend {
 }
 
 /** The starting list, for code that has no loaded one (and the seed's order). */
-export const DEFAULT_CATEGORY_ROWS: SpendCategoryRow[] = Object.entries(DEFAULT_SPEND_CATEGORIES).map(([key, name]) => ({ id: key, name, key, removed: false }));
+export const DEFAULT_CATEGORY_ROWS: SpendCategoryRow[] = startingRows(DEFAULT_SPEND_CATEGORIES);
 
-/** The names a picker offers: the live ones, in order. */
-export const liveCategories = (list: SpendCategoryRow[]) => list.filter((c) => !c.removed).map((c) => c.name);
+export const liveCategories = liveNames;
 
 /** The owner's name for a starting category: the live one with that key, else Other. */
-export const categoryFor = (list: SpendCategoryRow[], key: SpendKey): SpendCategory =>
-  list.find((c) => c.key === key && !c.removed)?.name ?? "Other";
+export const categoryFor = (list: SpendCategoryRow[], key: SpendKey): SpendCategory => keyedName(list, key) ?? "Other";
 
 /** A stored category as shown and totalled: itself when it's in the list (live or removed), else Other. */
 export const shownCategory = (list: SpendCategoryRow[], name: string): SpendCategory => (list.some((c) => c.name === name) ? name : "Other");
 
 /** A category chat or the connector named: the live one it matches, ignoring case and spaces, or null. */
-export function liveCategory(list: SpendCategoryRow[], name: unknown): SpendCategory | null {
-  if (typeof name !== "string") return null;
-  const want = name.trim().toLowerCase();
-  return list.find((c) => !c.removed && c.name.toLowerCase() === want)?.name ?? null;
-}
+export const liveCategory = liveMatch;
 
 /**
  * A spending category for a bank transaction's category ("Food and drink", from Plaid),

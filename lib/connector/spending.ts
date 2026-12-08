@@ -21,7 +21,7 @@
 
 import { rpc, saveSpending } from "@/lib/agent/tools";
 import { addDays, fmtDay } from "@/lib/date";
-import { loadSpendCategories } from "@/lib/loadSpendCategories";
+import { loadOwnerList } from "@/lib/loadOwnerList";
 import {
   liveCategories, liveCategory, monthLabel, monthOf, monthSummary, rollingStart, rollingSummary, ROLLING_DAYS, shownCategory, SPENDING_SINCE, type Spend,
   type SpendCategory, type SpendCategoryRow,
@@ -42,7 +42,7 @@ const money = (n: number) => `$${n.toFixed(2)}`;
 
 /** The owner's categories, or a thrown error when they can't be read. */
 async function categoriesOf(db: ConnectorDb): Promise<SpendCategoryRow[]> {
-  const list = await loadSpendCategories(db);
+  const list = await loadOwnerList(db, "spend");
   if (!list) throw new Error("couldn't read spending categories");
   return list;
 }

@@ -16,6 +16,7 @@ import type { ConnectorDb, Receipt, ToolOutcome } from "@/lib/connector/types";
 import { UNDO_TABLES, undoLastTool } from "@/lib/connector/undo";
 import { confirming, yes } from "../helpers/confirm";
 import { ctxFor, fakeDb } from "../helpers/fakeDb";
+import { ownerListRows } from "../helpers/ownerListRows";
 
 type Row = Record<string, unknown>;
 
@@ -41,7 +42,7 @@ function model(seed: Record<string, Row[]> = {}) {
   const tables: Record<string, Row[]> = {
     settings: [{ id: 1, timezone: TZ }], actions: [], applications: [], application_reminders: [], application_resumes: [],
     callbacks: [], callback_updates: [], leetcode_log: [], lc_catalog: [], mock_sessions: [], mock_answers: [], notes: [], watch_sources: [],
-    future_letters: [], finance_transactions: [],
+    future_letters: [], finance_transactions: [], application_statuses: ownerListRows("status"),
     ...copy(seed),
   };
   let n = 100;

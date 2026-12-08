@@ -5,7 +5,9 @@
 // (and Callbacks, for an OA or interview); No drops it. One at a time, oldest first.
 
 import { useCallback, useEffect, useState } from "react";
+import { statusOf } from "@/lib/applicationStatuses";
 import { bannerDetail, bannerText, isEmailKind, type PendingUpdate } from "@/lib/inbox";
+import { loadOwnerList } from "@/lib/loadOwnerList";
 import { dataChanged, showToast } from "@/lib/undo";
 import { createClient } from "@/utils/supabase/client";
 
@@ -14,9 +16,13 @@ export function InboxBanner() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const { data } = await createClient().from("pending_inbox_updates")
+    const db = createClient();
+    const { data } = await db.from("pending_inbox_updates")
       .select("id, kind, company, role, email_date, subject, sender, application_id, proposed_status").order("created_at");
-    setItems((data ?? []).filter((u): u is PendingUpdate => isEmailKind(u.kind)));
+    const found = (data ?? []).filter((u): u is PendingUpdate => isEmailKind(u.kind));
+    // The scan proposes a starting status by its old name; "Yes" applies the owner's name for it, so the banner says that.
+    const statuses = found.length ? await loadOwnerList(db, "status") : null;
+    setItems(statuses ? found.map((u) => ({ ...u, proposed_status: statusOf(u.proposed_status, statuses) ?? u.proposed_status })) : found);
   }, []);
 
   useEffect(() => {

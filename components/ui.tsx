@@ -109,9 +109,10 @@ const STATUS_DOTS: Record<string, string> = {
   Completed: "var(--text-3)",
 };
 
-export function StatusPill({ status }: { status: string }) {
+/** `color`: the status whose dot it takes, when that's not its own name (a renamed starting status). */
+export function StatusPill({ status, color }: { status: string; color?: string }) {
   return (
-    <span className="pill" style={{ "--dot": STATUS_DOTS[status] ?? "var(--text-3)" } as React.CSSProperties}>
+    <span className="pill" style={{ "--dot": STATUS_DOTS[color ?? status] ?? "var(--text-3)" } as React.CSSProperties}>
       {status}
     </span>
   );

@@ -3,7 +3,7 @@
 // answered by per-test handlers (or a generic "saved" reply).
 
 import type { Ctx, Db, LibFood, SavedMeal } from "@/lib/agent/tools";
-import { spendCategoryRows } from "./spendCategoryRows";
+import { ownerListRows } from "./ownerListRows";
 
 type Row = Record<string, unknown>;
 type Handler = (args: Record<string, unknown>) => unknown;
@@ -60,8 +60,10 @@ function echo(fn: string, args: Record<string, unknown>): Row {
 export function fakeDb(opts: { tables?: Record<string, Row[]>; rpc?: Record<string, Handler> } = {}): FakeDb {
   const rpcs: FakeDb["rpcs"] = [];
   let n = 0;
-  // The starting spending categories unless a test gives its own.
-  const tables: Record<string, Row[]> = { spend_categories: spendCategoryRows(), ...opts.tables };
+  // The owner's lists as they start, unless a test gives its own.
+  const tables: Record<string, Row[]> = {
+    spend_categories: ownerListRows("spend"), application_statuses: ownerListRows("status"), experience_categories: ownerListRows("experience"), ...opts.tables,
+  };
   const db = {
     from: (t: string) => query(tables[t] ?? []),
     rpc: async (fn: string, args: Record<string, unknown> = {}) => {

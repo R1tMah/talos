@@ -7,7 +7,7 @@
 // words, and an amount has to be a number they typed.
 
 import type Anthropic from "@anthropic-ai/sdk";
-import { loadSpendCategories } from "@/lib/loadSpendCategories";
+import { loadOwnerList } from "@/lib/loadOwnerList";
 import { DEFAULT_CATEGORY_ROWS, liveCategories } from "@/lib/spending";
 import { isSkip, isToolTarget, targetLabel, type EodAnswer, type EodDraft, type EodEntry, type EodNoteKind, type EodSpend, type EodTarget, type EodToolTarget } from "@/lib/eod";
 import type { ChatTab } from "@/lib/tabs";
@@ -74,7 +74,7 @@ const SYSTEM =
 /** One model call. Null when the model can't be reached or doesn't answer with the tool. */
 export async function extract(db: Db, text: string): Promise<Extraction | null> {
   try {
-    const categories = liveCategories((await loadSpendCategories(db)) ?? DEFAULT_CATEGORY_ROWS);
+    const categories = liveCategories((await loadOwnerList(db, "spend")) ?? DEFAULT_CATEGORY_ROWS);
     const recordEod = tool(categories);
     const res = await anthropic().messages.create({
       model: MODEL,

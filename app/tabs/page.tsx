@@ -9,7 +9,8 @@ import { IconChevron } from "@/components/Icons";
 import { StatCard } from "@/components/StatCard";
 import { ScreenHeader } from "@/components/ui";
 import { fmtDay, fmtNum, logicalToday, toISO, weekStart } from "@/lib/date";
-import { BASE_STATUSES } from "@/lib/applicationsData";
+import { shownStatuses } from "@/lib/applicationStatuses";
+import { useOwnerList } from "@/lib/useOwnerList";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { useLongTermReminders } from "@/lib/generalReminders";
 import { useHomeStats } from "@/lib/homeStats";
@@ -49,10 +50,9 @@ export default function TabsPage() {
   const w = stats?.weight;
   const n = stats?.nutrition;
   const ap = stats?.applications;
-  // Statuses actually in use, base order first, at most four rows on the card.
-  const apStatuses = ap
-    ? [...BASE_STATUSES, ...Object.keys(ap.byStatus).filter((s) => !BASE_STATUSES.includes(s))].filter((s) => ap.byStatus[s]).slice(0, 4)
-    : [];
+  // Statuses in use, in the owner's order (Applications > Edit statuses), at most four rows on the card.
+  const { list: statusList } = useOwnerList("status");
+  const apStatuses = ap ? shownStatuses(statusList, Object.keys(ap.byStatus)).filter((s) => ap.byStatus[s]).slice(0, 4) : [];
   const pending = failed ? "Failed" : "–";
   const cbs = stats?.callbacks;
   const runs = stats?.runs;

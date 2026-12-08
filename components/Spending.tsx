@@ -16,9 +16,9 @@ import {
   ROLLING_DAYS, SPENDING_SINCE, categoryFor, monthLabel, monthOf, monthSummary, rollingSummary, shiftMonth, shownCategory, type Spend,
   type SpendCategoryRow,
 } from "@/lib/spending";
-import { categoryField } from "@/components/categoryField";
-import { SpendCategoriesSheet } from "@/components/SpendCategoriesSheet";
-import { useSpendCategories } from "@/lib/useSpendCategories";
+import { ownerListField } from "@/components/ownerListField";
+import { OwnerListSheet } from "@/components/OwnerListSheet";
+import { useOwnerList } from "@/lib/useOwnerList";
 import { SavedSpends, type SavedDraft } from "@/components/SavedSpends";
 import { savedFromEntry } from "@/lib/savedSpendLinks";
 import { spendingApi, useSpending, type SpendInput, type WriteResult } from "@/lib/spendingData";
@@ -27,7 +27,7 @@ import { spendingApi, useSpending, type SpendInput, type WriteResult } from "@/l
 export const spendFields = (categories: SpendCategoryRow[]): Field[] => [
   { name: "amount", label: "Amount ($)", type: "number", step: "0.01" },
   { name: "what", label: "What", placeholder: "Chipotle, Uber home, textbook…", full: true },
-  categoryField(categories),
+  ownerListField("spend", categories, { name: "category", label: "Category" }),
   { name: "date", label: "Date", type: "date" },
   { name: "note", label: "Note", placeholder: "Optional", full: true },
 ];
@@ -47,7 +47,7 @@ export const checkSpend = (v: Record<string, unknown>) =>
 
 export function SpendingView() {
   const { rows: stored, failed, reload } = useSpending();
-  const { list: categories, loaded } = useSpendCategories();
+  const { list: categories, loaded } = useOwnerList("spend");
   const [editCategories, setEditCategories] = useState(false);
   const today = logicalToday();
   const [range, setRange] = useState<"month" | "rolling">("month");
@@ -166,7 +166,7 @@ export function SpendingView() {
       {/* Add from anywhere on the page; the screen's bottom padding keeps it off the last row. */}
       <Fab onClick={() => setSheet("new")} label="Add purchase" />
 
-      {editCategories && <SpendCategoriesSheet list={categories} onClose={() => setEditCategories(false)} />}
+      {editCategories && <OwnerListSheet kind="spend" list={categories} onClose={() => setEditCategories(false)} />}
 
       {sheet && (
         <FormSheet

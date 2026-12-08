@@ -22,6 +22,7 @@ import { CONNECTOR_TOOLS } from "@/lib/connector/registry";
 import type { ConnectorDb, ToolOutcome } from "@/lib/connector/types";
 import { undoLastTool } from "@/lib/connector/undo";
 import { logWeightTool } from "@/lib/connector/weight";
+import { tokenOf, yes } from "../helpers/confirm";
 
 type Row = Record<string, unknown>;
 
@@ -285,7 +286,8 @@ describe("log_weight", () => {
   it("a minus sign or a hyphenated unit makes a number not a weight", async () => {
     expect(await weigh(model(), { value: 164, source_text: "-164 lb" })).toMatchObject({ status: "refused", code: "not_a_weight" });
     expect(receipt(await weigh(model(), { value: 164, source_text: "164 lb, lunch was a 350-calorie bowl" })).weight_lb).toBe(164);
-    expect(receipt(await weigh(model(), { value: 164, source_text: "164 on 2026-11-28" })).weight_lb).toBe(164);
+    // The hyphens in a date aren't minus signs. The day written out is the day it goes on.
+    expect(receipt(await weigh(model(), { value: 164, date: "2026-11-28", source_text: "164 on 2026-11-28" }))).toMatchObject({ weight_lb: 164, logical_date: "2026-11-28" });
   });
 
   it("the same value again writes nothing and offers no Undo of its own; 'last' still reaches the write that's there (a retry is safe)", async () => {
@@ -584,7 +586,7 @@ describe("the MCP endpoint", () => {
     expect(tools.map((t: Row) => t.name)).toEqual([
       "log_weight", "log_food", "today_totals", "undo_last",
       "week_overview", "period_overview", "day_rows", "lift_history",
-      "list_saved_foods", "save_saved_food", "log_spending", "spending_totals", "add_talos_improvement", "add_reminder", "list_reminders", "complete_reminder",
+      "list_saved_foods", "save_saved_food", "log_spending", "update_spending", "spending_totals", "add_talos_improvement", "add_reminder", "list_reminders", "complete_reminder",
       "add_application", "update_application_status", "log_callback", "log_leetcode", "list_redo_queue", "add_to_redo_queue", "clear_redo_item",
       "interview_day_sheet", "add_callback_note",
     ]);
@@ -593,7 +595,7 @@ describe("the MCP endpoint", () => {
     expect(readOnly).toEqual({
       log_weight: false, log_food: false, today_totals: true, undo_last: false,
       week_overview: true, period_overview: true, day_rows: true, lift_history: true,
-      list_saved_foods: true, save_saved_food: false, log_spending: false, spending_totals: true,
+      list_saved_foods: true, save_saved_food: false, log_spending: false, update_spending: false, spending_totals: true,
       add_talos_improvement: false, add_reminder: false, list_reminders: true, complete_reminder: false,
       add_application: false, update_application_status: false, log_callback: false, log_leetcode: false, list_redo_queue: true,
       add_to_redo_queue: false, clear_redo_item: false, interview_day_sheet: true, add_callback_note: false,
@@ -664,5 +666,95 @@ describe("the MCP endpoint", () => {
   it("GET (no server stream in stateless mode) is 405 with the token and 401 without", async () => {
     expect((await GET(new Request(`https://talos.example/api/mcp?token=${TOKEN}`))).status).toBe(405);
     expect((await GET(new Request("https://talos.example/api/mcp"))).status).toBe(401);
+  });
+});
+
+describe("log_weight on a past day", () => {
+  it("yesterday writes straight away, and the receipt names the day", async () => {
+    const m = model();
+    const r = receipt(await weigh(m, { value: 164, date: "2026-11-28", source_text: "164 yesterday" }));
+    expect(r).toMatchObject({ logical_date: "2026-11-28", weight_lb: 164 });
+    expect(r.summary).toBe("Saved weight 164.0 lb for Nov 28.");
+  });
+
+  it("3 days back asks, naming the day and the weight; a yes with its token writes to that day", async () => {
+    const m = model();
+    const input = { value: 164, date: "2026-11-26", source_text: "164 on Thursday" };
+    const q = await weigh(m, input);
+    expect(q).toEqual({ status: "needs_input", question: `That's Thu, Nov 26, 3 days ago. Log 164.0 lb for Nov 26? [confirm_token ${tokenOf(q)}]` });
+    expect(writes(m)).toEqual([]);
+    expect(receipt(await weigh(m, { ...input, ...yes(q) }))).toMatchObject({ logical_date: "2026-11-26", weight_lb: 164 });
+    expect(m.tables.weights).toMatchObject([{ logical_date: "2026-11-26", weight_lb: 164 }]);
+  });
+
+  it("a yes with another day's token asks again and writes nothing", async () => {
+    const m = model();
+    const q = await weigh(m, { value: 164, date: "2026-11-26", source_text: "164 on Thursday" });
+    const again = await weigh(m, { value: 164, date: "2026-11-25", source_text: "164 on Thursday", ...yes(q) });
+    expect(again.status === "needs_input" && again.question).toMatch(/^What this would save changed since .* That's Wed, Nov 25, 4 days ago\./);
+    expect(writes(m)).toEqual([]);
+  });
+
+  it("8 days back is refused, pointing to the Weight tab; tomorrow is refused", async () => {
+    const m = model();
+    expect(await weigh(m, { value: 164, date: "2026-11-21", source_text: "164 last Saturday" })).toMatchObject({
+      status: "refused", code: "out_of_range", reason: expect.stringContaining("Weight tab"),
+    });
+    expect(await weigh(m, { value: 164, date: "2026-11-30", source_text: "164 tomorrow" })).toMatchObject({ status: "refused", code: "out_of_range" });
+    expect(writes(m)).toEqual([]);
+  });
+
+  it("a past day that has a weight asks first, showing it; a yes replaces it and Undo brings it back", async () => {
+    const old = { id: "w-old", logical_date: "2026-11-28", weight_lb: 165, note: "after run", deleted_at: null };
+    const m = model({ weights: [old] });
+    const input = { value: 164, date: "2026-11-28", source_text: "164 yesterday" };
+    const q = await weigh(m, input);
+    expect(q).toEqual({ status: "needs_input", question: `Nov 28 already has 165.0 lb. Replace it with 164.0 lb? [confirm_token ${tokenOf(q)}]` });
+    expect(writes(m)).toEqual([]);
+    const r = receipt(await weigh(m, { ...input, ...yes(q) }));
+    expect(r).toMatchObject({ row_id: "w-old", weight_lb: 164, replaced: { weight_lb: 165 } });
+    expect(writes(m).map((x) => x.fn)).toEqual(["save_weight", "update_weight"]);
+    receipt(await undo(m, { which: r.action_id, source_text: "undo that" }));
+    expect(m.tables.weights).toMatchObject([{ id: "w-old", weight_lb: 165, note: "after run" }]);
+  });
+
+  it("5 days back with a weight there names the day and the saved weight in one question", async () => {
+    const m = model({ weights: [{ id: "w-old", logical_date: "2026-11-24", weight_lb: 165, note: null, deleted_at: null }] });
+    const q = await weigh(m, { value: 164, date: "2026-11-24", source_text: "164 on Tuesday" });
+    expect(q.status === "needs_input" && q.question).toContain("That's Tue, Nov 24, 5 days ago. Nov 24 already has 165.0 lb. Replace it with 164.0 lb?");
+  });
+
+  it("a yes to logging on an empty past day doesn't replace a weight saved there meanwhile", async () => {
+    const m = model();
+    const input = { value: 164, date: "2026-11-26", source_text: "164 on Thursday" };
+    const q = await weigh(m, input);
+    m.tables.weights.push({ id: "w-new", logical_date: "2026-11-26", weight_lb: 170, note: null, deleted_at: null });
+    const again = await weigh(m, { ...input, ...yes(q) });
+    expect(again.status === "needs_input" && again.question).toContain("Nov 26 already has 170.0 lb.");
+    expect(writes(m)).toEqual([]);
+  });
+
+  it("today's second weight still replaces the first without asking", async () => {
+    const m = model();
+    receipt(await weigh(m, { value: 165, source_text: "165" }));
+    const r = receipt(await weigh(m, { value: 164, source_text: "164" }));
+    expect(r).toMatchObject({ logical_date: TODAY, weight_lb: 164, replaced: { weight_lb: 165 } });
+  });
+});
+
+describe("log_weight on a past day: a weight saved during the call", () => {
+  it("isn't replaced: only the weight the owner was shown is", async () => {
+    const m = model();
+    const input = { value: 164, date: "2026-11-28", source_text: "164 yesterday" };
+    // Another device saves a weight for that day between the read and save_weight.
+    type Rpc = (fn: string, args: Row) => Promise<unknown>;
+    const db = m.db as unknown as { rpc: Rpc };
+    const rpc = db.rpc.bind(db);
+    db.rpc = async (fn, args) => {
+      if (fn === "save_weight") m.tables.weights.push({ id: "w-race", logical_date: "2026-11-28", weight_lb: 170, note: null, deleted_at: null });
+      return rpc(fn, args);
+    };
+    expect(await weigh(m, input)).toMatchObject({ status: "refused", code: "conflict", reason: expect.stringContaining("170.0 lb") });
+    expect(m.tables.weights).toMatchObject([{ id: "w-race", weight_lb: 170 }]);
   });
 });

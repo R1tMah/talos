@@ -16,6 +16,7 @@ import { fmtSetFor, latestDay, matchReminders } from "@/lib/connector/reminders"
 import { slice2Tools } from "@/lib/connector/slice2";
 import type { ConnectorDb, Receipt, ToolOutcome } from "@/lib/connector/types";
 import { inScope, undoLastTool, UNDO_TABLES } from "@/lib/connector/undo";
+import { confirming, tokenOf, yes } from "../helpers/confirm";
 import { fakeDb } from "../helpers/fakeDb";
 
 type Row = Record<string, unknown>;
@@ -34,7 +35,7 @@ const UNDOABLE = new Set(["spending", "saved_meals", "foods", "notes", "reminder
 function model(seed: Record<string, Row[]> = {}, today = TODAY) {
   const tables: Record<string, Row[]> = {
     settings: [{ id: 1, timezone: TZ }], actions: [], reminders: [], application_reminders: [], applications: [],
-    notes: [], spending: [], saved_meals: [], foods: [], ...seed,
+    notes: [], spending: [], saved_meals: [], foods: [], saved_meal_items: [], ...seed,
   };
   let n = 0;
   let tick = Date.parse("2026-11-30T00:00:00Z");
@@ -87,6 +88,17 @@ function model(seed: Record<string, Row[]> = {}, today = TODAY) {
       id: id(), created_at: stamp(), logical_date: a.p_date, amount: a.p_amount, what: String(a.p_what).trim(), category: a.p_category ?? "Other",
       note: null, food_log_id: a.p_food_log_id ?? null, finance_transaction_id: null, deleted_at: null,
     }),
+    update_spending: (a) => {
+      const row = tables.spending.find((r) => r.id === a.p_id && r.deleted_at == null);
+      if (!row) return { status: "not_found" };
+      const before = copy(row);
+      Object.assign(row, {
+        logical_date: a.p_date, amount: a.p_amount, what: String(a.p_what).trim(), category: a.p_category ?? "Other",
+        note: typeof a.p_note === "string" && a.p_note.trim() ? a.p_note.trim() : null,
+      });
+      const act = log(String(a.p_tool ?? "manual"), "spending", String(row.id), before, row);
+      return { status: "saved", row: copy(row), action_id: act.id };
+    },
     save_meal: (a) => {
       const t = taken("saved_meals", a.p_name);
       if (t) return { status: "conflict", existing: copy(t) };
@@ -110,6 +122,12 @@ function model(seed: Record<string, Row[]> = {}, today = TODAY) {
       const cur = copy(row);
       if (!same(cur, act.after)) return { status: "conflict", action: copy(act) };
       const target = act.before == null ? { ...cur, deleted_at: stamp() } : copy(act.before as Row);
+      // 20261208130000_undo_food_in_meal: a food a live saved meal uses is never left deleted.
+      if (table === "foods" && target.deleted_at != null) {
+        const meals = [...new Set(tables.saved_meal_items.filter((i) => i.food_id === act.row_id && i.deleted_at == null)
+          .map((i) => tables.saved_meals.find((x) => x.id === i.saved_meal_id && x.deleted_at == null)?.name).filter((x) => x != null))];
+        if (meals.length) return { status: "conflict", detail: "food_in_meal", meals, action: copy(act) };
+      }
       for (const [k, v] of Object.entries(target)) if (k !== "id") row[k] = v;
       const tool = act.tool === "undo" ? "redo" : "undo";
       if (tool === "redo") tables.actions.find((x) => x.id === act.reverts)!.undone_at = null;
@@ -129,6 +147,7 @@ function model(seed: Record<string, Row[]> = {}, today = TODAY) {
   const from = (t: string) => {
     let out = views[t] ? views[t]() : [...(tables[t] ??= [])];
     let cols = "*";
+    const orders: [string, number][] = [];
     const b: Row = {};
     const chain = (f: (xs: Row[]) => Row[]) => ((out = f(out)), b);
     const project = (r: Row) => {
@@ -149,16 +168,32 @@ function model(seed: Record<string, Row[]> = {}, today = TODAY) {
       eq: (c: string, v: unknown) => chain((xs) => xs.filter((r) => r[c] === v)),
       neq: (c: string, v: unknown) => chain((xs) => xs.filter((r) => r[c] !== v)),
       is: (c: string, v: unknown) => chain((xs) => xs.filter((r) => (v === null ? r[c] == null : r[c] === v))),
+      not: (c: string, op: string, v: unknown) => {
+        if (op !== "is" || v !== null) throw new Error(`model: not.${op}`);
+        return chain((xs) => xs.filter((r) => r[c] != null));
+      },
       in: (c: string, vs: unknown[]) => chain((xs) => xs.filter((r) => vs.includes(r[c]))),
       gte: (c: string, v: string) => chain((xs) => xs.filter((r) => String(r[c]) >= v)),
       lte: (c: string, v: string) => chain((xs) => xs.filter((r) => String(r[c]) <= v)),
-      order: (c: string, o?: { ascending?: boolean }) =>
-        chain((xs) => [...xs].sort((x, z) => (String(x[c]) < String(z[c]) ? -1 : String(x[c]) > String(z[c]) ? 1 : 0) * (o?.ascending === false ? -1 : 1))),
+      // Each order() adds a key after the ones before it, as PostgREST reads them.
+      order: (c: string, o?: { ascending?: boolean }) => {
+        orders.push([c, o?.ascending === false ? -1 : 1]);
+        return chain((xs) => [...xs].sort((x, z) => {
+          for (const [k, dir] of orders) {
+            const d = String(x[k]) < String(z[k]) ? -1 : String(x[k]) > String(z[k]) ? 1 : 0;
+            if (d) return d * dir;
+          }
+          return 0;
+        }));
+      },
+      ilike: (c: string, p: string) => chain((xs) => xs.filter((r) =>
+        new RegExp(`^${p.split("").map((ch) => (ch === "%" ? ".*" : ch === "_" ? "." : ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("")}$`, "is").test(String(r[c] ?? "")))),
       limit: (k: number) => chain((xs) => xs.slice(0, k)),
       range: (a: number, z: number) => chain((xs) => xs.slice(a, z + 1)),
       single: () => done((xs) => (xs[0] ? { data: xs[0], error: null } : { data: null, error: { message: "no rows" } })),
       maybeSingle: () => done((xs) => ({ data: xs[0] ?? null, error: null })),
-      then: (r: (v: unknown) => void, j?: (e: unknown) => void) => done((xs) => ({ data: xs, error: null })).then(r, j),
+      // PostgREST returns at most max_rows (1000, supabase/config.toml) rows a request.
+      then: (r: (v: unknown) => void, j?: (e: unknown) => void) => done((xs) => ({ data: xs.slice(0, 1000), error: null })).then(r, j),
       update: () => {
         throw new Error(`direct update on ${t}`);
       },
@@ -186,6 +221,8 @@ function model(seed: Record<string, Row[]> = {}, today = TODAY) {
 type M = ReturnType<typeof model>;
 const tool = (name: string) => slice2Tools.find((t) => t.name === name)!;
 const run = (m: M, name: string, input: Row, now = NOW) => tool(name).run(m.db, input, { now });
+/** The owner says yes to whatever the call asks to confirm (tests/helpers/confirm.ts). */
+const runYes = (m: M, name: string, input: Row, now = NOW) => confirming((i) => run(m, name, i, now), input);
 const undo = (m: M, input: Row) => undoLastTool.run(m.db, { source_text: "undo that", ...input }, { now: NOW });
 const receipt = (o: ToolOutcome): Receipt => {
   if (o.status !== "saved") throw new Error(`expected saved, got ${JSON.stringify(o)}`);
@@ -441,17 +478,23 @@ describe("list_saved_foods", () => {
 describe("save_saved_food", () => {
   const meal = { kind: "meal", name: "flatbread pizza", unit: "pizza", calories: 820, protein: 45, source_text: "save my Flatbread Pizza: 820 cal, 45g protein per pizza" };
 
-  it("isn't saved until the owner confirms the numbers", async () => {
+  it("isn't saved until the owner confirms the numbers, with the question's token", async () => {
     const m = model();
     const o = await run(m, "save_saved_food", meal);
-    expect(o).toMatchObject({ status: "refused", code: "not_confirmed" });
-    expect(o.status === "refused" && o.reason).toContain("Flatbread Pizza: 820 cal, 45 g protein per pizza");
+    expect(o).toMatchObject({ status: "needs_input" });
+    expect(o.status === "needs_input" && o.question).toContain("Save the new saved meal Flatbread Pizza: 820 cal, 45 g protein per pizza?");
+    expect(await run(m, "save_saved_food", { ...meal, confirmed: true })).toMatchObject({ status: "needs_input" });
+    expect(await run(m, "save_saved_food", { ...meal, confirmed: true, confirm_token: "0000000000ab" })).toMatchObject({ status: "needs_input" });
+    // A yes to these numbers doesn't save other ones.
+    const other = { ...meal, calories: 82, source_text: `${meal.source_text}, 82` };
+    expect(await run(m, "save_saved_food", { ...other, ...yes(o) })).toMatchObject({ status: "needs_input" });
     expect(m.writes()).toEqual([]);
+    receipt(await run(m, "save_saved_food", { ...meal, ...yes(o) }));
   });
 
   it("confirmed: saves through save_meal with the owner's words and its own tool name; Undo removes it", async () => {
     const m = model();
-    const r = receipt(await run(m, "save_saved_food", { ...meal, aliases: ["PIZZA night"], source_text: `${meal.source_text}, call it pizza night`, confirmed: true }));
+    const r = receipt(await runYes(m, "save_saved_food", { ...meal, aliases: ["PIZZA night"], source_text: `${meal.source_text}, call it pizza night` }));
     expect(m.rpcs[0]).toEqual({
       fn: "save_meal",
       args: { p_name: "Flatbread Pizza", p_aliases: ["pizza night"], p_portion_unit: "pizza", p_calories: 820, p_protein_g: 45, p_tool: "mcp:save_saved_food" },
@@ -463,7 +506,7 @@ describe("save_saved_food", () => {
 
   it("a food saves through save_food with its serving", async () => {
     const m = model();
-    receipt(await run(m, "save_saved_food", { kind: "food", name: "rice", unit: "g", serving_amount: 100, calories: 130, protein: 2.7, confirmed: true, source_text: "save rice: 100 g is 130 cal 2.7g protein" }));
+    receipt(await runYes(m, "save_saved_food", { kind: "food", name: "rice", unit: "g", serving_amount: 100, calories: 130, protein: 2.7, source_text: "save rice: 100 g is 130 cal 2.7g protein" }));
     expect(m.rpcs[0]).toEqual({
       fn: "save_food",
       args: { p_name: "rice", p_aliases: [], p_serving_amount: 100, p_serving_unit: "g", p_calories: 130, p_protein_g: 2.7, p_tool: "mcp:save_saved_food" },
@@ -475,27 +518,27 @@ describe("save_saved_food", () => {
     ["protein", { protein: 50 }],
   ])("%s the owner didn't type is refused", async (_, over) => {
     const m = model();
-    expect(await run(m, "save_saved_food", { ...meal, ...over, confirmed: true })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(await runYes(m, "save_saved_food", { ...meal, ...over })).toMatchObject({ status: "refused", code: "not_in_source_text" });
     expect(m.writes()).toEqual([]);
   });
 
   it("a name or unit not in the owner's words is refused", async () => {
     const m = model();
-    expect(await run(m, "save_saved_food", { ...meal, name: "pizza flatbread", confirmed: true })).toMatchObject({ status: "refused", code: "not_in_source_text" });
-    expect(await run(m, "save_saved_food", { ...meal, unit: "slice", confirmed: true })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(await runYes(m, "save_saved_food", { ...meal, name: "pizza flatbread" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(await runYes(m, "save_saved_food", { ...meal, unit: "slice" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
   });
 
   it("missing numbers ask", async () => {
     const m = model();
-    expect(await run(m, "save_saved_food", { kind: "meal", name: "bowl", source_text: "save bowl" })).toMatchObject({ status: "needs_input" });
-    expect(await run(m, "save_saved_food", { kind: "meal", name: "bowl", calories: 600, source_text: "save bowl 600 cal 40g" })).toMatchObject({ status: "needs_input" });
-    receipt(await run(m, "save_saved_food", { kind: "meal", name: "bowl", calories: 600, protein: 40, confirmed: true, source_text: "save bowl 600 cal 40g" }));
+    expect(await runYes(m, "save_saved_food", { kind: "meal", name: "bowl", source_text: "save bowl" })).toMatchObject({ status: "needs_input" });
+    expect(await runYes(m, "save_saved_food", { kind: "meal", name: "bowl", calories: 600, source_text: "save bowl 600 cal 40g" })).toMatchObject({ status: "needs_input" });
+    receipt(await runYes(m, "save_saved_food", { kind: "meal", name: "bowl", calories: 600, protein: 40, source_text: "save bowl 600 cal 40g" }));
     expect(m.rpcs[0].args).toMatchObject({ p_calories: 600, p_protein_g: 40 });
   });
 
   it("an item already saved (by name or alias) is refused, never changed", async () => {
     const m = model({ saved_meals: [MEAL] });
-    const o = await run(m, "save_saved_food", { kind: "meal", name: "usual bowl", calories: 700, protein: 50, confirmed: true, source_text: "save usual bowl 700 cal 50g protein" });
+    const o = await runYes(m, "save_saved_food", { kind: "meal", name: "usual bowl", calories: 700, protein: 50, source_text: "save usual bowl 700 cal 50g protein" });
     expect(o).toMatchObject({ status: "refused", code: "already_saved" });
     expect(m.writes()).toEqual([]);
   });
@@ -536,7 +579,10 @@ describe("log_spending", () => {
     const m = model();
     expect(await run(m, "log_spending", { amount: 1250, what: "laptop", category: "Shopping", source_text: "laptop $1,250" })).toMatchObject({ status: "needs_input" });
     expect(m.writes()).toEqual([]);
-    receipt(await run(m, "log_spending", { amount: 1250, what: "laptop", category: "Shopping", confirmed: true, source_text: "laptop $1,250" }));
+    const q = await run(m, "log_spending", { amount: 1250, what: "laptop", category: "Shopping", source_text: "laptop $1,250" });
+    expect(await run(m, "log_spending", { amount: 1250, what: "laptop", category: "Shopping", confirmed: true, source_text: "laptop $1,250" })).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "log_spending", { amount: 1250, what: "laptop", category: "Shopping", ...yes(q), source_text: "laptop $1,250" }));
   });
 
   it("a missing amount asks for it typed with a $", async () => {
@@ -645,7 +691,7 @@ describe("undo_last scope for slice 2", () => {
 describe("slice 2 tools", () => {
   it("are served by the connector, each with a title and annotations, reads marked read-only", () => {
     const names = slice2Tools.map((t) => t.name);
-    expect(names).toEqual(["list_saved_foods", "save_saved_food", "log_spending", "spending_totals", "add_talos_improvement", "add_reminder", "list_reminders", "complete_reminder"]);
+    expect(names).toEqual(["list_saved_foods", "save_saved_food", "log_spending", "update_spending", "spending_totals", "add_talos_improvement", "add_reminder", "list_reminders", "complete_reminder"]);
     for (const t of slice2Tools) {
       expect(CONNECTOR_TOOLS).toContain(t);
       expect(t.title.trim()).not.toBe("");
@@ -726,10 +772,10 @@ describe("review round 1", () => {
   it("R1-3 a number with a thousands comma is read whole: 1,200 is 1200, and 200 isn't in it", async () => {
     const src = "save my big bowl: 1,200 calories, 60g protein";
     const m = model();
-    receipt(await run(m, "save_saved_food", { kind: "meal", name: "big bowl", calories: 1200, protein: 60, confirmed: true, source_text: src }));
+    receipt(await runYes(m, "save_saved_food", { kind: "meal", name: "big bowl", calories: 1200, protein: 60, source_text: src }));
     expect(m.rpcs[0].args).toMatchObject({ p_calories: 1200 });
     const m2 = model();
-    expect(await run(m2, "save_saved_food", { kind: "meal", name: "big bowl", calories: 200, protein: 60, confirmed: true, source_text: src }))
+    expect(await runYes(m2, "save_saved_food", { kind: "meal", name: "big bowl", calories: 200, protein: 60, source_text: src }))
       .toMatchObject({ status: "refused", code: "not_in_source_text" });
   });
 
@@ -744,8 +790,8 @@ describe("review round 1", () => {
     const m = model();
     const src = "save oats: 1.25 cups is 380 cal 13.25g protein";
     const o = await run(m, "save_saved_food", { kind: "food", name: "oats", unit: "cups", serving_amount: 1.25, calories: 380, protein: 13.25, source_text: src });
-    expect(o.status === "refused" && o.reason).toContain("oats: 380 cal, 13.25 g protein per 1.25 cups");
-    const r = receipt(await run(m, "save_saved_food", { kind: "food", name: "oats", unit: "cups", serving_amount: 1.25, calories: 380, protein: 13.25, confirmed: true, source_text: src }));
+    expect(o.status === "needs_input" && o.question).toContain("oats: 380 cal, 13.25 g protein per 1.25 cups");
+    const r = receipt(await runYes(m, "save_saved_food", { kind: "food", name: "oats", unit: "cups", serving_amount: 1.25, calories: 380, protein: 13.25, source_text: src }));
     expect(r.summary).toContain("per 1.25 cups");
     const list = data(await run(m, "list_saved_foods", {}));
     expect(list.foods).toMatchObject([{ per: "1.25 cups" }]);
@@ -797,7 +843,7 @@ describe("review round 1", () => {
 
   it("R1-11 a large amount is asked about neutrally", async () => {
     const o = await run(model(), "log_spending", { amount: 1250, what: "laptop", source_text: "laptop $1,250" });
-    expect(o).toEqual({ status: "needs_input", question: "Log $1250.00 for laptop?" });
+    expect(o).toEqual({ status: "needs_input", question: `Log $1250.00 for laptop (Other), Mon Nov 30? [confirm_token ${tokenOf(o)}]` });
   });
 });
 
@@ -805,9 +851,9 @@ describe("review round 2", () => {
   it("R2-3 a leading-decimal number is read whole: .5 is 0.5, and 5 isn't in it", async () => {
     const src = "save oats: .5 cup, 150 calories, 6g protein";
     const m = model();
-    receipt(await run(m, "save_saved_food", { kind: "food", name: "oats", unit: "cup", serving_amount: 0.5, calories: 150, protein: 6, confirmed: true, source_text: src }));
+    receipt(await runYes(m, "save_saved_food", { kind: "food", name: "oats", unit: "cup", serving_amount: 0.5, calories: 150, protein: 6, source_text: src }));
     expect(m.rpcs[0].args).toMatchObject({ p_serving_amount: 0.5 });
-    expect(await run(model(), "save_saved_food", { kind: "food", name: "oats", unit: "cup", serving_amount: 5, calories: 150, protein: 6, confirmed: true, source_text: src }))
+    expect(await runYes(model(), "save_saved_food", { kind: "food", name: "oats", unit: "cup", serving_amount: 5, calories: 150, protein: 6, source_text: src }))
       .toMatchObject({ status: "refused", code: "not_in_source_text" });
   });
 
@@ -850,22 +896,280 @@ describe("review round 3", () => {
 
   it("R4-16 a fraction is one number: 1/2 is 0.5, and neither 1 nor 2 is in it", async () => {
     const src = "save oats: 1/2 cup, 150 calories, 6g protein";
-    const food = { kind: "food", name: "oats", unit: "cup", calories: 150, protein: 6, confirmed: true, source_text: src };
+    const food = { kind: "food", name: "oats", unit: "cup", calories: 150, protein: 6, source_text: src };
     for (const bad of [1, 2]) {
-      expect(await run(model(), "save_saved_food", { ...food, serving_amount: bad })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+      expect(await runYes(model(), "save_saved_food", { ...food, serving_amount: bad })).toMatchObject({ status: "refused", code: "not_in_source_text" });
     }
     const m = model();
-    receipt(await run(m, "save_saved_food", { ...food, serving_amount: 0.5 }));
+    receipt(await runYes(m, "save_saved_food", { ...food, serving_amount: 0.5 }));
     expect(m.rpcs[0].args).toMatchObject({ p_serving_amount: 0.5 });
   });
 
   it("R3-3 every number is passed and read whole with its sign: no protein guessed from '.5g', no 5 from '-5'", async () => {
     const m = model();
-    expect(await run(m, "save_saved_food", { kind: "meal", name: "yogurt", calories: 80, source_text: "save yogurt: 80 calories, .5g" }))
+    expect(await runYes(m, "save_saved_food", { kind: "meal", name: "yogurt", calories: 80, source_text: "save yogurt: 80 calories, .5g" }))
       .toMatchObject({ status: "needs_input" });
-    expect(await run(m, "save_saved_food", { kind: "meal", name: "yogurt", calories: 80, protein: 5, confirmed: true, source_text: "save yogurt: 80 calories, -5g" }))
+    expect(await runYes(m, "save_saved_food", { kind: "meal", name: "yogurt", calories: 80, protein: 5, source_text: "save yogurt: 80 calories, -5g" }))
       .toMatchObject({ status: "refused", code: "not_in_source_text" });
-    receipt(await run(m, "save_saved_food", { kind: "meal", name: "yogurt", calories: 80, protein: 0.5, confirmed: true, source_text: "save yogurt: 80 calories, .5g" }));
+    receipt(await runYes(m, "save_saved_food", { kind: "meal", name: "yogurt", calories: 80, protein: 0.5, source_text: "save yogurt: 80 calories, .5g" }));
     expect(m.rpcs[0].args).toMatchObject({ p_protein_g: 0.5 });
+  });
+});
+
+// ---- Undo leaves a food a saved meal uses (20261208130000_undo_food_in_meal) -------------------
+
+const EGG_SAVE = { kind: "food", name: "egg", calories: 70, protein: 6, source_text: "add egg to my foods: 70 cal 6g protein" };
+
+describe("undo_last and a saved food in a saved meal", () => {
+  it("refuses to undo a food's add while a live saved meal lists it, naming the meal; nothing is written", async () => {
+    const m = model({ saved_meals: [{ ...MEAL }] });
+    const r = receipt(await runYes(m, "save_saved_food", { ...EGG_SAVE }));
+    m.tables.saved_meal_items.push({ id: "i1", saved_meal_id: MEAL.id, food_id: r.row_id, servings: 2, deleted_at: null });
+    const before = m.tables.actions.length;
+    const o = await undo(m, { which: r.action_id });
+    expect(o).toMatchObject({ status: "refused", code: "food_in_meal" });
+    expect(o.status === "refused" && o.reason).toContain(`That food is an ingredient in ${MEAL.name}`);
+    expect(m.live("foods")).toHaveLength(1);
+    expect(m.tables.actions).toHaveLength(before);
+  });
+
+  it("once that meal is deleted, the undo goes through", async () => {
+    const m = model({ saved_meals: [{ ...MEAL, deleted_at: "2026-11-30T01:00:00Z" }] });
+    const r = receipt(await runYes(m, "save_saved_food", { ...EGG_SAVE }));
+    m.tables.saved_meal_items.push({ id: "i1", saved_meal_id: MEAL.id, food_id: r.row_id, servings: 2, deleted_at: null });
+    receipt(await undo(m, { which: r.action_id }));
+    expect(m.live("foods")).toEqual([]);
+  });
+});
+
+// ---- update_spending ----------------------------------------------------------------------------
+
+describe("update_spending", () => {
+  const spend = (id: string, over: Row = {}): Row => ({
+    id, created_at: `2026-11-29T1${id.slice(-1)}:00:00Z`, logical_date: "2026-11-29", amount: 12, what: "Uber home", category: "Transport",
+    note: "work trip", food_log_id: null, finance_transaction_id: null, deleted_at: null, ...over,
+  });
+
+  it("\"I paid $14 for that, not $12\": only the amount changes, the rest is re-sent as it is; Undo puts $12 back", async () => {
+    const m = model();
+    const logged = receipt(await run(m, "log_spending", { amount: 12, what: "uber home", category: "Transport", source_text: "Uber home $12" }));
+    const src = "Uber home $12\nI paid $14 for that, not $12";
+    const r = receipt(await run(m, "update_spending", { spending_id: logged.row_id, new_amount: 14, source_text: src }));
+    expect(m.rpcs.at(-1)).toEqual({
+      fn: "update_spending",
+      args: { p_id: logged.row_id, p_date: TODAY, p_amount: 14, p_what: "Uber home", p_category: "Transport", p_note: null, p_tool: "mcp:update_spending" },
+    });
+    expect(r).toMatchObject({ table: "spending", row_id: logged.row_id, logical_date: TODAY, action_id: m.tables.actions.at(-1)!.id, amount: 14, changes: { amount: { from: 12, to: 14 } } });
+    expect(r.summary).toBe("Changed spending: Uber home, $12.00 on Mon Nov 30: amount $12.00 → $14.00.");
+    expect(writtenActionIds({ status: "saved", receipt: r })).toEqual([r.action_id]);
+    receipt(await undo(m, { which: r.action_id }));
+    expect(m.live("spending")).toMatchObject([{ amount: 12, what: "Uber home" }]);
+  });
+
+  it("several matching entries: options carrying spending_id; the picked one changes, with its note kept", async () => {
+    const m = model({ spending: [spend("s1"), spend("s2", { logical_date: "2026-11-28", amount: 9 })] });
+    const src = "the uber was Transport... actually it was $15, the uber from yesterday";
+    const o = await run(m, "update_spending", { what: "uber", new_amount: 15, source_text: src });
+    expect(o).toMatchObject({ status: "needs_input" });
+    if (o.status !== "needs_input") return;
+    expect(o.options).toEqual(["Uber home, $12.00 (Transport), Sun Nov 29 [spending_id s1]", "Uber home, $9.00 (Transport), Sat Nov 28 [spending_id s2]"]);
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "update_spending", { spending_id: undefined, what: "uber", amount: 9, new_amount: 15, source_text: src }));
+    expect(m.rpcs.at(-1)!.args).toMatchObject({ p_id: "s2", p_amount: 15, p_date: "2026-11-28", p_note: "work trip" });
+  });
+
+  it("several words, category and day change together; a new day is echoed with its weekday", async () => {
+    const m = model({ spending: [spend("s1")] });
+    const r = receipt(await run(m, "update_spending", {
+      what: "uber", new_what: "Lyft to airport", new_category: "Shopping", new_date: "2026-11-27", source_text: "that uber was a Lyft to airport, Nov 27",
+    }));
+    expect(m.rpcs.at(-1)!.args).toMatchObject({ p_date: "2026-11-27", p_what: "Lyft to airport", p_category: "Shopping", p_amount: 12 });
+    expect(r.summary).toBe('Changed spending: Uber home, $12.00 on Sun Nov 29: what "Uber home" → "Lyft to airport", category Transport → Shopping, date Sun Nov 29 → Fri Nov 27.');
+  });
+
+  it("no match is refused; a change that changes nothing is refused no_change; nothing to change asks", async () => {
+    const m = model({ spending: [spend("s1")] });
+    expect(await run(m, "update_spending", { what: "coffee", new_amount: 5, source_text: "coffee was $5" })).toMatchObject({ status: "refused", code: "not_found" });
+    expect(await run(m, "update_spending", { what: "uber", new_amount: 12, source_text: "uber was $12" })).toMatchObject({ status: "refused", code: "no_change" });
+    expect(await run(m, "update_spending", { what: "uber", source_text: "fix the uber" })).toMatchObject({ status: "needs_input" });
+    expect(await run(m, "update_spending", { spending_id: "00000000-0000-4000-8000-000000009999", new_amount: 5, source_text: "$5" })).toMatchObject({ status: "refused", code: "not_found" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("a new amount must be typed with a $; new words must be the owner's; the category one of the fixed ones", async () => {
+    const m = model({ spending: [spend("s1")] });
+    expect(await run(m, "update_spending", { what: "uber", new_amount: 14, source_text: "uber was 14" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(await run(m, "update_spending", { what: "uber", new_what: "taxi", source_text: "uber was a cab" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(await run(m, "update_spending", { what: "uber", new_category: "Cars", source_text: "uber was cars" })).toMatchObject({ status: "refused", code: "bad_input" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("a new date is today or earlier, within a year, a real day", async () => {
+    const m = model({ spending: [spend("s1")] });
+    expect(await run(m, "update_spending", { what: "uber", new_date: "2026-12-01", source_text: "uber was tomorrow" })).toMatchObject({ status: "refused", code: "future_date" });
+    expect(await run(m, "update_spending", { what: "uber", new_date: "2025-11-29", source_text: "uber was last year" })).toMatchObject({ status: "refused", code: "too_far" });
+    expect(await run(m, "update_spending", { what: "uber", new_date: "last week", source_text: "uber was last week" })).toMatchObject({ status: "needs_input" });
+    expect(await run(m, "update_spending", { what: "uber", new_date: "2026-11-27", source_text: "uber was on Nov 26" })).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+    // At 2am Dec 1 the logical day is still Nov 30: Nov 30 is today, not the future.
+    receipt(await run(m, "update_spending", { what: "uber", new_date: TODAY, source_text: "uber was today" }, TWO_AM));
+    receipt(await run(model({ spending: [spend("s1")] }), "update_spending", { what: "uber", new_date: "2025-11-30", source_text: "uber was a year ago" }));
+  });
+
+  it("an entry added from a bank transaction is refused, by id or by words; other matches are offered without it", async () => {
+    const BANK_ID = "00000000-0000-4000-8000-00000000b001";
+    const bank = spend(BANK_ID, { finance_transaction_id: "tx-1" });
+    const m = model({ spending: [bank] });
+    const byId = await run(m, "update_spending", { spending_id: BANK_ID, new_amount: 14, source_text: "$14" });
+    expect(byId).toMatchObject({ status: "refused", code: "bank_transaction" });
+    expect(await run(m, "update_spending", { spending_id: "s9", new_amount: 14, source_text: "$14" })).toMatchObject({ status: "refused", code: "bad_input" });
+    const one = await run(m, "update_spending", { what: "uber", new_amount: 14, source_text: "uber was $14" });
+    expect(one).toMatchObject({ status: "refused", code: "bank_transaction" });
+    expect(one.status === "refused" && one.reason).toContain("added from a bank transaction");
+    const mixed = model({ spending: [bank, spend("s1")] });
+    const o = await run(mixed, "update_spending", { what: "uber", new_amount: 14, source_text: "uber was $14" });
+    expect(o.status === "needs_input" && o.options).toEqual(["Uber home, $12.00 (Transport), Sun Nov 29 [spending_id s1]"]);
+    expect(o.status === "needs_input" && o.question).toContain("1 more was added from a bank transaction");
+    expect(m.writes()).toEqual([]);
+    expect(mixed.writes()).toEqual([]);
+  });
+
+  it("an entry linked to a food is changed like any other", async () => {
+    const m = model({ spending: [spend("s1", { what: "ramen", category: "Food & drink", food_log_id: "fl-1" })] });
+    receipt(await run(m, "update_spending", { what: "ramen", new_amount: 17, source_text: "the ramen was $17" }));
+    expect(m.live("spending")[0]).toMatchObject({ amount: 17, food_log_id: "fl-1" });
+  });
+
+  it("a new amount over $1,000 asks first, as log_spending does, and saves with the question's token", async () => {
+    const m = model({ spending: [spend("s1", { what: "laptop", category: "Shopping", amount: 1200 })] });
+    const input = { what: "laptop", new_amount: 1250, source_text: "the laptop was $1,250" };
+    const q = await run(m, "update_spending", input);
+    expect(q.status === "needs_input" && q.question).toContain("Change laptop, $1200.00 on Sun Nov 29: amount $1200.00 → $1250.00?");
+    expect(await run(m, "update_spending", { ...input, confirmed: true })).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "update_spending", { ...input, ...yes(q) }));
+    expect(m.live("spending")[0].amount).toBe(1250);
+  });
+});
+
+// ---- Review round 1 of the follow-ups ------------------------------------------------------------
+
+describe("follow-ups review round 1", () => {
+  const spend = (id: string, over: Row = {}): Row => ({
+    id, created_at: "2026-11-29T12:00:00Z", logical_date: "2026-11-29", amount: 12, what: "Uber home", category: "Transport",
+    note: null, food_log_id: null, finance_transaction_id: null, deleted_at: null, ...over,
+  });
+
+  it("F3 log_spending: a yes before the 4am rollover doesn't log onto the next day", async () => {
+    const m = model();
+    const input = { amount: 1250, what: "laptop", source_text: "laptop $1,250" };
+    const before4 = new Date("2026-11-30T08:50:00Z"); // 03:50 in New York on Nov 30: still logical Nov 29
+    const q = await run(m, "log_spending", input, before4);
+    expect(q.status === "needs_input" && q.question).toContain("Sun Nov 29");
+    const after4 = new Date("2026-11-30T09:10:00Z"); // 04:10 in New York: logical Nov 30
+    const again = await run(m, "log_spending", { ...input, ...yes(q) }, after4);
+    expect(again.status === "needs_input" && again.question).toContain("changed since");
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("F4 a lookup by words searches the database, not the first 1,000 rows: a second match beyond them is asked about", async () => {
+    const lunches = Array.from({ length: 1100 }, (_, i) => spend(`l${i}`, { what: "Lunch", amount: 10 }));
+    const m = model({ spending: [spend("s-old", { logical_date: "2026-11-20" }), ...lunches, spend("s-new")] });
+    const o = await run(m, "update_spending", { what: "uber", new_amount: 14, source_text: "the uber was $14" });
+    expect(o.status === "needs_input" && o.options).toEqual([
+      "Uber home, $12.00 (Transport), Sun Nov 29 [spending_id s-new]", "Uber home, $12.00 (Transport), Fri Nov 20 [spending_id s-old]",
+    ]);
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("F5 the day named to find the entry doesn't block its new day", async () => {
+    const m = model({ spending: [spend("s1")] });
+    receipt(await run(m, "update_spending", { what: "uber", date: "2026-11-29", new_date: "2026-11-30", source_text: "move the Nov 29 Uber to today" }));
+    expect(m.live("spending")[0].logical_date).toBe("2026-11-30");
+    // Another day written out still has to agree.
+    const m2 = model({ spending: [spend("s1")] });
+    expect(await run(m2, "update_spending", { what: "uber", new_date: "2026-11-30", source_text: "move the Nov 29 Uber to Nov 28" })).toMatchObject({ status: "needs_input" });
+  });
+
+  it("F6 an entry older than a year is found by words and its day, and can be corrected", async () => {
+    const m = model({ spending: [spend("s1", { logical_date: "2025-06-01" })] });
+    const r = receipt(await run(m, "update_spending", { what: "uber", date: "2025-06-01", new_amount: 14, source_text: "the June 1 2025 uber was $14" }));
+    expect(r.changes).toEqual({ amount: { from: 12, to: 14 } });
+  });
+});
+
+describe("follow-ups review round 2", () => {
+  const spend = (id: string, over: Row = {}): Row => ({
+    id, created_at: "2026-11-29T12:00:00Z", logical_date: "2026-11-29", amount: 12, what: "Uber home", category: "Transport",
+    note: null, food_log_id: null, finance_transaction_id: null, deleted_at: null, ...over,
+  });
+
+  it("F12 bank rows are read on their own: 51 newer bank Ubers don't hide the one the owner logged", async () => {
+    const bank = Array.from({ length: 51 }, (_, i) =>
+      spend(`b${i}`, { what: "Uber", logical_date: "2026-11-30", created_at: `2026-11-30T12:${String(i).padStart(2, "0")}:00Z`, finance_transaction_id: `t${i}` }));
+    const m = model({ spending: [spend("s-mine", { logical_date: "2026-11-20" }), ...bank] });
+    const o = await run(m, "update_spending", { what: "uber", new_amount: 14, source_text: "the uber was $14" });
+    expect(o).toMatchObject({ status: "needs_input", options: ["Uber home, $12.00 (Transport), Fri Nov 20 [spending_id s-mine]"] });
+    expect(o.status === "needs_input" && o.question).toContain("More than 50 more were added from a bank transaction");
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("F13 the entry's own stored day isn't set aside: \"that was Nov 29\" doesn't let a different new_date through", async () => {
+    const sid = "00000000-0000-4000-8000-000000000777";
+    const m = model({ spending: [spend(sid)] });
+    const o = await run(m, "update_spending", { spending_id: sid, new_date: "2026-11-28", source_text: "that uber was Nov 29" });
+    expect(o.status === "needs_input" && o.question).toContain("The owner wrote 11-29, which isn");
+    expect(m.writes()).toEqual([]);
+  });
+});
+
+describe("log_spending on a past day", () => {
+  const uber = { amount: 12, what: "uber", category: "Transport", source_text: "uber $12" };
+
+  it("yesterday writes straight away, and the receipt names the day", async () => {
+    const m = model();
+    const r = receipt(await run(m, "log_spending", { ...uber, date: "2026-11-29" }));
+    expect(r).toMatchObject({ logical_date: "2026-11-29", amount: 12 });
+    expect(r.summary).toBe("Spent $12.00, uber (Transport), Nov 29.");
+  });
+
+  it("3 days back asks, naming the day and what's logged; a yes with its token writes to that day", async () => {
+    const m = model();
+    const input = { ...uber, date: "2026-11-27" };
+    const q = await run(m, "log_spending", input);
+    expect(q).toEqual({ status: "needs_input", question: `That's Fri, Nov 27, 3 days ago. Log $12.00 for uber (Transport), Fri Nov 27? [confirm_token ${tokenOf(q)}]` });
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "log_spending", { ...input, ...yes(q) }));
+    expect(m.live("spending")).toMatchObject([{ logical_date: "2026-11-27", amount: 12, what: "uber" }]);
+  });
+
+  it("a yes with another day's token asks again and writes nothing", async () => {
+    const m = model();
+    const q = await run(m, "log_spending", { ...uber, date: "2026-11-27" });
+    const again = await run(m, "log_spending", { ...uber, date: "2026-11-26", ...yes(q) });
+    expect(again.status === "needs_input" && again.question).toContain("That's Thu, Nov 26, 4 days ago.");
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("8 days back is refused, pointing to Finances > Spending; tomorrow is refused", async () => {
+    const m = model();
+    expect(await run(m, "log_spending", { ...uber, date: "2026-11-22" })).toMatchObject({
+      status: "refused", code: "out_of_range", reason: expect.stringContaining("Finances > Spending"),
+    });
+    expect(await run(m, "log_spending", { ...uber, date: "2026-12-01" })).toMatchObject({ status: "refused", code: "out_of_range" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("7 days back is the oldest it logs", async () => {
+    const m = model();
+    const q = await run(m, "log_spending", { ...uber, date: "2026-11-23" });
+    expect(q.status === "needs_input" && q.question).toContain("That's Mon, Nov 23, 7 days ago.");
+  });
+
+  it("a written day that isn't the date passed asks which", async () => {
+    const m = model();
+    const o = await run(m, "log_spending", { amount: 12, what: "uber", date: "2026-11-29", source_text: "uber $12 on Nov 27" });
+    expect(o.status === "needs_input" && o.question).toContain("The owner wrote 11-27");
+    expect(m.writes()).toEqual([]);
   });
 });

@@ -12,7 +12,7 @@ import { fmtDay } from "@/lib/date";
 import { parseMinutes, rpc, saveLeetcode } from "@/lib/agent/tools";
 import { matchTitle } from "@/lib/agent/lcMatch";
 import { leetcodeWarnings } from "@/lib/validate";
-import { ask, dateConflict, dayArg, dayLabel, idArg, isOutcome, likePattern, noChange, NO_SOURCE, ownerDay, ownWords, refused, sameName, sourceText, str } from "./args";
+import { ask, CONFIRM_TOKEN_PROP, confirmGate, dateConflict, dayArg, dayLabel, idArg, isOutcome, likePattern, noChange, NO_SOURCE, ownerDay, ownWords, refused, sameName, sourceText, str } from "./args";
 import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
 
 export const LOG_LEETCODE_TOOL = "mcp:log_leetcode";
@@ -50,9 +50,9 @@ const logLeetcode: ConnectorTool = {
     "Log a LeetCode problem the owner attempted ('Koko eating bananas 25 minutes, solved, no hints'). title is the problem as they named it; it's matched to the TALOS catalog " +
     "(which sets difficulty and topic). result only from their words: solved/done = solved, optimal only if they say optimal, not optimal = suboptimal, gave up/looked at the answer = failed. " +
     "hints: none, small (one or two small hints) or multiple. time_text is the time exactly as written ('25 minutes', '28:14'). notes: any other remark, copied exactly. " +
-    "redo true only if they say to redo it or put it in the redo queue. difficulty and topic only matter for a problem not in the catalog. date only when they named a day (YYYY-MM-DD); leave out for today. " +
+    "redo true only if they say to redo it or put it in the redo queue; the tool then asks the owner to confirm that before logging. difficulty and topic only matter for a problem not in the catalog. date only when they named a day (YYYY-MM-DD); leave out for today. " +
     "Returns saved (with a receipt), needs_input (when it lists problem titles, ask which one they meant and call again with title set to it; for the option ending '(as typed)', " +
-    "call again with as_typed true; when it asks to confirm, call again with confirmed true only if they say yes), or refused (say why).",
+    "call again with as_typed true; when it asks to confirm, call again with confirmed true and the question's confirm_token only if they say yes), or refused (say why).",
   annotations: { readOnlyHint: false, destructiveHint: false },
   inputSchema: {
     type: "object",
@@ -70,6 +70,7 @@ const logLeetcode: ConnectorTool = {
       topic: { type: "string", description: "Only used if the problem isn't in the catalog." },
       date: { type: "string", description: "YYYY-MM-DD, only when the owner named a day. Leave out for today." },
       confirmed: { type: "boolean", description: "True only after the owner said yes to a question this tool asked." },
+      confirm_token: CONFIRM_TOKEN_PROP,
       source_text: { type: "string", description: "Every message the owner sent about this problem, exactly as written, in order, one per line." },
     },
   },
@@ -103,14 +104,19 @@ const logLeetcode: ConnectorTool = {
 
     // Which problem: an exact catalog title or alias, else a clear word match, else the owner picks.
     let name = title;
+    // The catalog entry the write links to, which is the redo queue's key for the problem (else its title).
+    let catalogId: string | null = null;
     const hits = await lookup(db, title);
     if (hits.length > 1) return ask(`"${title}" matches ${hits.length} problems: ${hits.map((h) => h.title).join("; ")}. Which one?`, hits.map((h) => h.title));
     if (!hits.length) {
       if (input.as_typed !== true) {
-        const { data: catalog, error } = await db.from("lc_catalog").select("title, aliases, difficulty");
+        const { data: catalog, error } = await db.from("lc_catalog").select("id, title, aliases, difficulty");
         if (error) throw new Error("couldn't read the LeetCode catalog");
-        const m = matchTitle(title, (catalog ?? []) as { title: string; aliases: string[]; difficulty: string | null }[]);
-        if (m.kind === "match") name = m.entry.title;
+        const m = matchTitle(title, (catalog ?? []) as { id: string; title: string; aliases: string[]; difficulty: string | null }[]);
+        if (m.kind === "match") {
+          name = m.entry.title;
+          catalogId = m.entry.id;
+        }
         if (m.kind === "options") {
           const options = [...m.entries.slice(0, 2).map((e) => e.title), `${title}${AS_TYPED}`];
           return ask(`"${title}" isn't an exact catalog title. Did the owner mean ${options.join(", or ")}?`, options);
@@ -122,13 +128,8 @@ const logLeetcode: ConnectorTool = {
       }
     } else {
       name = hits[0].title;
+      catalogId = hits[0].id;
     }
-
-    // One rule for confirming: everything to approve goes into one question; confirmed true answers all of it.
-    const questions = [...leetcodeWarnings(minutes)];
-    // Redo only when the owner's words name it; otherwise it's part of the question.
-    if (input.redo === true && !/\bre-?do\b/i.test(text)) questions.push(`The owner's words don't mention redo, and this puts ${name} on the redo queue.`);
-    if (questions.length && input.confirmed !== true) return ask(`${questions.join(" ")} Log it like that?`);
 
     const { today } = await ownerDay(db, now);
     const date = dayArg(input.date, today, 60, 0);
@@ -136,9 +137,31 @@ const logLeetcode: ConnectorTool = {
     const conflict = dateConflict(date, text);
     if (conflict) return conflict;
 
-    const out = await saveLeetcode(db, {
-      date, title: name, minutes, hints, result, redo: input.redo === true, notes, difficulty, topic: str(input.topic),
-    }, LOG_LEETCODE_TOOL);
+    // One rule for confirming (confirmGate): everything to approve goes into one question, and its token answers all of it.
+    const questions = [...leetcodeWarnings(minutes)];
+    // Marking redo always needs the owner's yes, whatever their words say ("don't put it in redo"
+    // mentions redo too). The queue holds each problem's latest attempt, so the question says
+    // what the queue will actually show: a backdated attempt behind a later one isn't on it.
+    let later: string[] = [];
+    if (input.redo === true) {
+      // The redo_queue view groups attempts by coalesce(catalog_id, lower(title)): the same key here.
+      const read = db.from("leetcode_log").select("id, title, catalog_id, logical_date").is("deleted_at", null);
+      const { data, error } = await (catalogId ? read.eq("catalog_id", catalogId) : read.ilike("title", likePattern(name)));
+      if (error) throw new Error("couldn't read LeetCode attempts");
+      const sameKey = (r: Row) => (catalogId ? r.catalog_id === catalogId : r.catalog_id == null && sameName(r.title, name));
+      later = ((data ?? []) as Row[]).filter((r) => sameKey(r) && String(r.logical_date) > date).map((r) => String(r.id)).sort();
+      questions.push(later.length
+        ? `This marks the ${dayLabel(date)} attempt of ${name} redo, but it won't be on the redo queue: a later attempt is ${name}'s latest.`
+        : `This puts ${name} on the redo queue.`);
+    }
+    // One write, hashed for the token and sent to the database as it is.
+    const write = { date, title: name, minutes, hints, result, redo: input.redo === true, notes, difficulty, topic: str(input.topic) };
+    const plain = `Log ${name}, ${dayLabel(date)}?`;
+    const gate = confirmGate(input, "log_leetcode", questions.length ? `${questions.join(" ")} Log ${name} like that, ${dayLabel(date)}?` : null,
+      { ...write, later }, plain);
+    if (gate) return gate;
+
+    const out = await saveLeetcode(db, write, LOG_LEETCODE_TOOL);
     if (out?.status === "ambiguous") return ask(`"${name}" matches more than one problem. Which one?`);
     if (out?.status !== "saved" || !out.row) throw new Error("log_leetcode failed");
     const row = out.row;

@@ -27,6 +27,32 @@ Next code.
 - **There are no pre-commit hooks, and no eslint.** Before committing a TypeScript change,
   run `npx tsc --noEmit` and `npm run test:unit`.
 
+## Tools (scripts/)
+
+- **`npm run dev` picks the port.** The main checkout always gets 3000, which the Chrome
+  extension expects. Each worktree gets its own port from 3001 up, remembered in
+  `~/.talos/ports.json`, so several dev servers can run at once.
+  `npm run dev -- --print-port` prints the port without starting the server.
+- **Builders are background Claude sessions, one per change.** Write a brief, then run
+  `npm run builder -- start <name> <brief.md>`. Each builder gets its own worktree in
+  `.claude/worktrees/<name>`, on branch `<name>`, with the env files copied and packages
+  installed. Check on builders with `npm run builder -- status`, and read one's work with
+  `npm run builder -- log <name>`. After a stop, or to answer a question it left in
+  `.builder/progress.md`, run `npm run builder -- resume <name> [message]`.
+  A builder commits but never pushes or merges.
+- **A good brief** gives:
+  - the goal and why it matters;
+  - the files and docs to read;
+  - what's already been ruled out or decided;
+  - what's out of scope;
+  - how to check the work is done.
+  The builder knows only what the brief, `CLAUDE.md` and the code tell it.
+- **After a builder finishes**, review its branch, merge it into `main` yourself, then run
+  `npm run cleanup`. Cleanup lists each worktree and whether it can go: no uncommitted
+  changes, no builder running, and all its work in main, whether merged, rebased or
+  squashed. `npm run cleanup -- --remove` removes those worktrees, and adding
+  `--delete-branches` deletes their branches too. Ask the owner before removing anything.
+
 ## Database (Supabase)
 
 - **`npm run test:db` runs against the linked PRODUCTION project.** Each file in

@@ -13,3 +13,6 @@ data/
 .claude/worktrees/
 .vercel
 .env*
+
+# Builder state (brief, log, progress) inside each builder worktree
+.builder/

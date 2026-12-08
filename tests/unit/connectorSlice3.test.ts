@@ -1089,3 +1089,38 @@ describe("follow-ups review round 1", () => {
     expect(o.status === "needs_input" && o.question).not.toContain("This puts Two Sum on the redo queue.");
   });
 });
+
+describe("follow-ups review round 2", () => {
+  it("F1 a yes whose question has gone is asked the plain question, not written", async () => {
+    const cb = { id: uuid(130), company: "Ramp", kind: "OA", logical_date: TODAY, score: null, outcome: null, debrief: null, deleted_at: null };
+    const m = model({ callbacks: [cb] });
+    const input = { company: "Ramp", kind: "OA", source_text: "Ramp OA today" };
+    const o = await run(m, "log_callback", input);
+    // The duplicate the question was about is removed in TALOS before the owner's yes arrives.
+    m.tables.callbacks[0].deleted_at = "2026-11-30T12:00:00Z";
+    const again = await run(m, "log_callback", { ...input, ...yes(o) });
+    expect(again.status === "needs_input" && again.question).toContain("Ask again: Log Ramp OA, Mon Nov 30?");
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "log_callback", { ...input, ...yes(again) }));
+    expect(m.live("callbacks")).toHaveLength(1);
+  });
+
+  it("F7 the queue's key is the catalog entry: a later as-typed attempt with the same title isn't Two Sum's latest", async () => {
+    const m = model({ lc_catalog: CATALOG, leetcode_log: [attempt(131, "Two Sum", TODAY, { catalog_id: null })] });
+    const o = await run(m, "log_leetcode", { title: "Two Sum", redo: true, date: "2026-11-29", source_text: "two sum yesterday, redo it" });
+    expect(o.status === "needs_input" && o.question).toContain("This puts Two Sum on the redo queue.");
+    receipt(await run(m, "log_leetcode", { title: "Two Sum", redo: true, date: "2026-11-29", source_text: "two sum yesterday, redo it", ...yes(o) }));
+    expect(receiptless(await run(m, "list_redo_queue", {}))).toMatchObject({ items: [{ title: "Two Sum" }] });
+  });
+
+  it("F14 the token covers the difficulty and topic written: a yes for easy doesn't log hard", async () => {
+    const m = model({ lc_catalog: CATALOG });
+    const input = { title: "my own problem", as_typed: true, redo: true, difficulty: "easy", source_text: "my own problem, easy, redo it" };
+    const o = await run(m, "log_leetcode", input);
+    expect(await run(m, "log_leetcode", { ...input, difficulty: "hard", ...yes(o) })).toMatchObject({ status: "needs_input" });
+    expect(await run(m, "log_leetcode", { ...input, topic: "Graphs", ...yes(o) })).toMatchObject({ status: "needs_input" });
+    expect(m.writes()).toEqual([]);
+    receipt(await run(m, "log_leetcode", { ...input, ...yes(o) }));
+    expect(m.live("leetcode_log")[0]).toMatchObject({ difficulty: "easy", redo: true });
+  });
+});

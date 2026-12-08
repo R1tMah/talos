@@ -1097,3 +1097,28 @@ describe("follow-ups review round 1", () => {
     expect(r.changes).toEqual({ amount: { from: 12, to: 14 } });
   });
 });
+
+describe("follow-ups review round 2", () => {
+  const spend = (id: string, over: Row = {}): Row => ({
+    id, created_at: "2026-11-29T12:00:00Z", logical_date: "2026-11-29", amount: 12, what: "Uber home", category: "Transport",
+    note: null, food_log_id: null, finance_transaction_id: null, deleted_at: null, ...over,
+  });
+
+  it("F12 bank rows are read on their own: 51 newer bank Ubers don't hide the one the owner logged", async () => {
+    const bank = Array.from({ length: 51 }, (_, i) =>
+      spend(`b${i}`, { what: "Uber", logical_date: "2026-11-30", created_at: `2026-11-30T12:${String(i).padStart(2, "0")}:00Z`, finance_transaction_id: `t${i}` }));
+    const m = model({ spending: [spend("s-mine", { logical_date: "2026-11-20" }), ...bank] });
+    const o = await run(m, "update_spending", { what: "uber", new_amount: 14, source_text: "the uber was $14" });
+    expect(o).toMatchObject({ status: "needs_input", options: ["Uber home, $12.00 (Transport), Fri Nov 20 [spending_id s-mine]"] });
+    expect(o.status === "needs_input" && o.question).toContain("More than 50 more were added from a bank transaction");
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("F13 the entry's own stored day isn't set aside: \"that was Nov 29\" doesn't let a different new_date through", async () => {
+    const sid = "00000000-0000-4000-8000-000000000777";
+    const m = model({ spending: [spend(sid)] });
+    const o = await run(m, "update_spending", { spending_id: sid, new_date: "2026-11-28", source_text: "that uber was Nov 29" });
+    expect(o.status === "needs_input" && o.question).toContain("The owner wrote 11-29, which isn");
+    expect(m.writes()).toEqual([]);
+  });
+});

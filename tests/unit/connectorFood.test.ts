@@ -484,3 +484,18 @@ describe("follow-ups review round 1", () => {
     expect(again.writes).toEqual([]);
   });
 });
+
+describe("follow-ups review round 2", () => {
+  it("F11 a saved meal's portion question shows the totals, the spending it adds, and the day", async () => {
+    const { out, writes } = await food({ saved_name: "chipotle bowl", servings: 12, source_text: "12 chipotle bowls" });
+    expect(out.status === "needs_input" && out.question).toContain("Log 12 of Chipotle Bowl (7,800 cal, 624 g protein, $174.00 spending), Nov 29?");
+    expect(writes).toEqual([]);
+  });
+
+  it("F11 an estimate's question shows the typed price and the day", async () => {
+    const { out } = await food({
+      name: "pasta", calories_low: 700, calories_high: 950, protein_low: 25, protein_high: 36, price: 22, source_text: "pasta photo, $22",
+    });
+    expect(out.status === "needs_input" && out.question).toContain("Log pasta as an estimate: 700–950 cal, 25–36 g protein, $22.00 spending, Nov 29?");
+  });
+});

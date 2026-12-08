@@ -54,6 +54,9 @@ import { bankApi, useResumeBank, type Bank } from "@/lib/resumeBankData";
 import { useJobTarget, type JobTarget } from "@/lib/resumeData";
 import { copyLatexBlockers, generate, latexToPlain, resolveSection, type CopyBlocker } from "@/lib/resumeTex/index";
 import { dataChanged, showToast, undo } from "@/lib/undo";
+import { fitTarget } from "@/lib/bulletFit/fitTarget";
+import { BulletFit } from "./BulletFit";
+import { BulletFitContext } from "./BulletFitContext";
 import { CopyPrompt } from "./CopyPrompt";
 import { fieldsLabel, LatestTailorDraft, UseAsBase, type BaseSaved } from "./UseAsBase";
 import b from "./builder.module.css";
@@ -146,6 +149,9 @@ function BulletEditor({ title, before, onDone, onCancel }: {
           spellCheck={mode === "plain"}
           aria-label={mode === "raw" ? "Raw LaTeX" : "Plain text"}
         />
+        <div className={b.editorNotes} style={{ paddingBottom: "var(--s-3)" }}>
+          <BulletFit bullet={{ body: text, format: mode === "raw" ? "latex" : "plain" }} mode="live" />
+        </div>
       </div>
     </div>
   );
@@ -279,6 +285,7 @@ function BulletCard({ entry, bullet, bank, tag, problems, open, setOpen, edit, c
           <BulletLine x={bullet} />
           {edited && <span className={b.badge}>{bullet.origin ? "edited" : "added"}</span>}
         </p>
+        <BulletFit bullet={bullet} />
         <span className={b.bulletTools}>
           <button type="button" className="btn btn-sm btn-ghost" onClick={edit}>
             Edit
@@ -321,7 +328,9 @@ function BulletCard({ entry, bullet, bank, tag, problems, open, setOpen, edit, c
                 onClick={() => (change((x) => ({ ...x, body: o.body, format: o.format === "latex" ? "latex" : "plain", bankId: o.id })), setOpen(null))}
               >
                 <BulletLine x={{ body: o.body, format: o.format === "latex" ? "latex" : "plain" }} />
-                <span className={b.pickMeta}>{o.tags.map((t) => BANK_TAGS.find((x) => x.tag === t)?.label ?? t).join(", ") || "untagged"}</span>
+                <span className={b.pickMeta}>
+                  <BulletFit bullet={o} mode="still" /> {o.tags.map((t) => BANK_TAGS.find((x) => x.tag === t)?.label ?? t).join(", ") || "untagged"}
+                </span>
               </button>
             ))
           )}
@@ -447,7 +456,9 @@ function EntryCard({ entry, canUp, canDown, bank, tag, blockers, open, setOpen, 
                     }
                   >
                     <BulletLine x={{ body: o.body, format: o.format === "latex" ? "latex" : "plain" }} />
-                    <span className={b.pickMeta}>{o.tags.map((t) => BANK_TAGS.find((x) => x.tag === t)?.label ?? t).join(", ") || "untagged"}</span>
+                    <span className={b.pickMeta}>
+                      <BulletFit bullet={o} mode="still" /> {o.tags.map((t) => BANK_TAGS.find((x) => x.tag === t)?.label ?? t).join(", ") || "untagged"}
+                    </span>
                   </button>
                 ))
               )}
@@ -718,6 +729,7 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
   }, [fallback]);
 
   const selection = useMemo(() => toSelection(draft, bank, template.sectionOrder), [draft, bank, template.sectionOrder]);
+  const fit = useMemo(() => fitTarget([template]), [template]);
   const blockers = useMemo(() => copyLatexBlockers(selection, template.sectionOrder), [selection, template.sectionOrder]);
   const texNow = useMemo(
     () => (fallback === null ? null : generate({ preambleTex: template.preambleTex, headerTex: template.headerTex, skillsOpenTex: template.skillsOpenTex, sectionOrder: template.sectionOrder }, selection)),
@@ -776,6 +788,7 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
   useEffect(() => () => onFullScreen?.(false), [onFullScreen]);
   if (editing && editingEntry) {
     return (
+      <BulletFitContext.Provider value={fit}>
       <BulletEditor
         title={editingBullet ? `Edit bullet · ${fieldsLabel(editingEntry.fields)}` : `New bullet · ${fieldsLabel(editingEntry.fields)}`}
         before={editingBullet}
@@ -791,6 +804,7 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
           }
         }}
       />
+      </BulletFitContext.Provider>
     );
   }
 
@@ -815,6 +829,7 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
   };
 
   const layout = (
+    <BulletFitContext.Provider value={fit}>
       <div className={b.layout}>
         <div className={b.main}>
           <section className="card">
@@ -937,6 +952,7 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
           )}
         </aside>
       </div>
+    </BulletFitContext.Provider>
   );
 
   if (!job) return layout;

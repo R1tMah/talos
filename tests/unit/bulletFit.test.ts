@@ -229,6 +229,11 @@ describe("calibration", () => {
     expect(lineFit({ body: near, format: "latex" }, bulletLayout(JAKE, flipped)).lines).toBe(2);
   });
 
+  it("leaves out a bound a short bullet gives, which says nothing about the line", () => {
+    const wide = calibrate(null, { body: near, format: "latex" }, layout, 1);
+    expect(calibrate(wide, { body: "Led a team", format: "plain" }, layout, 1)).toEqual(wide);
+  });
+
   it("reads a stored value defensively", () => {
     expect(readCalibration(null)).toBeNull();
     expect(readCalibration({ min: "5" })).toBeNull();

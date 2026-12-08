@@ -6,7 +6,7 @@
 // here changes the bank only, never an application's saved resume.
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
 import {
   BANK_TAGS,
@@ -27,6 +27,9 @@ import {
 import { bankApi, useResumeBank, type BankWrite, type BulletSearch, type EntryFields, type SkillLineRow, type TemplateRow } from "@/lib/resumeBankData";
 import { SKILLS_OPEN } from "@/lib/resumeTex";
 import { showToast } from "@/lib/undo";
+import { fitTarget } from "@/lib/bulletFit/fitTarget";
+import { BulletFit } from "./BulletFit";
+import { BulletFitContext } from "./BulletFitContext";
 import { Snippet } from "./JdSearch";
 import { BaseLink } from "./UseAsBase";
 import { resumeHref } from "@/lib/resumeTab";
@@ -125,6 +128,7 @@ function BulletForm({
         onChange={(e) => setBody(e.target.value)}
       />
       <Warnings body={body} format={format} />
+      <BulletFit bullet={{ body, format }} mode="live" />
       <div className={s.row}>
         <div className="seg" role="group" aria-label="Format">
           <button type="button" aria-pressed={format === "plain"} onClick={() => setFormat("plain")}>
@@ -177,6 +181,7 @@ function BulletItem({ b }: { b: BankBulletRow }) {
     <li className={s.bullet}>
       <p className={`${s.bulletBody} ${b.format === "latex" ? s.code : ""}`}>{b.body}</p>
       <span className={s.tags}>
+        <BulletFit bullet={b} />
         {b.format === "latex" && <span className="tag tag-outline">LaTeX</span>}
         <TagChips tags={b.tags} />
       </span>
@@ -707,6 +712,7 @@ function BankSearch({ refresh }: { refresh: unknown }) {
  */
 export function ResumeBank({ part }: { part: "bank" | "templates" }) {
   const { data, state, reload } = useResumeBank();
+  const fit = useMemo(() => (data ? fitTarget(data.templates) : null), [data]);
   if (state === "failed" && !data) {
     return (
       <p role="alert" className="muted">
@@ -730,16 +736,21 @@ export function ResumeBank({ part }: { part: "bank" | "templates" }) {
   }
   const groups = groupBank(data.entries, data.bullets);
   return (
-    <>
+    <BulletFitContext.Provider value={fit}>
       <p className="faint" style={{ margin: 0, fontSize: "var(--t-sm)" }}>
         Your own bullets, by entry. Editing here changes the bank only; a resume already saved with an application never changes. To change a base
         resume, use <Link href={resumeHref("base")}>Base</Link>.
       </p>
+      {fit && (
+        <p className="faint" style={{ margin: 0, fontSize: "var(--t-sm)" }}>
+          Wraps and Nearly full flag bullets that probably don&apos;t fit their line, estimated in the {fit.template.name} template&apos;s font and width.
+        </p>
+      )}
       <BankSearch refresh={data} />
       {groups.map((g) => (
         <EntryGroup key={g.kind} kind={g.kind} label={g.label} entries={g.entries} />
       ))}
       <SkillLines lines={data.skillLines} />
-    </>
+    </BulletFitContext.Provider>
   );
 }

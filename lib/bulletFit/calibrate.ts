@@ -24,5 +24,7 @@ export function calibrate(
   const out: LineFitCalibration = { min, ...(max !== undefined ? { max } : {}) };
   if (cal?.min !== undefined && cal.min > min && (max === undefined || cal.min < max)) out.min = cal.min;
   if (cal?.max !== undefined && cal.max > out.min! && (out.max === undefined || cal.max < out.max)) out.max = cal.max;
+  // The database keeps bounds to 50-2000pt; one outside says nothing about a resume's line.
+  for (const k of ["min", "max"] as const) if (out[k] !== undefined && (out[k] < 50 || out[k] > 2000)) delete out[k];
   return out;
 }

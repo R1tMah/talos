@@ -1699,6 +1699,7 @@ export type Database = {
           deleted_at: string | null
           header_tex: string
           id: string
+          line_fit: Json | null
           name: string
           preamble_tex: string
           skills_open_tex: string
@@ -1712,6 +1713,7 @@ export type Database = {
           deleted_at?: string | null
           header_tex?: string
           id?: string
+          line_fit?: Json | null
           name: string
           preamble_tex?: string
           skills_open_tex?: string
@@ -1725,6 +1727,7 @@ export type Database = {
           deleted_at?: string | null
           header_tex?: string
           id?: string
+          line_fit?: Json | null
           name?: string
           preamble_tex?: string
           skills_open_tex?: string
@@ -2815,6 +2818,7 @@ export type Database = {
       apply_inbox_update: { Args: { p_id: string }; Returns: Json }
       save_saved_spend: { Args: { p_name: string; p_aliases: string[]; p_amount: number | null; p_category: string; p_tool?: string; p_meal_id?: string | null }; Returns: Json }
       update_saved_spend: { Args: { p_id: string; p_name: string; p_aliases: string[]; p_amount: number | null; p_category: string; p_tool?: string; p_meal_id?: string | null; p_set_meal?: boolean }; Returns: Json }
+      set_resume_template_line_fit: { Args: { p_id: string; p_line_fit: Json | null; p_tool?: string }; Returns: Json }
       set_meal_spend: { Args: { p_meal_id: string; p_spend_id: string | null; p_tool?: string; p_amount_if_blank?: number | null }; Returns: Json }
       undo_actions: { Args: { p_ids: string[]; p_main: string }; Returns: Json }
       unlink_meal_spends: { Args: { p_meal_id: string; p_except: string | null; p_tool: string }; Returns: string }

@@ -27,7 +27,7 @@ export type RecruitingSpecial = "interviews" | "resume";
 export function Recruiting({ initial, special: startOn }: { initial: GroupTabName<"recruiting"> | null; special?: RecruitingSpecial | null }) {
   const { current, options, pick } = useGroupTab("recruiting", initial);
   const [special, setSpecial] = useState<RecruitingSpecial | null>(startOn ?? null);
-  const archived = useArchivedTabs();
+  const { archived } = useArchivedTabs();
   // Interviews joins the switch unless every one of its tabs is archived.
   const interviewsShown = special === "interviews" || GROUPS.interviews.some((t) => !archived?.has(t.key));
   const group = options.length ? options : [{ value: current.tab, label: GROUPS.recruiting.find((t) => t.tab === current.tab)!.label }];

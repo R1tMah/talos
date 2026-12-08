@@ -1999,6 +1999,7 @@ export type Database = {
           calorie_target: number
           confidence_threshold: number
           context_blurb: string | null
+          eod_from_hour: number
           id: number
           protein_target_g: number
           resume_prompt: string | null
@@ -2010,6 +2011,7 @@ export type Database = {
           calorie_target?: number
           confidence_threshold?: number
           context_blurb?: string | null
+          eod_from_hour?: number
           id?: number
           protein_target_g?: number
           resume_prompt?: string | null
@@ -2021,6 +2023,7 @@ export type Database = {
           calorie_target?: number
           confidence_threshold?: number
           context_blurb?: string | null
+          eod_from_hour?: number
           id?: number
           protein_target_g?: number
           resume_prompt?: string | null

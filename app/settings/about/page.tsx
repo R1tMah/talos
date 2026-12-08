@@ -18,7 +18,7 @@ import { createClient } from "@/utils/supabase/client";
  * built-in text (public.about_edits), and an emptied box goes back to the built-in text.
  */
 export default function AboutPage() {
-  const archived = useArchivedTabs();
+  const { archived, failed: archivedFailed } = useArchivedTabs();
   const { edits, save } = useAboutEdits();
   const [watch, setWatch] = useState<AboutWatchTab[] | null | undefined>(undefined);
   const [copied, setCopied] = useState<"" | "Copied" | "Failed">("");
@@ -32,7 +32,7 @@ export default function AboutPage() {
       .then(({ data, error }) => setWatch(error ? null : data.map((r) => ({ title: r.title, kind: r.kind as WatchKind, enabled: r.enabled }))));
   }, []);
 
-  const loading = archived == null || watch === undefined || edits === undefined;
+  const loading = (archived == null && !archivedFailed) || watch === undefined || edits === undefined;
   const sections = useMemo(() => aboutSections(archived ?? new Set(), watch ?? null, edits ?? {}), [archived, watch, edits]);
   const defaults = useMemo(() => aboutDefaults(), []);
 
@@ -96,6 +96,7 @@ export default function AboutPage() {
       ) : (
         <>
           {edits === null && <p className="muted">Couldn&apos;t load your edits, so this is the built-in text.</p>}
+          {!archived && <p className="muted">Couldn&apos;t load which tabs are archived, so every tab is listed.</p>}
           {sections.map((s) => (
             <section key={s.title} className="card pad about-section">
               <span className="label">

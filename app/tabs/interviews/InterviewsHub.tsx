@@ -21,7 +21,7 @@ const hrefOf = (key: TabKey) => `/tabs/interviews?tab=${GROUPS.interviews.find((
 export function InterviewsHub({ switcher }: { switcher?: ReactNode }) {
   const { data: stats, failed } = useHomeStats();
   const mocks = useMockHistory();
-  const archived = useArchivedTabs();
+  const { archived } = useArchivedTabs();
   const shown = (k: TabKey) => !archived?.has(k);
   const pending = failed ? "Failed" : "–";
 

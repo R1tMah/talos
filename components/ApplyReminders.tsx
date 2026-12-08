@@ -9,6 +9,7 @@ import { showToast } from "@/lib/undo";
 import { FormSheet } from "./FormSheet";
 import { AttachmentCount } from "./resume/JobAttachments";
 import { IconCheck, IconPlus, IconX } from "./Icons";
+import { LoadFailed } from "./LoadFailed";
 import { Tag } from "./ui";
 
 /**
@@ -17,7 +18,7 @@ import { Tag } from "./ui";
  * with an Add button. Check = record the application; X = dismiss.
  */
 export function ApplyReminders({ variant }: { variant: "banner" | "list" }) {
-  const { rows } = useReminders();
+  const { rows, failed, reload } = useReminders();
   // The paperclip on items with attachments (the list only; the banner stays compact).
   const attachments = useAttachmentCounts(rows, variant === "list");
   const [applying, setApplying] = useState<Reminder | null>(null);
@@ -28,8 +29,8 @@ export function ApplyReminders({ variant }: { variant: "banner" | "list" }) {
     else if (r.status !== "saved") showToast({ text: "Failed", tone: "error" });
   };
 
-  if (!rows) return null;
-  if (variant === "banner" && rows.length === 0) return null;
+  if (!rows && !failed) return null;
+  if (variant === "banner" && rows?.length === 0) return null;
 
   return (
     <>
@@ -42,7 +43,9 @@ export function ApplyReminders({ variant }: { variant: "banner" | "list" }) {
             </button>
           )}
         </div>
-        {rows.length === 0 ? (
+        {!rows ? (
+          <LoadFailed onRetry={reload} />
+        ) : rows.length === 0 ? (
           <p className="faint" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
             Nothing to apply to.
           </p>

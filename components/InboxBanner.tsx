@@ -8,15 +8,18 @@ import { useCallback, useEffect, useState } from "react";
 import { bannerDetail, bannerText, isEmailKind, type PendingUpdate } from "@/lib/inbox";
 import { dataChanged, showToast } from "@/lib/undo";
 import { createClient } from "@/utils/supabase/client";
+import { LoadFailed } from "./LoadFailed";
 
 export function InboxBanner() {
   const [items, setItems] = useState<PendingUpdate[]>([]);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
-    const { data } = await createClient().from("pending_inbox_updates")
+    const { data, error } = await createClient().from("pending_inbox_updates")
       .select("id, kind, company, role, email_date, subject, sender, application_id, proposed_status").order("created_at");
-    setItems((data ?? []).filter((u): u is PendingUpdate => isEmailKind(u.kind)));
+    setFailed(!!error);
+    if (!error) setItems(data.filter((u): u is PendingUpdate => isEmailKind(u.kind)));
   }, []);
 
   useEffect(() => {
@@ -27,6 +30,17 @@ export function InboxBanner() {
   }, [load]);
 
   const u = items[0];
+  // Updates already showing stay up; with none, a failed read must not look like "no updates".
+  if (!u && failed) {
+    return (
+      <div className="inbox-banner card">
+        <div className="inbox-banner-head">
+          <span className="label">From your inbox</span>
+        </div>
+        <LoadFailed onRetry={load} />
+      </div>
+    );
+  }
   if (!u) return null;
 
   const done = () => setItems((xs) => xs.slice(1));

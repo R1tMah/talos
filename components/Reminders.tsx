@@ -6,6 +6,7 @@ import { generalRemindersApi, useGeneralReminders, type GeneralReminder } from "
 import { showToast } from "@/lib/undo";
 import { FormSheet } from "./FormSheet";
 import { IconCheck, IconPlus, IconX } from "./Icons";
+import { LoadFailed } from "./LoadFailed";
 import { Tag } from "./ui";
 
 /** "Due Oct 25", "Due today", "Overdue, Oct 20": the date only, no nudging. */
@@ -19,13 +20,13 @@ export function dueText(due: string, today: string) {
  * Check = done, X = dismiss, tap = edit. Text is saved exactly as typed.
  */
 export function Reminders() {
-  const { rows } = useGeneralReminders();
+  const { rows, failed, reload } = useGeneralReminders();
   const [sheet, setSheet] = useState<GeneralReminder | "new" | null>(null);
   const today = logicalToday();
 
   const report = (r: { status: string }) => r.status !== "saved" && showToast({ text: "Failed", tone: "error" });
 
-  if (!rows) return null;
+  if (!rows && !failed) return null;
 
   return (
     <>
@@ -36,7 +37,9 @@ export function Reminders() {
             <IconPlus size={14} /> Add
           </button>
         </div>
-        {rows.length === 0 ? (
+        {!rows ? (
+          <LoadFailed onRetry={reload} />
+        ) : rows.length === 0 ? (
           <p className="faint" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
             Nothing to remember.
           </p>

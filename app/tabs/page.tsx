@@ -6,6 +6,7 @@ import { createClient } from "@/utils/supabase/client";
 import { ApplyReminders } from "@/components/ApplyReminders";
 import { Reminders } from "@/components/Reminders";
 import { IconChevron } from "@/components/Icons";
+import { LoadFailed } from "@/components/LoadFailed";
 import { StatCard } from "@/components/StatCard";
 import { ScreenHeader } from "@/components/ui";
 import { fmtDay, fmtNum, logicalToday, toISO, weekStart } from "@/lib/date";
@@ -23,22 +24,22 @@ import { ARCHIVABLE, ONCE_IN_A_WHILE, type TabKey } from "@/lib/tabs";
 import { dayBounds, dayRecord, daySummary, fmtChange, fmtRecord } from "@/lib/chess";
 import { useChess } from "@/lib/chessData";
 
-/** The current season's name and how many seasons there are, for the Long Term card. */
 /** How many future letters are sealed and when the next unlocks (dates only, never text). */
 function useSealedSummary() {
-  const [v, setV] = useState<{ sealed: number; next: string | null } | null>(null);
+  const [v, setV] = useState<{ sealed: number; next: string | null } | "failed" | null>(null);
   useEffect(() => {
     createClient().from("future_letters").select("deliver_at").is("opened_at", null).order("deliver_at")
-      .then(({ data }) => data && setV({ sealed: data.length, next: data[0]?.deliver_at ?? null }));
+      .then(({ data, error }) => setV(error ? "failed" : { sealed: data.length, next: data[0]?.deliver_at ?? null }));
   }, []);
   return v;
 }
 
+/** The current season's name and how many seasons there are, for the Long Term card. */
 function useSeasonSummary() {
-  const [v, setV] = useState<{ current: string | null; count: number } | null>(null);
+  const [v, setV] = useState<{ current: string | null; count: number } | "failed" | null>(null);
   useEffect(() => {
     createClient().from("seasons").select("name, position").is("deleted_at", null).order("position", { ascending: false })
-      .then(({ data }) => data && setV({ current: data[0]?.name ?? null, count: data.length }));
+      .then(({ data, error }) => setV(error ? "failed" : { current: data[0]?.name ?? null, count: data.length }));
   }, []);
   return v;
 }
@@ -57,11 +58,12 @@ export default function TabsPage() {
   const cbs = stats?.callbacks;
   const runs = stats?.runs;
   // Archived tabs drop off the grid and sit in the accordion at the bottom.
-  const archived = useArchivedTabs();
+  const { archived, failed: archivedFailed, reload: reloadArchived } = useArchivedTabs();
   // Which rows each card shows (Settings > Home cards); defaults until it loads.
   const { config: cards } = useHomeCards();
   const liftoff = useLiftsSummary(weekStart(logicalToday()));
-  const seasons = useSeasonSummary();
+  const seasonsRead = useSeasonSummary();
+  const seasons = seasonsRead === "failed" ? null : seasonsRead;
   const longTerm = useLongTermReminders();
   // The next long-term reminder still waiting to show up on TALOS.
   const nextUp = longTerm.rows?.find((r) => !r.surfaced);
@@ -73,7 +75,8 @@ export default function TabsPage() {
   const journalCount = stats ? journals.reduce((a, j) => a + stats.notes[j.key].n, 0) : null;
   // Occasional tabs, folded away under "Once in a while": Learning and Long Term (unless archived), Long-Term Reminders, Future Letters and the sites.
   const occasional = (shown("learning") ? 1 : 0) + (shown("longterm") ? 1 : 0) + 2 + ONCE_IN_A_WHILE.length;
-  const letters = useSealedSummary();
+  const lettersRead = useSealedSummary();
+  const letters = lettersRead === "failed" ? null : lettersRead;
   // Learning: lessons due today across curriculums, and the soonest one coming up.
   const learning = useCurriculums();
   const due = learning.rows ? dueToday(learning.rows) : [];
@@ -104,7 +107,7 @@ export default function TabsPage() {
             { key: "thisWeek", label: `This wk${w?.thisWeek ? `, ${w.thisWeek.n}d` : ""}`, value: w?.thisWeek?.avg.toFixed(1) ?? "–" },
             { key: "lastWeek", label: "Last wk", value: w?.lastWeek?.avg.toFixed(1) ?? "–" },
             // Lifts lives in Weight (Weight | Lifts).
-            { key: "lifts", label: "Workouts this wk", value: liftoff.data ? liftoff.data.week : "–" },
+            { key: "lifts", label: "Workouts this wk", value: liftoff.data ? liftoff.data.week : liftoff.failed ? "Failed" : "–" },
           ])}
         />
         <StatCard
@@ -205,7 +208,7 @@ export default function TabsPage() {
               compact
               title="Long Term"
               href="/tabs/long-term"
-              value={seasons ? seasons.count : pending}
+              value={seasons ? seasons.count : seasonsRead === "failed" ? "Failed" : "–"}
               unit={seasons ? (seasons.count === 1 ? "season" : "seasons") : undefined}
               rows={pickRows("longterm", cards, [{ key: "current", label: "Current", value: seasons?.current ?? "–" }])}
             />
@@ -222,7 +225,7 @@ export default function TabsPage() {
             compact
             title="Future Letters"
             href="/tabs/letters"
-            value={letters ? letters.sealed : "–"}
+            value={letters ? letters.sealed : lettersRead === "failed" ? "Failed" : "–"}
             unit={letters ? "sealed" : undefined}
             rows={pickRows("letters", cards, [{ key: "next", label: "Next unlocks", value: letters?.next ? fmtDay(toISO(new Date(letters.next))) : "–" }])}
           />
@@ -232,6 +235,13 @@ export default function TabsPage() {
         </div>
       </details>
 
+      {/* Until archived tabs load, every tab shows; a failed read says so rather than pass for "none archived". */}
+      {!archived && archivedFailed && (
+        <section className="card pad" aria-label="Archived">
+          <span className="label">Archived</span>
+          <LoadFailed onRetry={reloadArchived} />
+        </section>
+      )}
       {archivedTabs.length > 0 && (
         <details className="card archived-acc">
           <summary>

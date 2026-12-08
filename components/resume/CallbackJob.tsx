@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "@/components/FormSheet";
+import { LoadFailed } from "@/components/LoadFailed";
 import { useJobTarget } from "@/lib/resumeData";
 import { createClient } from "@/utils/supabase/client";
 import { JobAttachmentsSection } from "./JobAttachments";
@@ -10,14 +11,15 @@ import { JobDescriptionSection } from "./JobDescription";
 import { ResumeFilesSection } from "./ResumeFiles";
 import s from "./resume.module.css";
 
-/** The application a callback is tied to, if any. */
+/** The application a callback is tied to: its id, null for none, undefined while loading. */
 function useCallbackApplication(callbackId: string) {
-  const [appId, setAppId] = useState<string | null | undefined>(undefined);
-  useEffect(() => {
+  const [appId, setAppId] = useState<string | null | "failed" | undefined>(undefined);
+  const reload = useCallback(() => {
     createClient().from("callbacks").select("application_id").eq("id", callbackId).maybeSingle()
-      .then(({ data, error }) => setAppId(error ? null : (data?.application_id ?? null)));
+      .then(({ data, error }) => setAppId(error ? "failed" : (data?.application_id ?? null)));
   }, [callbackId]);
-  return appId;
+  useEffect(reload, [reload]);
+  return { appId, reload };
 }
 
 /** The job description, resume files and attachments of one application, read-only, with a link to edit them. */
@@ -46,8 +48,10 @@ export function ApplicationJobPanel({ applicationId, link = true }: { applicatio
  * Callbacks not tied to an application show nothing.
  */
 export function CallbackJob({ callbackId, variant }: { callbackId: string; variant: "inline" | "button" }) {
-  const appId = useCallbackApplication(callbackId);
+  const { appId, reload } = useCallbackApplication(callbackId);
   const [open, setOpen] = useState(false);
+  // A failed read isn't "not tied to an application": say so, or the Job rows just vanish.
+  if (appId === "failed") return <LoadFailed onRetry={reload} />;
   if (!appId) return null;
   if (variant === "inline") return <ApplicationJobPanel applicationId={appId} />;
   return (

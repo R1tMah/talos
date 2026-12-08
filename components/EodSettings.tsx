@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { DEFAULT_PROMPT, EOD_TARGETS, isEodTarget, type EodQuestion } from "@/lib/eod";
 import { eodApi, loadEodAnswers, loadEodQuestions, type PastAnswer } from "@/lib/eodData";
 import { fmtDay } from "@/lib/date";
+import { LoadFailed } from "./LoadFailed";
 
 const MAX_PROMPT = 200;
 
@@ -19,8 +20,8 @@ export function EodSettings() {
 
   const load = useCallback(async () => {
     const [data, answers] = await Promise.all([loadEodQuestions(), loadEodAnswers()]);
+    setFailed(!data);
     if (data) setQs(data);
-    else setFailed(true);
     if (answers) setPast(answers);
   }, []);
   useEffect(() => {
@@ -37,7 +38,7 @@ export function EodSettings() {
     }
   };
 
-  if (failed) return <p role="alert" className="muted">Failed to load your questions.</p>;
+  if (failed && !qs) return <LoadFailed onRetry={load} />;
   if (!qs) return <p className="faint">Loading…</p>;
 
   const set = (id: string, change: Partial<EodQuestion>) => qs.map((q) => (q.id === id ? { ...q, ...change } : q));

@@ -9,7 +9,7 @@ import { IconArchive } from "./Icons";
 
 /** Header button: archive this tab (confirmed first). Hidden while it's archived. */
 export function ArchiveButton({ tab }: { tab: TabKey }) {
-  const archived = useArchivedTabs();
+  const { archived } = useArchivedTabs();
   const [asking, setAsking] = useState(false);
   if (!archived || archived.has(tab)) return null;
   const label = tabLabel(tab);
@@ -47,7 +47,7 @@ export function ArchiveButton({ tab }: { tab: TabKey }) {
 
 /** Slim bar at the top of an archived tab, with Unarchive. Renders nothing otherwise. */
 export function ArchivedBar({ tab }: { tab: TabKey }) {
-  const archived = useArchivedTabs();
+  const { archived } = useArchivedTabs();
   if (!archived?.has(tab)) return null;
   return (
     <div className="card archived-bar" role="status">

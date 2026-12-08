@@ -1549,7 +1549,7 @@ select.input {
   font-size: var(--t-xs);
 }
 
-/* The EOD button: top right of Chat, from 10 PM. Kept inside the chat column on wide screens. */
+/* The EOD button: top right of Chat, from the hour set in Settings > End of day. Kept inside the chat column on wide screens. */
 .eod-fab {
   position: fixed;
   z-index: 20;

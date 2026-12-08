@@ -117,11 +117,14 @@ export interface EodReminder {
 }
 
 /**
- * The EOD button shows from 10 PM until the app's day rolls over at 4 AM
- * (a 1 AM session is still "tonight").
+ * The EOD button shows from the owner's start hour (settings.eod_from_hour, 10 PM unless
+ * changed) until the app's day rolls over at 4 AM (a 1 AM session is still "tonight").
+ * The hours offered match the column's check: a whole hour, 5 PM to 11 PM.
  */
-export const EOD_FROM_HOUR = 22;
-export const isEodTime = (now = new Date()) => now.getHours() >= EOD_FROM_HOUR || now.getHours() < 4;
+export const DEFAULT_EOD_FROM_HOUR = 22;
+export const EOD_FROM_HOURS = [17, 18, 19, 20, 21, 22, 23];
+export const isEodFromHour = (v: unknown): v is number => typeof v === "number" && EOD_FROM_HOURS.includes(v);
+export const isEodTime = (now = new Date(), fromHour = DEFAULT_EOD_FROM_HOUR) => now.getHours() >= fromHour || now.getHours() < 4;
 
 /** A tab entry read from an answer (a weigh-in, a run, a LeetCode problem), as the card shows it. */
 export interface EodEntry {

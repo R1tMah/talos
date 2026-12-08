@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { draftFromAnswers, draftFromOneShot, fromCheck, needsModel, spendingText, toolsFor, type Extraction } from "@/lib/agent/eod";
 import { TOOLS, type Db } from "@/lib/agent/tools";
-import { DEFAULT_PROMPT, EOD_TARGETS, eodCommand, isCancel, isEodTime, isSkip, isToolTarget, type EodTarget } from "@/lib/eod";
+import { DEFAULT_EOD_FROM_HOUR, DEFAULT_PROMPT, EOD_FROM_HOURS, EOD_TARGETS, eodCommand, isCancel, isEodFromHour, isEodTime, isSkip, isToolTarget, type EodTarget } from "@/lib/eod";
 
 const none: Extraction = { work_journal: null, personal_journal: null, content_idea: null, talos_idea: null, spending: [] };
 
@@ -131,9 +131,9 @@ describe("EOD: one-shot messages", () => {
   });
 });
 
-describe("EOD: the 10 PM button", () => {
+describe("EOD: the button's start hour", () => {
   const at = (h: number, m = 0) => new Date(2026, 10, 6, h, m);
-  it("shows from 10 PM until the 4 AM day change", () => {
+  it("shows from 10 PM until the 4 AM day change by default", () => {
     expect(isEodTime(at(21, 59))).toBe(false);
     expect(isEodTime(at(22, 0))).toBe(true);
     expect(isEodTime(at(23, 30))).toBe(true);
@@ -141,6 +141,35 @@ describe("EOD: the 10 PM button", () => {
     expect(isEodTime(at(3, 59))).toBe(true);
     expect(isEodTime(at(4, 0))).toBe(false);
     expect(isEodTime(at(13, 0))).toBe(false);
+  });
+
+  it("starts at the owner's hour instead, and still ends at 4 AM", () => {
+    expect(isEodTime(at(18, 59), 19)).toBe(false);
+    expect(isEodTime(at(19, 0), 19)).toBe(true);
+    expect(isEodTime(at(21, 0), 19)).toBe(true);
+    expect(isEodTime(at(3, 59), 19)).toBe(true);
+    expect(isEodTime(at(4, 0), 19)).toBe(false);
+    expect(isEodTime(at(22, 30), 23)).toBe(false);
+    expect(isEodTime(at(23, 0), 23)).toBe(true);
+    expect(isEodTime(at(17, 0), 17)).toBe(true);
+    expect(isEodTime(at(16, 59), 17)).toBe(false);
+  });
+
+  it("offers whole hours from 5 PM to 11 PM, the same range the database allows, with 10 PM among them", () => {
+    expect(EOD_FROM_HOURS).toEqual([17, 18, 19, 20, 21, 22, 23]);
+    expect(EOD_FROM_HOURS).toContain(DEFAULT_EOD_FROM_HOUR);
+    for (const h of EOD_FROM_HOURS) expect(isEodFromHour(h)).toBe(true);
+    for (const bad of [16, 24, 0, 3, 21.5, "21", null, undefined, NaN]) expect(isEodFromHour(bad)).toBe(false);
+  });
+
+  it("the migration's check and update_settings use the same range", async () => {
+    const { readFileSync } = await import("node:fs");
+    const sql = readFileSync(new URL("../../supabase/migrations/20261208170000_eod_from_hour.sql", import.meta.url), "utf8");
+    const lo = Math.min(...EOD_FROM_HOURS);
+    const hi = Math.max(...EOD_FROM_HOURS);
+    expect(sql.match(/eod_from_hour between \d+ and \d+/g)).toEqual([`eod_from_hour between ${lo} and ${hi}`]);
+    expect(sql.match(/v_hour::numeric between \d+ and \d+/g)).toEqual([`v_hour::numeric between ${lo} and ${hi}`]);
+    expect(sql).toContain(`default ${DEFAULT_EOD_FROM_HOUR}`);
   });
 });
 

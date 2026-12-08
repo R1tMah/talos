@@ -51,6 +51,7 @@ function start(args) {
   if (existsSync(dir)) die(`${dir} already exists. Use \`resume ${name}\`, or \`npm run cleanup\` first.`);
   if (branchExists(name)) die(`branch ${name} already exists; pick another name`);
   const from = flag(args, "--from") ?? "main";
+  claudeBin(); // before making anything, so a missing claude leaves nothing to clean up
 
   git(["worktree", "add", "-b", name, dir, from], main);
   // Env files are gitignored, so a new worktree has none; the app and tests need them.
@@ -59,7 +60,12 @@ function start(args) {
   }
   console.log("Installing packages…");
   const install = spawnSync("npm", ["ci", "--prefer-offline", "--no-audit", "--no-fund"], { cwd: dir, stdio: "inherit" });
-  if (install.status !== 0) die(`npm ci failed in ${dir}; fix it and run \`resume ${name}\``);
+  if (install.status !== 0) {
+    // Nothing has run in it yet, so take it all back: then a plain `start` works again.
+    git(["worktree", "remove", "--force", dir], main);
+    git(["branch", "-D", name], main);
+    die(`npm ci failed, so the ${name} worktree and branch were removed. Fix the install, then run \`start\` again.`);
+  }
 
   mkdirSync(join(dir, ".builder"), { recursive: true });
   copyFileSync(brief, join(dir, ".builder", "brief.md"));
@@ -85,7 +91,9 @@ function status() {
 
 function log(args) {
   const state = stateOf(args[0]);
-  const lines = readFileSync(join(state.dir, "log.jsonl"), "utf8").split("\n");
+  const file = join(state.dir, "log.jsonl");
+  if (!existsSync(file)) die(`${args[0]} has no log yet: Claude hasn't started in it`);
+  const lines = readFileSync(file, "utf8").split("\n");
   const out = [];
   for (const line of lines) {
     let event;
@@ -128,10 +136,7 @@ function stop(args) {
 
 function launch(name, claudeArgs) {
   const dir = worktreeDir(name);
-  const bin = process.env.CLAUDE_BIN ?? "claude";
-  if (spawnSync("sh", ["-c", 'command -v "$1"', "sh", bin]).status !== 0) {
-    die(`can't find \`${bin}\`. Install Claude Code, or set CLAUDE_BIN to its path.`);
-  }
+  const bin = claudeBin();
   const logFd = openSync(join(dir, ".builder", "log.jsonl"), "a");
   const child = spawn(
     bin,
@@ -140,6 +145,14 @@ function launch(name, claudeArgs) {
   );
   writeFileSync(join(dir, ".builder", "pid"), String(child.pid));
   child.unref();
+}
+
+function claudeBin() {
+  const bin = process.env.CLAUDE_BIN ?? "claude";
+  if (spawnSync("sh", ["-c", 'command -v "$1"', "sh", bin]).status !== 0) {
+    die(`can't find \`${bin}\`. Install Claude Code, or set CLAUDE_BIN to its path.`);
+  }
+  return bin;
 }
 
 function stateOf(name) {

@@ -235,6 +235,7 @@ export default function SettingsPage() {
       </div>
 
       <Group title="Data">
+        <Row label="Export tabs" value="Markdown" href="/settings/export" />
         <button type="button" className="row" onClick={exportPacket}>
           <span className="row-label">Export review packet</span>
           <span className="row-value" style={{ color: copy === "Failed" ? "var(--danger)" : copy ? "var(--accent)" : undefined }}>

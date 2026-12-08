@@ -57,11 +57,11 @@ import { dataChanged, showToast, undo } from "@/lib/undo";
 import { CopyPrompt } from "./CopyPrompt";
 import { fieldsLabel, LatestTailorDraft, UseAsBase, type BaseSaved } from "./UseAsBase";
 import b from "./builder.module.css";
+import { jobHref } from "@/lib/jobHref";
 import { resumeHref } from "@/lib/resumeTab";
 import k from "./bank.module.css";
 import r from "./resume.module.css";
 
-const jobHref = (o: JobOwner) => (o.kind === "application" ? `/tabs/applications/${o.id}` : `/tabs/applications/to-apply/${o.id}`);
 /** Recruiting › Resume's sections. */
 const BANK_HREF = resumeHref("bank");
 const TEMPLATES_HREF = resumeHref("templates");

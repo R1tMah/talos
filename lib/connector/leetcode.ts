@@ -104,14 +104,19 @@ const logLeetcode: ConnectorTool = {
 
     // Which problem: an exact catalog title or alias, else a clear word match, else the owner picks.
     let name = title;
+    // The catalog entry the write links to, which is the redo queue's key for the problem (else its title).
+    let catalogId: string | null = null;
     const hits = await lookup(db, title);
     if (hits.length > 1) return ask(`"${title}" matches ${hits.length} problems: ${hits.map((h) => h.title).join("; ")}. Which one?`, hits.map((h) => h.title));
     if (!hits.length) {
       if (input.as_typed !== true) {
-        const { data: catalog, error } = await db.from("lc_catalog").select("title, aliases, difficulty");
+        const { data: catalog, error } = await db.from("lc_catalog").select("id, title, aliases, difficulty");
         if (error) throw new Error("couldn't read the LeetCode catalog");
-        const m = matchTitle(title, (catalog ?? []) as { title: string; aliases: string[]; difficulty: string | null }[]);
-        if (m.kind === "match") name = m.entry.title;
+        const m = matchTitle(title, (catalog ?? []) as { id: string; title: string; aliases: string[]; difficulty: string | null }[]);
+        if (m.kind === "match") {
+          name = m.entry.title;
+          catalogId = m.entry.id;
+        }
         if (m.kind === "options") {
           const options = [...m.entries.slice(0, 2).map((e) => e.title), `${title}${AS_TYPED}`];
           return ask(`"${title}" isn't an exact catalog title. Did the owner mean ${options.join(", or ")}?`, options);
@@ -123,6 +128,7 @@ const logLeetcode: ConnectorTool = {
       }
     } else {
       name = hits[0].title;
+      catalogId = hits[0].id;
     }
 
     const { today } = await ownerDay(db, now);
@@ -138,21 +144,24 @@ const logLeetcode: ConnectorTool = {
     // what the queue will actually show: a backdated attempt behind a later one isn't on it.
     let later: string[] = [];
     if (input.redo === true) {
-      const { data, error } = await db.from("leetcode_log").select("id, title, logical_date").ilike("title", likePattern(name)).is("deleted_at", null);
+      // The redo_queue view groups attempts by coalesce(catalog_id, lower(title)): the same key here.
+      const read = db.from("leetcode_log").select("id, title, catalog_id, logical_date").is("deleted_at", null);
+      const { data, error } = await (catalogId ? read.eq("catalog_id", catalogId) : read.ilike("title", likePattern(name)));
       if (error) throw new Error("couldn't read LeetCode attempts");
-      later = ((data ?? []) as Row[]).filter((r) => sameName(r.title, name) && String(r.logical_date) > date).map((r) => String(r.id)).sort();
+      const sameKey = (r: Row) => (catalogId ? r.catalog_id === catalogId : r.catalog_id == null && sameName(r.title, name));
+      later = ((data ?? []) as Row[]).filter((r) => sameKey(r) && String(r.logical_date) > date).map((r) => String(r.id)).sort();
       questions.push(later.length
         ? `This marks the ${dayLabel(date)} attempt of ${name} redo, but it won't be on the redo queue: a later attempt is ${name}'s latest.`
         : `This puts ${name} on the redo queue.`);
     }
-    const gate = confirmGate(input, "log_leetcode", questions.length ? `${questions.join(" ")} Log ${name} like that?` : null, {
-      date, title: name, minutes, hints, result, redo: input.redo === true, notes, later,
-    });
+    // One write, hashed for the token and sent to the database as it is.
+    const write = { date, title: name, minutes, hints, result, redo: input.redo === true, notes, difficulty, topic: str(input.topic) };
+    const plain = `Log ${name}, ${dayLabel(date)}?`;
+    const gate = confirmGate(input, "log_leetcode", questions.length ? `${questions.join(" ")} Log ${name} like that, ${dayLabel(date)}?` : null,
+      { ...write, later }, plain);
     if (gate) return gate;
 
-    const out = await saveLeetcode(db, {
-      date, title: name, minutes, hints, result, redo: input.redo === true, notes, difficulty, topic: str(input.topic),
-    }, LOG_LEETCODE_TOOL);
+    const out = await saveLeetcode(db, write, LOG_LEETCODE_TOOL);
     if (out?.status === "ambiguous") return ask(`"${name}" matches more than one problem. Which one?`);
     if (out?.status !== "saved" || !out.row) throw new Error("log_leetcode failed");
     const row = out.row;

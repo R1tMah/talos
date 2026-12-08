@@ -168,6 +168,10 @@ function model(seed: Record<string, Row[]> = {}, today = TODAY) {
       eq: (c: string, v: unknown) => chain((xs) => xs.filter((r) => r[c] === v)),
       neq: (c: string, v: unknown) => chain((xs) => xs.filter((r) => r[c] !== v)),
       is: (c: string, v: unknown) => chain((xs) => xs.filter((r) => (v === null ? r[c] == null : r[c] === v))),
+      not: (c: string, op: string, v: unknown) => {
+        if (op !== "is" || v !== null) throw new Error(`model: not.${op}`);
+        return chain((xs) => xs.filter((r) => r[c] != null));
+      },
       in: (c: string, vs: unknown[]) => chain((xs) => xs.filter((r) => vs.includes(r[c]))),
       gte: (c: string, v: string) => chain((xs) => xs.filter((r) => String(r[c]) >= v)),
       lte: (c: string, v: string) => chain((xs) => xs.filter((r) => String(r[c]) <= v)),
@@ -839,7 +843,7 @@ describe("review round 1", () => {
 
   it("R1-11 a large amount is asked about neutrally", async () => {
     const o = await run(model(), "log_spending", { amount: 1250, what: "laptop", source_text: "laptop $1,250" });
-    expect(o).toEqual({ status: "needs_input", question: `Log $1250.00 for laptop, Mon Nov 30? [confirm_token ${tokenOf(o)}]` });
+    expect(o).toEqual({ status: "needs_input", question: `Log $1250.00 for laptop (Other), Mon Nov 30? [confirm_token ${tokenOf(o)}]` });
   });
 });
 

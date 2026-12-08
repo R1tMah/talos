@@ -303,7 +303,11 @@ const logFood: ConnectorTool = {
         return ask(`${s.name} is saved: ${numbersOf(s)}. Log the saved ${s.name} instead of an estimate?`, [optionOf(s)]);
       }
       const portion = portionWarnings(servings);
-      const gate = confirmGate(input, "log_food", portion.length ? `${portion[0]} Log ${g(servings)} of ${s.name}?` : null, { date, saved: s, servings, price });
+      // What the log will be: the totals, and the spending it adds (the typed price, else a saved meal's price × portions).
+      const spend = price ?? (s.kind === "meal" && s.price != null ? Math.round(s.price * servings * 100) / 100 : null);
+      const plain = `Log ${g(servings)} of ${s.name} (${cal(s.calories * servings)} cal, ${g(s.protein * servings)} g protein` +
+        `${spend != null ? `, ${money(spend)} spending` : ""}), ${fmtDay(date)}?`;
+      const gate = confirmGate(input, "log_food", portion.length ? `${portion[0]} ${plain}` : null, { date, saved: s, servings, price }, plain);
       if (gate) return gate;
       const given = [
         n.calories != null ? `${cal(n.calories)} cal` : null,
@@ -326,8 +330,8 @@ const logFood: ConnectorTool = {
       const protein = n.protein ?? bareProteinG(text, [n.calories]);
       if (protein == null) return ask(`How much protein was in ${what}?`);
       const warnings = foodWarnings(calories, protein);
-      const gate = confirmGate(input, "log_food", warnings.length ? `${warnings.join(" ")} Log ${what} as typed: ${cal(calories)} cal, ${g(protein)} g protein?` : null,
-        { date, what, calories, protein, price });
+      const plain = `Log ${what} as typed: ${cal(calories)} cal, ${g(protein)} g protein${price != null ? `, ${money(price)} spending` : ""}, ${fmtDay(date)}?`;
+      const gate = confirmGate(input, "log_food", warnings.length ? `${warnings.join(" ")} ${plain}` : null, { date, what, calories, protein, price }, plain);
       if (gate) return gate;
       const out = await saveTypedFood(db, { date, description: what, calories, protein_g: protein }, LOG_FOOD_TOOL);
       if (out?.status !== "saved" || !out.row) return dbFailed();
@@ -342,8 +346,8 @@ const logFood: ConnectorTool = {
         return refused("An estimate needs calories_low, calories_high, protein_low and protein_high.", "incomplete_estimate");
       }
       if (cl > ch || pl > ph) return refused("Each range's low end must be at or below its high end.", "bad_range");
-      const gate = confirmGate(input, "log_food", `Log ${what} as an estimate: ${cal(cl)}–${cal(ch)} cal, ${g(pl)}–${g(ph)} g protein?`,
-        { date, what, range: [cl, ch, pl, ph], price });
+      const plain = `Log ${what} as an estimate: ${cal(cl)}–${cal(ch)} cal, ${g(pl)}–${g(ph)} g protein${price != null ? `, ${money(price)} spending` : ""}, ${fmtDay(date)}?`;
+      const gate = confirmGate(input, "log_food", plain, { date, what, range: [cl, ch, pl, ph], price }, plain);
       if (gate) return gate;
       const out = await rpc(db, "log_food_estimate", {
         p_date: date, p_description: what, p_calories_low: cl, p_calories_high: ch, p_protein_low: pl, p_protein_high: ph, p_tool: LOG_FOOD_TOOL,

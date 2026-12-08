@@ -208,7 +208,7 @@ describe("log_food: estimate path (spec 8, 9)", () => {
     for (const confirmed of [false, undefined, "yes", true]) {
       const { out, writes } = await food({ ...est, confirmed });
       expect(out).toMatchObject({ status: "needs_input" });
-      expect(out.status === "needs_input" && out.question).toContain("Log pasta as an estimate: 700–950 cal, 25–36 g protein?");
+      expect(out.status === "needs_input" && out.question).toContain("Log pasta as an estimate: 700–950 cal, 25–36 g protein, Nov 29?");
       expect(writes).toEqual([]);
     }
     // A yes to one range doesn't log another.
@@ -294,7 +294,7 @@ describe("log_food: two saved matches (spec 10)", () => {
 
   it("a yes/no check offers no options, so a 'no' can't be sent back as a saved name", async () => {
     const { out } = await food({ saved_name: "banana", servings: 12, source_text: "12 bananas" });
-    expect(out).toEqual({ status: "needs_input", question: `12 portions is a lot for one entry. Log 12 of Banana? [confirm_token ${tokenOf(out)}]` });
+    expect(out).toEqual({ status: "needs_input", question: `12 portions is a lot for one entry. Log 12 of Banana (1,260 cal, 15.6 g protein), Nov 29? [confirm_token ${tokenOf(out)}]` });
   });
 });
 

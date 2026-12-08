@@ -152,6 +152,11 @@ export function idArg(v: unknown): string | null | "bad" {
  * call recomputes the question and the write from the data as it is now, so a token that's missing
  * or doesn't match (what the save would do changed since the question) asks again, with the current
  * effects, and nothing is written. Null: nothing to ask, or this exact question was answered yes.
+ *
+ * `plain` is the write shown as a question with nothing special to approve ("Save Stripe SWE,
+ * applied Mon Nov 30?"). A yes whose question has gone (the duplicate was removed meanwhile) is
+ * never stretched over whatever the write has become: a call carrying a confirm_token when there's
+ * nothing to ask is asked this plain question, so the owner sees the write as it is now.
  */
 export const CONFIRM_TOKEN_PROP = {
   type: "string",
@@ -162,8 +167,11 @@ export function confirmToken(tool: string, question: string, write: unknown): st
   return createHash("sha256").update(JSON.stringify([tool, question, write ?? null])).digest("hex").slice(0, 12);
 }
 
-export function confirmGate(input: Record<string, unknown>, tool: string, question: string | null, write: unknown): ToolOutcome | null {
-  if (!question) return null;
+export function confirmGate(
+  input: Record<string, unknown>, tool: string, question: string | null, write: unknown, plain: string,
+): ToolOutcome | null {
+  if (!question && !str(input.confirm_token)) return null;
+  question ??= plain;
   const token = confirmToken(tool, question, write);
   if (input.confirmed === true && input.confirm_token === token) return null;
   const lead = input.confirmed !== true

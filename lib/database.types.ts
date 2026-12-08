@@ -39,6 +39,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      about_edits: {
+        Row: {
+          id: number
+          texts: Json
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          texts?: Json
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          texts?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       actions: {
         Row: {
           after: Json | null

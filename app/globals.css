@@ -486,6 +486,38 @@ html[data-swipe] .screen:has(.header-sticky-back) {
 }
 .about-section p {
   margin: 0;
+  white-space: pre-line; /* an edited paragraph keeps its single line breaks */
+}
+.about-section strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.about-edited {
+  color: var(--text-3);
+  font-weight: 400;
+}
+.about-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--t-sm);
+}
+.about-hint {
+  margin: 0;
+  font-size: var(--t-sm);
+}
+.about-field + .about-field {
+  margin-top: var(--s-2);
+}
+.about-field .field-label {
+  justify-content: space-between;
+}
+.about-field-name {
+  color: var(--text);
+  font-weight: 600;
+}
+.about-field textarea.input {
+  min-height: 0;
+  font-size: 16px;
 }
 .about-section ul {
   margin: 0;

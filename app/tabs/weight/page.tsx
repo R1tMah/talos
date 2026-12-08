@@ -6,7 +6,7 @@ import { ChangeList } from "@/components/ChangeList";
 import { DataTable, type DividerRow } from "@/components/DataTable";
 import { ExportButton, type ExportAddon } from "@/components/ExportButton";
 import { LiftsScreen } from "@/components/LiftsScreen";
-import { loadLiftSets } from "@/lib/liftoffData";
+import { loadLiftsExport } from "@/lib/liftoffData";
 import { FormSheet, Sheet, type Field } from "@/components/FormSheet";
 import { PhasesSheet } from "@/components/PhasesSheet";
 import { PageSkeleton } from "@/components/Skeleton";
@@ -17,11 +17,11 @@ import { WeightChart } from "@/components/WeightChart";
 import { WeightLog } from "@/components/WeightLog";
 import { breakEnd, fmtRange, overlaps } from "@/lib/breaks";
 import { addDays, fmtDay, fmtDow, logicalToday, weekStart } from "@/lib/date";
-import { liftsExport, weightExport } from "@/lib/screenExports";
+import { weightExport } from "@/lib/screenExports";
 import type { Break, WeightEntry } from "@/lib/types";
 import { notesApi } from "@/lib/notesData";
-import { useWeightData, weightApi, type WriteResult } from "@/lib/weightData";
-import { buildWeightLog, weightLogText, type LogItem, type WeightNote } from "@/lib/weightLog";
+import { useWeightData, weightApi, weightLogOf, type WriteResult } from "@/lib/weightData";
+import { weightLogText, type LogItem, type WeightNote } from "@/lib/weightLog";
 
 const FIELDS: Field[] = [
   { name: "lb", label: "Weight (lb)", type: "number", full: true },
@@ -64,10 +64,7 @@ interface Conflict {
 const LIFTS_ADDON: ExportAddon = {
   label: "Lifts",
   file: "lifts",
-  load: async () => {
-    const sets = await loadLiftSets();
-    return sets ? liftsExport(sets) : null;
-  },
+  load: loadLiftsExport,
 };
 
 /**
@@ -146,12 +143,7 @@ function WeightScreen({ switcher }: { switcher: ReactNode }) {
     return items.sort((a, b) => b.key.localeCompare(a.key)).map((i) => i.row);
   }, [entries, breaks]);
 
-  // The owner's own layout: numbered weeks, phases, trips and notes. Built oldest first
-  // (for the numbering and the export); WeightLog shows it newest first.
-  const log = useMemo(
-    () => (data ? buildWeightLog({ entries, weeks: weeks.map((w) => ({ week: w.week, avg: w.avg, days: w.days })), phases: data.phaseTexts, breaks, notes: data.notes }) : []),
-    [data, entries, weeks, breaks],
-  );
+  const log = useMemo(() => (data ? weightLogOf(data) : []), [data]);
 
   /** Writes a weight note; any failure becomes the plain "Failed" message. */
   const runNote = async (write: Promise<{ status: string }>) => {

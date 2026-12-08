@@ -37,24 +37,26 @@ const toEntry = (r: Pick<Row, "id" | "applied_date" | "created_at" | "company" |
   resume: r.resume_name,
 });
 
+/** All live applications, newest first; null when the read fails. */
+export async function loadApplications(): Promise<AppEntry[] | null> {
+  const res = await createClient()
+    .from("applications")
+    .select(COLUMNS)
+    .is("deleted_at", null)
+    .order("applied_date", { ascending: false })
+    .order("created_at", { ascending: false });
+  return res.error ? null : res.data.map(toEntry);
+}
+
 /** All live applications, newest first. Call `reload` after a write. */
 export function useApplicationsData() {
   const [data, setData] = useState<AppEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   const reload = useCallback(async () => {
-    const res = await createClient()
-      .from("applications")
-      .select(COLUMNS)
-      .is("deleted_at", null)
-      .order("applied_date", { ascending: false })
-      .order("created_at", { ascending: false });
-    if (res.error) {
-      setFailed(true);
-      return;
-    }
-    setFailed(false);
-    setData(res.data.map(toEntry));
+    const d = await loadApplications();
+    setFailed(!d);
+    if (d) setData(d);
   }, []);
 
   useDataChanged(reload);

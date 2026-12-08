@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { todayISO } from "@/lib/date";
-import { toCsv, toMarkdown, type ExportOption, type ExportTab, type TabExport } from "@/lib/exportTab";
+import { copyText, toCsv, type ExportOption, type ExportTab, type TabExport } from "@/lib/exportTab";
 import { loadExport, type LiveTab } from "@/lib/exportLive";
 import { Sheet } from "./FormSheet";
 import { IconShare } from "./Icons";
@@ -97,10 +97,7 @@ export function ExportButton({
   const waiting = (!!live && !base) || (include && extra === "loading") || (optOn && !source);
   const title = source?.title ?? base?.title ?? (live ? LIVE_TITLES[live] : "");
   const count = source?.rows.length ?? 0;
-  const markdown = () => {
-    const own = text ?? (source ? toMarkdown(source) : "");
-    return added ? `${own}\n\n${toMarkdown(added)}` : own;
-  };
+  const markdown = () => copyText(source, text, added);
   const csv = () => (source ? toCsv(source) : "");
 
   const copyMarkdown = async () => {

@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 
 /** Full-screen plain-text editor. Text is stored exactly as typed. */
 export function FullScreenEditor({
-  title, value, onChange, onDone, left, right, placeholder,
+  title, value, onChange, onDone, left, right, placeholder, note,
 }: {
   title: string;
   value: string;
@@ -13,6 +13,8 @@ export function FullScreenEditor({
   left?: ReactNode;
   right?: ReactNode;
   placeholder?: string;
+  /** A line under the bar, e.g. what can go in the text. */
+  note?: ReactNode;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -31,6 +33,7 @@ export function FullScreenEditor({
           </button>
         </div>
       </div>
+      {note && <p className="editor-note">{note}</p>}
       <textarea
         ref={ref}
         value={value}

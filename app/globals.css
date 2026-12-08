@@ -2512,6 +2512,15 @@ html.kb-open .composer {
   border-bottom: 1px solid var(--border);
 }
 
+.editor-note {
+  max-width: 560px;
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--s-2) var(--gutter) 0;
+  font-size: var(--t-sm);
+  color: var(--text-3);
+}
+
 .editor-title {
   flex: 1;
   min-width: 0;

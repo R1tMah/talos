@@ -10,6 +10,9 @@ JOB DESCRIPTION
 MY RESUME
 {{resume}}`;
 
+/** What fillPrompt fills in, for the prompt editor and Files & prompt. */
+export const PROMPT_NOTE = "{{job_description}}, {{resume}}, {{company}} and {{role}} are filled in wherever they appear.";
+
 export interface PromptValues {
   job_description: string;
   resume: string;

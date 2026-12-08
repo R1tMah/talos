@@ -122,7 +122,10 @@ describe("The Resume tab", () => {
     for (const t of ["base", "bank", "templates", "files"]) expect(settings).toContain(`href={resumeHref("${t}")}`);
     expect(settings).not.toMatch(/FullScreenEditor|usePromptSources|DownloadAllResumes/);
     const files = read("components/resume/FilesAndPrompt.tsx");
-    expect(files).toMatch(/resumeApi\.setPrompt/);
+    expect(files).toMatch(/<PromptEditor /);
+    expect(read("components/resume/PromptEditor.tsx")).toMatch(/resumeApi\.setPrompt/);
+    // The tailor screen's Copy as prompt opens the same editor.
+    expect(read("components/resume/CopyPrompt.tsx")).toMatch(/<PromptEditor /);
     expect(files).toMatch(/resumeApi\.setBaseText\(b, t\)/);
     expect(files).toMatch(/<DownloadAllResumes \/>/);
     expect(files).toMatch(/<PurgeRemovedResumes \/>/);

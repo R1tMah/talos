@@ -6,6 +6,7 @@ import { Segmented } from "@/components/ui";
 import { fillPrompt, hasJobDescription } from "@/lib/resume";
 import { resumeHref } from "@/lib/resumeTab";
 import { lastBase, rememberBase, usePromptSources, type JobTarget } from "@/lib/resumeData";
+import { PromptEditor } from "./PromptEditor";
 import { baseHref } from "./UseAsBase";
 import s from "./resume.module.css";
 
@@ -13,13 +14,15 @@ import s from "./resume.module.css";
  * Copy as prompt: the saved wording with the job description, the chosen base resume,
  * company and role filled in, put on the clipboard on the tap. It makes no network
  * request and calls no model; everything it needs is loaded beforehand. If the clipboard
- * is blocked, the text appears in a pre-selected box to copy by hand.
+ * is blocked, the text appears in a pre-selected box to copy by hand. Edit prompt opens the
+ * wording itself (the one every job uses), right here.
  */
 export function CopyPrompt({ target }: { target: JobTarget }) {
   const { data, state, reload } = usePromptSources();
   const [base, setBase] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [fallback, setFallback] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
 
   // The switch remembers the last choice on this device.
@@ -58,10 +61,17 @@ export function CopyPrompt({ target }: { target: JobTarget }) {
     );
   };
 
+  if (editing && data) return <PromptEditor initial={data.prompt} onDone={() => (setEditing(false), reload())} />;
+
   return (
     <section className={`card pad ${s.section}`} aria-label="Copy as prompt">
       <div className={s.head}>
         <span className="label">Copy as prompt</span>
+        {data && (
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditing(true)}>
+            Edit prompt
+          </button>
+        )}
       </div>
       {state === "failed" && !data ? (
         <p className={s.error} role="alert">

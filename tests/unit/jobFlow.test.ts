@@ -15,6 +15,7 @@ import type { JobDetails } from "@/lib/jobDetails";
 import { jobHref } from "@/lib/jobHref";
 import { tailorHref } from "@/lib/tailorHref";
 import { linkHost } from "@/lib/linkHost";
+import { fillPrompt, PROMPT_NOTE } from "@/lib/resume";
 
 describe("jobLink", () => {
   it("keeps a web address, trimmed", () => {
@@ -127,4 +128,14 @@ describe("jobsApi.edit", () => {
 describe("linkHost", () => {
   it("shows the site, without www", () => expect(linkHost("https://www.mongodb.com/careers/jobs/1")).toBe("mongodb.com"));
   it("falls back to the link", () => expect(linkHost("not a url")).toBe("not a url"));
+});
+
+describe("the prompt editor's placeholder note", () => {
+  it("names exactly what fillPrompt fills in", () => {
+    const named = [...PROMPT_NOTE.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[0]);
+    const filled = named.filter((p) => fillPrompt(p, { job_description: "J", resume: "R", company: "C", role: "P" }) !== p);
+    expect(filled).toEqual(named);
+    expect(fillPrompt("{{job_description}}{{resume}}{{company}}{{role}}", { job_description: "J", resume: "R", company: "C", role: "P" })).toBe("JRCP");
+    expect(named).toHaveLength(4);
+  });
 });

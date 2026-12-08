@@ -8,10 +8,10 @@ import { describe, expect, it } from "vitest";
 const dir = new URL("../../supabase/migrations/", import.meta.url).pathname;
 const sql = readdirSync(dir).sort().map((f) => readFileSync(`${dir}${f}`, "utf8").replace(/--.*$/gm, "")).join("\n");
 
-/** Tables with insert granted to authenticated, from every "grant ... insert ... on a, b to authenticated". */
+/** Tables with insert granted to authenticated, from every "grant ... insert ... on a, b to authenticated" (column lists included). */
 function insertable(): Set<string> {
   const out = new Set<string>();
-  for (const m of sql.matchAll(/grant\s+([a-z,\s()]+?)\s+on\s+(?:table\s+)?([\w.,\s]+?)\s+to\s+[\w,\s]*authenticated/gi)) {
+  for (const m of sql.matchAll(/grant\s+([a-z_,\s()]+?)\s+on\s+(?:table\s+)?([\w.,\s]+?)\s+to\s+[\w,\s]*authenticated/gi)) {
     if (!/\b(insert|all)\b/i.test(m[1])) continue;
     for (const t of m[2].split(",")) out.add(t.trim().replace(/^public\./, ""));
   }

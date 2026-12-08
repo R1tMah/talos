@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Send this job to TALOS</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Send this job to TALOS</h1>
+      <button type="button" id="options" class="link">Options</button>
+    </header>
+
+    <p id="message" role="status" hidden></p>
+
+    <form id="card" hidden>
+      <label>Company <input id="company" type="text" maxlength="300" autocomplete="off" /></label>
+      <label>Role <input id="role" type="text" maxlength="300" autocomplete="off" /></label>
+      <label>Link <input id="url" type="url" maxlength="2048" autocomplete="off" /></label>
+      <label>
+        Job description
+        <textarea id="description" rows="8"></textarea>
+      </label>
+      <p id="count" class="note"></p>
+      <label class="inline">Reminder (optional) <input id="reminder" type="date" /></label>
+      <div class="buttons">
+        <button type="button" id="toApply">Add to to-apply</button>
+        <button type="button" id="applied">Mark applied</button>
+      </div>
+    </form>
+
+    <section id="result" hidden>
+      <p id="resultText" role="status"></p>
+      <div class="buttons">
+        <button type="button" id="primary" hidden></button>
+        <button type="button" id="secondary" hidden></button>
+      </div>
+    </section>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

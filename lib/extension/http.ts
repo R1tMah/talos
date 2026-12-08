@@ -1,0 +1,47 @@
+// The shared front of /api/extension/* routes: origin check, token check, JSON body.
+// A browser origin other than a Chrome extension is refused; no Origin at all (curl) is
+// allowed, since the token is what guards the data.
+
+import { createAdminClient } from "@/utils/supabase/admin";
+import { allowedOrigin, corsHeaders } from "./cors";
+import type { Outcome } from "./capture";
+import { checkToken, TokenCheckUnavailable, type ExtensionDb } from "./token";
+
+/** Request bodies above this are refused before parsing (a 200,000-character description is well under it). */
+export const MAX_BODY_BYTES = 1_000_000;
+
+export async function handleExtension(req: Request, run: (db: ExtensionDb, body: unknown) => Promise<Outcome>): Promise<Response> {
+  const origin = req.headers.get("origin");
+  const headers = corsHeaders(origin);
+  const reply = (http: number, body: Record<string, unknown>) => Response.json(body, { status: http, headers });
+
+  if (origin && !allowedOrigin(origin)) return reply(403, { status: "refused", error: "Not allowed from this origin." });
+  const db = createAdminClient();
+  if (!db) return reply(500, { status: "error", error: "SUPABASE_SECRET_KEY is not set." });
+  let tokenId: string | null;
+  try {
+    tokenId = await checkToken(db, req);
+  } catch (e) {
+    if (e instanceof TokenCheckUnavailable) return reply(503, { status: "error", error: "TALOS couldn't check the token just now. Nothing was saved; try again." });
+    throw e;
+  }
+  if (!tokenId) return reply(401, { status: "unauthorized", error: "Missing or revoked token. Create one at Settings > Extension." });
+
+  const length = Number(req.headers.get("content-length") ?? 0);
+  if (length > MAX_BODY_BYTES) return reply(413, { status: "invalid", error: "Request too large." });
+  let body: unknown;
+  try {
+    const text = await req.text();
+    if (text.length > MAX_BODY_BYTES) return reply(413, { status: "invalid", error: "Request too large." });
+    body = JSON.parse(text);
+  } catch {
+    return reply(400, { status: "invalid", error: "Send JSON." });
+  }
+  try {
+    const out = await run(db, body);
+    return reply(out.http, out.body);
+  } catch (e) {
+    console.error("extension route:", e instanceof Error ? e.name : "error");
+    return reply(500, { status: "error", error: "TALOS couldn't finish this. Nothing was reported as saved; try again." });
+  }
+}

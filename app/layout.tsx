@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Space_Grotesk } from "next/font/google";
+import { Space_Grotesk, Source_Serif_4 } from "next/font/google";
 import type { ReactNode } from "react";
 import { KeyboardInset } from "@/components/KeyboardInset";
 import { TabBar } from "@/components/TabBar";
@@ -30,13 +30,15 @@ export const viewport: Viewport = {
 
 // The TALOS wordmark's typeface, self-hosted at build time (the rest of the app uses the system font).
 const wordmark = Space_Grotesk({ subsets: ["latin"], display: "swap", variable: "--font-wordmark" });
+// Chat replies are set in a serif, like Claude's chat.
+const reply = Source_Serif_4({ subsets: ["latin"], display: "swap", variable: "--font-reply" });
 
 // Applies a saved theme override before first paint.
 const themeScript = `try{var t=localStorage.getItem("talos.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={wordmark.variable} suppressHydrationWarning>
+    <html lang="en" className={`${wordmark.variable} ${reply.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

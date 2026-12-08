@@ -14,6 +14,7 @@ import { useDictation } from "@/lib/useDictation";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { CHAT_TABS, tabFromReply, type ChatTab } from "@/lib/tabs";
 import { eodCommand, isCancel, isEodTime, isSkip, targetTab, type EodAnswer, type EodQuestion } from "@/lib/eod";
+import { useEodFromHour } from "@/lib/useEodFromHour";
 import { loadEodQuestions } from "@/lib/eodData";
 import { orderChips } from "@/lib/chipRank";
 import { useTopChips } from "@/lib/chipRankData";
@@ -113,11 +114,14 @@ export default function ChatPage() {
   // with no server calls. The answers go to /api/eod once, which returns one card to
   // Save EOD or Cancel. "EOD: <a whole paragraph>" skips the questions.
   const [eod, setEod] = useState<{ qs: EodQuestion[]; i: number; answers: EodAnswer[]; askId: string } | null>(null);
-  // From 10 PM (until the 4 AM day change) an EOD button sits at the top right.
-  // Checked each minute and whenever the app comes back to the foreground.
+  // From the owner's start hour (Settings > End of day; until the 4 AM day change) an EOD
+  // button sits at the top right. Checked each minute and whenever the app comes back to the
+  // foreground. Until the hour loads, or if it can't, the default (10 PM) applies: typing
+  // "EOD" works at any hour anyway.
+  const eodFrom = useEodFromHour().hour ?? undefined;
   const [eodTime, setEodTime] = useState(false);
   useEffect(() => {
-    const check = () => setEodTime(isEodTime());
+    const check = () => setEodTime(isEodTime(new Date(), eodFrom));
     check();
     const timer = setInterval(check, 60_000);
     document.addEventListener("visibilitychange", check);
@@ -125,7 +129,7 @@ export default function ChatPage() {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", check);
     };
-  }, []);
+  }, [eodFrom]);
   const said = (t: string, pending = false): Msg => {
     const m: Msg = { id: uid(), role: "user", text: t, ts: Date.now(), pending };
     append(m);

@@ -204,6 +204,7 @@ export default function SettingsPage() {
 
       <span className="label group-title">End of day</span>
       <div className="card list">
+        <Row label="EOD button from" value={hourLabel(data.eodFromHour)} href="/settings/eod" />
         <Row label="EOD questions" href="/settings/eod" />
       </div>
 

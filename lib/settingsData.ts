@@ -14,6 +14,7 @@ export interface SettingsData {
   contextBlurb: string;
   confidence: number;
   timezone: string;
+  eodFromHour: number;
   savedMeals: number;
   plans: { name: string; exercises: string[] }[]; // only loaded when FLAGS.workout
 }
@@ -46,6 +47,7 @@ export function useSettings() {
       contextBlurb: s.data.context_blurb ?? "",
       confidence: Number(s.data.confidence_threshold),
       timezone: s.data.timezone,
+      eodFromHour: s.data.eod_from_hour,
       savedMeals: meals.count ?? 0,
       plans: ((plans.data ?? []) as unknown as PlanRow[]).map((p) => ({
         name: p.name,
@@ -82,6 +84,7 @@ export interface SettingsChanges {
   context_blurb?: string;
   confidence_threshold?: number;
   timezone?: string;
+  eod_from_hour?: number;
 }
 
 export const settingsApi = {

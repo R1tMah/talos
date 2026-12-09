@@ -37,11 +37,14 @@ create function pg_temp.listed_rem(p_rem text) returns text[]
 language sql as $$ select coalesce(array_agg(id::text order by id), '{}') from public.list_job_attachments(null, p_rem::uuid) $$;
 
 -- ---- Bucket ---------------------------------------------------------------------------------
+-- storage.buckets isn't readable as the owner, so this check reads it as the connection's role.
+reset role;
 select pg_temp.ok('the bucket is private, 10 MB, without HTML or SVG',
   (select not public and file_size_limit = 10485760
           and 'image/heic' = any (allowed_mime_types) and 'application/vnd.apple.pages' = any (allowed_mime_types)
           and not ('text/html' = any (allowed_mime_types)) and not ('image/svg+xml' = any (allowed_mime_types))
    from storage.buckets where id = 'job-attachments'));
+set local role authenticated;
 
 -- ---- Files on an application ------------------------------------------------------------------
 select pg_temp.put('app', (public.save_application('Zz Attach Co', 'Platform Engineer', '2099-11-01', 'Applied', null)::jsonb->'row'->>'id'));

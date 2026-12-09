@@ -3,16 +3,6 @@
 -- pg_temp.at_commit runs a statement and then fires them, returning the SQLSTATE if either
 -- fails (and undoing both), else null.
 
-create function pg_temp.at_commit(p_sql text) returns text
-language plpgsql as $$
-begin
-  execute p_sql;
-  set constraints all immediate;
-  set constraints all deferred;
-  return null;
-exception when others then
-  return sqlstate;
-end $$;
 
 -- ==== Application statuses ====
 select pg_temp.ok('the 5 starting statuses are there, by key',

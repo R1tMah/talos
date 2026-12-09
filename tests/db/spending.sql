@@ -10,7 +10,7 @@ select pg_temp.ok('zero or negative amounts are rejected',
   pg_temp.err($$select public.log_spending('2099-10-20', 0, 'nothing')$$) = '23514'
   and pg_temp.err($$select public.log_spending('2099-10-20', -5, 'refund')$$) = '23514');
 select pg_temp.ok('a category outside the list is rejected',
-  pg_temp.err($$select public.log_spending('2099-10-20', 5, 'thing', 'Car stuff')$$) = '23514');
+  pg_temp.at_commit($$select public.log_spending('2099-10-20', 5, 'thing', 'Car stuff')$$) = '23514');
 select pg_temp.ok('a blank description is rejected',
   pg_temp.err($$select public.log_spending('2099-10-20', 5, '   ')$$) = '23514');
 

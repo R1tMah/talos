@@ -48,6 +48,10 @@ select pg_temp.put('payload', $json$
 }
 $json$);
 
+-- The education entry has no org, title or dates, so it would match the owner's own and count as
+-- an update. Set theirs aside for this (rolled-back) transaction, so the test doesn't depend on it.
+update public.resume_entries set deleted_at = now()
+where kind = 'education' and deleted_at is null and org is null and title is null and dates_text is null;
 select pg_temp.put('actions0', (select count(*)::text from public.actions));
 select pg_temp.put('imp1', public.import_resume_bank(pg_temp.get('payload')::jsonb)::text);
 select pg_temp.ok('#I26 the import saves', pg_temp.get('imp1')::jsonb->>'status' = 'saved',

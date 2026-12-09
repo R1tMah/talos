@@ -9,7 +9,7 @@ select pg_temp.ok('a recommendation is saved pending, trimmed, with who recommen
 select pg_temp.ok('the same title pending again is a conflict',
   (public.add_experience('atomic habits', 'Books')->>'status') = 'conflict');
 select pg_temp.ok('a category outside the list is rejected',
-  pg_temp.err($$select public.add_experience('Something', 'Snacks')$$) = '23514');
+  pg_temp.at_commit($$select public.add_experience('Something', 'Snacks')$$) = '23514');
 select pg_temp.ok('Restaurants & Dining and Music are categories',
   (public.add_experience('Joe''s Pizza', 'Restaurants & Dining')->>'status') = 'saved'
   and (public.add_experience('Blonde', 'Music')->>'status') = 'saved');

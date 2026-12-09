@@ -209,8 +209,11 @@ select pg_temp.ok('a row needs a .tex or a PDF (has_content)',
   pg_temp.err(format($$insert into public.application_resumes (application_id) values (%L)$$, pg_temp.get('app'))) = '23514');
 
 -- #F4 The bucket is private: no public URL.
+-- storage.buckets isn't readable as the owner, so this check reads it as the connection's role.
+reset role;
 select pg_temp.ok('#F4 the resumes bucket is private, 5 MB, PDF only',
   (select not public and file_size_limit = 5242880 and allowed_mime_types = array['application/pdf'] from storage.buckets where id = 'resumes'));
+set local role authenticated;
 
 -- ---- PDF names (D65) -------------------------------------------------------------------------
 

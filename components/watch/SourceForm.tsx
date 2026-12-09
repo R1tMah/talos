@@ -110,7 +110,8 @@ function fromValues(kind: WatchKind, prev: Record<string, unknown>, v: Values): 
     case "headlines": return { ...base, config: { ...prev, hn: Boolean(v.hn), feeds: list(v.feeds), limit: Number(v.limit) } };
     case "jobs": return { ...base, config: { ...prev, categories: list(v.categories), locations: list(v.locations), exclude: list(v.exclude),
       us_only: Boolean(v.us_only), bachelors: Boolean(v.bachelors) } };
-    case "weather": return { ...base, config: { ...prev, place: str(v.place), lat: Number(v.lat), lon: Number(v.lon) } };
+    // Without the place fields (an existing card's places are set in Locations), the places stay as they are.
+    case "weather": return { ...base, config: v.place === undefined ? prev : { ...prev, place: str(v.place), lat: Number(v.lat), lon: Number(v.lon) } };
     case "newsletter": return { ...base, config: { ...prev, url: str(v.url), markets: Boolean(v.markets) } };
     case "transit": return {
       ...base, everyMinutes: 15,
@@ -134,7 +135,7 @@ function validate(kind: WatchKind, v: Values): string | null {
     if (list(v.feeds).some((f) => !/^https?:\/\/\S+$/.test(f))) return "Each feed must be a full http(s) link.";
   }
   if (kind === "newsletter" && !/^https:\/\/\S+$/.test(str(v.url))) return "The latest-issue page must be a full https link.";
-  if (kind === "weather" && !(Math.abs(Number(v.lat)) <= 90 && Math.abs(Number(v.lon)) <= 180 && str(v.lat) && str(v.lon))) return "Latitude and longitude are required.";
+  if (kind === "weather" && v.place !== undefined && !(Math.abs(Number(v.lat)) <= 90 && Math.abs(Number(v.lon)) <= 180 && str(v.lat) && str(v.lon))) return "Latitude and longitude are required.";
   if (kind === "transit") {
     if (!str(v.route)) return "Route is required.";
     if (![v.b_board, v.b_dest, v.a_board, v.a_dest].every((x) => str(x))) return "Each direction needs a stop and a destination.";
@@ -144,13 +145,15 @@ function validate(kind: WatchKind, v: Values): string | null {
 }
 
 export function SourceForm({
-  source, onSubmit, onClose, onDelete,
+  source, onSubmit, onClose, onDelete, onLocations,
 }: {
   source: Pick<WatchSource, "kind" | "title" | "config" | "enabled" | "everyMinutes"> & { id?: string };
   onSubmit: (v: SourceInput) => void;
   onClose: () => void;
   /** Deletes the source for good (teams and study plans, for now). */
   onDelete?: () => void;
+  /** Weather: opens the card's Locations list, which then picks the place in place of the fields here. */
+  onLocations?: () => void;
 }) {
   // The calendar picks from the Google account's own calendar list.
   if (source.kind === "calendar") return <CalendarForm source={source} onSubmit={onSubmit} onClose={onClose} />;
@@ -159,7 +162,8 @@ export function SourceForm({
   return (
     <FormSheet
       title={source.id ? `${source.title} settings` : `Add ${KIND_LABELS[source.kind]?.toLowerCase() ?? "source"}`}
-      fields={fieldsFor(source.kind)}
+      fields={onLocations ? fieldsFor(source.kind).filter((f) => !["place", "lat", "lon"].includes(f.name)) : fieldsFor(source.kind)}
+      extra={onLocations && { label: "Locations", run: onLocations }}
       initial={toValues(source)}
       validate={(v) => validate(source.kind, v)}
       onClose={onClose}

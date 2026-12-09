@@ -67,6 +67,28 @@ export const IconArrowUp = (p: P) => (
   </Base>
 );
 
+export const IconArrowDown = (p: P) => (
+  <Base {...p} strokeWidth={2}>
+    <path d="M12 5v14M6 13l6 6 6-6" />
+  </Base>
+);
+
+/** A list of places (the weather card's Locations). */
+export const IconList = (p: P) => (
+  <Base {...p}>
+    <path d="M9 6h11M9 12h11M9 18h11" />
+    <circle cx="4.5" cy="6" r="1" />
+    <circle cx="4.5" cy="12" r="1" />
+    <circle cx="4.5" cy="18" r="1" />
+  </Base>
+);
+
+export const IconTrash = (p: P) => (
+  <Base {...p}>
+    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12.5A1.5 1.5 0 0 0 8.5 21h7a1.5 1.5 0 0 0 1.5-1.5L18 7M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7" />
+  </Base>
+);
+
 export const IconPlus = (p: P) => (
   <Base {...p} strokeWidth={2}>
     <path d="M12 5v14M5 12h14" />

@@ -79,7 +79,7 @@ export const WATCH_KINDS: Record<WatchKind, { label: string; about: string }> = 
   espn_news: { label: "Sports headlines", about: "a league's latest headlines, from ESPN" },
   headlines: { label: "Tech headlines", about: "top stories from Hacker News and chosen RSS feeds" },
   jobs: { label: "Job postings", about: "new postings matching chosen roles and locations, with companies already applied to marked" },
-  weather: { label: "Weather", about: "the forecast for a place, plus other saved places" },
+  weather: { label: "Weather", about: "the forecast for a default place, plus other saved places; Locations lists them all, to add, reorder, delete or pick the default" },
   transit: { label: "Train departures", about: "live departures for the commute, switching direction at a set time of day, with alerts" },
   newsletter: { label: "Newsletter", about: "the latest issue of a newsletter, read from its public page, with a markets card" },
   calendar: { label: "Google Calendar", about: "upcoming events from chosen Google calendars" },

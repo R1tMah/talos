@@ -5351,13 +5351,7 @@ html.kb-open .letter-pics-note {
   font-size: var(--t-xs);
 }
 
-/* A weather card's places: one page each, swiped between; hold one for its menu */
-.wx-page {
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-
+/* A weather card's places: one page each, swiped between */
 .wx-place-name {
   display: flex;
   align-items: center;
@@ -5409,8 +5403,72 @@ html.kb-open .letter-pics-note {
   border-top: 1px solid var(--border);
 }
 
-.wx-menu {
+/* Locations: a weather card's saved places, a row each */
+.wx-loc-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+}
+
+.wx-loc {
+  gap: var(--s-2);
+  padding-right: var(--s-3);
+}
+
+.wx-loc-open {
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.wx-loc-name {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--s-2);
+  padding: var(--s-2) 0;
+}
+
+.wx-loc-name b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wx-loc-temp {
+  min-width: 2.4em;
+  text-align: right;
+  font-size: var(--t-lg);
+}
+
+.wx-loc .btn-sm,
+.wx-loc .tag {
+  flex: none;
+}
+
+.wx-loc-delete {
+  color: var(--danger);
+}
+
+.wx-loc-note {
+  margin: 0;
+  font-size: var(--t-xs);
+}
+
+.wx-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  font-size: var(--t-sm);
 }

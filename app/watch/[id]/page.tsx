@@ -20,6 +20,7 @@ export default function WatchSourcePage() {
   const router = useRouter();
   const [s, setS] = useState<WatchSource | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
+  const [places, setPlaces] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -79,7 +80,7 @@ export default function WatchSourcePage() {
       {!s.enabled && <p className="faint">Hidden from Watch. Turn on “Show on Watch” in settings to bring it back.</p>}
 
       {s.kind === "transit" && <TransitCard s={s} full />}
-      {s.kind === "weather" && <WeatherCard s={s} full onChanged={reload} />}
+      {s.kind === "weather" && <WeatherCard s={s} full onChanged={reload} list={{ open: places, setOpen: setPlaces }} />}
       {s.kind === "calendar" && <CalendarCard s={s} full />}
       {s.kind === "espn_team" && (
         <>
@@ -115,6 +116,10 @@ export default function WatchSourcePage() {
         <SourceForm
           source={s}
           onClose={() => setEditing(false)}
+          onLocations={s.kind === "weather" ? () => {
+            setEditing(false);
+            setPlaces(true);
+          } : undefined}
           onDelete={async () => {
             setEditing(false);
             if (await watchApi.remove(s.id)) router.replace("/watch");

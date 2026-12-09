@@ -20,7 +20,6 @@ import { shownStatuses } from "@/lib/applicationStatuses";
 import { fmtDay } from "@/lib/date";
 import { jobHref } from "@/lib/jobHref";
 import { useAttachmentCounts } from "@/lib/jobAttachmentsData";
-import { applicationsExport, jdExportOption } from "@/lib/screenExports";
 import { countBy } from "@/lib/stats";
 import { statusColor } from "@/lib/statusColor";
 import { useOwnerList } from "@/lib/useOwnerList";
@@ -91,7 +90,7 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Recruiting" back="/tabs" right={<><ArchiveButton tab="applications" /><ExportButton tab="applications" source={applicationsExport(rows)} option={jdExportOption(rows)} /></>} />
+      <ScreenHeader title="Recruiting" back="/tabs" right={<><ArchiveButton tab="applications" /><ExportButton tab="applications" /></>} />
       {switcher}
       <ArchivedBar tab="applications" />
       <ApplyReminders variant="list" />

@@ -252,7 +252,7 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Nutrition" back="/tabs" right={<ExportButton tab="nutrition" live="nutrition" />} />
+      <ScreenHeader title="Nutrition" back="/tabs" right={<ExportButton tab="nutrition" />} />
       {switcher}
       <Segmented
         options={[

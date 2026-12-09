@@ -1,28 +1,9 @@
-"use client";
+// Settings > Export: the picked tabs' exports joined into one markdown document, each
+// section exactly what that tab's own "Copy as markdown" gives (lib/exports).
 
-// Settings > Export: every tab that has an Export sheet, each with a loader that reads its
-// full data itself and returns exactly the text that tab's own "Copy as markdown" gives.
-// The formatting lives with each tab (lib/screenExports.ts, lib/exportLive.ts,
-// lib/weightLog.ts); this only loads the rows and calls the same builders.
-
-import { loadApplications } from "./applicationsData";
-import { loadChessExport } from "./chessExportData";
-import { loadExport, type LiveTab } from "./exportLive";
-import { copyText, type ExportTab, type TabExport } from "./exportTab";
-import { loadFinances } from "./financesData";
-import { FLAGS } from "./flags";
-import { loadLiftsExport } from "./liftoffData";
-import { loadRuns } from "./runsData";
-import { applicationsExport, financesExport, jdExportOption, longTermExport, longTermText, runsExport, weightExport } from "./screenExports";
-import { loadSeasons } from "./seasonsData";
-import { tabLabel, type TabKey } from "./tabs";
-import { loadWeightData, weightLogOf } from "./weightData";
-import { weightLogText } from "./weightLog";
-
-export type ExportKey = Extract<
-  ExportTab,
-  "weight" | "lifts" | "nutrition" | "runs" | "finances" | "applications" | "callbacks" | "leetcode" | "sysdesign" | "aiassisted" | "personal" | "journal" | "content" | "longterm" | "talos" | "chess"
->;
+import { copyText } from "./exportTab";
+import { EXPORTS } from "./exports";
+import type { ExportDef } from "./exports/ExportDef";
 
 /** One tab's export: its Copy text and how many rows it has. */
 export interface ExportSection {
@@ -30,98 +11,26 @@ export interface ExportSection {
   count: number;
 }
 
-/** How a tab's export is loaded: Weight with its Lifts add-on, Applications with job descriptions, Chess with PGN. */
+/** How a section is loaded: with its add-on (Weight's Lifts), with its option switched on. */
 export interface LoadOptions {
-  withLifts?: boolean;
+  withAddon?: boolean;
   option?: boolean;
 }
 
-export interface ExportEntry {
-  key: ExportKey;
-  label: string;
-  group: string;
-  /** The ordering note the tab's sheet shows under its buttons. */
-  order: string;
-  /** Set when the tab can be archived; archived tabs are greyed out and can't be picked. */
-  archive?: TabKey;
-  /** A switch the tab's own sheet has (Applications: "Include job descriptions", Chess: "Include PGN"). */
-  option?: string;
-  /** Throws when a read fails. */
-  load: (o: LoadOptions) => Promise<ExportSection>;
+/** Throws when a read fails. */
+export async function loadSection(def: ExportDef, { withAddon, option }: LoadOptions): Promise<ExportSection> {
+  const [own, added] = await Promise.all([def.load({ option }), withAddon && def.addon ? def.addon.load({}) : null]);
+  return {
+    text: copyText(own.table, own.text, added?.table),
+    count: own.table.rows.length + (added?.table.rows.length ?? 0),
+  };
 }
-
-function must<T>(v: T | null): T {
-  if (v == null) throw new Error("export read failed");
-  return v;
-}
-
-const section = (t: TabExport, text?: string, added?: TabExport | null): ExportSection => ({
-  text: copyText(t, text, added),
-  count: t.rows.length + (added?.rows.length ?? 0),
-});
-
-const live = (tab: LiveTab) => async () => section(await loadExport(tab));
-
-const archivable = (key: TabKey & ExportKey, group: string, order = "newest first"): ExportEntry => ({
-  key, label: tabLabel(key), group, order, archive: key, load: live(key as LiveTab),
-});
-
-/** Every exportable tab, grouped the way Tabs groups them. Lists order the combined document. */
-export const EXPORTS: ExportEntry[] = [
-  {
-    key: "weight", label: "Weight", group: "Weight", order: "oldest first",
-    load: async ({ withLifts }) => {
-      const [data, lifts] = await Promise.all([loadWeightData(), withLifts ? loadLiftsExport() : null]);
-      const log = weightLogOf(must(data));
-      return section(weightExport(log), weightLogText(log), withLifts ? must(lifts) : null);
-    },
-  },
-  { key: "lifts", label: "Lifts", group: "Weight", order: "oldest first", load: async () => section(must(await loadLiftsExport())) },
-  { key: "nutrition", label: "Nutrition", group: "Nutrition", order: "newest first", load: live("nutrition") },
-  {
-    ...archivable("runs", "Runs"),
-    load: async () => section(runsExport(must(await loadRuns()))),
-  },
-  ...(FLAGS.finances
-    ? [{
-        key: "finances", label: "Finances", group: "Finances", order: "newest first",
-        load: async () => section(financesExport(must(await loadFinances()).transactions)),
-      } satisfies ExportEntry]
-    : []),
-  {
-    ...archivable("applications", "Recruiting"),
-    option: "job descriptions",
-    load: async ({ option }) => {
-      const rows = must(await loadApplications());
-      return section(option ? must(await jdExportOption(rows).load()) : applicationsExport(rows));
-    },
-  },
-  archivable("callbacks", "Recruiting"),
-  archivable("leetcode", "Interviews"),
-  archivable("sysdesign", "Interviews"),
-  archivable("aiassisted", "Interviews"),
-  archivable("personal", "Journals"),
-  archivable("journal", "Journals"),
-  archivable("content", "Journals"),
-  {
-    ...archivable("longterm", "Once in a while", "oldest season first"),
-    load: async () => {
-      const seasons = must(await loadSeasons());
-      return section(longTermExport(seasons), longTermText(seasons));
-    },
-  },
-  {
-    key: "chess", label: "Chess", group: "Chess", order: "newest first", option: "PGN",
-    load: async ({ option }) => section(await loadChessExport(!!option)),
-  },
-  archivable("talos", "Settings"),
-];
 
 /** One section of the combined document: which tabs it covers and how to load it. */
 export interface Job {
   /** Names its result: the same tab with different options is a different load. */
   id: string;
-  entry: ExportEntry;
+  entry: ExportDef;
   options: LoadOptions;
   /** "Weight and Lifts" when Lifts rides along as Weight's add-on. */
   label: string;
@@ -129,21 +38,22 @@ export interface Job {
 }
 
 /**
- * The sections for the picked tabs, in list order. Lifts picked with Weight goes into Weight's
- * section as its add-on, as Weight's own sheet does; picked alone it's its own section.
+ * The sections for the picked tabs, in list order. An add-on picked with its tab (Lifts with
+ * Weight) goes into that tab's section, as the tab's own sheet does; picked alone it's its own.
  */
-export function planExport(picked: ReadonlySet<ExportKey>, options: ReadonlySet<ExportKey>, entries: ExportEntry[] = EXPORTS): Job[] {
-  const both = picked.has("weight") && picked.has("lifts") && entries.some((e) => e.key === "lifts");
+export function planExport(picked: ReadonlySet<string>, options: ReadonlySet<string>, entries: readonly ExportDef[] = EXPORTS): Job[] {
+  const joined = (e: ExportDef) => !!e.addon && picked.has(e.key) && picked.has(e.addon.key) && entries.some((x) => x.key === e.addon!.key);
+  const absorbed = new Set(entries.filter(joined).map((e) => e.addon!.key));
   const jobs: Job[] = [];
   for (const entry of entries) {
-    if (!picked.has(entry.key) || (both && entry.key === "lifts")) continue;
-    const withLifts = both && entry.key === "weight";
+    if (!picked.has(entry.key) || absorbed.has(entry.key)) continue;
+    const withAddon = joined(entry);
     const option = !!entry.option && options.has(entry.key);
     jobs.push({
-      id: `${entry.key}${withLifts ? "+lifts" : ""}${option ? "+option" : ""}`,
+      id: `${entry.key}${withAddon ? `+${entry.addon!.key}` : ""}${option ? "+option" : ""}`,
       entry,
-      options: { withLifts, option },
-      label: withLifts ? "Weight and Lifts" : option ? `${entry.label} with ${entry.option}` : entry.label,
+      options: { withAddon, option },
+      label: withAddon ? `${entry.label} and ${entry.addon!.label}` : option ? `${entry.label} with ${entry.option}` : entry.label,
       order: entry.order,
     });
   }
@@ -179,7 +89,7 @@ export function assembleExport(jobs: Job[], results: Record<string, JobResult | 
   if (failed.some((j) => !skip.has(j.id))) return { status: "failed", failed };
   const ok = jobs.filter((j) => results[j.id] !== "failed");
   const loaded = ok.map((j) => ({ job: j, s: results[j.id] as ExportSection }));
-  const tabs = ok.reduce((n, j) => n + (j.options.withLifts ? 2 : 1), 0);
+  const tabs = ok.reduce((n, j) => n + (j.options.withAddon ? 2 : 1), 0);
   return {
     status: "ready",
     text: combineExports(date, tabs, loaded.map(({ job, s }) => ({ label: job.label, order: job.order, text: s.text }))),

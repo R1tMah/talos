@@ -15,7 +15,6 @@ import { fmtDay, logicalToday } from "@/lib/date";
 import { flow, fmtMoney, monthStart, vanguardTotal, type Holding, type Transaction } from "@/lib/finances";
 import { financesApi, useFinances, type TransactionInput, type WriteResult } from "@/lib/financesData";
 import { FLAGS } from "@/lib/flags";
-import { financesExport } from "@/lib/screenExports";
 import { spendCategoryFor } from "@/lib/spending";
 import { useOwnerList } from "@/lib/useOwnerList";
 import { spendingApi, useSpending } from "@/lib/spendingData";
@@ -234,7 +233,7 @@ export default function FinancesPage() {
         </>
       )}
 
-      <ExportButton tab="finances" source={financesExport(txns)} variant="button" />
+      <ExportButton tab="finances" variant="button" />
       <Fab onClick={() => setTxnSheet("new")} label="Add transaction" />
       </>
       )}

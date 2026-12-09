@@ -1,8 +1,7 @@
-// Exports built from rows a screen already loaded (the `source` kind of ExportButton).
-// Kept out of the page files so they can be tested; lib/exportLive.ts has the rest.
+// Tab exports built from rows their loaders already shape for the screens, so the
+// definitions in lib/exports can share them and tests can call them with plain rows.
 
-import { loadJobDescriptions, type AppEntry } from "./applicationsData";
-import type { ExportOption } from "./exportTab";
+import type { AppEntry } from "./applicationsData";
 import { fmtDuration } from "./duration";
 import type { TabExport } from "./exportTab";
 import type { Transaction } from "./finances";
@@ -33,21 +32,6 @@ export function applicationsExport(rows: AppEntry[], jds?: Map<string, string>):
       ...(jds ? { job_description: jds.get(a.id) ?? "" } : {}),
     })),
     ...(jds ? { body: "job_description" } : {}),
-  };
-}
-
-/**
- * "Include job descriptions" on the Applications export, off by default. Only switching it
- * on reads the job_description column (loadJobDescriptions); the screen's own rows never
- * carry it.
- */
-export function jdExportOption(rows: AppEntry[], load: () => Promise<Map<string, string> | null> = loadJobDescriptions): ExportOption {
-  return {
-    label: "job descriptions",
-    load: async () => {
-      const jds = await load();
-      return jds ? applicationsExport(rows, jds) : null;
-    },
   };
 }
 

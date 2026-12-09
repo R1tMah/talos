@@ -9,7 +9,7 @@ import { PageSkeleton } from "@/components/Skeleton";
 import { SummaryStrip } from "@/components/StatCard";
 import { Fab, ScreenHeader, SectionTitle } from "@/components/ui";
 import { addDays, fmtDay, fmtNum, logicalToday, weekStart } from "@/lib/date";
-import { mi, runsExport } from "@/lib/screenExports";
+import { mi } from "@/lib/screenExports";
 import { fmtDuration, paceOf, parseDuration, runsApi, useRuns, type Run, type RunInput, type WriteResult } from "@/lib/runsData";
 
 const FIELDS: Field[] = [
@@ -77,7 +77,7 @@ export default function RunsPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Runs" back="/tabs" right={<><ArchiveButton tab="runs" /><ExportButton tab="runs" source={runsExport(runs)} /></>} />
+      <ScreenHeader title="Runs" back="/tabs" right={<><ArchiveButton tab="runs" /><ExportButton tab="runs" /></>} />
       <ArchivedBar tab="runs" />
 
       <SummaryStrip

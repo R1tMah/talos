@@ -7,6 +7,7 @@
 
 import { useMemo, useState } from "react";
 import { DayPicker } from "@/components/DayPicker";
+import { ExportButton } from "@/components/ExportButton";
 import { FormSheet } from "@/components/FormSheet";
 import { IconPlus } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
@@ -14,6 +15,7 @@ import { SummaryStrip } from "@/components/StatCard";
 import { ScreenHeader, SectionTitle } from "@/components/ui";
 import { CHESS_PROFILE, CLASSES, dayBoundsOf, dayRecord, earliestDay, fmtChange, fmtRecord, monthsFor, rangeSummary, shownDay, type ChessGame } from "@/lib/chess";
 import { chessNotesApi, useChess, useChessNotes } from "@/lib/chessData";
+import { loadChessExport, pgnOption } from "@/lib/chessExportData";
 import { addDays, fmtDay, fmtNum, logicalToday, weekStart } from "@/lib/date";
 import { showToast } from "@/lib/undo";
 
@@ -54,9 +56,13 @@ export default function ChessPage() {
       title="Chess"
       back="/tabs"
       right={
-        <button type="button" className="btn btn-sm" onClick={() => (reload(), reloadNotes())} disabled={loading}>
-          {loading ? "Loading…" : "Refresh"}
-        </button>
+        <>
+          <button type="button" className="btn btn-sm" onClick={() => (reload(), reloadNotes())} disabled={loading}>
+            {loading ? "Loading…" : "Refresh"}
+          </button>
+          {/* Every game in every month, not just the weeks on screen. */}
+          <ExportButton tab="chess" title="Chess" load={(progress) => loadChessExport(false, progress)} option={pgnOption} />
+        </>
       }
     />
   );

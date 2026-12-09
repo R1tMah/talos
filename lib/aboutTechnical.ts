@@ -102,7 +102,7 @@ export const ABOUT_TECHNICAL: TechSection[] = [
     text: lines(
       "- Google (one OAuth connection, Settings): Calendar read for Watch; Calendar write for chat's add_event (confirmed first, its own Undo) and the Watch calendar card's add, change and delete; Gmail read-only for Inbox updates; Gmail send for the weekly email and Future Letters. Tokens are kept server-side (google_auth).",
       "- Plaid: checking transactions, a daily checking balance and (behind the Vanguard flag) holdings, written to finance_transactions, checking_balances and vanguard_holdings with the service key. Read-only at the bank; access tokens are never readable from the browser. Items are tied to PLAID_ENV, so sandbox and production Items don't mix.",
-      "- chess.com: the public API, read live for one username fixed in lib/chess.ts. Games aren't stored; only the owner's notes on them are.",
+      "- chess.com: the public API, read live for one username fixed in lib/chess.ts. Games aren't stored; only the owner's notes on them are. /api/chess reads the last few monthly archives for the tab; /api/chess/export lists every month and reads one month per request, so Chess's Export goes through them one at a time. Both share a cache of archives (finished months for 6 hours, this month and last for a minute).",
       "- Watch sources: ESPN (teams, news), Hacker News (Algolia) and RSS feeds, a public new-grad job listings file on GitHub, Open-Meteo weather (Photon for place search), the MBTA API (MBTA_API_KEY), newsletters read from their public pages, and Google Calendar. Read-only.",
       "- Portfolio: the site's own editor API (PORTFOLIO_*). Each save replaces one JSON file in the site's repo, which Netlify rebuilds in about 1 to 2 minutes. Nothing is deleted there; hiding is the only removal. Not undoable from TALOS.",
       "- Chrome extension: capture only (an application or a to-apply item, with duplicates caught) plus Undo of its own capture.",
@@ -118,7 +118,7 @@ export const ABOUT_TECHNICAL: TechSection[] = [
       "- There is no restore. Nothing in the app reads a backup back; loading one would be by hand.",
       "- Export review packet (Settings): markdown of the last 4 weeks for an outside review; numbers and the owner's words only; archived tabs left out.",
       "- Settings > Export: several tabs' own \"Copy as markdown\" exports joined into one copy, each section headed with its order (newest or oldest first). Weight and Lifts together come out as one combined export.",
-      "- Per-tab exports: markdown to the clipboard or CSV download, built from Supabase rows (lib/exportTab.ts).",
+      "- Per-tab exports: markdown to the clipboard or CSV download, built from Supabase rows (lib/exportTab.ts). Chess's is built from chess.com instead: every game in every month, newest first, with the owner's note on each; a month that can't be read stops the export with its name rather than being left out, and Include PGN adds each game's moves.",
       "- Copy on this page: the General view as plain text, or the Technical view as markdown sections.",
     ),
   },

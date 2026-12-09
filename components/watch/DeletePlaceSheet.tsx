@@ -1,6 +1,6 @@
 import { Sheet } from "@/components/FormSheet";
 
-/** "Delete Paris?" with Cancel / Delete, as TeamForm asks before deleting a team. */
+/** "Delete Paris?" with Cancel / Delete, as DeleteSourceSheet asks before deleting a source. */
 export function DeletePlaceSheet({ place, nextDefault, busy, onCancel, onDelete }: {
   place: string;
   /** Deleting the default: the place that becomes the default instead. */

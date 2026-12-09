@@ -4,14 +4,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Sheet } from "@/components/FormSheet";
-import { IconChevron } from "@/components/Icons";
+import { IconChevron, IconList } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
 import { Fab, ScreenHeader } from "@/components/ui";
+import { DeleteSourceSheet } from "@/components/watch/DeleteSourceSheet";
 import { DEFAULTS, KIND_LABELS, SourceForm } from "@/components/watch/SourceForm";
+import { SourceRows } from "@/components/watch/SourceRows";
 import { WatchCard } from "@/components/watch/Views";
 import { useFreshCalendars, useWatchSources, watchApi } from "@/lib/watch/data";
 import { blockAt, fmtHHMM, orderByTime } from "@/lib/watch/schedule";
 import { useArchivedTabs } from "@/lib/archivedTabs";
+import { showToast } from "@/lib/undo";
 import { logicalToday } from "@/lib/date";
 import { dueToday, useCurriculums } from "@/lib/learning/data";
 import type { WatchKind } from "@/lib/watch/types";
@@ -28,6 +31,11 @@ export default function WatchPage() {
   const router = useRouter();
   const [adding, setAdding] = useState<WatchKind | "pick" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [listing, setListing] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // What the last delete or hide did, said inside the Sources sheet (the app's toast sits under it).
+  const [done, setDone] = useState<string | null>(null);
   // Re-render each minute so the order switches when a block of the day starts.
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -69,10 +77,28 @@ export default function WatchPage() {
   const { block, until } = blockAt(now);
   const hidden = data.filter((s) => !s.enabled);
   const adder = adding && adding !== "pick" ? DEFAULTS[adding] : null;
+  const asked = deleting ? data.find((s) => s.id === deleting) : undefined;
+
+  const settle = async (ok: boolean, said: string, failed: string) => {
+    setDeleting(null);
+    setNotice(ok ? null : failed);
+    if (ok && listing) setDone(said);
+    else if (ok) showToast({ text: said });
+    await reload();
+    setBusy(false);
+  };
 
   return (
     <main className="screen">
-      <ScreenHeader title="WATCH" brand />
+      <ScreenHeader
+        title="WATCH"
+        brand
+        right={data.length > 0 && (
+          <button type="button" className="icon-btn" aria-label="Sources" onClick={() => setListing(true)}>
+            <IconList />
+          </button>
+        )}
+      />
       <Fab onClick={() => setAdding("pick")} label="Add source" />
       <p className="faint watch-block">
         {block.name}
@@ -97,13 +123,41 @@ export default function WatchPage() {
             <span className="label">Hidden ({hidden.length})</span>
             <IconChevron />
           </summary>
-          {hidden.map((s) => (
-            <Link key={s.id} href={`/watch/${s.id}`} className="row">
-              <span className="row-label">{s.title}</span>
-              <IconChevron />
-            </Link>
-          ))}
+          <SourceRows sources={hidden} busy={busy} onDelete={setDeleting} />
         </details>
+      )}
+
+      {/* Asking replaces the Sources sheet rather than stacking on it; Cancel goes back to it. */}
+      {asked ? (
+        <DeleteSourceSheet
+          source={asked}
+          busy={busy}
+          onCancel={() => setDeleting(null)}
+          onHide={async () => {
+            setBusy(true);
+            await settle(await watchApi.hide(asked.id), `Hid ${asked.title}.`, `Couldn't hide ${asked.title}. Try again.`);
+          }}
+          onDelete={async () => {
+            setBusy(true);
+            await settle(await watchApi.remove(asked.id), `Deleted ${asked.title}.`, `Couldn't delete ${asked.title}. Try again.`);
+          }}
+        />
+      ) : listing && (
+        <Sheet title="Sources" onClose={() => {
+          setListing(false);
+          setDone(null);
+        }}>
+          {notice && <p role="alert" className="watch-fallback">{notice}</p>}
+          {done && !notice && <p role="status" className="faint">{done}</p>}
+          {[{ label: "On Watch", sources: shown }, { label: "Hidden", sources: hidden }].map((g) => g.sources.length > 0 && (
+            <div key={g.label}>
+              <div className="group-head label">{g.label}</div>
+              <div className="card list">
+                <SourceRows sources={g.sources} busy={busy} onDelete={setDeleting} />
+              </div>
+            </div>
+          ))}
+        </Sheet>
       )}
 
       {adding === "pick" && (

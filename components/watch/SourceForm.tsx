@@ -3,8 +3,10 @@
 // The settings form for a Watch source: the same few fields the adapter reads, laid
 // out per kind. Lists are typed comma-separated (feeds one per line).
 
+import { useState } from "react";
 import { FormSheet, type Field } from "@/components/FormSheet";
 import { CalendarForm } from "./Calendar";
+import { DeleteSourceSheet } from "./DeleteSourceSheet";
 import { TeamForm } from "./TeamForm";
 import type { SourceInput, WatchSource } from "@/lib/watch/data";
 import type { CalendarConfig, HeadlinesConfig, JobsConfig, NewsConfig, NewsletterConfig, TeamConfig, TransitConfig, WatchKind, WeatherConfig } from "@/lib/watch/types";
@@ -145,20 +147,29 @@ function validate(kind: WatchKind, v: Values): string | null {
 }
 
 export function SourceForm({
-  source, onSubmit, onClose, onDelete, onLocations,
+  source, onSubmit, onClose, onDelete, onHide, onLocations,
 }: {
   source: Pick<WatchSource, "kind" | "title" | "config" | "enabled" | "everyMinutes"> & { id?: string };
   onSubmit: (v: SourceInput) => void;
   onClose: () => void;
-  /** Deletes the source for good (teams and study plans, for now). */
+  /** Deletes the source for good, after the form asks (DeleteSourceSheet). Offered only when editing one. */
   onDelete?: () => void;
+  /** Hides the source instead, the reversible choice the delete question offers. */
+  onHide?: () => void;
   /** Weather: opens the card's Locations list, which then picks the place in place of the fields here. */
   onLocations?: () => void;
 }) {
+  const [deleting, setDeleting] = useState(false);
+  const askDelete = source.id && onDelete ? () => setDeleting(true) : undefined;
+
+  // Asking replaces the form rather than stacking a second sheet on it; Cancel comes back.
+  if (deleting && onDelete) {
+    return <DeleteSourceSheet source={source} busy={false} onCancel={() => setDeleting(false)} onHide={onHide} onDelete={onDelete} />;
+  }
   // The calendar picks from the Google account's own calendar list.
-  if (source.kind === "calendar") return <CalendarForm source={source} onSubmit={onSubmit} onClose={onClose} />;
+  if (source.kind === "calendar") return <CalendarForm source={source} onSubmit={onSubmit} onClose={onClose} onDelete={askDelete} />;
   // A team picks its players from the live roster.
-  if (source.kind === "espn_team") return <TeamForm source={source} onSubmit={onSubmit} onClose={onClose} onDelete={onDelete} />;
+  if (source.kind === "espn_team") return <TeamForm source={source} onSubmit={onSubmit} onClose={onClose} onDelete={askDelete} />;
   return (
     <FormSheet
       title={source.id ? `${source.title} settings` : `Add ${KIND_LABELS[source.kind]?.toLowerCase() ?? "source"}`}
@@ -167,6 +178,7 @@ export function SourceForm({
       initial={toValues(source)}
       validate={(v) => validate(source.kind, v)}
       onClose={onClose}
+      onDelete={askDelete}
       onSubmit={(v) => onSubmit(fromValues(source.kind, source.config, v))}
     />
   );

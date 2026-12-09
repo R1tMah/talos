@@ -313,11 +313,13 @@ function EventSheet({
  * because the calendar list comes from Google, not from fixed fields.
  */
 export function CalendarForm({
-  source, onSubmit, onClose,
+  source, onSubmit, onClose, onDelete,
 }: {
   source: Pick<WatchSource, "title" | "config" | "enabled" | "everyMinutes"> & { id?: string };
   onSubmit: (v: SourceInput) => void;
   onClose: () => void;
+  /** Asks to delete the source for good; offered only when editing an existing one. */
+  onDelete?: () => void;
 }) {
   const c = source.config as unknown as CalendarConfig;
   const [status, setStatus] = useState<GoogleStatus | null | undefined>(undefined);
@@ -414,6 +416,11 @@ export function CalendarForm({
         <button type="button" className="btn btn-primary" disabled={!status?.connected} onClick={save}>
           {source.id ? "Save" : "Add"}
         </button>
+        {onDelete && (
+          <button type="button" className="btn btn-ghost" style={{ color: "var(--danger)" }} onClick={onDelete}>
+            Delete calendar
+          </button>
+        )}
       </div>
     </Sheet>
   );

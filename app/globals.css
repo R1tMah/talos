@@ -5486,3 +5486,16 @@ html.kb-open .letter-pics-note {
   gap: var(--s-3);
   font-size: var(--t-sm);
 }
+
+/* Watch's source rows (Hidden, and the Sources sheet): the name opens it, × beside it deletes. */
+.watch-src-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: var(--tap);
+  color: inherit;
+  text-decoration: none;
+}

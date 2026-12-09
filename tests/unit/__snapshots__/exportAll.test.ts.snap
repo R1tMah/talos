@@ -1,0 +1,663 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`output snapshot > aiassisted > copy 1`] = `
+"# AI-Assisted Mocks, 1 entries
+
+### Mar 18
+Paired on a parser"
+`;
+
+exports[`output snapshot > aiassisted > csv 1`] = `
+"Date,Time,Text
+2026-03-18,10:30,Paired on a parser"
+`;
+
+exports[`output snapshot > applications > copy 1`] = `
+"# Applications, 2 entries
+
+| Date | Company | Position | Status | Resume |
+|---|---|---|---|---|
+| 2026-03-21 | Beta | SWE | Applied |  |
+| 2026-03-20 | Acme | SWE Intern | Interview | base |"
+`;
+
+exports[`output snapshot > applications > csv 1`] = `
+"Date,Company,Position,Status,Resume
+2026-03-21,Beta,SWE,Applied,
+2026-03-20,Acme,SWE Intern,Interview,base"
+`;
+
+exports[`output snapshot > callbacks > copy 1`] = `
+"# Callbacks, 1 entries
+
+### Mar 22 · Acme · Interview · 4
+Went well"
+`;
+
+exports[`output snapshot > callbacks > csv 1`] = `
+"Date,Company,Type,Outcome,Score,Debrief
+2026-03-22,Acme,Interview,,4,Went well"
+`;
+
+exports[`output snapshot > chess > copy 1`] = `
+"# Chess, 2 entries
+
+Ratings now: Blitz 1802
+2 games, 2026-02-01 to 2026-02-01: 2 wins, 0 losses, 0 draws
+- Blitz: 2 games, 2 wins, 0 losses, 0 draws
+
+### 2026-02-01 21:40 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1802 after · B20 Sicilian Defense · 30 moves
+
+https://www.chess.com/game/live/2
+
+Hung the queen
+
+### 2026-02-01 21:40 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1801 after · B20 Sicilian Defense · 30 moves
+
+https://www.chess.com/game/live/1"
+`;
+
+exports[`output snapshot > chess > csv 1`] = `
+"Date,Time,Time class,Control,Colour,Opponent,Opponent rating,My rating after,Result,How,Rated,ECO,Opening,Accuracy,Moves,Game,Note
+2026-02-01,21:40,Blitz,3 min,White,someone,1790,1802,Win,resignation,yes,B20,Sicilian Defense,,30,https://www.chess.com/game/live/2,Hung the queen
+2026-02-01,21:40,Blitz,3 min,White,someone,1790,1801,Win,resignation,yes,B20,Sicilian Defense,,30,https://www.chess.com/game/live/1,"
+`;
+
+exports[`output snapshot > content > copy 1`] = `
+"# Content, 1 entries
+
+### Mar 20
+Video idea | with a pipe"
+`;
+
+exports[`output snapshot > content > csv 1`] = `
+"Date,Time,Text
+2026-03-20,10:30,Video idea | with a pipe"
+`;
+
+exports[`output snapshot > finances > copy 1`] = `
+"# Finances, 1 entries
+
+| Date | Amount | What | Category | Note |
+|---|---|---|---|---|
+| 2026-03-22 | -12.50 | Lunch | Food |  |"
+`;
+
+exports[`output snapshot > finances > csv 1`] = `
+"Date,Amount,What,Category,Note
+2026-03-22,-12.50,Lunch,Food,"
+`;
+
+exports[`output snapshot > journal > copy 1`] = `
+"# Work Journal, 1 entries
+
+### Mar 21
+Shipped exports"
+`;
+
+exports[`output snapshot > journal > csv 1`] = `
+"Date,Time,Text
+2026-03-21,10:30,Shipped exports"
+`;
+
+exports[`output snapshot > leetcode > copy 1`] = `
+"# LeetCode, 1 entries
+
+### Mar 23 · Two Sum · Easy · solved · 12 min · hash · in redo queue
+Used a map"
+`;
+
+exports[`output snapshot > leetcode > csv 1`] = `
+"Date,Time,Problem,Difficulty,Result,Minutes,Topic,Hints,Redo,Inferred,Notes
+2026-03-23,10:30,Two Sum,Easy,solved,12,hash,,yes,,Used a map"
+`;
+
+exports[`output snapshot > lifts > copy 1`] = `
+"# Lifts, 1 entries
+
+| Date | Workout | Exercise | Set | Weight | Reps | Distance | Seconds | RPE | Workout length | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-03-23 | Push | Bench | 1 | 185 | 5 |  |  | 8 | 1h |  |"
+`;
+
+exports[`output snapshot > lifts > csv 1`] = `
+"Date,Workout,Exercise,Set,Weight,Reps,Distance,Seconds,RPE,Workout length,Notes
+2026-03-23,Push,Bench,1,185,5,,,8,1h,"
+`;
+
+exports[`output snapshot > longterm > copy 1`] = `
+"# Long Term, 1 season
+
+## Spring
+
+From Mar 1, 2026
+
+### Plan
+Get strong
+
+### Mar 15, 2026
+Halfway
+"
+`;
+
+exports[`output snapshot > longterm > csv 1`] = `
+"Season,Date,Heading,Text
+Spring,2026-03-01,Dates,"From Mar 1, 2026"
+Spring,,Plan,Get strong
+Spring,2026-03-15,,Halfway"
+`;
+
+exports[`output snapshot > nutrition > copy 1`] = `
+"# Nutrition, 1 entries
+
+| Date | Time | Food | kcal | Protein g | Portions | Source |
+|---|---|---|---|---|---|---|
+| 2026-03-23 | 10:30 | Eggs | 210 | 18 | 3 egg | chat |"
+`;
+
+exports[`output snapshot > nutrition > csv 1`] = `
+"Date,Time,Food,kcal,Protein g,Portions,Source
+2026-03-23,10:30,Eggs,210,18,3 egg,chat"
+`;
+
+exports[`output snapshot > options and add-ons > applications with job descriptions, copy 1`] = `
+"# Applications, 2 entries
+
+### Mar 21 · Beta · SWE · Applied
+Build things
+
+### Mar 20 · Acme · SWE Intern · Interview · base"
+`;
+
+exports[`output snapshot > options and add-ons > applications with job descriptions, csv 1`] = `
+"Date,Company,Position,Status,Resume,Job description
+2026-03-21,Beta,SWE,Applied,,Build things
+2026-03-20,Acme,SWE Intern,Interview,base,"
+`;
+
+exports[`output snapshot > options and add-ons > chess with PGN, copy 1`] = `
+"# Chess, 2 entries
+
+Ratings now: Blitz 1802
+2 games, 2026-02-01 to 2026-02-01: 2 wins, 0 losses, 0 draws
+- Blitz: 2 games, 2 wins, 0 losses, 0 draws
+
+### 2026-02-01 21:40 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1802 after · B20 Sicilian Defense · 30 moves
+
+https://www.chess.com/game/live/2
+
+Hung the queen
+
+1. e4 c5 1-0
+
+### 2026-02-01 21:40 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1801 after · B20 Sicilian Defense · 30 moves
+
+https://www.chess.com/game/live/1
+
+1. e4 c5 1-0"
+`;
+
+exports[`output snapshot > options and add-ons > chess with PGN, csv 1`] = `
+"Date,Time,Time class,Control,Colour,Opponent,Opponent rating,My rating after,Result,How,Rated,ECO,Opening,Accuracy,Moves,Game,Note,PGN
+2026-02-01,21:40,Blitz,3 min,White,someone,1790,1802,Win,resignation,yes,B20,Sicilian Defense,,30,https://www.chess.com/game/live/2,Hung the queen,1. e4 c5 1-0
+2026-02-01,21:40,Blitz,3 min,White,someone,1790,1801,Win,resignation,yes,B20,Sicilian Defense,,30,https://www.chess.com/game/live/1,,1. e4 c5 1-0"
+`;
+
+exports[`output snapshot > options and add-ons > weight with lifts, copy 1`] = `
+"Cutting at 2200
+
+Week 1 (3/23–3/29)
+3/23: 195.1 (after trip)
+3/24: 194.8
+Felt flat
+[Boston] (3/25–3/27)
+Week 1 average: 194.9 (2 of 7 days)
+
+
+# Lifts, 1 entries
+
+| Date | Workout | Exercise | Set | Weight | Reps | Distance | Seconds | RPE | Workout length | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-03-23 | Push | Bench | 1 | 185 | 5 |  |  | 8 | 1h |  |"
+`;
+
+exports[`output snapshot > personal > copy 1`] = `
+"# Personal Journal, 1 entries
+
+### Mar 22
+Long walk
+---
+second part"
+`;
+
+exports[`output snapshot > personal > csv 1`] = `
+"Date,Time,Text
+2026-03-22,10:30,"Long walk
+---
+second part""
+`;
+
+exports[`output snapshot > runs > copy 1`] = `
+"# Runs, 1 entries
+
+| Date | Miles | Time | Pace (/mi) | Calories (est.) | Note |
+|---|---|---|---|---|---|
+| 2026-03-22 | 3.1 | 25:50 | 8:20 | 320 | easy |"
+`;
+
+exports[`output snapshot > runs > csv 1`] = `
+"Date,Miles,Time,Pace (/mi),Calories (est.),Note
+2026-03-22,3.1,25:50,8:20,320,easy"
+`;
+
+exports[`output snapshot > sysdesign > copy 1`] = `
+"# System Design Mocks, 1 entries
+
+### Mar 19
+Design a cache"
+`;
+
+exports[`output snapshot > sysdesign > csv 1`] = `
+"Date,Time,Text
+2026-03-19,10:30,Design a cache"
+`;
+
+exports[`output snapshot > talos > copy 1`] = `
+"# Talos Improvements, 1 entries
+
+### Mar 22
+Combined export"
+`;
+
+exports[`output snapshot > talos > csv 1`] = `
+"Date,Time,Text
+2026-03-22,10:30,Combined export"
+`;
+
+exports[`output snapshot > the Settings document > every option on 1`] = `
+{
+  "entries": 23,
+  "sections": 15,
+  "status": "ready",
+  "text": "TALOS export, 2026-12-08, 16 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications with job descriptions, Callbacks, LeetCode, System Design Mocks, AI-Assisted Mocks, Personal Journal, Work Journal, Content, Long Term, Chess with PGN, Talos Improvements
+
+---
+
+_Weight and Lifts, oldest first._
+
+Cutting at 2200
+
+Week 1 (3/23–3/29)
+3/23: 195.1 (after trip)
+3/24: 194.8
+Felt flat
+[Boston] (3/25–3/27)
+Week 1 average: 194.9 (2 of 7 days)
+
+
+# Lifts, 1 entries
+
+| Date | Workout | Exercise | Set | Weight | Reps | Distance | Seconds | RPE | Workout length | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-03-23 | Push | Bench | 1 | 185 | 5 |  |  | 8 | 1h |  |
+
+---
+
+_Nutrition, newest first._
+
+# Nutrition, 1 entries
+
+| Date | Time | Food | kcal | Protein g | Portions | Source |
+|---|---|---|---|---|---|---|
+| 2026-03-23 | 10:30 | Eggs | 210 | 18 | 3 egg | chat |
+
+---
+
+_Runs, newest first._
+
+# Runs, 1 entries
+
+| Date | Miles | Time | Pace (/mi) | Calories (est.) | Note |
+|---|---|---|---|---|---|
+| 2026-03-22 | 3.1 | 25:50 | 8:20 | 320 | easy |
+
+---
+
+_Finances, newest first._
+
+# Finances, 1 entries
+
+| Date | Amount | What | Category | Note |
+|---|---|---|---|---|
+| 2026-03-22 | -12.50 | Lunch | Food |  |
+
+---
+
+_Applications with job descriptions, newest first._
+
+# Applications, 2 entries
+
+### Mar 21 · Beta · SWE · Applied
+Build things
+
+### Mar 20 · Acme · SWE Intern · Interview · base
+
+---
+
+_Callbacks, newest first._
+
+# Callbacks, 1 entries
+
+### Mar 22 · Acme · Interview · 4
+Went well
+
+---
+
+_LeetCode, newest first._
+
+# LeetCode, 1 entries
+
+### Mar 23 · Two Sum · Easy · solved · 12 min · hash · in redo queue
+Used a map
+
+---
+
+_System Design Mocks, newest first._
+
+# System Design Mocks, 1 entries
+
+### Mar 19
+Design a cache
+
+---
+
+_AI-Assisted Mocks, newest first._
+
+# AI-Assisted Mocks, 1 entries
+
+### Mar 18
+Paired on a parser
+
+---
+
+_Personal Journal, newest first._
+
+# Personal Journal, 1 entries
+
+### Mar 22
+Long walk
+---
+second part
+
+---
+
+_Work Journal, newest first._
+
+# Work Journal, 1 entries
+
+### Mar 21
+Shipped exports
+
+---
+
+_Content, newest first._
+
+# Content, 1 entries
+
+### Mar 20
+Video idea | with a pipe
+
+---
+
+_Long Term, oldest season first._
+
+# Long Term, 1 season
+
+## Spring
+
+From Mar 1, 2026
+
+### Plan
+Get strong
+
+### Mar 15, 2026
+Halfway
+
+
+---
+
+_Chess with PGN, newest first._
+
+# Chess, 2 entries
+
+Ratings now: Blitz 1802
+2 games, 2026-02-01 to 2026-02-01: 2 wins, 0 losses, 0 draws
+- Blitz: 2 games, 2 wins, 0 losses, 0 draws
+
+### 2026-02-01 21:40 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1802 after · B20 Sicilian Defense · 30 moves
+
+https://www.chess.com/game/live/2
+
+Hung the queen
+
+1. e4 c5 1-0
+
+### 2026-02-01 21:40 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1801 after · B20 Sicilian Defense · 30 moves
+
+https://www.chess.com/game/live/1
+
+1. e4 c5 1-0
+
+---
+
+_Talos Improvements, newest first._
+
+# Talos Improvements, 1 entries
+
+### Mar 22
+Combined export
+",
+}
+`;
+
+exports[`output snapshot > the Settings document > options off 1`] = `
+{
+  "entries": 23,
+  "sections": 15,
+  "status": "ready",
+  "text": "TALOS export, 2026-12-08, 16 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications, Callbacks, LeetCode, System Design Mocks, AI-Assisted Mocks, Personal Journal, Work Journal, Content, Long Term, Chess, Talos Improvements
+
+---
+
+_Weight and Lifts, oldest first._
+
+Cutting at 2200
+
+Week 1 (3/23–3/29)
+3/23: 195.1 (after trip)
+3/24: 194.8
+Felt flat
+[Boston] (3/25–3/27)
+Week 1 average: 194.9 (2 of 7 days)
+
+
+# Lifts, 1 entries
+
+| Date | Workout | Exercise | Set | Weight | Reps | Distance | Seconds | RPE | Workout length | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-03-23 | Push | Bench | 1 | 185 | 5 |  |  | 8 | 1h |  |
+
+---
+
+_Nutrition, newest first._
+
+# Nutrition, 1 entries
+
+| Date | Time | Food | kcal | Protein g | Portions | Source |
+|---|---|---|---|---|---|---|
+| 2026-03-23 | 10:30 | Eggs | 210 | 18 | 3 egg | chat |
+
+---
+
+_Runs, newest first._
+
+# Runs, 1 entries
+
+| Date | Miles | Time | Pace (/mi) | Calories (est.) | Note |
+|---|---|---|---|---|---|
+| 2026-03-22 | 3.1 | 25:50 | 8:20 | 320 | easy |
+
+---
+
+_Finances, newest first._
+
+# Finances, 1 entries
+
+| Date | Amount | What | Category | Note |
+|---|---|---|---|---|
+| 2026-03-22 | -12.50 | Lunch | Food |  |
+
+---
+
+_Applications, newest first._
+
+# Applications, 2 entries
+
+| Date | Company | Position | Status | Resume |
+|---|---|---|---|---|
+| 2026-03-21 | Beta | SWE | Applied |  |
+| 2026-03-20 | Acme | SWE Intern | Interview | base |
+
+---
+
+_Callbacks, newest first._
+
+# Callbacks, 1 entries
+
+### Mar 22 · Acme · Interview · 4
+Went well
+
+---
+
+_LeetCode, newest first._
+
+# LeetCode, 1 entries
+
+### Mar 23 · Two Sum · Easy · solved · 12 min · hash · in redo queue
+Used a map
+
+---
+
+_System Design Mocks, newest first._
+
+# System Design Mocks, 1 entries
+
+### Mar 19
+Design a cache
+
+---
+
+_AI-Assisted Mocks, newest first._
+
+# AI-Assisted Mocks, 1 entries
+
+### Mar 18
+Paired on a parser
+
+---
+
+_Personal Journal, newest first._
+
+# Personal Journal, 1 entries
+
+### Mar 22
+Long walk
+---
+second part
+
+---
+
+_Work Journal, newest first._
+
+# Work Journal, 1 entries
+
+### Mar 21
+Shipped exports
+
+---
+
+_Content, newest first._
+
+# Content, 1 entries
+
+### Mar 20
+Video idea | with a pipe
+
+---
+
+_Long Term, oldest season first._
+
+# Long Term, 1 season
+
+## Spring
+
+From Mar 1, 2026
+
+### Plan
+Get strong
+
+### Mar 15, 2026
+Halfway
+
+
+---
+
+_Chess, newest first._
+
+# Chess, 2 entries
+
+Ratings now: Blitz 1802
+2 games, 2026-02-01 to 2026-02-01: 2 wins, 0 losses, 0 draws
+- Blitz: 2 games, 2 wins, 0 losses, 0 draws
+
+### 2026-02-01 21:40 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1802 after · B20 Sicilian Defense · 30 moves
+
+https://www.chess.com/game/live/2
+
+Hung the queen
+
+### 2026-02-01 21:40 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1801 after · B20 Sicilian Defense · 30 moves
+
+https://www.chess.com/game/live/1
+
+---
+
+_Talos Improvements, newest first._
+
+# Talos Improvements, 1 entries
+
+### Mar 22
+Combined export
+",
+}
+`;
+
+exports[`output snapshot > weight > copy 1`] = `
+"Cutting at 2200
+
+Week 1 (3/23–3/29)
+3/23: 195.1 (after trip)
+3/24: 194.8
+Felt flat
+[Boston] (3/25–3/27)
+Week 1 average: 194.9 (2 of 7 days)
+"
+`;
+
+exports[`output snapshot > weight > csv 1`] = `
+"Week,Date,lb,Week average,Note,Break
+1,2026-03-23,195.1,194.9,after trip,
+1,2026-03-24,194.8,194.9,,
+1,2026-03-24,,194.9,Felt flat,
+1,2026-03-25,,194.9,,Boston (3/25–3/27)"
+`;

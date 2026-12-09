@@ -4,7 +4,7 @@
 
 import { readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExportGame } from "@/lib/chessExport";
 
 type Row = Record<string, unknown>;
@@ -38,7 +38,8 @@ vi.mock("@/utils/supabase/client", () => ({
 const { assembleExport, combineExports, EXPORTS, planExport } = await import("@/lib/exportAll");
 type ExportKey = import("@/lib/exportAll").ExportKey;
 const { loadExport } = await import("@/lib/exportLive");
-const { copyText } = await import("@/lib/exportTab");
+const { copyText, toCsv } = await import("@/lib/exportTab");
+type TabExport = import("@/lib/exportTab").TabExport;
 const { loadApplications } = await import("@/lib/applicationsData");
 const { loadFinances } = await import("@/lib/financesData");
 const { loadLiftSets } = await import("@/lib/liftoffData");
@@ -289,5 +290,65 @@ describe("the combined document", () => {
 
   it("says 1 tab", () => {
     expect(combineExports("d", 1, [{ label: "Runs", order: "newest first", text: "# Runs" }])).toBe("TALOS export, d, 1 tab: Runs\n\n---\n\n_Runs, newest first._\n\n# Runs\n");
+  });
+});
+
+// Every export's output, captured before the registry refactor: Copy and CSV per tab, each
+// option and add-on, and the whole Settings document. A change here is a change to what the
+// owner gets, so it should be on purpose.
+describe("output snapshot", () => {
+  const tz = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = "America/New_York";
+  });
+  afterAll(() => {
+    process.env.TZ = tz;
+  });
+
+  const csv: Record<ExportKey, () => Promise<TabExport>> = {
+    weight: async () => S.weightExport(weightLogOf((await loadWeightData())!)),
+    lifts: async () => S.liftsExport((await loadLiftSets())!),
+    nutrition: () => loadExport("nutrition"),
+    runs: async () => S.runsExport((await loadRuns())!),
+    finances: async () => S.financesExport((await loadFinances())!.transactions),
+    applications: async () => S.applicationsExport((await loadApplications())!),
+    callbacks: () => loadExport("callbacks"),
+    leetcode: () => loadExport("leetcode"),
+    sysdesign: () => loadExport("sysdesign"),
+    aiassisted: () => loadExport("aiassisted"),
+    personal: () => loadExport("personal"),
+    journal: () => loadExport("journal"),
+    content: () => loadExport("content"),
+    longterm: async () => S.longTermExport((await loadSeasons())!),
+    talos: () => loadExport("talos"),
+    chess: () => loadChessExport(),
+  };
+
+  for (const k of Object.keys(csv) as ExportKey[]) {
+    it(`${k}`, async () => {
+      expect(await own[k]()).toMatchSnapshot("copy");
+      expect(toCsv(await csv[k]())).toMatchSnapshot("csv");
+    });
+  }
+
+  it("options and add-ons", async () => {
+    const jd = (await S.jdExportOption((await loadApplications())!).load())!;
+    expect(copyText(jd)).toMatchSnapshot("applications with job descriptions, copy");
+    expect(toCsv(jd)).toMatchSnapshot("applications with job descriptions, csv");
+    const pgn = (await pgnOption.load())!;
+    expect(copyText(pgn)).toMatchSnapshot("chess with PGN, copy");
+    expect(toCsv(pgn)).toMatchSnapshot("chess with PGN, csv");
+    const log = weightLogOf((await loadWeightData())!);
+    expect(copyText(S.weightExport(log), weightLogText(log), S.liftsExport((await loadLiftSets())!))).toMatchSnapshot("weight with lifts, copy");
+  });
+
+  it("the Settings document", async () => {
+    const all = new Set(EXPORTS.map((e) => e.key));
+    for (const options of [new Set<ExportKey>(), all]) {
+      const jobs = planExport(all, options);
+      const loaded = Object.fromEntries(await Promise.all(jobs.map(async (j) => [j.id, await j.entry.load(j.options)] as const)));
+      const doc = assembleExport(jobs, loaded, "2026-12-08");
+      expect(doc).toMatchSnapshot(options.size ? "every option on" : "options off");
+    }
   });
 });

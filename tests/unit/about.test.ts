@@ -2,12 +2,19 @@
 // copied text has the three sections in order with live archived/paused marks. The owner's
 // edits replace only the descriptions they touch, and only known, changed text is saved.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  ABOUT_GENERAL, ABOUT_MAX, ABOUT_TABS, WATCH_KINDS,
-  aboutDefaults, aboutSections, aboutText, cleanEdits, parseEdits, watchKey,
+  ABOUT_GENERAL, ABOUT_MAX, ABOUT_TABS, TECH_MAX, WATCH_KINDS,
+  aboutDefaults, aboutSections, aboutText, cleanEdits, maxFor, parseEdits, technicalSections, technicalText, watchKey,
 } from "@/lib/about";
+import { ABOUT_TECHNICAL } from "@/lib/aboutTechnical";
+import { MODEL } from "@/lib/agent/run";
+import { TOOLS } from "@/lib/agent/tools";
+import { CONNECTOR_TOOLS } from "@/lib/connector/registry";
+import { ARCHITECT_MODEL } from "@/lib/learning/architect";
+import { TUTOR_MODEL } from "@/lib/learning/tutor";
+import { DEFAULT_MODELS } from "@/lib/mock/score";
 import { GROUPS } from "@/lib/tabGroups";
 import { ARCHIVABLE, CHAT_TABS, ONCE_IN_A_WHILE } from "@/lib/tabs";
 
@@ -102,8 +109,8 @@ describe("about edits", () => {
 
   it("has a default for every editable key: General, each tab and each Watch kind", () => {
     const d = aboutDefaults();
-    expect(d.size).toBe(1 + ABOUT_TABS.length + Object.keys(WATCH_KINDS).length);
-    for (const v of d.values()) expect(v.length).toBeLessThanOrEqual(ABOUT_MAX);
+    expect(d.size).toBe(1 + ABOUT_TABS.length + Object.keys(WATCH_KINDS).length + ABOUT_TECHNICAL.length);
+    for (const [k, v] of d) expect(v.length, k).toBeLessThanOrEqual(maxFor(k));
   });
 
   it("the table is in the backup, and owner-only", () => {
@@ -112,5 +119,88 @@ describe("about edits", () => {
     expect(sql).toContain("enable row level security");
     expect(sql).toMatch(/grant update \(texts, updated_at\) on public\.about_edits to authenticated/);
     expect(sql).not.toMatch(/grant[^;]*\b(insert|delete)\b[^;]*about_edits/i);
+  });
+});
+
+// The Technical view names what exists, so adding a tool, a cron job, an undoable table, an env
+// var or a model without describing it fails here.
+describe("about, technical view", () => {
+  const section = (key: string) => ABOUT_TECHNICAL.find((t) => t.key === key)!.text;
+  const all = ABOUT_TECHNICAL.map((t) => t.text).join("\n");
+  const missing = (names: Iterable<string>, text: string) => [...names].filter((n) => !new RegExp(`\\b${n}\\b`).test(text));
+  const migrations = readdirSync(`${ROOT}supabase/migrations`).filter((f) => f.endsWith(".sql")).sort();
+
+  it("keys are tech:<section>, unique, and can't collide with the other edit keys", () => {
+    const keys = ABOUT_TECHNICAL.map((t) => t.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const k of keys) expect(k).toMatch(/^tech:[a-z]+$/);
+    expect(maxFor("tech:undo")).toBe(TECH_MAX);
+    expect(maxFor("runs")).toBe(ABOUT_MAX);
+  });
+
+  it("names every Claude connector tool (describe a new one in tech:connector)", () => {
+    expect(missing(CONNECTOR_TOOLS.map((t) => t.name), section("tech:connector"))).toEqual([]);
+  });
+
+  it("names every chat tool (describe a new one in tech:chat)", () => {
+    expect(missing([...Object.keys(TOOLS), "no_match"], section("tech:chat"))).toEqual([]);
+  });
+
+  it("names every model the app calls", () => {
+    expect(missing(new Set([MODEL, TUTOR_MODEL, ARCHITECT_MODEL, ...Object.values(DEFAULT_MODELS)]), section("tech:chat"))).toEqual([]);
+  });
+
+  it("names every cron job still scheduled (describe a new one in tech:jobs)", () => {
+    const jobs = new Set<string>();
+    for (const f of migrations) {
+      const sql = read(`supabase/migrations/${f}`).replace(/--.*$/gm, "");
+      for (const m of sql.matchAll(/cron\.(un)?schedule\('([\w-]+)'/g)) {
+        if (m[1]) jobs.delete(m[2]);
+        else jobs.add(m[2]);
+      }
+    }
+    expect(jobs.size).toBeGreaterThan(5);
+    expect(missing(jobs, section("tech:jobs"))).toEqual([]);
+  });
+
+  it("lists every table in the latest undoable_table() (tech:undo)", () => {
+    const latest = migrations.filter((f) => read(`supabase/migrations/${f}`).includes("function public.undoable_table")).at(-1)!;
+    const def = read(`supabase/migrations/${latest}`).split("function public.undoable_table")[1].split("$$;")[0];
+    const tables = [...def.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+    expect(tables.length).toBeGreaterThan(30);
+    expect(missing(tables, section("tech:undo"))).toEqual([]);
+  });
+
+  it("names every env var the code reads (names only, never values)", () => {
+    const names = new Set(["ANTHROPIC_API_KEY"]); // read by the Anthropic SDK itself
+    const walk = (dir: string) => {
+      for (const e of readdirSync(`${ROOT}${dir}`, { withFileTypes: true })) {
+        const p = `${dir}/${e.name}`;
+        if (e.isDirectory()) walk(p);
+        else if (/\.tsx?$/.test(e.name)) for (const m of read(p).matchAll(/process\.env\.([A-Z0-9_]+)/g)) names.add(m[1]);
+      }
+    };
+    for (const d of ["app", "lib", "utils"]) walk(d);
+    for (const m of read("proxy.ts").matchAll(/process\.env\.([A-Z0-9_]+)/g)) names.add(m[1]);
+    expect(names.size).toBeGreaterThan(15);
+    expect(missing(names, all)).toEqual([]);
+  });
+
+  it("every edit at its cap still fits about_edits' 256 KB check", () => {
+    // ASCII text; JSON quoting and keys get 64 bytes each. Text far from ASCII could still hit the check, and saving then fails.
+    let total = 0;
+    for (const k of aboutDefaults().keys()) total += maxFor(k) + 64;
+    expect(total).toBeLessThanOrEqual(262144);
+  });
+
+  it("copies as markdown sections in order, with the owner's edits", () => {
+    const text = technicalText(technicalSections({ "tech:undo": "Mine." }));
+    expect(text.startsWith("# TALOS: how it works\n\n## Architecture\n\n")).toBe(true);
+    expect(text).toContain("## Undo\n\nMine.\n\n## ");
+    expect(technicalSections({ "tech:undo": "Mine." }).find((s) => s.key === "tech:undo")!.edited).toBe(true);
+  });
+
+  it("saves a Technical edit up to its own cap", () => {
+    expect(cleanEdits({ "tech:undo": "x".repeat(TECH_MAX + 50) })["tech:undo"]).toHaveLength(TECH_MAX);
   });
 });

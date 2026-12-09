@@ -8,18 +8,20 @@
 // so adding a tab means writing its description here too.
 //
 // Editing: the text here is the built-in default. The owner can replace any piece of it in
-// the app ("general", a tab's key, or "watch:<kind>"); an edit wins over the default until
+// the app ("general", a tab's key, "watch:<kind>", or a Technical section's "tech:<section>",
+// whose text is in lib/aboutTechnical.ts); an edit wins over the default until
 // it's reset. Only the descriptions are editable: labels, where a tab lives and the
 // archived/paused marks always come from the app.
 
+import { ABOUT_TECHNICAL } from "./aboutTechnical";
 import type { WatchKind } from "./watch/types";
 
 export const ABOUT_GENERAL = [
   "Talos is a personal tracking app for one person, its owner. It's a mobile-first web app (Next.js, installable to the home screen) backed by Supabase, and only the owner can sign in. The bottom bar has Chat, Watch, TALOS (every tab), Finances and Settings.",
   "The main way in is Chat: type a short message like \"168.4\", \"chipotle bowl\", \"ran 3 mi in 27:30\" or \"applied to Stripe\", and a Claude model picks the tab and fills in the fields. Simple messages are settled by rules without calling the model at all. Code then checks every field against what was actually typed, so nothing is estimated or made up. Anything unclear comes back as a card to confirm, pick from, or fill in, and every save has an Undo. Typing \"EOD\" starts the end-of-day questions.",
-  "Talos can also be reached from outside the app: a Claude connector (MCP) logs weigh-ins, food, spending, applications, callbacks, LeetCode and reminders, and reads totals, week overviews and an interview-day sheet; a Chrome extension sends a job posting to Applications; Inbox updates read application emails from Gmail and propose status changes; and chat can add, change and delete Google Calendar events after a confirm.",
+  "Talos can also be reached from outside the app: a Claude connector (MCP) logs weigh-ins, food (typed, saved or estimated from a photo), spending, applications, callbacks, LeetCode and reminders, and reads totals, week overviews and an interview-day sheet; a Chrome extension sends a job posting to Applications; Inbox updates read application emails from Gmail and propose status changes; and chat adds Google Calendar events after a confirm (the Watch calendar card can also change and delete them).",
   "Each tab can also be used by hand: add, edit and delete rows, with stats and charts built from the owner's own entries. The TALOS page shows a card per tab, with the rows on each card picked in Settings > Home cards. Watch pulls in outside information (scores, headlines, jobs, weather, trains, newsletters, calendar) on a schedule, read-only. Finances covers the bank account through Plaid, plus spending and subscriptions.",
-  "Around the tabs: tabs can be archived to hide them without losing data; a weekly email digest goes out on the owner's chosen day; Settings can export a markdown review packet and a full JSON backup. Throughout, Talos only shows numbers and the owner's own words. It never judges or rewrites them. Model-written text appears only in the tabs built around it (Learning, Behavioral Mocks), and an estimate (a food photo, a restaurant meal) is always shown as a range and saved only after a yes.",
+  "Around the tabs: tabs can be archived to hide them without losing data; the owner's own lists (spending categories, application statuses, Recommendations categories) can be added to right from a picker, renamed, reordered and removed; a section that can't load says so with a Retry instead of vanishing; a weekly email digest goes out on the owner's chosen day; Settings > Export copies several tabs' exports as one, and Settings can also export a markdown review packet and a JSON backup. Throughout, Talos only shows numbers and the owner's own words. It never judges or rewrites them. Model-written text appears only in the tabs built around it (Learning, Behavioral Mocks), and an estimate (a food photo, a restaurant meal) is always shown as a range and saved only after a yes.",
 ].join("\n\n");
 
 export interface AboutTab {
@@ -38,9 +40,9 @@ export const ABOUT_TABS: AboutTab[] = [
   { key: "chat", label: "Chat", where: "Bottom bar", about: "Logs to any tab from one short message. A chip narrows a message to one tab; a mic dictates. \"EOD\" asks the end-of-day questions set in Settings. Chat history and API usage are in Settings." },
   { key: "weight", label: "Weight", where: "TALOS", about: "Daily weigh-ins with notes, weekly averages, a chart, phases, and breaks (trips, weeks away) marked on it. Exports as a spreadsheet, optionally with every Lifts set. Always on." },
   { key: "workout", label: "Lifts", where: "TALOS > Weight", about: "Workouts from Liftoff: export a CSV in Liftoff and paste it into Chat; code checks every line, then saves the sets (pasting the same workout again replaces it). Search or pick an exercise (grouped Push, Pull, Legs) to see its estimated 1RM over time (weight × (1 + reps ÷ 30), each session's best set; most reps for bodyweight work), then each week's workouts day by day, as exported. Open it from the Weight | Lifts switch." },
-  { key: "nutrition", label: "Nutrition", where: "TALOS", about: "Calories and protein per day against targets set in Settings. Log one-off foods, saved meals (with ingredients, and an optional price that also logs spending), or foods from the library. A food photo or a restaurant meal with no numbers is logged as an estimate range, only after a yes." },
+  { key: "nutrition", label: "Nutrition", where: "TALOS", about: "Calories and protein per day against targets set in Settings. Log one-off foods, saved meals (with ingredients, and an optional price or a linked saved spending that also logs spending), or foods from the library. Chat only takes numbers you typed; from the Claude connector, a food photo or a restaurant meal with no numbers is logged as an estimate range, only after a yes." },
   { key: "runs", label: "Runs", where: "TALOS", about: "Distance, time and pace for each run, with weekly mileage." },
-  { key: "applications", label: "Applications", where: "TALOS > Recruiting", about: "Job applications sent and their status, plus a To apply list of postings with reminders. + adds a role (company, position, link, the pasted job description) and Save and tailor goes straight to Tailor resume. Each job's page edits everything about it and keeps its job description, a Copy as prompt for tailoring a resume (its wording editable right there), and the resume files used. Postings can come in from the Chrome extension, and Inbox updates propose status changes from Gmail." },
+  { key: "applications", label: "Applications", where: "TALOS > Recruiting", about: "Job applications sent and their status (the statuses are the owner's own list: add, rename, reorder, remove), plus a To apply list of postings with reminders. + adds a role (company, position, link, the pasted job description) and Save and tailor goes straight to Tailor resume, where Mark applied ends the path. Each job's page edits everything about it and keeps its job description, a Copy as prompt for tailoring a resume (its wording editable right there with Edit prompt), the resume files used, and attachments: files (up to 10 MB), notes and links. Postings can come in from the Chrome extension, and Inbox updates propose status changes from Gmail." },
   { key: "callbacks", label: "Callbacks", where: "TALOS > Recruiting", about: "Recruiter calls, online assessments and interviews, with scores, outcomes, the owner's debriefs and a thread of updates." },
   { key: "leetcode", label: "LeetCode", where: "TALOS > Recruiting > Interviews", about: "Problems worked on, with result, hints used, minutes, notes, difficulty and topic, weekly counts, and a redo queue for ones to try again." },
   { key: "sysdesign", label: "System Design Mocks", where: "TALOS > Recruiting > Interviews", about: "Summaries of mock system design rounds, pasted in after each one." },
@@ -50,7 +52,7 @@ export const ABOUT_TABS: AboutTab[] = [
   { key: "personal", label: "Personal Journal", where: "TALOS > Journals", about: "Personal journal entries in the owner's own words." },
   { key: "journal", label: "Work Journal", where: "TALOS > Journals", about: "Notes on work: what was done, learned, and decided." },
   { key: "content", label: "Content", where: "TALOS > Journals", about: "Ideas for content to make." },
-  { key: "experiences", label: "Recommendations & Experiences", where: "TALOS", about: "Things people recommend (books, podcasts, movies & TV, music, restaurants, travel, hobbies, wellness routines, career strategies, financial moves), grouped by category as a checklist with who recommended each. Checking one off moves it to Experiences, the archive, with an optional note and 1–5 rating. Chat adds them (\"add Atomic Habits to books, recommended by Sarah\") and checks them off (\"I finished Atomic Habits\")." },
+  { key: "experiences", label: "Recommendations & Experiences", where: "TALOS", about: "Things people recommend (books, podcasts, movies & TV, music, restaurants, travel, hobbies, wellness routines, career strategies, financial moves), grouped by category (the owner's own list) as a checklist with who recommended each. Checking one off moves it to Experiences, the archive, with an optional note and 1–5 rating. Chat adds them (\"add Atomic Habits to books, recommended by Sarah\") and checks them off (\"I finished Atomic Habits\")." },
   { key: "chess", label: "Chess", where: "TALOS", about: "The owner's chess.com games and ratings (rapid, blitz, bullet), read live: a day's record and games, each rating's change, and a summary of that day's week. Games aren't stored; a note on a game is." },
   { key: "learning", label: "Learning", where: "TALOS > Once in a while", about: "AI-built curriculums. Give a topic, where you're starting from, which days you'll study and optionally a finish-by date (\"6 weeks\" or \"Dec 20\"); an Architect model (Claude Sonnet 5.5) writes the modules, each with a diagram and 3 or 4 bullets. Each lesson is a Socratic chat with a Tutor model (Claude Haiku 5.5) that marks the module complete once you've shown you get it (or use Mark done). Recalibrate rewrites the rest more gently when you're stuck. Missed days shift the schedule (with a finish-by date it shows whether you're on track); today's lesson shows at the top of Watch." },
   { key: "longterm", label: "Long Term", where: "TALOS > Once in a while", about: "Seasons (a semester, a summer, a break), each with its plan written at the start and dated updates and reviews along the way." },
@@ -59,12 +61,13 @@ export const ABOUT_TABS: AboutTab[] = [
   { key: "portfolio", label: "Portfolio", where: "TALOS > Once in a while", about: "Edits the public portfolio site's projects, timeline and experience cards; saves go live after the site rebuilds." },
   { key: "watch", label: "Watch", where: "Bottom bar", about: "Outside information, read-only, refreshed on a schedule. Its tabs are listed below." },
   { key: "finances", label: "Finances: Accounts", where: "Bottom bar", about: "Checking balance and transactions, synced from Plaid or entered by hand; a transaction can be added to Spending in one tap. Kept out of chat and the review packet." },
-  { key: "spending", label: "Spending", where: "Finances", about: "What the owner spends, by category, this month and over the last 30 days. Logged by hand, from chat or the Claude connector, from a bank transaction, or from a priced saved meal." },
+  { key: "spending", label: "Spending", where: "Finances", about: "What the owner spends, by category (the owner's own list), this month and over a rolling window (30 days unless changed), counted from a start date the owner sets. Logged by hand, from chat or the Claude connector, from a bank transaction, or from a saved spending; a saved spending can be linked to a saved meal so logging either logs both, with one Undo." },
   { key: "subscriptions", label: "Subscriptions", where: "Finances", about: "Recurring subscriptions with their price and cadence; added or cancelled by hand or from chat." },
-  { key: "eod", label: "End of day", where: "Settings", about: "The questions \"EOD\" asks in chat, and where each answer goes: a tab (saved through that tab's chat tools when you tap Save EOD) or kept under its question." },
+  { key: "eod", label: "End of day", where: "Settings", about: "The questions \"EOD\" asks in chat, the hour its button appears (it stays until 4 AM), and where each answer goes: a tab (saved through that tab's chat tools when you tap Save EOD) or kept under its question." },
   { key: "inbox", label: "Inbox updates", where: "Settings", about: "Scans Gmail (read only) for application emails. Claude labels each one (rejection, OA, interview…), code checks the company is really in the email, and a banner proposes the change to Applications for a yes." },
   { key: "extension", label: "Chrome extension", where: "Settings", about: "\"Send this job to TALOS\": captures a job posting as an application or a to-apply item, catching duplicates, with Undo. It signs in with a token made in Settings, shown once and revocable." },
-  { key: "connector", label: "Claude connector", where: "Outside the app", about: "An MCP server Claude can use to log weight, food (typed, saved or estimated from a photo), spending, applications, callbacks, LeetCode, reminders and Talos Improvements; read today's totals, week and period overviews, the redo queue and an interview-day sheet; and undo its last write." },
+  { key: "connector", label: "Claude connector", where: "Outside the app", about: "An MCP server Claude can use to log weight, food (typed, saved or estimated from a photo), spending (and fix a logged one), saved meals and foods, applications, callbacks, LeetCode, reminders and Talos Improvements; read today's totals, week and period overviews, the redo queue and an interview-day sheet; and undo its last write." },
+  { key: "export", label: "Export", where: "Settings", about: "Copies several tabs' exports at once as one markdown text, each tab's section as its own Copy as markdown gives it." },
   { key: "home-cards", label: "Home cards", where: "Settings", about: "Picks which rows each card on the TALOS page shows; an untouched card shows its defaults." },
   { key: "talos", label: "Talos Improvements", where: "Settings", about: "A checklist of ideas for improving Talos itself." },
   { key: "weekly-email", label: "Weekly email", where: "Settings", about: "A digest emailed to the owner each week: open reminders and a summary of the last 7 days, with each section switchable." },
@@ -84,11 +87,14 @@ export const WATCH_KINDS: Record<WatchKind, { label: string; about: string }> = 
 
 // ---- The owner's edits ---------------------------------------------------------------------
 
-/** Owner edits: key → text that replaces the built-in one. Keys: "general", a tab key, "watch:<kind>". */
+/** Owner edits: key → text that replaces the built-in one. Keys: "general", a tab key, "watch:<kind>", "tech:<section>". */
 export type AboutEdits = Record<string, string>;
 
 /** Longest text one edit may be. */
 export const ABOUT_MAX = 4000;
+/** A Technical section runs longer. Every key at its cap still fits the table's 256 KB check (tested). */
+export const TECH_MAX = 6000;
+export const maxFor = (key: string) => (key.startsWith("tech:") ? TECH_MAX : ABOUT_MAX);
 
 export const GENERAL_KEY = "general";
 export const watchKey = (kind: WatchKind) => `watch:${kind}`;
@@ -99,6 +105,7 @@ export function aboutDefaults(): Map<string, string> {
     [GENERAL_KEY, ABOUT_GENERAL],
     ...ABOUT_TABS.map((t) => [t.key, t.about] as [string, string]),
     ...(Object.keys(WATCH_KINDS) as WatchKind[]).map((k) => [watchKey(k), WATCH_KINDS[k].about] as [string, string]),
+    ...ABOUT_TECHNICAL.map((t) => [t.key, t.text] as [string, string]),
   ]);
 }
 
@@ -111,7 +118,7 @@ function tidy(text: string) {
  * What gets saved: known keys only, text tidied, and only where it differs from the built-in
  * text (so an edit put back to the default, or emptied, is simply no edit). Unknown keys and
  * non-strings are dropped, which also cleans up what a removed tab left behind. Text over
- * ABOUT_MAX is rejected by the editor before this; here it's cut as a backstop.
+ * its cap (maxFor) is rejected by the editor before this; here it's cut as a backstop.
  */
 export function cleanEdits(edits: Record<string, unknown>): AboutEdits {
   const defaults = aboutDefaults();
@@ -119,7 +126,7 @@ export function cleanEdits(edits: Record<string, unknown>): AboutEdits {
   for (const [key, def] of defaults) {
     const v = edits[key];
     if (typeof v !== "string") continue;
-    const text = tidy(v).slice(0, ABOUT_MAX);
+    const text = tidy(v).slice(0, maxFor(key));
     if (text && text !== def) out[key] = text;
   }
   return out;
@@ -192,4 +199,23 @@ export function aboutText(sections: AboutSection[]) {
       return `${s.title}:\n${body}`;
     })
     .join("\n\n");
+}
+
+// ---- The Technical view ----------------------------------------------------------------------
+
+export interface TechItem {
+  key: string;
+  title: string;
+  text: string;
+  edited: boolean;
+}
+
+/** The Technical view's sections, each with the owner's edit if there is one. */
+export function technicalSections(edits: AboutEdits = {}): TechItem[] {
+  return ABOUT_TECHNICAL.map((t) => ({ key: t.key, title: t.title, text: edits[t.key] ?? t.text, edited: edits[t.key] != null }));
+}
+
+/** The Technical view as markdown, for the clipboard (and pasting into an AI conversation). */
+export function technicalText(sections: TechItem[]) {
+  return ["# TALOS: how it works", ...sections.map((s) => `## ${s.title}\n\n${s.text}`)].join("\n\n");
 }

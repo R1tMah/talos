@@ -1,20 +1,26 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ScreenHeader } from "@/components/ui";
+import { ScreenHeader, Segmented } from "@/components/ui";
 import {
-  ABOUT_GENERAL, ABOUT_MAX, ABOUT_TABS, GENERAL_KEY, WATCH_KINDS,
-  aboutDefaults, aboutSections, aboutText, cleanEdits, watchKey,
+  ABOUT_GENERAL, ABOUT_TABS, GENERAL_KEY, WATCH_KINDS,
+  aboutDefaults, aboutSections, aboutText, cleanEdits, maxFor, technicalSections, technicalText, watchKey,
   type AboutEdits, type AboutWatchTab,
 } from "@/lib/about";
+import { ABOUT_TECHNICAL } from "@/lib/aboutTechnical";
 import { useAboutEdits } from "@/lib/aboutData";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import type { WatchKind } from "@/lib/watch/types";
 import { createClient } from "@/utils/supabase/client";
 
+type View = "general" | "technical";
+const VIEW_KEY = "talos.about.view";
+
 /**
- * Settings > About: what Talos is and everything in it, built from lib/about.ts plus live data.
- * Edit turns every description into a text box; Save stores only what differs from the
+ * Settings > About: what Talos is and everything in it, built from lib/about.ts plus live data,
+ * in two views: General (plain language) and Technical (how it works, precisely). The view
+ * picked is remembered on this device. Edit turns every description of the current view into a
+ * text box (the draft holds every key, so saving one view never drops the other's edits); Save stores only what differs from the
  * built-in text (public.about_edits), and an emptied box goes back to the built-in text.
  */
 export default function AboutPage() {
@@ -26,6 +32,18 @@ export default function AboutPage() {
   const [draft, setDraft] = useState<AboutEdits | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [view, setView] = useState<View>("general");
+
+  // Read after mounting: the server render has no localStorage.
+  useEffect(() => {
+    const saved = localStorage.getItem(VIEW_KEY);
+    if (saved === "general" || saved === "technical") setView(saved);
+  }, []);
+  const pickView = (v: View) => {
+    setView(v);
+    setCopied("");
+    localStorage.setItem(VIEW_KEY, v);
+  };
 
   useEffect(() => {
     createClient().from("watch_sources").select("title, kind, enabled").order("position").order("created_at")
@@ -34,11 +52,12 @@ export default function AboutPage() {
 
   const loading = (archived == null && !archivedFailed) || watch === undefined || edits === undefined;
   const sections = useMemo(() => aboutSections(archived ?? new Set(), watch ?? null, edits ?? {}), [archived, watch, edits]);
+  const tech = useMemo(() => technicalSections(edits ?? {}), [edits]);
   const defaults = useMemo(() => aboutDefaults(), []);
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(aboutText(sections));
+      await navigator.clipboard.writeText(view === "technical" ? technicalText(tech) : aboutText(sections));
       setCopied("Copied");
     } catch {
       setCopied("Failed");
@@ -51,7 +70,7 @@ export default function AboutPage() {
     setDraft(Object.fromEntries([...defaults].map(([k, def]) => [k, edits?.[k] ?? def])));
   };
 
-  const tooLong = draft ? Object.values(draft).some((t) => t.length > ABOUT_MAX) : false;
+  const tooLong = draft ? Object.entries(draft).some(([k, t]) => t.length > maxFor(k)) : false;
 
   const finish = async () => {
     if (!draft || tooLong) return;
@@ -88,16 +107,28 @@ export default function AboutPage() {
   return (
     <main className="screen">
       <ScreenHeader title="About" back="/settings" stickyBack right={right} />
+      {!draft && (
+        <Segmented options={[{ value: "general", label: "General" }, { value: "technical", label: "Technical" }]} value={view} onChange={pickView} />
+      )}
       {error && <p role="alert" className="about-error">{error}</p>}
       {loading ? (
         <p className="muted">Loading…</p>
       ) : draft ? (
-        <AboutEditor draft={draft} setDraft={setDraft} defaults={defaults} />
+        <AboutEditor view={view} draft={draft} setDraft={setDraft} defaults={defaults} />
       ) : (
         <>
           {edits === null && <p className="muted">Couldn&apos;t load your edits, so this is the built-in text.</p>}
-          {!archived && <p className="muted">Couldn&apos;t load which tabs are archived, so every tab is listed.</p>}
-          {sections.map((s) => (
+          {view === "general" && !archived && <p className="muted">Couldn&apos;t load which tabs are archived, so every tab is listed.</p>}
+          {view === "technical" && tech.map((s) => (
+            <section key={s.key} className="card pad about-section">
+              <span className="label">
+                {s.title}
+                {s.edited && <span className="about-edited"> · edited</span>}
+              </span>
+              <TechBody text={s.text} />
+            </section>
+          ))}
+          {view === "general" && sections.map((s) => (
             <section key={s.title} className="card pad about-section">
               <span className="label">
                 {s.title}
@@ -125,10 +156,23 @@ export default function AboutPage() {
   );
 }
 
-/** Every description as a text box: General, each tab, and each kind of Watch tab. */
+/** A Technical section: paragraphs, and runs of "- " lines as a list. */
+function TechBody({ text }: { text: string }) {
+  return text.split(/\n{2,}/).map((block, i) => {
+    const ls = block.split("\n");
+    return ls.every((l) => l.startsWith("- ")) ? (
+      <ul key={i}>{ls.map((l, j) => <li key={j}>{l.slice(2)}</li>)}</ul>
+    ) : (
+      <p key={i}>{block}</p>
+    );
+  });
+}
+
+/** Every description of the current view as a text box: General, each tab and each kind of Watch tab; or each Technical section. */
 function AboutEditor({
-  draft, setDraft, defaults,
+  view, draft, setDraft, defaults,
 }: {
+  view: View;
   draft: AboutEdits;
   setDraft: (fn: (d: AboutEdits | null) => AboutEdits | null) => void;
   defaults: Map<string, string>;
@@ -137,7 +181,8 @@ function AboutEditor({
     const text = draft[key] ?? "";
     const def = defaults.get(key) ?? "";
     const changed = text.trim() !== "" && text !== def;
-    const over = text.length > ABOUT_MAX;
+    const max = maxFor(key);
+    const over = text.length > max;
     const id = `about-${key}`;
     return (
       <div key={key} className="field about-field">
@@ -164,7 +209,7 @@ function AboutEditor({
         />
         {over && (
           <span id={`${id}-over`} role="alert" className="about-error">
-            {text.length.toLocaleString()} / {ABOUT_MAX.toLocaleString()} characters: shorten it to save.
+            {text.length.toLocaleString()} / {max.toLocaleString()} characters: shorten it to save.
           </span>
         )}
       </div>
@@ -172,6 +217,17 @@ function AboutEditor({
   };
   const rowsFor = (t: string) => Math.min(10, Math.max(3, Math.ceil(t.length / 45)));
 
+  if (view === "technical") {
+    return (
+      <>
+        <p className="muted about-hint">Edit any section. Reset or empty a box to go back to the built-in text.</p>
+        <section className="card pad about-section">
+          <span className="label">Technical</span>
+          {ABOUT_TECHNICAL.map((t) => box(t.key, t.title, Math.min(20, Math.max(6, Math.ceil((draft[t.key] ?? t.text).length / 45)))))}
+        </section>
+      </>
+    );
+  }
   return (
     <>
       <p className="muted about-hint">Edit any description. Reset or empty a box to go back to the built-in text.</p>

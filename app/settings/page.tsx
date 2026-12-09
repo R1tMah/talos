@@ -182,6 +182,7 @@ export default function SettingsPage() {
         <Row label="About Talos" href="/settings/about" />
         <Row label="Home cards" href="/settings/cards" />
         <Row label="Talos Improvements" href="/settings/talos" />
+        <Row label="Custom tools" href="/settings/custom-tools" />
       </div>
 
       <span className="label group-title">End of day</span>

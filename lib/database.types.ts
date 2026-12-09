@@ -573,6 +573,51 @@ export type Database = {
         }
         Relationships: []
       }
+      custom_tools: {
+        Row: {
+          body: string
+          created_at: string
+          decided_at: string | null
+          description: string
+          id: string
+          input_schema: Json
+          name: string
+          read_only: boolean
+          status: string
+          title: string
+          version: number
+          why: string | null
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          decided_at?: string | null
+          description: string
+          id?: string
+          input_schema: Json
+          name: string
+          read_only: boolean
+          status?: string
+          title: string
+          version: number
+          why?: string | null
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          decided_at?: string | null
+          description?: string
+          id?: string
+          input_schema?: Json
+          name?: string
+          read_only?: boolean
+          status?: string
+          title?: string
+          version?: number
+          why?: string | null
+        }
+        Relationships: []
+      }
       daily_targets: {
         Row: { calorie_target: number; logical_date: string; protein_target_g: number; updated_at: string }
         Insert: { calorie_target: number; logical_date: string; protein_target_g: number; updated_at?: string }
@@ -3776,6 +3821,12 @@ export type Database = {
       watch_tick: { Args: never; Returns: number }
       watch_tick_kind: { Args: { p_kind: string }; Returns: number }
       weekly_email_tick: { Args: never; Returns: number }
+      apply_custom_tool: { Args: { p_id: string }; Returns: Json }
+      reject_custom_tool: { Args: { p_id: string }; Returns: Json }
+      turn_off_custom_tool: { Args: { p_name: string }; Returns: Json }
+      check_custom_tool_body: { Args: { p_body: string }; Returns: string | null }
+      run_custom_tool: { Args: { p_name: string; p_args: Json }; Returns: Json }
+      talos_schema: { Args: { p_filter?: string | null }; Returns: Json }
     }
     Enums: {
       [_ in never]: never

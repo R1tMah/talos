@@ -4,36 +4,54 @@
 // screen ("Did you get a rejection from Ramp?"). Yes applies the change to Applications
 // (and Callbacks, for an OA or interview); No drops it. One at a time, oldest first.
 
-import { useCallback, useEffect, useState } from "react";
-import { statusOf } from "@/lib/applicationStatuses";
-import { bannerDetail, bannerText, isEmailKind, type PendingUpdate } from "@/lib/inbox";
-import { loadOwnerList } from "@/lib/loadOwnerList";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { bannerDetail, bannerText, type PendingUpdate } from "@/lib/inbox";
+import { readInbox } from "@/lib/readInbox";
 import { dataChanged, showToast } from "@/lib/undo";
 import { createClient } from "@/utils/supabase/client";
+import { IconX } from "./Icons";
 import { LoadFailed } from "./LoadFailed";
 
 export function InboxBanner() {
   const [items, setItems] = useState<PendingUpdate[]>([]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const load = useCallback(async () => {
-    const db = createClient();
-    const { data, error } = await db.from("pending_inbox_updates")
-      .select("id, kind, company, role, email_date, subject, sender, application_id, proposed_status").order("created_at");
-    setFailed(!!error);
-    if (error) return;
-    const found = data.filter((u): u is PendingUpdate => isEmailKind(u.kind));
-    // The scan proposes a starting status by its old name; "Yes" applies the owner's name for it, so the banner says that.
-    const statuses = found.length ? await loadOwnerList(db, "status") : null;
-    setItems(statuses ? found.map((u) => ({ ...u, proposed_status: statusOf(u.proposed_status, statuses) ?? u.proposed_status })) : found);
+  // A read can fail for a moment (a token being refreshed as the app comes back), so one
+  // failure retries quietly; only a second shows the card, which floats over the page and
+  // so can be dismissed.
+  const load = useCallback(async (quietRetry = true) => {
+    if (retry.current) clearTimeout(retry.current);
+    retry.current = null;
+    const r = await readInbox(createClient());
+    if (r.status === "ok") {
+      setItems(r.items);
+      setFailed(false);
+    } else if (r.status === "signed_out") {
+      setItems([]);
+      setFailed(false);
+    } else if (quietRetry) {
+      retry.current = setTimeout(() => void load(false), 3000);
+    } else {
+      setFailed(true);
+    }
   }, []);
 
   useEffect(() => {
-    load();
-    const onShow = () => document.visibilityState === "visible" && load();
+    void load();
+    const onShow = () => document.visibilityState === "visible" && void load();
     document.addEventListener("visibilitychange", onShow);
-    return () => document.removeEventListener("visibilitychange", onShow);
+    // It lives in the root layout, which /login shares and which stays mounted after signing
+    // in, so it reads again when the session changes rather than keeping a signed-out result.
+    const { data: sub } = createClient().auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT") void load();
+    });
+    return () => {
+      document.removeEventListener("visibilitychange", onShow);
+      sub.subscription.unsubscribe();
+      if (retry.current) clearTimeout(retry.current);
+    };
   }, [load]);
 
   const u = items[0];
@@ -43,8 +61,11 @@ export function InboxBanner() {
       <div className="inbox-banner card">
         <div className="inbox-banner-head">
           <span className="label">From your inbox</span>
+          <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setFailed(false)}>
+            <IconX />
+          </button>
         </div>
-        <LoadFailed onRetry={load} />
+        <LoadFailed onRetry={() => void load(false)} />
       </div>
     );
   }

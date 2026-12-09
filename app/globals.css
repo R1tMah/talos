@@ -5125,6 +5125,12 @@ html.kb-open .letter-pics-note {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
 }
 
+.inbox-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
 .inbox-banner-q {
   font-weight: 600;
 }

@@ -10,6 +10,7 @@ import { FormSheet, Sheet, type Field } from "@/components/FormSheet";
 import { IconChevron, IconPlus } from "@/components/Icons";
 import { googleApi, loadSource, type GoogleStatus, type SourceInput, type WatchSource } from "@/lib/watch/data";
 import { addDay, dayIn, eventBody, localParts, onDay } from "@/lib/watch/calendarDays";
+import { useCalendarHeight } from "@/lib/watch/useCalendarHeight";
 import type { CalEvent, CalendarConfig, CalendarSnap } from "@/lib/watch/types";
 import { Fallback } from "./Views";
 
@@ -67,6 +68,7 @@ export function CalendarCard({ s: initial, full }: { s: WatchSource; full?: bool
   const now = useMinute();
   const pages = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(0);
+  const fit = useCalendarHeight(s.id, page);
   const tz = snap?.timezone ?? (s.config as unknown as CalendarConfig).timezone;
   const today = dayIn(tz, now);
   const week = Array.from({ length: snap?.days ?? 7 }, (_, i) => addDay(today, i));
@@ -103,23 +105,28 @@ export function CalendarCard({ s: initial, full }: { s: WatchSource; full?: bool
         <div
           ref={pages}
           className="cal-pages"
+          style={fit.swiperStyle}
           data-no-swipe
           onScroll={(e) => setPage(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}
         >
-          <div className="cal-page" aria-label="Today">
-            <span className="cal-day-label">{dayLabel(today)}</span>
-            <DayList events={events.filter((e) => onDay(e, today, tz))} empty="Nothing on the calendar today." tz={tz} now={now} onOpen={setEditing} />
+          <div className="cal-page" aria-label="Today" ref={fit.pageRef(0)} style={fit.pageStyle}>
+            <div className="cal-page-body">
+              <span className="cal-day-label">{dayLabel(today)}</span>
+              <DayList events={events.filter((e) => onDay(e, today, tz))} empty="Nothing on the calendar today." tz={tz} now={now} onOpen={setEditing} />
+            </div>
           </div>
-          <div className="cal-page" aria-label="This week">
-            {week.map((d) => {
-              const on = events.filter((e) => onDay(e, d, tz));
-              return (
-                <div key={d} className="cal-week-day">
-                  <span className="cal-day-label">{d === today ? `Today · ${dayLabel(d)}` : dayLabel(d)}</span>
-                  <DayList events={on} empty="Nothing." tz={tz} now={now} onOpen={setEditing} />
-                </div>
-              );
-            })}
+          <div className="cal-page" aria-label="This week" ref={fit.pageRef(1)} style={fit.pageStyle}>
+            <div className="cal-page-body">
+              {week.map((d) => {
+                const on = events.filter((e) => onDay(e, d, tz));
+                return (
+                  <div key={d} className="cal-week-day">
+                    <span className="cal-day-label">{d === today ? `Today · ${dayLabel(d)}` : dayLabel(d)}</span>
+                    <DayList events={on} empty="Nothing." tz={tz} now={now} onOpen={setEditing} />
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}
@@ -128,6 +135,15 @@ export function CalendarCard({ s: initial, full }: { s: WatchSource; full?: bool
           <span className={page === 0 ? "on" : ""} />
           <span className={page === 1 ? "on" : ""} />
         </div>
+      )}
+      {snap && (
+        <div
+          className="cal-resize"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Drag to resize the calendar. Double-tap to fit everything."
+          {...fit.handle}
+        />
       )}
       {editing && (
         <EventSheet

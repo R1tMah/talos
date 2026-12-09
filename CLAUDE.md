@@ -62,6 +62,16 @@ Next code.
   squashed. `npm run cleanup -- --remove` removes those worktrees, and adding
   `--delete-branches` deletes their branches too. Ask the owner before removing anything.
 
+## Conventions
+
+- **Adding an export is three steps.** Write `lib/exports/<key>.ts`, one `defineExport({…})`
+  whose `load` reads the tab's whole history itself and throws when a read fails. Add it to
+  the list in `lib/exports/index.ts`, in Settings > Export's order. Put
+  `<ExportButton tab="<key>" />` on the screen, or give the definition a `settingsOnly`
+  reason. The sheet, Settings > Export and the key type all come from that list, and
+  `tests/unit/exportAll.test.ts` fails if a step is skipped. Changing what an export gives
+  changes its snapshot there: update it with `npx vitest run -u` only on purpose.
+
 ## Database (Supabase)
 
 - **`npm run test:db` runs against the linked PRODUCTION project.** Each file in

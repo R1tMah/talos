@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
+import { readCalibration, type LineFitCalibration } from "./bulletFit/readCalibration";
 import type { Json } from "./database.types";
 import { isSubstringSearch } from "./resume";
 import { readBaseSelection, type BankBulletRow, type BankEntryRow, type BaseSelection } from "./resumeBank";
@@ -36,6 +37,8 @@ export interface TemplateRow {
   sectionOrder: string[];
   baseSelection: BaseSelection;
   baseText: string;
+  /** Bounds on the bullet line width from bullets checked in Overleaf; null when uncalibrated. */
+  lineFit: LineFitCalibration | null;
 }
 
 export interface Bank {
@@ -57,7 +60,7 @@ export async function loadBank(): Promise<Bank | null> {
     db.from("resume_entries").select("id, kind, title, org, tech, dates_text, url, raw_tex, tags, created_at").is("deleted_at", null).order("created_at").order("id"),
     db.from("resume_bullets").select("id, entry_id, body, format, tags, source, created_at").is("deleted_at", null).order("created_at").order("id"),
     db.from("resume_skill_lines").select("id, category, body, tags, created_at").is("deleted_at", null).order("created_at").order("id"),
-    db.from("resume_templates").select("id, name, preamble_tex, header_tex, skills_open_tex, section_order, base_selection, base_text").is("deleted_at", null).order("created_at").order("name"),
+    db.from("resume_templates").select("id, name, preamble_tex, header_tex, skills_open_tex, section_order, base_selection, base_text, line_fit").is("deleted_at", null).order("created_at").order("name"),
   ]);
   if (e.error || b.error || s.error || t.error) return null;
   const live = new Set(e.data.map((x) => x.id));
@@ -74,6 +77,7 @@ export async function loadBank(): Promise<Bank | null> {
       sectionOrder: r.section_order,
       baseSelection: readBaseSelection(r.base_selection),
       baseText: r.base_text ?? "",
+      lineFit: readCalibration(r.line_fit),
     })),
   };
 }
@@ -188,6 +192,11 @@ export const bankApi = {
       p_base_selection: (f.baseSelection ?? null) as Json | null,
       p_base_text: f.baseText ?? null,
     }), `Saved: ${f.name ?? t.name} template`),
+
+  /** A template's line-fit calibration; null clears it. */
+  setLineFit: async (t: Pick<TemplateRow, "id" | "name">, lineFit: LineFitCalibration | null) =>
+    parse(await db().rpc("set_resume_template_line_fit", { p_id: t.id, p_line_fit: (lineFit ?? null) as Json | null }),
+      lineFit ? `Saved: ${t.name} line width` : `Reset: ${t.name} line width`),
 
   /** Add template: a copy of an existing one under a new name. */
   addTemplate: async (sourceId: string, name: string) =>

@@ -1,0 +1,56 @@
+/* Bullet line-fit flags (components/resume/BulletFit.tsx). */
+
+.wrap {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.flag {
+  cursor: pointer;
+  border: 0;
+  font-family: inherit;
+}
+
+.over {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.near {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.ok {
+  color: var(--text-3);
+}
+
+.live {
+  font-size: var(--t-sm);
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+
+.panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-sm);
+  color: var(--text-2);
+  padding: var(--s-2) 0;
+}
+
+.panel p {
+  margin: 0;
+  flex-basis: 100%;
+}
+
+.hint {
+  color: var(--text-3);
+  font-size: var(--t-xs);
+}

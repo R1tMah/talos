@@ -45,6 +45,8 @@ describe("weather places", () => {
     expect(names(wp.remove(config, 2))).toEqual(["Boston", "NYC", "Tokyo"]);
     expect(wp.remove({ ...boston }, 0)).toBeNull();
     expect(wp.remove({ ...boston, others: [] }, 0)).toBeNull();
+    expect(wp.removeNote(config, 0)).toBe("Deleted Boston. NYC is the default now.");
+    expect(wp.removeNote(config, 2)).toBe("Deleted Paris.");
   });
 
   it("adds a new place at the end, but not one already saved (within about 100 m)", () => {

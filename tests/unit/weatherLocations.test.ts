@@ -10,6 +10,7 @@ vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({}) }));
 
 const { WeatherLocations } = await import("@/components/watch/WeatherLocations");
 const { WeatherCard } = await import("@/components/watch/Weather");
+const { DeletePlaceSheet } = await import("@/components/watch/DeletePlaceSheet");
 
 const snap = (place: string, temp: number): WeatherSnap => ({
   place,
@@ -25,9 +26,9 @@ const config: WeatherConfig = {
 };
 const rows = (html: string) => html.split('class="row wx-loc"').slice(1);
 
-const list = (snaps: (WeatherSnap | { error: string } | null)[]) =>
+const list = (snaps: (WeatherSnap | { error: string } | null)[], c: WeatherConfig = config) =>
   renderToStaticMarkup(createElement(WeatherLocations, {
-    config, snapOf: (i: number) => snaps[i], busy: false, failed: null, undo: null,
+    config: c, snapOf: (i: number) => snaps[i], busy: false, failed: null, undo: null,
     onChange: () => {}, onAdd: async () => true, onOpen: () => {}, onClose: () => {},
   }));
 
@@ -56,11 +57,43 @@ describe("weather Locations list", () => {
     expect(list([null, null, null])).toMatch(/aria-label="Search for a place to add"[\s\S]*class="row wx-loc"/);
   });
 
+  it("has an × on every row, default included, outside Edit; the only place has none", () => {
+    const r = rows(list([snap("Boston", 40), snap("Paris", 55), snap("Tokyo", 70)]));
+    expect(r[0]).toMatch(/<button[^>]*class="icon-btn wx-x"[^>]*aria-label="Delete Boston"/);
+    expect(r[1]).toContain('aria-label="Delete Paris"');
+    expect(r[2]).toContain('aria-label="Delete Tokyo"');
+    const only = rows(list([snap("Boston", 40)], { ...config, others: [] }));
+    expect(only).toHaveLength(1);
+    expect(only[0]).not.toContain("Delete");
+  });
+
+  it("asks before deleting: Delete Paris? with Cancel and Delete, and says who becomes the default", () => {
+    const ask = (nextDefault: string | null) => renderToStaticMarkup(createElement(DeletePlaceSheet, {
+      place: "Paris", nextDefault, busy: false, onCancel: () => {}, onDelete: () => {},
+    }));
+    expect(ask(null)).toContain("Delete Paris?");
+    expect(ask(null)).toMatch(/<button[^>]*>Cancel<\/button>[\s\S]*<button[^>]*>Delete<\/button>/);
+    expect(ask(null)).not.toContain("default");
+    expect(ask("Tokyo")).toContain("Tokyo becomes the default instead.");
+  });
+
+  const s = {
+    id: "x", kind: "weather" as const, title: "Weather", config: config as unknown as Record<string, unknown>, position: 0, enabled: true,
+    everyMinutes: 30, data: snap("Boston", 40), fetchedAt: new Date().toISOString(), triedAt: null, error: null, seenAt: null,
+  };
+
+  it("has an × by each place's name on the card, but not for its only place or when it can't change", () => {
+    const html = (src: typeof s, onChanged?: () => Promise<void>) => renderToStaticMarkup(createElement(WeatherCard, { s: src, onChanged }));
+    const pages = html(s, async () => {}).split('class="cal-page"').slice(1);
+    expect(pages).toHaveLength(3);
+    expect(pages[0]).toMatch(/class="wx-place-name"><b>Boston<\/b>[\s\S]*aria-label="Delete Boston"/);
+    expect(pages[2]).toContain('aria-label="Delete Tokyo"');
+    expect(html(s)).not.toContain("Delete");
+    const alone = { ...s, config: { ...config, others: [] } as unknown as Record<string, unknown> };
+    expect(html(alone, async () => {})).not.toContain("Delete");
+  });
+
   it("opens from the card when the page asks (the source's settings)", () => {
-    const s = {
-      id: "x", kind: "weather" as const, title: "Weather", config: config as unknown as Record<string, unknown>, position: 0, enabled: true,
-      everyMinutes: 30, data: snap("Boston", 40), fetchedAt: new Date().toISOString(), triedAt: null, error: null, seenAt: null,
-    };
     const card = (open: boolean) =>
       renderToStaticMarkup(createElement(WeatherCard, { s, full: true, onChanged: async () => {}, list: { open, setOpen: () => {} } }));
     expect(card(false)).toContain('aria-label="Locations"'); // the card's button

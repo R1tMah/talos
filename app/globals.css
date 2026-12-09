@@ -5456,8 +5456,22 @@ html.kb-open .letter-pics-note {
   flex: none;
 }
 
-.wx-loc-delete {
-  color: var(--danger);
+/* ×, to delete a place: a full tap target, pulled into the row's padding so it doesn't crowd it. */
+.wx-x {
+  color: var(--text-3);
+  margin: calc((var(--tap) - 24px) / -2);
+  margin-left: 0;
+}
+
+.wx-place-name .wx-x {
+  margin-left: auto;
+}
+
+/* Narrow phones: the temperature says enough; the icon makes room for the name and ×. */
+@media (max-width: 400px) {
+  .wx-loc-open .wx-icon {
+    display: none;
+  }
 }
 
 .wx-loc-note {

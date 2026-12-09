@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { IconList } from "@/components/Icons";
+import { IconList, IconX } from "@/components/Icons";
 import { Tag } from "@/components/ui";
+import { showToast } from "@/lib/undo";
 import { watchApi, type WatchSource } from "@/lib/watch/data";
 import { weatherApi, type Forecast } from "@/lib/watch/weatherApi";
 import { weatherPlaces } from "@/lib/watch/weatherPlaces";
 import type { PlaceHit, WeatherConfig, WeatherPlace, WeatherSnap } from "@/lib/watch/types";
+import { DeletePlaceSheet } from "./DeletePlaceSheet";
 import { PlaceForecast } from "./PlaceForecast";
 import { CardHead, Fallback } from "./Views";
 import { WeatherLocations } from "./WeatherLocations";
@@ -14,8 +16,8 @@ import { WeatherLocations } from "./WeatherLocations";
 /**
  * The weather card, on Watch and on its own page. It holds several places, the way Apple
  * Weather does: swipe between them (the default first, from the stored snapshot; the others
- * fetched live), or open Locations to see them all, add one, make one the default, reorder
- * or delete.
+ * fetched live), × by a place's name to delete it (after asking), or open Locations to see
+ * them all, add one, make one the default, reorder or delete.
  *
  * `onChanged` reloads the source after its places change; without it the card can't change
  * them. `list` lets the page open Locations from the source's settings.
@@ -40,6 +42,7 @@ export function WeatherCard({ s, full, onChanged, list }: {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ text: string; run: () => void } | null>(null);
+  const [deleting, setDeleting] = useState<number | null>(null); // the place whose × was tapped
   const pages = useRef<HTMLDivElement>(null);
   const want = useRef<number | null>(null); // a page to swipe to once it's rendered
 
@@ -93,7 +96,12 @@ export function WeatherCard({ s, full, onChanged, list }: {
       }
       await onChanged?.();
       go(0, false);
-      if (done) setUndo({ text: done, run: () => void save(prev) });
+      if (done) {
+        const run = () => void save(prev);
+        // In Locations the Undo line is in the list, since the app's toast sits under the sheet.
+        if (listOpen) setUndo({ text: done, run });
+        else showToast({ text: done, action: { label: "Undo", run } });
+      }
     }
     setBusy(false);
     return ok;
@@ -157,6 +165,11 @@ export function WeatherCard({ s, full, onChanged, list }: {
               <div className="wx-place-name">
                 <b>{p.place}</b>
                 {i === 0 && places.length > 1 && <Tag tone="tag-accent">Default</Tag>}
+                {canEdit && places.length > 1 && (
+                  <button type="button" className="icon-btn wx-x" aria-label={`Delete ${p.place}`} disabled={busy} onClick={() => setDeleting(i)}>
+                    <IconX size={16} />
+                  </button>
+                )}
               </div>
               {i === 0 && <Fallback s={s} />}
               {w ? (
@@ -178,6 +191,20 @@ export function WeatherCard({ s, full, onChanged, list }: {
         </div>
       )}
 
+      {deleting != null && places[deleting] && (
+        <DeletePlaceSheet
+          place={places[deleting].place}
+          nextDefault={deleting === 0 ? places[1]?.place ?? null : null}
+          busy={busy}
+          onCancel={() => setDeleting(null)}
+          onDelete={() => {
+            const i = deleting;
+            setDeleting(null);
+            const next = weatherPlaces.remove(config, i);
+            if (next) void save(next, weatherPlaces.removeNote(config, i));
+          }}
+        />
+      )}
       {listOpen && canEdit && (
         <WeatherLocations
           config={config}

@@ -56,6 +56,12 @@ export const weatherPlaces = {
     return toConfig(c, places.filter((_, j) => j !== i));
   },
 
+  /** What deleting place i does, in words: for the confirm question and the Undo line. */
+  removeNote(c: WeatherConfig, i: number): string {
+    const places = list(c);
+    return i === 0 && places[1] ? `Deleted ${places[0].place}. ${places[1].place} is the default now.` : `Deleted ${places[i]?.place}.`;
+  },
+
   /** Whether two configs have a different default, so the stored snapshot needs fetching again. */
   defaultChanged: (a: WeatherConfig, b: WeatherConfig) => key(a) !== key(b),
 };

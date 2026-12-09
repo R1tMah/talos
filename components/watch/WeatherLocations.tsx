@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { Sheet } from "@/components/FormSheet";
-import { IconArrowDown, IconArrowUp, IconTrash } from "@/components/Icons";
+import { IconArrowDown, IconArrowUp, IconX } from "@/components/Icons";
 import { Tag } from "@/components/ui";
 import { weatherApi, type Forecast } from "@/lib/watch/weatherApi";
 import { weatherPlaces } from "@/lib/watch/weatherPlaces";
 import type { PlaceHit, WeatherConfig, WeatherSnap } from "@/lib/watch/types";
+import { DeletePlaceSheet } from "./DeletePlaceSheet";
 import { deg, sky } from "./format";
 import { PlaceSearch } from "./PlaceSearch";
 import { WeatherIcon } from "./WeatherIcon";
@@ -15,7 +16,8 @@ import { weatherNow } from "./weatherNow";
 /**
  * A weather card's saved places, the way Apple Weather lists them: search at the top to add
  * one, a row per place with its weather now, the default marked and "Make default" on every
- * other row, and Edit to reorder or delete. Tapping a row shows that place on the card.
+ * other row, × on each to delete it (after asking), and Edit to reorder. Tapping a row shows
+ * that place on the card.
  *
  * The default stays the top row (it's the card's first page and what the refresh job
  * fetches), so it's changed with "Make default", not by moving rows.
@@ -35,11 +37,37 @@ export function WeatherLocations({ config, snapOf, busy, failed, undo, onChange,
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState<number | null>(null);
   const places = weatherPlaces.list(config);
   const saved = new Set(places.map(weatherPlaces.key));
   const last = places.length - 1;
 
   const change = (next: WeatherConfig | null, done: string) => next && onChange(next, done);
+
+  // Asking replaces the list rather than stacking a second sheet on it; Cancel comes back.
+  if (deleting != null && places[deleting]) {
+    const i = deleting;
+    return (
+      <DeletePlaceSheet
+        place={places[i].place}
+        nextDefault={i === 0 ? places[1]?.place ?? null : null}
+        busy={busy}
+        onCancel={() => setDeleting(null)}
+        onDelete={() => {
+          setDeleting(null);
+          change(weatherPlaces.remove(config, i), weatherPlaces.removeNote(config, i));
+        }}
+      />
+    );
+  }
+
+  // The last place can't be deleted, so it has no ×.
+  const deleteButton = (i: number) =>
+    places.length > 1 && (
+      <button type="button" className="icon-btn wx-x" aria-label={`Delete ${places[i].place}`} disabled={busy} onClick={() => setDeleting(i)}>
+        <IconX size={16} />
+      </button>
+    );
 
   return (
     <Sheet title="Locations" onClose={onClose}>
@@ -51,7 +79,8 @@ export function WeatherLocations({ config, snapOf, busy, failed, undo, onChange,
       >
         <div className="wx-loc-bar">
           <span className="label">{places.length === 1 ? "1 place" : `${places.length} places`}</span>
-          {places.length > 1 && (
+          {/* Edit reorders the places under the default, so it needs two of them. */}
+          {places.length > 2 && (
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditing(!editing)}>
               {editing ? "Done" : "Edit"}
             </button>
@@ -88,13 +117,7 @@ export function WeatherLocations({ config, snapOf, busy, failed, undo, onChange,
                       </button>
                     </>
                   )}
-                  <button type="button" className="icon-btn wx-loc-delete" aria-label={`Delete ${p.place}`} disabled={busy}
-                    onClick={() => change(
-                      weatherPlaces.remove(config, i),
-                      i === 0 ? `Deleted ${p.place}. ${places[1].place} is the default now.` : `Deleted ${p.place}.`,
-                    )}>
-                    <IconTrash size={18} />
-                  </button>
+                  {deleteButton(i)}
                 </div>
               );
             }
@@ -120,6 +143,7 @@ export function WeatherLocations({ config, snapOf, busy, failed, undo, onChange,
                     Make default
                   </button>
                 )}
+                {deleteButton(i)}
               </div>
             );
           })}
@@ -135,7 +159,7 @@ export function WeatherLocations({ config, snapOf, busy, failed, undo, onChange,
         ) : (
           <p className="faint wx-loc-note">
             {editing
-              ? "The default stays on top. Deleting it makes the next place the default."
+              ? "The default stays on top. Use Make default to change it."
               : "The default is the card's first page and the one Watch keeps up to date."}
           </p>
         )}

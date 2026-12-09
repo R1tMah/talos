@@ -4,9 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { ChangeList } from "@/components/ChangeList";
 import { DataTable, type DividerRow } from "@/components/DataTable";
-import { ExportButton, type ExportAddon } from "@/components/ExportButton";
+import { ExportButton } from "@/components/ExportButton";
 import { LiftsScreen } from "@/components/LiftsScreen";
-import { loadLiftsExport } from "@/lib/liftoffData";
 import { FormSheet, Sheet, type Field } from "@/components/FormSheet";
 import { PhasesSheet } from "@/components/PhasesSheet";
 import { PageSkeleton } from "@/components/Skeleton";
@@ -17,11 +16,10 @@ import { WeightChart } from "@/components/WeightChart";
 import { WeightLog } from "@/components/WeightLog";
 import { breakEnd, fmtRange, overlaps } from "@/lib/breaks";
 import { addDays, fmtDay, fmtDow, logicalToday, weekStart } from "@/lib/date";
-import { weightExport } from "@/lib/screenExports";
 import type { Break, WeightEntry } from "@/lib/types";
 import { notesApi } from "@/lib/notesData";
 import { useWeightData, weightApi, weightLogOf, type WriteResult } from "@/lib/weightData";
-import { weightLogText, type LogItem, type WeightNote } from "@/lib/weightLog";
+import type { WeightNote } from "@/lib/weightLog";
 
 const FIELDS: Field[] = [
   { name: "lb", label: "Weight (lb)", type: "number", full: true },
@@ -57,15 +55,6 @@ interface Conflict {
   lb: number;
   note?: string;
 }
-
-/** The log as a spreadsheet, oldest first: every weigh-in with its week, plus trips and notes. */
-
-/** Weight's export can add every Lifts set, fetched only when switched on. */
-const LIFTS_ADDON: ExportAddon = {
-  label: "Lifts",
-  file: "lifts",
-  load: loadLiftsExport,
-};
 
 /**
  * Weight | Lifts, switched at the top. The pick is kept in the URL (?tab=lifts) so back and
@@ -184,7 +173,7 @@ function WeightScreen({ switcher }: { switcher: ReactNode }) {
       <ScreenHeader
         title="Weight"
         back="/tabs"
-        right={<ExportButton tab="weight" source={weightExport(log)} text={weightLogText(log)} order="oldest first" addon={LIFTS_ADDON} />}
+        right={<ExportButton tab="weight" />}
       />
       {switcher}
 

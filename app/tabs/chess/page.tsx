@@ -15,7 +15,6 @@ import { SummaryStrip } from "@/components/StatCard";
 import { ScreenHeader, SectionTitle } from "@/components/ui";
 import { CHESS_PROFILE, CLASSES, dayBoundsOf, dayRecord, earliestDay, fmtChange, fmtRecord, monthsFor, rangeSummary, shownDay, type ChessGame } from "@/lib/chess";
 import { chessNotesApi, useChess, useChessNotes } from "@/lib/chessData";
-import { loadChessExport, pgnOption } from "@/lib/chessExportData";
 import { addDays, fmtDay, fmtNum, logicalToday, weekStart } from "@/lib/date";
 import { showToast } from "@/lib/undo";
 
@@ -61,7 +60,7 @@ export default function ChessPage() {
             {loading ? "Loading…" : "Refresh"}
           </button>
           {/* Every game in every month, not just the weeks on screen. */}
-          <ExportButton tab="chess" title="Chess" load={(progress) => loadChessExport(false, progress)} option={pgnOption} />
+          <ExportButton tab="chess" />
         </>
       }
     />

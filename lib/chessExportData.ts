@@ -5,7 +5,7 @@
 
 import { createClient } from "@/utils/supabase/client";
 import { chessExport, type ExportGame, type RatingLine } from "./chessExport";
-import { ExportError, type ExportOption, type TabExport } from "./exportTab";
+import { ExportError, type TabExport } from "./exportTab";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 /** "2024/03" -> "March 2024". */
@@ -53,6 +53,3 @@ export async function loadChessExport(pgn = false, progress?: (text: string) => 
   if (!notes) throw new ExportError("Couldn't load your notes on games.");
   return chessExport(games, index.ratings, notes, pgn);
 }
-
-/** "Include PGN" on Chess's export: the same log with each game's moves. */
-export const pgnOption: ExportOption = { label: "PGN", load: (progress) => loadChessExport(true, progress) };

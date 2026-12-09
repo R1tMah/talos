@@ -102,7 +102,7 @@ export function NotepadScreen({
 
   return (
     <main className="screen">
-      <ScreenHeader title={title} back={back} right={<><ArchiveButton tab={kind} /><ExportButton tab={kind} live={kind} /></>} />
+      <ScreenHeader title={title} back={back} right={<><ArchiveButton tab={kind} /><ExportButton tab={kind} /></>} />
       {switcher}
       <ArchivedBar tab={kind} />
       {rows.length === 0 ? (

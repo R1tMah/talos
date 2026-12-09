@@ -1,0 +1,27 @@
+// Every export, in Settings > Export's order (which also orders the combined document).
+// Adding one: write its file here, add it to this list, and put <ExportButton tab="key" />
+// on its screen.
+
+import { aiassisted } from "./aiassisted";
+import { applications } from "./applications";
+import { callbacks } from "./callbacks";
+import { chess } from "./chess";
+import { content } from "./content";
+import { finances } from "./finances";
+import { journal } from "./journal";
+import { leetcode } from "./leetcode";
+import { lifts } from "./lifts";
+import { longterm } from "./longterm";
+import { nutrition } from "./nutrition";
+import { personal } from "./personal";
+import { runs } from "./runs";
+import { sysdesign } from "./sysdesign";
+import { talos } from "./talos";
+import { weight } from "./weight";
+
+export const EXPORTS = [
+  weight, lifts, nutrition, runs, finances, applications, callbacks,
+  leetcode, sysdesign, aiassisted, personal, journal, content, longterm, chess, talos,
+] as const;
+
+export type ExportKey = (typeof EXPORTS)[number]["key"];

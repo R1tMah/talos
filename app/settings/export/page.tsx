@@ -4,11 +4,15 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { ScreenHeader } from "@/components/ui";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { todayISO } from "@/lib/date";
-import { assembleExport, EXPORTS, planExport, type ExportKey, type Job, type JobResult } from "@/lib/exportAll";
+import { assembleExport, loadSection, planExport, type Job, type JobResult } from "@/lib/exportAll";
+import { EXPORTS, type ExportKey } from "@/lib/exports";
+import { FLAGS } from "@/lib/flags";
 import { useDataChanged } from "@/lib/undo";
 
 // Per device, like the theme: the usual case is open, press Copy.
 const PICKED_KEY = "talos.export.picked";
+
+const SHOWN = EXPORTS.filter((e) => !e.flag || FLAGS[e.flag]);
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const roughChars = (n: number) => (n < 1000 ? plural(n, "character", "characters") : `about ${Math.round(n / 1000).toLocaleString()}k characters`);
@@ -29,7 +33,7 @@ export default function ExportAllPage() {
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(PICKED_KEY) ?? "[]") as string[];
-      setPicked(new Set(EXPORTS.filter((e) => saved.includes(e.key)).map((e) => e.key)));
+      setPicked(new Set(SHOWN.filter((e) => saved.includes(e.key)).map((e) => e.key)));
     } catch {}
   }, []);
 
@@ -50,7 +54,7 @@ export default function ExportAllPage() {
     setOptions(next);
   };
 
-  const available = useMemo(() => EXPORTS.filter((e) => !(e.archive && archived?.has(e.archive))), [archived]);
+  const available = useMemo(() => SHOWN.filter((e) => !(e.archive && archived?.has(e.archive))), [archived]);
   // An archived tab stays remembered but isn't exported until it's shown again.
   const live = useMemo(() => new Set(available.filter((e) => picked.has(e.key)).map((e) => e.key)), [available, picked]);
   const jobs = useMemo(() => (archived ? planExport(live, options, available) : []), [archived, live, options, available]);
@@ -61,7 +65,7 @@ export default function ExportAllPage() {
     const gen = generation.current;
     const land = (v: JobResult) => gen === generation.current && setResults((r) => ({ ...r, [job.id]: v }));
     setResults((r) => ({ ...r, [job.id]: "loading" }));
-    job.entry.load(job.options).then(land, () => land("failed"));
+    loadSection(job.entry, job.options).then(land, () => land("failed"));
   }, []);
 
   useEffect(() => {
@@ -106,7 +110,7 @@ export default function ExportAllPage() {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
-  const groups = [...new Set(EXPORTS.map((e) => e.group))];
+  const groups = [...new Set(SHOWN.map((e) => e.group))];
 
   return (
     <main className="screen">
@@ -131,7 +135,7 @@ export default function ExportAllPage() {
         <Fragment key={g}>
           <span className="label group-title">{g}</span>
           <div className="card list">
-            {EXPORTS.filter((e) => e.group === g).map((e) => {
+            {SHOWN.filter((e) => e.group === g).map((e) => {
               const off = !!(e.archive && archived?.has(e.archive));
               const on = live.has(e.key);
               return (

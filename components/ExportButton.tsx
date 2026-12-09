@@ -2,62 +2,32 @@
 
 import { useEffect, useRef, useState } from "react";
 import { todayISO } from "@/lib/date";
-import { copyText, ExportError, toCsv, type ExportOption, type ExportTab, type TabExport } from "@/lib/exportTab";
-import { loadExport, type LiveTab } from "@/lib/exportLive";
+import { copyText, ExportError, toCsv, type TabExport } from "@/lib/exportTab";
+import { EXPORTS, type ExportKey } from "@/lib/exports";
+import type { ExportDef } from "@/lib/exports/ExportDef";
 import { Sheet } from "./FormSheet";
 import { IconShare } from "./Icons";
 
-const LIVE_TITLES: Record<LiveTab, string> = {
-  nutrition: "Nutrition", leetcode: "LeetCode", callbacks: "Callbacks", content: "Content", journal: "Work Journal", personal: "Personal Journal", talos: "Talos Improvements",
-  sysdesign: "System Design Mocks", aiassisted: "AI-Assisted Mocks",
-};
-
-/** Another tab the owner can add to this export (Weight's can include Lifts). Off until switched on. */
-export interface ExportAddon {
-  label: string;
-  /** Names the second CSV: talos-<file>-<date>.csv. */
-  file: ExportTab;
-  /** Fetched only when switched on; null when the read fails. */
-  load: () => Promise<TabExport | null>;
-}
+type Loaded = Awaited<ReturnType<ExportDef["load"]>>;
 
 /** What a failed read says in the sheet: an ExportError's own words, or nothing to add. */
 const failure = (e: unknown) => (e instanceof ExportError ? e.message : "");
 
 /**
- * Header button that exports just this tab: the screen's rows (`source`), the full history
- * read from Supabase when the sheet opens (`live`), or the tab's own loader run when the
- * sheet opens (`load`, which reports progress: Chess reads chess.com month by month).
+ * Header button that exports just this tab, everything about it from its definition in
+ * lib/exports: the sheet reads the tab's whole history when it opens, whatever the screen
+ * has loaded.
  */
-export function ExportButton({
-  tab, text, order = "newest first", variant = "icon", addon, option, ...from
-}: {
-  tab: ExportTab;
+export function ExportButton({ tab, variant = "icon" }: {
+  tab: ExportKey;
   /** "icon" for a header, "button" for a full-width Export button at the bottom of a screen. */
   variant?: "icon" | "button";
-  /** Replaces the generated markdown for "Copy" (e.g. Weight's week-by-week log). */
-  text?: string;
-  /** How the rows are ordered, shown under the buttons. */
-  order?: string;
-  addon?: ExportAddon;
-  /** A switch that swaps in a fuller export (Applications: job descriptions). Off each time the sheet opens. */
-  option?: ExportOption;
-} & (
-  | { source: TabExport; live?: never; load?: never; title?: never }
-  | { live: LiveTab; source?: never; load?: never; title?: never }
-  | { load: (progress: (text: string) => void) => Promise<TabExport>; title: string; source?: never; live?: never }
-)) {
-  const given = from.source;
-  const live = from.live;
-  // The latest loader, read when the sheet opens, so a re-render doesn't restart the read.
-  const loader = useRef(from.load);
-  useEffect(() => {
-    loader.current = from.load;
-  });
-  const loads = !!from.load;
+}) {
+  const def: ExportDef = EXPORTS.find((e) => e.key === tab)!;
+  const { addon, option, order, label: title } = def;
   const [open, setOpen] = useState(false);
   const [copy, setCopy] = useState<"" | "Copied" | "Failed">("");
-  const [fetched, setFetched] = useState<TabExport | "loading" | "failed" | null>(null);
+  const [fetched, setFetched] = useState<Loaded | "loading" | "failed" | null>(null);
   const [progress, setProgress] = useState("");
   const [failedWith, setFailedWith] = useState("");
   // Bumped by Retry to read again.
@@ -70,7 +40,7 @@ export function ExportButton({
     setInclude(on);
     if (!on || !addon || (extra && extra !== "failed")) return;
     setExtra("loading");
-    setExtra((await addon.load().catch(() => null)) ?? "failed");
+    setExtra((await addon.load({}).then((l) => l.table, () => null)) ?? "failed");
   };
   const added = include && extra && typeof extra === "object" ? extra : null;
 
@@ -78,7 +48,7 @@ export function ExportButton({
   // it's switched on. A read that finishes after the switch went off or the sheet closed
   // (a newer `optReq`) is dropped, so it can't fill in stale text later.
   const [optOn, setOptOn] = useState(false);
-  const [opt, setOpt] = useState<TabExport | "loading" | "failed" | null>(null);
+  const [opt, setOpt] = useState<Loaded | "loading" | "failed" | null>(null);
   const [optProgress, setOptProgress] = useState("");
   const [optFailedWith, setOptFailedWith] = useState("");
   const optReq = useRef(0);
@@ -86,12 +56,12 @@ export function ExportButton({
     const on = !optOn;
     const req = ++optReq.current;
     setOptOn(on);
-    setOpt(on && option ? "loading" : null);
+    setOpt(on ? "loading" : null);
     setOptProgress("");
     setOptFailedWith("");
-    if (!on || !option) return;
-    const t = await option
-      .load((text) => req === optReq.current && setOptProgress(text))
+    if (!on) return;
+    const t = await def
+      .load({ option: true, progress: (text) => req === optReq.current && setOptProgress(text) })
       .catch((e: unknown) => (req === optReq.current && setOptFailedWith(failure(e)), null));
     if (req === optReq.current) setOpt(t ?? "failed");
   };
@@ -103,29 +73,27 @@ export function ExportButton({
   };
 
   useEffect(() => {
-    if (!open || !(live || loads)) return;
+    if (!open) return;
     let current = true;
     setFetched("loading");
     setProgress("");
     setFailedWith("");
-    (live ? loadExport(live) : loader.current!((text) => current && setProgress(text))).then(
+    def.load({ progress: (text) => current && setProgress(text) }).then(
       (t) => current && setFetched(t),
       (e: unknown) => current && (setFailedWith(failure(e)), setFetched("failed")),
     );
     return () => {
       current = false;
     };
-  }, [open, live, loads, attempt]);
+  }, [open, def, attempt]);
 
-  const base = given ?? (fetched && typeof fetched === "object" ? fetched : undefined);
+  const base = fetched && typeof fetched === "object" ? fetched : undefined;
   // With the option on, only its fuller export is used; until it loads (or if it fails) nothing is exported.
   const source = optOn ? (opt && typeof opt === "object" ? opt : undefined) : base;
-  // With the option on, only its export matters; otherwise the tab's own read.
-  const waiting = (optOn ? !source : (!!live || loads) && !base) || (include && extra === "loading");
-  const title = source?.title ?? base?.title ?? (live ? LIVE_TITLES[live] : from.title ?? "");
-  const count = source?.rows.length ?? 0;
-  const markdown = () => copyText(source, text, added);
-  const csv = () => (source ? toCsv(source) : "");
+  const waiting = !source || (include && extra === "loading");
+  const count = source?.table.rows.length ?? 0;
+  const markdown = () => (source ? copyText(source.table, source.text, added) : "");
+  const csv = () => (source ? toCsv(source.table) : "");
 
   const copyMarkdown = async () => {
     try {
@@ -137,7 +105,7 @@ export function ExportButton({
     setTimeout(() => setCopy(""), 2000);
   };
 
-  const save = (body: string, name: ExportTab) => {
+  const save = (body: string, name: string) => {
     // Leading BOM so Excel and Numbers read non-ASCII text correctly.
     const blob = new Blob(["﻿" + body], { type: "text/csv" });
     const a = document.createElement("a");
@@ -149,7 +117,7 @@ export function ExportButton({
   // The added tab has different columns, so it's its own file rather than more rows.
   const downloadCsv = () => {
     save(csv(), tab);
-    if (added && addon) setTimeout(() => save(toCsv(added), addon.file), 300);
+    if (added && addon) setTimeout(() => save(toCsv(added), addon.key), 300);
   };
 
   return (
@@ -168,8 +136,8 @@ export function ExportButton({
           {option && (
             <div className="card list" style={{ marginBottom: "var(--s-3)" }}>
               <div className="row">
-                <span className="row-label">Include {option.label}</span>
-                <button type="button" role="switch" className="switch" aria-checked={optOn} aria-label={`Include ${option.label}`} onClick={toggleOption} />
+                <span className="row-label">Include {option}</span>
+                <button type="button" role="switch" className="switch" aria-checked={optOn} aria-label={`Include ${option}`} onClick={toggleOption} />
               </div>
             </div>
           )}
@@ -195,18 +163,13 @@ export function ExportButton({
           </div>
           <p className="faint num" style={{ fontSize: "var(--t-xs)", margin: "var(--s-3) var(--s-1) 0" }}>
             {optOn && opt === "failed" ? (
-              <span style={{ color: "var(--danger)" }}>{optFailedWith || <>Couldn&rsquo;t load {option?.label}.</>} Switch it off and on to retry.</span>
+              <span style={{ color: "var(--danger)" }}>{optFailedWith || <>Couldn&rsquo;t load {option}.</>} Switch it off and on to retry.</span>
             ) : !optOn && fetched === "failed" ? (
               <span style={{ color: "var(--danger)" }}>
-                {failedWith || "Failed"}
-                {loads && (
-                  <>
-                    {" "}
-                    <button type="button" className="btn btn-sm" onClick={() => setAttempt((n) => n + 1)}>
-                      Retry
-                    </button>
-                  </>
-                )}
+                {failedWith || "Failed"}{" "}
+                <button type="button" className="btn btn-sm" onClick={() => setAttempt((n) => n + 1)}>
+                  Retry
+                </button>
               </span>
             ) : waiting ? (
               (optOn ? optProgress : progress) || "Loading…"

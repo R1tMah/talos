@@ -1,13 +1,13 @@
 // Every tab export: the rows each one builds, and the markdown and CSV made from them.
-// Screen exports (Weight, Applications, Runs) are built from rows already loaded;
-// live exports (Nutrition, LeetCode, Callbacks, the notepads) query Supabase.
+// Builders (Weight, Applications, Runs) are called with plain rows; the definitions that
+// query Supabase themselves (Nutrition, LeetCode, Callbacks, the notepads) get a stand-in.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { COLUMNS, type AppEntry } from "@/lib/applicationsData";
+import { COLUMNS, loadJobDescriptions, type AppEntry } from "@/lib/applicationsData";
 import { toHM } from "@/lib/date";
 import { toCsv, toMarkdown, type TabExport } from "@/lib/exportTab";
 import type { Run } from "@/lib/runsData";
-import { applicationsExport, jdExportOption, liftsExport, longTermExport, longTermText, runsExport, weightExport } from "@/lib/screenExports";
+import { applicationsExport, liftsExport, longTermExport, longTermText, runsExport, weightExport } from "@/lib/screenExports";
 import { buildWeightLog, weightLogText } from "@/lib/weightLog";
 
 // ---- A Supabase stand-in that records each query and answers with canned rows ----
@@ -41,7 +41,12 @@ vi.mock("@/utils/supabase/client", () => ({
   }),
 }));
 
-const { loadExport } = await import("@/lib/exportLive");
+const { EXPORTS } = await import("@/lib/exports");
+type ExportKey = import("@/lib/exports").ExportKey;
+
+const loadExport = async (k: ExportKey) => (await EXPORTS.find((e) => e.key === k)!.load({})).table;
+const loadApplicationsExport = (option: boolean) => EXPORTS.find((e) => e.key === "applications")!.load({ option });
+const readsJds = () => db.calls.filter((c) => c.steps.some(([m, a]) => m === "select" && a === "id, job_description"));
 
 /** Reads CSV back into cells (quotes, doubled quotes, commas and newlines in cells). */
 function parseCsv(text: string): string[][] {
@@ -149,7 +154,7 @@ describe("Applications export: Include job descriptions", () => {
     db.calls = [];
   });
 
-  it("off (the default): no job description column, no job_description read", () => {
+  it("off (the default): no job description column, and the list query leaves it out", () => {
     const t = applicationsExport(apps);
     expect(t.columns.map((c) => c.key)).not.toContain("job_description");
     for (const r of t.rows) expect(r).not.toHaveProperty("job_description");
@@ -157,22 +162,24 @@ describe("Applications export: Include job descriptions", () => {
     expect(toCsv(t).split("\n")[0]).toBe("Date,Company,Position,Status,Resume");
     // The screen's own list query names its columns and leaves the job description out.
     expect(COLUMNS).not.toMatch(/job_description/);
-    // Building the option reads nothing until it's switched on.
-    const load = vi.fn(async () => new Map([["a1", jd]]));
-    jdExportOption(apps, load);
-    expect(load).not.toHaveBeenCalled();
-    expect(db.calls).toEqual([]);
+  });
+
+  it("off: the export never reads job_description; on: it reads them once", async () => {
+    await loadApplicationsExport(false);
+    expect(readsJds()).toEqual([]);
+    const on = await loadApplicationsExport(true);
+    expect(readsJds()).toHaveLength(1);
+    expect(on.table.body).toBe("job_description");
   });
 
   it("on: a Job description column, empty for an application without one, under each entry in markdown", async () => {
-    const t = await jdExportOption(apps, async () => new Map([["a1", jd]])).load();
-    expect(t).not.toBeNull();
-    expect(t!.columns.at(-1)).toEqual({ key: "job_description", label: "Job description" });
-    expect(t!.rows.map((r) => r.job_description)).toEqual([jd, ""]);
-    expect(t!.body).toBe("job_description");
-    expect(toMarkdown(t!)).toContain(`### Oct 20 · Acme · SWE · Applied\n${jd}`);
-    expectComplete(t!);
-    expectCsvRoundTrip(t!);
+    const t = applicationsExport(apps, new Map([["a1", jd]]));
+    expect(t.columns.at(-1)).toEqual({ key: "job_description", label: "Job description" });
+    expect(t.rows.map((r) => r.job_description)).toEqual([jd, ""]);
+    expect(t.body).toBe("job_description");
+    expect(toMarkdown(t)).toContain(`### Oct 20 · Acme · SWE · Applied\n${jd}`);
+    expectComplete(t);
+    expectCsvRoundTrip(t);
   });
 
   it("on: reads only id and job_description of live applications", async () => {
@@ -181,29 +188,32 @@ describe("Applications export: Include job descriptions", () => {
       { id: "a2", job_description: null, deleted_at: null },
       { id: "gone", job_description: "deleted", deleted_at: "2026-10-01" },
     ];
-    const t = await jdExportOption(apps).load();
+    const t = applicationsExport(apps, (await loadJobDescriptions())!);
     expect(db.calls).toHaveLength(1);
     expect(db.calls[0].table).toBe("applications");
     expect(db.calls[0].steps).toContainEqual(["select", "id, job_description"]);
     expect(db.calls[0].steps).toContainEqual(["is", "deleted_at", null]);
-    expect(t!.rows.map((r) => r.job_description)).toEqual([jd, ""]);
+    expect(t.rows.map((r) => r.job_description)).toEqual([jd, ""]);
   });
 
   it("on: reads past the Data API's 1,000-row cap, in pages, so no description is left blank", async () => {
     const many = Array.from({ length: 1001 }, (_, i) => ({ id: `x${String(i).padStart(4, "0")}`, job_description: `jd ${i}`, deleted_at: null }));
     db.tables.applications = many;
     const last: AppEntry = { id: "x1000", date: "2026-10-01", time: "09:00", company: "Last", position: "SWE", status: "Applied", resume: null };
-    const t = await jdExportOption([last]).load();
+    const t = applicationsExport([last], (await loadJobDescriptions())!);
     expect(db.calls).toHaveLength(2);
     expect(db.calls.map((c) => c.steps.find(([m]) => m === "gt") ?? null)).toEqual([null, ["gt", "id", "x0999"]]);
     expect(db.calls[1].steps).toContainEqual(["limit", 1000]);
     expect(db.calls[0].steps).toContainEqual(["order", "id"]);
-    expect(t!.rows[0].job_description).toBe("jd 1000");
+    expect(t.rows[0].job_description).toBe("jd 1000");
   });
 
-  it("on: a failed read gives null (the sheet shows the failure instead of exporting without them)", async () => {
+  it("on: a failed read fails the export (the sheet shows the failure instead of exporting without them)", async () => {
+    db.tables.applications = [];
+    await expect(loadApplicationsExport(false)).resolves.toBeTruthy();
     db.fail = true;
-    expect(await jdExportOption(apps).load()).toBeNull();
+    expect(await loadJobDescriptions()).toBeNull();
+    await expect(loadApplicationsExport(true)).rejects.toThrow();
   });
 });
 

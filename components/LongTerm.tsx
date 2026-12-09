@@ -11,7 +11,6 @@ import { ExportButton } from "./ExportButton";
 import { logicalToday } from "@/lib/date";
 import { dateOrNull, seasonProblem, seasonRange } from "@/lib/seasons";
 import { seasonsApi, useSeasons, type Season, type SeasonNote } from "@/lib/seasonsData";
-import { longTermExport, longTermText } from "@/lib/screenExports";
 
 /** "Dec 16, 2023": seasons span years, so the year is always shown. */
 const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -146,7 +145,7 @@ export function LongTermScreen({ title = "Long Term", switcher, back = "/tabs" }
       <ScreenHeader
         title={title}
         back={back}
-        right={<><ArchiveButton tab="longterm" /><ExportButton tab="longterm" source={longTermExport(rows)} text={longTermText(rows)} order="oldest season first" /></>}
+        right={<><ArchiveButton tab="longterm" /><ExportButton tab="longterm" /></>}
       />
       {switcher}
       <ArchivedBar tab="longterm" />

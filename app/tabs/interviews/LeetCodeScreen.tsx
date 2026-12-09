@@ -136,7 +136,7 @@ export function LeetCodeScreen({ back = "/tabs/recruiting?tab=interviews" }: { b
 
   return (
     <main className="screen">
-      <ScreenHeader title="LeetCode" back={back} right={<><ArchiveButton tab="leetcode" /><ExportButton tab="leetcode" live="leetcode" /></>} />
+      <ScreenHeader title="LeetCode" back={back} right={<><ArchiveButton tab="leetcode" /><ExportButton tab="leetcode" /></>} />
       <ArchivedBar tab="leetcode" />
 
       <SummaryStrip

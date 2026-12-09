@@ -48,7 +48,7 @@ export function CallbacksScreen({ switcher }: { switcher?: ReactNode }) {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Recruiting" back="/tabs" right={<><ArchiveButton tab="callbacks" /><ExportButton tab="callbacks" live="callbacks" /></>} />
+      <ScreenHeader title="Recruiting" back="/tabs" right={<><ArchiveButton tab="callbacks" /><ExportButton tab="callbacks" /></>} />
       {switcher}
       <ArchivedBar tab="callbacks" />
       <SummaryStrip

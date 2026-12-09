@@ -1,13 +1,8 @@
 /**
- * Per-tab export: one tab's entries as markdown (clipboard) or CSV (download).
- * Every export is built from Supabase data by the screen (or lib/exportLive.ts);
- * there is no local-data fallback.
+ * Per-tab export: one tab's entries as markdown (clipboard) or CSV (download). What each
+ * tab exports, and how it's loaded, is in lib/exports.
  */
 import { fmtDay } from "./date";
-
-/** Names the downloaded file: talos-<tab>-<date>.csv. */
-export type ExportTab =
-  | "weight" | "lifts" | "nutrition" | "leetcode" | "applications" | "callbacks" | "workouts" | "content" | "journal" | "personal" | "talos" | "sysdesign" | "aiassisted" | "notes" | "runs" | "finances" | "longterm" | "chess";
 
 type Row = Record<string, string>;
 
@@ -25,18 +20,6 @@ export interface TabExport {
 
 /** A failed export read whose message is meant for the owner ("Couldn't load March 2024 from chess.com."). */
 export class ExportError extends Error {}
-
-/**
- * A switch on an export that, when on, replaces the screen's rows with a fuller version
- * (Applications: "Include job descriptions"). Off by default; `load` runs only when it's
- * switched on, and null (or an ExportError, which says what failed) means the read failed.
- * A long read (Chess, month by month) reports how far it's got through `progress`.
- */
-export interface ExportOption {
-  /** "job descriptions" reads as "Include job descriptions". */
-  label: string;
-  load: (progress?: (text: string) => void) => Promise<TabExport | null>;
-}
 
 const cell = (v: string) => v.replace(/\|/g, "\\|").replace(/\n/g, " ");
 

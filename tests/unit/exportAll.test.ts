@@ -1,10 +1,11 @@
-// Settings > Export (lib/exportAll.ts): every tab's section is exactly what that tab's own
-// Export sheet copies for the same data, and the combined document keeps list order,
-// separators, Weight's Lifts add-on and the failed-tab rule.
+// The export registry (lib/exports) and Settings > Export (lib/exportAll.ts): every
+// definition loads and formats, every screen's button names one and every one has a button,
+// each tab's section is exactly what its own sheet copies, the combined document keeps list
+// order, separators, Weight's Lifts add-on and the failed-tab rule, and no output changes.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExportGame } from "@/lib/chessExport";
 
 type Row = Record<string, unknown>;
@@ -35,20 +36,15 @@ vi.mock("@/utils/supabase/client", () => ({
   }),
 }));
 
-const { assembleExport, combineExports, EXPORTS, planExport } = await import("@/lib/exportAll");
-type ExportKey = import("@/lib/exportAll").ExportKey;
-const { loadExport } = await import("@/lib/exportLive");
-const { copyText } = await import("@/lib/exportTab");
-const { loadApplications } = await import("@/lib/applicationsData");
-const { loadFinances } = await import("@/lib/financesData");
-const { loadLiftSets } = await import("@/lib/liftoffData");
-const { loadRuns } = await import("@/lib/runsData");
-const { loadSeasons } = await import("@/lib/seasonsData");
-const { loadWeightData, weightLogOf } = await import("@/lib/weightData");
-const { weightLogText } = await import("@/lib/weightLog");
-const S = await import("@/lib/screenExports");
-const { loadChessExport, pgnOption } = await import("@/lib/chessExportData");
+
+const { assembleExport, combineExports, loadSection, planExport } = await import("@/lib/exportAll");
+const { EXPORTS } = await import("@/lib/exports");
+type ExportKey = import("@/lib/exports").ExportKey;
+const { copyText, toCsv, toMarkdown } = await import("@/lib/exportTab");
+const { FLAGS } = await import("@/lib/flags");
+const { tabLabel } = await import("@/lib/tabs");
 const { GROUPS } = await import("@/lib/tabGroups");
+
 
 const at = (d: string) => `${d}T14:30:00Z`;
 const note = (id: string, kind: string, d: string, body: string) => ({ id, kind, logical_date: d, created_at: at(d), body, deleted_at: null });
@@ -108,104 +104,134 @@ function seed() {
 
 beforeEach(seed);
 
+
 const entry = (k: ExportKey) => EXPORTS.find((e) => e.key === k)!;
 
-/**
- * What each tab's own Export sheet copies, composed the way its screen composes it
- * (app/tabs/weight/page.tsx, components/LongTerm.tsx, ...) from what its hook loads.
- */
-const own: Record<ExportKey, () => Promise<string>> = {
-  weight: async () => {
-    const log = weightLogOf((await loadWeightData())!);
-    return copyText(S.weightExport(log), weightLogText(log));
-  },
-  lifts: async () => copyText(S.liftsExport((await loadLiftSets())!)),
-  nutrition: async () => copyText(await loadExport("nutrition")),
-  runs: async () => copyText(S.runsExport((await loadRuns())!)),
-  finances: async () => copyText(S.financesExport((await loadFinances())!.transactions)),
-  applications: async () => copyText(S.applicationsExport((await loadApplications())!)),
-  callbacks: async () => copyText(await loadExport("callbacks")),
-  leetcode: async () => copyText(await loadExport("leetcode")),
-  sysdesign: async () => copyText(await loadExport("sysdesign")),
-  aiassisted: async () => copyText(await loadExport("aiassisted")),
-  personal: async () => copyText(await loadExport("personal")),
-  journal: async () => copyText(await loadExport("journal")),
-  content: async () => copyText(await loadExport("content")),
-  longterm: async () => {
-    const seasons = (await loadSeasons())!;
-    return copyText(S.longTermExport(seasons), S.longTermText(seasons));
-  },
-  talos: async () => copyText(await loadExport("talos")),
-  chess: async () => copyText(await loadChessExport()),
+/** What a tab's own sheet copies: its `text`, or its rows as markdown. */
+const sheetCopy = async (k: ExportKey, option?: boolean) => {
+  const l = await entry(k).load({ option });
+  return copyText(l.table, l.text);
 };
 
-describe("each tab's section", () => {
-  it("lists every tab that has an Export button", () => {
-    const src = execSync("grep -rhoE '<ExportButton tab=[^ ]+' app components").toString();
-    const tabs = new Set([...src.matchAll(/tab="(\w+)"/g)].map((m) => m[1]));
-    // Notepad's button is tab={kind}: each NotepadScreen names its kind, and Journals' comes from its group.
-    const kinds = execSync(`grep -rhoE 'NotepadScreen kind="[a-z]+"' app components`).toString();
-    for (const m of kinds.matchAll(/kind="(\w+)"/g)) tabs.add(m[1]);
-    for (const t of GROUPS.journals) if (readFileSync("app/tabs/journals/Journals.tsx", "utf8").includes("kind={kind}")) tabs.add(t.key);
-    tabs.add("lifts"); // Weight's add-on
-    expect([...tabs].sort()).toEqual(EXPORTS.map((e) => e.key).sort());
+/** The tabs a screen has an Export button for. */
+function buttons() {
+  const src = execSync("grep -rhoE '<ExportButton tab=[^ ]+' app components").toString();
+  const tabs = new Set([...src.matchAll(/tab="(\w+)"/g)].map((m) => m[1]));
+  // Notepad's button is tab={kind}: each NotepadScreen names its kind, and Journals' comes from its group.
+  const kinds = execSync(`grep -rhoE 'NotepadScreen kind="[a-z]+"' app components`).toString();
+  for (const m of kinds.matchAll(/kind="(\w+)"/g)) tabs.add(m[1]);
+  for (const t of GROUPS.journals) if (readFileSync("app/tabs/journals/Journals.tsx", "utf8").includes("kind={kind}")) tabs.add(t.key);
+  return tabs;
+}
+
+describe("the registry", () => {
+  it("lists every definition in lib/exports, once each", async () => {
+    const files = readdirSync("lib/exports").filter((f) => readFileSync(`lib/exports/${f}`, "utf8").includes("defineExport({"));
+    expect(files.length).toBeGreaterThan(0);
+    for (const f of files) {
+      const mod = await import(`@/lib/exports/${f.replace(/\.ts$/, "")}`);
+      const defs = Object.values(mod);
+      expect(defs, f).toHaveLength(1);
+      expect(EXPORTS, `${f} isn't listed in lib/exports/index.ts`).toContain(defs[0]);
+      expect(f, "each definition's file is named after its key").toBe(`${(defs[0] as { key: string }).key}.ts`);
+    }
+    expect(files).toHaveLength(EXPORTS.length);
+    expect(new Set(EXPORTS.map((e) => e.key)).size).toBe(EXPORTS.length);
   });
 
-  for (const k of Object.keys(own) as ExportKey[]) {
-    it(`${k} is exactly what the tab's own Copy gives`, async () => {
-      const s = await entry(k).load({});
+  it("every Export button names a definition, and every definition has a button or says why not", () => {
+    const tabs = buttons();
+    const keys = EXPORTS.map((e) => e.key as string);
+    for (const t of tabs) expect(keys, `<ExportButton tab="${t}">`).toContain(t);
+    for (const e of EXPORTS) {
+      if (e.settingsOnly) expect(tabs.has(e.key), `${e.key} is settingsOnly but has a button`).toBe(false);
+      else expect(tabs.has(e.key), `no <ExportButton tab="${e.key}" /> on any screen`).toBe(true);
+    }
+  });
+
+  it("an archivable tab is labelled as Tabs labels it, and an add-on is itself in the registry", () => {
+    for (const e of EXPORTS) {
+      if (e.archive) expect(e.label, e.key).toBe(tabLabel(e.archive));
+      if (e.addon) expect(EXPORTS).toContain(e.addon);
+      if (e.flag) expect(FLAGS).toHaveProperty(e.flag);
+    }
+  });
+
+  for (const e of EXPORTS) {
+    it(`${e.key} loads and formats`, async () => {
+      for (const option of e.option ? [false, true] : [false]) {
+        const { table, text } = await e.load({ option });
+        expect(table.rows.length, `${e.key} option ${option}`).toBeGreaterThan(0);
+        for (const r of table.rows) for (const c of table.columns) expect(typeof r[c.key], `${e.key}.${c.key}`).toBe("string");
+        for (const out of [toMarkdown(table), toCsv(table), text ?? ""]) expect(out).not.toContain("undefined");
+      }
+    });
+  }
+});
+
+describe("each tab's section", () => {
+  for (const e of EXPORTS) {
+    it(`${e.key} is exactly what the tab's own Copy gives`, async () => {
+      const s = await loadSection(e, {});
       expect(s.count).toBeGreaterThan(0);
-      expect(s.text).toBe(await own[k]());
+      expect(s.text).toBe(await sheetCopy(e.key));
     });
   }
 
   it("Weight with Lifts is Weight's Copy with the Lifts add-on switched on", async () => {
-    const log = weightLogOf((await loadWeightData())!);
-    const lifts = S.liftsExport((await loadLiftSets())!);
-    const s = await entry("weight").load({ withLifts: true });
-    expect(s.text).toBe(copyText(S.weightExport(log), weightLogText(log), lifts));
+    const w = await entry("weight").load({});
+    const lifts = (await entry("lifts").load({})).table;
+    const s = await loadSection(entry("weight"), { withAddon: true });
+    expect(s.text).toBe(copyText(w.table, w.text, lifts));
     expect(s.text).toContain("3/23: 195.1 (after trip)");
     expect(s.text).toContain("| 2026-03-23 | Push | Bench |");
-    expect(s.count).toBe(S.weightExport(log).rows.length + 1);
+    expect(s.count).toBe(w.table.rows.length + 1);
   });
 
-  it("Applications with job descriptions is the sheet's option text", async () => {
-    const rows = (await loadApplications())!;
-    const s = await entry("applications").load({ option: true });
-    expect(s.text).toBe(copyText((await S.jdExportOption(rows).load())!));
+  it("Applications with job descriptions is the sheet's option text, and only it reads them", async () => {
+    const s = await loadSection(entry("applications"), { option: true });
+    expect(s.text).toBe(await sheetCopy("applications", true));
     expect(s.text).toContain("Build things");
-    expect((await entry("applications").load({})).text).not.toContain("Build things");
+    expect((await loadSection(entry("applications"), {})).text).not.toContain("Build things");
   });
 
   it("Chess is every month's games with notes, and with PGN the sheet's option text", async () => {
-    const s = await entry("chess").load({});
+    const s = await loadSection(entry("chess"), {});
     expect(s.count).toBe(2);
     expect(s.text).toContain("Hung the queen");
     expect(s.text).not.toContain("1. e4 c5");
-    const pgn = await entry("chess").load({ option: true });
-    expect(pgn.text).toBe(copyText((await pgnOption.load())!));
+    const pgn = await loadSection(entry("chess"), { option: true });
+    expect(pgn.text).toBe(await sheetCopy("chess", true));
     expect(pgn.text).toContain("1. e4 c5");
+  });
+
+  it("Chess reports how far it's got", async () => {
+    const heard: string[] = [];
+    await entry("chess").load({ progress: (t) => heard.push(t) });
+    expect(heard).toEqual(["Reading chess.com…", "Loading February 2026, 1 of 2…", "Loading January 2026, 2 of 2…", "Loading notes…"]);
   });
 
   it("Chess reads every note, past a read's 1,000 rows", async () => {
     const note = db.tables.chess_notes[0];
     db.tables.chess_notes = [...Array.from({ length: 1000 }, (_, i) => ({ ...note, game_url: `https://www.chess.com/game/live/x${i}` })), note];
-    expect((await entry("chess").load({})).text).toContain("Hung the queen");
+    expect((await loadSection(entry("chess"), {})).text).toContain("Hung the queen");
   });
 
   it("a Chess month that can't be read fails the section, naming the month", async () => {
     db.failing.add("2026/01");
-    await expect(entry("chess").load({})).rejects.toThrow("Couldn't load January 2026 from chess.com.");
+    await expect(loadSection(entry("chess"), {})).rejects.toThrow("Couldn't load January 2026 from chess.com.");
     db.failing = new Set(["chess_notes"]);
-    await expect(entry("chess").load({})).rejects.toThrow("Couldn't load your notes on games.");
+    await expect(loadSection(entry("chess"), {})).rejects.toThrow("Couldn't load your notes on games.");
   });
 
   it("a failed read rejects instead of giving an empty section", async () => {
     db.failing.add("runs");
-    await expect(entry("runs").load({})).rejects.toThrow();
+    await expect(loadSection(entry("runs"), {})).rejects.toThrow();
     db.failing = new Set(["workout_log"]);
-    await expect(entry("weight").load({ withLifts: true })).rejects.toThrow();
-    await expect(entry("weight").load({})).resolves.toBeTruthy();
+    await expect(loadSection(entry("weight"), { withAddon: true })).rejects.toThrow();
+    await expect(loadSection(entry("weight"), {})).resolves.toBeTruthy();
+    db.failing = new Set(["applications"]);
+    await expect(entry("applications").load({ option: true })).rejects.toThrow();
   });
 });
 
@@ -217,9 +243,9 @@ describe("planExport", () => {
 
   it("puts Lifts into Weight's section when both are picked, and on its own otherwise", () => {
     const both = planExport(new Set<ExportKey>(["lifts", "weight"]), new Set());
-    expect(both.map((j) => [j.id, j.label, j.options.withLifts])).toEqual([["weight+lifts", "Weight and Lifts", true]]);
+    expect(both.map((j) => [j.id, j.label, j.options.withAddon])).toEqual([["weight+lifts", "Weight and Lifts", true]]);
     expect(planExport(new Set<ExportKey>(["lifts"]), new Set()).map((j) => j.id)).toEqual(["lifts"]);
-    expect(planExport(new Set<ExportKey>(["weight"]), new Set())[0].options.withLifts).toBe(false);
+    expect(planExport(new Set<ExportKey>(["weight"]), new Set())[0].options.withAddon).toBe(false);
   });
 
   it("only Applications takes its option, and only when switched on", () => {
@@ -254,7 +280,7 @@ describe("the combined document", () => {
 
   it("contains each picked tab's own export, in list order", async () => {
     const picked = planExport(new Set<ExportKey>(["talos", "weight", "lifts", "applications", "longterm"]), new Set());
-    const loaded = Object.fromEntries(await Promise.all(picked.map(async (j) => [j.id, await j.entry.load(j.options)] as const)));
+    const loaded = Object.fromEntries(await Promise.all(picked.map(async (j) => [j.id, await loadSection(j.entry, j.options)] as const)));
     const doc = assembleExport(picked, loaded, "2026-12-08");
     if (doc.status !== "ready") throw new Error(doc.status);
     let from = 0;
@@ -289,5 +315,46 @@ describe("the combined document", () => {
 
   it("says 1 tab", () => {
     expect(combineExports("d", 1, [{ label: "Runs", order: "newest first", text: "# Runs" }])).toBe("TALOS export, d, 1 tab: Runs\n\n---\n\n_Runs, newest first._\n\n# Runs\n");
+  });
+});
+
+// Every export's output, captured before the registry refactor: Copy and CSV per tab, each
+// option and add-on, and the whole Settings document. A change here is a change to what the
+// owner gets, so it should be on purpose.
+describe("output snapshot", () => {
+  const tz = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = "America/New_York";
+  });
+  afterAll(() => {
+    process.env.TZ = tz;
+  });
+
+  for (const e of EXPORTS) {
+    it(`${e.key}`, async () => {
+      const l = await e.load({});
+      expect(copyText(l.table, l.text)).toMatchSnapshot("copy");
+      expect(toCsv(l.table)).toMatchSnapshot("csv");
+    });
+  }
+
+  it("options and add-ons", async () => {
+    const jd = await entry("applications").load({ option: true });
+    expect(copyText(jd.table, jd.text)).toMatchSnapshot("applications with job descriptions, copy");
+    expect(toCsv(jd.table)).toMatchSnapshot("applications with job descriptions, csv");
+    const pgn = await entry("chess").load({ option: true });
+    expect(copyText(pgn.table, pgn.text)).toMatchSnapshot("chess with PGN, copy");
+    expect(toCsv(pgn.table)).toMatchSnapshot("chess with PGN, csv");
+    expect((await loadSection(entry("weight"), { withAddon: true })).text).toMatchSnapshot("weight with lifts, copy");
+  });
+
+  it("the Settings document", async () => {
+    const all = new Set(EXPORTS.map((e) => e.key));
+    for (const options of [new Set<ExportKey>(), all]) {
+      const jobs = planExport(all, options);
+      const loaded = Object.fromEntries(await Promise.all(jobs.map(async (j) => [j.id, await loadSection(j.entry, j.options)] as const)));
+      const doc = assembleExport(jobs, loaded, "2026-12-08");
+      expect(doc).toMatchSnapshot(options.size ? "every option on" : "options off");
+    }
   });
 });

@@ -399,7 +399,8 @@ export default function ChatPage() {
               {dictation.listening ? <IconStop size={18} /> : <IconMic />}
             </button>
           )}
-          <div className="composer-field">
+          {/* A tap anywhere on the field (not just the text) focuses it: on iOS the hit area can sit a little off the drawn box. */}
+          <div className="composer-field" onClick={(e) => e.target !== taRef.current && taRef.current?.focus()}>
             <textarea
               ref={taRef}
               rows={1}

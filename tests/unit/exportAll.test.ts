@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ExportGame } from "@/lib/chessExport";
 
 type Row = Record<string, unknown>;
 const db = vi.hoisted(() => ({ tables: {} as Record<string, Row[]>, failing: new Set<string>() }));
@@ -46,6 +47,7 @@ const { loadSeasons } = await import("@/lib/seasonsData");
 const { loadWeightData, weightLogOf } = await import("@/lib/weightData");
 const { weightLogText } = await import("@/lib/weightLog");
 const S = await import("@/lib/screenExports");
+const { loadChessExport, pgnOption } = await import("@/lib/chessExportData");
 const { GROUPS } = await import("@/lib/tabGroups");
 
 const at = (d: string) => `${d}T14:30:00Z`;
@@ -86,7 +88,22 @@ function seed() {
     vanguard_holdings: [],
     seasons: [{ id: "s1", position: 1, name: "Spring", plan: "Get strong", starts_on: "2026-03-01", ends_on: null, deleted_at: null }],
     season_notes: [{ id: "sn1", season_id: "s1", noted_on: "2026-03-15", label: null, body: "Halfway", position: 1, deleted_at: null }],
+    chess_notes: [{ game_url: "https://www.chess.com/game/live/2", body: "Hung the queen", deleted_at: null }],
   };
+  // /api/chess/export: two months, each game's moves only with pgn=1.
+  const game = (n: number, pgn: boolean): ExportGame => ({
+    url: `https://www.chess.com/game/live/${n}`, end: 1_770_000_000 + n, timeClass: "blitz", rules: "chess", control: "180", rated: true,
+    color: "white", result: "win", how: "resigned", rating: 1800 + n, opp: "someone", oppRating: 1790, eco: "B20", opening: "Sicilian Defense",
+    accuracy: null, moves: 30, ...(pgn ? { pgn: "1. e4 c5 1-0" } : {}),
+  });
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    const u = new URL(url, "http://localhost");
+    const month = u.searchParams.get("month");
+    const pgn = u.searchParams.get("pgn") === "1";
+    if (!month) return Response.json({ ratings: [{ label: "Blitz", rating: 1802, best: null }], months: ["2026/02", "2026/01"] });
+    if (db.failing.has(month)) return Response.json({ error: "Couldn't reach chess.com" }, { status: 502 });
+    return Response.json({ games: month === "2026/02" ? [game(2, pgn)] : [game(1, pgn)] });
+  }));
 }
 
 beforeEach(seed);
@@ -119,6 +136,7 @@ const own: Record<ExportKey, () => Promise<string>> = {
     return copyText(S.longTermExport(seasons), S.longTermText(seasons));
   },
   talos: async () => copyText(await loadExport("talos")),
+  chess: async () => copyText(await loadChessExport()),
 };
 
 describe("each tab's section", () => {
@@ -157,6 +175,29 @@ describe("each tab's section", () => {
     expect(s.text).toBe(copyText((await S.jdExportOption(rows).load())!));
     expect(s.text).toContain("Build things");
     expect((await entry("applications").load({})).text).not.toContain("Build things");
+  });
+
+  it("Chess is every month's games with notes, and with PGN the sheet's option text", async () => {
+    const s = await entry("chess").load({});
+    expect(s.count).toBe(2);
+    expect(s.text).toContain("Hung the queen");
+    expect(s.text).not.toContain("1. e4 c5");
+    const pgn = await entry("chess").load({ option: true });
+    expect(pgn.text).toBe(copyText((await pgnOption.load())!));
+    expect(pgn.text).toContain("1. e4 c5");
+  });
+
+  it("Chess reads every note, past a read's 1,000 rows", async () => {
+    const note = db.tables.chess_notes[0];
+    db.tables.chess_notes = [...Array.from({ length: 1000 }, (_, i) => ({ ...note, game_url: `https://www.chess.com/game/live/x${i}` })), note];
+    expect((await entry("chess").load({})).text).toContain("Hung the queen");
+  });
+
+  it("a Chess month that can't be read fails the section, naming the month", async () => {
+    db.failing.add("2026/01");
+    await expect(entry("chess").load({})).rejects.toThrow("Couldn't load January 2026 from chess.com.");
+    db.failing = new Set(["chess_notes"]);
+    await expect(entry("chess").load({})).rejects.toThrow("Couldn't load your notes on games.");
   });
 
   it("a failed read rejects instead of giving an empty section", async () => {

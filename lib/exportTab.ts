@@ -7,7 +7,7 @@ import { fmtDay } from "./date";
 
 /** Names the downloaded file: talos-<tab>-<date>.csv. */
 export type ExportTab =
-  | "weight" | "lifts" | "nutrition" | "leetcode" | "applications" | "callbacks" | "workouts" | "content" | "journal" | "personal" | "talos" | "sysdesign" | "aiassisted" | "notes" | "runs" | "finances" | "longterm";
+  | "weight" | "lifts" | "nutrition" | "leetcode" | "applications" | "callbacks" | "workouts" | "content" | "journal" | "personal" | "talos" | "sysdesign" | "aiassisted" | "notes" | "runs" | "finances" | "longterm" | "chess";
 
 type Row = Record<string, string>;
 
@@ -17,17 +17,25 @@ export interface TabExport {
   rows: Row[];
   /** Long free-text column. Markdown shows it under each entry instead of in a table. */
   body?: string;
+  /** Lines markdown puts under the title (Chess: ratings and totals). CSV leaves them out. */
+  intro?: string;
+  /** Writes each row as its own markdown entry, in place of a table or `body`'s headings. */
+  entry?: (r: Row) => string;
 }
+
+/** A failed export read whose message is meant for the owner ("Couldn't load March 2024 from chess.com."). */
+export class ExportError extends Error {}
 
 /**
  * A switch on an export that, when on, replaces the screen's rows with a fuller version
  * (Applications: "Include job descriptions"). Off by default; `load` runs only when it's
- * switched on, and null means the read failed.
+ * switched on, and null (or an ExportError, which says what failed) means the read failed.
+ * A long read (Chess, month by month) reports how far it's got through `progress`.
  */
 export interface ExportOption {
   /** "job descriptions" reads as "Include job descriptions". */
   label: string;
-  load: () => Promise<TabExport | null>;
+  load: (progress?: (text: string) => void) => Promise<TabExport | null>;
 }
 
 const cell = (v: string) => v.replace(/\|/g, "\\|").replace(/\n/g, " ");
@@ -43,8 +51,9 @@ function headPart(key: string, v: string) {
 }
 
 export function toMarkdown(t: TabExport) {
-  const head = `# ${t.title}, ${t.rows.length} entries`;
+  const head = `# ${t.title}, ${t.rows.length} entries${t.intro ? `\n\n${t.intro}` : ""}`;
   if (!t.rows.length) return head;
+  if (t.entry) return [head, ...t.rows.map((r) => `\n${t.entry!(r)}`)].join("\n");
 
   if (t.body) {
     // Short fields become the entry heading; the long text goes underneath.

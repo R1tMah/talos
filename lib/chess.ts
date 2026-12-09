@@ -61,6 +61,11 @@ export interface ApiGame {
   rules: string;
   white: ApiSide;
   black: ApiSide;
+  // Read only by the export (lib/chessExport.ts).
+  time_control?: string;
+  accuracies?: { white?: number; black?: number };
+  fen?: string;
+  pgn?: string;
 }
 
 /** chess.com's per-side result as the owner's win, loss or draw. */

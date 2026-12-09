@@ -6,6 +6,7 @@
 // lib/weightLog.ts); this only loads the rows and calls the same builders.
 
 import { loadApplications } from "./applicationsData";
+import { loadChessExport } from "./chessExportData";
 import { loadExport, type LiveTab } from "./exportLive";
 import { copyText, type ExportTab, type TabExport } from "./exportTab";
 import { loadFinances } from "./financesData";
@@ -20,7 +21,7 @@ import { weightLogText } from "./weightLog";
 
 export type ExportKey = Extract<
   ExportTab,
-  "weight" | "lifts" | "nutrition" | "runs" | "finances" | "applications" | "callbacks" | "leetcode" | "sysdesign" | "aiassisted" | "personal" | "journal" | "content" | "longterm" | "talos"
+  "weight" | "lifts" | "nutrition" | "runs" | "finances" | "applications" | "callbacks" | "leetcode" | "sysdesign" | "aiassisted" | "personal" | "journal" | "content" | "longterm" | "talos" | "chess"
 >;
 
 /** One tab's export: its Copy text and how many rows it has. */
@@ -29,7 +30,7 @@ export interface ExportSection {
   count: number;
 }
 
-/** How a tab's export is loaded: Weight with its Lifts add-on, Applications with job descriptions. */
+/** How a tab's export is loaded: Weight with its Lifts add-on, Applications with job descriptions, Chess with PGN. */
 export interface LoadOptions {
   withLifts?: boolean;
   option?: boolean;
@@ -43,7 +44,7 @@ export interface ExportEntry {
   order: string;
   /** Set when the tab can be archived; archived tabs are greyed out and can't be picked. */
   archive?: TabKey;
-  /** A switch the tab's own sheet has (Applications: "Include job descriptions"). */
+  /** A switch the tab's own sheet has (Applications: "Include job descriptions", Chess: "Include PGN"). */
   option?: string;
   /** Throws when a read fails. */
   load: (o: LoadOptions) => Promise<ExportSection>;
@@ -108,6 +109,10 @@ export const EXPORTS: ExportEntry[] = [
       const seasons = must(await loadSeasons());
       return section(longTermExport(seasons), longTermText(seasons));
     },
+  },
+  {
+    key: "chess", label: "Chess", group: "Chess", order: "newest first", option: "PGN",
+    load: async ({ option }) => section(await loadChessExport(!!option)),
   },
   archivable("talos", "Settings"),
 ];

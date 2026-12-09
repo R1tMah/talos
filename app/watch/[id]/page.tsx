@@ -12,6 +12,7 @@ import { SourceForm } from "@/components/watch/SourceForm";
 import { Fallback, Headlines, SourceFooter, TeamView, TransitCard } from "@/components/watch/Views";
 import { WeatherCard } from "@/components/watch/Weather";
 import { loadSource, watchApi, type WatchSource } from "@/lib/watch/data";
+import { showToast } from "@/lib/undo";
 import type { NewsSnap } from "@/lib/watch/types";
 
 /** One Watch source in full, with its settings and a refresh-now button. */
@@ -122,8 +123,15 @@ export default function WatchSourcePage() {
           } : undefined}
           onDelete={async () => {
             setEditing(false);
-            if (await watchApi.remove(s.id)) router.replace("/watch");
-            else setNotice("Failed to delete.");
+            if (await watchApi.remove(s.id)) {
+              showToast({ text: `Deleted ${s.title}.` });
+              router.replace("/watch");
+            } else setNotice(`Couldn't delete ${s.title}. Try again.`);
+          }}
+          onHide={async () => {
+            setEditing(false);
+            if (!(await watchApi.hide(s.id))) setNotice(`Couldn't hide ${s.title}. Try again.`);
+            await reload();
           }}
           onSubmit={async (v) => {
             setEditing(false);

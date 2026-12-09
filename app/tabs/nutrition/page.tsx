@@ -6,7 +6,9 @@ import { DataTable } from "@/components/DataTable";
 import { DayPicker } from "@/components/DayPicker";
 import { ExportButton } from "@/components/ExportButton";
 import { FormSheet, Sheet, type Field } from "@/components/FormSheet";
-import { IconChevron } from "@/components/Icons";
+import { IconCamera, IconChevron } from "@/components/Icons";
+import { LabelCameraInput } from "@/components/LabelCameraInput";
+import { LabelScanSheet, type LabelLog } from "@/components/LabelScanSheet";
 import { IngredientsSheet, itemsSummary, LogMealSheet, MealSheet } from "@/components/MealSheets";
 import { PageSkeleton } from "@/components/Skeleton";
 import { SummaryStrip } from "@/components/StatCard";
@@ -16,6 +18,8 @@ import {
   nutritionApi, useNutritionData, type Food, type FoodInput, type FoodSource, type LogEntry, type Macros, type Meal, type MealInput,
   type MealItem, type SpendChoice, type WriteResult,
 } from "@/lib/nutritionData";
+import { servingTotals } from "@/lib/labelScan/servingTotals";
+import { splitServing } from "@/lib/labelScan/splitServing";
 import { linkOptions, mealSpend, NO_MEAL, pickByName, priceToOffer } from "@/lib/savedSpendLinks";
 
 type View = "log" | "meals" | "foods";
@@ -124,6 +128,7 @@ const money = (n: number) => `$${n.toFixed(2)}`;
 type SheetState =
   | { kind: "choose" }
   | { kind: "typed"; row?: LogEntry }
+  | { kind: "label"; file: File }
   | { kind: "portions"; row: LogEntry }
   | { kind: "logMeal"; meal?: Meal }
   | { kind: "spendAmount"; meal: Meal; log: (each: number) => void }
@@ -234,6 +239,27 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
       if (r.status !== "saved") setNotice({ text: `Logged ${meal.name}, but not the extra ${foodById.get(x.foodId)?.name ?? "food"}.`, ok: false });
     }
     if (extra.length) await reload();
+  };
+  /**
+   * Logs a confirmed label. Saved to foods, it's logged from the new food, so the entry
+   * keeps its servings; else as a one-off with the totals. If the name is taken, it's
+   * still logged, as a one-off, and the notice says it wasn't saved.
+   */
+  const logLabel = async (l: LabelLog) => {
+    setSheet(null);
+    const per = { cal: l.calories, p: l.protein_g };
+    const done = `Logged ${l.name} to ${fmtDay(l.date)}.`;
+    if (l.save) {
+      const saved = await nutritionApi.saveFood({ name: l.name, aliases: [], ...splitServing(l.servingSize), ...per });
+      if (saved.status === "saved" && saved.id) return void (await run(nutritionApi.logFood(l.date, saved.id, l.servings), `${done} Saved to foods.`));
+      const t = servingTotals(l, l.servings);
+      const r = await nutritionApi.logTyped(l.date, l.name, { cal: t.calories, p: t.protein_g });
+      await run(Promise.resolve(r), done);
+      if (r.status === "saved") setNotice({ text: `${done} Not saved to foods: ${saved.status === "conflict" ? `"${saved.name}" already exists.` : "saving failed."}`, ok: false });
+      return;
+    }
+    const t = servingTotals(l, l.servings);
+    await run(nutritionApi.logTyped(l.date, l.name, { cal: t.calories, p: t.protein_g }), done);
   };
   const foodById = new Map(foods.map((f) => [f.id, f]));
   const usedIn = (f: Food) => meals.filter((m) => m.items.some((i) => i.foodId === f.id)).length;
@@ -464,6 +490,11 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
         />
       )}
 
+      {view === "log" && (
+        <LabelCameraInput className="fab fab-camera" label="Scan a nutrition label" onPhoto={(file) => setSheet({ kind: "label", file })}>
+          <IconCamera size={22} />
+        </LabelCameraInput>
+      )}
       <Fab
         onClick={() =>
           setSheet(view === "meals" ? { kind: "meal" } : view === "foods" ? { kind: "food" } : meals.length ? { kind: "choose" } : { kind: "typed" })
@@ -499,6 +530,16 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
             else run(nutritionApi.logTyped(d, name, macrosOf(v)));
             setSheet(null);
           }}
+        />
+      )}
+
+      {sheet?.kind === "label" && (
+        <LabelScanSheet
+          file={sheet.file}
+          initialDate={date}
+          onClose={() => setSheet(null)}
+          onByHand={() => setSheet({ kind: "typed" })}
+          onLog={(l) => void logLabel(l)}
         />
       )}
 

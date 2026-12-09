@@ -1,0 +1,19 @@
+/**
+ * Tables Download backup leaves out, each with why. The reasons go into the backup file
+ * itself, so whoever reads it knows what isn't there.
+ */
+export const BACKUP_EXCLUDED: Record<string, string> = {
+  actions: "The Undo log: a before/after copy of every write. It repeats the tables' history and is by far the largest table.",
+  extension_capture_actions: "Links Undo log rows to each Chrome extension capture; meaningless without the Undo log.",
+  message_log: "Chat log: what was typed to the chat and what came back, not data the tabs keep.",
+  message_followups: "Chat log: the cards a chat message's follow-up taps returned.",
+  pending_proposals: "Chat's unconfirmed proposals: each expires after a day or once it's used.",
+  pending_inbox_updates: "Inbox scan's unanswered proposals: a short-lived queue; answering one writes the real change.",
+  inbox_messages: "Inbox scan's memory of which Gmail messages it has already classified, so none is classified twice.",
+  watch_items: "Fetched from outside sources by the Watch refresh job, not written by the owner.",
+  lc_catalog: "Reference data: the catalog of LeetCode problems, the same for everyone.",
+  extension_tokens: "Secrets: only a hash of each extension token is kept, and the owner's session can't read it by design.",
+  google_auth: "Secrets: Google OAuth tokens. The owner's session has no access to this table by design.",
+  plaid_items: "Secrets: Plaid access tokens. The owner's session has no access to this table by design.",
+  future_letter_ids: "Server bookkeeping for letter pictures. The owner's session has no access to this table by design.",
+};

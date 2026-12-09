@@ -355,7 +355,7 @@ describe("Slice 2 privacy and security (X59-X64)", () => {
   });
 
   it("the backup includes the bank tables", () => {
-    const backup = read("lib/backup.ts");
+    const backup = read("lib/backupTables.ts");
     for (const t of ["resume_entries", "resume_bullets", "resume_skill_lines", "resume_templates"]) expect(backup).toContain(`"${t}"`);
   });
 

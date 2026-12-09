@@ -5,6 +5,7 @@
 
 import { saveNote } from "@/lib/agent/tools";
 import { fmtDay } from "@/lib/date";
+import { addJournalEntryTool } from "./journal";
 import type { ConnectorTool, ToolOutcome } from "./types";
 import { ownerToday } from "./weight";
 import { ownWords } from "./words";
@@ -58,4 +59,4 @@ const addTalosImprovement: ConnectorTool = {
   },
 };
 
-export const noteTools: ConnectorTool[] = [addTalosImprovement];
+export const noteTools: ConnectorTool[] = [addTalosImprovement, addJournalEntryTool];

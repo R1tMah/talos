@@ -759,12 +759,60 @@ describe("undo_last scope for slice 2", () => {
   });
 });
 
+// ---- add_journal_entry --------------------------------------------------------------------
+
+describe("add_journal_entry", () => {
+  const src = "put this in my work journal: shipped the custom tools page";
+  const text = "shipped the custom tools page";
+
+  it("saves the owner's words to the journal they named, without repeating them", async () => {
+    const m = model();
+    const r = receipt(await run(m, "add_journal_entry", { text, journal: "work", source_text: src }));
+    expect(m.live("notes")).toMatchObject([{ kind: "journal", body: text, logical_date: TODAY }]);
+    expect(r.table).toBe("notes");
+    expect(JSON.stringify(r)).not.toContain("custom tools page");
+    receipt(await run(m, "add_journal_entry", { text: "rough day", journal: "personal", source_text: "personal journal: rough day" }));
+    expect(m.live("notes").map((x) => x.kind)).toEqual(["journal", "personal"]);
+  });
+
+  it("asks which journal when the owner didn't say, and saves nothing", async () => {
+    const m = model();
+    expect(await run(m, "add_journal_entry", { text, source_text: src })).toEqual({ status: "needs_input", question: "Work journal or personal journal?", options: ["work", "personal"] });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("refuses words that aren't the owner's", async () => {
+    const m = model();
+    expect(await run(m, "add_journal_entry", { text: "Shipped custom tools.", journal: "work", source_text: src })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(m.writes()).toEqual([]);
+  });
+
+  it("undo_last takes it back by its action_id, describing it only by kind", async () => {
+    const m = model();
+    const r = receipt(await run(m, "add_journal_entry", { text, journal: "work", source_text: src }));
+    const out = receipt(await undo(m, { which: r.action_id }));
+    expect(out.undid_action_id).toBe(r.action_id);
+    expect(JSON.stringify(out)).not.toContain("custom tools page");
+    expect(m.live("notes")).toEqual([]);
+  });
+
+  it("'last' skips it, wherever it sits in the log, and undoes the write before it", async () => {
+    const m = model();
+    const before = receipt(await run(m, "add_talos_improvement", { text: "dark mode", source_text: "dark mode" }));
+    // Two journal entries newer than it: the second sits past index 0 of the page 'last' reads.
+    receipt(await run(m, "add_journal_entry", { text, journal: "work", source_text: src }));
+    receipt(await run(m, "add_journal_entry", { text: "rough day", journal: "personal", source_text: "personal journal: rough day" }));
+    expect(receipt(await undo(m, {})).undid_action_id).toBe(before.action_id);
+    expect(m.live("notes").map((x) => x.kind)).toEqual(["journal", "personal"]);
+  });
+});
+
 // ---- Tool list and outputs ---------------------------------------------------------------------
 
 describe("slice 2 tools", () => {
   it("are served by the connector, each with a title and annotations, reads marked read-only", () => {
     const names = slice2Tools.map((t) => t.name);
-    expect(names).toEqual(["list_saved_foods", "save_saved_food", "log_spending", "update_spending", "spending_totals", "add_talos_improvement", "add_reminder", "list_reminders", "complete_reminder"]);
+    expect(names).toEqual(["list_saved_foods", "save_saved_food", "log_spending", "update_spending", "spending_totals", "add_talos_improvement", "add_journal_entry", "add_reminder", "list_reminders", "complete_reminder"]);
     for (const t of slice2Tools) {
       expect(CONNECTOR_TOOLS).toContain(t);
       expect(t.title.trim()).not.toBe("");

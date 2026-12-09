@@ -1,5 +1,6 @@
 // The tools the MCP connector serves (app/api/mcp/route.ts), in the order Claude lists them.
 
+import { chessTools } from "./chess";
 import { foodTools } from "./food";
 import { overviewTools } from "./overview";
 import { slice2Tools } from "./slice2";
@@ -11,6 +12,6 @@ import { logWeightTool } from "./weight";
 
 // Custom tools (lib/connector/loadCustomTools.ts) are added per request, after these.
 export const CONNECTOR_TOOLS: ConnectorTool[] = [
-  logWeightTool, ...foodTools, undoLastTool, ...overviewTools, ...slice2Tools, ...slice3Tools,
+  logWeightTool, ...foodTools, undoLastTool, ...overviewTools, ...slice2Tools, ...slice3Tools, ...chessTools,
   ...toolBuilderTools(() => CONNECTOR_TOOLS.map((t) => t.name)),
 ];

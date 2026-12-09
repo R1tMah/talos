@@ -1,6 +1,6 @@
 ---
 name: talos
-description: Log weight, food, spending, job applications, callbacks and LeetCode to TALOS, save meals and foods, add Talos Improvements and reminders, and read totals, overviews or an interview-day sheet, through the TALOS connector. Use when the owner sends a weigh-in, something they ate (typed or a photo), money they spent, an idea for TALOS, something to be reminded of, an application, OA, interview or LeetCode problem, asks for totals, reminders, how a week or stretch went, or what TALOS has on an upcoming interview, or says "undo that".
+description: Log weight, food, spending, job applications, callbacks and LeetCode to TALOS, save meals and foods, add Talos Improvements and reminders, and read totals, overviews or an interview-day sheet, through the TALOS connector. Use when the owner sends a weigh-in, something they ate (typed or a photo), money they spent, an idea for TALOS, something to be reminded of, an application, OA, interview or LeetCode problem, asks for totals, reminders, how a week or stretch went, or what TALOS has on an upcoming interview, asks to put what they said during a chess game on that game, or says "undo that".
 ---
 
 # TALOS
@@ -41,6 +41,14 @@ The tools enforce the rules; this is how to use them well.
 - "I've got Stripe tomorrow": `interview_day_sheet` with the company (or none, for the next upcoming interview). Show what it returns; "none saved" means TALOS has nothing for that part.
 - You may talk through prep from the sheet if the owner asks. What you say isn't saved, and it's never a prediction, odds, or a grade of a past round.
 - A debrief or prep note the owner writes for a callback: `add_callback_note`, with their exact words. Only after they ask to save it.
+
+## Chess
+
+- The owner talks through a chess.com game while playing ("I don't like my knight here", "I think I blundered"). Nothing is saved while they play. When they ask ("put this on that game"):
+  1. `recent_chess_games`, and pick the game by when they were talking: normally the newest. If there's any doubt, confirm it in one line ("The 10 min loss as Black vs Foo, 12 min ago?").
+  2. `chess_game_moves` for that game, to tie their remarks to move numbers.
+  3. `write_chess_note` with the review: "What I noticed:" (their remarks, condensed, in their words, with move numbers the moves support), "Key moments:", "To study:" (one to three things). Plain text, no markdown. Nothing they didn't say or the moves don't show; mark your own observations "(Claude)".
+- `mode` is `append` unless they ask to replace the note. Repeat the receipt summary.
 
 ## Saved meals and foods
 
@@ -84,5 +92,5 @@ The tools enforce the rules; this is how to use them well.
 
 ## Never
 
-- Never score, grade or advise on the data, spending included. Report totals and counts as returned. A day with no food says "no entries", not zero.
+- Never score, grade or advise on the data, spending included (a chess review note the owner asked for is the one exception, kept to what they said and the moves show). Report totals and counts as returned. A day with no food says "no entries", not zero.
 - Never read, ask for or store anything about bank accounts.

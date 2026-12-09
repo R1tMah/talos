@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
+import { BackupRow } from "@/components/BackupRow";
 import { FormSheet, Sheet } from "@/components/FormSheet";
 import { IconChevron } from "@/components/Icons";
 import { MockModelSettings } from "@/components/MockModelSettings";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader, Segmented } from "@/components/ui";
 import { useArchivedTabs } from "@/lib/archivedTabs";
-import { buildBackup } from "@/lib/backup";
-import { fmtNum, todayISO } from "@/lib/date";
+import { fmtNum } from "@/lib/date";
 import { DAYS, hourLabel } from "@/lib/email/weekly";
 import { FLAGS } from "@/lib/flags";
 import { buildReviewPacket } from "@/lib/reviewPacket";
@@ -120,24 +120,6 @@ export default function SettingsPage() {
     setTimeout(() => setCopy(""), 2000);
   };
 
-  const [backingUp, setBackingUp] = useState<"" | "Preparing…" | "Failed">("");
-  const backup = async () => {
-    setBackingUp("Preparing…");
-    try {
-      const out = await buildBackup();
-      const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `talos-backup-${todayISO()}.json`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      setBackingUp("");
-    } catch {
-      setBackingUp("Failed");
-      setTimeout(() => setBackingUp(""), 2000);
-    }
-  };
-
   if (!data) {
     return failed ? (
       <main className="screen">
@@ -243,10 +225,7 @@ export default function SettingsPage() {
             {copy || "Copy markdown"}
           </span>
         </button>
-        <button type="button" className="row" onClick={backup} disabled={backingUp === "Preparing…"}>
-          <span className="row-label">Download backup</span>
-          <span className="row-value" style={{ color: backingUp === "Failed" ? "var(--danger)" : undefined }}>{backingUp || "JSON"}</span>
-        </button>
+        <BackupRow />
       </Group>
 
       {edit === "targets" && (

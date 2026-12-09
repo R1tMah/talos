@@ -1,46 +1,47 @@
 "use client";
 
 import { createClient } from "@/utils/supabase/client";
-import type { Database } from "./database.types";
+import { BACKUP_TABLES } from "./backupTables";
 
-/**
- * Full backup of the owner's data, straight from Supabase: every row of every table
- * the app writes, soft-deleted rows included (they're part of the history Undo can
- * restore). Logs and reference data are left out: actions, message_log,
- * pending_proposals, lc_catalog.
- */
-const TABLES = [
-  "settings", "home_cards", "about_edits", "weights", "phases", "breaks",
-  "food_log", "foods", "saved_meals", "saved_meal_items",
-  "leetcode_log", "applications", "application_reminders", "reminders", "callbacks", "callback_updates", "notes",
-  "runs", "workouts", "sets", "exercises", "plans", "plan_exercises", "workout_log",
-  "finance_transactions", "checking_balances", "vanguard_holdings", "net_worth_snapshots", "spending",
-  "curriculums", "curriculum_modules", "module_messages",
-  "mock_sessions", "mock_questions", "mock_answers",
-  "life_experiences", "chess_notes", "saved_spends",
-  "resume_templates", "application_resumes", "resume_entries", "resume_bullets", "resume_skill_lines",
-  "job_attachments",
-] as const satisfies readonly (keyof Database["public"]["Tables"])[];
+export type BackupTable = (typeof BACKUP_TABLES)[number];
 
 const PAGE = 1000; // PostgREST returns at most this many rows per request
 
-async function allRows(table: (typeof TABLES)[number]) {
+// Paging needs a stable order, or a row can land on two pages or none.
+const KEY: Partial<Record<BackupTable, string[]>> = {
+  daily_targets: ["logical_date"],
+  net_worth_snapshots: ["snapshot_date"],
+  prep_completions: ["curriculum_id", "session"],
+};
+
+async function allRows(table: BackupTable, columns = "*") {
   const db = createClient();
-  const rows: unknown[] = [];
+  const rows: Record<string, unknown>[] = [];
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await db.from(table).select("*").range(from, from + PAGE - 1);
+    let q = db.from(table).select(columns);
+    for (const k of KEY[table] ?? ["id"]) q = q.order(k);
+    const { data, error } = await q.range(from, from + PAGE - 1);
     if (error) throw new Error(`backup: ${table}`);
-    rows.push(...data);
+    rows.push(...(data as unknown as Record<string, unknown>[]));
     if (data.length < PAGE) return rows;
   }
 }
 
-export async function buildBackup() {
-  const entries = await Promise.all(TABLES.map(async (t) => [t, await allRows(t)] as const));
-  return {
-    app: "talos",
-    exported_at: new Date().toISOString(),
-    counts: Object.fromEntries(entries.map(([t, rows]) => [t, rows.length])),
-    tables: Object.fromEntries(entries),
-  };
+// The session can't select future_letters.body (sealed by design). Every letter's dates come
+// from the table; opened_letters() returns the bodies of opened ones, opening any that just
+// came due, as the Letters page does. A letter left without a body has body null.
+async function letters() {
+  const opened = await createClient().rpc("opened_letters");
+  if (opened.error) throw new Error("backup: future_letters");
+  const bodies = new Map(opened.data.map((l) => [l.id, l.body]));
+  const rows = await allRows("future_letters", "id, created_at, written_at, deliver_at, opened_at, emailed_at, email_error");
+  return rows.map((r) => ({ ...r, body: bodies.get(r.id as string) ?? null }));
+}
+
+/** Reads each table in full; a table whose read failed maps to null. */
+export async function readBackup(tables: readonly BackupTable[] = BACKUP_TABLES) {
+  const read = await Promise.all(
+    tables.map(async (t) => [t, await (t === "future_letters" ? letters() : allRows(t)).catch(() => null)] as const),
+  );
+  return new Map<BackupTable, Record<string, unknown>[] | null>(read);
 }

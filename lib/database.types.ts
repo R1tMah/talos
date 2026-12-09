@@ -573,6 +573,12 @@ export type Database = {
         }
         Relationships: []
       }
+      daily_targets: {
+        Row: { calorie_target: number; logical_date: string; protein_target_g: number; updated_at: string }
+        Insert: { calorie_target: number; logical_date: string; protein_target_g: number; updated_at?: string }
+        Update: { calorie_target?: number; logical_date?: string; protein_target_g?: number; updated_at?: string }
+        Relationships: []
+      }
       eod_answers: {
         Row: {
           body: string

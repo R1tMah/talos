@@ -114,7 +114,7 @@ describe("about edits", () => {
   });
 
   it("the table is in the backup, and owner-only", () => {
-    expect(read("lib/backup.ts")).toContain('"about_edits"');
+    expect(read("lib/backupTables.ts")).toContain('"about_edits"');
     const sql = read("supabase/migrations/20261208100000_about_edits.sql");
     expect(sql).toContain("enable row level security");
     expect(sql).toMatch(/grant update \(texts, updated_at\) on public\.about_edits to authenticated/);

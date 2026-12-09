@@ -7,6 +7,7 @@ import type { Database } from "@/lib/database.types";
 import { logicalDateIn } from "@/lib/date";
 import { plaidErrorCode, type PlaidEnv } from "./client";
 import { checkingAccounts, checkingBalance, holdingRows, statusForError, txnRow, type PlaidAccount } from "./map";
+import { postedReplacements } from "./postedReplacements";
 
 type Admin = SupabaseClient<Database>;
 type Item = Database["public"]["Tables"]["plaid_items"]["Row"];
@@ -65,6 +66,29 @@ async function pullTransactions(plaid: PlaidApi, item: Item) {
   }
 }
 
+/**
+ * A spending entry made from a pending transaction moves to the posted one that replaced it, so
+ * it stays linked to the transaction that's still shown. Skipped when the posted one already has
+ * a live spending entry (one entry per transaction).
+ */
+async function followPosted(db: Admin, item: Item, pairs: { pending: string; posted: string }[]) {
+  if (!pairs.length) return;
+  const ids = pairs.flatMap((p) => [p.pending, p.posted]);
+  const rows = await db.from("finance_transactions").select("id, plaid_transaction_id").eq("plaid_item", item.id).in("plaid_transaction_id", ids);
+  if (rows.error) throw new Error(`replacements: ${rows.error.message}`);
+  const idOf = new Map((rows.data ?? []).map((r) => [r.plaid_transaction_id, r.id]));
+  for (const p of pairs) {
+    const from = idOf.get(p.pending);
+    const to = idOf.get(p.posted);
+    if (!from || !to) continue;
+    const taken = await db.from("spending").select("id").eq("finance_transaction_id", to).is("deleted_at", null).limit(1);
+    if (taken.error) throw new Error(`replacements: ${taken.error.message}`);
+    if (taken.data?.length) continue;
+    const res = await db.from("spending").update({ finance_transaction_id: to }).eq("finance_transaction_id", from).is("deleted_at", null);
+    if (res.error) throw new Error(`replacements: ${res.error.message}`);
+  }
+}
+
 async function syncChecking(db: Admin, plaid: PlaidApi, item: Item): Promise<Partial<SyncResult>> {
   const { added, modified, removed, accounts, cursor } = await pullTransactions(plaid, item);
   const checking = new Set(checkingAccounts(accounts as PlaidAccount[]).map((a) => a.account_id));
@@ -75,9 +99,13 @@ async function syncChecking(db: Admin, plaid: PlaidApi, item: Item): Promise<Par
     const res = await db.from("finance_transactions").upsert(rows, { onConflict: "plaid_transaction_id" });
     if (res.error) throw new Error(`transactions: ${res.error.message}`);
   }
+  await followPosted(db, item, postedReplacements([...added, ...modified], checking));
+  // Removed transactions are soft-deleted, not deleted: a spending entry made from one still
+  // points at it (a hard delete broke on that foreign key, and every later sync with it).
   const gone = removed.map((r) => r.transaction_id).filter(Boolean) as string[];
   if (gone.length) {
-    const res = await db.from("finance_transactions").delete().in("plaid_transaction_id", gone).eq("plaid_item", item.id);
+    const res = await db.from("finance_transactions").update({ deleted_at: new Date().toISOString() })
+      .in("plaid_transaction_id", gone).eq("plaid_item", item.id).is("deleted_at", null);
     if (res.error) throw new Error(`removed: ${res.error.message}`);
   }
   await saveBalance(db, item, accounts as PlaidAccount[]);

@@ -1258,6 +1258,36 @@ html.kb-open .tabbar {
   transform: scale(0.94);
 }
 
+/* Nutrition's label scan, beside Add: same reach, quieter than the main action. */
+.fab-camera {
+  right: calc(max(var(--gutter), calc(50vw - 280px + var(--gutter))) + 56px + var(--s-3));
+  background: var(--surface-3);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+}
+
+.label-scan-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
+}
+
+.label-thumb {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 10px;
+  flex: none;
+  border: 1px solid var(--border);
+}
+
+.stepper-input {
+  width: 64px;
+  text-align: center;
+}
+
 /* ============================================================
    FormSheet
    ============================================================ */

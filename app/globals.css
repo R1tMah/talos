@@ -3230,6 +3230,9 @@ button.cal-day:active {
 
 .cal-pages {
   display: flex;
+  /* Each page keeps its own height; the hook sizes the swiper to the one on screen. */
+  align-items: flex-start;
+  transition: height var(--dur) var(--ease);
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   overscroll-behavior-x: contain;
@@ -3246,6 +3249,10 @@ button.cal-day:active {
   min-width: 0;
   scroll-snap-align: start;
   padding: 0 var(--s-4);
+  overscroll-behavior-y: contain;
+}
+
+.cal-page-body {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
@@ -3364,6 +3371,29 @@ button.cal-day:active {
 }
 
 .cal-dots span.on {
+  background: var(--accent);
+}
+
+/* The drag handle: a wide touch target around a short grabber line. */
+.cal-resize {
+  height: 20px;
+  margin-bottom: calc(-1 * var(--s-2));
+  cursor: ns-resize;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cal-resize::before {
+  content: "";
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+.cal-resize:active::before {
   background: var(--accent);
 }
 

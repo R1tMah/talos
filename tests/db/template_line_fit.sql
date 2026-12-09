@@ -27,8 +27,10 @@ select pg_temp.ok('Undo puts the previous calibration back',
   and (select line_fit = '{"min": 512.5}'::jsonb from public.resume_templates where id = pg_temp.get('tpl')::uuid),
   pg_temp.get('s2u'));
 
+-- Written first: a statement doesn't see what a function it calls wrote.
+select pg_temp.put('s3', public.set_resume_template_line_fit(pg_temp.get('tpl')::uuid, null)->>'status');
 select pg_temp.ok('null clears it',
-  public.set_resume_template_line_fit(pg_temp.get('tpl')::uuid, null)->>'status' = 'saved'
+  pg_temp.get('s3') = 'saved'
   and (select line_fit is null from public.resume_templates where id = pg_temp.get('tpl')::uuid));
 
 select pg_temp.ok('an unknown key, a string, an out-of-range width or min above max is refused',

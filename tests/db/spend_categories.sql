@@ -4,16 +4,6 @@
 -- a statement and then fires the checks, returning the SQLSTATE if either fails (and
 -- undoing both), else null.
 
-create function pg_temp.at_commit(p_sql text) returns text
-language plpgsql as $$
-begin
-  execute p_sql;
-  set constraints all immediate;
-  set constraints all deferred;
-  return null;
-exception when others then
-  return sqlstate;
-end $$;
 
 select pg_temp.ok('the 8 starting categories are there, by key',
   (select count(*) from public.spend_categories

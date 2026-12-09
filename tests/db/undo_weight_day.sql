@@ -23,8 +23,10 @@ select pg_temp.ok('undo of a delete onto a taken day returns conflict, day_taken
 -- The ordinary cases still work: Redo when the day is free brings the weight back.
 select pg_temp.put('c', public.save_weight('2099-09-03', 180.0)::text);
 select pg_temp.put('undo_c', public.undo_action(((pg_temp.get('c'))::jsonb->>'action_id')::uuid)->>'redo_id');
+-- Written first: a statement doesn't see what a function it calls wrote.
+select pg_temp.put('redo_c', public.undo_action(pg_temp.get('undo_c')::uuid)->>'status');
 select pg_temp.ok('redo onto a free day still restores the weight',
-  public.undo_action(pg_temp.get('undo_c')::uuid)->>'status' = 'done'
+  pg_temp.get('redo_c') = 'done'
   and (select deleted_at is null from public.weights where id = ((pg_temp.get('c'))::jsonb->'row'->>'id')::uuid));
 
 -- And Undo of an edit on the same row is unaffected (the row itself isn't "another" weight).

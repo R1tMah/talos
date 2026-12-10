@@ -22,7 +22,7 @@ export const ABOUT_TECHNICAL: TechSection[] = [
       "- Most screens are client components that query Supabase directly with the owner's session (utils/supabase/client.ts), so RLS is the real boundary. Server routes use either the owner's session or, for jobs, the connector and the extension, the service key (SUPABASE_SECRET_KEY, utils/supabase/admin.ts), which bypasses RLS.",
       "- Models: the Anthropic SDK, which reads ANTHROPIC_API_KEY. Every call's token usage is logged to api_usage (Settings > API usage, priced in lib/apiUsage.ts).",
       "- Chrome extension (extension/): Manifest V3. It posts a job posting to /api/extension/capture with a bearer token made in Settings > Extension (only its SHA-256 is stored, revocable); CORS is pinned to the extension's id (TALOS_EXTENSION_ID).",
-      "- Feature flags (lib/flags.ts): NEXT_PUBLIC_FLAG_WORKOUT (off by default), NEXT_PUBLIC_FLAG_FINANCES (on), NEXT_PUBLIC_FLAG_VANGUARD (off). They are inlined at build time, so changing one needs a redeploy.",
+      "- Feature flags (lib/flags.ts): NEXT_PUBLIC_FLAG_WORKOUT (off by default), NEXT_PUBLIC_FLAG_FINANCES (on), NEXT_PUBLIC_FLAG_VANGUARD (off), NEXT_PUBLIC_ONBOARDING (off; the beta onboarding flow). They are inlined at build time, so changing one needs a redeploy.",
       "- A leftover localStorage store (lib/store.tsx, key talos.v1) still wraps the app in app/layout.tsx; no screen reads it. All data is in Supabase.",
     ),
   },

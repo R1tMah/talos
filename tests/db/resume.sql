@@ -142,10 +142,12 @@ select pg_temp.ok('an empty search returns nothing',
 -- ---- Resume files (F) ------------------------------------------------------------------------
 -- Objects are added straight to storage.objects here (the app uploads through Storage).
 
--- A fresh object under a folder ('<application or reminder id>/<uuid>.pdf'); returns its path.
+-- Fails until the owner applies 20261212100000_user_storage: files now go under the user's own
+-- folder. A fresh object under a folder ('<user id>/<application or reminder id>/<uuid>.pdf');
+-- returns its path.
 create function pg_temp.pdf(p_folder text, p_size bigint default 184000, p_mime text default 'application/pdf') returns text
 language plpgsql as $$
-declare v_path text := p_folder || '/' || gen_random_uuid()::text || '.pdf';
+declare v_path text := (select auth.uid())::text || '/' || p_folder || '/' || gen_random_uuid()::text || '.pdf';
 begin
   insert into storage.objects (bucket_id, name, metadata)
   values ('resumes', v_path, jsonb_build_object('size', p_size, 'mimetype', p_mime));
@@ -181,14 +183,17 @@ select pg_temp.ok('#F2 a file stored as anything but application/pdf is refused'
   public.attach_resume_pdf(pg_temp.get('app')::uuid, null, pg_temp.pdf(pg_temp.get('app'), 120, 'text/plain'))::jsonb->>'status' = 'invalid');
 
 select pg_temp.ok('a path that was never uploaded is refused',
-  public.attach_resume_pdf(pg_temp.get('app')::uuid, null, pg_temp.get('app') || '/' || gen_random_uuid()::text || '.pdf')::jsonb->>'status' = 'invalid');
+  public.attach_resume_pdf(pg_temp.get('app')::uuid, null, auth.uid() || '/' || pg_temp.get('app') || '/' || gen_random_uuid()::text || '.pdf')::jsonb->>'status' = 'invalid');
 select pg_temp.ok('a path in another application''s folder is refused',
   public.attach_resume_pdf(pg_temp.get('newer')::uuid, null, pg_temp.get('path'))::jsonb->>'status' = 'invalid');
 select pg_temp.ok('a path made from the file''s own name is refused',
-  public.attach_resume_pdf(pg_temp.get('app')::uuid, null, pg_temp.get('app') || '/Ramp resume.pdf')::jsonb->>'status' = 'invalid');
-select pg_temp.ok('Storage refuses an object name outside <id>/<uuid>.pdf',
+  public.attach_resume_pdf(pg_temp.get('app')::uuid, null, auth.uid() || '/' || pg_temp.get('app') || '/Ramp resume.pdf')::jsonb->>'status' = 'invalid');
+select pg_temp.ok('Storage refuses an object name outside <user id>/<id>/<uuid>.pdf',
   pg_temp.err(format($$insert into storage.objects (bucket_id, name, metadata) values ('resumes', %L, '{}')$$,
-                     pg_temp.get('app') || '/../../evil.pdf')) = '42501');
+                     auth.uid() || '/' || pg_temp.get('app') || '/../../evil.pdf')) = '42501');
+select pg_temp.ok('Storage refuses a new file at the old <id>/<uuid>.pdf, outside the user''s folder',
+  pg_temp.err(format($$insert into storage.objects (bucket_id, name, metadata) values ('resumes', %L, '{}')$$,
+                     pg_temp.get('app') || '/' || gen_random_uuid()::text || '.pdf')) = '42501');
 select pg_temp.ok('both an application and a to-apply item, or neither, is refused',
   public.attach_resume_pdf(pg_temp.get('app')::uuid, pg_temp.get('app')::uuid, pg_temp.get('path'))::jsonb->>'status' = 'invalid'
   and public.attach_resume_pdf(null, null, pg_temp.get('path'))::jsonb->>'status' = 'invalid');

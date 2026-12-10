@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ownerDb } from "@/lib/agent/server";
+import { userDb } from "@/lib/agent/server";
 import { recalibrate } from "@/lib/learning/architect";
 import { logicalDateIn } from "@/lib/date";
 import { sessionsBetween } from "@/lib/learning/schedule";
@@ -19,7 +19,7 @@ const draftOf = (m: LearningModule): ModuleDraft => ({
  * are kept with replaced_at set (shown as "replaced" on the curriculum page).
  */
 export async function POST(req: Request) {
-  const db = await ownerDb();
+  const db = await userDb();
   if (!db) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
   let body: { moduleId?: unknown };
   try {

@@ -16,7 +16,7 @@ import { IconPlus } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
 import { SummaryStrip } from "@/components/StatCard";
 import { ScreenHeader, SectionTitle } from "@/components/ui";
-import { CHESS_PROFILE, CLASSES, dayBoundsOf, dayRecord, earliestDay, fmtChange, fmtRecord, monthsFor, rangeSummary, shownDay, type ChessGame } from "@/lib/chess";
+import { chessProfile, CLASSES, dayBoundsOf, dayRecord, earliestDay, fmtChange, fmtRecord, monthsFor, rangeSummary, shownDay, type ChessGame } from "@/lib/chess";
 import { chessNotesApi, useChess, useChessNotes } from "@/lib/chessData";
 import { addDays, fmtDay, fmtNum, logicalToday, weekStart } from "@/lib/date";
 import { showToast } from "@/lib/undo";
@@ -113,7 +113,7 @@ function Chess() {
   return (
     <main className="screen">
       {header}
-      <a className="faint chess-user" href={CHESS_PROFILE} target="_blank" rel="noopener noreferrer">
+      <a className="faint chess-user" href={chessProfile(data.username)} target="_blank" rel="noopener noreferrer">
         {data.username} on chess.com
       </a>
 

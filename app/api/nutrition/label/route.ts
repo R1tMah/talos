@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { ownerDb } from "@/lib/agent/server";
+import { userDb } from "@/lib/agent/server";
 import { logUsage } from "@/lib/learning/server";
 import { checkLabelReply } from "@/lib/labelScan/labelReading";
 import { LABEL_MODEL, LABEL_PROMPT, LABEL_SCHEMA } from "@/lib/labelScan/labelPrompt";
@@ -35,7 +35,7 @@ const error = (status: number, message: string) => reply(status, { status: "erro
  * the same database functions as typed food. The photo goes to the model and is dropped.
  */
 export async function POST(req: Request) {
-  const db = await ownerDb();
+  const db = await userDb();
   if (!db) return error(401, "Not signed in.");
 
   let photo: FormDataEntryValue | null;

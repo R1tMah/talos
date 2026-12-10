@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ db: null as unknown, run: vi.fn() }));
 
 vi.mock("@/lib/agent/server", () => ({
-  ownerDb: async () => state.db,
+  userDb: async () => state.db,
   loadCtx: async (db: unknown, text: string) => ({ threshold: 0.85, ctx: { db, text, today: "2026-10-11", meals: [], foods: [] } }),
   proposer: () => async () => "p-follow-up",
 }));

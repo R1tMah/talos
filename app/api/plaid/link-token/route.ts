@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { CountryCode, Products, type LinkTokenCreateRequest } from "plaid";
 import { plaidErrorCode } from "@/lib/plaid/client";
-import { isUuid, ownerClients } from "@/lib/plaid/route";
-import { OWNER_ID } from "@/lib/ownerId";
+import { isUuid, userClients } from "@/lib/plaid/route";
 
 /**
  * A Plaid Link token for the Connect button. { kind } connects a new bank: checking
@@ -10,12 +9,13 @@ import { OWNER_ID } from "@/lib/ownerId";
  * an existing connection to sign back in ("update mode"), which uses no new Item.
  */
 export async function POST(req: Request) {
-  const c = await ownerClients();
+  const c = await userClients();
   if (c instanceof NextResponse) return c;
   const body = (await req.json().catch(() => ({}))) as { kind?: unknown; id?: unknown };
 
   const base: LinkTokenCreateRequest = {
-    user: { client_user_id: "talos-owner" },
+    // The owner's Items were made as "talos-owner"; Plaid only uses it to tell users apart.
+    user: { client_user_id: c.userId },
     client_name: "Talos",
     country_codes: [CountryCode.Us],
     language: "en",
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   let request: LinkTokenCreateRequest;
   if (body.id != null) {
     if (!isUuid(body.id)) return NextResponse.json({ error: "bad id" }, { status: 400 });
-    const item = await c.admin.from("plaid_items").select("access_token").eq("id", body.id).eq("env", c.env).eq("user_id", OWNER_ID).maybeSingle();
+    const item = await c.admin.from("plaid_items").select("access_token").eq("id", body.id).eq("env", c.env).eq("user_id", c.userId).maybeSingle();
     if (!item.data) return NextResponse.json({ error: "not found" }, { status: 404 });
     request = { ...base, access_token: item.data.access_token };
   } else if (body.kind === "checking") {

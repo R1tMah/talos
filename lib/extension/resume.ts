@@ -7,6 +7,7 @@
 import { randomUUID } from "node:crypto";
 import { EXTENSION_TOOL, type Outcome } from "./capture";
 import type { ExtensionDb } from "./token";
+import { pdfPath } from "@/lib/resume";
 
 /** attach_resume_pdf's own limit. */
 export const MAX_RESUME_BYTES = 5 * 1024 * 1024;
@@ -28,7 +29,7 @@ export const isPdf = (b: Uint8Array) => b.length > 5 && b[0] === 0x25 && b[1] ==
 
 const changed: Outcome = { http: 409, body: { status: "changed", error: "That job was removed in TALOS, so the resume wasn't attached." } };
 
-export async function runResumeAttach(db: ExtensionDb, target: ResumeTarget | null, pdf: Uint8Array): Promise<Outcome> {
+export async function runResumeAttach(db: ExtensionDb, userId: string, target: ResumeTarget | null, pdf: Uint8Array): Promise<Outcome> {
   if (!target) return { http: 400, body: { status: "invalid", error: "Say which job: kind (application or to_apply) and id." } };
   if (!isPdf(pdf)) return { http: 400, body: { status: "invalid", error: "That download isn't a PDF." } };
   if (pdf.length > MAX_RESUME_BYTES) return { http: 400, body: { status: "invalid", error: "The PDF must be at most 5 MB." } };
@@ -42,7 +43,7 @@ export async function runResumeAttach(db: ExtensionDb, target: ResumeTarget | nu
     if (r.data.application_id) parent = { kind: "application", id: r.data.application_id };
   }
 
-  const path = `${parent.id}/${randomUUID()}.pdf`;
+  const path = pdfPath(userId, parent.id, randomUUID());
   const up = await db.storage.from("resumes").upload(path, pdf, { contentType: "application/pdf", upsert: false, cacheControl: "0" });
   if (up.error) return fail("upload", up.error.name);
 

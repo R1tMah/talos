@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { ownerDb } from "@/lib/agent/server";
+import { featureSession } from "@/lib/features/featureSession";
+import { googleAccountFor } from "@/lib/google/googleAccountFor";
 import { deleteEvent, NeedsWriteAccess } from "@/lib/google/calendar";
 import { refreshWatch } from "@/lib/watch/refresh";
 import { createAdminClient } from "@/utils/supabase/admin";
-import { OWNER_ID } from "@/lib/ownerId";
 
 /**
  * Undo for an event chat just added: deletes it from Google (a weekly event's whole
@@ -11,7 +11,8 @@ import { OWNER_ID } from "@/lib/ownerId";
  * An event that's already gone counts as undone.
  */
 export async function POST(req: Request) {
-  if (!(await ownerDb())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const s = await featureSession("google");
+  if (s instanceof NextResponse) return s;
   const admin = createAdminClient();
   if (!admin) return NextResponse.json({ error: "SUPABASE_SECRET_KEY is not set" }, { status: 500 });
   const b = (await req.json().catch(() => ({}))) as { calendarId?: unknown; eventId?: unknown };
@@ -19,14 +20,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "bad event" }, { status: 400 });
   }
   try {
-    await deleteEvent(admin, "primary", b.eventId);
+    await deleteEvent(googleAccountFor(s.userId), "primary", b.eventId);
   } catch (err) {
     if (err instanceof NeedsWriteAccess) return NextResponse.json({ error: err.message, reconnect: true }, { status: 403 });
     const message = err instanceof Error ? err.message : String(err);
     if (!message.includes("no longer exists")) return NextResponse.json({ error: message.slice(0, 300) }, { status: 502 });
   }
   // Take it off Watch right away.
-  const { data: cals } = await admin.from("watch_sources").select("id").eq("kind", "calendar").eq("user_id", OWNER_ID);
-  if (cals?.length) await refreshWatch(admin, { ids: cals.map((c) => c.id), force: true }).catch(() => {});
+  const { data: cals } = await admin.from("watch_sources").select("id").eq("kind", "calendar").eq("user_id", s.userId);
+  if (cals?.length) await refreshWatch(admin, { ids: cals.map((c) => c.id), force: true, userId: s.userId }).catch(() => {});
   return NextResponse.json({ ok: true });
 }

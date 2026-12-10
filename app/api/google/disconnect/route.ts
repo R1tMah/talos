@@ -1,15 +1,17 @@
 import { NextResponse } from "next/server";
-import { ownerDb } from "@/lib/agent/server";
+import { sessionUser } from "@/lib/agent/server";
 import { disconnect } from "@/lib/google/calendar";
-import { createAdminClient } from "@/utils/supabase/admin";
+import { googleAccountFor } from "@/lib/google/googleAccountFor";
 
-/** Revokes Talos's Google access and deletes the stored token. */
+/**
+ * Revokes Talos's Google access and deletes the stored token. Allowed with the switch off
+ * too: turning Google off shouldn't keep a user from removing what they connected.
+ */
 export async function POST() {
-  if (!(await ownerDb())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const admin = createAdminClient();
-  if (!admin) return NextResponse.json({ error: "SUPABASE_SECRET_KEY is not set" }, { status: 500 });
+  const s = await sessionUser();
+  if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   try {
-    await disconnect(admin);
+    await disconnect(googleAccountFor(s.userId));
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "disconnect failed" }, { status: 500 });

@@ -1,8 +1,8 @@
-// Shared setup for the /api/plaid routes: the owner check and the server-side clients.
+// Shared setup for the /api/plaid routes: the Plaid switch check and the server-side clients.
 
 import { NextResponse } from "next/server";
 import type { PlaidApi } from "plaid";
-import { ownerDb } from "@/lib/agent/server";
+import { featureSession } from "@/lib/features/featureSession";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { plaidClient, plaidEnv, type PlaidEnv } from "./client";
 
@@ -18,10 +18,12 @@ export function clients(): Ready | NextResponse {
   return { admin, plaid, env };
 }
 
-/** Same as clients(), for routes only the signed-in owner may call. */
-export async function ownerClients(): Promise<Ready | NextResponse> {
-  if (!(await ownerDb())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  return clients();
+/** Same as clients(), and whose: for routes a signed-in user calls with their Plaid switch on. */
+export async function userClients(): Promise<(Ready & { userId: string }) | NextResponse> {
+  const s = await featureSession("plaid");
+  if (s instanceof NextResponse) return s;
+  const c = clients();
+  return c instanceof NextResponse ? c : { ...c, userId: s.userId };
 }
 
 export const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);

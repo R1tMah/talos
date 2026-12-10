@@ -5,7 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const g = vi.hoisted(() => ({ calls: [] as string[] }));
 
-vi.mock("@/lib/agent/server", () => ({ ownerDb: async () => ({}) }));
+vi.mock("@/lib/agent/server", () => ({ sessionUser: async () => ({ db: {}, userId: "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b" }) }));
+vi.mock("@/lib/features/featureOn", () => ({ featureOn: async () => true }));
+vi.mock("@/lib/google/googleAccountFor", () => ({ googleAccountFor: (userId: string) => ({ admin: {}, userId }) }));
 vi.mock("@/lib/watch/refresh", () => ({ refreshWatch: async () => [] }));
 vi.mock("@/utils/supabase/admin", () => ({
   createAdminClient: () => ({

@@ -45,11 +45,11 @@ function chessCom(months: Record<string, unknown[]>) {
   return calls;
 }
 
-function db(notes: Row[] = [], timezone = "America/New_York") {
+function db(notes: Row[] = [], timezone = "America/New_York", chess_username: string | null = ME) {
   const chess_notes = [...notes];
   let n = 0;
   const f = fakeDb({
-    tables: { settings: [{ id: 1, timezone }], chess_notes },
+    tables: { settings: [{ id: 1, timezone, chess_username }], chess_notes },
     rpc: {
       set_chess_note: (a) => {
         const row = chess_notes.find((r) => r.game_url === a.p_url);
@@ -79,6 +79,19 @@ afterEach(() => {
 });
 
 const SOURCE = "I don't like my knight here\nput this on that game";
+
+describe("chess off (no chess.com username)", () => {
+  it("every chess tool refuses, reading nothing from chess.com and writing nothing", async () => {
+    const calls = chessCom({ "2026/12": [game(1, "2026-12-08T12:00:00Z")] });
+    const d = db([], "America/New_York", null);
+    for (const [name, input] of [["recent_chess_games", {}], ["chess_game_moves", { url: "https://www.chess.com/game/live/1" }],
+      ["write_chess_note", { url: "https://www.chess.com/game/live/1", note: "x", mode: "append", source_text: "x" }]] as const) {
+      expect((await run(name, d.db, input as Row)).status).toBe("refused");
+    }
+    expect(calls).toEqual([]);
+    expect(d.chess_notes).toEqual([]);
+  });
+});
 
 describe("recent_chess_games", () => {
   it("lists the owner's games from the last three months, newest first, 10 by default", async () => {

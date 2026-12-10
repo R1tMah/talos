@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { ownerDb } from "@/lib/agent/server";
-import { CHESS_USERNAME } from "@/lib/chess";
+import { chessSession } from "@/lib/chessSession";
 import { exportGameOf, ratingsOf } from "@/lib/chessExport";
 import { API, archive, getJson, type ApiStats } from "@/lib/chessFetch";
 
@@ -12,17 +11,17 @@ import { API, archive, getJson, type ApiStats } from "@/lib/chessFetch";
  * months come from the archive cache /api/chess shares. Read only; nothing is stored.
  */
 export async function GET(req: Request) {
-  const db = await ownerDb();
-  if (!db) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const s = await chessSession();
+  if (s instanceof NextResponse) return s;
   const params = new URL(req.url).searchParams;
   const month = params.get("month");
-  const user = CHESS_USERNAME.toLowerCase();
+  const user = s.username.toLowerCase();
   try {
     if (month != null) {
       if (!/^\d{4}\/(0[1-9]|1[0-2])$/.test(month)) return NextResponse.json({ error: "bad month" }, { status: 400 });
       const pgn = params.get("pgn") === "1";
       const { games } = await archive(user, month, new Date(), false).p;
-      return NextResponse.json({ games: (games ?? []).map((g) => exportGameOf(g, pgn)).filter((g) => g !== null) });
+      return NextResponse.json({ games: (games ?? []).map((g) => exportGameOf(g, pgn, s.username)).filter((g) => g !== null) });
     }
     const [stats, list] = await Promise.all([
       getJson<ApiStats>(`${API}/${user}/stats`),

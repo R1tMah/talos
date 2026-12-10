@@ -3,7 +3,14 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/agent/server", () => ({ ownerDb: async () => ({}) }));
+// The signed-in user's settings row holds their chess.com username (null: chess is off).
+const who = vi.hoisted(() => ({ username: "ChessM12326" as string | null }));
+vi.mock("@/lib/agent/server", () => ({
+  sessionUser: async () => ({
+    userId: "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b",
+    db: { from: () => { const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: { chess_username: who.username }, error: null }) }; return q; } },
+  }),
+}));
 
 const game = (end: number) => ({
   url: `https://www.chess.com/game/live/${end}`, end_time: end, time_class: "blitz", rated: true, rules: "chess",
@@ -41,6 +48,32 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+describe("/api/chess: whose games", () => {
+  afterEach(() => void (who.username = "ChessM12326"));
+
+  it("reads the username in the user's settings, and keeps their games only", async () => {
+    who.username = "Magnus_C";
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      urls.push(url);
+      const mine = { ...game(4), white: { username: "magnus_c", rating: 2800, result: "win" } };
+      return new Response(JSON.stringify(url.endsWith("/stats") ? {} : { games: [game(3), mine] }), { status: 200 });
+    }));
+    const body = await (await get()).json();
+    expect(urls.every((u) => u.includes("/player/magnus_c/"))).toBe(true);
+    expect(body.username).toBe("Magnus_C");
+    expect(body.games.map((g: { end: number }) => g.end)).toEqual([4, 4]);
+  });
+
+  it("refuses with chess off (no username), fetching nothing", async () => {
+    who.username = null;
+    const calls = fakeChessCom({});
+    const res = await get();
+    expect(res.status).toBe(403);
+    expect(calls).toEqual([]);
+  });
 });
 
 describe("/api/chess ?months=", () => {

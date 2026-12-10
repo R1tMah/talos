@@ -27,6 +27,9 @@ vi.mock("@/utils/supabase/serviceClientFor", () => ({
   },
 }));
 vi.mock("@/lib/connector/loadCustomTools", () => ({ loadCustomTools: async () => [] }));
+// The owner has every switch on and a chess.com username, as provisioned; no one else has either.
+vi.mock("@/lib/features/featureOn", () => ({ featureOn: async (_db: unknown, userId: string) => userId === "440421a2-aa8b-4990-875e-f1433dd8be01" }));
+vi.mock("@/lib/chessUsername", () => ({ chessUsername: async (_db: unknown, userId: string) => (userId === "440421a2-aa8b-4990-875e-f1433dd8be01" ? "ChessM12326" : null) }));
 
 import { GET as protectedResource } from "@/app/.well-known/oauth-protected-resource/route";
 import { GET as protectedResourceForMcp } from "@/app/.well-known/oauth-protected-resource/api/mcp/route";

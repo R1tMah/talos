@@ -10,6 +10,7 @@ import { createClient } from "@/utils/supabase/client";
 import type { Database, Json } from "./database.types";
 import { checkPdf, isSubstringSearch, pdfPath, STARTER_PROMPT } from "./resume";
 import { pageAll } from "./pageAll";
+import { sessionUserId } from "./sessionUserId";
 import type { ZipSource } from "./resumeZip";
 import { dataChanged, showToast, undo, useDataChanged } from "./undo";
 
@@ -289,7 +290,7 @@ export const resumeApi = {
 
   /**
    * Checks the file (PDF by type and by its first bytes, at most 5 MB), uploads it to
-   * '<application_id or reminder_id>/<uuid>.pdf' and records it. The database names it
+   * '<user_id>/<application_id or reminder_id>/<uuid>.pdf' and records it. The database names it
    * (ritvik_mahapatra_resume_MM_DD_YYYY_<company>.pdf); the file's own name isn't kept.
    * `uploaded` is a path from a previous try whose upload worked but whose record didn't:
    * Retry records it without uploading again.
@@ -300,7 +301,9 @@ export const resumeApi = {
     const db = createClient();
     let path = uploaded;
     if (!path) {
-      const next = pdfPath(owner.id, crypto.randomUUID());
+      const userId = await sessionUserId(db);
+      if (!userId) return { status: "failed", path: null };
+      const next = pdfPath(userId, owner.id, crypto.randomUUID());
       const up = await db.storage.from("resumes").upload(next, file, {
         contentType: "application/pdf",
         upsert: false,

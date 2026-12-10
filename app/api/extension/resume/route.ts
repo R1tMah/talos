@@ -7,7 +7,7 @@ import { MAX_RESUME_BYTES, resumeTarget, runResumeAttach } from "@/lib/extension
  * The body is the PDF's bytes; ?kind= and ?id= name the job, as the capture's answer gave them.
  */
 export async function POST(req: Request) {
-  return handleExtension(req, (db, pdf) => runResumeAttach(db, resumeTarget(req.url), pdf), { pdfUpTo: MAX_RESUME_BYTES });
+  return handleExtension(req, (db, pdf, userId) => runResumeAttach(db, userId, resumeTarget(req.url), pdf), { pdfUpTo: MAX_RESUME_BYTES });
 }
 
 export async function OPTIONS(req: Request) {

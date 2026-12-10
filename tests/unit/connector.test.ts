@@ -23,6 +23,15 @@ vi.mock("@/utils/supabase/userClient", () => ({
     return state.db;
   },
 }));
+// Who has the custom_tools switch on and a chess.com username: the owner, as provisioned.
+const switches = vi.hoisted(() => {
+  const owner = "440421a2-aa8b-4990-875e-f1433dd8be01";
+  return { customTools: new Set([owner]), chess: new Map([[owner, "ChessM12326"]]) };
+});
+vi.mock("@/lib/features/featureOn", () => ({
+  featureOn: async (_db: unknown, userId: string, feature: string) => feature === "custom_tools" && switches.customTools.has(userId),
+}));
+vi.mock("@/lib/chessUsername", () => ({ chessUsername: async (_db: unknown, userId: string) => switches.chess.get(userId) ?? null }));
 vi.mock("@/utils/supabase/serviceClientFor", () => ({
   serviceClientFor: () => {
     state.adminCalls++;
@@ -694,13 +703,20 @@ describe("the MCP endpoint", () => {
 });
 
 describe("toolsFor", () => {
-  it("anyone but the owner gets the code tools without the tool builder, custom tools or chess, and no service-role client", async () => {
-    let made = 0;
-    const tools = await toolsFor("0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b", () => (made++, {} as never));
-    const names = tools.map((t) => t.name);
-    const ownerOnly = ["propose_tool", "list_custom_tools", "talos_schema", "recent_chess_games", "chess_game_moves", "write_chess_note"];
-    expect(names).toEqual(CONNECTOR_TOOLS.map((t) => t.name).filter((n) => !ownerOnly.includes(n)));
-    expect(made).toBe(0);
+  const OTHER = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
+  const BUILDER = ["propose_tool", "list_custom_tools", "talos_schema"];
+  const CHESS = ["recent_chess_games", "chess_game_moves", "write_chess_note"];
+  afterEach(() => switches.chess.delete(OTHER));
+
+  it("a user with no switches on gets the code tools without the tool builder, custom tools or chess", async () => {
+    const tools = await toolsFor(OTHER, () => ({}) as never);
+    expect(tools.map((t) => t.name)).toEqual(CONNECTOR_TOOLS.map((t) => t.name).filter((n) => !BUILDER.includes(n) && !CHESS.includes(n)));
+  });
+
+  it("a user with a chess.com username gets chess, still without the tool builder", async () => {
+    switches.chess.set(OTHER, "magnus_c");
+    const tools = await toolsFor(OTHER, () => ({}) as never);
+    expect(tools.map((t) => t.name)).toEqual(CONNECTOR_TOOLS.map((t) => t.name).filter((n) => !BUILDER.includes(n)));
   });
 
   it("the owner gets every code tool, the tool builder running with the service role on their behalf", async () => {

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { renderLetter } from "@/lib/email/letter";
 import { sendToSelf } from "@/lib/google/gmail";
 import { letterEmailPictures, sweepDeletedLetterPictures } from "@/lib/letterPictures";
-import { OWNER_ID } from "@/lib/ownerId";
+import { usersWithFeature } from "@/lib/features/usersWithFeature";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 const fromCron = (req: Request) => {
@@ -24,8 +24,8 @@ const PER_TICK = 10; // a backlog goes out over a few ticks rather than in one l
  * session; the secret check here decides.
  *
  * Opening is everyone's (the service key, over every user's letters, as open_due_letters
- * does). Emailing goes through the owner's Gmail, which is theirs alone until phase 3, so
- * only the owner's letters are emailed; every query there names the owner.
+ * does). Emailing goes through each writer's own Gmail, so only the letters of users with
+ * Google on are emailed (future_letters_tick waits on the same); every write names the user.
  */
 export async function POST(req: Request) {
   if (!fromCron(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -34,24 +34,34 @@ export async function POST(req: Request) {
 
   await admin.from("future_letters").update({ opened_at: new Date().toISOString() }).is("opened_at", null).lte("deliver_at", new Date().toISOString());
 
-  const [due, settings] = await Promise.all([
-    admin.from("future_letters").select("id, body, written_at").not("opened_at", "is", null).is("emailed_at", null)
-      .eq("user_id", OWNER_ID).order("deliver_at").limit(PER_TICK),
-    admin.from("settings").select("timezone").eq("user_id", OWNER_ID).single(),
-  ]);
-  if (due.error || settings.error) return NextResponse.json({ error: "couldn't read letters" }, { status: 500 });
+  let users: string[];
+  try {
+    users = await usersWithFeature(admin, "google");
+  } catch {
+    return NextResponse.json({ error: "couldn't read who has Google on" }, { status: 500 });
+  }
+  const due = await admin.from("future_letters").select("id, user_id, body, written_at").not("opened_at", "is", null).is("emailed_at", null)
+    .in("user_id", users).order("deliver_at").limit(PER_TICK);
+  if (due.error) return NextResponse.json({ error: "couldn't read letters" }, { status: 500 });
+  const settings = due.data.length
+    ? await admin.from("settings").select("user_id, timezone").in("user_id", [...new Set(due.data.map((l) => l.user_id))])
+    : { data: [], error: null };
+  if (settings.error) return NextResponse.json({ error: "couldn't read settings" }, { status: 500 });
+  const timezone = new Map(settings.data.map((s) => [s.user_id, s.timezone]));
 
   let sent = 0;
   for (const letter of due.data) {
     try {
       const pictures = await letterEmailPictures(admin, letter);
-      const mail = renderLetter(letter, settings.data.timezone, new URL(req.url).origin, pictures.cids);
-      await sendToSelf(admin, mail.subject, mail.text, mail.html, pictures.inline);
-      await admin.from("future_letters").update({ emailed_at: new Date().toISOString(), email_error: null }).eq("id", letter.id).eq("user_id", OWNER_ID);
+      const tz = timezone.get(letter.user_id);
+      if (!tz) throw new Error("couldn't read the timezone");
+      const mail = renderLetter(letter, tz, new URL(req.url).origin, pictures.cids);
+      await sendToSelf({ admin, userId: letter.user_id }, mail.subject, mail.text, mail.html, pictures.inline);
+      await admin.from("future_letters").update({ emailed_at: new Date().toISOString(), email_error: null }).eq("id", letter.id).eq("user_id", letter.user_id);
       sent++;
     } catch (e) {
       const message = (e instanceof Error ? e.message : String(e)).slice(0, 300);
-      await admin.from("future_letters").update({ email_error: message }).eq("id", letter.id).eq("user_id", OWNER_ID);
+      await admin.from("future_letters").update({ email_error: message }).eq("id", letter.id).eq("user_id", letter.user_id);
     }
   }
   // Pictures of deleted letters that are still there (a removal that failed): best effort.

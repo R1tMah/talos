@@ -1,12 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { ownerDb } from "@/lib/agent/server";
+import { featureSession } from "@/lib/features/featureSession";
 import { uploadImage } from "@/lib/portfolio/client";
 
 const MAX = 4 * 1024 * 1024; // the site's functions take bodies up to 6 MB; stay well under
 
 /** Uploads a logo for an experience card: raw image bytes, ?name=acme.png. Returns { path }. */
 export async function POST(req: NextRequest) {
-  if (!(await ownerDb())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const gate = await featureSession("portfolio");
+  if (gate instanceof NextResponse) return gate;
   const name = req.nextUrl.searchParams.get("name") ?? "";
   const type = req.headers.get("content-type") ?? "";
   if (!/\.(png|jpe?g|gif|webp|svg)$/i.test(name) || !type.startsWith("image/")) {

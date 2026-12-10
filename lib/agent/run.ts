@@ -14,6 +14,8 @@ import { inScope } from "./scope";
 import type { CardOption, ChatCard } from "./cards";
 import { isLiftoffCsv } from "@/lib/liftoff";
 import { withOwnerLists } from "./withOwnerLists";
+import { TOOL_FEATURE } from "./toolFeature";
+import { callerFeatureOn } from "@/lib/features/callerFeatureOn";
 import { chainEventStarts, LONG_TERM_NAMED, MODEL_TOOLS, TOOLS, type Check, type Ctx, type Resolved } from "./tools";
 
 export const MODEL = "claude-haiku-5-5";
@@ -219,9 +221,10 @@ export async function callModel(ctx: Ctx, only?: readonly string[]): Promise<Cal
       system: SYSTEM,
       // A tab chip narrows the tools to that tab's (plus no_match); otherwise all of them.
       tools: withOwnerLists(
-        only
+        (only
           ? MODEL_TOOLS.filter((t) => t.name === "no_match" || only.includes(t.name))
-          : ctx.tab ? MODEL_TOOLS.filter((t) => t.name === "no_match" || inScope(ctx.tab, t.name)) : MODEL_TOOLS,
+          : ctx.tab ? MODEL_TOOLS.filter((t) => t.name === "no_match" || inScope(ctx.tab, t.name)) : MODEL_TOOLS)
+          .filter((t) => !TOOL_FEATURE[t.name] || ctx.features?.has(TOOL_FEATURE[t.name])),
         ctx,
       ),
       tool_choice: { type: "auto" },
@@ -466,6 +469,9 @@ async function commitCards(name: string, resolved: Resolved, ctx: Pick<Ctx, "db"
   const archived = ctx.archived ?? (await loadArchived(ctx.db));
   const tab = tabOf(name, resolved);
   if (tab && archived.has(tab)) return [{ kind: "failed", detail: archivedMessage(tab) }];
+  // And a tool that reaches Google or the portfolio, once its switch is off.
+  const feature = TOOL_FEATURE[name];
+  if (feature && !(await callerFeatureOn(ctx.db, feature))) return [{ kind: "failed", detail: `${feature} is switched off for this account. Turn it on in Settings.` }];
   const out = await tool.commit(resolved, ctx.db);
   if (out.status === "confirm") return [{ kind: "confirm", title: out.title, changes: out.changes, proposalId: await propose(out.tool, out.resolved) }];
   if (out.status === "missing") return [{ kind: "missing", title: out.title, missing: out.missing, proposalId: await propose(out.tool, out.resolved) }];

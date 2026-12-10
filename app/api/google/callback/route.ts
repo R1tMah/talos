@@ -1,12 +1,12 @@
 import { timingSafeEqual } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
-import { ownerDb } from "@/lib/agent/server";
+import { featureSession } from "@/lib/features/featureSession";
 import { connect, STATE_COOKIE } from "@/lib/google/calendar";
-import { createAdminClient } from "@/utils/supabase/admin";
+import { googleAccountFor } from "@/lib/google/googleAccountFor";
 
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
-/** Google sends the owner back here after sign-in. Stores the token, then returns to the app. */
+/** Google sends the user back here after sign-in. Stores the token, then returns to the app. */
 export async function GET(req: NextRequest) {
   let saved: { state?: string; back?: string } = {};
   try {
@@ -22,15 +22,14 @@ export async function GET(req: NextRequest) {
   };
 
   const p = req.nextUrl.searchParams;
-  if (p.get("error")) return done("denied"); // the owner pressed Cancel on Google's screen
+  if (p.get("error")) return done("denied"); // the user pressed Cancel on Google's screen
   const code = p.get("code"), state = p.get("state");
   if (!code || !state || !saved.state || !same(state, saved.state)) return done("failed");
-  if (!(await ownerDb())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const s = await featureSession("google");
+  if (s instanceof NextResponse) return s;
 
-  const admin = createAdminClient();
-  if (!admin) return done("failed");
   try {
-    await connect(admin, req.nextUrl.origin, code);
+    await connect(googleAccountFor(s.userId), req.nextUrl.origin, code);
     return done("connected");
   } catch (e) {
     console.error(`[google] connect failed: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300));

@@ -3,7 +3,7 @@
 // exportGameOf (server); lib/chessExportData.ts loads them month by month and builds the
 // export with chessExport (client).
 
-import { CHESS_USERNAME, outcomeOf, type ApiGame } from "./chess";
+import { outcomeOf, type ApiGame } from "./chess";
 import { fmtNum, logicalToday, toHM } from "./date";
 import type { TabExport } from "./exportTab";
 
@@ -77,7 +77,7 @@ function openingOf(url: string | undefined) {
 }
 
 /** A game the owner played, in any time control or variant, or null (someone else's). */
-export function exportGameOf(g: ApiGame & { eco?: string }, withPgn: boolean, username = CHESS_USERNAME): ExportGame | null {
+export function exportGameOf(g: ApiGame & { eco?: string }, withPgn: boolean, username: string): ExportGame | null {
   const u = username.toLowerCase();
   const color = g.white?.username?.toLowerCase() === u ? "white" : g.black?.username?.toLowerCase() === u ? "black" : null;
   if (!color) return null;

@@ -1,5 +1,5 @@
 import { after, NextResponse } from "next/server";
-import { ownerDb } from "@/lib/agent/server";
+import { userDb } from "@/lib/agent/server";
 import { designCurriculum } from "@/lib/learning/architect";
 import { logicalDateIn } from "@/lib/date";
 import { cadenceLabel, sessionsBetween } from "@/lib/learning/schedule";
@@ -14,7 +14,7 @@ export const maxDuration = 300;
  * the row ends 'failed' with a reason the Learning tab shows.
  */
 export async function POST(req: Request) {
-  const db = await ownerDb();
+  const db = await userDb();
   if (!db) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
 
   let body: { topic?: unknown; context?: unknown; cadence?: unknown; targetDate?: unknown };

@@ -78,8 +78,8 @@ describe("classifyInfo and normalizeLink", () => {
 });
 
 describe("small helpers", () => {
-  it("path is the job's id then a uuid, no name", () => {
-    expect(attachmentPath("p", "f")).toBe("p/f");
+  it("path is the user's folder, the job's id, then a uuid, no name", () => {
+    expect(attachmentPath("u", "p", "f")).toBe("u/p/f");
   });
   it("type words and what opens in a tab", () => {
     expect(typeWord("application/msword")).toBe("Word");

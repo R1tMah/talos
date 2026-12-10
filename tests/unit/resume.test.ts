@@ -135,9 +135,9 @@ describe("Resume files (F)", () => {
     expect(checkPdf({ type: "application/pdf", size: 0 }, new Uint8Array()).ok).toBe(false);
   });
 
-  it("the path is the application's folder and a uuid; the file's name never appears", () => {
-    expect(pdfPath("2b1c5f3e-0000-4000-8000-000000000001", "9d6e7a10-0000-4000-8000-000000000002")).toBe(
-      "2b1c5f3e-0000-4000-8000-000000000001/9d6e7a10-0000-4000-8000-000000000002.pdf",
+  it("the path is the user's folder, the application's and a uuid; the file's name never appears", () => {
+    expect(pdfPath("0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b", "2b1c5f3e-0000-4000-8000-000000000001", "9d6e7a10-0000-4000-8000-000000000002")).toBe(
+      "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b/2b1c5f3e-0000-4000-8000-000000000001/9d6e7a10-0000-4000-8000-000000000002.pdf",
     );
   });
 
@@ -237,11 +237,12 @@ describe("Resume files on to-apply items (D67)", () => {
     expect(read("lib/resumeData.ts")).toContain("applications!application_reminders_application_id_fkey(deleted_at)");
   });
 
-  it("uploads go to the item's own folder", () => {
-    expect(pdfPath("7c1c5f3e-0000-4000-8000-000000000003", "9d6e7a10-0000-4000-8000-000000000002")).toBe(
-      "7c1c5f3e-0000-4000-8000-000000000003/9d6e7a10-0000-4000-8000-000000000002.pdf",
+  it("uploads go to the signed-in user's folder for the item", () => {
+    expect(pdfPath("0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b", "7c1c5f3e-0000-4000-8000-000000000003", "9d6e7a10-0000-4000-8000-000000000002")).toBe(
+      "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b/7c1c5f3e-0000-4000-8000-000000000003/9d6e7a10-0000-4000-8000-000000000002.pdf",
     );
-    expect(read("lib/resumeData.ts")).toContain("pdfPath(owner.id, crypto.randomUUID())");
+    expect(read("lib/resumeData.ts")).toContain("pdfPath(userId, owner.id, crypto.randomUUID())");
+    expect(read("lib/resumeData.ts")).toContain("const userId = await sessionUserId(db);");
   });
 });
 

@@ -44,7 +44,7 @@ export interface TickClients {
  * theirs, and logged in push_log so it isn't sent again before it should be. In quiet hours
  * nothing is sent and nothing is marked, so whatever was due goes out on the first tick
  * after they end. A kind that fails is reported in `errors` and doesn't stop the others.
- * Without fetchChess (anyone but the owner, whose chess.com username it is) chess is skipped.
+ * Without fetchChess (no chess.com username in their settings) chess is skipped.
  */
 export async function runTick(
   { userId, db, svc }: TickClients, now: Date, fetchChess: ((now: Date) => Promise<ChessGame[]>) | null,
@@ -132,8 +132,7 @@ export async function runTick(
     if (!payload || (await send(payload))) await log("digest", [key]);
   });
 
-  if (!fetchChess) return out;
-  if (!cfg.chess_on) await clearChess();
+  if (!fetchChess || !cfg.chess_on) await clearChess();
   else await attempt("chess", async () => {
     const { since, fresh } = newChessGames(await fetchChess(now), cfg.chess_since, Math.floor(now.getTime() / 1000));
     let mark = cfg.chess_since == null ? since : cfg.chess_since;

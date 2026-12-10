@@ -5,6 +5,7 @@ import {
 } from "@/lib/chess";
 import { HOME_CARDS } from "@/lib/homeCards";
 
+const ME = "ChessM12326";
 const api = (over: Partial<ApiGame> = {}): ApiGame => ({
   url: "https://www.chess.com/game/live/1", end_time: 1000, time_class: "blitz", rated: true, rules: "chess",
   white: { username: "ChessM12326", rating: 1836, result: "win" },
@@ -29,18 +30,18 @@ describe("Chess: reading chess.com games", () => {
   });
 
   it("keeps the owner's side whichever colour they played, any capitalisation", () => {
-    expect(trimGame(api())).toMatchObject({ color: "white", outcome: "win", rating: 1836, opp: "someone", oppRating: 1800 });
+    expect(trimGame(api(), ME)).toMatchObject({ color: "white", outcome: "win", rating: 1836, opp: "someone", oppRating: 1800 });
     const asBlack = trimGame(api({
       white: { username: "someone", rating: 1900, result: "win" },
       black: { username: "chessm12326", rating: 1830, result: "timeout" },
-    }));
+    }), ME);
     expect(asBlack).toMatchObject({ color: "black", outcome: "loss", rating: 1830 });
   });
 
   it("leaves out daily games, variants and games without the owner", () => {
-    expect(trimGame(api({ time_class: "daily" }))).toBeNull();
-    expect(trimGame(api({ rules: "chess960" }))).toBeNull();
-    expect(trimGame(api({ white: { username: "a", rating: 1, result: "win" } }))).toBeNull();
+    expect(trimGame(api({ time_class: "daily" }), ME)).toBeNull();
+    expect(trimGame(api({ rules: "chess960" }), ME)).toBeNull();
+    expect(trimGame(api({ white: { username: "a", rating: 1, result: "win" } }), ME)).toBeNull();
   });
 });
 

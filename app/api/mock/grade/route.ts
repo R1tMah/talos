@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ownerDb } from "@/lib/agent/server";
+import { userDb } from "@/lib/agent/server";
 import { logUsage } from "@/lib/learning/server";
 import { gradeAnswer } from "@/lib/mock/engine";
 import { finalScore, yapPenalty, type Rubric } from "@/lib/mock/score";
@@ -12,7 +12,7 @@ export const maxDuration = 300;
  * The model grades content only; the Yap Penalty comes from the timer's seconds, in code.
  */
 export async function POST(req: Request) {
-  const db = await ownerDb();
+  const db = await userDb();
   if (!db) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
 
   let body: { questionId?: unknown; transcription?: unknown; durationSeconds?: unknown };

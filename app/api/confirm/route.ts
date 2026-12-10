@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { ConfirmResponse } from "@/lib/agent/cards";
 import { tabOf } from "@/lib/agent/archive";
 import { commitCard } from "@/lib/agent/run";
-import { ownerDb, proposer } from "@/lib/agent/server";
+import { userDb, proposer } from "@/lib/agent/server";
 import { TOOLS, type Resolved } from "@/lib/agent/tools";
 import type { Json } from "@/lib/database.types";
 
@@ -15,7 +15,7 @@ const failed = (detail?: string, status = 200): NextResponse<ConfirmResponse> =>
  * (and values for the fields that were missing); what gets written comes from the server.
  */
 export async function POST(req: Request): Promise<NextResponse<ConfirmResponse>> {
-  const db = await ownerDb();
+  const db = await userDb();
   if (!db) return failed(undefined, 401);
 
   let body: { proposalId?: unknown; values?: unknown };

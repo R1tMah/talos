@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Database, Json } from "./database.types";
 import { attachmentPath, checkAttachment, classifyInfo, MAX_LINK_CHARS, normalizeLink } from "./jobAttachments";
+import { sessionUserId } from "./sessionUserId";
 import { purgeOutcome, type PurgeResult, type PurgeRow, type PurgeStatus, type ResumeOwner } from "./resumeData";
 import { dataChanged, showToast, undo, useDataChanged } from "./undo";
 
@@ -127,7 +128,7 @@ export type UploadResult = { status: "saved" } | { status: "refused"; reason: st
 
 export const attachmentsApi = {
   /**
-   * Checks the file (type, at most 10 MB), uploads it to '<application_id or reminder_id>/<uuid>'
+   * Checks the file (type, at most 10 MB), uploads it to '<user_id>/<application_id or reminder_id>/<uuid>'
    * and records it under its own name. `uploaded` is a path from a previous try whose upload
    * worked but whose record didn't: Retry records it without uploading again.
    */
@@ -137,7 +138,9 @@ export const attachmentsApi = {
     const db = createClient();
     let path = uploaded;
     if (!path) {
-      const next = attachmentPath(owner.id, crypto.randomUUID());
+      const userId = await sessionUserId(db);
+      if (!userId) return { status: "failed", path: null };
+      const next = attachmentPath(userId, owner.id, crypto.randomUUID());
       // As a Blob of the checked type: a File goes up with its own type in the multipart body,
       // and a phone's HEIC (no type) or a .pages file ("application/zip") would be refused.
       const up = await db.storage.from("job-attachments").upload(next, new Blob([file], { type: check.type }), {

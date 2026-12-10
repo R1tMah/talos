@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { bindPictureMarkers, draftPictureNumbers, LETTER_PICTURES_BUCKET } from "@/lib/letters";
 import { createClient } from "@/utils/supabase/client";
+import { sessionUserId } from "@/lib/sessionUserId";
 
 export interface SealedLetter {
   id: string;
@@ -84,7 +85,7 @@ async function removeOnServer(id: string, discard: boolean): Promise<boolean> {
 
 export const lettersApi = {
   /**
-   * Seals a letter: uploads its pictures under a new letter id, points each [[picture:n]]
+   * Seals a letter: uploads its pictures to the user's folder under a new letter id, points each [[picture:n]]
    * at its file, then saves the letter with that id. Only the id is ever known here; the
    * body is never read back. On failure, whatever was uploaded is discarded (best effort).
    */
@@ -101,10 +102,12 @@ export const lettersApi = {
     const used = draftPictureNumbers(body);
     const paths = new Map<number, string>();
     const bucket = db.storage.from(LETTER_PICTURES_BUCKET);
+    const userId = pictures.length ? await sessionUserId(db) : null;
+    if (pictures.length && !userId) return { error: "Couldn't upload a picture." };
     let tried = false;
     for (const p of pictures) {
       if (!used.has(p.n)) continue; // its marker was deleted by hand: not part of the letter
-      const path = `${id}/${crypto.randomUUID()}.jpg`;
+      const path = `${userId}/${id}/${crypto.randomUUID()}.jpg`;
       tried = true;
       const up = await bucket.upload(path, p.blob, { contentType: "image/jpeg", upsert: false }).catch(() => null);
       if (!up || up.error) {

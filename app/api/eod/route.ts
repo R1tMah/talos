@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { ChatCard, ChatResponse } from "@/lib/agent/cards";
 import { draftFromAnswers, draftFromOneShot, extract, needsModel, readTabAnswers, spendingText } from "@/lib/agent/eod";
-import { loadCtx, ownerDb, proposer } from "@/lib/agent/server";
+import { loadCtx, userDb, proposer } from "@/lib/agent/server";
 import { logicalDateIn } from "@/lib/date";
 import { isEodTarget, isToolTarget, targetLabel, targetTab, type EodAnswer, type EodReminder, type EodTarget } from "@/lib/eod";
 import type { Json } from "@/lib/database.types";
@@ -21,7 +21,7 @@ const failed = (status = 200, detail?: string): NextResponse<ChatResponse> =>
  * questionId names the question for an own-log ("custom") answer.
  */
 export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
-  const db = await ownerDb();
+  const db = await userDb();
   if (!db) return failed(401);
 
   let body: { clientMsgId?: unknown; answers?: unknown; text?: unknown };

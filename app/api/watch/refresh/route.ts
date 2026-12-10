@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { fromCron } from "@/lib/cronAuth";
-import { ownerDb } from "@/lib/agent/server";
+import { sessionUser } from "@/lib/agent/server";
 import { isScheduled, refreshWatch } from "@/lib/watch/refresh";
 import type { WatchKind } from "@/lib/watch/types";
-import { OWNER_ID } from "@/lib/ownerId";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 // The job list download is ~13 MB; give the whole refresh room to finish.
@@ -13,7 +12,7 @@ export const maxDuration = 60;
  * Refreshes Watch sources. Two callers:
  *   - pg_cron every 15 minutes (Bearer WATCH_CRON_SECRET): whatever is due, every user's.
  *     Its own jobs can name a kind ({ kind: "calendar" }, every 5 minutes): every source of it, now.
- *   - the owner's refresh button ({ id } in the body): that source, now, if it's theirs.
+ *   - a user's refresh button ({ id } in the body): that source, now, if it's theirs.
  * The proxy lets this path through without a session; the checks here decide.
  */
 export async function POST(req: Request) {
@@ -29,11 +28,12 @@ export async function POST(req: Request) {
       force = true;
     }
   } else {
-    if (!(await ownerDb())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    const s = await sessionUser();
+    if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
     const body = (await req.json().catch(() => ({}))) as { id?: unknown };
     if (typeof body.id !== "string") return NextResponse.json({ error: "id required" }, { status: 400 });
     ids = [body.id];
-    userId = OWNER_ID;
+    userId = s.userId;
     force = true;
   }
 

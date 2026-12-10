@@ -1,15 +1,14 @@
 import { NextResponse } from "next/server";
 import { plaidErrorCode } from "@/lib/plaid/client";
-import { ownerClients } from "@/lib/plaid/route";
+import { userClients } from "@/lib/plaid/route";
 import { syncItem } from "@/lib/plaid/sync";
-import { OWNER_ID } from "@/lib/ownerId";
 
 /**
- * After the owner finishes Plaid Link: swaps the one-time public token for the Item's
+ * After the user finishes Plaid Link: swaps the one-time public token for the Item's
  * access token, stores it server-side, and runs the first sync.
  */
 export async function POST(req: Request) {
-  const c = await ownerClients();
+  const c = await userClients();
   if (c instanceof NextResponse) return c;
   const body = (await req.json().catch(() => ({}))) as { publicToken?: unknown; kind?: unknown; institution?: unknown };
   if (typeof body.publicToken !== "string" || (body.kind !== "checking" && body.kind !== "investments")) {
@@ -23,9 +22,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: plaidErrorCode(e) ?? "exchange failed" }, { status: 502 });
   }
 
-  // Plaid is the owner's alone until phase 3.
   const saved = await c.admin.from("plaid_items").insert({
-    user_id: OWNER_ID,
+    user_id: c.userId,
     item_id: exchanged.item_id,
     access_token: exchanged.access_token,
     env: c.env,

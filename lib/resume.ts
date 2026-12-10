@@ -107,10 +107,11 @@ export function checkPdf(file: { type: string; size: number }, head: Uint8Array)
 }
 
 /**
- * Where a PDF goes in the 'resumes' bucket: the application's (or to-apply item's) id, then a
- * fresh uuid. No name the owner chose ever appears in it.
+ * Where a PDF goes in the 'resumes' bucket: the user's folder (the only one Storage lets them
+ * write), the application's (or to-apply item's) id, then a fresh uuid. No name the user
+ * chose ever appears in it.
  */
-export const pdfPath = (parentId: string, fileId: string) => `${parentId}/${fileId}.pdf`;
+export const pdfPath = (userId: string, parentId: string, fileId: string) => `${userId}/${parentId}/${fileId}.pdf`;
 
 // ---- PDF names -----------------------------------------------------------------------------
 // The database names each attached PDF (resume_pdf_slug and resume_pdf_name in the slice 1

@@ -1,5 +1,5 @@
-// Shared setup for the agent API routes: the owner's session, settings, saved meals
-// and the proposal store. Runs as the logged-in owner, so RLS applies to everything.
+// Shared setup for the agent API routes: the signed-in user's session, settings, saved meals
+// and the proposal store. Runs as that user, so RLS applies to everything.
 
 import { cookies } from "next/headers";
 import { clockIn, logicalDateIn } from "@/lib/date";
@@ -7,18 +7,23 @@ import { loadOwnerList } from "@/lib/loadOwnerList";
 import { createClient } from "@/utils/supabase/server";
 import type { Propose } from "./run";
 import type { Ctx, Db, Resolved } from "./tools";
+import type { Feature } from "@/lib/features/Feature";
 
-/** The owner's Supabase client, or null when the request isn't from the owner's session. */
-export async function ownerDb(): Promise<Db | null> {
+/** The signed-in user's Supabase client and id, or null when no one is signed in. */
+export async function sessionUser(): Promise<{ db: Db; userId: string } | null> {
   const db = createClient(await cookies());
-  const { data: claims } = await db.auth.getClaims();
-  if (!claims?.claims) return null;
-  const { data: owner } = await db.rpc("is_owner");
-  return owner ? db : null;
+  const { data } = await db.auth.getClaims();
+  const userId = data?.claims?.sub;
+  return userId ? { db, userId } : null;
+}
+
+/** The signed-in user's Supabase client (RLS: their rows only), or null when no one is signed in. */
+export async function userDb(): Promise<Db | null> {
+  return (await sessionUser())?.db ?? null;
 }
 
 export async function loadCtx(db: Db, text: string): Promise<{ ctx: Ctx; threshold: number } | null> {
-  const [settings, meals, foods, items, spends, categories, statuses, experienceCategories] = await Promise.all([
+  const [settings, meals, foods, items, spends, categories, statuses, experienceCategories, features] = await Promise.all([
     db.from("settings").select("timezone, confidence_threshold, archived_tabs").eq("id", 1).single(),
     db.from("saved_meals").select("id, name, aliases, portion_unit, price").is("deleted_at", null).order("name"),
     db.from("foods").select("id, name, aliases, serving_unit").is("deleted_at", null).order("name"),
@@ -27,6 +32,7 @@ export async function loadCtx(db: Db, text: string): Promise<{ ctx: Ctx; thresho
     loadOwnerList(db, "spend"),
     loadOwnerList(db, "status"),
     loadOwnerList(db, "experience"),
+    db.from("user_features").select("feature").eq("enabled", true),
   ]);
   if (settings.error || meals.error || foods.error || items.error) return null;
   // Saved meals and saved spendings linked to each other (logging either logs both). A link to
@@ -53,6 +59,8 @@ export async function loadCtx(db: Db, text: string): Promise<{ ctx: Ctx; thresho
         meal: s.meal_id && mealName.has(s.meal_id) ? { id: s.meal_id, name: mealName.get(s.meal_id)! } : null,
       })),
       archived: new Set(settings.data.archived_tabs),
+      // Unread, no switched tool is offered (commit checks again either way).
+      features: new Set((features.data ?? []).map((f) => f.feature as Feature)),
       // Unread, chat offers the starting list (log_spending's commit still checks in the database).
       ...(categories ? { spendCategories: categories } : {}),
       ...(statuses ? { statuses } : {}),

@@ -1,72 +1,85 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { ownerDb } from "@/lib/agent/server";
+import { fromCron } from "@/lib/cronAuth";
+import { forEachUser } from "@/lib/cron/forEachUser";
 import { gather, isDue, isItem, render } from "@/lib/email/weekly";
+import { featureSession } from "@/lib/features/featureSession";
+import { usersWithFeature } from "@/lib/features/usersWithFeature";
 import { NeedsMailAccess, sendToSelf } from "@/lib/google/gmail";
-import { OWNER_ID } from "@/lib/ownerId";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { userClient } from "@/utils/supabase/userClient";
 
-const fromCron = (req: Request) => {
-  const secret = process.env.WATCH_CRON_SECRET;
-  const sent = req.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
-  if (!secret || !sent) return false;
-  const a = Buffer.from(sent), b = Buffer.from(secret);
-  return a.length === b.length && timingSafeEqual(a, b);
-};
+type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
+type Outcome = { status: number; body: Record<string, unknown> };
 
 /**
- * The weekly email. Two callers:
- *   - pg_cron every 15 minutes (Bearer WATCH_CRON_SECRET): sends if it's the owner's send
- *     day at or after their send hour where they are, and it hasn't gone out that day.
- *   - the owner's "Send test email" button: sends now, without counting as this week's.
+ * The weekly email, through each user's own Gmail. Two callers:
+ *   - pg_cron every 15 minutes (Bearer WATCH_CRON_SECRET): for every user with Google on,
+ *     sends if it's their send day at or after their send hour where they are, and it hasn't
+ *     gone out that day.
+ *   - a user's "Send test email" button: sends now, without counting as this week's.
  *     With {"preview": true} it sends nothing and returns the subject and HTML instead.
  * The proxy lets this path through without a session; the checks here decide.
  *
- * It goes out through the owner's Gmail, which is the owner's alone until phase 3, so it is
- * the owner's email only. Their entries are read as them (RLS); the service key only reads
- * the Google token and stamps the send, naming the owner.
+ * Their entries are read as them (RLS); the service key only reads the Google token and
+ * stamps the send, naming the user.
  */
 export async function POST(req: Request) {
-  const cron = fromCron(req);
-  if (!cron && !(await ownerDb())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const admin = createAdminClient();
   if (!admin) return NextResponse.json({ error: "SUPABASE_SECRET_KEY is not set" }, { status: 500 });
+  const origin = new URL(req.url).origin;
+  if (!fromCron(req)) {
+    const s = await featureSession("google");
+    if (s instanceof NextResponse) return s;
+    const preview = (await req.json().catch(() => ({})) as { preview?: unknown }).preview === true;
+    const out = await weeklyFor(admin, s.userId, origin, preview ? "preview" : "test");
+    return NextResponse.json(out.body, { status: out.status });
+  }
+  let users: string[];
+  try {
+    users = await usersWithFeature(admin, "google");
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+  }
+  const outcomes = await forEachUser(users, (userId) => weeklyFor(admin, userId, origin, "cron"));
+  const results = outcomes.map((o) => (o.ok ? { userId: o.userId, status: o.result.status, ...o.result.body } : { userId: o.userId, status: 500, error: o.error }));
+  return NextResponse.json({ users: results }, { status: results.some((r) => r.status >= 500) ? 500 : 200 });
+}
+
+async function weeklyFor(admin: Admin, userId: string, origin: string, mode: "cron" | "test" | "preview"): Promise<Outcome> {
+  const cron = mode === "cron";
   let db;
   try {
-    db = userClient(OWNER_ID);
+    db = userClient(userId);
   } catch {
-    return NextResponse.json({ error: "SUPABASE_JWT_SIGNING_KEY is not set" }, { status: 500 });
+    return { status: 500, body: { error: "SUPABASE_JWT_SIGNING_KEY is not set" } };
   }
 
   const [cfg, settings] = await Promise.all([
     db.from("weekly_email").select("*").eq("id", 1).single(),
     db.from("settings").select("timezone").eq("id", 1).single(),
   ]);
-  if (cfg.error || settings.error) return NextResponse.json({ error: "couldn't read settings" }, { status: 500 });
+  if (cfg.error || settings.error) return { status: 500, body: { error: "couldn't read settings" } };
   const tz = settings.data.timezone;
-
-  const preview = !cron && (await req.json().catch(() => ({})) as { preview?: unknown }).preview === true;
 
   let sendDay: string | null = null;
   if (cron) {
-    if (!cfg.data.enabled) return NextResponse.json({ sent: false, why: "off" });
+    if (!cfg.data.enabled) return { status: 200, body: { sent: false, why: "off" } };
     const due = isDue(tz, cfg.data.last_sent_on, new Date(), { day: cfg.data.send_day, hour: cfg.data.send_hour });
-    if (!due.due) return NextResponse.json({ sent: false, why: "not due" });
+    if (!due.due) return { status: 200, body: { sent: false, why: "not due" } };
     sendDay = due.day;
   }
 
   try {
     const data = await gather(db, cfg.data.sections.filter(isItem), tz);
-    const mail = render(data, new URL(req.url).origin, { hideEmpty: cfg.data.hide_empty });
-    if (preview) return NextResponse.json({ subject: mail.subject, html: mail.html });
-    await sendToSelf(admin, cron ? mail.subject : `[Test] ${mail.subject}`, mail.text, mail.html);
-    if (sendDay) await admin.from("weekly_email").update({ last_sent_on: sendDay, last_error: null }).eq("user_id", OWNER_ID);
-    return NextResponse.json({ sent: true });
+    const mail = render(data, origin, { hideEmpty: cfg.data.hide_empty });
+    if (mode === "preview") return { status: 200, body: { subject: mail.subject, html: mail.html } };
+    await sendToSelf({ admin, userId }, cron ? mail.subject : `[Test] ${mail.subject}`, mail.text, mail.html);
+    if (sendDay) await admin.from("weekly_email").update({ last_sent_on: sendDay, last_error: null }).eq("user_id", userId);
+    return { status: 200, body: { sent: true } };
   } catch (e) {
     const message = (e instanceof Error ? e.message : String(e)).slice(0, 300);
     // Not marked sent: the next tick tries again. The error shows in Settings.
-    if (cron) await admin.from("weekly_email").update({ last_error: message }).eq("user_id", OWNER_ID);
-    return NextResponse.json({ error: message, reconnect: e instanceof NeedsMailAccess }, { status: cron ? 500 : 502 });
+    if (cron) await admin.from("weekly_email").update({ last_error: message }).eq("user_id", userId);
+    return { status: cron ? 500 : 502, body: { error: message, reconnect: e instanceof NeedsMailAccess } };
   }
 }

@@ -1,10 +1,11 @@
-// Chess: the owner's chess.com games and ratings (public API, read only). Shared by
-// /api/chess (which fetches and trims) and the Chess tab (which sums up a day and a week).
+// Chess: a user's chess.com games and ratings (public API, read only), for the username in their
+// settings (lib/chessUsername.ts). Shared by /api/chess (which fetches and trims) and the Chess
+// tab (which sums up a day and a week).
 
 import { addDays, logicalToday, weekStart } from "./date";
 
-export const CHESS_USERNAME = "ChessM12326";
-export const CHESS_PROFILE = `https://www.chess.com/member/${CHESS_USERNAME}`;
+/** A player's chess.com profile page. */
+export const chessProfile = (username: string) => `https://www.chess.com/member/${encodeURIComponent(username)}`;
 
 /** The time controls the tab tracks, in the order shown. */
 export const CLASSES = [
@@ -75,8 +76,8 @@ export function outcomeOf(me: string, them: string): Outcome {
   return "draw"; // agreed, repetition, stalemate, insufficient, 50move, timevsinsufficient
 }
 
-/** A game the owner played in a tracked time control, or null (daily, variants, someone else's). */
-export function trimGame(g: ApiGame, username = CHESS_USERNAME): ChessGame | null {
+/** A game `username` played in a tracked time control, or null (daily, variants, someone else's). */
+export function trimGame(g: ApiGame, username: string): ChessGame | null {
   if (g.rules !== "chess" || !isChessClass(g.time_class)) return null;
   const u = username.toLowerCase();
   const color = g.white?.username?.toLowerCase() === u ? "white" : g.black?.username?.toLowerCase() === u ? "black" : null;

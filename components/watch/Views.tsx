@@ -10,6 +10,7 @@ import { IconChevron } from "@/components/Icons";
 import { isStale, watchApi, type WatchSource } from "@/lib/watch/data";
 import { fallbackLink, type Game, type PlayerSnap, type NewsSnap, type TeamSnap, type TransitConfig, type TransitSnap } from "@/lib/watch/types";
 import { CalendarCard } from "./Calendar";
+import { LeaveAt } from "./LeaveAt";
 import { NewsletterCard } from "./Newsletter";
 import { ago, clock, dayClock, hostOf, shortDate } from "./format";
 import { WeatherCard } from "./Weather";
@@ -64,6 +65,7 @@ export function SourceFooter({ s }: { s: WatchSource }) {
 export function TransitCard({ s, full }: { s: WatchSource; full?: boolean }) {
   const c = s.config as unknown as TransitConfig;
   const [flip, setFlip] = useState(false);
+  const [planning, setPlanning] = useState(false);
   const [snap, setSnap] = useState<TransitSnap | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, tick] = useState(0);
@@ -99,10 +101,17 @@ export function TransitCard({ s, full }: { s: WatchSource; full?: boolean }) {
       <CardHead
         s={s}
         full={full}
-        right={c.manual_flip_toggle && (
-          <button type="button" className="btn btn-sm" aria-pressed={flip} onClick={() => setFlip(!flip)}>
-            ⇄ {flip ? "Back" : "Flip"}
-          </button>
+        right={(
+          <span className="watch-line-end">
+            <button type="button" className="btn btn-sm" aria-pressed={planning} onClick={() => setPlanning(!planning)}>
+              Leave at…
+            </button>
+            {c.manual_flip_toggle && (
+              <button type="button" className="btn btn-sm" aria-pressed={flip} onClick={() => setFlip(!flip)}>
+                ⇄ {flip ? "Back" : "Flip"}
+              </button>
+            )}
+          </span>
         )}
       />
       {snap && (
@@ -133,6 +142,7 @@ export function TransitCard({ s, full }: { s: WatchSource; full?: boolean }) {
           Couldn't reach the MBTA ({error}). <a href={fallbackLink("transit", s.config)} {...linkOut}>Open mbta.com</a>
         </p>
       )}
+      {planning && <LeaveAt sourceId={s.id} timezone={c.timezone || "America/New_York"} flip={flip} />}
       {full && snap && <p className="watch-foot faint">Live from the MBTA · checked {ago(snap.fetchedAt)}</p>}
     </section>
   );

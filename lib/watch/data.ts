@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Database, Json } from "@/lib/database.types";
-import type { JobData, TransitSnap, WatchKind } from "./types";
+import type { JobData, LeavePlan, TransitSnap, WatchKind } from "./types";
 
 type Row = Database["public"]["Tables"]["watch_sources"]["Row"];
 
@@ -192,6 +192,17 @@ export const watchApi = {
     try {
       const res = await fetch(`/api/watch/transit?id=${encodeURIComponent(id)}${flip ? "&flip=1" : ""}`, { cache: "no-store" });
       return (await res.json()) as TransitSnap | { error: string };
+    } catch {
+      return { error: "offline" };
+    }
+  },
+
+  /** Scheduled trains for leaving at a local "HH:MM". Any failure, the server's included, comes back as an error. */
+  async leaveAt(id: string, at: string, flip: boolean): Promise<LeavePlan | { error: string }> {
+    try {
+      const res = await fetch(`/api/watch/transit/leave?id=${encodeURIComponent(id)}&at=${encodeURIComponent(at)}${flip ? "&flip=1" : ""}`, { cache: "no-store" });
+      const body = (await res.json()) as LeavePlan | { error: string };
+      return res.ok || "error" in body ? body : { error: `failed (${res.status})` };
     } catch {
       return { error: "offline" };
     }

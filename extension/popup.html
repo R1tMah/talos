@@ -14,6 +14,11 @@
     <p id="message" role="status" hidden></p>
 
     <form id="card" hidden>
+      <label id="itemPick" hidden>
+        Save onto your to-apply item
+        <select id="existingItem"></select>
+      </label>
+      <button type="button" id="pickItem" class="link">Save onto an existing to-apply item</button>
       <label>Company <input id="company" type="text" maxlength="300" autocomplete="off" /></label>
       <label>Role <input id="role" type="text" maxlength="300" autocomplete="off" /></label>
       <label>Link <input id="url" type="url" maxlength="2048" autocomplete="off" /></label>
@@ -22,12 +27,7 @@
         <textarea id="description" rows="8"></textarea>
       </label>
       <p id="count" class="note"></p>
-      <label class="inline" id="reminderDate">Reminder (optional) <input id="reminder" type="date" /></label>
-      <label id="reminderPick" hidden>
-        Existing reminder
-        <select id="existingReminder"></select>
-      </label>
-      <button type="button" id="pickReminder" class="link">Use an existing reminder</button>
+      <label class="inline">Reminder (optional) <input id="reminder" type="date" /></label>
       <div class="buttons">
         <button type="button" id="toApply">Add to to-apply</button>
         <button type="button" id="applied">Mark applied</button>

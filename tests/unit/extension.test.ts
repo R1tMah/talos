@@ -156,16 +156,17 @@ describe("popup answers", () => {
   it("follow-ups resend exactly what the first press sent, and the card is locked while a request runs", () => {
     expect(popup).toMatch(/update_existing_description: \{ id: data\.row\.id, description_version: data\.description_version \} \}, c\)/);
     expect(popup).toMatch(/confirm_replace_reminder: \{ id: data\.existing\.id, due_date: data\.existing\.due_date \?\? null \}, expected_to_apply_id: data\.to_apply_id \}, c\)/);
-    expect(popup).toMatch(/"company", "role", "url", "description", "reminder", "pickReminder", "existingReminder"\]\) \$\(id\)\.disabled = busy/);
+    expect(popup).toMatch(/"company", "role", "url", "description", "reminder", "pickItem", "existingItem"\]\) \$\(id\)\.disabled = busy/);
   });
   it("Keep current reminder saves the job without touching the reminder", () => {
-    expect(popup).toMatch(/label: "Keep current reminder", run: \(\) => save\(action, \{ expected_to_apply_id: data\.to_apply_id \}, \{ \.\.\.c, reminder_date: null, link_reminder_id: null \}\)/);
+    expect(popup).toMatch(/label: "Keep current reminder", run: \(\) => save\(action, \{ expected_to_apply_id: data\.to_apply_id \}, \{ \.\.\.c, reminder_date: null \}\)/);
   });
-  it("a job gets a new reminder date or an existing reminder, never both", () => {
-    const c = popup.slice(popup.indexOf("function card()"), popup.indexOf("const reminderLabel"));
-    expect(c).toMatch(/reminder_date: pickingExisting\(\) \? null :/);
-    expect(c).toMatch(/link_reminder_id: pickingExisting\(\) \? \$\("existingReminder"\)\.value \|\| null : null/);
+  it("a save goes onto the picked to-apply item, and never quietly becomes a new job", () => {
+    const c = popup.slice(popup.indexOf("function card()"), popup.indexOf("let openItems"));
+    expect(c).toMatch(/to_apply_id: pickingExisting\(\) \? \$\("existingItem"\)\.value \|\| null : null/);
+    expect(popup).toMatch(/if \(!shown && pickingExisting\(\) && !c\.to_apply_id\) \{\s*message\("Pick a to-apply item/);
   });
+
   it("Undo: only TALOS's own refusals say it wasn't undone; anything else says it's unknown", () => {
     const u = popup.slice(popup.indexOf("async function undo("), popup.indexOf("async function init()"));
     expect(u).toMatch(/\/\/ Anything else[^\n]*\n\s*return showResult\(UNDO_UNKNOWN/);
@@ -189,7 +190,7 @@ describe("privacy (spec 13, 14)", () => {
       expect(urls, f).toEqual([]);
     }
   });
-  it("the popup's only network call is post(), used only by save, undo and the reminder picker, which run only from button clicks", () => {
+  it("the popup's only network call is post(), used only by save, undo and the to-apply picker, which run only from button clicks", () => {
     const popup = read("popup.js");
     expect([...popup.matchAll(/\bfetch\(/g)]).toHaveLength(1);
     expect(popup.slice(popup.indexOf("async function post("), popup.indexOf("function showResult("))).toContain("fetch(");
@@ -204,9 +205,9 @@ describe("privacy (spec 13, 14)", () => {
     const init = popup.slice(popup.indexOf("async function init()"));
     for (const m of init.matchAll(/\bsave\(/g)) expect(init.slice(Math.max(0, (m.index ?? 0) - 40), m.index)).toMatch(/addEventListener\("click", \(\) => $/);
     expect(init).not.toMatch(/\bundo\(|\bpost\(|\btoggleExisting\(/);
-    // The reminder list is read only when its button is clicked, never when the popup opens.
+    // The to-apply list is read only when its button is clicked, never when the popup opens.
     expect([...popup.matchAll(/\btoggleExisting\b/g)].length).toBe(2);
-    expect(init).toMatch(/\$\("pickReminder"\)\.addEventListener\("click", toggleExisting\)/);
+    expect(init).toMatch(/\$\("pickItem"\)\.addEventListener\("click", toggleExisting\)/);
   });
   it("the background worker fetches only an Overleaf PDF it checked, and TALOS", () => {
     const bg = read("background.js");

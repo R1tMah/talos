@@ -100,7 +100,7 @@ update public.application_statuses set name = 'Submitted' where user_id = pg_tem
 set local role service_role;
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.get('owner'), 'role', 'service_role')::text, true);
 insert into public.food_log (user_id, logical_date, description, calories, protein_g, source)
-values (pg_temp.get('new')::uuid, '2099-06-05', 'Rice', 200, 4, 'manual');
+values (pg_temp.get('new')::uuid, '2099-06-05', 'Rice', 200, 4, 'typed');
 insert into public.phases (user_id, name, start_date, calorie_target, protein_target_g)
 values (pg_temp.get('new')::uuid, 'Service scope cut', '2099-06-04', 1234, 140);
 insert into public.applications (user_id, company, position, applied_date, status)

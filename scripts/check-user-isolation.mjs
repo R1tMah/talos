@@ -302,7 +302,7 @@ const triggerCallers = [
 for (const [who, sub, role, company, day, calories] of triggerCallers) {
   const printBefore = await ownerPrint();
   const err = await as(sub, (tx) => tx.exec(`
-    insert into public.food_log (user_id, logical_date, description, calories, protein_g, source) values ($1, $2, 'Rice', 200, 4, 'manual');
+    insert into public.food_log (user_id, logical_date, description, calories, protein_g, source) values ($1, $2, 'Rice', 200, 4, 'typed');
     insert into public.phases (user_id, name, start_date, calorie_target, protein_target_g) values ($1, 'Cut', $2::date - 1, $3, 140);
     update public.settings set protein_target_g = protein_target_g + 1 where user_id = $1;
     insert into public.applications (user_id, company, position, applied_date, status) values ($1, $4, 'Engineer', $2, 'Applied');`

@@ -210,7 +210,7 @@ export function buildDemoData({ userId, today, seed = 20261210 }) {
 
   // ---- Nutrition --------------------------------------------------------------------------
   const foods = put("foods", FOODS.map(([name, amount, unit, cal, p, c, f]) => ({
-    id: id(), name, aliases: [], serving_amount: amount, serving_unit: unit, calories: cal, protein_g: p, carbs_g: c, fat_g: f, source: "manual",
+    id: id(), name, aliases: [], serving_amount: amount, serving_unit: unit, calories: cal, protein_g: p, carbs_g: c, fat_g: f, source: "typed",
   })));
   const meals = MEALS.map(([name, items, price]) => {
     const sum = (k) => items.reduce((a, [fi, s]) => a + foods[fi][k] * s, 0);

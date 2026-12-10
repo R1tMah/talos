@@ -58,7 +58,7 @@ create table public.foods (
   protein_g numeric not null,
   carbs_g numeric,
   fat_g numeric,
-  source text not null default 'manual'
+  source text not null default 'typed' check (source in ('typed', 'photo_estimate'))
 );
 
 create table public.food_log (
@@ -74,7 +74,7 @@ create table public.food_log (
   protein_g numeric not null,
   carbs_g numeric,
   fat_g numeric,
-  source text not null,
+  source text not null check (source in ('typed', 'photo_estimate', 'saved_meal')),
   saved_meal_name text
 );
 

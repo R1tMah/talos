@@ -1,8 +1,8 @@
 -- Multi-user phase 2: the server acting as one user, no owner fallback, new-user provisioning.
 --
--- Needs 20261211120000_service_scope and 20261211130000_no_owner_fallback applied. Until the
--- owner applies them this file fails (provision_user doesn't exist, and the fallback is still
--- there). Before then, scripts/check-user-isolation.mjs checks the same things on a local copy.
+-- Needs 20261211120000_service_scope, 20261211130000_no_owner_fallback and
+-- 20261211140000_trigger_user_scope applied. Until the owner applies them this file fails
+-- (provision_user doesn't exist, and the fallback is still there). Before then, scripts/check-user-isolation.mjs checks the same things on a local copy.
 --
 -- The app acts as a user by signing a JWT for them: role authenticated (userClient), or role
 -- service_role with the user as sub (serviceClientFor). Here that's the same role and claims
@@ -88,8 +88,33 @@ select pg_temp.put('u', public.undo_action()::text);
 select pg_temp.ok('undo_action() takes the new user''s last action, not the owner''s',
   pg_temp.get('u')::jsonb->>'status' = 'done' and pg_temp.get('u')::jsonb->'action'->>'user_id' = pg_temp.get('new'), left(pg_temp.get('u'), 300));
 
--- ---- The database's own jobs --------------------------------------------------------------
+-- ---- Triggers act for the row's user, whoever writes it (20261211140000) -----------------
+-- The service role acting for the owner writes rows that name the new user. Each trigger
+-- must work on the new user's rows: their phase's targets, their status names, their open
+-- entry for the company, and leave the owner's entry for the same company open.
 reset role;
+insert into public.application_reminders (user_id, noted_date, company, position) values
+  (pg_temp.get('owner')::uuid, '2099-06-01', 'Service Scope Co', 'Engineer'),
+  (pg_temp.get('new')::uuid, '2099-06-01', 'Service Scope Co', 'Engineer');
+update public.application_statuses set name = 'Submitted' where user_id = pg_temp.get('new')::uuid and key = 'applied';
+set local role service_role;
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.get('owner'), 'role', 'service_role')::text, true);
+insert into public.food_log (user_id, logical_date, description, calories, protein_g, source)
+values (pg_temp.get('new')::uuid, '2099-06-05', 'Rice', 200, 4, 'manual');
+insert into public.phases (user_id, name, start_date, calorie_target, protein_target_g)
+values (pg_temp.get('new')::uuid, 'Service scope cut', '2099-06-04', 1234, 140);
+insert into public.applications (user_id, company, position, applied_date, status)
+values (pg_temp.get('new')::uuid, 'Service Scope Co', 'Engineer', '2099-06-05', 'Applied');
+reset role;
+select pg_temp.ok('the new user''s food day has their new phase''s target',
+  (select calorie_target from public.daily_targets where user_id = pg_temp.get('new')::uuid and logical_date = '2099-06-05') = 1234);
+select pg_temp.ok('the new user''s application takes their own status name',
+  (select status from public.applications where user_id = pg_temp.get('new')::uuid and company = 'Service Scope Co') = 'Submitted');
+select pg_temp.ok('the application closes the new user''s entry and not the owner''s',
+  (select application_id is not null from public.application_reminders where user_id = pg_temp.get('new')::uuid and company = 'Service Scope Co')
+  and (select application_id is null from public.application_reminders where user_id = pg_temp.get('owner')::uuid and company = 'Service Scope Co'));
+
+-- ---- The database's own jobs --------------------------------------------------------------
 select pg_temp.ok('the one-argument add_scheduled_reminder is gone',
   to_regprocedure('public.add_scheduled_reminder(text)') is null);
 select pg_temp.ok('every cron job that adds a scheduled reminder names its user',

@@ -277,6 +277,54 @@ await check("provisioning again adds nothing, even after the user emptied a list
 await check("provision_user isn't callable from the API", async () => [(await fails(NEW, "select public.provision_user($1)", [NEW])) === "42501"
   && (await fails(null, "select public.provision_user($1)", [NEW])) === "42501"]);
 
+// ---- Triggers act for the row's user, whoever writes it -----------------------------------
+// Inserts that name the second user, through the service key with no user and through the
+// service role acting for the owner: each trigger must work on the second user's rows and
+// leave every row of the owner's as it was. The owner's future food day is one a targets
+// restore would rewrite, and their open Globex entry one the application triggers could close.
+await one(OWNER, "select public.log_food('2099-01-01', 'Future oats', 300, 10) as r");
+await one(OWNER, "insert into public.application_reminders (noted_date, company, position) values ($1, 'Globex', 'Engineer'), ($1, 'Initech', 'Engineer')", [DAY]);
+await one(OTHER, "insert into public.application_reminders (noted_date, company, position) values ($1, 'Globex', 'Engineer'), ($1, 'Initech', 'Engineer')", [DAY]);
+await one(OTHER, "update public.application_statuses set name = 'Submitted' where key = 'applied'");
+
+async function ownerPrint() {
+  const out = {};
+  for (const t of tables) {
+    if (t === "lc_catalog") continue;
+    out[t] = (await db.query(`select md5(coalesce(string_agg(x::text, '|' order by x::text), '')) as h from public.${t} x where user_id = $1`, [OWNER])).rows[0].h;
+  }
+  return out;
+}
+const triggerCallers = [
+  ["the service key with no user", null, undefined, "Globex", "2099-01-02", 1234],
+  ["the service role acting for the owner", OWNER, "service_role", "Initech", "2099-02-02", 1345],
+];
+for (const [who, sub, role, company, day, calories] of triggerCallers) {
+  const printBefore = await ownerPrint();
+  const err = await as(sub, (tx) => tx.exec(`
+    insert into public.food_log (user_id, logical_date, description, calories, protein_g, source) values ($1, $2, 'Rice', 200, 4, 'manual');
+    insert into public.phases (user_id, name, start_date, calorie_target, protein_target_g) values ($1, 'Cut', $2::date - 1, $3, 140);
+    update public.settings set protein_target_g = protein_target_g + 1 where user_id = $1;
+    insert into public.applications (user_id, company, position, applied_date, status) values ($1, $4, 'Engineer', $2, 'Applied');`
+    .replace(/\$1/g, `'${OTHER}'`).replace(/\$2/g, `'${day}'`).replace(/\$3/g, String(calories)).replace(/\$4/g, `'${company}'`)), role).then(() => null, (e) => e.code ?? e.message);
+  await check(`triggers via ${who}: the second user's rows go in`, async () => [err === null, err]);
+  await check(`triggers via ${who}: every row of the owner's is unchanged`, async () => {
+    const after = await ownerPrint();
+    const diff = Object.keys(printBefore).filter((t) => printBefore[t] !== after[t]);
+    return [diff.length === 0, diff.join(", ")];
+  });
+  await check(`triggers via ${who}: the second user's day has their new phase's target`, async () => {
+    const r = await one(OTHER, "select calorie_target from public.daily_targets where logical_date = $1", [day]);
+    return [r?.calorie_target === calories, JSON.stringify(r)];
+  });
+  await check(`triggers via ${who}: the application takes the second user's status name`, async () =>
+    [(await one(OTHER, "select status from public.applications where company = $1", [company])).status === "Submitted"]);
+  await check(`triggers via ${who}: it closes the second user's ${company} entry, not the owner's`, async () => {
+    const open = async (u) => (await one(u, "select count(*)::int as n from public.open_application_reminders where company = $1", [company])).n;
+    return [(await open(OTHER)) === 0 && (await open(OWNER)) === 1];
+  });
+}
+
 // ---- Report -------------------------------------------------------------------------------
 for (const r of results) console.log(`${r.ok ? "ok  " : "FAIL"} ${r.id}${!r.ok && r.detail ? `\n       ${r.detail}` : ""}`);
 const failed = results.filter((r) => !r.ok).length;

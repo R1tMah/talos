@@ -127,10 +127,14 @@ describe("the migration", () => {
     expect(fn).toContain("current_setting('talos.exact_capture', true)");
     expect(fn).toContain("(cardinality(v_open) = 1 and not v_exact)");
   });
-  it("sorts after every other migration that redefines close_apply_reminders", () => {
+  it("is still in the newest close_apply_reminders: attachments move, exact capture holds", () => {
     const dir = new URL("../../supabase/migrations/", import.meta.url);
-    const others = readdirSync(dir).filter((f) => f !== "20261208150000_job_attachments.sql" && /close_apply_reminders\(\)\s*\nreturns trigger/.test(readFileSync(new URL(f, dir), "utf8")));
-    for (const f of others) expect(f < "20261208150000_job_attachments.sql").toBe(true);
+    const newest = readdirSync(dir).filter((f) => /close_apply_reminders\(\)\s*\nreturns trigger/.test(readFileSync(new URL(f, dir), "utf8"))).sort().at(-1)!;
+    const sql = readFileSync(new URL(newest, dir), "utf8");
+    const fn = /create or replace function public\.close_apply_reminders\(\)[\s\S]*?\$\$;/.exec(sql)?.[0] ?? "";
+    expect(fn).toContain("update public.job_attachments");
+    expect(fn).toContain("'apply', 'job_attachments'");
+    expect(fn).toContain("(cardinality(v_open) = 1 and not v_exact)");
   });
   it("grants no DELETE on the table and nothing to anon", () => {
     expect(migration).not.toMatch(/grant[^;]*delete[^;]*job_attachments/i);

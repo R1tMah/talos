@@ -5,8 +5,10 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ db: null as unknown }));
+const state = vi.hoisted(() => ({ db: null as unknown, actedAs: [] as string[] }));
 vi.mock("@/utils/supabase/admin", () => ({ createAdminClient: () => state.db }));
+// Acting as the token's user: the same fake, with whom it was asked for recorded.
+vi.mock("@/utils/supabase/userClient", () => ({ userClient: (id: string) => (state.actedAs.push(id), state.db) }));
 
 import { POST as capture, OPTIONS as captureOptions } from "@/app/api/extension/capture/route";
 import { POST as undo } from "@/app/api/extension/undo/route";
@@ -33,15 +35,18 @@ describe("extension token", () => {
   });
   it("matches a live hash, never a revoked one, a wrong one or a malformed token", () => {
     const rows = [
-      { id: "r", token_hash: hashToken(OTHER), revoked_at: "2026-11-01" },
-      { id: "l", token_hash: hashToken(TOKEN), revoked_at: null },
+      { id: "r", user_id: "u1", token_hash: hashToken(OTHER), revoked_at: "2026-11-01" },
+      { id: "l", user_id: "u2", token_hash: hashToken(TOKEN), revoked_at: null },
     ];
-    expect(matchToken(TOKEN, rows)).toBe("l");
+    expect(matchToken(TOKEN, rows)).toEqual({ id: "l", userId: "u2" });
     expect(matchToken(OTHER, rows)).toBeNull();
     expect(matchToken(`${TOKEN}x`, rows)).toBeNull();
     expect(matchToken(hashToken(TOKEN), rows)).toBeNull();
     expect(matchToken(null, rows)).toBeNull();
     expect(matchToken(TOKEN, [])).toBeNull();
+  });
+  it("a token row without a user never matches", () => {
+    expect(matchToken(TOKEN, [{ id: "l", user_id: "", token_hash: hashToken(TOKEN), revoked_at: null }])).toBeNull();
   });
 });
 
@@ -136,7 +141,10 @@ describe("decide", () => {
 
 // ---- runCapture with the database faked ----------------------------------------------------------
 type Call = { fn: string; args: Record<string, unknown> };
-function fakeDb(answers: Record<string, unknown>, tokens = [{ id: "tok", token_hash: hashToken(TOKEN), revoked_at: null as string | null }]) {
+function fakeDb(answers: Record<string, unknown>, tokens = [
+  { id: "other", user_id: "user-other", token_hash: hashToken(OTHER), revoked_at: null as string | null },
+  { id: "tok", user_id: "user-tok", token_hash: hashToken(TOKEN), revoked_at: null as string | null },
+]) {
   const calls: Call[] = [];
   const updates: Record<string, unknown>[] = [];
   const db = {
@@ -292,7 +300,7 @@ describe("routes", () => {
   });
 
   it("rejects no token and a revoked token with 401, writing nothing", async () => {
-    const f = fakeDb({}, [{ id: "tok", token_hash: hashToken(TOKEN), revoked_at: "2026-11-30" }]);
+    const f = fakeDb({}, [{ id: "tok", user_id: "user-tok", token_hash: hashToken(TOKEN), revoked_at: "2026-11-30" }]);
     state.db = f.db;
     expect((await capture(post("capture", good))).status).toBe(401);
     expect((await capture(post("capture", good, { authorization: `Bearer ${TOKEN}` }))).status).toBe(401);
@@ -317,11 +325,13 @@ describe("routes", () => {
     expect((await capture(post("capture", good, { authorization: `Bearer ${TOKEN}`, origin: "https://evil.example" }))).status).toBe(403);
     expect(f.calls).toEqual([]);
   });
-  it("saves with a live token, stamps last_used_at, and answers with CORS headers", async () => {
+  it("saves with a live token as the token's user, stamps last_used_at, and answers with CORS headers", async () => {
     const f = fakeDb({ extension_find_matches: [], extension_save_to_apply: savedRow });
     state.db = f.db;
+    state.actedAs = [];
     const res = await capture(post("capture", good, { authorization: `Bearer ${TOKEN}` }));
     expect(res.status).toBe(200);
+    expect(state.actedAs).toEqual(["user-tok"]);
     expect(res.headers.get("access-control-allow-origin")).toBe(EXT);
     expect(await res.json()).toMatchObject({ status: "saved", action_id: savedRow.action_id });
     expect(f.updates).toHaveLength(1);

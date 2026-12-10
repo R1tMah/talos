@@ -4,9 +4,10 @@
 // allowed, since the token is what guards the data.
 
 import { createAdminClient } from "@/utils/supabase/admin";
+import { userClient } from "@/utils/supabase/userClient";
 import { allowedOrigin, corsHeaders } from "./cors";
 import type { Outcome } from "./capture";
-import { checkToken, TokenCheckUnavailable, type ExtensionDb } from "./token";
+import { checkToken, TokenCheckUnavailable, type ExtensionDb, type TokenHit } from "./token";
 
 /** Request bodies above this are refused before parsing (a 200,000-character description is well under it). */
 export const MAX_BODY_BYTES = 1_000_000;
@@ -19,16 +20,24 @@ export async function handleExtension(req: Request, run: (db: ExtensionDb, body:
   const reply = (http: number, body: Record<string, unknown>) => Response.json(body, { status: http, headers });
 
   if (origin && !allowedOrigin(origin)) return reply(403, { status: "refused", error: "Not allowed from this origin." });
-  const db = createAdminClient();
-  if (!db) return reply(500, { status: "error", error: "SUPABASE_SECRET_KEY is not set." });
-  let tokenId: string | null;
+  const admin = createAdminClient();
+  if (!admin) return reply(500, { status: "error", error: "SUPABASE_SECRET_KEY is not set." });
+  let token: TokenHit | null;
   try {
-    tokenId = await checkToken(db, req);
+    token = await checkToken(admin, req);
   } catch (e) {
     if (e instanceof TokenCheckUnavailable) return reply(503, { status: "error", error: "TALOS couldn't check the token just now. Nothing was saved; try again." });
     throw e;
   }
-  if (!tokenId) return reply(401, { status: "unauthorized", error: "Missing or revoked token. Create one at Settings > Extension." });
+  if (!token) return reply(401, { status: "unauthorized", error: "Missing or revoked token. Create one at Settings > Extension." });
+  // Everything after the token check acts as the token's user: RLS applies.
+  let db: ExtensionDb;
+  try {
+    db = userClient(token.userId);
+  } catch (e) {
+    console.error("extension route:", e instanceof Error ? e.message : "error");
+    return reply(500, { status: "error", error: "TALOS can't act for this token's user: SUPABASE_JWT_SIGNING_KEY is not set." });
+  }
 
   const max = opts?.pdfUpTo ?? MAX_BODY_BYTES;
   const length = Number(req.headers.get("content-length") ?? 0);

@@ -127,7 +127,10 @@ describe("OAuth metadata", () => {
 
 // ---- DCR -----------------------------------------------------------------------------------
 describe("dynamic client registration", () => {
-  it.each([GEMINI, "https://oauth-redirect.googleusercontent.com/a/xyz", "https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"])(
+  it.each([
+    GEMINI, "https://oauth-redirect.googleusercontent.com/a/xyz", "https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback",
+    "https://oauth-redirect-sandbox.googleusercontent.com/r/x", "https://oauth-redirect-test.googleusercontent.com/a/x",
+  ])(
     "accepts %s",
     (uri) => expect(allowedRedirect(uri)).toBe(true),
   );
@@ -137,16 +140,32 @@ describe("dynamic client registration", () => {
     "https://evil.example/r/x",
     "https://oauth-redirect.googleusercontent.com.evil.example/r",
     "https://evil.googleusercontent.com/r",
+    "https://script.googleusercontent.com/macros/echo",
+    "https://oauth-redirectevil.googleusercontent.com/r",
+    "https://x.oauth-redirect.googleusercontent.com/r",
     "https://oauth-redirect.googleusercontent.com:8443/r",
     "https://user:pw@claude.ai/cb",
     "https://claude.ai/cb#frag",
     "javascript:alert(1)",
     "not a url",
   ])("refuses %s", async (uri) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(allowedRedirect(uri)).toBe(false);
-    const res = await register(json("/api/oauth/register", { redirect_uris: [GEMINI, uri] }));
+    const res = await register(json("/api/oauth/register", { redirect_uris: [uri] }));
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe("invalid_redirect_uri");
+  });
+
+  it("registers the allowed URIs when others come with them, and logs the ones dropped", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const res = await register(json("/api/oauth/register", { redirect_uris: [GEMINI, "https://evil.example/r/x"], token_endpoint_auth_method: "none" }));
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.redirect_uris).toEqual([GEMINI]);
+    expect(warn.mock.calls[0][0]).toContain("https://evil.example/r/x");
+    // The dropped one can't be used to authorize.
+    const q = new URLSearchParams({ client_id: body.client_id, redirect_uri: "https://evil.example/r/x", response_type: "code", code_challenge: "a".repeat(43), code_challenge_method: "S256" });
+    expect((await authorizeGet(new Request(`${ORIGIN}/api/oauth/authorize?${q}`))).status).toBe(400);
   });
 
   it("a public client gets a client_id and no secret", async () => {

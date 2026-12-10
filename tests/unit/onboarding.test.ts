@@ -133,6 +133,10 @@ describe("onboardingRedirect", () => {
     expect(onboardingRedirect(at("season"), "/settings/tabs")).toBeNull();
     expect(onboardingRedirect(at("season"), "/onboarding")).toBeNull();
   });
+  it("does nothing signed out", () => {
+    expect(onboardingRedirect(at("signup"), "/")).toBeNull();
+    expect(onboardingRedirect(at("install"), "/")).toBeNull();
+  });
   it("never shows onboarding once done", () => {
     expect(onboardingRedirect(at("done"), "/")).toBeNull();
     expect(onboardingRedirect(at("done"), "/onboarding")).toBe("/");

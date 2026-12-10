@@ -35,7 +35,7 @@ export function TabBar() {
   const path = usePathname();
   const elapsed = useElapsed(useWorkoutClock().startedAt ?? undefined);
 
-  if (path === "/login" || path === "/privacy" || path === "/terms") return null;
+  if (path === "/login" || path === "/privacy" || path === "/terms" || path === "/onboarding") return null;
 
   return (
     <nav className="tabbar" aria-label="Main" style={{ gridTemplateColumns: `repeat(${NAV_ITEMS.length}, 1fr)` }}>

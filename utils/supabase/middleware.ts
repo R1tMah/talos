@@ -51,8 +51,13 @@ export const updateSession = async (request: NextRequest) => {
   if (request.nextUrl.pathname === "/api/plaid/sync") return supabaseResponse;
   // Plaid's webhook has no session either; the route verifies Plaid's signature.
   if (request.nextUrl.pathname === "/api/plaid/webhook") return supabaseResponse;
-  // The MCP connector (Claude app): no session; the route checks its ?token= (TALOS_MCP_TOKEN).
+  // The MCP connector: no session; the route checks its ?token= (TALOS_MCP_TOKEN) or an OAuth bearer token.
   if (request.nextUrl.pathname === "/api/mcp") return supabaseResponse;
+  // The connector's OAuth (Gemini): public metadata, client registration and the token endpoint
+  // need no session; /api/oauth/authorize checks the session itself, to send the owner to
+  // /login and back with the whole request, not just the path.
+  if (request.nextUrl.pathname.startsWith("/.well-known/oauth-")) return supabaseResponse;
+  if (request.nextUrl.pathname.startsWith("/api/oauth/")) return supabaseResponse;
   // The Chrome extension (capture, undo): no session; the routes check its bearer token
   // (Settings > Extension) and answer the CORS preflight themselves.
   if (request.nextUrl.pathname.startsWith("/api/extension/")) return supabaseResponse;

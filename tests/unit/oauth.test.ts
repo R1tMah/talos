@@ -1,0 +1,393 @@
+// The connector's OAuth layer (Gemini): metadata, DCR, authorize with the owner's consent, the
+// token endpoint and /api/mcp's bearer check. Stateless: everything is signed with a key derived
+// from TALOS_MCP_TOKEN, so the tests only need that env var and a faked session.
+
+import { createHash } from "node:crypto";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({ session: { status: "signed_out" } as { status: string; userId?: string }, adminCalls: 0 }));
+vi.mock("@/lib/oauth/ownerSession", () => ({ ownerSession: async () => state.session }));
+vi.mock("@/utils/supabase/admin", () => ({
+  createAdminClient: () => {
+    state.adminCalls++;
+    return {};
+  },
+}));
+vi.mock("@/lib/connector/loadCustomTools", () => ({ loadCustomTools: async () => [] }));
+
+import { GET as protectedResource } from "@/app/.well-known/oauth-protected-resource/route";
+import { GET as protectedResourceForMcp } from "@/app/.well-known/oauth-protected-resource/api/mcp/route";
+import { GET as authServer } from "@/app/.well-known/oauth-authorization-server/route";
+import { GET as authorizeGet, POST as authorizePost } from "@/app/api/oauth/authorize/route";
+import { POST as register } from "@/app/api/oauth/register/route";
+import { POST as token } from "@/app/api/oauth/token/route";
+import { GET as mcpGet, POST as mcpPost } from "@/app/api/mcp/route";
+import { allowedRedirect } from "@/lib/oauth/allowedRedirect";
+import { seal } from "@/lib/oauth/seal";
+
+const ORIGIN = "https://talos.example";
+const TOKEN = "t0k3n-".repeat(8);
+const GEMINI = "https://oauth-redirect.googleusercontent.com/r/gemini";
+const OWNER = "owner-uuid";
+const VERIFIER = "v".repeat(20) + "-verifier-" + "x".repeat(30);
+const CHALLENGE = createHash("sha256").update(VERIFIER).digest("base64url");
+
+type Json = Record<string, unknown>;
+
+const json = (path: string, body: unknown) =>
+  new Request(`${ORIGIN}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const form = (path: string, fields: Record<string, string>, headers: Record<string, string> = {}) =>
+  new Request(`${ORIGIN}${path}`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", ...headers }, body: new URLSearchParams(fields).toString() });
+
+async function registerClient(meta: Json = {}): Promise<Json> {
+  const res = await register(json("/api/oauth/register", { client_name: "Gemini", redirect_uris: [GEMINI], token_endpoint_auth_method: "none", ...meta }));
+  expect(res.status).toBe(201);
+  return res.json();
+}
+
+const authorizeUrl = (clientId: string, over: Record<string, string | null> = {}) => {
+  const q = new URLSearchParams();
+  const params: Record<string, string | null> = {
+    response_type: "code", client_id: clientId, redirect_uri: GEMINI, code_challenge: CHALLENGE, code_challenge_method: "S256",
+    state: "st-123", resource: `${ORIGIN}/api/mcp`, ...over,
+  };
+  for (const [k, v] of Object.entries(params)) if (v != null) q.set(k, v);
+  return `${ORIGIN}/api/oauth/authorize?${q}`;
+};
+
+/** Runs authorize as the owner, through the consent page's Allow: the redirect back to the client. */
+async function approve(clientId: string, decision = "allow"): Promise<URL> {
+  state.session = { status: "owner", userId: OWNER };
+  const res = await authorizeGet(new Request(authorizeUrl(clientId)));
+  expect(res.status).toBe(303);
+  const consent = new URL(res.headers.get("location")!);
+  expect(consent.pathname).toBe("/oauth/consent");
+  const post = await authorizePost(form("/api/oauth/authorize", { request: consent.searchParams.get("request")!, decision }, { origin: ORIGIN }));
+  expect(post.status).toBe(303);
+  return new URL(post.headers.get("location")!);
+}
+
+async function codeFor(clientId: string): Promise<string> {
+  return (await approve(clientId)).searchParams.get("code")!;
+}
+
+const exchange = (fields: Record<string, string>, headers: Record<string, string> = {}) => token(form("/api/oauth/token", fields, headers));
+
+async function tokensFor(clientId: string): Promise<Json> {
+  const code = await codeFor(clientId);
+  const res = await exchange({ grant_type: "authorization_code", code, client_id: clientId, redirect_uri: GEMINI, code_verifier: VERIFIER, resource: `${ORIGIN}/api/mcp` });
+  expect(res.status).toBe(200);
+  return res.json();
+}
+
+const INIT = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "gemini", version: "1" } } };
+const mcp = (opts: { bearer?: string; query?: string } = {}) =>
+  mcpPost(
+    new Request(`${ORIGIN}/api/mcp${opts.query ?? ""}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...(opts.bearer ? { authorization: `Bearer ${opts.bearer}` } : {}) },
+      body: JSON.stringify(INIT),
+    }),
+  );
+
+beforeEach(() => {
+  vi.stubEnv("TALOS_MCP_TOKEN", TOKEN);
+  state.session = { status: "signed_out" };
+  state.adminCalls = 0;
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
+
+// ---- Metadata ------------------------------------------------------------------------------
+describe("OAuth metadata", () => {
+  it("protected resource metadata names /api/mcp and this origin as its authorization server, at both paths", async () => {
+    for (const get of [protectedResource, protectedResourceForMcp]) {
+      const res = get(new Request(`${ORIGIN}/.well-known/oauth-protected-resource/api/mcp`));
+      expect(await res.json()).toEqual({ resource: `${ORIGIN}/api/mcp`, authorization_servers: [ORIGIN], bearer_methods_supported: ["header"], resource_name: "TALOS" });
+      expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    }
+  });
+
+  it("authorization server metadata: code + PKCE S256, refresh, DCR, on this origin", async () => {
+    const body = await authServer(new Request(`${ORIGIN}/.well-known/oauth-authorization-server`)).json();
+    expect(body).toMatchObject({
+      issuer: ORIGIN,
+      authorization_endpoint: `${ORIGIN}/api/oauth/authorize`,
+      token_endpoint: `${ORIGIN}/api/oauth/token`,
+      registration_endpoint: `${ORIGIN}/api/oauth/register`,
+      response_types_supported: ["code"],
+      grant_types_supported: ["authorization_code", "refresh_token"],
+      code_challenge_methods_supported: ["S256"],
+    });
+    expect(body.token_endpoint_auth_methods_supported).toContain("none");
+  });
+});
+
+// ---- DCR -----------------------------------------------------------------------------------
+describe("dynamic client registration", () => {
+  it.each([GEMINI, "https://oauth-redirect.googleusercontent.com/a/xyz", "https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"])(
+    "accepts %s",
+    (uri) => expect(allowedRedirect(uri)).toBe(true),
+  );
+
+  it.each([
+    "http://oauth-redirect.googleusercontent.com/r/x",
+    "https://evil.example/r/x",
+    "https://oauth-redirect.googleusercontent.com.evil.example/r",
+    "https://evil.googleusercontent.com/r",
+    "https://oauth-redirect.googleusercontent.com:8443/r",
+    "https://user:pw@claude.ai/cb",
+    "https://claude.ai/cb#frag",
+    "javascript:alert(1)",
+    "not a url",
+  ])("refuses %s", async (uri) => {
+    expect(allowedRedirect(uri)).toBe(false);
+    const res = await register(json("/api/oauth/register", { redirect_uris: [GEMINI, uri] }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("invalid_redirect_uri");
+  });
+
+  it("a public client gets a client_id and no secret", async () => {
+    const c = await registerClient();
+    expect(c).toMatchObject({ client_name: "Gemini", redirect_uris: [GEMINI], token_endpoint_auth_method: "none" });
+    expect(c.client_secret).toBeUndefined();
+    expect(typeof c.client_id).toBe("string");
+  });
+
+  it("with no auth method, the RFC default client_secret_basic applies and a secret is issued", async () => {
+    const c = await registerClient({ token_endpoint_auth_method: undefined });
+    expect(c.token_endpoint_auth_method).toBe("client_secret_basic");
+    expect(typeof c.client_secret).toBe("string");
+  });
+
+  it("refuses no redirect URIs, unknown grants and a non-object body", async () => {
+    for (const body of [{ redirect_uris: [] }, { redirect_uris: [GEMINI], grant_types: ["password"] }, [GEMINI], { redirect_uris: [GEMINI], token_endpoint_auth_method: "private_key_jwt" }]) {
+      expect((await register(json("/api/oauth/register", body))).status).toBe(400);
+    }
+  });
+
+  it("registers nothing when TALOS_MCP_TOKEN is unset", async () => {
+    vi.stubEnv("TALOS_MCP_TOKEN", "");
+    expect((await register(json("/api/oauth/register", { redirect_uris: [GEMINI] }))).status).toBe(503);
+  });
+});
+
+// ---- Authorize -----------------------------------------------------------------------------
+describe("authorize", () => {
+  it("signed out: to /login, with the whole authorize URL as next", async () => {
+    const { client_id } = await registerClient();
+    const url = authorizeUrl(client_id as string);
+    const res = await authorizeGet(new Request(url));
+    expect(res.status).toBe(303);
+    const loc = new URL(res.headers.get("location")!);
+    expect(loc.pathname).toBe("/login");
+    const u = new URL(url);
+    expect(loc.searchParams.get("next")).toBe(u.pathname + u.search);
+  });
+
+  it("as someone other than the owner: a plain page, no consent and no code", async () => {
+    const { client_id } = await registerClient();
+    state.session = { status: "not_owner" };
+    const res = await authorizeGet(new Request(authorizeUrl(client_id as string)));
+    expect(res.status).toBe(403);
+    expect(res.headers.get("location")).toBeNull();
+    expect(await res.text()).toContain("This TALOS belongs to someone else.");
+  });
+
+  it("as the owner: consent, then Allow sends a code and the state back to the registered redirect", async () => {
+    const { client_id } = await registerClient();
+    const back = await approve(client_id as string);
+    expect(`${back.origin}${back.pathname}`).toBe(GEMINI);
+    expect(back.searchParams.get("code")).toBeTruthy();
+    expect(back.searchParams.get("state")).toBe("st-123");
+    expect(back.searchParams.get("iss")).toBe(ORIGIN);
+  });
+
+  it("Cancel sends access_denied and no code", async () => {
+    const { client_id } = await registerClient();
+    const back = await approve(client_id as string, "cancel");
+    expect(back.searchParams.get("error")).toBe("access_denied");
+    expect(back.searchParams.get("code")).toBeNull();
+  });
+
+  it("an unknown client or unregistered redirect is a page, never a redirect", async () => {
+    const { client_id } = await registerClient();
+    state.session = { status: "owner", userId: OWNER };
+    for (const url of [authorizeUrl("forged"), authorizeUrl(client_id as string, { redirect_uri: "https://oauth-redirect.googleusercontent.com/r/other" })]) {
+      const res = await authorizeGet(new Request(url));
+      expect(res.status).toBe(400);
+      expect(res.headers.get("location")).toBeNull();
+    }
+  });
+
+  it.each([
+    ["no PKCE", { code_challenge: null }, "invalid_request"],
+    ["plain PKCE", { code_challenge_method: "plain" }, "invalid_request"],
+    ["response_type=token", { response_type: "token" }, "unsupported_response_type"],
+    ["another resource", { resource: "https://elsewhere.example/api/mcp" }, "invalid_target"],
+  ])("%s: an error back to the client, with its state", async (_, over, error) => {
+    const { client_id } = await registerClient();
+    state.session = { status: "owner", userId: OWNER };
+    const res = await authorizeGet(new Request(authorizeUrl(client_id as string, over)));
+    const back = new URL(res.headers.get("location")!);
+    expect(`${back.origin}${back.pathname}`).toBe(GEMINI);
+    expect(back.searchParams.get("error")).toBe(error);
+    expect(back.searchParams.get("state")).toBe("st-123");
+  });
+
+  it("the consent POST is refused cross-site, for another sign-in, or with a forged request", async () => {
+    const { client_id } = await registerClient();
+    state.session = { status: "owner", userId: OWNER };
+    const res = await authorizeGet(new Request(authorizeUrl(client_id as string)));
+    const request = new URL(res.headers.get("location")!).searchParams.get("request")!;
+    expect((await authorizePost(form("/api/oauth/authorize", { request, decision: "allow" }, { origin: "https://evil.example" }))).status).toBe(403);
+    expect((await authorizePost(form("/api/oauth/authorize", { request: `${request}x`, decision: "allow" }, { origin: ORIGIN }))).status).toBe(400);
+    state.session = { status: "owner", userId: "other-owner-session" };
+    expect((await authorizePost(form("/api/oauth/authorize", { request, decision: "allow" }, { origin: ORIGIN }))).status).toBe(403);
+    state.session = { status: "not_owner" };
+    expect((await authorizePost(form("/api/oauth/authorize", { request, decision: "allow" }, { origin: ORIGIN }))).status).toBe(403);
+    state.session = { status: "signed_out" };
+    expect((await authorizePost(form("/api/oauth/authorize", { request, decision: "allow" }, { origin: ORIGIN }))).status).toBe(401);
+  });
+});
+
+// ---- Token ---------------------------------------------------------------------------------
+describe("token endpoint", () => {
+  it("a code with the right PKCE verifier gets an access token and a refresh token", async () => {
+    const { client_id } = await registerClient();
+    const t = await tokensFor(client_id as string);
+    expect(t).toMatchObject({ token_type: "Bearer", expires_in: 3600 });
+    expect(typeof t.access_token).toBe("string");
+    expect(typeof t.refresh_token).toBe("string");
+  });
+
+  it("a wrong verifier is invalid_grant", async () => {
+    const { client_id } = await registerClient();
+    const code = await codeFor(client_id as string);
+    const res = await exchange({ grant_type: "authorization_code", code, client_id: client_id as string, redirect_uri: GEMINI, code_verifier: "w".repeat(43) });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("invalid_grant");
+  });
+
+  it("a code older than 5 minutes is invalid_grant", async () => {
+    const { client_id } = await registerClient();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-09T12:00:00Z"));
+    const code = await codeFor(client_id as string);
+    const fields = { grant_type: "authorization_code", code, client_id: client_id as string, redirect_uri: GEMINI, code_verifier: VERIFIER };
+    vi.setSystemTime(new Date("2026-12-09T12:04:50Z"));
+    expect((await exchange(fields)).status).toBe(200);
+    vi.setSystemTime(new Date("2026-12-09T12:05:01Z"));
+    const res = await exchange(fields);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("invalid_grant");
+  });
+
+  it("another client's code, or the wrong redirect, is invalid_grant", async () => {
+    const a = await registerClient();
+    const b = await registerClient({ client_name: "Other" });
+    const code = await codeFor(a.client_id as string);
+    const base = { grant_type: "authorization_code", code, code_verifier: VERIFIER };
+    const wrongClient = await exchange({ ...base, client_id: b.client_id as string, redirect_uri: GEMINI });
+    expect(wrongClient.status).toBe(400);
+    expect((await wrongClient.json()).error).toBe("invalid_grant");
+    const wrongRedirect = await exchange({ ...base, client_id: a.client_id as string, redirect_uri: "https://oauth-redirect.googleusercontent.com/r/other" });
+    expect(wrongRedirect.status).toBe(400);
+    expect((await wrongRedirect.json()).error).toBe("invalid_grant");
+  });
+
+  it("a forged client_id is invalid_client", async () => {
+    const res = await exchange({ grant_type: "authorization_code", code: "x", client_id: "forged", code_verifier: VERIFIER });
+    expect(res.status).toBe(401);
+    expect((await res.json()).error).toBe("invalid_client");
+  });
+
+  it("a confidential client must send its secret (Basic or in the form)", async () => {
+    const c = await registerClient({ token_endpoint_auth_method: "client_secret_basic" });
+    const id = c.client_id as string;
+    const secret = c.client_secret as string;
+    const fields = (code: string) => ({ grant_type: "authorization_code", code, redirect_uri: GEMINI, code_verifier: VERIFIER });
+    expect((await exchange({ ...fields(await codeFor(id)), client_id: id })).status).toBe(401);
+    expect((await exchange({ ...fields(await codeFor(id)), client_id: id, client_secret: "nope" })).status).toBe(401);
+    const basic = Buffer.from(`${encodeURIComponent(id)}:${encodeURIComponent(secret)}`).toString("base64");
+    expect((await exchange(fields(await codeFor(id)), { authorization: `Basic ${basic}` })).status).toBe(200);
+    expect((await exchange({ ...fields(await codeFor(id)), client_id: id, client_secret: secret })).status).toBe(200);
+  });
+
+  it("a refresh token gets a new access token; an access token can't stand in for it", async () => {
+    const { client_id } = await registerClient();
+    const t = await tokensFor(client_id as string);
+    const res = await exchange({ grant_type: "refresh_token", refresh_token: t.refresh_token as string, client_id: client_id as string });
+    expect(res.status).toBe(200);
+    const fresh = await res.json();
+    expect((await mcp({ bearer: fresh.access_token })).status).toBe(200);
+    const wrong = await exchange({ grant_type: "refresh_token", refresh_token: t.access_token as string, client_id: client_id as string });
+    expect(wrong.status).toBe(400);
+    const other = await registerClient({ client_name: "Other" });
+    expect((await exchange({ grant_type: "refresh_token", refresh_token: t.refresh_token as string, client_id: other.client_id as string })).status).toBe(400);
+  });
+
+  it("a code can't be used as an access token", async () => {
+    const { client_id } = await registerClient();
+    expect((await mcp({ bearer: await codeFor(client_id as string) })).status).toBe(401);
+  });
+});
+
+// ---- /api/mcp ------------------------------------------------------------------------------
+describe("/api/mcp with OAuth", () => {
+  it("a bearer access token is let in", async () => {
+    const { client_id } = await registerClient();
+    const t = await tokensFor(client_id as string);
+    const res = await mcp({ bearer: t.access_token as string });
+    expect(res.status).toBe(200);
+    expect((await res.json()).result.serverInfo).toMatchObject({ name: "talos" });
+  });
+
+  it("?token= still works, unchanged", async () => {
+    expect((await mcp({ query: `?token=${TOKEN}` })).status).toBe(200);
+  });
+
+  it("with neither: 401 with WWW-Authenticate pointing at the resource metadata, before the database", async () => {
+    const res = await mcp();
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toBe(`Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/api/mcp"`);
+    expect(state.adminCalls).toBe(0);
+    const get = await mcpGet(new Request(`${ORIGIN}/api/mcp`));
+    expect(get.status).toBe(401);
+    expect(get.headers.get("www-authenticate")).toContain("resource_metadata=");
+  });
+
+  it("a tampered token is 401 invalid_token", async () => {
+    const { client_id } = await registerClient();
+    const t = (await tokensFor(client_id as string)).access_token as string;
+    const [body, sig] = t.split(".");
+    const payload = JSON.parse(Buffer.from(body, "base64url").toString());
+    const forged = `${Buffer.from(JSON.stringify({ ...payload, exp: payload.exp + 86400 * 365 })).toString("base64url")}.${sig}`;
+    const res = await mcp({ bearer: forged });
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toContain('error="invalid_token"');
+    expect(state.adminCalls).toBe(0);
+  });
+
+  it("an expired token is 401", async () => {
+    const { client_id } = await registerClient();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-09T12:00:00Z"));
+    const t = (await tokensFor(client_id as string)).access_token as string;
+    vi.setSystemTime(new Date("2026-12-09T12:59:00Z"));
+    expect((await mcp({ bearer: t })).status).toBe(200);
+    vi.setSystemTime(new Date("2026-12-09T13:00:01Z"));
+    expect((await mcp({ bearer: t })).status).toBe(401);
+  });
+
+  it("a token for another resource, or signed before TALOS_MCP_TOKEN rotated, is 401", async () => {
+    const elsewhere = await seal("access", { aud: "https://elsewhere.example/api/mcp", cid: "x" }, 3600);
+    expect((await mcp({ bearer: elsewhere! })).status).toBe(401);
+    const { client_id } = await registerClient();
+    const t = (await tokensFor(client_id as string)).access_token as string;
+    vi.stubEnv("TALOS_MCP_TOKEN", "n3w-t0k3n-".repeat(4));
+    expect((await mcp({ bearer: t })).status).toBe(401);
+  });
+});

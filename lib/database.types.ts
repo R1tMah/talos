@@ -44,16 +44,19 @@ export type Database = {
           id: number
           texts: Json
           updated_at: string
+          user_id: string
         }
         Insert: {
           id?: number
           texts?: Json
           updated_at?: string
+          user_id?: string
         }
         Update: {
           id?: number
           texts?: Json
           updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -69,6 +72,7 @@ export type Database = {
           table_name: string
           tool: string
           undone_at: string | null
+          user_id: string
         }
         Insert: {
           after?: Json | null
@@ -81,6 +85,7 @@ export type Database = {
           table_name: string
           tool: string
           undone_at?: string | null
+          user_id?: string
         }
         Update: {
           after?: Json | null
@@ -93,6 +98,7 @@ export type Database = {
           table_name?: string
           tool?: string
           undone_at?: string | null
+          user_id?: string
         }
         Relationships: [
           {
@@ -113,6 +119,7 @@ export type Database = {
           input_tokens: number
           model: string
           output_tokens: number
+          user_id: string
         }
         Insert: {
           cache_creation_input_tokens?: number
@@ -122,6 +129,7 @@ export type Database = {
           input_tokens: number
           model: string
           output_tokens: number
+          user_id?: string
         }
         Update: {
           cache_creation_input_tokens?: number
@@ -131,6 +139,7 @@ export type Database = {
           input_tokens?: number
           model?: string
           output_tokens?: number
+          user_id?: string
         }
         Relationships: []
       }
@@ -147,6 +156,7 @@ export type Database = {
           position: string
           posting_url: string | null
           reminder_id: string | null
+          user_id: string
         }
         Insert: {
           application_id?: string | null
@@ -160,6 +170,7 @@ export type Database = {
           position: string
           posting_url?: string | null
           reminder_id?: string | null
+          user_id?: string
         }
         Update: {
           application_id?: string | null
@@ -173,6 +184,7 @@ export type Database = {
           position?: string
           posting_url?: string | null
           reminder_id?: string | null
+          user_id?: string
         }
         Relationships: [
           {
@@ -199,6 +211,7 @@ export type Database = {
           template_id: string | null
           tex: string | null
           tex_hash: string | null
+          user_id: string
         }
         Insert: {
           application_id?: string | null
@@ -214,6 +227,7 @@ export type Database = {
           template_id?: string | null
           tex?: string | null
           tex_hash?: string | null
+          user_id?: string
         }
         Update: {
           application_id?: string | null
@@ -229,6 +243,7 @@ export type Database = {
           template_id?: string | null
           tex?: string | null
           tex_hash?: string | null
+          user_id?: string
         }
         Relationships: [
           {
@@ -268,6 +283,7 @@ export type Database = {
           reminder_id: string | null
           resume_name: string | null
           status: string
+          user_id: string
         }
         Insert: {
           applied_date: string
@@ -282,6 +298,7 @@ export type Database = {
           reminder_id?: string | null
           resume_name?: string | null
           status: string
+          user_id?: string
         }
         Update: {
           applied_date?: string
@@ -296,6 +313,7 @@ export type Database = {
           reminder_id?: string | null
           resume_name?: string | null
           status?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -307,6 +325,7 @@ export type Database = {
           id: string
           label: string
           start_date: string
+          user_id: string
         }
         Insert: {
           created_at?: string
@@ -315,6 +334,7 @@ export type Database = {
           id?: string
           label: string
           start_date: string
+          user_id?: string
         }
         Update: {
           created_at?: string
@@ -323,6 +343,7 @@ export type Database = {
           id?: string
           label?: string
           start_date?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -335,6 +356,7 @@ export type Database = {
           edited_at: string | null
           id: string
           parent_id: string | null
+          user_id: string
         }
         Insert: {
           body: string
@@ -344,6 +366,7 @@ export type Database = {
           edited_at?: string | null
           id?: string
           parent_id?: string | null
+          user_id?: string
         }
         Update: {
           body?: string
@@ -353,6 +376,7 @@ export type Database = {
           edited_at?: string | null
           id?: string
           parent_id?: string | null
+          user_id?: string
         }
         Relationships: [
           {
@@ -383,6 +407,7 @@ export type Database = {
           logical_date: string | null
           outcome: string | null
           score: string | null
+          user_id: string
         }
         Insert: {
           application_id?: string | null
@@ -395,6 +420,7 @@ export type Database = {
           logical_date?: string | null
           outcome?: string | null
           score?: string | null
+          user_id?: string
         }
         Update: {
           application_id?: string | null
@@ -407,6 +433,7 @@ export type Database = {
           logical_date?: string | null
           outcome?: string | null
           score?: string | null
+          user_id?: string
         }
         Relationships: [
           {
@@ -426,6 +453,7 @@ export type Database = {
           id: string
           logical_date: string
           plaid_item: string | null
+          user_id: string
         }
         Insert: {
           balance: number
@@ -434,6 +462,7 @@ export type Database = {
           id?: string
           logical_date: string
           plaid_item?: string | null
+          user_id?: string
         }
         Update: {
           balance?: number
@@ -442,6 +471,7 @@ export type Database = {
           id?: string
           logical_date?: string
           plaid_item?: string | null
+          user_id?: string
         }
         Relationships: [
           {
@@ -461,6 +491,7 @@ export type Database = {
           game_url: string
           id: string
           updated_at: string
+          user_id: string
         }
         Insert: {
           body: string
@@ -469,6 +500,7 @@ export type Database = {
           game_url: string
           id?: string
           updated_at?: string
+          user_id?: string
         }
         Update: {
           body?: string
@@ -477,6 +509,7 @@ export type Database = {
           game_url?: string
           id?: string
           updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -496,6 +529,7 @@ export type Database = {
           replaced_at: string | null
           scheduled_date: string | null
           title: string
+          user_id: string
         }
         Insert: {
           bullets: string[]
@@ -512,6 +546,7 @@ export type Database = {
           replaced_at?: string | null
           scheduled_date?: string | null
           title: string
+          user_id?: string
         }
         Update: {
           bullets?: string[]
@@ -528,6 +563,7 @@ export type Database = {
           replaced_at?: string | null
           scheduled_date?: string | null
           title?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -544,6 +580,7 @@ export type Database = {
           target_date: string | null
           title: string | null
           topic: string
+          user_id: string
         }
         Insert: {
           cadence: number[]
@@ -557,6 +594,7 @@ export type Database = {
           target_date?: string | null
           title?: string | null
           topic: string
+          user_id?: string
         }
         Update: {
           cadence?: number[]
@@ -570,6 +608,7 @@ export type Database = {
           target_date?: string | null
           title?: string | null
           topic?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -585,6 +624,7 @@ export type Database = {
           read_only: boolean
           status: string
           title: string
+          user_id: string
           version: number
           why: string | null
         }
@@ -599,6 +639,7 @@ export type Database = {
           read_only: boolean
           status?: string
           title: string
+          user_id?: string
           version: number
           why?: string | null
         }
@@ -613,15 +654,16 @@ export type Database = {
           read_only?: boolean
           status?: string
           title?: string
+          user_id?: string
           version?: number
           why?: string | null
         }
         Relationships: []
       }
       daily_targets: {
-        Row: { calorie_target: number; logical_date: string; protein_target_g: number; updated_at: string }
-        Insert: { calorie_target: number; logical_date: string; protein_target_g: number; updated_at?: string }
-        Update: { calorie_target?: number; logical_date?: string; protein_target_g?: number; updated_at?: string }
+        Row: { calorie_target: number; logical_date: string; protein_target_g: number; updated_at: string; user_id: string }
+        Insert: { calorie_target: number; logical_date: string; protein_target_g: number; updated_at?: string; user_id?: string }
+        Update: { calorie_target?: number; logical_date?: string; protein_target_g?: number; updated_at?: string; user_id?: string }
         Relationships: []
       }
       eod_answers: {
@@ -633,6 +675,7 @@ export type Database = {
           logical_date: string
           prompt: string
           question_id: string | null
+          user_id: string
         }
         Insert: {
           body: string
@@ -642,6 +685,7 @@ export type Database = {
           logical_date: string
           prompt: string
           question_id?: string | null
+          user_id?: string
         }
         Update: {
           body?: string
@@ -651,6 +695,7 @@ export type Database = {
           logical_date?: string
           prompt?: string
           question_id?: string | null
+          user_id?: string
         }
         Relationships: [
           {
@@ -670,6 +715,7 @@ export type Database = {
           position: number
           prompt: string
           target: string
+          user_id: string
         }
         Insert: {
           created_at?: string
@@ -678,6 +724,7 @@ export type Database = {
           position?: number
           prompt: string
           target: string
+          user_id?: string
         }
         Update: {
           created_at?: string
@@ -686,6 +733,7 @@ export type Database = {
           position?: number
           prompt?: string
           target?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -696,6 +744,7 @@ export type Database = {
           deleted_at: string | null
           id: string
           name: string
+          user_id: string
         }
         Insert: {
           aliases?: string[]
@@ -703,6 +752,7 @@ export type Database = {
           deleted_at?: string | null
           id?: string
           name: string
+          user_id?: string
         }
         Update: {
           aliases?: string[]
@@ -710,6 +760,7 @@ export type Database = {
           deleted_at?: string | null
           id?: string
           name?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -726,6 +777,7 @@ export type Database = {
           pending: boolean
           plaid_item: string | null
           plaid_transaction_id: string | null
+          user_id: string
         }
         Insert: {
           amount: number
@@ -739,6 +791,7 @@ export type Database = {
           pending?: boolean
           plaid_item?: string | null
           plaid_transaction_id?: string | null
+          user_id?: string
         }
         Update: {
           amount?: number
@@ -752,6 +805,7 @@ export type Database = {
           pending?: boolean
           plaid_item?: string | null
           plaid_transaction_id?: string | null
+          user_id?: string
         }
         Relationships: [
           {
@@ -784,6 +838,7 @@ export type Database = {
           saved_meal_name: string | null
           source: string
           unit: string | null
+          user_id: string
         }
         Insert: {
           amount?: number | null
@@ -805,6 +860,7 @@ export type Database = {
           saved_meal_name?: string | null
           source: string
           unit?: string | null
+          user_id?: string
         }
         Update: {
           amount?: number | null
@@ -826,6 +882,7 @@ export type Database = {
           saved_meal_name?: string | null
           source?: string
           unit?: string | null
+          user_id?: string
         }
         Relationships: [
           {
@@ -851,6 +908,7 @@ export type Database = {
           serving_amount: number
           serving_unit: string
           source: string
+          user_id: string
         }
         Insert: {
           aliases?: string[]
@@ -865,6 +923,7 @@ export type Database = {
           serving_amount: number
           serving_unit: string
           source?: string
+          user_id?: string
         }
         Update: {
           aliases?: string[]
@@ -879,6 +938,7 @@ export type Database = {
           serving_amount?: number
           serving_unit?: string
           source?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -886,14 +946,17 @@ export type Database = {
         Row: {
           action_id: string
           capture_action_id: string
+          user_id: string
         }
         Insert: {
           action_id: string
           capture_action_id: string
+          user_id?: string
         }
         Update: {
           action_id?: string
           capture_action_id?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -904,6 +967,7 @@ export type Database = {
           last_used_at: string | null
           revoked_at: string | null
           token_hash: string
+          user_id: string
         }
         Insert: {
           created_at?: string
@@ -911,6 +975,7 @@ export type Database = {
           last_used_at?: string | null
           revoked_at?: string | null
           token_hash: string
+          user_id?: string
         }
         Update: {
           created_at?: string
@@ -918,6 +983,7 @@ export type Database = {
           last_used_at?: string | null
           revoked_at?: string | null
           token_hash?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -926,16 +992,19 @@ export type Database = {
           deleted_at: string | null
           id: string
           pictures_removed_at: string | null
+          user_id: string
         }
         Insert: {
           deleted_at?: string | null
           id: string
           pictures_removed_at?: string | null
+          user_id?: string
         }
         Update: {
           deleted_at?: string | null
           id?: string
           pictures_removed_at?: string | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -948,6 +1017,7 @@ export type Database = {
           emailed_at: string | null
           id: string
           opened_at: string | null
+          user_id: string
           written_at: string
         }
         Insert: {
@@ -958,6 +1028,7 @@ export type Database = {
           emailed_at?: string | null
           id?: string
           opened_at?: string | null
+          user_id?: string
           written_at?: string
         }
         Update: {
@@ -968,6 +1039,7 @@ export type Database = {
           emailed_at?: string | null
           id?: string
           opened_at?: string | null
+          user_id?: string
           written_at?: string
         }
         Relationships: []
@@ -979,6 +1051,7 @@ export type Database = {
           refresh_token: string
           scope: string
           updated_at: string
+          user_id: string
         }
         Insert: {
           email?: string | null
@@ -986,6 +1059,7 @@ export type Database = {
           refresh_token: string
           scope: string
           updated_at?: string
+          user_id?: string
         }
         Update: {
           email?: string | null
@@ -993,19 +1067,20 @@ export type Database = {
           refresh_token?: string
           scope?: string
           updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
       inbox_messages: {
-        Row: { created_at: string; kind: string; message_id: string; received_at: string | null }
-        Insert: { created_at?: string; kind: string; message_id: string; received_at?: string | null }
-        Update: { created_at?: string; kind?: string; message_id?: string; received_at?: string | null }
+        Row: { created_at: string; kind: string; message_id: string; received_at: string | null; user_id: string }
+        Insert: { created_at?: string; kind: string; message_id: string; received_at?: string | null; user_id?: string }
+        Update: { created_at?: string; kind?: string; message_id?: string; received_at?: string | null; user_id?: string }
         Relationships: []
       }
       inbox_scan: {
-        Row: { enabled: boolean; id: number; last_error: string | null; last_scanned_at: string | null; started_at: string; updated_at: string }
-        Insert: { enabled?: boolean; id?: number; last_error?: string | null; last_scanned_at?: string | null; started_at?: string; updated_at?: string }
-        Update: { enabled?: boolean; id?: number; last_error?: string | null; last_scanned_at?: string | null; started_at?: string; updated_at?: string }
+        Row: { enabled: boolean; id: number; last_error: string | null; last_scanned_at: string | null; started_at: string; updated_at: string; user_id: string }
+        Insert: { enabled?: boolean; id?: number; last_error?: string | null; last_scanned_at?: string | null; started_at?: string; updated_at?: string; user_id?: string }
+        Update: { enabled?: boolean; id?: number; last_error?: string | null; last_scanned_at?: string | null; started_at?: string; updated_at?: string; user_id?: string }
         Relationships: []
       }
       pending_inbox_updates: {
@@ -1021,6 +1096,7 @@ export type Database = {
           role: string | null
           sender: string | null
           subject: string | null
+          user_id: string
         }
         Insert: {
           application_id?: string | null
@@ -1034,6 +1110,7 @@ export type Database = {
           role?: string | null
           sender?: string | null
           subject?: string | null
+          user_id?: string
         }
         Update: {
           application_id?: string | null
@@ -1047,6 +1124,7 @@ export type Database = {
           role?: string | null
           sender?: string | null
           subject?: string | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -1067,6 +1145,7 @@ export type Database = {
           reminder_id: string | null
           updated_at: string
           url: string | null
+          user_id: string
         }
         Insert: {
           application_id?: string | null
@@ -1084,6 +1163,7 @@ export type Database = {
           reminder_id?: string | null
           updated_at?: string
           url?: string | null
+          user_id?: string
         }
         Update: {
           application_id?: string | null
@@ -1101,6 +1181,7 @@ export type Database = {
           reminder_id?: string | null
           updated_at?: string
           url?: string | null
+          user_id?: string
         }
         Relationships: [
           {
@@ -1162,6 +1243,7 @@ export type Database = {
           result: string | null
           title: string
           topic: string | null
+          user_id: string
         }
         Insert: {
           catalog_id?: string | null
@@ -1178,6 +1260,7 @@ export type Database = {
           result?: string | null
           title: string
           topic?: string | null
+          user_id?: string
         }
         Update: {
           catalog_id?: string | null
@@ -1194,6 +1277,7 @@ export type Database = {
           result?: string | null
           title?: string
           topic?: string | null
+          user_id?: string
         }
         Relationships: [
           {
@@ -1217,6 +1301,7 @@ export type Database = {
           recommended_by: string | null
           status: string
           title: string
+          user_id: string
         }
         Insert: {
           category: string
@@ -1229,6 +1314,7 @@ export type Database = {
           recommended_by?: string | null
           status?: string
           title: string
+          user_id?: string
         }
         Update: {
           category?: string
@@ -1241,6 +1327,7 @@ export type Database = {
           recommended_by?: string | null
           status?: string
           title?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -1250,18 +1337,21 @@ export type Database = {
           created_at: string
           id: string
           message_id: string
+          user_id: string
         }
         Insert: {
           cards: Json
           created_at?: string
           id?: string
           message_id: string
+          user_id?: string
         }
         Update: {
           cards?: Json
           created_at?: string
           id?: string
           message_id?: string
+          user_id?: string
         }
         Relationships: [
           {
@@ -1286,6 +1376,7 @@ export type Database = {
           tab: string | null
           text: string
           tool_calls: Json | null
+          user_id: string
         }
         Insert: {
           client_msg_id: string
@@ -1299,6 +1390,7 @@ export type Database = {
           tab?: string | null
           text: string
           tool_calls?: Json | null
+          user_id?: string
         }
         Update: {
           client_msg_id?: string
@@ -1312,6 +1404,7 @@ export type Database = {
           tab?: string | null
           text?: string
           tool_calls?: Json | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -1322,6 +1415,7 @@ export type Database = {
           id: string
           module_id: string
           role: string
+          user_id: string
         }
         Insert: {
           content: string
@@ -1329,6 +1423,7 @@ export type Database = {
           id?: string
           module_id: string
           role: string
+          user_id?: string
         }
         Update: {
           content?: string
@@ -1336,6 +1431,7 @@ export type Database = {
           id?: string
           module_id?: string
           role?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -1345,6 +1441,7 @@ export type Database = {
           created_at: string
           snapshot_date: string
           total: number
+          user_id: string
           vanguard: number | null
         }
         Insert: {
@@ -1352,6 +1449,7 @@ export type Database = {
           created_at?: string
           snapshot_date: string
           total: number
+          user_id?: string
           vanguard?: number | null
         }
         Update: {
@@ -1359,6 +1457,7 @@ export type Database = {
           created_at?: string
           snapshot_date?: string
           total?: number
+          user_id?: string
           vanguard?: number | null
         }
         Relationships: []
@@ -1372,6 +1471,7 @@ export type Database = {
           id: string
           kind: string
           logical_date: string
+          user_id: string
         }
         Insert: {
           body: string
@@ -1381,6 +1481,7 @@ export type Database = {
           id?: string
           kind: string
           logical_date: string
+          user_id?: string
         }
         Update: {
           body?: string
@@ -1390,6 +1491,7 @@ export type Database = {
           id?: string
           kind?: string
           logical_date?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -1402,6 +1504,7 @@ export type Database = {
           message_id: string | null
           tool: string
           used_at: string | null
+          user_id: string
         }
         Insert: {
           args: Json
@@ -1411,6 +1514,7 @@ export type Database = {
           message_id?: string | null
           tool: string
           used_at?: string | null
+          user_id?: string
         }
         Update: {
           args?: Json
@@ -1420,6 +1524,7 @@ export type Database = {
           message_id?: string | null
           tool?: string
           used_at?: string | null
+          user_id?: string
         }
         Relationships: [
           {
@@ -1442,6 +1547,7 @@ export type Database = {
           name: string | null
           protein_target_g: number | null
           start_date: string
+          user_id: string
         }
         Insert: {
           calorie_target?: number | null
@@ -1453,6 +1559,7 @@ export type Database = {
           name?: string | null
           protein_target_g?: number | null
           start_date: string
+          user_id?: string
         }
         Update: {
           calorie_target?: number | null
@@ -1464,6 +1571,7 @@ export type Database = {
           name?: string | null
           protein_target_g?: number | null
           start_date?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -1480,6 +1588,7 @@ export type Database = {
           kind: string
           last_synced_at: string | null
           status: string
+          user_id: string
         }
         Insert: {
           access_token: string
@@ -1493,6 +1602,7 @@ export type Database = {
           kind: string
           last_synced_at?: string | null
           status?: string
+          user_id?: string
         }
         Update: {
           access_token?: string
@@ -1506,6 +1616,7 @@ export type Database = {
           kind?: string
           last_synced_at?: string | null
           status?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -1517,6 +1628,7 @@ export type Database = {
           id: string
           plan_id: string
           position: number
+          user_id: string
         }
         Insert: {
           created_at?: string
@@ -1525,6 +1637,7 @@ export type Database = {
           id?: string
           plan_id: string
           position: number
+          user_id?: string
         }
         Update: {
           created_at?: string
@@ -1533,6 +1646,7 @@ export type Database = {
           id?: string
           plan_id?: string
           position?: number
+          user_id?: string
         }
         Relationships: [
           {
@@ -1557,18 +1671,21 @@ export type Database = {
           deleted_at: string | null
           id: string
           name: string
+          user_id: string
         }
         Insert: {
           created_at?: string
           deleted_at?: string | null
           id?: string
           name: string
+          user_id?: string
         }
         Update: {
           created_at?: string
           deleted_at?: string | null
           id?: string
           name?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -1577,16 +1694,19 @@ export type Database = {
           curriculum_id: string
           done_at: string
           session: number
+          user_id: string
         }
         Insert: {
           curriculum_id: string
           done_at?: string
           session: number
+          user_id?: string
         }
         Update: {
           curriculum_id?: string
           done_at?: string
           session?: number
+          user_id?: string
         }
         Relationships: []
       }
@@ -1600,6 +1720,7 @@ export type Database = {
           id: string
           noted_date: string
           surface_date: string | null
+          user_id: string
         }
         Insert: {
           body: string
@@ -1610,6 +1731,7 @@ export type Database = {
           id?: string
           noted_date: string
           surface_date?: string | null
+          user_id?: string
         }
         Update: {
           body?: string
@@ -1620,6 +1742,7 @@ export type Database = {
           id?: string
           noted_date?: string
           surface_date?: string | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -1637,6 +1760,7 @@ export type Database = {
           title: string | null
           updated_at: string
           url: string | null
+          user_id: string
         }
         Insert: {
           created_at?: string
@@ -1651,6 +1775,7 @@ export type Database = {
           title?: string | null
           updated_at?: string
           url?: string | null
+          user_id?: string
         }
         Update: {
           created_at?: string
@@ -1665,6 +1790,7 @@ export type Database = {
           title?: string | null
           updated_at?: string
           url?: string | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -1679,6 +1805,7 @@ export type Database = {
           source: string
           tags: string[]
           updated_at: string
+          user_id: string
         }
         Insert: {
           body: string
@@ -1690,6 +1817,7 @@ export type Database = {
           source?: string
           tags?: string[]
           updated_at?: string
+          user_id?: string
         }
         Update: {
           body?: string
@@ -1701,6 +1829,7 @@ export type Database = {
           source?: string
           tags?: string[]
           updated_at?: string
+          user_id?: string
         }
         Relationships: [
           {
@@ -1721,6 +1850,7 @@ export type Database = {
           id: string
           tags: string[]
           updated_at: string
+          user_id: string
         }
         Insert: {
           body: string
@@ -1730,6 +1860,7 @@ export type Database = {
           id?: string
           tags?: string[]
           updated_at?: string
+          user_id?: string
         }
         Update: {
           body?: string
@@ -1739,6 +1870,7 @@ export type Database = {
           id?: string
           tags?: string[]
           updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -1756,6 +1888,7 @@ export type Database = {
           skills_open_tex: string
           section_order: string[]
           updated_at: string
+          user_id: string
         }
         Insert: {
           base_selection?: Json
@@ -1770,6 +1903,7 @@ export type Database = {
           skills_open_tex?: string
           section_order?: string[]
           updated_at?: string
+          user_id?: string
         }
         Update: {
           base_selection?: Json
@@ -1784,6 +1918,7 @@ export type Database = {
           skills_open_tex?: string
           section_order?: string[]
           updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -1797,6 +1932,7 @@ export type Database = {
           id: string
           logical_date: string
           note: string | null
+          user_id: string
           weight_lb_used: number | null
         }
         Insert: {
@@ -1808,6 +1944,7 @@ export type Database = {
           id?: string
           logical_date: string
           note?: string | null
+          user_id?: string
           weight_lb_used?: number | null
         }
         Update: {
@@ -1819,6 +1956,7 @@ export type Database = {
           id?: string
           logical_date?: string
           note?: string | null
+          user_id?: string
           weight_lb_used?: number | null
         }
         Relationships: []
@@ -1831,6 +1969,7 @@ export type Database = {
           id: string
           saved_meal_id: string
           servings: number
+          user_id: string
         }
         Insert: {
           created_at?: string
@@ -1839,6 +1978,7 @@ export type Database = {
           id?: string
           saved_meal_id: string
           servings?: number
+          user_id?: string
         }
         Update: {
           created_at?: string
@@ -1847,6 +1987,7 @@ export type Database = {
           id?: string
           saved_meal_id?: string
           servings?: number
+          user_id?: string
         }
         Relationships: [
           {
@@ -1866,27 +2007,27 @@ export type Database = {
         ]
       }
       application_statuses: {
-        Row: { created_at: string; deleted_at: string | null; id: string; key: string | null; name: string; position: number }
-        Insert: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name: string; position: number }
-        Update: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name?: string; position?: number }
+        Row: { created_at: string; deleted_at: string | null; id: string; key: string | null; name: string; position: number; user_id: string }
+        Insert: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name: string; position: number; user_id?: string }
+        Update: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name?: string; position?: number; user_id?: string }
         Relationships: []
       }
       experience_categories: {
-        Row: { created_at: string; deleted_at: string | null; id: string; key: string | null; name: string; position: number }
-        Insert: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name: string; position: number }
-        Update: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name?: string; position?: number }
+        Row: { created_at: string; deleted_at: string | null; id: string; key: string | null; name: string; position: number; user_id: string }
+        Insert: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name: string; position: number; user_id?: string }
+        Update: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name?: string; position?: number; user_id?: string }
         Relationships: []
       }
       spend_categories: {
-        Row: { created_at: string; deleted_at: string | null; id: string; key: string | null; name: string; position: number }
-        Insert: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name: string; position: number }
-        Update: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name?: string; position?: number }
+        Row: { created_at: string; deleted_at: string | null; id: string; key: string | null; name: string; position: number; user_id: string }
+        Insert: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name: string; position: number; user_id?: string }
+        Update: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name?: string; position?: number; user_id?: string }
         Relationships: []
       }
       saved_spends: {
-        Row: { aliases: string[]; amount: number | null; category: string; created_at: string; deleted_at: string | null; id: string; meal_id: string | null; name: string }
-        Insert: { aliases?: string[]; amount?: number | null; category?: string; created_at?: string; deleted_at?: string | null; id?: string; meal_id?: string | null; name: string }
-        Update: { aliases?: string[]; amount?: number | null; category?: string; created_at?: string; deleted_at?: string | null; id?: string; meal_id?: string | null; name?: string }
+        Row: { aliases: string[]; amount: number | null; category: string; created_at: string; deleted_at: string | null; id: string; meal_id: string | null; name: string; user_id: string }
+        Insert: { aliases?: string[]; amount?: number | null; category?: string; created_at?: string; deleted_at?: string | null; id?: string; meal_id?: string | null; name: string; user_id?: string }
+        Update: { aliases?: string[]; amount?: number | null; category?: string; created_at?: string; deleted_at?: string | null; id?: string; meal_id?: string | null; name?: string; user_id?: string }
         Relationships: [
           { foreignKeyName: "saved_spends_meal_id_fkey"; columns: ["meal_id"]; isOneToOne: false; referencedRelation: "saved_meals"; referencedColumns: ["id"] },
         ]
@@ -1904,6 +2045,7 @@ export type Database = {
           portion_unit: string
           price: number | null
           protein_g: number
+          user_id: string
         }
         Insert: {
           aliases?: string[]
@@ -1917,6 +2059,7 @@ export type Database = {
           portion_unit?: string
           price?: number | null
           protein_g: number
+          user_id?: string
         }
         Update: {
           aliases?: string[]
@@ -1930,6 +2073,7 @@ export type Database = {
           portion_unit?: string
           price?: number | null
           protein_g?: number
+          user_id?: string
         }
         Relationships: []
       }
@@ -1943,6 +2087,7 @@ export type Database = {
           noted_on: string | null
           position: number
           season_id: string
+          user_id: string
         }
         Insert: {
           body: string
@@ -1953,6 +2098,7 @@ export type Database = {
           noted_on?: string | null
           position: number
           season_id: string
+          user_id?: string
         }
         Update: {
           body?: string
@@ -1963,6 +2109,7 @@ export type Database = {
           noted_on?: string | null
           position?: number
           season_id?: string
+          user_id?: string
         }
         Relationships: [
           {
@@ -1984,6 +2131,7 @@ export type Database = {
           plan: string
           position: number
           starts_on: string | null
+          user_id: string
         }
         Insert: {
           created_at?: string
@@ -1994,6 +2142,7 @@ export type Database = {
           plan?: string
           position: number
           starts_on?: string | null
+          user_id?: string
         }
         Update: {
           created_at?: string
@@ -2004,6 +2153,7 @@ export type Database = {
           plan?: string
           position?: number
           starts_on?: string | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -2015,6 +2165,7 @@ export type Database = {
           id: string
           reps: number
           set_number: number
+          user_id: string
           variant: string | null
           weight_lb: number | null
           workout_id: string
@@ -2026,6 +2177,7 @@ export type Database = {
           id?: string
           reps: number
           set_number: number
+          user_id?: string
           variant?: string | null
           weight_lb?: number | null
           workout_id: string
@@ -2037,6 +2189,7 @@ export type Database = {
           id?: string
           reps?: number
           set_number?: number
+          user_id?: string
           variant?: string | null
           weight_lb?: number | null
           workout_id?: string
@@ -2079,6 +2232,7 @@ export type Database = {
           spending_rolling_days: number
           spending_since: string
           timezone: string
+          user_id: string
         }
         Insert: {
           archived_tabs?: string[]
@@ -2093,6 +2247,7 @@ export type Database = {
           spending_rolling_days?: number
           spending_since?: string
           timezone?: string
+          user_id?: string
         }
         Update: {
           archived_tabs?: string[]
@@ -2107,6 +2262,7 @@ export type Database = {
           spending_rolling_days?: number
           spending_since?: string
           timezone?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -2121,6 +2277,7 @@ export type Database = {
           id: string
           logical_date: string
           note: string | null
+          user_id: string
           what: string
         }
         Insert: {
@@ -2133,6 +2290,7 @@ export type Database = {
           id?: string
           logical_date: string
           note?: string | null
+          user_id?: string
           what: string
         }
         Update: {
@@ -2145,6 +2303,7 @@ export type Database = {
           id?: string
           logical_date?: string
           note?: string | null
+          user_id?: string
           what?: string
         }
         Relationships: []
@@ -2160,6 +2319,7 @@ export type Database = {
           name: string
           note: string | null
           started_on: string
+          user_id: string
         }
         Insert: {
           amount: number
@@ -2171,6 +2331,7 @@ export type Database = {
           name: string
           note?: string | null
           started_on: string
+          user_id?: string
         }
         Update: {
           amount?: number
@@ -2182,6 +2343,7 @@ export type Database = {
           name?: string
           note?: string | null
           started_on?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -2195,6 +2357,7 @@ export type Database = {
           plaid_key: string | null
           shares: number
           updated_at: string
+          user_id: string
           value: number
         }
         Insert: {
@@ -2206,6 +2369,7 @@ export type Database = {
           plaid_key?: string | null
           shares: number
           updated_at?: string
+          user_id?: string
           value: number
         }
         Update: {
@@ -2217,6 +2381,7 @@ export type Database = {
           plaid_key?: string | null
           shares?: number
           updated_at?: string
+          user_id?: string
           value?: number
         }
         Relationships: [
@@ -2236,6 +2401,7 @@ export type Database = {
           first_seen: string
           key: string
           source_id: string
+          user_id: string
         }
         Insert: {
           closed_at?: string | null
@@ -2243,6 +2409,7 @@ export type Database = {
           first_seen?: string
           key: string
           source_id: string
+          user_id?: string
         }
         Update: {
           closed_at?: string | null
@@ -2250,6 +2417,7 @@ export type Database = {
           first_seen?: string
           key?: string
           source_id?: string
+          user_id?: string
         }
         Relationships: [
           {
@@ -2276,6 +2444,7 @@ export type Database = {
           seen_at: string | null
           title: string
           tried_at: string | null
+          user_id: string
         }
         Insert: {
           config?: Json
@@ -2291,6 +2460,7 @@ export type Database = {
           seen_at?: string | null
           title: string
           tried_at?: string | null
+          user_id?: string
         }
         Update: {
           config?: Json
@@ -2306,6 +2476,7 @@ export type Database = {
           seen_at?: string | null
           title?: string
           tried_at?: string | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -2314,16 +2485,19 @@ export type Database = {
           id: number
           rows: Json
           updated_at: string
+          user_id: string
         }
         Insert: {
           id?: number
           rows?: Json
           updated_at?: string
+          user_id?: string
         }
         Update: {
           id?: number
           rows?: Json
           updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -2339,6 +2513,7 @@ export type Database = {
           question_id: string
           target_time_seconds: number
           transcription: string
+          user_id: string
           yap_penalty: number
         }
         Insert: {
@@ -2352,6 +2527,7 @@ export type Database = {
           question_id: string
           target_time_seconds: number
           transcription: string
+          user_id?: string
           yap_penalty: number
         }
         Update: {
@@ -2365,6 +2541,7 @@ export type Database = {
           question_id?: string
           target_time_seconds?: number
           transcription?: string
+          user_id?: string
           yap_penalty?: number
         }
         Relationships: [
@@ -2388,6 +2565,7 @@ export type Database = {
           rubric: Json
           session_id: string
           target_time_seconds: number
+          user_id: string
         }
         Insert: {
           area: string
@@ -2399,6 +2577,7 @@ export type Database = {
           rubric: Json
           session_id: string
           target_time_seconds: number
+          user_id?: string
         }
         Update: {
           area?: string
@@ -2410,6 +2589,7 @@ export type Database = {
           rubric?: Json
           session_id?: string
           target_time_seconds?: number
+          user_id?: string
         }
         Relationships: [
           {
@@ -2431,6 +2611,7 @@ export type Database = {
           include_fit: boolean
           pdf_name: string | null
           role: string
+          user_id: string
         }
         Insert: {
           company?: string
@@ -2441,6 +2622,7 @@ export type Database = {
           include_fit?: boolean
           pdf_name?: string | null
           role: string
+          user_id?: string
         }
         Update: {
           company?: string
@@ -2451,6 +2633,7 @@ export type Database = {
           include_fit?: boolean
           pdf_name?: string | null
           role?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -2460,18 +2643,21 @@ export type Database = {
           grader_model: string
           id: number
           updated_at: string
+          user_id: string
         }
         Insert: {
           architect_model?: string
           grader_model?: string
           id?: number
           updated_at?: string
+          user_id?: string
         }
         Update: {
           architect_model?: string
           grader_model?: string
           id?: number
           updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -2490,6 +2676,7 @@ export type Database = {
           seconds: number | null
           set_order: number
           started: string
+          user_id: string
           weight: number | null
           workout_name: string
         }
@@ -2507,6 +2694,7 @@ export type Database = {
           seconds?: number | null
           set_order?: number
           started: string
+          user_id?: string
           weight?: number | null
           workout_name: string
         }
@@ -2524,6 +2712,7 @@ export type Database = {
           seconds?: number | null
           set_order?: number
           started?: string
+          user_id?: string
           weight?: number | null
           workout_name?: string
         }
@@ -2541,6 +2730,7 @@ export type Database = {
           quiet_start: string
           repeat_hours: number
           updated_at: string
+          user_id: string
         }
         Insert: {
           chess_on?: boolean
@@ -2553,6 +2743,7 @@ export type Database = {
           quiet_start?: string
           repeat_hours?: number
           updated_at?: string
+          user_id?: string
         }
         Update: {
           chess_on?: boolean
@@ -2565,19 +2756,20 @@ export type Database = {
           quiet_start?: string
           repeat_hours?: number
           updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
       push_subscriptions: {
-        Row: { auth: string; created_at: string; deleted_at: string | null; device: string | null; endpoint: string; id: string; last_ok_at: string | null; p256dh: string }
-        Insert: { auth: string; created_at?: string; deleted_at?: string | null; device?: string | null; endpoint: string; id?: string; last_ok_at?: string | null; p256dh: string }
-        Update: { auth?: string; created_at?: string; deleted_at?: string | null; device?: string | null; endpoint?: string; id?: string; last_ok_at?: string | null; p256dh?: string }
+        Row: { auth: string; created_at: string; deleted_at: string | null; device: string | null; endpoint: string; id: string; last_ok_at: string | null; p256dh: string; user_id: string }
+        Insert: { auth: string; created_at?: string; deleted_at?: string | null; device?: string | null; endpoint: string; id?: string; last_ok_at?: string | null; p256dh: string; user_id?: string }
+        Update: { auth?: string; created_at?: string; deleted_at?: string | null; device?: string | null; endpoint?: string; id?: string; last_ok_at?: string | null; p256dh?: string; user_id?: string }
         Relationships: []
       }
       push_log: {
-        Row: { id: number; item_key: string; kind: string; sent_at: string }
-        Insert: { id?: number; item_key: string; kind: string; sent_at?: string }
-        Update: { id?: number; item_key?: string; kind?: string; sent_at?: string }
+        Row: { id: number; item_key: string; kind: string; sent_at: string; user_id: string }
+        Insert: { id?: number; item_key: string; kind: string; sent_at?: string; user_id?: string }
+        Update: { id?: number; item_key?: string; kind?: string; sent_at?: string; user_id?: string }
         Relationships: []
       }
       weekly_email: {
@@ -2591,6 +2783,7 @@ export type Database = {
           send_day: number
           send_hour: number
           updated_at: string
+          user_id: string
         }
         Insert: {
           enabled?: boolean
@@ -2602,6 +2795,7 @@ export type Database = {
           send_day?: number
           send_hour?: number
           updated_at?: string
+          user_id?: string
         }
         Update: {
           enabled?: boolean
@@ -2613,6 +2807,7 @@ export type Database = {
           send_day?: number
           send_hour?: number
           updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -2623,6 +2818,7 @@ export type Database = {
           id: string
           logical_date: string
           note: string | null
+          user_id: string
           weight_lb: number
         }
         Insert: {
@@ -2631,6 +2827,7 @@ export type Database = {
           id?: string
           logical_date: string
           note?: string | null
+          user_id?: string
           weight_lb: number
         }
         Update: {
@@ -2639,6 +2836,7 @@ export type Database = {
           id?: string
           logical_date?: string
           note?: string | null
+          user_id?: string
           weight_lb?: number
         }
         Relationships: []
@@ -2654,6 +2852,7 @@ export type Database = {
           skipped_exercise_ids: string[]
           started_at: string
           status: string
+          user_id: string
         }
         Insert: {
           created_at?: string
@@ -2665,6 +2864,7 @@ export type Database = {
           skipped_exercise_ids?: string[]
           started_at: string
           status?: string
+          user_id?: string
         }
         Update: {
           created_at?: string
@@ -2676,6 +2876,7 @@ export type Database = {
           skipped_exercise_ids?: string[]
           started_at?: string
           status?: string
+          user_id?: string
         }
         Relationships: [
           {
@@ -3135,6 +3336,7 @@ export type Database = {
         Args: { p_id: string; p_tool?: string }
         Returns: Json
       }
+      default_user_id: { Args: never; Returns: string }
       delete_application: {
         Args: { p_id: string; p_tool?: string }
         Returns: Json

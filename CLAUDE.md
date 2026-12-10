@@ -86,8 +86,13 @@ Next code.
   `supabase/migrations/` before naming yours.
 - **`db push` runs each migration in a transaction,** so a top-level `LOCK TABLE` fails
   (25P01). Wrap it, and whatever needs the lock, in `do $$ begin ... end $$;`.
-- **Access is owner-only through `is_owner()`.** Every table gets RLS policies that use
-  `(select public.is_owner())`, and writes go through security-invoker functions.
+- **Every row belongs to a user.** A new table gets `user_id uuid not null default
+  public.default_user_id() references auth.users(id)`, RLS policies using
+  `user_id = (select auth.uid())`, and `user_id` first in every unique index. Writes go
+  through security-invoker functions, so RLS applies inside them. A security definer
+  function skips RLS and must filter by user itself. Only shared reference data, such as
+  `lc_catalog`, has no `user_id`. `is_owner()` is kept for owner-only features such as
+  custom tools. Since `20261211100000_user_ownership.sql`.
 - **Undo runs on the `public.actions` log.** A write function logs an action row, and Undo
   replays it. A table that Undo can touch must be listed in `public.undoable_table()`.
   That function is redefined in full each time, so a migration that adds a table copies

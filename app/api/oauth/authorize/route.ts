@@ -53,7 +53,7 @@ export async function POST(req: Request) {
   const ru = consent.ru as string;
   const state = (consent.st as string | null) ?? null;
   if (form.get("decision") !== "allow") return redirect(backToClient(ru, { error: "access_denied", error_description: "The owner declined." }, state, req.url));
-  const code = await seal("code", { cid: clientRef(consent.cid as string), ru, cc: consent.cc, sc: consent.sc ?? undefined }, 5 * 60);
+  const code = await seal("code", { cid: clientRef(consent.cid as string), ru, cc: consent.cc, sc: consent.sc ?? undefined, uid: consent.uid }, 5 * 60);
   if (!code) return oauthPage("Can't connect", "OAuth isn't configured on this server.", 503);
   return redirect(backToClient(ru, { code }, state, req.url));
 }

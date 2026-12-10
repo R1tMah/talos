@@ -8,9 +8,23 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ db: null as unknown, adminCalls: 0 }));
+const state = vi.hoisted(() => ({ db: null as unknown, adminCalls: 0, actedAs: [] as string[] }));
+// Every client the route can make is the same fake; adminCalls counts them all ("the database was touched").
 vi.mock("@/utils/supabase/admin", () => ({
   createAdminClient: () => {
+    state.adminCalls++;
+    return state.db;
+  },
+}));
+vi.mock("@/utils/supabase/userClient", () => ({
+  userClient: (id: string) => {
+    state.adminCalls++;
+    state.actedAs.push(id);
+    return state.db;
+  },
+}));
+vi.mock("@/utils/supabase/serviceClientFor", () => ({
+  serviceClientFor: () => {
     state.adminCalls++;
     return state.db;
   },
@@ -19,6 +33,8 @@ vi.mock("@/utils/supabase/admin", () => ({
 import { POST, GET } from "@/app/api/mcp/route";
 import { TOOLS } from "@/lib/agent/tools";
 import { CONNECTOR_TOOLS } from "@/lib/connector/registry";
+import { toolsFor } from "@/lib/connector/toolsFor";
+import { OWNER_ID } from "@/lib/ownerId";
 import type { ConnectorDb, ToolOutcome } from "@/lib/connector/types";
 import { undoLastTool } from "@/lib/connector/undo";
 import { logWeightTool } from "@/lib/connector/weight";
@@ -561,6 +577,7 @@ describe("the MCP endpoint", () => {
     m = model();
     state.db = m.db;
     state.adminCalls = 0;
+    state.actedAs = [];
     vi.stubEnv("TALOS_MCP_TOKEN", TOKEN);
     // The route reads the real clock: pin it so the logical day the tests expect stays TODAY.
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -620,6 +637,11 @@ describe("the MCP endpoint", () => {
     expect(m.live("weights")).toHaveLength(1);
   });
 
+  it("TALOS_MCP_TOKEN acts as the owner", async () => {
+    await call("tools/call", { name: "log_weight", arguments: { value: 164, source_text: "164" } });
+    expect(state.actedAs).toEqual([OWNER_ID]);
+  });
+
   it("a database failure is an error result, never a saved", async () => {
     m.tables.settings = [];
     const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -668,6 +690,30 @@ describe("the MCP endpoint", () => {
   it("GET (no server stream in stateless mode) is 405 with the token and 401 without", async () => {
     expect((await GET(new Request(`https://talos.example/api/mcp?token=${TOKEN}`))).status).toBe(405);
     expect((await GET(new Request("https://talos.example/api/mcp"))).status).toBe(401);
+  });
+});
+
+describe("toolsFor", () => {
+  it("anyone but the owner gets the code tools without the tool builder, custom tools or chess, and no service-role client", async () => {
+    let made = 0;
+    const tools = await toolsFor("0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b", () => (made++, {} as never));
+    const names = tools.map((t) => t.name);
+    const ownerOnly = ["propose_tool", "list_custom_tools", "talos_schema", "recent_chess_games", "chess_game_moves", "write_chess_note"];
+    expect(names).toEqual(CONNECTOR_TOOLS.map((t) => t.name).filter((n) => !ownerOnly.includes(n)));
+    expect(made).toBe(0);
+  });
+
+  it("the owner gets every code tool, the tool builder running with the service role on their behalf", async () => {
+    const asked: string[] = [];
+    const calls: string[] = [];
+    const svc = { rpc: async (fn: string) => (calls.push(fn), { data: { tables: {}, functions: [] }, error: null }), from: () => { throw new Error("no custom tools"); } };
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const tools = await toolsFor(OWNER_ID, (id) => (asked.push(id), svc as never));
+    quiet.mockRestore();
+    expect(tools.map((t) => t.name)).toEqual(CONNECTOR_TOOLS.map((t) => t.name));
+    expect(asked).toEqual([OWNER_ID]);
+    await tools.find((t) => t.name === "talos_schema")!.run({} as never, {}, { now: new Date() });
+    expect(calls).toEqual(["talos_schema"]);
   });
 });
 

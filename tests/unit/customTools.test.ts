@@ -10,6 +10,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@/utils/supabase/admin", () => ({ createAdminClient: () => state.db }));
+// The owner's custom tools run with the service role on their behalf; the user client has
+// nothing in it, so a custom tool reaching it would fail.
+vi.mock("@/utils/supabase/serviceClientFor", () => ({ serviceClientFor: () => state.db }));
+vi.mock("@/utils/supabase/userClient", () => ({ userClient: () => ({}) }));
 
 import { POST } from "@/app/api/mcp/route";
 import { customTool } from "@/lib/connector/customTool";

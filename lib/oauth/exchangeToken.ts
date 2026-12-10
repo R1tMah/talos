@@ -40,12 +40,17 @@ async function authenticate(form: URLSearchParams, authorization: string | null)
   return expected && via && secret && sameText(secret, expected) ? client : null;
 }
 
-/** A fresh access token (1 hour) and refresh token (90 days), both for this server's /api/mcp only. */
-async function tokens(client: OAuthClient, scope: unknown, requestUrl: string): Promise<Answer> {
+/**
+ * A fresh access token (1 hour) and refresh token (90 days), both for this server's /api/mcp only,
+ * and both for the user who consented (`uid`). A code or refresh token from before uid was sealed
+ * in has none, and passes none on: accessTokenUser reads that as the owner.
+ */
+async function tokens(client: OAuthClient, scope: unknown, uid: unknown, requestUrl: string): Promise<Answer> {
   const aud = oauthUrls(requestUrl).resource;
   const sc = typeof scope === "string" ? scope : undefined;
-  const access = await seal("access", { aud, cid: clientRef(client.id), sc }, ACCESS_TTL);
-  const refresh = await seal("refresh", { aud, cid: clientRef(client.id), sc }, REFRESH_TTL);
+  const u = typeof uid === "string" ? uid : undefined;
+  const access = await seal("access", { aud, cid: clientRef(client.id), sc, uid: u }, ACCESS_TTL);
+  const refresh = await seal("refresh", { aud, cid: clientRef(client.id), sc, uid: u }, REFRESH_TTL);
   if (!access || !refresh) return err("temporarily_unavailable", "OAuth isn't configured on this server.", 503);
   return { status: 200, body: { access_token: access, token_type: "Bearer", expires_in: ACCESS_TTL, refresh_token: refresh, ...(sc ? { scope: sc } : {}) } };
 }
@@ -68,12 +73,12 @@ export async function exchangeToken(form: URLSearchParams, authorization: string
     if (redirectUri != null && redirectUri !== code.ru) return err("invalid_grant", "redirect_uri doesn't match the authorization request.");
     const verifier = form.get("code_verifier");
     if (!verifier || !/^[A-Za-z0-9\-._~]{43,128}$/.test(verifier) || pkceChallenge(verifier) !== code.cc) return err("invalid_grant", "The PKCE code_verifier doesn't match.");
-    return tokens(client, code.sc, requestUrl);
+    return tokens(client, code.sc, code.uid, requestUrl);
   }
   if (grant === "refresh_token") {
     const refresh = await unseal(form.get("refresh_token"), "refresh");
     if (!refresh || refresh.cid !== clientRef(client.id) || refresh.aud !== oauthUrls(requestUrl).resource) return err("invalid_grant", "The refresh token is invalid, expired or for another client.");
-    return tokens(client, refresh.sc, requestUrl);
+    return tokens(client, refresh.sc, refresh.uid, requestUrl);
   }
   return err("unsupported_grant_type", "Use authorization_code or refresh_token.");
 }

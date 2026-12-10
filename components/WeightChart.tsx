@@ -61,12 +61,14 @@ export function dateLabelIndexes(xs: number[], width: number) {
  * day. Days with a note get a dot on the baseline.
  */
 export function WeightChart({
-  weeks, phases, breaks, noteDays,
+  weeks, phases, breaks, noteDays, onPhase,
 }: {
   weeks: WeekRow[];
   phases: Phase[];
   breaks: Break[];
   noteDays: string[];
+  /** Tapping the selected week's phase name in the header opens it. */
+  onPhase?: (id: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(340);
@@ -148,7 +150,16 @@ export function WeightChart({
         <span className="num" style={{ fontSize: "var(--t-sm)" }}>
           <span className="faint">
             Week of {fmtDay(a.week)}
-            {activePhase && ` · ${activePhase.name}`}{" "}
+            {activePhase && (
+              <>
+                {" · "}
+                {onPhase ? (
+                  <button type="button" className="chart-phase" aria-label={`Edit phase ${activePhase.name}`} onClick={() => onPhase(activePhase.id)}>
+                    {activePhase.name}
+                  </button>
+                ) : activePhase.name}
+              </>
+            )}{" "}
           </span>
           <span style={{ color: "var(--accent)", fontWeight: 600 }}>{a.avg.toFixed(1)}</span>
           <span className="faint"> lb</span>

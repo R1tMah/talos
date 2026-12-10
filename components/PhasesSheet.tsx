@@ -43,13 +43,21 @@ const toInput = (v: Record<string, unknown>): PhaseInput => ({
   description: String(v.description ?? "") || null,
 });
 
-export function PhasesSheet({ phases, onClose, onChanged }: { phases: PhaseRow[]; onClose: () => void; onChanged: () => void }) {
-  const [edit, setEdit] = useState<PhaseRow | "new" | null>(null);
+/**
+ * The list of phases, or with `editId` straight into that phase's form: tapping a phase on
+ * the chart or in the log opens it there, and closing or saving it closes the whole sheet.
+ */
+export function PhasesSheet({ phases, editId, onClose, onChanged }: { phases: PhaseRow[]; editId?: string; onClose: () => void; onChanged: () => void }) {
+  const [edit, setEdit] = useState<PhaseRow | "new" | null>(() => phases.find((p) => p.id === editId) ?? null);
+  const [direct, setDirect] = useState(!!editId);
   const [notice, setNotice] = useState<string | null>(null);
   const newestFirst = [...phases].sort((a, b) => b.start.localeCompare(a.start));
   const open = phases.find((p) => p.end == null);
 
   const report = (r: PhaseResult) => {
+    // Opened from a phase: done when the write went through. Otherwise the list stays, with why.
+    if (direct && r.status === "saved") return (onChanged(), onClose());
+    setDirect(false);
     if (r.status === "overlap") setNotice(`Overlaps “${phaseTitle(r.existing)}” (${phaseRange(r.existing)}). Change the dates, or edit that phase first.`);
     else if (r.status === "invalid") setNotice(r.detail);
     else if (r.status === "failed") setNotice("Failed.");
@@ -70,7 +78,7 @@ export function PhasesSheet({ phases, onClose, onChanged }: { phases: PhaseRow[]
             ? { name: "", start: logicalToday(), end: "", calories: "", protein: "", description: "" }
             : { name: edit.name ?? "", start: edit.start, end: edit.end ?? "", calories: edit.calories ?? "", protein: edit.protein ?? "", description: edit.description ?? "" }
         }
-        onClose={() => setEdit(null)}
+        onClose={() => (direct ? onClose() : setEdit(null))}
         onDelete={edit !== "new" ? async () => (setEdit(null), report(await weightApi.removePhase(edit.id))) : undefined}
         onSubmit={async (v) => {
           const e = edit;

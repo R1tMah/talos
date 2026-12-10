@@ -96,7 +96,8 @@ function WeightScreen({ switcher }: { switcher: ReactNode }) {
   const [breakSheet, setBreakSheet] = useState<Break | "new" | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [phasesOpen, setPhasesOpen] = useState(false);
+  // Phases: the list (true) or one phase opened straight from the chart or the log (its id).
+  const [phasesOpen, setPhasesOpen] = useState<boolean | string>(false);
 
   const entries = useMemo(() => data?.entries ?? [], [data]);
   const weeks = useMemo(() => data?.weeks ?? [], [data]);
@@ -196,6 +197,7 @@ function WeightScreen({ switcher }: { switcher: ReactNode }) {
         phases={data.phases}
         breaks={breaks}
         noteDays={entries.filter((e) => e.note).map((e) => e.date)}
+        onPhase={setPhasesOpen}
       />
 
       <div className="break-bar">
@@ -211,7 +213,14 @@ function WeightScreen({ switcher }: { switcher: ReactNode }) {
           </button>
         </span>
       </div>
-      {phasesOpen && <PhasesSheet phases={data.phaseRows} onClose={() => setPhasesOpen(false)} onChanged={reload} />}
+      {phasesOpen && (
+        <PhasesSheet
+          phases={data.phaseRows}
+          editId={typeof phasesOpen === "string" ? phasesOpen : undefined}
+          onClose={() => setPhasesOpen(false)}
+          onChanged={reload}
+        />
+      )}
 
       <Segmented
         options={[
@@ -234,7 +243,7 @@ function WeightScreen({ switcher }: { switcher: ReactNode }) {
           >
             Oldest first
           </SectionTitle>
-          <WeightLog items={log} onDay={(e) => setSheet(e)} onBreak={(b) => setBreakSheet(b)} onNote={(n) => setNoteSheet(n)} />
+          <WeightLog items={log} onDay={(e) => setSheet(e)} onBreak={(b) => setBreakSheet(b)} onNote={(n) => setNoteSheet(n)} onPhase={setPhasesOpen} />
         </>
       ) : view === "weekly" ? (
         <DataTable

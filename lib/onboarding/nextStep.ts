@@ -1,4 +1,4 @@
-import type { OnboardingStep } from "./OnboardingStore";
+import type { OnboardingStep } from "./types";
 
 const ORDER: OnboardingStep[] = ["install", "signup", "season", "first_log", "notifications", "done"];
 

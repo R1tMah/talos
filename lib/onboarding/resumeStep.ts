@@ -1,4 +1,4 @@
-import type { OnboardingStep } from "./OnboardingStore";
+import type { OnboardingStep } from "./types";
 
 /**
  * The step a signed-in user resumes at.

@@ -1,5 +1,5 @@
 import { daysBetween, logicalToday } from "@/lib/date";
-import type { LogPath, OnboardingState } from "./OnboardingStore";
+import type { LogPath, OnboardingState } from "./types";
 
 /**
  * The other logging path to offer today, or null. Offered on day 2 or 3 (the first log's

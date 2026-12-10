@@ -1,4 +1,4 @@
-import type { OnboardingState } from "./OnboardingStore";
+import type { OnboardingState } from "./types";
 
 /**
  * Where to send a signed-in user who is on `pathname`, or null to leave them there.

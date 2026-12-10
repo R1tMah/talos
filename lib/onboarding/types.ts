@@ -45,5 +45,7 @@ export interface OnboardingStore {
   saveNudge(hour: number | null): Promise<void>;
   /** Whether the user has saved an entry since `since` (ISO); null when every read failed. */
   hasFirstEntry(since: string): Promise<boolean | null>;
+  /** The first entry was seen: remembers when and by which path, and moves on to notifications. */
+  recordFirstLog(path: LogPath): Promise<void>;
   setBanner(banner: Exclude<BannerState, "unseen">): Promise<void>;
 }

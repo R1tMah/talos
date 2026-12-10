@@ -2,7 +2,7 @@
  * The tables a first entry can land in, whatever the path: Chat and the connector both write
  * through the same functions. Each has created_at and deleted_at.
  */
-export const ENTRY_TABLES = [
+export const entryTables = [
   "weights",
   "food_log",
   "leetcode_log",

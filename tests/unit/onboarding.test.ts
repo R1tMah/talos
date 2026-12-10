@@ -8,7 +8,7 @@ import { goalsPlan } from "@/lib/onboarding/goalsPlan";
 import { logExamples } from "@/lib/onboarding/logExamples";
 import { nextStep } from "@/lib/onboarding/nextStep";
 import { onboardingRedirect } from "@/lib/onboarding/onboardingRedirect";
-import type { OnboardingState } from "@/lib/onboarding/OnboardingStore";
+import type { OnboardingState } from "@/lib/onboarding/types";
 import { resumeStep } from "@/lib/onboarding/resumeStep";
 import { secondPathOffer } from "@/lib/onboarding/secondPathOffer";
 import { suggestTab } from "@/lib/onboarding/suggestTab";

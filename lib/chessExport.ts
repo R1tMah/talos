@@ -1,4 +1,4 @@
-// Chess's export: every game in every chess.com monthly archive, one row each, newest
+// Chess's export: chess.com games (lib/chessExportData.ts picks which), one row each, newest
 // first, with the owner's note on it. /api/chess/export trims chess.com's games with
 // exportGameOf (server); lib/chessExportData.ts loads them month by month and builds the
 // export with chessExport (client).

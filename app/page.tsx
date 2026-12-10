@@ -374,7 +374,7 @@ export default function ChatPage() {
 
       <div className="composer" ref={composerRef}>
         {/* Spending picked: saved spendings as one-tap logs for today (Finances > Spending has the full list). */}
-        {chosen === "spending" && !eod && FLAGS.finances && !archived?.has("spending") && <SavedSpendChips />}
+        {chosen === "spending" && !eod && !archived?.has("spending") && <SavedSpendChips />}
         <div className="tab-chips" role="group" aria-label="Log to a tab">
           {[...first, ...rest].map((c, i) => (
             <Fragment key={c.key}>

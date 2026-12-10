@@ -1,3 +1,5 @@
+import type { Feature } from "./features/Feature";
+
 // The tabs that can be archived, named once. Weight and Nutrition are always on.
 // The database accepts exactly these keys (settings.archived_tabs check).
 export const ARCHIVABLE = [
@@ -81,5 +83,5 @@ export function tabFromReply(text: string): ChatTab | null {
  * Portfolio). They sit in their own section at the bottom of the TALOS page.
  */
 export const ONCE_IN_A_WHILE = [
-  { key: "portfolio", label: "Portfolio", href: "/tabs/portfolio", sub: "Projects · Timeline · Experience" },
-] as const;
+  { key: "portfolio", label: "Portfolio", href: "/tabs/portfolio", sub: "Projects · Timeline · Experience", feature: "portfolio" },
+] as const satisfies readonly { key: string; label: string; href: string; sub: string; feature: Feature }[];

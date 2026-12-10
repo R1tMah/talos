@@ -6,9 +6,10 @@ import { useEffect, useState } from "react";
 import { fmtClock } from "@/lib/date";
 import { FLAGS } from "@/lib/flags";
 import { useWorkoutClock } from "@/lib/workoutClock";
+import { useNavItems } from "./useNavItems";
 import { IconDumbbell, IconEye, IconGrid, IconSliders, IconTalos, IconWallet } from "./Icons";
 
-/** Main tabs in bar order; SwipeNav moves between neighbours. */
+/** Main tabs in bar order; SwipeNav moves between neighbours. useNavItems drops the ones switched off. */
 export const NAV_ITEMS = [
   { href: "/", label: "Chat", Icon: IconTalos, match: (p: string) => p === "/", primary: true },
   { href: "/workout", label: "Workout", Icon: IconDumbbell, match: (p: string) => p.startsWith("/workout") },
@@ -17,7 +18,7 @@ export const NAV_ITEMS = [
   { href: "/tabs", label: "TALOS", Icon: IconGrid, match: (p: string) => p.startsWith("/tabs") },
   { href: "/finances", label: "Finances", Icon: IconWallet, match: (p: string) => p.startsWith("/finances") },
   { href: "/settings", label: "Settings", Icon: IconSliders, match: (p: string) => p.startsWith("/settings") },
-].filter((i) => (i.href !== "/workout" || FLAGS.workout) && (i.href !== "/finances" || FLAGS.finances));
+].filter((i) => i.href !== "/workout" || FLAGS.workout);
 
 /** Elapsed time from the stored start timestamp; the interval only triggers re-renders. */
 function useElapsed(startedAt: number | undefined) {
@@ -34,12 +35,13 @@ function useElapsed(startedAt: number | undefined) {
 export function TabBar() {
   const path = usePathname();
   const elapsed = useElapsed(useWorkoutClock().startedAt ?? undefined);
+  const items = useNavItems();
 
   if (path === "/login" || path === "/privacy" || path === "/terms" || path === "/onboarding") return null;
 
   return (
-    <nav className="tabbar" aria-label="Main" style={{ gridTemplateColumns: `repeat(${NAV_ITEMS.length}, 1fr)` }}>
-      {NAV_ITEMS.map(({ href, label, Icon, match, primary }) => {
+    <nav className="tabbar" aria-label="Main" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>
+      {items.map(({ href, label, Icon, match, primary }) => {
         const live = href === "/workout" && elapsed != null;
         return (
           <Link

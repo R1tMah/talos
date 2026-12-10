@@ -9,7 +9,10 @@ vi.mock("@/lib/agent/server", () => ({ ownerDb: async () => ({}) }));
 vi.mock("@/lib/watch/refresh", () => ({ refreshWatch: async () => [] }));
 vi.mock("@/utils/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "src", kind: "calendar", config: { timezone: "America/New_York" } } }) }) }) }),
+    from: () => {
+      const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: { id: "src", kind: "calendar", config: { timezone: "America/New_York" } } }) };
+      return q;
+    },
   }),
 }));
 vi.mock("@/lib/google/calendar", async (orig) => ({

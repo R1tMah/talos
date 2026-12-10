@@ -22,6 +22,7 @@ import { DEFAULT_EXPERIENCE_ROWS } from "@/lib/experiences";
 import { appliedStatus, DEFAULT_STATUS_ROWS, statusOf } from "@/lib/applicationStatuses";
 import { liveMatch, liveNames, type ListRow } from "@/lib/ownerLists";
 import { mealSpend, type LinkedSpend } from "@/lib/savedSpendLinks";
+import { OWNER_ID } from "@/lib/ownerId";
 
 export type Db = SupabaseClient<Database>;
 
@@ -2455,7 +2456,7 @@ const addEvent: ToolDef = {
       return { status: "failed", detail: e instanceof Error ? e.message : "Google Calendar didn't take it." };
     }
     // Show it on Watch right away.
-    const { data: cals } = await admin.from("watch_sources").select("id").eq("kind", "calendar");
+    const { data: cals } = await admin.from("watch_sources").select("id").eq("kind", "calendar").eq("user_id", OWNER_ID);
     if (cals?.length) await refreshWatch(admin, { ids: cals.map((c) => c.id), force: true }).catch(() => {});
     const when = r.allDay ? "all day" : fmtClock12(String(r.start));
     // Not in the actions log (it lives in Google): the card's Undo deletes it there instead.

@@ -5,7 +5,8 @@ import { ownerDb } from "@/lib/agent/server";
 import { NeedsReadAccess, readMail, searchMail } from "@/lib/google/gmail";
 import { canReadMail } from "@/lib/google/calendar";
 import { inboxQuery, matchApplication, proposal, type AppRow } from "@/lib/inbox";
-import { createAdminClient } from "@/utils/supabase/admin";
+import { OWNER_ID } from "@/lib/ownerId";
+import { serviceClientFor } from "@/utils/supabase/serviceClientFor";
 
 const fromCron = (req: Request) => {
   const secret = process.env.WATCH_CRON_SECRET;
@@ -25,21 +26,29 @@ const OVERLAP_MS = 30 * 60_000; // re-search the last half hour: mail can land l
  *
  * Callers: pg_cron every 15 minutes (Bearer WATCH_CRON_SECRET) and the owner's "Scan now".
  * The proxy lets this path through without a session; the checks here decide.
+ *
+ * Gmail is the owner's alone until phase 3, so this reads the owner's inbox only. It runs as
+ * the service role on the owner's behalf (google_auth and the scan's bookkeeping aren't
+ * writable from a session), so every read and update names the owner and inserts default to them.
  */
 export async function POST(req: Request) {
   const cron = fromCron(req);
   if (!cron && !(await ownerDb())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const admin = createAdminClient();
-  if (!admin) return NextResponse.json({ error: "SUPABASE_SECRET_KEY is not set" }, { status: 500 });
+  let admin;
+  try {
+    admin = serviceClientFor(OWNER_ID);
+  } catch {
+    return NextResponse.json({ error: "SUPABASE_JWT_SIGNING_KEY is not set" }, { status: 500 });
+  }
 
   const [state, google] = await Promise.all([
-    admin.from("inbox_scan").select("*").eq("id", 1).single(),
-    admin.from("google_auth").select("scope").eq("id", 1).maybeSingle(),
+    admin.from("inbox_scan").select("*").eq("user_id", OWNER_ID).single(),
+    admin.from("google_auth").select("scope").eq("user_id", OWNER_ID).maybeSingle(),
   ]);
   if (state.error) return NextResponse.json({ error: "couldn't read the scan settings" }, { status: 500 });
   if (cron && !state.data.enabled) return NextResponse.json({ scanned: 0, why: "off" });
   const fail = async (message: string, status = 200) => {
-    await admin.from("inbox_scan").update({ last_error: message.slice(0, 300) }).eq("id", 1);
+    await admin.from("inbox_scan").update({ last_error: message.slice(0, 300) }).eq("user_id", OWNER_ID);
     return NextResponse.json({ error: message }, { status });
   };
   if (!google.data) return fail("Google isn't connected.");
@@ -54,12 +63,12 @@ export async function POST(req: Request) {
   try {
     const ids = await searchMail(admin, inboxQuery(since), 100);
     const seen = ids.length
-      ? new Set(((await admin.from("inbox_messages").select("message_id").in("message_id", ids)).data ?? []).map((r) => r.message_id))
+      ? new Set(((await admin.from("inbox_messages").select("message_id").eq("user_id", OWNER_ID).in("message_id", ids)).data ?? []).map((r) => r.message_id))
       : new Set<string>();
     const fresh = ids.filter((id) => !seen.has(id));
     const batch = fresh.slice(-PER_SCAN).reverse(); // oldest first, so updates arrive in order
 
-    const apps = ((await admin.from("applications").select("id, company, position, status, applied_date").is("deleted_at", null)).data ?? []) as AppRow[];
+    const apps = ((await admin.from("applications").select("id, company, position, status, applied_date").eq("user_id", OWNER_ID).is("deleted_at", null)).data ?? []) as AppRow[];
     let proposed = 0;
     let unfinished = fresh.length > batch.length;
 
@@ -91,7 +100,7 @@ export async function POST(req: Request) {
     }
 
     // Move the window forward only when everything in it was handled.
-    await admin.from("inbox_scan").update({ ...(unfinished ? {} : { last_scanned_at: started.toISOString() }), last_error: null }).eq("id", 1);
+    await admin.from("inbox_scan").update({ ...(unfinished ? {} : { last_scanned_at: started.toISOString() }), last_error: null }).eq("user_id", OWNER_ID);
     return NextResponse.json({ found: ids.length, new: fresh.length, scanned: batch.length, proposed, more: unfinished });
   } catch (e) {
     return fail(e instanceof Error ? e.message : String(e), cron ? 500 : 502);

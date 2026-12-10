@@ -8,10 +8,20 @@ const g = vi.hoisted(() => ({
   deleted: [] as [string, string][],
   deleteError: null as Error | null,
   owner: true,
+  filters: [] as [string, unknown][],
 }));
 
 vi.mock("@/utils/supabase/admin", () => ({
-  createAdminClient: () => ({ from: () => ({ select: () => ({ eq: async () => ({ data: [], error: null }) }) }) }),
+  createAdminClient: () => ({
+    from: () => {
+      const q = {
+        select: () => q,
+        eq: (c: string, v: unknown) => (g.filters.push([c, v]), q),
+        then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok),
+      };
+      return q;
+    },
+  }),
 }));
 vi.mock("@/lib/watch/refresh", () => ({ refreshWatch: async () => [] }));
 vi.mock("@/lib/agent/server", () => ({ ownerDb: async () => (g.owner ? {} : null) }));
@@ -35,6 +45,7 @@ beforeEach(() => {
   g.deleted = [];
   g.deleteError = null;
   g.owner = true;
+  g.filters = [];
 });
 
 describe("calendar Undo", () => {
@@ -51,6 +62,8 @@ describe("calendar Undo", () => {
     const res = await post({ calendarId: "primary", eventId: "evt123" });
     expect(res.status).toBe(200);
     expect(g.deleted).toEqual([["primary", "evt123"]]);
+    // Watch is refreshed from the owner's calendar sources only.
+    expect(g.filters).toEqual([["kind", "calendar"], ["user_id", "440421a2-aa8b-4990-875e-f1433dd8be01"]]);
   });
 
   it("an event already deleted in Google still counts as undone", async () => {

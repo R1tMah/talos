@@ -4,6 +4,7 @@ import { createEvent, deleteEvent, deleteFollowing, listCalendars, NeedsWriteAcc
 import { refreshWatch } from "@/lib/watch/refresh";
 import type { CalendarConfig } from "@/lib/watch/types";
 import { createAdminClient } from "@/utils/supabase/admin";
+import { OWNER_ID } from "@/lib/ownerId";
 
 /**
  * Adds (POST), changes (PATCH) or deletes (DELETE) one event, from the Watch calendar
@@ -32,7 +33,7 @@ async function handle(req: Request, op: "create" | "update" | "delete") {
     return NextResponse.json({ error: "start required" }, { status: 400 });
   }
   if (typeof b.sourceId !== "string") return NextResponse.json({ error: "sourceId required" }, { status: 400 });
-  const { data: source } = await admin.from("watch_sources").select("id, kind, config").eq("id", b.sourceId).maybeSingle();
+  const { data: source } = await admin.from("watch_sources").select("id, kind, config").eq("id", b.sourceId).eq("user_id", OWNER_ID).maybeSingle();
   if (source?.kind !== "calendar") return NextResponse.json({ error: "Not a calendar source." }, { status: 400 });
   const tz = (source.config as unknown as CalendarConfig).timezone;
 

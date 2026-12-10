@@ -11,6 +11,7 @@ import { addDay, dayIn, eventBody, midnightIn, type EventInput } from "@/lib/wat
 
 export type { EventInput };
 import type { CalEvent, CalendarConfig, CalendarSnap } from "@/lib/watch/types";
+import { OWNER_ID } from "@/lib/ownerId";
 
 type Admin = SupabaseClient<Database>;
 
@@ -94,8 +95,9 @@ function emailOf(idToken: string | undefined): string | null {
 export async function connect(admin: Admin, origin: string, code: string): Promise<void> {
   const t = await tokenRequest({ code, grant_type: "authorization_code", redirect_uri: redirectUri(origin) });
   if (!t.refresh_token) throw new Error("Google didn't return a refresh token.");
+  // Google is the owner's alone until phase 3 gives each user their own connection.
   const { error } = await admin.from("google_auth").upsert({
-    id: 1, email: emailOf(t.id_token), scope: t.scope, refresh_token: t.refresh_token, updated_at: new Date().toISOString(),
+    user_id: OWNER_ID, id: 1, email: emailOf(t.id_token), scope: t.scope, refresh_token: t.refresh_token, updated_at: new Date().toISOString(),
   });
   if (error) throw error;
   cached = { token: t.access_token, until: Date.now() + (t.expires_in - 60) * 1000 };
@@ -103,11 +105,11 @@ export async function connect(admin: Admin, origin: string, code: string): Promi
 
 /** Signs out: revokes the token at Google and forgets it here. */
 export async function disconnect(admin: Admin): Promise<void> {
-  const { data } = await admin.from("google_auth").select("refresh_token").eq("id", 1).maybeSingle();
+  const { data } = await admin.from("google_auth").select("refresh_token").eq("user_id", OWNER_ID).maybeSingle();
   if (data) {
     await fetch(`${REVOKE_URL}?token=${encodeURIComponent(data.refresh_token)}`, { method: "POST", signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => {});
   }
-  const { error } = await admin.from("google_auth").delete().eq("id", 1);
+  const { error } = await admin.from("google_auth").delete().eq("user_id", OWNER_ID);
   if (error) throw error;
   cached = null;
 }
@@ -117,7 +119,7 @@ let cached: { token: string; until: number } | null = null;
 /** A current access token, refreshed from the stored refresh token when needed. */
 export async function accessToken(admin: Admin): Promise<string> {
   if (cached && Date.now() < cached.until) return cached.token;
-  const { data, error } = await admin.from("google_auth").select("refresh_token").eq("id", 1).maybeSingle();
+  const { data, error } = await admin.from("google_auth").select("refresh_token").eq("user_id", OWNER_ID).maybeSingle();
   if (error) throw error;
   if (!data) throw new Error("Google Calendar isn't connected. Connect it in the calendar's settings.");
   const t = await tokenRequest({ refresh_token: data.refresh_token, grant_type: "refresh_token" });

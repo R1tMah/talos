@@ -29,28 +29,15 @@ import { SKILLS_OPEN } from "@/lib/resumeTex";
 import { showToast } from "@/lib/undo";
 import { fitTarget } from "@/lib/bulletFit/fitTarget";
 import { BulletFit } from "./BulletFit";
+import { bankProblem as problemOf } from "./bankProblem";
+import { EntryForm, emptyFields } from "./EntryForm";
+import { TagToggles } from "./TagToggles";
 import { BulletFitContext } from "./BulletFitContext";
 import { Snippet } from "./JdSearch";
 import { BaseLink } from "./UseAsBase";
 import { resumeHref } from "@/lib/resumeTab";
 import s from "./bank.module.css";
 import r from "./resume.module.css";
-
-/** What a write's outcome says, or null when it saved. */
-function problemOf(res: BankWrite, existsText = "That's already in the bank."): string | null {
-  switch (res.status) {
-    case "saved":
-      return null;
-    case "exists":
-      return existsText;
-    case "invalid":
-      return res.detail;
-    case "not_found":
-      return "It was removed. Reload the page.";
-    default:
-      return "Failed. Try again.";
-  }
-}
 
 /** A removal: its Undo toast comes from the data layer; a failure gets a toast here. */
 async function removing(p: Promise<BankWrite>) {
@@ -66,18 +53,6 @@ function TagChips({ tags }: { tags: string[] }) {
         <span key={t} className="tag tag-accent">
           {tagLabel(t)}
         </span>
-      ))}
-    </span>
-  );
-}
-
-function TagToggles({ tags, onChange }: { tags: string[]; onChange: (t: string[]) => void }) {
-  return (
-    <span className={s.row} role="group" aria-label="Tags">
-      {BANK_TAGS.map(({ tag, label }) => (
-        <button key={tag} type="button" className={`btn btn-sm ${s.toggle}`} aria-pressed={tags.includes(tag)} onClick={() => onChange(toggleTag(tags, tag))}>
-          {label}
-        </button>
       ))}
     </span>
   );
@@ -196,82 +171,6 @@ function BulletItem({ b }: { b: BankBulletRow }) {
 }
 
 // ---- Entries --------------------------------------------------------------------------------
-
-const emptyFields: EntryFields = { title: "", org: "", tech: "", dates_text: "", url: "", raw_tex: "", tags: [] };
-
-function EntryForm({
-  kind, initial, onSave, onCancel, saveLabel,
-}: {
-  kind: EntryKind | string;
-  initial: EntryFields;
-  onSave: (f: EntryFields) => Promise<string | null>;
-  onCancel: () => void;
-  saveLabel: string;
-}) {
-  const [f, setF] = useState(initial);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const set = (k: keyof EntryFields) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
-  const input = (k: keyof EntryFields, label: string, full = false) => (
-    <label className={`field ${full ? s.full : ""}`}>
-      <span className="label">{label}</span>
-      <input className="input" value={f[k] as string} onChange={set(k)} />
-    </label>
-  );
-  return (
-    <div className={s.form}>
-      <div className={s.formGrid}>
-        {kind === "experience" && (
-          <>
-            {input("title", "Role")}
-            {input("org", "Company")}
-            {input("dates_text", "Dates", true)}
-          </>
-        )}
-        {kind === "project" && (
-          <>
-            {input("title", "Name")}
-            {input("dates_text", "Date")}
-            {input("tech", "Tech", true)}
-            {input("url", "Link (as written inside \\href)", true)}
-          </>
-        )}
-        {kind === "education" && (
-          <>
-            {input("title", "Label (not printed)", true)}
-            <label className={`field ${s.full}`}>
-              <span className="label">LaTeX block, output verbatim</span>
-              <textarea className={`input ${s.tex}`} value={f.raw_tex} onChange={set("raw_tex")} />
-            </label>
-          </>
-        )}
-      </div>
-      <TagToggles tags={f.tags} onChange={(tags) => setF({ ...f, tags })} />
-      {error && (
-        <p className={r.error} role="alert">
-          {error}
-        </p>
-      )}
-      <div className={s.row}>
-        <button
-          type="button"
-          className="btn btn-sm btn-primary"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            setError(await onSave(f));
-            setBusy(false);
-          }}
-        >
-          {saveLabel}
-        </button>
-        <button type="button" className="btn btn-sm btn-ghost" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </div>
-  );
-}
 
 function EntryCard({ e }: { e: BankEntryWithBullets }) {
   const [editing, setEditing] = useState(false);

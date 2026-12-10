@@ -37,7 +37,6 @@ import {
   newKey,
   readStoredDraft,
   sectionGroups,
-  skillEdited,
   templateTag,
   toggleMode,
   toSelection,
@@ -59,6 +58,9 @@ import { fitTarget } from "@/lib/bulletFit/fitTarget";
 import { BulletFit } from "./BulletFit";
 import { BulletFitContext } from "./BulletFitContext";
 import { CopyPrompt } from "./CopyPrompt";
+import { DraftSkills } from "./DraftSkills";
+import { EntryForm } from "./EntryForm";
+import { bankProblem } from "./bankProblem";
 import { fieldsLabel, LatestTailorDraft, UseAsBase, type BaseSaved } from "./UseAsBase";
 import b from "./builder.module.css";
 import { jobHref } from "@/lib/jobHref";
@@ -382,6 +384,7 @@ function EntryCard({ entry, canUp, canDown, bank, tag, blockers, open, setOpen, 
   const setBullet = (key: string, f: (b: DraftBullet) => DraftBullet | null) =>
     update((e) => ({ ...e, bullets: e.bullets.flatMap((x) => (x.key === key ? (f(x) ?? []) : [x])) }));
   const isEdu = entry.fields.kind === "education";
+  const [details, setDetails] = useState(false);
 
   return (
     <div className={`card ${k.entry}`} aria-label={entryLabel(f)}>
@@ -400,11 +403,34 @@ function EntryCard({ entry, canUp, canDown, bank, tag, blockers, open, setOpen, 
           <button type="button" className="btn btn-sm btn-ghost" aria-label={`Move ${entryLabel(f)} down`} disabled={!canDown} onClick={() => move(1)}>
             Down
           </button>
+          {row && (
+            <button type="button" className="btn btn-sm btn-ghost" aria-expanded={details} onClick={() => setDetails(!details)}>
+              Edit details
+            </button>
+          )}
           <button type="button" className="btn btn-sm btn-ghost" aria-label={`Remove ${entryLabel(f)} from this resume`} onClick={remove}>
             Remove
           </button>
         </span>
       </div>
+      {details && row && (
+        <>
+          <p className={r.note} style={{ margin: 0 }}>
+            Saved to the bank, so every resume using {entryLabel(f)} shows the change.
+          </p>
+          <EntryForm
+            kind={row.kind}
+            saveLabel="Save"
+            initial={{ title: row.title ?? "", org: row.org ?? "", tech: row.tech ?? "", dates_text: row.dates_text ?? "", url: row.url ?? "", raw_tex: row.raw_tex ?? "", tags: row.tags }}
+            onCancel={() => setDetails(false)}
+            onSave={async (v) => {
+              const p = bankProblem(await bankApi.updateEntry(row.id, v), "Another entry already has that role, company and dates.");
+              if (!p) setDetails(false);
+              return p;
+            }}
+          />
+        </>
+      )}
       {entryProblems.map((p, i) => (
         <p key={i} className={b.problem} role="alert">
           {p}
@@ -913,7 +939,7 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
             </div>
           ))}
 
-          <Skills draft={draft} bank={bank} change={change} hasSection={skillsSection} />
+          <DraftSkills draft={draft} bank={bank} tag={tag} change={change} hasSection={skillsSection} />
         </div>
 
         <aside className={b.side}>
@@ -967,54 +993,5 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
       />
       {layout}
     </main>
-  );
-}
-
-function Skills({ draft, bank, change, hasSection }: { draft: Draft; bank: Bank; change: (f: (d: Draft) => Draft) => void; hasSection: boolean }) {
-  const [swap, setSwap] = useState<string | null>(null);
-  if (draft.skills.length === 0) return null;
-  const set = (key: string, f: (l: Draft["skills"][number]) => Draft["skills"][number]) => change((d) => ({ ...d, skills: d.skills.map((l) => (l.key === key ? f(l) : l)) }));
-  return (
-    <section className={`card ${k.entry}`} aria-label="Skills">
-      <span className="label">Skills</span>
-      {!hasSection && <p className={r.warn}>This template has no skills section, so these lines are left out.</p>}
-      {draft.skills.map((l) => {
-        const others = bank.skillLines.filter((x) => x.category.trim().toLowerCase() === l.category.trim().toLowerCase() && !(x.category === l.category && x.body === l.body));
-        return (
-          <div key={l.key} className={r.section}>
-            <div className={b.skill}>
-              <span className={b.skillCat}>{l.category}</span>
-              <input className="input" value={l.body} aria-label={`${l.category} skills`} onChange={(e) => set(l.key, (x) => ({ ...x, body: e.target.value }))} />
-              <span className={k.row}>
-                <button type="button" className="btn btn-sm btn-ghost" aria-expanded={swap === l.key} onClick={() => setSwap(swap === l.key ? null : l.key)}>
-                  Swap
-                </button>
-                {l.origin && skillEdited(l) && (
-                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => set(l.key, (x) => ({ ...x, category: x.origin!.category, body: x.origin!.body, bankId: x.origin!.bankId }))}>
-                    Reset
-                  </button>
-                )}
-              </span>
-            </div>
-            {swap === l.key && (
-              <div className={b.picker} role="listbox" aria-label={`Other ${l.category} lines`}>
-                {others.length === 0 ? (
-                  <p className={r.note} style={{ padding: "var(--s-2) var(--s-3)", margin: 0 }}>
-                    No other saved {l.category} line.
-                  </p>
-                ) : (
-                  others.map((o) => (
-                    <button key={o.id} type="button" className={b.pick} onClick={() => (set(l.key, (x) => ({ ...x, category: o.category, body: o.body, bankId: o.id })), setSwap(null))}>
-                      {o.body}
-                      <span className={b.pickMeta}>{o.tags.map((t) => BANK_TAGS.find((x) => x.tag === t)?.label ?? t).join(", ") || "untagged"}</span>
-                    </button>
-                  ))
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </section>
   );
 }

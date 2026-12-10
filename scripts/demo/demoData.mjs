@@ -99,6 +99,7 @@ const LIFTS = {
   Legs: [["Hack Squat", 140, 10, [6, 8]], ["Lying Leg Curl", 80, 5, [10, 12]], ["Leg Extension", 100, 10, [10, 12]], ["Seated Calf Raise", 90, 10, [12, 15]], ["Cable Crunch", 70, 5, [12, 15]]],
 };
 
+// The Personal Journal: short, everyday entries.
 const JOURNAL = [
   "Slow morning, good coffee, finally cleaned the apartment. Felt like a reset.",
   "Call with Mom tonight. She's planning the garden for spring already.",
@@ -122,10 +123,21 @@ const JOURNAL = [
   "Made pancakes for the roommates. Small things.",
   "Finished the book. The ending got me.",
 ];
-const PERSONAL = [
-  "Things I'm grateful for this month: my friends, my health, a warm apartment.",
-  "Want to get better at saying no to plans when I need rest.",
-  "Ideas for the holidays: frame a photo for Mom, cookbook for Dad.",
+// The Work Journal: what got done on the job hunt and side project.
+const WORK = [
+  "Set up the job tracker and a target list of 40 companies. Resume v3 done.",
+  "Two applications out. Rewrote the project bullets to lead with impact.",
+  "Side project: added auth and deployed the API. Wrote a short README.",
+  "Practiced system design: URL shortener. Need to get faster at estimates.",
+  "Recruiter call went well. Prepped stories for the behavioral round.",
+  "Finished the OA in 50 minutes, both problems passing.",
+  "Side project: cut page load in half by caching the feed query.",
+  "Side project: wrote tests for the sync job and found two bugs.",
+  "Mock interview with Priya: graphs feel solid, DP still slow.",
+  "Onsite prep: reviewed the company's engineering blog, wrote questions.",
+  "Onsite done. The design round was the best one.",
+  "Negotiation notes: asked for the start date in March, will hear back Friday.",
+  "Weekly review: 6 applications, 9 problems, one interview. Good week.",
 ];
 const REMINDERS = [
   // body, due offset (null = undated), done
@@ -166,6 +178,9 @@ export function buildDemoData({ userId, today, seed = 20261210 }) {
     id: 1, timezone: DEMO_TIMEZONE, calorie_target: maintain.calories, protein_target_g: maintain.protein,
     context_blurb: "Jordan, 23, new-grad software engineer in Chicago. Job hunting, lifting, running on weekends.",
     spending_since: start, spending_rolling_days: 30,
+    // Tabs with no demo data, or (Learning, Behavioral Mocks) whose actions go through server
+    // routes that refuse anyone but the owner until multi-user phase 2. Settings can bring them back.
+    archived_tabs: ["content", "talos", "sysdesign", "aiassisted", "learning", "behavioral"],
   }]);
   put("spend_categories", SPEND_CATEGORIES.map(([name, key], i) => ({ id: id(), name, key, position: i + 1 })));
   put("application_statuses", STATUSES.map(([name, key], i) => ({ id: id(), name, key, position: i + 1 })));
@@ -356,12 +371,10 @@ export function buildDemoData({ userId, today, seed = 20261210 }) {
       done_at: done ? at(addDays(today, due), 18) : null, created_at: at(noted, 10) };
   }));
   const journalDays = days.filter((d, i) => i % 4 === 1 || d === addDays(tripEnd, 1));
+  const workDays = days.filter((d, i) => i % 7 === 3);
   put("notes", [
-    ...journalDays.map((d, k) => ({ id: id(), kind: "journal", logical_date: d, body: d === addDays(tripEnd, 1) ? "Back from Denver. Tired but really glad I went." : JOURNAL[k % JOURNAL.length], done_at: null, created_at: at(d, 22) })),
-    ...PERSONAL.map((body, k) => {
-      const d = addDays(today, -60 + k * 25);
-      return { id: id(), kind: "personal", logical_date: d, body, done_at: null, created_at: at(d, 22, 30) };
-    }),
+    ...journalDays.map((d, k) => ({ id: id(), kind: "personal", logical_date: d, body: d === addDays(tripEnd, 1) ? "Back from Denver. Tired but really glad I went." : JOURNAL[k % JOURNAL.length], done_at: null, created_at: at(d, 22) })),
+    ...workDays.map((d, k) => ({ id: id(), kind: "journal", logical_date: d, body: WORK[k % WORK.length], done_at: null, created_at: at(d, 18, 30) })),
   ]);
   const seasonStart = addDays(today, -40);
   const season = put("seasons", [{

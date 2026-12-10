@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { KeyboardInset } from "@/components/KeyboardInset";
 import { TabBar } from "@/components/TabBar";
 import { RestWatcher } from "@/components/RestWatcher";
+import { ServiceWorker } from "@/components/ServiceWorker";
 import { SwipeNav } from "@/components/SwipeNav";
 import { UndoToast } from "@/components/UndoToast";
 import { InboxBanner } from "@/components/InboxBanner";
@@ -51,6 +52,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <RestWatcher />
           <UndoToast />
           <InboxBanner />
+          <ServiceWorker />
         </StoreProvider>
       </body>
     </html>

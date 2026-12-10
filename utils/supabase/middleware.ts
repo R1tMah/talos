@@ -49,6 +49,8 @@ export const updateSession = async (request: NextRequest) => {
   if (request.nextUrl.pathname === "/api/inbox/scan") return supabaseResponse;
   // The daily Plaid sync job: no session; the route checks the cron secret.
   if (request.nextUrl.pathname === "/api/plaid/sync") return supabaseResponse;
+  // The push notifications tick (pg_cron, every 5 minutes): the route checks the cron secret.
+  if (request.nextUrl.pathname === "/api/push/tick") return supabaseResponse;
   // Plaid's webhook has no session either; the route verifies Plaid's signature.
   if (request.nextUrl.pathname === "/api/plaid/webhook") return supabaseResponse;
   // The MCP connector: no session; the route checks its ?token= (TALOS_MCP_TOKEN) or an OAuth bearer token.

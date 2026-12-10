@@ -15,5 +15,7 @@ export const BACKUP_EXCLUDED: Record<string, string> = {
   extension_tokens: "Secrets: only a hash of each extension token is kept, and the owner's session can't read it by design.",
   google_auth: "Secrets: Google OAuth tokens. The owner's session has no access to this table by design.",
   plaid_items: "Secrets: Plaid access tokens. The owner's session has no access to this table by design.",
+  push_subscriptions: "Device addresses and keys for push notifications: they only work in the browser that made them, so a copy restores nothing.",
+  push_log: "Server bookkeeping for push notifications: when each one was sent, so repeats wait their interval.",
   future_letter_ids: "Server bookkeeping for letter pictures. The owner's session has no access to this table by design.",
 };

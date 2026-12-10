@@ -1,0 +1,304 @@
+// /api/push/tick with the service-role client, web-push and chess.com faked: the cron
+// secret is required, overdue reminders go out grouped and repeat on their interval, a
+// 404/410 soft-deletes that device while the others still get theirs, quiet hours hold
+// everything back, the digest goes once, and chess starts from a baseline.
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ChessGame } from "@/lib/chess";
+
+type Row = Record<string, unknown>;
+
+const state = vi.hoisted(() => ({
+  db: {} as Record<string, Row[]>,
+  games: [] as unknown[],
+  sent: [] as { endpoint: string; payload: Record<string, string> }[],
+  fail: new Map<string, number>(), // endpoint -> status code the push service answers
+}));
+
+vi.mock("web-push", () => ({
+  default: {
+    sendNotification: async (sub: { endpoint: string }, body: string) => {
+      const status = state.fail.get(sub.endpoint);
+      if (status) throw Object.assign(new Error(`push service ${status}`), { statusCode: status });
+      state.sent.push({ endpoint: sub.endpoint, payload: JSON.parse(body) });
+      return { statusCode: 201 };
+    },
+  },
+}));
+
+vi.mock("@/lib/push/recentChessGames", () => ({ recentChessGames: async () => state.games }));
+
+/** The query shapes runTick uses, over in-memory rows. */
+function from(name: string) {
+  const rows = (state.db[name] ??= []);
+  const filters: ((r: Row) => boolean)[] = [];
+  let patch: Row | null = null;
+  const matching = () => rows.filter((r) => filters.every((f) => f(r)));
+  const run = () => {
+    if (patch) matching().forEach((r) => Object.assign(r, patch));
+    return { data: patch ? null : matching().map((r) => ({ ...r })), error: null };
+  };
+  const q = {
+    select: () => q,
+    eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), q),
+    is: (c: string, v: unknown) => (filters.push((r) => (r[c] ?? null) === v), q),
+    lt: (c: string, v: string) => (filters.push((r) => r[c] != null && String(r[c]) < v), q),
+    gte: (c: string, v: string) => (filters.push((r) => String(r[c]) >= v), q),
+    in: (c: string, vs: unknown[]) => (filters.push((r) => vs.includes(r[c])), q),
+    update: (p: Row) => ((patch = p), q),
+    insert: async (add: Row[]) => (rows.push(...add), { error: null }),
+    single: async () => {
+      const r = matching()[0];
+      return r ? { data: { ...r }, error: null } : { data: null, error: { message: "no rows" } };
+    },
+    then: (ok: (v: unknown) => unknown, bad: (e: unknown) => unknown) => Promise.resolve(run()).then(ok, bad),
+  };
+  return q;
+}
+
+vi.mock("@/utils/supabase/admin", () => ({ createAdminClient: () => ({ from }) }));
+
+import { POST } from "@/app/api/push/tick/route";
+
+const SECRET = "cron-secret";
+const tick = (auth: string | null = `Bearer ${SECRET}`) =>
+  POST(new Request("http://x/api/push/tick", { method: "POST", headers: auth ? { authorization: auth } : {} }));
+/** Boston is UTC-5 in December: 15:00Z is 10 AM there. */
+const at = (iso: string) => vi.setSystemTime(new Date(iso));
+const logged = (kind: string) => state.db.push_log.filter((l) => l.kind === kind);
+
+const game = (end: number, opp = "rival"): ChessGame => ({
+  url: `https://www.chess.com/game/live/${end}`, end, cls: "blitz", rated: true, color: "white", outcome: "win", rating: 1200, opp, oppRating: 1190,
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  process.env.WATCH_CRON_SECRET = SECRET;
+  process.env.SUPABASE_SECRET_KEY = "service";
+  process.env.VAPID_PUBLIC_KEY = "pub";
+  process.env.VAPID_PRIVATE_KEY = "priv";
+  process.env.VAPID_SUBJECT = "mailto:owner@example.com";
+  state.sent = [];
+  state.fail = new Map();
+  state.games = [];
+  state.db = {
+    settings: [{ id: 1, timezone: "America/New_York" }],
+    push_settings: [{
+      id: 1, overdue_on: true, digest_on: false, chess_on: false, repeat_hours: 4,
+      quiet_start: "22:00", quiet_end: "08:00", digest_at: "18:00", chess_since: null,
+    }],
+    push_subscriptions: [
+      { id: "s1", endpoint: "https://push.example/phone", p256dh: "k1", auth: "a1", deleted_at: null, last_ok_at: null },
+      { id: "s2", endpoint: "https://push.example/laptop", p256dh: "k2", auth: "a2", deleted_at: null, last_ok_at: null },
+    ],
+    push_log: [],
+    reminders: [
+      { id: "r1", body: "Renew passport", due_date: "2026-12-08", done_at: null, deleted_at: null },
+      { id: "r2", body: "Email Stripe", due_date: "2026-12-09", done_at: null, deleted_at: null },
+      { id: "r3", body: "Due today", due_date: "2026-12-10", done_at: null, deleted_at: null },
+      { id: "r4", body: "Done already", due_date: "2026-12-01", done_at: "2026-12-02T00:00:00Z", deleted_at: null },
+      { id: "r5", body: "Dismissed", due_date: "2026-12-01", done_at: null, deleted_at: "2026-12-02T00:00:00Z" },
+      { id: "r6", body: "No date", due_date: null, done_at: null, deleted_at: null },
+    ],
+    applications: [{ id: "app1", reminder_id: "r2", deleted_at: null }],
+    application_reminders: [],
+    open_application_reminders: [],
+  };
+});
+
+describe("auth", () => {
+  it("refuses a request without the cron secret, or with the wrong one, and sends nothing", async () => {
+    at("2026-12-10T15:00:00Z");
+    expect((await tick(null)).status).toBe(401);
+    expect((await tick("Bearer nope")).status).toBe(401);
+    expect(state.sent).toEqual([]);
+    expect(state.db.push_log).toEqual([]);
+  });
+});
+
+describe("overdue", () => {
+  it("sends one notification for every overdue item, to every device, and logs each item", async () => {
+    at("2026-12-10T15:00:00Z");
+    const res = await tick();
+    expect(res.status).toBe(200);
+    expect(state.sent.map((s) => s.endpoint).sort()).toEqual(["https://push.example/laptop", "https://push.example/phone"]);
+    expect(state.sent[0].payload).toEqual({ title: "2 overdue", body: "Renew passport, Email Stripe", tag: "overdue", url: "/tabs" });
+    expect(logged("overdue").map((l) => l.item_key).sort()).toEqual(["r1", "r2"]);
+    expect(state.db.push_subscriptions.every((s) => s.last_ok_at)).toBe(true);
+  });
+
+  it("a single overdue application reminder opens that application", async () => {
+    state.db.reminders = state.db.reminders.filter((r) => r.id !== "r1");
+    at("2026-12-10T15:00:00Z");
+    await tick();
+    expect(state.sent[0].payload).toEqual({ title: "Overdue", body: "Email Stripe (due Dec 9)", tag: "overdue", url: "/tabs/applications/app1" });
+  });
+
+  it("repeats only once the interval has passed", async () => {
+    at("2026-12-10T15:00:00Z");
+    await tick();
+    state.sent = [];
+    at("2026-12-10T17:00:00Z");
+    await tick();
+    expect(state.sent).toEqual([]);
+    at("2026-12-10T19:00:00Z");
+    await tick();
+    expect(state.sent).toHaveLength(2);
+    expect(logged("overdue")).toHaveLength(4);
+  });
+
+  it("before 4 AM, yesterday's due date isn't overdue yet", async () => {
+    state.db.reminders = [{ id: "r9", body: "Late night", due_date: "2026-12-09", done_at: null, deleted_at: null }];
+    state.db.push_settings[0].quiet_start = state.db.push_settings[0].quiet_end = "00:00";
+    at("2026-12-10T08:00:00Z"); // 3 AM in Boston: still Dec 9 in the app
+    await tick();
+    expect(state.sent).toEqual([]);
+    at("2026-12-10T09:05:00Z"); // 4:05 AM
+    await tick();
+    expect(state.sent).toHaveLength(2);
+  });
+});
+
+describe("push service answers", () => {
+  it("a 410 soft-deletes that device; the other still gets it, and the send is logged", async () => {
+    state.fail.set("https://push.example/laptop", 410);
+    at("2026-12-10T15:00:00Z");
+    expect((await tick()).status).toBe(200);
+    expect(state.sent.map((s) => s.endpoint)).toEqual(["https://push.example/phone"]);
+    const [phone, laptop] = state.db.push_subscriptions;
+    expect(phone.deleted_at).toBeNull();
+    expect(phone.last_ok_at).toBeTruthy();
+    expect(laptop.deleted_at).toBeTruthy();
+    expect(logged("overdue")).toHaveLength(2);
+  });
+
+  it("a 404 does the same", async () => {
+    state.fail.set("https://push.example/phone", 404);
+    at("2026-12-10T15:00:00Z");
+    await tick();
+    expect(state.db.push_subscriptions[0].deleted_at).toBeTruthy();
+    expect(state.db.push_subscriptions[1].deleted_at).toBeNull();
+  });
+
+  it("any other failure keeps the device and doesn't stop the others", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    state.fail.set("https://push.example/laptop", 500);
+    at("2026-12-10T15:00:00Z");
+    await tick();
+    expect(state.sent.map((s) => s.endpoint)).toEqual(["https://push.example/phone"]);
+    expect(state.db.push_subscriptions.every((s) => s.deleted_at == null)).toBe(true);
+  });
+
+  it("when every device fails, nothing is logged, so the next tick tries again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    state.fail.set("https://push.example/laptop", 500).set("https://push.example/phone", 503);
+    at("2026-12-10T15:00:00Z");
+    await tick();
+    expect(state.db.push_log).toEqual([]);
+  });
+});
+
+describe("quiet hours", () => {
+  it("sends nothing and marks nothing; what was due goes out when they end", async () => {
+    state.db.push_settings[0].chess_on = true;
+    state.db.push_settings[0].digest_on = true;
+    state.games = [game(1_765_300_000)];
+    at("2026-12-11T04:00:00Z"); // 11 PM in Boston
+    const res = await tick();
+    expect(await res.json()).toMatchObject({ why: "quiet" });
+    expect(state.sent).toEqual([]);
+    expect(state.db.push_log).toEqual([]);
+    expect(state.db.push_settings[0].chess_since).toBeNull();
+    at("2026-12-11T13:00:00Z"); // 8 AM
+    await tick();
+    expect(state.sent.length).toBeGreaterThan(0);
+  });
+});
+
+describe("digest", () => {
+  beforeEach(() => {
+    state.db.push_settings[0].overdue_on = false;
+    state.db.push_settings[0].digest_on = true;
+    state.db.open_application_reminders = [{ company: "Stripe", position: "SWE Intern" }, { company: "Figma", position: "PM" }];
+  });
+
+  it("goes out once at the digest time in the owner's timezone", async () => {
+    at("2026-12-10T22:55:00Z"); // 5:55 PM
+    await tick();
+    expect(state.sent).toEqual([]);
+    at("2026-12-10T23:00:00Z"); // 6 PM
+    await tick();
+    expect(state.sent[0].payload).toEqual({
+      title: "2 jobs to apply to", body: "Stripe · SWE Intern\nFigma · PM", tag: "digest", url: "/tabs/recruiting?tab=applications",
+    });
+    expect(logged("digest").map((l) => l.item_key)).toEqual(["2026-12-10"]);
+    state.sent = [];
+    at("2026-12-10T23:05:00Z");
+    await tick();
+    expect(state.sent).toEqual([]);
+  });
+
+  it("sends nothing when there's nothing to apply to", async () => {
+    state.db.open_application_reminders = [];
+    at("2026-12-10T23:00:00Z");
+    await tick();
+    expect(state.sent).toEqual([]);
+  });
+});
+
+describe("chess", () => {
+  beforeEach(() => {
+    state.db.push_settings[0].overdue_on = false;
+    state.db.push_settings[0].chess_on = true;
+  });
+
+  it("the first run only records the newest game; each newer game is then announced once", async () => {
+    state.games = [game(1_765_000_000), game(1_765_100_000)];
+    at("2026-12-10T15:00:00Z");
+    await tick();
+    expect(state.sent).toEqual([]);
+    expect(state.db.push_settings[0].chess_since).toBe(1_765_100_000);
+
+    state.games.push(game(1_765_200_000, "hikaru"));
+    at("2026-12-10T15:05:00Z");
+    await tick();
+    expect(state.sent.map((s) => s.payload.title)).toEqual(["Game vs hikaru ended (Win, Blitz)", "Game vs hikaru ended (Win, Blitz)"]);
+    expect(state.db.push_settings[0].chess_since).toBe(1_765_200_000);
+
+    state.sent = [];
+    at("2026-12-10T15:10:00Z");
+    await tick();
+    expect(state.sent).toEqual([]);
+    expect(logged("chess")).toHaveLength(1);
+  });
+
+  it("a game already in the log isn't announced again, even if the mark didn't move", async () => {
+    const g = game(1_765_200_000);
+    state.db.push_settings[0].chess_since = 1_765_100_000;
+    state.db.push_log = [{ kind: "chess", item_key: g.url, sent_at: "2026-12-10T14:55:00Z" }];
+    state.games = [g];
+    at("2026-12-10T15:00:00Z");
+    await tick();
+    expect(state.sent).toEqual([]);
+    expect(state.db.push_settings[0].chess_since).toBe(1_765_200_000);
+  });
+
+  it("switched off, the mark is cleared, so switching on starts from a new baseline", async () => {
+    state.db.push_settings[0].chess_since = 1_765_000_000;
+    state.db.push_settings[0].chess_on = false;
+    state.games = [game(1_765_100_000)];
+    at("2026-12-10T15:00:00Z");
+    await tick();
+    expect(state.db.push_settings[0].chess_since).toBeNull();
+    expect(state.sent).toEqual([]);
+  });
+});
+
+describe("no devices", () => {
+  it("sends nothing and logs nothing", async () => {
+    state.db.push_subscriptions.forEach((s) => (s.deleted_at = "2026-12-01T00:00:00Z"));
+    at("2026-12-10T15:00:00Z");
+    expect(await (await tick()).json()).toMatchObject({ why: "no devices" });
+    expect(state.db.push_log).toEqual([]);
+  });
+});

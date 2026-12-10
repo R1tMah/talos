@@ -1,0 +1,147 @@
+import type { Db } from "../agent/tools";
+import type { ChessGame } from "../chess";
+import { logicalDateIn } from "../date";
+import { jobHref } from "../jobHref";
+import { chessPayload } from "./chessPayload";
+import { digestDue } from "./digestDue";
+import { digestPayload } from "./digestPayload";
+import { inQuietHours } from "./inQuietHours";
+import { isOverdue } from "./isOverdue";
+import { newChessGames } from "./newChessGames";
+import { overduePayload, type OverdueItem } from "./overduePayload";
+import { repeatDue } from "./repeatDue";
+import { sendPush, type PushSub } from "./sendPush";
+import type { PushPayload } from "./types";
+import { wallClock } from "./wallClock";
+import { wallHM } from "./wallHM";
+
+type Kind = "overdue" | "digest" | "chess";
+
+export interface TickResult {
+  why?: "no devices" | "quiet";
+  sent: { kind: Kind; key: string }[];
+  errors: string[];
+}
+
+const must = <T>(r: { data: T | null; error: unknown }, what: string): T => {
+  if (r.error || r.data == null) throw new Error(`couldn't read ${what}`);
+  return r.data;
+};
+
+/**
+ * One pass of push notifications: what's due now, sent to every device, and logged in
+ * push_log so it isn't sent again before it should be. In quiet hours nothing is sent and
+ * nothing is marked, so whatever was due goes out on the first tick after they end.
+ * A kind that fails is reported in `errors` and doesn't stop the others.
+ */
+export async function runTick(admin: Db, now: Date, fetchChess: (now: Date) => Promise<ChessGame[]>): Promise<TickResult> {
+  const [cfgRes, settingsRes, subsRes] = await Promise.all([
+    admin.from("push_settings").select("*").eq("id", 1).single(),
+    admin.from("settings").select("timezone").eq("id", 1).single(),
+    admin.from("push_subscriptions").select("id, endpoint, p256dh, auth").is("deleted_at", null),
+  ]);
+  const cfg = must(cfgRes, "push_settings");
+  const tz = must(settingsRes, "settings").timezone;
+  const subs: PushSub[] = must(subsRes, "push_subscriptions");
+  const out: TickResult = { sent: [], errors: [] };
+
+  // With no device to send to, or chess switched off, forget the chess mark: the next
+  // run that can notify starts from a fresh baseline instead of announcing the gap.
+  const clearChess = async () => {
+    if (cfg.chess_since != null) await admin.from("push_settings").update({ chess_since: null }).eq("id", 1);
+  };
+  if (!subs.length) {
+    await clearChess();
+    return { ...out, why: "no devices" };
+  }
+  const quiet = { start: cfg.quiet_start, end: cfg.quiet_end };
+  const wall = wallClock(tz, now);
+  if (inQuietHours(wallHM(wall), quiet)) return { ...out, why: "quiet" };
+
+  const log = async (kind: Kind, keys: string[]) => {
+    if (!keys.length) return;
+    const r = await admin.from("push_log").insert(keys.map((item_key) => ({ kind, item_key, sent_at: now.toISOString() })));
+    if (r.error) throw new Error(`couldn't log ${kind}`);
+    out.sent.push(...keys.map((key) => ({ kind, key })));
+  };
+  const send = async (p: PushPayload, ttl?: number) => (await sendPush(admin, subs, p, ttl)).ok > 0;
+  const attempt = async (kind: Kind, fn: () => Promise<void>) => {
+    try {
+      await fn();
+    } catch (e) {
+      out.errors.push(`${kind}: ${String((e as Error).message ?? e).slice(0, 200)}`);
+    }
+  };
+
+  if (cfg.overdue_on) await attempt("overdue", async () => {
+    const today = logicalDateIn(tz, now);
+    const rows = must(
+      await admin.from("reminders").select("id, body, due_date").is("deleted_at", null).is("done_at", null).lt("due_date", today),
+      "reminders",
+    ).filter((r) => isOverdue(r.due_date, today));
+    if (!rows.length) return;
+    const ids = rows.map((r) => r.id);
+    const logged = must(
+      await admin.from("push_log").select("item_key, sent_at").eq("kind", "overdue").in("item_key", ids),
+      "push_log",
+    );
+    const last = new Map<string, number>();
+    for (const l of logged) last.set(l.item_key, Math.max(last.get(l.item_key) ?? 0, Date.parse(l.sent_at)));
+    const due = rows.filter((r) => repeatDue(last.get(r.id) ?? null, now.getTime(), cfg.repeat_hours));
+    if (!due.length) return;
+
+    // An application's (or a to-apply item's) reminder opens that job's page.
+    const dueIds = due.map((r) => r.id);
+    const [apps, toApply] = await Promise.all([
+      admin.from("applications").select("id, reminder_id").in("reminder_id", dueIds).is("deleted_at", null),
+      admin.from("application_reminders").select("id, reminder_id").in("reminder_id", dueIds).is("deleted_at", null),
+    ]);
+    const href = new Map<string, string>();
+    for (const t of toApply.data ?? []) if (t.reminder_id) href.set(t.reminder_id, jobHref({ kind: "reminder", id: t.id }));
+    for (const a of apps.data ?? []) if (a.reminder_id) href.set(a.reminder_id, jobHref({ kind: "application", id: a.id }));
+    const items: OverdueItem[] = due.map((r) => ({ id: r.id, label: r.body, due: r.due_date!, url: href.get(r.id) ?? "/tabs" }));
+    if (await send(overduePayload(items), cfg.repeat_hours * 3600)) await log("overdue", dueIds);
+  });
+
+  if (cfg.digest_on) await attempt("digest", async () => {
+    const recent = must(
+      await admin.from("push_log").select("item_key").eq("kind", "digest").gte("sent_at", new Date(now.getTime() - 3 * 86_400_000).toISOString()),
+      "push_log",
+    );
+    const sentKeys = new Set(recent.map((r) => r.item_key));
+    const key = digestDue(wall, cfg.digest_at, quiet, (k) => sentKeys.has(k));
+    if (!key) return;
+    const rows = must(await admin.from("open_application_reminders").select("company, position"), "the to-apply list");
+    const payload = digestPayload(rows.map((r) => ({ company: r.company ?? "", position: r.position ?? "" })));
+    // Nothing to apply to: nothing is sent, but the day is done, so a posting added in the
+    // next hour doesn't set it off late.
+    if (!payload || (await send(payload))) await log("digest", [key]);
+  });
+
+  if (!cfg.chess_on) await clearChess();
+  else await attempt("chess", async () => {
+    const { since, fresh } = newChessGames(await fetchChess(now), cfg.chess_since, Math.floor(now.getTime() / 1000));
+    let mark = cfg.chess_since == null ? since : cfg.chess_since;
+    if (fresh.length) {
+      const logged = must(
+        await admin.from("push_log").select("item_key").eq("kind", "chess").in("item_key", fresh.map((g) => g.url)),
+        "push_log",
+      );
+      const done = new Set(logged.map((l) => l.item_key));
+      // Oldest first; a game that fails to send stops the mark there, so it's tried again.
+      for (const g of fresh) {
+        if (!done.has(g.url)) {
+          if (!(await send(chessPayload(g), 24 * 3600))) break;
+          await log("chess", [g.url]);
+        }
+        mark = g.end;
+      }
+    }
+    if (mark !== cfg.chess_since) {
+      const r = await admin.from("push_settings").update({ chess_since: mark }).eq("id", 1);
+      if (r.error) throw new Error("couldn't save the chess mark");
+    }
+  });
+
+  return out;
+}

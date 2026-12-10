@@ -129,17 +129,21 @@ describe("extension settings", () => {
 // ---- Static checks ----------------------------------------------------------------------------------
 describe("manifest and permissions (spec 6)", () => {
   const manifest = JSON.parse(read("manifest.json"));
-  it("is Manifest V3 with activeTab, scripting and storage only", () => {
+  it("is Manifest V3 with activeTab, scripting and storage, plus downloads and notifications for the resume hand-off", () => {
     expect(manifest.manifest_version).toBe(3);
-    expect([...manifest.permissions].sort()).toEqual(["activeTab", "scripting", "storage"]);
+    expect([...manifest.permissions].sort()).toEqual(["activeTab", "downloads", "notifications", "scripting", "storage"]);
     expect(manifest.optional_permissions).toBeUndefined();
     expect(manifest.optional_host_permissions).toBeUndefined();
+    expect(manifest.description.length).toBeLessThanOrEqual(132);
   });
-  it("has no host permission beyond TALOS (production, and localhost for development)", () => {
-    expect(manifest.host_permissions).toEqual(["https://talos-ap6p.vercel.app/*", "http://localhost:3000/*"]);
+  it("has no host permission beyond TALOS (production, and localhost for development) and Overleaf", () => {
+    expect(manifest.host_permissions).toEqual([
+      "https://talos-ap6p.vercel.app/*", "http://localhost:3000/*", "https://*.overleaf.com/*", "https://*.overleafusercontent.com/*",
+    ]);
   });
-  it("has no content scripts, no background worker, nothing web-accessible, no remote code", () => {
-    for (const k of ["content_scripts", "background", "web_accessible_resources", "externally_connectable"]) expect(manifest[k]).toBeUndefined();
+  it("its one background worker is background.js; no content scripts, nothing web-accessible, no remote code", () => {
+    expect(manifest.background).toEqual({ service_worker: "background.js", type: "module" });
+    for (const k of ["content_scripts", "web_accessible_resources", "externally_connectable"]) expect(manifest[k]).toBeUndefined();
     expect(manifest.content_security_policy.extension_pages).toMatch(/script-src 'self'/);
     for (const f of readdirSync(dir).filter((x) => x.endsWith(".html"))) {
       for (const m of read(f).matchAll(/<(?:script|link)[^>]*(?:src|href)="([^"]+)"/g)) expect(m[1]).not.toMatch(/^(https?:)?\/\//);
@@ -180,11 +184,11 @@ describe("privacy (spec 13, 14)", () => {
       expect(urls, f).toEqual([]);
     }
   });
-  it("the only network call is post(), used only by save and undo, which run only from button clicks", () => {
+  it("the popup's only network call is post(), used only by save and undo, which run only from button clicks", () => {
     const popup = read("popup.js");
     expect([...popup.matchAll(/\bfetch\(/g)]).toHaveLength(1);
     expect(popup.slice(popup.indexOf("async function post("), popup.indexOf("function showResult("))).toContain("fetch(");
-    for (const [f, src] of js) if (f !== "popup.js") expect(src, f).not.toMatch(/\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket/);
+    for (const [f, src] of js) if (f !== "popup.js" && f !== "background.js") expect(src, f).not.toMatch(/\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket/);
     // Apart from its definition, post( appears only inside save() and undo().
     const callers = [...popup.matchAll(/(?<!function )\bpost\(/g)].map((m) => {
       const before = popup.slice(0, m.index);
@@ -195,5 +199,21 @@ describe("privacy (spec 13, 14)", () => {
     const init = popup.slice(popup.indexOf("async function init()"));
     for (const m of init.matchAll(/\bsave\(/g)) expect(init.slice(Math.max(0, (m.index ?? 0) - 40), m.index)).toMatch(/addEventListener\("click", \(\) => $/);
     expect(init).not.toMatch(/\bundo\(|\bpost\(/);
+  });
+  it("the background worker fetches only an Overleaf PDF it checked, and TALOS", () => {
+    const bg = read("background.js");
+    const fetches = [...bg.matchAll(/\bfetch\(/g)].map((m) => {
+      const before = bg.slice(0, m.index);
+      return before.slice(before.lastIndexOf("\nasync function ") + 16).split("(")[0];
+    });
+    expect(fetches).toEqual(["fetchPdf", "post"]);
+    expect(bg).not.toMatch(/XMLHttpRequest|sendBeacon|WebSocket/);
+    // fetchPdf is called once, with the address overleafPdfUrl returned, after the job check.
+    const attach = bg.slice(bg.indexOf("async function attachFrom("), bg.indexOf("async function fetchPdf("));
+    expect([...bg.matchAll(/(?<!function )\bfetchPdf\(/g)]).toHaveLength(1);
+    expect(attach).toMatch(/const pdfUrl = overleafPdfUrl\(item\);\n\s*if \(!pdfUrl\) return;/);
+    expect(attach.indexOf("liveTarget(")).toBeLessThan(attach.indexOf("fetchPdf(pdfUrl)"));
+    // Cookies go to Overleaf only; TALOS calls send none.
+    expect(bg.slice(bg.indexOf("async function post("))).toMatch(/credentials: "omit"/);
   });
 });

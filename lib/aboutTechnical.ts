@@ -108,7 +108,7 @@ export const ABOUT_TECHNICAL: TechSection[] = [
       "- chess.com: the public API, read live for one username fixed in lib/chess.ts. Games aren't stored; only the owner's notes on them are. /api/chess reads the last few monthly archives for the tab; /api/chess/export lists every month and reads one month per request, so Chess's Export goes through them one at a time. Both share a cache of archives (finished months for 6 hours, this month and last for a minute).",
       "- Watch sources: ESPN (teams, news), Hacker News (Algolia) and RSS feeds, a public new-grad job listings file on GitHub, Open-Meteo weather (Photon for place search), the MBTA API (MBTA_API_KEY), newsletters read from their public pages, and Google Calendar. Read-only.",
       "- Portfolio: the site's own editor API (PORTFOLIO_*). Each save replaces one JSON file in the site's repo, which Netlify rebuilds in about 1 to 2 minutes. Nothing is deleted there; hiding is the only removal. Not undoable from TALOS.",
-      "- Chrome extension: capture only (an application or a to-apply item, with duplicates caught) plus Undo of its own capture.",
+      "- Chrome extension: capture (an application or a to-apply item, with duplicates caught) plus Undo of its own capture. After a save, the next resume PDF downloaded from Overleaf within 2 hours is fetched again from Overleaf (with the owner's Overleaf sign-in) and attached to that job through /api/extension/resume and attach_resume_pdf, with Undo in its notification. It reads only Overleaf PDF downloads; it never reads the Downloads folder.",
     ),
   },
   {

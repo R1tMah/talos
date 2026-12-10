@@ -1,8 +1,10 @@
 // The popup: reads the active tab once (only because the owner clicked the icon), shows an
 // editable preview, and sends it to TALOS only when a save button is pressed. No analytics,
-// no other calls, and nothing is logged.
+// no other calls, and nothing is logged. A saved job is left for background.js, which attaches
+// the next resume PDF downloaded from Overleaf to it.
 
 import { extractJob, isLinkedIn, isReadablePage, MAX_DESCRIPTION } from "./extract.js";
+import { targetFrom } from "./resumeWatch.js";
 import { DEFAULT_BASE, normalizeBase, validToken } from "./settings.js";
 
 const $ = (id) => document.getElementById(id);
@@ -104,6 +106,11 @@ function showResult(text, { isError = false, primary = null, secondary = null } 
 const backToCard = { label: "Back", run: () => ((($("result").hidden = true), ($("card").hidden = false))) };
 const what = (row) => `${row.kind === "application" ? "application" : "to-apply item"}: ${row.company}, ${row.role}`;
 
+const RESUME_NOTE = "Your next resume PDF downloaded from Overleaf in the next 2 hours attaches to this job.";
+
+/** The job the next Overleaf resume goes to (background.js). */
+const rememberJob = (row) => chrome.storage.local.set({ resumeTarget: targetFrom(row, Date.now()) });
+
 const UNKNOWN = "TALOS didn't answer clearly, so it isn't known whether this was saved. Reload TALOS to check before trying again (a second try will say \"already saved\" if it was).";
 
 /**
@@ -139,10 +146,12 @@ async function save(action, extra = {}, shown = null) {
       if (data.reminder === "set") notes.push("Reminder set.");
       if (data.reminder === "replaced") notes.push("Reminder moved to the new date.");
       const head = action === "applied" ? (data.from_to_apply ? "Moved to applied" : "Saved as applied") : "Added to to-apply";
-      return savedWithUndo(`${head}: ${data.row.company}, ${data.row.role}. ${notes.join(" ")}`.trim(), data.action_id);
+      await rememberJob(data.row);
+      return savedWithUndo(`${head}: ${data.row.company}, ${data.row.role}. ${[...notes, RESUME_NOTE].join(" ")}`, data.action_id);
     }
     case "updated":
-      return savedWithUndo(`Description updated on the ${what(data.row)}.`, data.action_id);
+      await rememberJob(data.row);
+      return savedWithUndo(`Description updated on the ${what(data.row)}. ${RESUME_NOTE}`, data.action_id);
     case "exists": {
       const offer = c.job_description.trim()
         ? {
@@ -151,7 +160,8 @@ async function save(action, extra = {}, shown = null) {
           }
         : null;
       const note = data.reminder_not_set ? " The reminder date wasn't set; set it in TALOS." : "";
-      return showResult(`Already saved as an ${what(data.row)}. Nothing new was created.${note}`, { primary: offer, secondary: { label: "Close", run: () => window.close() } });
+      await rememberJob(data.row);
+      return showResult(`Already saved as an ${what(data.row)}. Nothing new was created.${note} ${RESUME_NOTE}`, { primary: offer, secondary: { label: "Close", run: () => window.close() } });
     }
     case "confirm_reminder":
       return showResult(`This job already has a reminder for ${data.existing.due_date ?? "no date"}. Replace it with ${c.reminder_date}?`, {
@@ -204,7 +214,10 @@ async function undo(actionId) {
   }
   setBusy(false);
   const s = out.data.status;
-  if (s === "undone" || s === "already_undone") return showResult("Undone.", { primary: backToCard });
+  if (s === "undone" || s === "already_undone") {
+    await chrome.storage.local.remove("resumeTarget");
+    return showResult("Undone.", { primary: backToCard });
+  }
   // TALOS's own refusals: nothing was undone.
   if (s === "conflict" || s === "refused" || s === "not_found" || s === "invalid") return showResult(out.data.error || "Couldn't undo. Undo it in TALOS instead.", { isError: true });
   // Anything else (a lost reply, a gateway page): the undo may still have happened.

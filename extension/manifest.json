@@ -1,10 +1,28 @@
 {
   "manifest_version": 3,
   "name": "Send this job to TALOS",
-  "version": "0.1.0",
-  "description": "On a job posting, check the company, role, link and description, then save it to your TALOS to-apply list or applications.",
-  "permissions": ["activeTab", "scripting", "storage"],
-  "host_permissions": ["https://talos-ap6p.vercel.app/*", "http://localhost:3000/*"],
+  "version": "0.2.0",
+  "description": "Save a job posting to your TALOS to-apply list or applications, then attach the resume you download from Overleaf.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "downloads",
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://talos-ap6p.vercel.app/*",
+    "http://localhost:3000/*",
+    "https://*.overleaf.com/*",
+    "https://*.overleafusercontent.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "icons": {
+    "128": "icon128.png"
+  },
   "action": {
     "default_title": "Send this job to TALOS",
     "default_popup": "popup.html"

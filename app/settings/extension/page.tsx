@@ -75,8 +75,9 @@ export default function ExtensionSettingsPage() {
 
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: "0 var(--s-4)" }}>
         The &ldquo;Send this job to TALOS&rdquo; Chrome extension saves a job posting&rsquo;s link, company, role and description
-        after you check them in its popup. It signs in with a token from here. Treat the token like a password: it can add and
-        undo to-apply items and applications, and nothing else.
+        after you check them in its popup. The next resume PDF you download from Overleaf within 2 hours is attached to that job,
+        with an Undo in the notification. It signs in with a token from here. Treat the token like a password: it can add and
+        undo to-apply items and applications and attach resume PDFs to them, and nothing else.
       </p>
 
       {notice && (

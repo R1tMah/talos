@@ -1,4 +1,5 @@
-// The shared front of /api/extension/* routes: origin check, token check, JSON body.
+// The shared front of /api/extension/* routes: origin check, token check, then the body:
+// JSON, or for the resume route a PDF's raw bytes.
 // A browser origin other than a Chrome extension is refused; no Origin at all (curl) is
 // allowed, since the token is what guards the data.
 
@@ -10,7 +11,9 @@ import { checkToken, TokenCheckUnavailable, type ExtensionDb } from "./token";
 /** Request bodies above this are refused before parsing (a 200,000-character description is well under it). */
 export const MAX_BODY_BYTES = 1_000_000;
 
-export async function handleExtension(req: Request, run: (db: ExtensionDb, body: unknown) => Promise<Outcome>): Promise<Response> {
+export async function handleExtension(req: Request, run: (db: ExtensionDb, body: unknown) => Promise<Outcome>): Promise<Response>;
+export async function handleExtension(req: Request, run: (db: ExtensionDb, body: Uint8Array) => Promise<Outcome>, opts: { pdfUpTo: number }): Promise<Response>;
+export async function handleExtension(req: Request, run: (db: ExtensionDb, body: never) => Promise<Outcome>, opts?: { pdfUpTo: number }): Promise<Response> {
   const origin = req.headers.get("origin");
   const headers = corsHeaders(origin);
   const reply = (http: number, body: Record<string, unknown>) => Response.json(body, { status: http, headers });
@@ -27,18 +30,24 @@ export async function handleExtension(req: Request, run: (db: ExtensionDb, body:
   }
   if (!tokenId) return reply(401, { status: "unauthorized", error: "Missing or revoked token. Create one at Settings > Extension." });
 
+  const max = opts?.pdfUpTo ?? MAX_BODY_BYTES;
   const length = Number(req.headers.get("content-length") ?? 0);
-  if (length > MAX_BODY_BYTES) return reply(413, { status: "invalid", error: "Request too large." });
+  if (length > max) return reply(413, { status: "invalid", error: "Request too large." });
   let body: unknown;
-  try {
-    const text = await req.text();
-    if (text.length > MAX_BODY_BYTES) return reply(413, { status: "invalid", error: "Request too large." });
-    body = JSON.parse(text);
-  } catch {
-    return reply(400, { status: "invalid", error: "Send JSON." });
+  if (opts) {
+    body = new Uint8Array(await req.arrayBuffer());
+    if ((body as Uint8Array).length > max) return reply(413, { status: "invalid", error: "Request too large." });
+  } else {
+    try {
+      const text = await req.text();
+      if (text.length > MAX_BODY_BYTES) return reply(413, { status: "invalid", error: "Request too large." });
+      body = JSON.parse(text);
+    } catch {
+      return reply(400, { status: "invalid", error: "Send JSON." });
+    }
   }
   try {
-    const out = await run(db, body);
+    const out = await run(db, body as never);
     return reply(out.http, out.body);
   } catch (e) {
     console.error("extension route:", e instanceof Error ? e.name : "error");

@@ -6,6 +6,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { isEmailKind, type EmailKind } from "@/lib/inbox";
 import type { MailMessage } from "@/lib/google/gmail";
+import { wellFormed } from "@/lib/wellFormed";
 import { anthropic, logUsage, MODEL } from "./run";
 import type { Db } from "./tools";
 
@@ -63,7 +64,7 @@ export function checkLabels(input: { email_type?: unknown; company_name?: unknow
   return { kind, company, role: roleSeen };
 }
 
-/** One model call per email. Null when the model can't be reached (try again next scan). */
+/** One model call per email. Null when the model can't be reached (try again next scan); an email the API refuses outright counts as irrelevant. */
 export async function classify(db: Db, mail: MailMessage): Promise<Classified | null> {
   try {
     const res = await anthropic().messages.create({
@@ -75,7 +76,7 @@ export async function classify(db: Db, mail: MailMessage): Promise<Classified | 
       tool_choice: { type: "auto" },
       messages: [{
         role: "user",
-        content: `<email>\nFrom: ${mail.from}\nSubject: ${mail.subject}\n\n${mail.text.slice(0, MAX_TEXT)}\n</email>`,
+        content: wellFormed(`<email>\nFrom: ${mail.from}\nSubject: ${mail.subject}\n\n${mail.text.slice(0, MAX_TEXT)}\n</email>`),
       }],
     });
     await logUsage({ db }, res);
@@ -85,6 +86,9 @@ export async function classify(db: Db, mail: MailMessage): Promise<Classified | 
   } catch (e) {
     const err = e as { status?: number; message?: string };
     console.error(`[inbox] model call failed: ${err.status ?? ""} ${String(err.message ?? e).slice(0, 200)}`);
+    // A 400 is this email's request, not the model being down: sending it again fails the same
+    // way, and a retry every scan would hold the inbox's window back for good.
+    if (err.status === 400) return { kind: "irrelevant", company: null, role: null };
     return null;
   }
 }

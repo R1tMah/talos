@@ -8,6 +8,7 @@ import { logicalDateIn } from "@/lib/date";
 import { plaidErrorCode, type PlaidEnv } from "./client";
 import { checkingAccounts, checkingBalance, holdingRows, statusForError, txnRow, type PlaidAccount } from "./map";
 import { postedReplacements } from "./postedReplacements";
+import { OWNER_ID } from "@/lib/ownerId";
 
 type Admin = SupabaseClient<Database>;
 type Item = Database["public"]["Tables"]["plaid_items"]["Row"];
@@ -23,8 +24,8 @@ export interface SyncResult {
   error?: string;
 }
 
-async function today(db: Admin) {
-  const s = await db.from("settings").select("timezone").eq("id", 1).single();
+async function today(db: Admin, userId: string) {
+  const s = await db.from("settings").select("timezone").eq("user_id", userId).single();
   return logicalDateIn(s.data?.timezone ?? "America/New_York");
 }
 
@@ -32,12 +33,12 @@ async function today(db: Admin) {
 async function saveBalance(db: Admin, item: Item, accounts: PlaidAccount[]) {
   const balance = checkingBalance(accounts);
   if (balance == null) return;
-  const day = await today(db);
+  const day = await today(db, item.user_id);
   const prev = await db.from("checking_balances").select("id").eq("plaid_item", item.id).eq("logical_date", day)
     .is("deleted_at", null).maybeSingle();
   const res = prev.data
     ? await db.from("checking_balances").update({ balance }).eq("id", prev.data.id)
-    : await db.from("checking_balances").insert({ plaid_item: item.id, logical_date: day, balance });
+    : await db.from("checking_balances").insert({ user_id: item.user_id, plaid_item: item.id, logical_date: day, balance });
   if (res.error) throw new Error(`balance: ${res.error.message}`);
 }
 
@@ -92,11 +93,11 @@ async function followPosted(db: Admin, item: Item, pairs: { pending: string; pos
 async function syncChecking(db: Admin, plaid: PlaidApi, item: Item): Promise<Partial<SyncResult>> {
   const { added, modified, removed, accounts, cursor } = await pullTransactions(plaid, item);
   const checking = new Set(checkingAccounts(accounts as PlaidAccount[]).map((a) => a.account_id));
-  const rows = [...added, ...modified].filter((t) => checking.has(t.account_id)).map((t) => txnRow(t, item.id));
+  const rows = [...added, ...modified].filter((t) => checking.has(t.account_id)).map((t) => ({ ...txnRow(t, item.id), user_id: item.user_id }));
 
   if (rows.length) {
     // A synced row the owner deleted stays deleted: deleted_at isn't in the upsert.
-    const res = await db.from("finance_transactions").upsert(rows, { onConflict: "plaid_transaction_id" });
+    const res = await db.from("finance_transactions").upsert(rows, { onConflict: "user_id,plaid_transaction_id" });
     if (res.error) throw new Error(`transactions: ${res.error.message}`);
   }
   await followPosted(db, item, postedReplacements([...added, ...modified], checking));
@@ -117,9 +118,9 @@ async function syncChecking(db: Admin, plaid: PlaidApi, item: Item): Promise<Par
 
 async function syncInvestments(db: Admin, plaid: PlaidApi, item: Item): Promise<Partial<SyncResult>> {
   const { data } = await plaid.investmentsHoldingsGet({ access_token: item.access_token });
-  const rows = holdingRows(data.holdings, data.securities, item.id).map((r) => ({ ...r, deleted_at: null, updated_at: new Date().toISOString() }));
+  const rows = holdingRows(data.holdings, data.securities, item.id).map((r) => ({ ...r, user_id: item.user_id, deleted_at: null, updated_at: new Date().toISOString() }));
   if (rows.length) {
-    const res = await db.from("vanguard_holdings").upsert(rows, { onConflict: "plaid_item,plaid_key" });
+    const res = await db.from("vanguard_holdings").upsert(rows, { onConflict: "user_id,plaid_item,plaid_key" });
     if (res.error) throw new Error(`holdings: ${res.error.message}`);
   }
   // Funds no longer held drop off (synced rows only; hand-entered ones are left alone).
@@ -146,9 +147,13 @@ export async function syncItem(db: Admin, plaid: PlaidApi, item: Item): Promise<
   }
 }
 
-/** Every Item for the current environment (or just `ids`). Sandbox Items are skipped in production and back. */
+/**
+ * Every Item for the current environment (or just `ids`). Sandbox Items are skipped in production
+ * and back. Plaid is the owner's alone until phase 3, so only the owner's Items are synced; each
+ * row written names the Item's user.
+ */
 export async function syncAll(db: Admin, plaid: PlaidApi, env: PlaidEnv, ids?: string[]) {
-  let q = db.from("plaid_items").select("*").eq("env", env);
+  let q = db.from("plaid_items").select("*").eq("env", env).eq("user_id", OWNER_ID);
   if (ids) q = q.in("id", ids);
   const { data, error } = await q;
   if (error) throw new Error(error.message);

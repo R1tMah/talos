@@ -10,6 +10,7 @@ import { fetchCalendar } from "@/lib/google/calendar";
 import { fetchHeadlines, fetchJobs, fetchNews, fetchNewsletter, fetchTeam, fetchWeather } from "./adapters";
 import type { CalendarConfig, HeadlinesConfig, JobsConfig, JobsSnap, NewsConfig, NewsletterConfig, TeamConfig, WatchKind, WeatherConfig } from "./types";
 import { fallbackLink } from "./types";
+import { OWNER_ID } from "@/lib/ownerId";
 
 type Admin = SupabaseClient<Database>;
 type Source = Database["public"]["Tables"]["watch_sources"]["Row"];
@@ -24,9 +25,15 @@ export interface RefreshResult { id: string; title: string; ok: boolean; error?:
 /** Whether a kind is fetched by the job (transit isn't: it's live while open). */
 export const isScheduled = (kind: unknown): kind is WatchKind => typeof kind === "string" && SCHEDULED.has(kind as WatchKind);
 
-export async function refreshWatch(db: Admin, opts: { ids?: string[]; kind?: WatchKind; force?: boolean } = {}): Promise<RefreshResult[]> {
+/**
+ * `db` is the service key: sources of every user, unless `userId` narrows it to one. Each
+ * source is fetched and stored on its own, its items under its own user, so one user's
+ * broken source never holds up another's.
+ */
+export async function refreshWatch(db: Admin, opts: { ids?: string[]; kind?: WatchKind; force?: boolean; userId?: string } = {}): Promise<RefreshResult[]> {
   let q = db.from("watch_sources").select("*");
   q = opts.ids ? q.in("id", opts.ids) : q.eq("enabled", true);
+  if (opts.userId) q = q.eq("user_id", opts.userId);
   if (opts.kind) q = q.eq("kind", opts.kind);
   const { data: sources, error } = await q;
   if (error) throw error;
@@ -63,7 +70,10 @@ function snapshot(db: Admin, s: Source): Promise<unknown> {
     case "weather": return fetchWeather(c as unknown as WeatherConfig);
     case "jobs": return storeJobs(db, s, c as unknown as JobsConfig);
     case "newsletter": return fetchNewsletter(c as unknown as NewsletterConfig, s.title);
-    case "calendar": return fetchCalendar(db, c as unknown as CalendarConfig);
+    // Google is the owner's alone until phase 3: no one else's calendar source reads it.
+    case "calendar":
+      if (s.user_id !== OWNER_ID) throw new Error("Google Calendar isn't available for this account yet.");
+      return fetchCalendar(db, c as unknown as CalendarConfig);
     default: throw new Error(`${s.kind} isn't fetched on a schedule`);
   }
 }
@@ -90,7 +100,7 @@ async function storeJobs(db: Admin, s: Source, c: JobsConfig): Promise<JobsSnap>
 
   const inserts = [...matched].filter((k) => !known.has(k)).map((k) => {
     const job = open.get(k)!;
-    return { source_id: s.id, key: k, data: job as unknown as Json, first_seen: firstRun ? job.posted : now };
+    return { user_id: s.user_id, source_id: s.id, key: k, data: job as unknown as Json, first_seen: firstRun ? job.posted : now };
   });
   const reopened = [...matched].filter((k) => known.has(k) && known.get(k) !== null);
   const closed = [...known].filter(([k, at]) => at === null && !open.has(k)).map(([k]) => k);

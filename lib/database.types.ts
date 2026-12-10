@@ -3263,7 +3263,7 @@ export type Database = {
         }
         Returns: Json
       }
-      add_scheduled_reminder: { Args: { p_body: string }; Returns: Json }
+      add_scheduled_reminder: { Args: { p_body: string; p_user: string }; Returns: Json }
       add_season: {
         Args: {
           p_ends?: string
@@ -3622,6 +3622,7 @@ export type Database = {
         }[]
       }
       plaid_sync_tick: { Args: never; Returns: number }
+      provision_user: { Args: { p_user: string }; Returns: Json }
       run_calories: {
         Args: { p_date: string; p_distance_mi: number }
         Returns: {

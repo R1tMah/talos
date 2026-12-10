@@ -1,6 +1,7 @@
 -- Multi-user data separation: a second person sees and writes only their own rows.
 --
--- Needs 20261211100000_user_ownership and 20261211100100_user_scoped_functions applied.
+-- Needs 20261211100000_user_ownership and 20261211100100_user_scoped_functions applied, and,
+-- since a new login is now given its own starting rows, 20261211120000_service_scope.
 -- Until the owner applies them, this file fails (there is no user_id column yet). Before
 -- then, scripts/check-user-isolation.mjs checks the same things on a local copy.
 --
@@ -15,6 +16,8 @@ select pg_temp.put('ow', public.save_weight('2099-05-01', 180.5)::text);
 select pg_temp.put('ow_id', pg_temp.get('ow')::jsonb->'row'->>'id');
 select pg_temp.put('ow_action', pg_temp.get('ow')::jsonb->>'action_id');
 select pg_temp.put('owner_settings', (select count(*)::text from public.settings));
+-- A category only the owner has, for the second user to be refused.
+select public.add_spend_category('Isolation owner-only category');
 
 -- A second login. auth.users is out of the authenticated role's reach, so this one insert
 -- runs as the session's own role.
@@ -24,7 +27,8 @@ values (pg_temp.get('other')::uuid, 'isolation-test@example.invalid', 'authentic
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.get('other'), 'role', 'authenticated')::text, true);
 
--- Sees nothing of the owner's, in every user-owned table it may read.
+-- Sees nothing of the owner's, in every user-owned table it may read. Their own starting rows
+-- (made when the login was created) don't count.
 create function pg_temp.leaks() returns text
 language plpgsql as $$
 declare
@@ -35,7 +39,7 @@ begin
   for t in select c.relname from pg_class c
            where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname <> 'lc_catalog'
              and has_table_privilege('authenticated', c.oid, 'select') loop
-    execute format('select count(*) from public.%I', t) into n;
+    execute format('select count(*) from public.%I where user_id is distinct from auth.uid()', t) into n;
     if n > 0 then
       v_out := v_out || t || ': ' || n || ' ';
     end if;
@@ -47,7 +51,8 @@ select pg_temp.ok('second user sees none of the owner''s rows', pg_temp.get('lea
 select pg_temp.ok('second user reads the shared LeetCode catalog', exists (select 1 from public.lc_catalog));
 
 -- Saves their own rows.
-select pg_temp.ok('second user saves a settings row', pg_temp.err($$insert into public.settings default values$$) is null);
+select pg_temp.ok('second user was given a settings row on sign-up, so another is refused',
+  pg_temp.err($$insert into public.settings default values$$) = '23505');
 select pg_temp.ok('...which is theirs, with id 1',
   (select count(*) = 1 and bool_and(id = 1 and user_id = pg_temp.get('other')::uuid) from public.settings));
 select pg_temp.put('w', public.save_weight('2099-05-01', 140)::text);
@@ -57,7 +62,7 @@ select pg_temp.ok('...and it is theirs', pg_temp.get('w')::jsonb->'row'->>'user_
 select pg_temp.ok('second user logs food', public.log_food('2099-05-01', 'Rice', 200, 4)->>'status' = 'saved');
 select pg_temp.ok('second user adds a note', public.add_note('journal', '2099-05-01', 'Mine')->>'status' = 'saved');
 select pg_temp.ok('second user can''t spend in a category they don''t have (the owner''s don''t count)',
-  pg_temp.at_commit($$select public.log_spending('2099-05-01', 3, 'Bus', 'Groceries')$$) = '23514');
+  pg_temp.at_commit($$select public.log_spending('2099-05-01', 3, 'Bus', 'Isolation owner-only category')$$) = '23514');
 select pg_temp.ok('second user adds their own category',
   public.add_spend_category('Isolation test category')->>'status' = 'saved');
 select pg_temp.ok('second user spends in it',

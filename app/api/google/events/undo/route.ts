@@ -3,6 +3,7 @@ import { ownerDb } from "@/lib/agent/server";
 import { deleteEvent, NeedsWriteAccess } from "@/lib/google/calendar";
 import { refreshWatch } from "@/lib/watch/refresh";
 import { createAdminClient } from "@/utils/supabase/admin";
+import { OWNER_ID } from "@/lib/ownerId";
 
 /**
  * Undo for an event chat just added: deletes it from Google (a weekly event's whole
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
     if (!message.includes("no longer exists")) return NextResponse.json({ error: message.slice(0, 300) }, { status: 502 });
   }
   // Take it off Watch right away.
-  const { data: cals } = await admin.from("watch_sources").select("id").eq("kind", "calendar");
+  const { data: cals } = await admin.from("watch_sources").select("id").eq("kind", "calendar").eq("user_id", OWNER_ID);
   if (cals?.length) await refreshWatch(admin, { ids: cals.map((c) => c.id), force: true }).catch(() => {});
   return NextResponse.json({ ok: true });
 }

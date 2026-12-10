@@ -5,6 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { accessToken } from "./calendar";
+import { OWNER_ID } from "@/lib/ownerId";
 
 type Admin = SupabaseClient<Database>;
 
@@ -87,7 +88,7 @@ const UPLOAD_URL = "https://gmail.googleapis.com/upload/gmail/v1/users/me/messag
  * it goes through Gmail's upload endpoint (up to 35 MB) instead of the JSON one.
  */
 export async function sendToSelf(admin: Admin, subject: string, text: string, html: string, inline: InlineImage[] = []): Promise<void> {
-  const { data } = await admin.from("google_auth").select("email").eq("id", 1).maybeSingle();
+  const { data } = await admin.from("google_auth").select("email").eq("user_id", OWNER_ID).maybeSingle();
   if (!data?.email) throw new Error("Google isn't connected. Connect it from a Watch calendar's settings.");
   const message = mimeMessage(data.email, subject, text, html, inline);
   const token = await accessToken(admin);

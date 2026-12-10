@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@/utils/supabase/admin", () => ({ createAdminClient: () => state.db }));
+vi.mock("@/utils/supabase/userClient", () => ({ userClient: () => state.db }));
 
 import { POST } from "@/app/api/extension/resume/route";
 import { hashToken } from "@/lib/extension/token";
@@ -164,7 +165,7 @@ describe("POST /api/extension/resume", () => {
     const from = inner.from;
     inner.from = (t: string) => {
       if (t !== "extension_tokens") return from(t);
-      const b = { select: () => b, is: async () => ({ data: [{ id: "tok", token_hash: hashToken(TOKEN), revoked_at: null }], error: null }), update: () => ({ eq: async () => ({ error: null }) }) };
+      const b = { select: () => b, is: async () => ({ data: [{ id: "tok", user_id: "user-tok", token_hash: hashToken(TOKEN), revoked_at: null }], error: null }), update: () => ({ eq: async () => ({ error: null }) }) };
       return b;
     };
     return f;

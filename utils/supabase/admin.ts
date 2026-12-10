@@ -2,11 +2,11 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 
 /**
- * The service-role client, for server code that runs without the owner's session:
- * the Watch refresh (it writes the watch_* tables) and the MCP connector
- * (app/api/mcp, lib/connector), which logs and undoes the owner's entries through the
- * same database functions chat uses. It bypasses RLS, so it's only ever created in
- * route handlers, and the connector creates it only after its token check passes.
+ * The service-role client with no user: RLS doesn't apply and auth.uid() is null, so it reads
+ * every user's rows and can't insert into a user-owned table (user_id has no default without a
+ * user). Use it only to find out whose request it is (extension tokens) or which users a cron
+ * runs for, and for jobs over everyone's rows by design (opening due letters). Work for one
+ * user goes through userClient, or serviceClientFor where RLS can't apply.
  * Null when the key isn't set.
  */
 export const createAdminClient = () => {

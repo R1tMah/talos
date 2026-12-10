@@ -94,6 +94,10 @@ Next code.
   function skips RLS and must filter by user itself. Only shared reference data, such as
   `lc_catalog`, has no `user_id`. `is_owner()` is kept for owner-only features such as
   custom tools. Since `20261211100000_user_ownership.sql`.
+- **Server code with no session acts as a user.** `userClient(userId)` signs a JWT for them, so
+  RLS applies. `serviceClientFor(userId)` is the service role on their behalf (no RLS, so every
+  read names the user) and is only for what a session can't do. The bare `createAdminClient()`
+  has no user: a user-owned insert through it fails. There is no owner fallback.
 - **Undo runs on the `public.actions` log.** A write function logs an action row, and Undo
   replays it. A table that Undo can touch must be listed in `public.undoable_table()`.
   That function is redefined in full each time, so a migration that adds a table copies

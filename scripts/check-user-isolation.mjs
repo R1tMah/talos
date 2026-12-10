@@ -6,6 +6,12 @@
 // migration before 20261211100000_user_ownership into PGlite, writes some rows as the owner,
 // applies the rest, and then checks what the owner, a second user and the service key can
 // see and do. Exits 1 if any check fails.
+//
+// Phase 2 (20261211120000_service_scope, 20261211130000_no_owner_fallback): the server acts as
+// a user by signing a JWT for them. With role authenticated (utils/supabase/userClient.ts) that
+// is exactly a session, which `as(sub)` sets up. With role service_role and the user as sub
+// (utils/supabase/serviceClientFor.ts), `as(sub, fn, "service_role")`. The bare service key,
+// no user, is `as(null)`.
 
 import { applyMigrations, openLocalDb } from "./db-local/localDb.mjs";
 
@@ -18,17 +24,18 @@ const db = await openLocalDb();
 await applyMigrations(db, { to: OWNERSHIP });
 
 // Runs fn in its own transaction, as a signed-in user (or as the service key when sub is
-// null), committed, so the deferred category checks fire as they do in the app.
-async function as(sub, fn) {
+// null), committed, so the deferred category checks fire as they do in the app. With role
+// service_role and a sub, it's the service role acting for that user.
+async function as(sub, fn, role = sub ? "authenticated" : "service_role") {
   return db.transaction(async (tx) => {
-    await tx.query(`set local role ${sub ? "authenticated" : "service_role"}`);
-    await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(sub ? { sub, role: "authenticated" } : { role: "service_role" })]);
+    await tx.query(`set local role ${role}`);
+    await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(sub ? { sub, role } : { role })]);
     return fn(tx);
   });
 }
-const one = async (sub, sql, params = []) => (await as(sub, (tx) => tx.query(sql, params))).rows[0];
+const one = async (sub, sql, params = [], role) => (await as(sub, (tx) => tx.query(sql, params), role)).rows[0];
 // The SQLSTATE a statement fails with, at commit included, or null if it succeeds.
-const fails = (sub, sql, params = []) => as(sub, (tx) => tx.query(sql, params)).then(() => null, (e) => e.code ?? e.message);
+const fails = (sub, sql, params = [], role) => as(sub, (tx) => tx.query(sql, params), role).then(() => null, (e) => e.code ?? e.message);
 
 const tables = (await db.query(`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by 1`))
   .rows.map((r) => r.relname);
@@ -94,13 +101,26 @@ await check("owner's update_settings still saves", async () => [(await one(OWNER
 // ---- Second user: sees nothing of the owner's, writes only their own ----------------------
 await db.query("insert into auth.users (id, email) values ($1, 'second@example.com')", [OTHER]);
 const other = await counts(OTHER);
-const leaked = tables.filter((t) => t !== "lc_catalog" && other[t] !== null && other[t] !== 0);
-await check("second user sees none of the owner's rows", async () => [leaked.length === 0, leaked.map((t) => `${t}: ${other[t]}`).join(", ")]);
+// Rows a user can see that aren't theirs (their own provisioned rows don't count).
+async function foreign(sub) {
+  const out = {};
+  for (const t of tables.filter((x) => x !== "lc_catalog")) {
+    try {
+      out[t] = Number((await one(sub, `select count(*) filter (where user_id is distinct from $1)::int as n from public.${t}`, [sub])).n);
+    } catch {
+      out[t] = null;
+    }
+  }
+  return out;
+}
+const otherForeign = await foreign(OTHER);
+const leaked = Object.keys(otherForeign).filter((t) => otherForeign[t] !== null && otherForeign[t] !== 0);
+await check("second user sees none of the owner's rows", async () => [leaked.length === 0, leaked.map((t) => `${t}: ${otherForeign[t]}`).join(", ")]);
 await check("second user reads the shared catalog", async () => [other.lc_catalog > 0 && other.lc_catalog === owner.lc_catalog]);
 const unreadable = tables.filter((t) => other[t] === null);
 await check("second user is refused the same tables as the owner", async () => [unreadable.every((t) => owner[t] === null), unreadable.join(", ")]);
 
-await check("second user saves a settings row", async () => [(await fails(OTHER, "insert into public.settings default values")) === null]);
+await check("second user's settings row was made for them on sign-up, so a second one is refused", async () => [(await fails(OTHER, "insert into public.settings default values")) === "23505"]);
 await check("second user's settings row is theirs, id 1", async () => [(({ n, id, mine }) => n === 1 && id === 1 && mine)(
     await one(OTHER, "select count(*)::int as n, min(id) as id, bool_and(user_id = $1) as mine from public.settings", [OTHER]))]);
 await check("owner still has one settings row", async () => [(await one(OWNER, "select count(*)::int as n from public.settings")).n === 1]);
@@ -115,7 +135,7 @@ await check("second user's food day stored targets from their own settings", asy
 await check("second user adds a note", async () => [(await one(OTHER, "select public.add_note('journal', $1, 'Mine') as r", [DAY])).r.status === "saved"]);
 
 // Categories are per user: the owner's don't count for them, and the same name is free.
-await check("second user can't spend in a category only the owner has", async () => [(await fails(OTHER, "select public.log_spending($1, 3, 'Bus', 'Groceries')", [DAY])) === "23514"]);
+await check("second user can't spend in a category only the owner has", async () => [(await fails(OTHER, "select public.log_spending($1, 3, 'Bus', 'Rent')", [DAY])) === "23514"]);
 await check("second user adds a category the owner also has", async () => [(await one(OTHER, "select public.add_spend_category('Rent') as r")).r.status === "saved"]);
 await check("second user spends in their own category", async () => [(await fails(OTHER, "select public.log_spending($1, 900, 'December', 'Rent')", [DAY])) === null]);
 await check("the owner's own Rent category is untouched", async () => [(await one(OWNER, "select count(*)::int as n from public.spend_categories where name = 'Rent'")).n === 1]);
@@ -135,10 +155,175 @@ await check("the owner's weight is unchanged", async () => [ownerAfter.lb === "1
 await check("the owner's actions are all still theirs and live", async () => [(await one(OWNER, "select count(*) filter (where user_id <> $1)::int as n from public.actions", [OWNER])).n === 0]);
 await check("the owner still sees no row of the second user's", async () => [(await one(OWNER, "select count(*)::int as n from public.weights where user_id <> $1", [OWNER])).n === 0]);
 
-// ---- Service key, no login: lands as the owner (the temporary fallback) -------------------
-const svc = await value("svc", null, "insert into public.weights (logical_date, weight_lb) values ('2026-12-05', 179) returning user_id");
-await check("a service-key insert lands with the owner's user_id", async () => [svc.user_id === OWNER]);
-await check("service-key RPCs read the owner's settings row", async () => [(await one(null, "select public.owner_today() = (now() at time zone timezone - interval '4 hours')::date as ok from public.settings where user_id = $1", [OWNER])).ok]);
+// ---- Phase 2: no owner fallback --------------------------------------------------------------
+await check("a service-key insert with no user fails instead of landing as the owner", async () => [(await fails(null, "insert into public.weights (logical_date, weight_lb) values ('2026-12-05', 179)")) === "23502"]);
+await check("a service-key RPC with no user writes nothing", async () => {
+  const code = await fails(null, "select public.save_weight('2026-12-06', 179)");
+  const n = (await one(OWNER, "select count(*)::int as n from public.weights where logical_date = '2026-12-06'")).n;
+  return [code !== null && n === 0, `code ${code}, owner rows ${n}`];
+});
+await check("default_user_id() is only the signed-in user", async () => [(await one(null, "select public.default_user_id() as u")).u === null
+  && (await one(OTHER, "select public.default_user_id() as u")).u === OTHER]);
+
+// ---- Phase 2: service paths acting as the second user ----------------------------------------
+// What the connector, the extension and the crons now do: act as the user (userClient), or as
+// the service role on their behalf (serviceClientFor).
+for (const [label, role] of [["as the second user", "authenticated"], ["service role for the second user", "service_role"]]) {
+  await check(`${label}: an insert with no user_id lands as them`, async () => {
+    const r = await one(OTHER, "insert into public.weights (logical_date, weight_lb) values ($1, 141) returning user_id", [role === "authenticated" ? "2026-12-07" : "2026-12-08"], role);
+    return [r.user_id === OTHER, r.user_id];
+  });
+}
+await one(OWNER, "select public.save_weight('2026-12-09', 182) as r");
+await check("userClient: save_weight on a day the owner has one saves for the second user", async () => {
+  const r = (await one(OTHER, "select public.save_weight('2026-12-09', 139) as r")).r;
+  return [r.status === "saved" && r.row.user_id === OTHER, JSON.stringify(r)];
+});
+// The owner's list runs longer, so numbering from it would show.
+for (const name of ["Gifts", "Pets", "Fees", "Taxes", "Charity"]) await one(OWNER, "select public.add_spend_category($1)", [name]);
+await check("userClient: add_spend_category numbers from the second user's own list", async () => {
+  const r = (await one(OTHER, "select public.add_spend_category('Travel') as r")).r;
+  const max = (await one(OTHER, "select max(position) as p from public.spend_categories where deleted_at is null and name <> 'Travel'")).p;
+  const ownerMax = (await one(OWNER, "select max(position) as p from public.spend_categories where deleted_at is null")).p;
+  return [r.status === "saved" && r.row.user_id === OTHER && r.row.position === max + 1 && ownerMax > max + 1, JSON.stringify({ r, max, ownerMax })];
+});
+await check("userClient: add_spend_category's name check is the second user's own list", async () => {
+  const r = (await one(OTHER, "select public.add_spend_category('Pets') as r")).r;
+  return [r.status === "saved" && r.row.user_id === OTHER, JSON.stringify(r)];
+});
+await check("userClient: connector_week shows none of the owner's week", async () => {
+  const week = (await one(OTHER, "select public.connector_week('2026-11-28', '2026-12-10') as w")).w;
+  const w = JSON.stringify(week);
+  const owners = ["180.5", "181", "182", "Oats", "A day", "Lunch"].filter((x) => w.includes(x));
+  // The second user's own weigh-ins are all there, and nothing more.
+  const theirs = (await one(OTHER, "select count(*)::int as n from public.weights where deleted_at is null and logical_date between '2026-11-28' and '2026-12-10'")).n;
+  return [owners.length === 0 && week.weight?.entries === theirs && theirs > 0, owners.length ? `${owners.join(", ")} in ${w}` : w.slice(0, 200)];
+});
+await check("userClient: undo_action() takes the second user's last action, never the owner's", async () => {
+  const before = (await one(OWNER, "select count(*)::int as n from public.actions where undone_at is not null")).n;
+  const r = (await one(OTHER, "select public.undo_action() as r")).r;
+  const after = (await one(OWNER, "select count(*)::int as n from public.actions where undone_at is not null")).n;
+  return [r.status === "done" && r.action?.user_id === OTHER && before === after, JSON.stringify(r).slice(0, 200)];
+});
+// The service role skips RLS, so here only undo_action's own user filter keeps it to them.
+await one(OWNER, "select public.add_note('journal', $1, 'Owner, last of all') as r", [DAY]);
+await check("service role for the second user: undo_action() takes only their actions", async () => {
+  const r = (await one(OTHER, "select public.undo_action() as r", [], "service_role")).r;
+  const ownerNote = (await one(OWNER, "select deleted_at from public.notes where body = 'Owner, last of all'"));
+  return [r.status === "done" && r.action?.user_id === OTHER && ownerNote.deleted_at === null, JSON.stringify(r).slice(0, 200)];
+});
+await check("userClient: extension_undo refuses the owner's action", async () => {
+  const r = (await one(OTHER, "select public.extension_undo($1) as r", [ownerWeight.action_id])).r;
+  return [r.status !== "done" && r.status !== "saved", JSON.stringify(r)];
+});
+await check("userClient: the connector's own read of actions sees none of the owner's", async () => [(await one(OTHER, "select count(*)::int as n from public.actions where user_id <> $1", [OTHER])).n === 0]);
+await check("the extension's token lookup can read each token's user", async () => {
+  await one(OTHER, "select public.create_extension_token('test') as r");
+  const rows = (await as(null, (tx) => tx.query("select id, user_id, token_hash, revoked_at from public.extension_tokens where revoked_at is null"))).rows;
+  return [rows.some((r) => r.user_id === OTHER), JSON.stringify(rows.map((r) => r.user_id))];
+});
+
+// ---- Phase 2: the database's own crons ------------------------------------------------------
+await one(OWNER, "insert into public.checking_balances (logical_date, balance) values ($1, 1000)", [DAY]);
+await one(OTHER, "insert into public.checking_balances (logical_date, balance) values ($1, 50)", [DAY]);
+await db.query("select public.finance_snapshot()");
+await check("finance_snapshot (no user) writes one snapshot per user, each their own", async () => {
+  const rows = (await db.query("select user_id, total::float as total from public.net_worth_snapshots order by total")).rows;
+  return [rows.length === 2 && rows[0].user_id === OTHER && rows[0].total === 50 && rows[1].user_id === OWNER && rows[1].total === 1000, JSON.stringify(rows)];
+});
+await check("finance_snapshot: one user's failure doesn't stop the others", async () => {
+  await db.query("delete from public.net_worth_snapshots");
+  await db.query("delete from public.settings where user_id = $1", [OTHER]);
+  await db.query("select public.finance_snapshot()");
+  const rows = (await db.query("select user_id from public.net_worth_snapshots")).rows;
+  await db.query("insert into public.settings (user_id) values ($1)", [OTHER]);
+  return [rows.length === 1 && rows[0].user_id === OWNER, JSON.stringify(rows)];
+});
+const job = (await db.query("select command from cron.job where jobname = 'friday-work-journal'")).rows[0];
+await check("the friday-work-journal job adds the owner's reminder with no user signed in", async () => {
+  await db.query(job.command);
+  const r = (await db.query("select user_id from public.reminders where body = 'Update your work journal'")).rows;
+  const a = (await db.query("select user_id from public.actions where tool = 'schedule'")).rows;
+  return [r.length === 1 && r[0].user_id === OWNER && a.length === 1 && a[0].user_id === OWNER, job.command];
+});
+
+// ---- Phase 2: a brand-new user gets their rows, exactly once --------------------------------
+const NEW = "0c0c0c0c-0c0c-4c0c-8c0c-0c0c0c0c0c0c";
+const SINGLE = ["settings", "push_settings", "inbox_scan", "weekly_email", "mock_settings", "home_cards", "about_edits"];
+const LISTS = { spend_categories: 8, application_statuses: 5, experience_categories: 10, exercises: 17, plans: 3, plan_exercises: 17, watch_sources: 6, eod_questions: 3 };
+const mine = async () => {
+  const out = {};
+  for (const t of [...SINGLE, ...Object.keys(LISTS)]) out[t] = Number((await one(NEW, `select count(*)::int as n from public.${t}`)).n);
+  return out;
+};
+await db.query("insert into auth.users (id, email) values ($1, 'new@example.com')", [NEW]);
+const fresh = await mine();
+await check("a new user gets each one-row table once", async () => [SINGLE.every((t) => fresh[t] === 1), JSON.stringify(fresh)]);
+await check("a new user gets the starting lists the migrations seeded", async () => [Object.entries(LISTS).every(([t, n]) => fresh[t] === n), JSON.stringify(fresh)]);
+await check("the new user's lists match the owner's seeded names", async () => {
+  const names = async (sub) => (await one(sub, "select string_agg(name, ',' order by position) as s from public.spend_categories where key is not null")).s;
+  return [(await names(NEW)) === (await names(OWNER)), await names(NEW)];
+});
+await check("the new user's settings work: owner_today and a weigh-in", async () => [(await one(NEW, "select public.owner_today() is not null as ok")).ok
+  && (await one(NEW, "select public.save_weight($1, 150) as r", [DAY])).r.status === "saved"]);
+await check("the new user's plan exercises point at their own exercises", async () => [(await one(NEW, "select bool_and(e.user_id = $1) as ok from public.plan_exercises pe join public.exercises e on e.id = pe.exercise_id", [NEW])).ok === true]);
+await check("provisioning again adds nothing, even after the user emptied a list", async () => {
+  await one(NEW, "update public.eod_questions set prompt = prompt");
+  await db.query("delete from public.eod_questions where user_id = $1", [NEW]);
+  const r = (await db.query("select public.provision_user($1) as r", [NEW])).rows[0].r;
+  const again = await mine();
+  return [r.status === "skipped" && again.eod_questions === 0 && SINGLE.every((t) => again[t] === 1) && again.spend_categories === 8, JSON.stringify({ r, again })];
+});
+await check("provision_user isn't callable from the API", async () => [(await fails(NEW, "select public.provision_user($1)", [NEW])) === "42501"
+  && (await fails(null, "select public.provision_user($1)", [NEW])) === "42501"]);
+
+// ---- Triggers act for the row's user, whoever writes it -----------------------------------
+// Inserts that name the second user, through the service key with no user and through the
+// service role acting for the owner: each trigger must work on the second user's rows and
+// leave every row of the owner's as it was. The owner's future food day is one a targets
+// restore would rewrite, and their open Globex entry one the application triggers could close.
+await one(OWNER, "select public.log_food('2099-01-01', 'Future oats', 300, 10) as r");
+await one(OWNER, "insert into public.application_reminders (noted_date, company, position) values ($1, 'Globex', 'Engineer'), ($1, 'Initech', 'Engineer')", [DAY]);
+await one(OTHER, "insert into public.application_reminders (noted_date, company, position) values ($1, 'Globex', 'Engineer'), ($1, 'Initech', 'Engineer')", [DAY]);
+await one(OTHER, "update public.application_statuses set name = 'Submitted' where key = 'applied'");
+
+async function ownerPrint() {
+  const out = {};
+  for (const t of tables) {
+    if (t === "lc_catalog") continue;
+    out[t] = (await db.query(`select md5(coalesce(string_agg(x::text, '|' order by x::text), '')) as h from public.${t} x where user_id = $1`, [OWNER])).rows[0].h;
+  }
+  return out;
+}
+const triggerCallers = [
+  ["the service key with no user", null, undefined, "Globex", "2099-01-02", 1234],
+  ["the service role acting for the owner", OWNER, "service_role", "Initech", "2099-02-02", 1345],
+];
+for (const [who, sub, role, company, day, calories] of triggerCallers) {
+  const printBefore = await ownerPrint();
+  const err = await as(sub, (tx) => tx.exec(`
+    insert into public.food_log (user_id, logical_date, description, calories, protein_g, source) values ($1, $2, 'Rice', 200, 4, 'manual');
+    insert into public.phases (user_id, name, start_date, calorie_target, protein_target_g) values ($1, 'Cut', $2::date - 1, $3, 140);
+    update public.settings set protein_target_g = protein_target_g + 1 where user_id = $1;
+    insert into public.applications (user_id, company, position, applied_date, status) values ($1, $4, 'Engineer', $2, 'Applied');`
+    .replace(/\$1/g, `'${OTHER}'`).replace(/\$2/g, `'${day}'`).replace(/\$3/g, String(calories)).replace(/\$4/g, `'${company}'`)), role).then(() => null, (e) => e.code ?? e.message);
+  await check(`triggers via ${who}: the second user's rows go in`, async () => [err === null, err]);
+  await check(`triggers via ${who}: every row of the owner's is unchanged`, async () => {
+    const after = await ownerPrint();
+    const diff = Object.keys(printBefore).filter((t) => printBefore[t] !== after[t]);
+    return [diff.length === 0, diff.join(", ")];
+  });
+  await check(`triggers via ${who}: the second user's day has their new phase's target`, async () => {
+    const r = await one(OTHER, "select calorie_target from public.daily_targets where logical_date = $1", [day]);
+    return [r?.calorie_target === calories, JSON.stringify(r)];
+  });
+  await check(`triggers via ${who}: the application takes the second user's status name`, async () =>
+    [(await one(OTHER, "select status from public.applications where company = $1", [company])).status === "Submitted"]);
+  await check(`triggers via ${who}: it closes the second user's ${company} entry, not the owner's`, async () => {
+    const open = async (u) => (await one(u, "select count(*)::int as n from public.open_application_reminders where company = $1", [company])).n;
+    return [(await open(OTHER)) === 0 && (await open(OWNER)) === 1];
+  });
+}
 
 // ---- Report -------------------------------------------------------------------------------
 for (const r of results) console.log(`${r.ok ? "ok  " : "FAIL"} ${r.id}${!r.ok && r.detail ? `\n       ${r.detail}` : ""}`);

@@ -5,10 +5,23 @@
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ session: { status: "signed_out" } as { status: string; userId?: string }, adminCalls: 0 }));
+const state = vi.hoisted(() => ({ session: { status: "signed_out" } as { status: string; userId?: string }, adminCalls: 0, actedAs: [] as string[] }));
 vi.mock("@/lib/oauth/ownerSession", () => ({ ownerSession: async () => state.session }));
 vi.mock("@/utils/supabase/admin", () => ({
   createAdminClient: () => {
+    state.adminCalls++;
+    return {};
+  },
+}));
+vi.mock("@/utils/supabase/userClient", () => ({
+  userClient: (id: string) => {
+    state.adminCalls++;
+    state.actedAs.push(id);
+    return {};
+  },
+}));
+vi.mock("@/utils/supabase/serviceClientFor", () => ({
+  serviceClientFor: () => {
     state.adminCalls++;
     return {};
   },
@@ -24,6 +37,7 @@ import { POST as token } from "@/app/api/oauth/token/route";
 import { GET as mcpGet, POST as mcpPost } from "@/app/api/mcp/route";
 import { allowedRedirect } from "@/lib/oauth/allowedRedirect";
 import { seal } from "@/lib/oauth/seal";
+import { OWNER_ID } from "@/lib/ownerId";
 
 const ORIGIN = "https://talos.example";
 const TOKEN = "t0k3n-".repeat(8);
@@ -94,6 +108,7 @@ beforeEach(() => {
   vi.stubEnv("TALOS_MCP_TOKEN", TOKEN);
   state.session = { status: "signed_out" };
   state.adminCalls = 0;
+  state.actedAs = [];
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -364,8 +379,37 @@ describe("/api/mcp with OAuth", () => {
     expect((await res.json()).result.serverInfo).toMatchObject({ name: "talos" });
   });
 
-  it("?token= still works, unchanged", async () => {
+  it("acts as the user who consented, through a refresh too", async () => {
+    const { client_id } = await registerClient();
+    const t = await tokensFor(client_id as string);
+    await mcp({ bearer: t.access_token as string });
+    const fresh = await (await exchange({ grant_type: "refresh_token", refresh_token: t.refresh_token as string, client_id: client_id as string })).json();
+    await mcp({ bearer: fresh.access_token });
+    expect(state.actedAs).toEqual([OWNER, OWNER]);
+  });
+
+  it("an access token from before tokens carried a user is the owner's (only the owner could authorize then)", async () => {
+    const old = await seal("access", { aud: `${ORIGIN}/api/mcp`, cid: "x" }, 3600);
+    expect((await mcp({ bearer: old! })).status).toBe(200);
+    expect(state.actedAs).toEqual([OWNER_ID]);
+  });
+
+  it("another user's token lists no owner-only tool", async () => {
+    const theirs = await seal("access", { aud: `${ORIGIN}/api/mcp`, cid: "x", uid: "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b" }, 3600);
+    const res = await mcpPost(new Request(`${ORIGIN}/api/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${theirs}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
+    }));
+    const names = (await res.json()).result.tools.map((t: { name: string }) => t.name);
+    expect(names).toContain("log_weight");
+    for (const n of ["propose_tool", "list_custom_tools", "talos_schema", "recent_chess_games"]) expect(names).not.toContain(n);
+    expect(state.actedAs).toEqual(["0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b"]);
+  });
+
+  it("?token= still works, and is the owner", async () => {
     expect((await mcp({ query: `?token=${TOKEN}` })).status).toBe(200);
+    expect(state.actedAs).toEqual([OWNER_ID]);
   });
 
   it("with neither: 401 with WWW-Authenticate pointing at the resource metadata, before the database", async () => {

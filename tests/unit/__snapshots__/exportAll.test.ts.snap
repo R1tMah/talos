@@ -42,25 +42,26 @@ exports[`output snapshot > callbacks > csv 1`] = `
 exports[`output snapshot > chess > copy 1`] = `
 "# Chess, 2 entries
 
+Games since 2026-12-02.
 Ratings now: Blitz 1802
-2 games, 2026-02-01 to 2026-02-01: 2 wins, 0 losses, 0 draws
+2 games, 2026-12-04 to 2027-01-05: 2 wins, 0 losses, 0 draws
 - Blitz: 2 games, 2 wins, 0 losses, 0 draws
 
-### 2026-02-01 21:40 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1802 after · B20 Sicilian Defense · 30 moves
+### 2027-01-05 07:00 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1804 after · B20 Sicilian Defense · 30 moves
+
+https://www.chess.com/game/live/4
+
+### 2026-12-04 07:00 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1802 after · B20 Sicilian Defense · 30 moves
 
 https://www.chess.com/game/live/2
 
-Hung the queen
-
-### 2026-02-01 21:40 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1801 after · B20 Sicilian Defense · 30 moves
-
-https://www.chess.com/game/live/1"
+Hung the queen"
 `;
 
 exports[`output snapshot > chess > csv 1`] = `
 "Date,Time,Time class,Control,Colour,Opponent,Opponent rating,My rating after,Result,How,Rated,ECO,Opening,Accuracy,Moves,Game,Note
-2026-02-01,21:40,Blitz,3 min,White,someone,1790,1802,Win,resignation,yes,B20,Sicilian Defense,,30,https://www.chess.com/game/live/2,Hung the queen
-2026-02-01,21:40,Blitz,3 min,White,someone,1790,1801,Win,resignation,yes,B20,Sicilian Defense,,30,https://www.chess.com/game/live/1,"
+2027-01-05,07:00,Blitz,3 min,White,someone,1790,1804,Win,resignation,yes,B20,Sicilian Defense,,30,https://www.chess.com/game/live/4,
+2026-12-04,07:00,Blitz,3 min,White,someone,1790,1802,Win,resignation,yes,B20,Sicilian Defense,,30,https://www.chess.com/game/live/2,Hung the queen"
 `;
 
 exports[`output snapshot > content > copy 1`] = `
@@ -178,29 +179,30 @@ exports[`output snapshot > options and add-ons > applications with job descripti
 exports[`output snapshot > options and add-ons > chess with PGN, copy 1`] = `
 "# Chess, 2 entries
 
+Games since 2026-12-02.
 Ratings now: Blitz 1802
-2 games, 2026-02-01 to 2026-02-01: 2 wins, 0 losses, 0 draws
+2 games, 2026-12-04 to 2027-01-05: 2 wins, 0 losses, 0 draws
 - Blitz: 2 games, 2 wins, 0 losses, 0 draws
 
-### 2026-02-01 21:40 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1802 after · B20 Sicilian Defense · 30 moves
+### 2027-01-05 07:00 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1804 after · B20 Sicilian Defense · 30 moves
+
+https://www.chess.com/game/live/4
+
+1. e4 c5 1-0
+
+### 2026-12-04 07:00 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1802 after · B20 Sicilian Defense · 30 moves
 
 https://www.chess.com/game/live/2
 
 Hung the queen
-
-1. e4 c5 1-0
-
-### 2026-02-01 21:40 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1801 after · B20 Sicilian Defense · 30 moves
-
-https://www.chess.com/game/live/1
 
 1. e4 c5 1-0"
 `;
 
 exports[`output snapshot > options and add-ons > chess with PGN, csv 1`] = `
 "Date,Time,Time class,Control,Colour,Opponent,Opponent rating,My rating after,Result,How,Rated,ECO,Opening,Accuracy,Moves,Game,Note,PGN
-2026-02-01,21:40,Blitz,3 min,White,someone,1790,1802,Win,resignation,yes,B20,Sicilian Defense,,30,https://www.chess.com/game/live/2,Hung the queen,1. e4 c5 1-0
-2026-02-01,21:40,Blitz,3 min,White,someone,1790,1801,Win,resignation,yes,B20,Sicilian Defense,,30,https://www.chess.com/game/live/1,,1. e4 c5 1-0"
+2027-01-05,07:00,Blitz,3 min,White,someone,1790,1804,Win,resignation,yes,B20,Sicilian Defense,,30,https://www.chess.com/game/live/4,,1. e4 c5 1-0
+2026-12-04,07:00,Blitz,3 min,White,someone,1790,1802,Win,resignation,yes,B20,Sicilian Defense,,30,https://www.chess.com/game/live/2,Hung the queen,1. e4 c5 1-0"
 `;
 
 exports[`output snapshot > options and add-ons > weight with lifts, copy 1`] = `
@@ -430,21 +432,22 @@ _Chess with PGN, newest first._
 
 # Chess, 2 entries
 
+Games since 2026-12-02.
 Ratings now: Blitz 1802
-2 games, 2026-02-01 to 2026-02-01: 2 wins, 0 losses, 0 draws
+2 games, 2026-12-04 to 2027-01-05: 2 wins, 0 losses, 0 draws
 - Blitz: 2 games, 2 wins, 0 losses, 0 draws
 
-### 2026-02-01 21:40 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1802 after · B20 Sicilian Defense · 30 moves
+### 2027-01-05 07:00 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1804 after · B20 Sicilian Defense · 30 moves
+
+https://www.chess.com/game/live/4
+
+1. e4 c5 1-0
+
+### 2026-12-04 07:00 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1802 after · B20 Sicilian Defense · 30 moves
 
 https://www.chess.com/game/live/2
 
 Hung the queen
-
-1. e4 c5 1-0
-
-### 2026-02-01 21:40 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1801 after · B20 Sicilian Defense · 30 moves
-
-https://www.chess.com/game/live/1
 
 1. e4 c5 1-0
 
@@ -616,19 +619,20 @@ _Chess, newest first._
 
 # Chess, 2 entries
 
+Games since 2026-12-02.
 Ratings now: Blitz 1802
-2 games, 2026-02-01 to 2026-02-01: 2 wins, 0 losses, 0 draws
+2 games, 2026-12-04 to 2027-01-05: 2 wins, 0 losses, 0 draws
 - Blitz: 2 games, 2 wins, 0 losses, 0 draws
 
-### 2026-02-01 21:40 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1802 after · B20 Sicilian Defense · 30 moves
+### 2027-01-05 07:00 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1804 after · B20 Sicilian Defense · 30 moves
+
+https://www.chess.com/game/live/4
+
+### 2026-12-04 07:00 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1802 after · B20 Sicilian Defense · 30 moves
 
 https://www.chess.com/game/live/2
 
 Hung the queen
-
-### 2026-02-01 21:40 · Blitz 3 min · White vs someone (1790) · Win by resignation · 1801 after · B20 Sicilian Defense · 30 moves
-
-https://www.chess.com/game/live/1
 
 ---
 

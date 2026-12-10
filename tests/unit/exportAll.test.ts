@@ -86,9 +86,13 @@ function seed() {
     season_notes: [{ id: "sn1", season_id: "s1", noted_on: "2026-03-15", label: null, body: "Halfway", position: 1, deleted_at: null }],
     chess_notes: [{ game_url: "https://www.chess.com/game/live/2", body: "Hung the queen", deleted_at: null }],
   };
-  // /api/chess/export: two months, each game's moves only with pgn=1.
+  // /api/chess/export: January's game and one of December's are on or after
+  // CHESS_EXPORT_FROM (2026-12-02); the Dec 1 game and November's are before it. Each
+  // game's moves only with pgn=1.
+  const ends: Record<number, number> = { 1: 1_795_176_000, 2: 1_796_385_600, 3: 1_796_148_000, 4: 1_799_150_400 };
+  const monthGames: Record<string, number[]> = { "2027/01": [4], "2026/12": [2, 3], "2026/11": [1] };
   const game = (n: number, pgn: boolean): ExportGame => ({
-    url: `https://www.chess.com/game/live/${n}`, end: 1_770_000_000 + n, timeClass: "blitz", rules: "chess", control: "180", rated: true,
+    url: `https://www.chess.com/game/live/${n}`, end: ends[n], timeClass: "blitz", rules: "chess", control: "180", rated: true,
     color: "white", result: "win", how: "resigned", rating: 1800 + n, opp: "someone", oppRating: 1790, eco: "B20", opening: "Sicilian Defense",
     accuracy: null, moves: 30, ...(pgn ? { pgn: "1. e4 c5 1-0" } : {}),
   });
@@ -96,9 +100,10 @@ function seed() {
     const u = new URL(url, "http://localhost");
     const month = u.searchParams.get("month");
     const pgn = u.searchParams.get("pgn") === "1";
-    if (!month) return Response.json({ ratings: [{ label: "Blitz", rating: 1802, best: null }], months: ["2026/02", "2026/01"] });
+    if (!month) return Response.json({ ratings: [{ label: "Blitz", rating: 1802, best: null }], months: Object.keys(monthGames) });
     if (db.failing.has(month)) return Response.json({ error: "Couldn't reach chess.com" }, { status: 502 });
-    return Response.json({ games: month === "2026/02" ? [game(2, pgn)] : [game(1, pgn)] });
+    if (month === "2026/11") throw new Error("a month before CHESS_EXPORT_FROM was read");
+    return Response.json({ games: monthGames[month].map((n) => game(n, pgn)) });
   }));
 }
 
@@ -195,9 +200,12 @@ describe("each tab's section", () => {
     expect((await loadSection(entry("applications"), {})).text).not.toContain("Build things");
   });
 
-  it("Chess is every month's games with notes, and with PGN the sheet's option text", async () => {
+  it("Chess is every game since CHESS_EXPORT_FROM with notes, and with PGN the sheet's option text", async () => {
     const s = await loadSection(entry("chess"), {});
     expect(s.count).toBe(2);
+    expect(s.text).toContain("live/4");
+    expect(s.text).not.toContain("live/3");
+    expect(s.text).not.toContain("live/1");
     expect(s.text).toContain("Hung the queen");
     expect(s.text).not.toContain("1. e4 c5");
     const pgn = await loadSection(entry("chess"), { option: true });
@@ -208,7 +216,7 @@ describe("each tab's section", () => {
   it("Chess reports how far it's got", async () => {
     const heard: string[] = [];
     await entry("chess").load({ progress: (t) => heard.push(t) });
-    expect(heard).toEqual(["Reading chess.com…", "Loading February 2026, 1 of 2…", "Loading January 2026, 2 of 2…", "Loading notes…"]);
+    expect(heard).toEqual(["Reading chess.com…", "Loading January 2027, 1 of 2…", "Loading December 2026, 2 of 2…", "Loading notes…"]);
   });
 
   it("Chess reads every note, past a read's 1,000 rows", async () => {
@@ -218,8 +226,8 @@ describe("each tab's section", () => {
   });
 
   it("a Chess month that can't be read fails the section, naming the month", async () => {
-    db.failing.add("2026/01");
-    await expect(loadSection(entry("chess"), {})).rejects.toThrow("Couldn't load January 2026 from chess.com.");
+    db.failing.add("2026/12");
+    await expect(loadSection(entry("chess"), {})).rejects.toThrow("Couldn't load December 2026 from chess.com.");
     db.failing = new Set(["chess_notes"]);
     await expect(loadSection(entry("chess"), {})).rejects.toThrow("Couldn't load your notes on games.");
   });

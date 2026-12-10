@@ -1,5 +1,6 @@
 -- The Chrome extension's database side (20261201100000_extension): tokens, captures, Undo.
--- Spec "TALOS Chrome Extension", tests 5-11 (the database parts).
+-- Spec "TALOS Chrome Extension", tests 5-11 (the database parts), and linking an existing
+-- reminder (20261211110000_extension_link_reminder).
 
 -- ---- Tokens (spec 11) ------------------------------------------------------------------------
 select pg_temp.put('tok', public.create_extension_token()::text);
@@ -173,6 +174,28 @@ select pg_temp.ok('undo of that capture puts the reminder''s date back and reope
   and (select r.due_date = '2099-02-01' from public.application_reminders t join public.reminders r on r.id = t.reminder_id
        where t.id = ((pg_temp.get('t2'))::jsonb->'row'->>'id')::uuid)
   and exists (select 1 from public.open_application_reminders where id = ((pg_temp.get('t2'))::jsonb->'row'->>'id')::uuid));
+
+-- ---- Linking an existing reminder (20261211110000) ----------------------------------------------
+select pg_temp.put('lr', public.add_reminder('Link me', '2099-03-01', public.owner_today())->'row'->>'id');
+select pg_temp.put('lrdone', public.add_reminder('Done one', null, public.owner_today())->'row'->>'id');
+update public.reminders set done_at = now() where id = (pg_temp.get('lrdone'))::uuid;
+select pg_temp.ok('extension_open_reminders lists open reminders with id, body and due date only',
+  exists (select 1 from jsonb_array_elements(public.extension_open_reminders()) e
+          where e->>'id' = pg_temp.get('lr') and e->>'body' = 'Link me' and (select array_agg(k order by k) from jsonb_object_keys(e) k) = '{body,due_date,id}')
+  and not exists (select 1 from jsonb_array_elements(public.extension_open_reminders()) e where e->>'id' = pg_temp.get('lrdone')));
+select pg_temp.put('lc', public.extension_save_to_apply('Mu Link', 'SWE', '', '', null, 'extension', (pg_temp.get('lr'))::uuid)::text);
+select pg_temp.ok('to-apply links the picked reminder and makes no new one',
+  (pg_temp.get('lc'))::jsonb->>'reminder_linked' = 'true'
+  and (select reminder_id::text = pg_temp.get('lr') from public.application_reminders where id = ((pg_temp.get('lc'))::jsonb->'row'->>'id')::uuid)
+  and not exists (select 1 from public.reminders where body like 'Apply: Mu Link%'));
+select pg_temp.ok('undo of that capture removes the item and leaves the reminder open',
+  public.extension_undo(((pg_temp.get('lc'))::jsonb->>'action_id')::uuid)->>'status' = 'done'
+  and (select deleted_at is null and done_at is null and body = 'Link me' from public.reminders where id = (pg_temp.get('lr'))::uuid));
+select pg_temp.ok('a done reminder is refused, and nothing is written',
+  public.extension_save_to_apply('Nu Link', 'SWE', '', '', null, 'extension', (pg_temp.get('lrdone'))::uuid)->>'status' = 'conflict'
+  and not exists (select 1 from public.application_reminders where company = 'Nu Link'));
+select pg_temp.ok('anon cannot list reminders',
+  not has_function_privilege('anon', 'public.extension_open_reminders()', 'execute'));
 
 -- ---- Undo scope and all-or-nothing --------------------------------------------------------------
 select pg_temp.ok('extension_undo refuses an action that is not the extension''s',

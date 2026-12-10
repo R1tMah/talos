@@ -56,18 +56,54 @@ function fill(fields) {
 
 /** While a request runs, nothing in the card can change, so the answer matches what was sent. */
 function setBusy(busy) {
-  for (const id of ["toApply", "applied", "primary", "secondary", "company", "role", "url", "description", "reminder"]) $(id).disabled = busy;
+  for (const id of ["toApply", "applied", "primary", "secondary", "company", "role", "url", "description", "reminder", "pickReminder", "existingReminder"]) $(id).disabled = busy;
 }
 
-/** What the owner sees in the preview, exactly. */
+const pickingExisting = () => !$("reminderPick").hidden;
+
+/** What the owner sees in the preview, exactly. A job gets a new reminder date or an existing reminder, never both. */
 function card() {
   return {
     company: $("company").value,
     role: $("role").value,
     url: $("url").value,
     job_description: $("description").value,
-    reminder_date: $("reminder").value || null,
+    reminder_date: pickingExisting() ? null : $("reminder").value || null,
+    link_reminder_id: pickingExisting() ? $("existingReminder").value || null : null,
   };
+}
+
+const reminderLabel = (r) => (r.due_date ? `${r.body} (due ${r.due_date})` : r.body);
+
+/** Switches the reminder line between a new date and the owner's open reminders, read from TALOS on this click only. */
+async function toggleExisting() {
+  if (pickingExisting()) {
+    $("reminderPick").hidden = true;
+    $("reminderDate").hidden = false;
+    $("pickReminder").textContent = "Use an existing reminder";
+    return;
+  }
+  message("");
+  setBusy(true);
+  let out;
+  try {
+    out = await post("reminders", {});
+  } catch {
+    out = null;
+  }
+  setBusy(false);
+  if (out && out.http === 401) return message("Token missing or revoked. Create one in TALOS Settings > Extension and paste it in Options.", true);
+  const list = out && out.data.status === "ok" && Array.isArray(out.data.reminders) ? out.data.reminders : null;
+  if (!list) return message("Couldn't load your reminders. Try again.", true);
+  if (!list.length) return message("You have no open reminders in TALOS.", true);
+  const select = $("existingReminder");
+  select.replaceChildren(
+    new Option("No reminder", ""),
+    ...list.map((r) => new Option(reminderLabel(r), r.id)),
+  );
+  $("reminderDate").hidden = true;
+  $("reminderPick").hidden = false;
+  $("pickReminder").textContent = "Use a new date instead";
 }
 
 /** The only network call: POST to the owner's TALOS. Called from button handlers only. */
@@ -145,6 +181,7 @@ async function save(action, extra = {}, shown = null) {
       if (data.description_kept) notes.push("The description already saved on the to-apply item was kept.");
       if (data.reminder === "set") notes.push("Reminder set.");
       if (data.reminder === "replaced") notes.push("Reminder moved to the new date.");
+      if (data.reminder === "linked") notes.push("Linked to your reminder.");
       const head = action === "applied" ? (data.from_to_apply ? "Moved to applied" : "Saved as applied") : "Added to to-apply";
       await rememberJob(data.row);
       return savedWithUndo(`${head}: ${data.row.company}, ${data.row.role}. ${[...notes, RESUME_NOTE].join(" ")}`, data.action_id);
@@ -159,20 +196,23 @@ async function save(action, extra = {}, shown = null) {
             run: () => save(action, { update_existing_description: { id: data.row.id, description_version: data.description_version } }, c),
           }
         : null;
-      const note = data.reminder_not_set ? " The reminder date wasn't set; set it in TALOS." : "";
+      const note = data.reminder_not_set ? " The reminder wasn't set; set it in TALOS." : "";
       await rememberJob(data.row);
       return showResult(`Already saved as an ${what(data.row)}. Nothing new was created.${note} ${RESUME_NOTE}`, { primary: offer, secondary: { label: "Close", run: () => window.close() } });
     }
-    case "confirm_reminder":
-      return showResult(`This job already has a reminder for ${data.existing.due_date ?? "no date"}. Replace it with ${c.reminder_date}?`, {
+    case "confirm_reminder": {
+      const picked = c.link_reminder_id ? $("existingReminder").selectedOptions[0]?.textContent : null;
+      const current = data.existing.body ? `"${data.existing.body}"` : `a reminder for ${data.existing.due_date ?? "no date"}`;
+      return showResult(`This job already has ${current}. ${picked ? `Link "${picked}" instead?` : `Replace it with ${c.reminder_date}?`}`, {
         // Both answers are bound to the to-apply item the question was about: if it's gone, nothing is written.
         primary: {
-          label: "Replace",
+          label: picked ? "Link it" : "Replace",
           run: () => save(action, { confirm_replace_reminder: { id: data.existing.id, due_date: data.existing.due_date ?? null }, expected_to_apply_id: data.to_apply_id }, c),
         },
         // Save without touching the reminder: the same card, no date.
-        secondary: { label: "Keep current reminder", run: () => save(action, { expected_to_apply_id: data.to_apply_id }, { ...c, reminder_date: null }) },
+        secondary: { label: "Keep current reminder", run: () => save(action, { expected_to_apply_id: data.to_apply_id }, { ...c, reminder_date: null, link_reminder_id: null }) },
       });
+    }
     case "invalid":
     case "changed":
     case "refused":
@@ -231,6 +271,7 @@ async function init() {
   $("description").addEventListener("input", updateCount);
   $("toApply").addEventListener("click", () => save("to_apply"));
   $("applied").addEventListener("click", () => save("applied"));
+  $("pickReminder").addEventListener("click", toggleExisting);
 
   const stored = await chrome.storage.local.get(["base", "token"]);
   settings = { base: normalizeBase(stored.base) || DEFAULT_BASE, token: String(stored.token || "").trim() };
@@ -258,7 +299,7 @@ async function init() {
   fill(fields);
 
   if (!validToken(settings.token)) {
-    for (const id of ["toApply", "applied"]) $(id).disabled = true;
+    for (const id of ["toApply", "applied", "pickReminder"]) $(id).disabled = true;
     message("Set your TALOS token in Options first.", true);
   }
 }

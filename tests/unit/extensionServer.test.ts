@@ -12,6 +12,7 @@ import { POST as capture, OPTIONS as captureOptions } from "@/app/api/extension/
 import { POST as undo } from "@/app/api/extension/undo/route";
 import { decide, runCapture, validateCapture, type CaptureInput, type Match } from "@/lib/extension/capture";
 import { allowedOrigin, corsHeaders } from "@/lib/extension/cors";
+import { runOpenReminders } from "@/lib/extension/runOpenReminders";
 import { bearer, hashToken, matchToken, TOKEN_RE } from "@/lib/extension/token";
 
 const TOKEN = `talos_ext_${"ab".repeat(32)}`;
@@ -83,7 +84,7 @@ describe("validateCapture", () => {
     const v = validateCapture(good);
     expect(v.ok && v.input).toEqual({
       action: "to_apply", company: "Stripe", role: "SWE", url: "https://stripe.com/jobs/1?gh_src=x", job_description: `  ${JD}\n`,
-      reminder_date: null, confirm_replace_reminder: null, update_existing_description: null, expected_to_apply_id: null,
+      reminder_date: null, link_reminder_id: null, confirm_replace_reminder: null, update_existing_description: null, expected_to_apply_id: null,
     });
   });
   it.each([
@@ -96,6 +97,8 @@ describe("validateCapture", () => {
     [{ ...good, reminder_date: "2026-02-30" }],
     [{ ...good, reminder_date: "tomorrow" }],
     [{ ...good, confirm_replace_reminder: "yes" }],
+    [{ ...good, link_reminder_id: "not-an-id" }],
+    [{ ...good, link_reminder_id: "11111111-1111-4111-8111-111111111111", reminder_date: "2026-12-20" }],
     [null],
     [[1]],
   ])("refuses %j", (b) => expect(validateCapture(b).ok).toBe(false));
@@ -157,7 +160,7 @@ function fakeDb(answers: Record<string, unknown>, tokens = [{ id: "tok", token_h
 
 const input = (over: Partial<CaptureInput> = {}): CaptureInput => ({
   action: "to_apply", company: "Stripe", role: "SWE", url: "https://stripe.com/jobs/1", job_description: JD,
-  reminder_date: null, confirm_replace_reminder: null, update_existing_description: null, expected_to_apply_id: null, ...over,
+  reminder_date: null, link_reminder_id: null, confirm_replace_reminder: null, update_existing_description: null, expected_to_apply_id: null, ...over,
 });
 const savedRow = { status: "saved", action_id: "11111111-1111-1111-1111-111111111111", row: { kind: "to_apply", id: "t1", company: "Stripe", position: "SWE" }, reminder_set: false };
 
@@ -166,8 +169,31 @@ describe("runCapture", () => {
     const f = fakeDb({ extension_find_matches: [], extension_save_to_apply: savedRow });
     const out = await runCapture(f.db as never, input({ reminder_date: "2026-12-05" }));
     expect(out).toMatchObject({ http: 200, body: { status: "saved", action_id: savedRow.action_id, row: { kind: "to_apply", role: "SWE" } } });
-    expect(f.calls[1]).toEqual({ fn: "extension_save_to_apply", args: { p_company: "Stripe", p_position: "SWE", p_url: "https://stripe.com/jobs/1", p_jd: JD, p_remind_on: "2026-12-05", p_tool: "extension" } });
+    expect(f.calls[1]).toEqual({ fn: "extension_save_to_apply", args: { p_company: "Stripe", p_position: "SWE", p_url: "https://stripe.com/jobs/1", p_jd: JD, p_remind_on: "2026-12-05", p_tool: "extension", p_link_reminder_id: null } });
     expect(JSON.stringify(out.body)).not.toContain("SECRET-JOB-TEXT");
+  });
+  it("links an existing reminder on either save, and says so", async () => {
+    const R = "22222222-2222-4222-8222-222222222222";
+    const f = fakeDb({ extension_find_matches: [], extension_save_to_apply: { ...savedRow, reminder_set: false, reminder_linked: true } });
+    const out = await runCapture(f.db as never, input({ link_reminder_id: R }));
+    expect(f.calls[1].args).toMatchObject({ p_remind_on: null, p_link_reminder_id: R });
+    expect(out.body).toMatchObject({ status: "saved", reminder: "linked" });
+    const g = fakeDb({ extension_find_matches: [], extension_mark_applied: { status: "saved", action_id: "b", row: { kind: "application", id: "a1", company: "Stripe", position: "SWE" }, reminder: "linked" } });
+    expect((await runCapture(g.db as never, input({ action: "applied", link_reminder_id: R }))).body).toMatchObject({ status: "saved", reminder: "linked" });
+    expect(g.calls[1].args).toMatchObject({ p_link_reminder_id: R });
+  });
+  it("a picked reminder that was done or removed meanwhile says so, and nothing was saved", async () => {
+    const f = fakeDb({ extension_find_matches: [], extension_save_to_apply: { status: "conflict" } });
+    const out = await runCapture(f.db as never, input({ link_reminder_id: "22222222-2222-4222-8222-222222222222" }));
+    expect(out).toEqual({ http: 409, body: { status: "changed", error: expect.stringMatching(/^That reminder was done or removed/) } });
+  });
+  it("lists open reminders through extension_open_reminders, and a failed read is an error", async () => {
+    const rows = [{ id: "r1", body: "Apply to big tech", due_date: "2026-12-20" }];
+    const f = fakeDb({ extension_open_reminders: rows });
+    expect(await runOpenReminders(f.db as never)).toEqual({ http: 200, body: { status: "ok", reminders: rows } });
+    expect(f.calls.map((c) => c.fn)).toEqual(["extension_open_reminders"]);
+    const g = fakeDb({ extension_open_reminders: new Error("x") });
+    expect((await runOpenReminders(g.db as never)).http).toBe(500);
   });
   it("a duplicate returns already saved and writes nothing", async () => {
     const f = fakeDb({ extension_find_matches: [m("application", "a1")] });

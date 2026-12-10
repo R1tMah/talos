@@ -1,5 +1,5 @@
-/* TALOS's own look (app/globals.css): purple gradient and pink accent in dark, light from the
-   system setting. Copied, not linked: the extension can't load the site's stylesheet. */
+/* TALOS's own dark look (app/globals.css): purple gradient, pink accent. Always dark, whatever
+   the system setting. Copied, not linked: the extension can't load the site's stylesheet. */
 :root {
   color-scheme: dark;
   --bg: #0f0b20;
@@ -17,26 +17,9 @@
   --danger: #ef6b73;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, system-ui, sans-serif;
 }
-@media (prefers-color-scheme: light) {
-  :root {
-    color-scheme: light;
-    --bg: #f5f6f8;
-    --bg-grad: linear-gradient(180deg, #e9e0fb 0%, #f0edfa 40%, #f5f6f8 75%);
-    --surface: #ffffff;
-    --surface-2: #f0f2f5;
-    --border: #e1e5ea;
-    --text: #0e1116;
-    --text-2: #59616c;
-    --text-3: #8b929c;
-    --metal: none;
-    --accent: #c2477f;
-    --accent-ink: #ffffff;
-    --accent-line: rgba(194, 71, 127, 0.38);
-    --danger: #c9343e;
-  }
-}
-
 * { box-sizing: border-box; }
+/* Labels are display: flex below, which would otherwise beat the hidden attribute. */
+[hidden] { display: none !important; }
 body {
   margin: 0;
   width: 380px;
@@ -57,9 +40,7 @@ h1 {
   background-image: var(--metal);
   -webkit-background-clip: text;
   background-clip: text;
-}
-@media (prefers-color-scheme: dark) {
-  h1 { -webkit-text-fill-color: transparent; }
+  -webkit-text-fill-color: transparent;
 }
 
 form#card, section#result, form#form {
@@ -83,7 +64,7 @@ label {
 label:first-child { margin-top: 0; }
 label.inline { flex-direction: row; align-items: center; gap: 8px; }
 
-input, textarea {
+input, textarea, select {
   width: 100%;
   min-height: 36px;
   padding: 0 10px;
@@ -120,6 +101,7 @@ button:active { transform: scale(0.98); }
 button:disabled { opacity: 0.4; cursor: default; }
 button#toApply, button#primary, button#save { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 button.link { flex: none; min-height: 0; padding: 4px 8px; border-color: transparent; background: transparent; color: var(--text-2); font-size: 13px; }
+#pickReminder { display: block; margin-top: 6px; padding-left: 0; }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 

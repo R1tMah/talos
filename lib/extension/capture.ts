@@ -25,6 +25,8 @@ export interface CaptureInput {
   url: string;
   job_description: string;
   reminder_date: string | null;
+  /** An open reminder to link the job to, instead of making one from reminder_date. */
+  link_reminder_id: string | null;
   /** The reminder a confirm_reminder answer showed, sent back with "Replace": it's replaced only if it's still that one, with that date. */
   confirm_replace_reminder: { id: string; due_date: string | null } | null;
   /** The "already saved" row the owner chose to update, as it was shown: updated only if it's still that row, in that state. */
@@ -62,6 +64,9 @@ export function validateCapture(body: unknown): Validated {
     if (typeof b.reminder_date !== "string" || !isDate(b.reminder_date)) return { ok: false, error: "reminder_date must be a date (YYYY-MM-DD)." };
     reminder = b.reminder_date;
   }
+  const link = b.link_reminder_id ?? null;
+  if (link !== null && (typeof link !== "string" || !UUID.test(link))) return { ok: false, error: "link_reminder_id must be an id." };
+  if (link && reminder) return { ok: false, error: "Pick a reminder date or an existing reminder, not both." };
   let replace: CaptureInput["confirm_replace_reminder"] = null;
   if (b.confirm_replace_reminder != null) {
     const r = b.confirm_replace_reminder as Record<string, unknown>;
@@ -91,6 +96,7 @@ export function validateCapture(body: unknown): Validated {
       url,
       job_description: jd,
       reminder_date: reminder,
+      link_reminder_id: link as string | null,
       confirm_replace_reminder: replace,
       update_existing_description: update,
       expected_to_apply_id: expected as string | null,
@@ -204,9 +210,9 @@ export async function runCapture(db: ExtensionDb, input: CaptureInput): Promise<
   if (decision.kind === "new_to_apply") {
     const out = await call(db, "extension_save_to_apply", {
       p_company: input.company, p_position: input.role, p_url: input.url, p_jd: input.job_description,
-      p_remind_on: input.reminder_date, p_tool: EXTENSION_TOOL,
+      p_remind_on: input.reminder_date, p_tool: EXTENSION_TOOL, p_link_reminder_id: input.link_reminder_id,
     });
-    return saved(out, "save_to_apply");
+    return saved(out, "save_to_apply", input);
   }
 
   const out = await call(db, "extension_mark_applied", {
@@ -216,8 +222,9 @@ export async function runCapture(db: ExtensionDb, input: CaptureInput): Promise<
     p_replace_reminder_id: input.confirm_replace_reminder?.id ?? null,
     p_replace_due: input.confirm_replace_reminder?.due_date ?? null,
     p_tool: EXTENSION_TOOL,
+    p_link_reminder_id: input.link_reminder_id,
   });
-  const res = saved(out, "mark_applied");
+  const res = saved(out, "mark_applied", input);
   // The question names the item it's about, so the answer can be bound to it.
   if (res.body.status === "confirm_reminder" && decision.kind === "apply_to_apply") res.body.to_apply_id = decision.match.id;
   return res;
@@ -233,11 +240,13 @@ function existsBody(m: Match, input: CaptureInput) {
     row: rowOut(m),
     has_description: m.has_description,
     description_version: m.description_version,
-    ...(input.reminder_date ? { reminder_not_set: true } : {}),
+    ...(input.reminder_date || input.link_reminder_id ? { reminder_not_set: true } : {}),
   };
 }
 
-function saved(out: Rpc, what: string): Outcome {
+const reminderGone: Outcome = { http: 409, body: { status: "changed", error: "That reminder was done or removed in TALOS meanwhile. Nothing was saved; pick another." } };
+
+function saved(out: Rpc, what: string, input: CaptureInput): Outcome {
   const r = out.data as Record<string, unknown> | null;
   if (out.error || !r) return unknown(what, out.error?.code);
   switch (r.status) {
@@ -250,7 +259,7 @@ function saved(out: Rpc, what: string): Outcome {
           action_id: r.action_id,
           row: rowOut(row),
           ...(typeof r.description_kept === "boolean" ? { description_kept: r.description_kept } : {}),
-          ...(typeof r.reminder === "string" ? { reminder: r.reminder } : { reminder: r.reminder_set ? "set" : "none" }),
+          ...(typeof r.reminder === "string" ? { reminder: r.reminder } : { reminder: r.reminder_linked ? "linked" : r.reminder_set ? "set" : "none" }),
           ...(typeof r.from_to_apply === "boolean" ? { from_to_apply: r.from_to_apply } : {}),
         },
       };
@@ -260,6 +269,8 @@ function saved(out: Rpc, what: string): Outcome {
     case "invalid":
       return { http: 400, body: { status: "invalid", error: typeof r.detail === "string" ? r.detail : "Not saved." } };
     case "conflict":
+      if (input.link_reminder_id) return reminderGone;
+      return { http: 409, body: { status: "changed", error: "That job changed in TALOS meanwhile. Open the popup again." } };
     case "not_found":
       return { http: 409, body: { status: "changed", error: "That job changed in TALOS meanwhile. Open the popup again." } };
     default:

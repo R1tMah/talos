@@ -22,7 +22,12 @@
         <textarea id="description" rows="8"></textarea>
       </label>
       <p id="count" class="note"></p>
-      <label class="inline">Reminder (optional) <input id="reminder" type="date" /></label>
+      <label class="inline" id="reminderDate">Reminder (optional) <input id="reminder" type="date" /></label>
+      <label id="reminderPick" hidden>
+        Existing reminder
+        <select id="existingReminder"></select>
+      </label>
+      <button type="button" id="pickReminder" class="link">Use an existing reminder</button>
       <div class="buttons">
         <button type="button" id="toApply">Add to to-apply</button>
         <button type="button" id="applied">Mark applied</button>

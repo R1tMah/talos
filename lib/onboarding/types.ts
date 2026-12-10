@@ -3,7 +3,7 @@
 // multi-user backend lands (supabaseOnboardingStore.ts).
 
 /** Install and signup happen signed out; the rest are per user. "done" never shows onboarding. */
-export type OnboardingStep = "install" | "signup" | "season" | "first_log" | "notifications" | "done";
+export type OnboardingStep = "install" | "signup" | "season" | "tabs" | "first_log" | "notifications" | "done";
 
 /** How the first entry was (or is being) logged. */
 export type LogPath = "chat" | "connector";

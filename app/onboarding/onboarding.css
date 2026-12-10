@@ -1,0 +1,297 @@
+/* Beta onboarding: install, signup, season, first log, notifications, and the pills and
+   banner it puts over the app. Every class starts with ob- so nothing here reaches other
+   screens, though the gate's import loads it app-wide. */
+
+.ob {
+  padding-bottom: calc(var(--safe-b) + var(--s-8));
+}
+
+.ob-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+  text-align: center;
+  padding: var(--s-6) 0 var(--s-2);
+}
+
+.ob-hero h1 {
+  margin: 0;
+  font-size: var(--t-xl);
+  font-weight: 650;
+}
+
+.ob-hero p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--t-md);
+  max-width: 34ch;
+}
+
+.ob-progress {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.ob-progress span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.ob-progress span[data-on] {
+  background: var(--accent);
+}
+
+.ob-card {
+  padding: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.ob-card h2 {
+  margin: 0;
+  font-size: var(--t-lg);
+  font-weight: 600;
+}
+
+.ob-note {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--text-2);
+}
+
+.ob-error {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--danger);
+}
+
+.ob-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.ob-link {
+  background: none;
+  border: 0;
+  padding: var(--s-2) 0;
+  color: var(--accent);
+  font-size: var(--t-sm);
+  text-align: center;
+}
+
+/* Install: numbered steps, each with a drawn icon. */
+.ob-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.ob-steps li {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: var(--s-3);
+  font-size: var(--t-md);
+}
+
+.ob-step-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+
+.ob-step-icon.app {
+  background: linear-gradient(160deg, #3d1a78, #0f0b20);
+  font-family: var(--font-wordmark);
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--holo-2);
+}
+
+/* Shows where Safari's Share button is: the bottom bar on iPhone. */
+.ob-share-hint {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--safe-b) + var(--s-2));
+  transform: translateX(-50%);
+  color: var(--accent);
+  animation: ob-bob 1.4s ease-in-out infinite;
+}
+
+@keyframes ob-bob {
+  50% {
+    transform: translate(-50%, 6px);
+  }
+}
+
+/* Signup */
+.ob-code {
+  font-size: 28px !important;
+  letter-spacing: 0.4em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.ob-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  color: var(--text-3);
+  font-size: var(--t-xs);
+}
+
+.ob-divider::before,
+.ob-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* Season goals: the input, then its tab chip. */
+.ob-goal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ob-goal-chip {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 var(--s-3);
+  border-radius: 999px;
+  border: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.ob-goal-chip[data-none] {
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: transparent;
+  color: var(--text-3);
+}
+
+/* First log: the two paths, and the example chips. */
+.ob-path {
+  text-align: left;
+  width: 100%;
+}
+
+.ob-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.ob-example {
+  padding: 6px var(--s-3);
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  font-size: var(--t-sm);
+  color: var(--text);
+}
+
+.ob-url {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+}
+
+.ob-url code {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: var(--t-sm);
+}
+
+.ob-app-steps {
+  margin: 0;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--t-sm);
+  color: var(--text-2);
+}
+
+.ob-waiting {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-sm);
+  color: var(--text-2);
+}
+
+.ob-waiting::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: ob-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes ob-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* The pill and banner over the app (OnboardingGate). */
+.ob-pill {
+  position: fixed;
+  z-index: 41;
+  top: calc(var(--safe-t) + var(--s-2));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 2 * var(--gutter)));
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border-color: var(--accent-line);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  font-size: var(--t-sm);
+}
+
+.ob-pill > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.ob-pill .ob-link {
+  padding: 0;
+  white-space: nowrap;
+}
+
+.ob-link:disabled {
+  color: var(--text-3);
+}

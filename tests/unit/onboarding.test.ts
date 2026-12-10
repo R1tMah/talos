@@ -2,6 +2,7 @@
 // first-entry detection, and the once-only day-2/3 banner.
 
 import { describe, expect, it } from "vitest";
+import { authErrorText } from "@/lib/onboarding/authErrorText";
 import { detectDevice, type DeviceInfo } from "@/lib/onboarding/detectDevice";
 import { firstEntryFound } from "@/lib/onboarding/firstEntryFound";
 import { goalsPlan } from "@/lib/onboarding/goalsPlan";
@@ -10,6 +11,7 @@ import { nextStep } from "@/lib/onboarding/nextStep";
 import { onboardingRedirect } from "@/lib/onboarding/onboardingRedirect";
 import type { OnboardingState } from "@/lib/onboarding/types";
 import { resumeStep } from "@/lib/onboarding/resumeStep";
+import { safeNext } from "@/lib/onboarding/safeNext";
 import { secondPathOffer } from "@/lib/onboarding/secondPathOffer";
 import { suggestTab } from "@/lib/onboarding/suggestTab";
 
@@ -92,7 +94,7 @@ describe("step machine", () => {
   it("goes through the steps in order and stays done", () => {
     const seen: OnboardingState["step"][] = ["install"];
     while (seen.at(-1) !== "done") seen.push(nextStep(seen.at(-1)!));
-    expect(seen).toEqual(["install", "signup", "season", "first_log", "notifications", "done"]);
+    expect(seen).toEqual(["install", "signup", "season", "tabs", "first_log", "notifications", "done"]);
     expect(nextStep("done")).toBe("done");
   });
 });
@@ -100,6 +102,7 @@ describe("step machine", () => {
 describe("resumeStep", () => {
   it("resumes at the saved step", () => {
     expect(resumeStep("season", false)).toBe("season");
+    expect(resumeStep("tabs", true)).toBe("tabs");
     expect(resumeStep("first_log", true)).toBe("first_log");
     expect(resumeStep("notifications", true)).toBe("notifications");
     expect(resumeStep("done", false)).toBe("done");
@@ -185,5 +188,22 @@ describe("season goals and first-log examples", () => {
   it("picks examples for the chosen tabs first, then fills with Weight and Nutrition", () => {
     expect(logExamples(["applications"])).toEqual(["applied to Stripe, new grad SWE", "168.4 this morning", "2 eggs and toast with butter"]);
     expect(logExamples(["runs", "leetcode", "applications", "weight"])).toHaveLength(3);
+  });
+});
+
+describe("signup helpers", () => {
+  it("explains sign-in errors in plain words", () => {
+    expect(authErrorText({ code: "otp_expired", status: 403 })).toMatch(/didn't match/);
+    expect(authErrorText({ code: "over_email_send_rate_limit", status: 429 })).toMatch(/Too many/);
+    expect(authErrorText({ status: 429 })).toMatch(/Too many/);
+    expect(authErrorText({ code: "signup_disabled" })).toBe("Talos is invite-only for now.");
+    expect(authErrorText({ name: "AuthRetryableFetchError", status: 0 })).toMatch(/connection/);
+    expect(authErrorText(null)).toBe("Something went wrong. Try again.");
+  });
+  it("only follows same-site next paths", () => {
+    expect(safeNext("/onboarding")).toBe("/onboarding");
+    expect(safeNext("//evil.com")).toBe("/");
+    expect(safeNext("https://evil.com")).toBe("/");
+    expect(safeNext(null)).toBe("/");
   });
 });

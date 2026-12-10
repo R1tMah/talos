@@ -1,6 +1,6 @@
 import type { OnboardingStep } from "./types";
 
-const ORDER: OnboardingStep[] = ["install", "signup", "season", "first_log", "notifications", "done"];
+const ORDER: OnboardingStep[] = ["install", "signup", "season", "tabs", "first_log", "notifications", "done"];
 
 /** The step after `step`; "done" stays done. */
 export function nextStep(step: OnboardingStep): OnboardingStep {

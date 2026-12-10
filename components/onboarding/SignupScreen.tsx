@@ -1,0 +1,209 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { TalosAvatar } from "@/components/TalosAvatar";
+import { authErrorText } from "@/lib/onboarding/authErrorText";
+import { onboardingStore } from "@/lib/onboarding/onboardingStore";
+import { createClient } from "@/utils/supabase/client";
+
+// Supabase lets one address ask for a new code once a minute by default.
+const RESEND_SECONDS = 60;
+
+/**
+ * Signup and sign-in, one screen: an email gets a 6-digit code, or Continue with Google.
+ * The code comes first on iPhone, where it fills from Mail above the keyboard; Google comes
+ * first elsewhere (`googleFirst`). `next` is where to go once signed in.
+ */
+export function SignupScreen({ googleFirst, next, initialError, onPassword }: { googleFirst: boolean; next: string; initialError: string | null; onPassword: () => void }) {
+  const [email, setEmail] = useState("");
+  const [invite, setInvite] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(initialError);
+  const [notInvited, setNotInvited] = useState(false);
+  const [resendAt, setResendAt] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  const codeRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (resendAt <= now) return;
+    const t = setTimeout(() => setNow(Date.now()), 1000);
+    return () => clearTimeout(t);
+  }, [resendAt, now]);
+
+  const sendCode = async (to: string) => {
+    setBusy(true);
+    setError(null);
+    const { error } = await createClient().auth.signInWithOtp({ email: to });
+    setBusy(false);
+    if (error) {
+      setError(authErrorText(error));
+      return false;
+    }
+    setSentTo(to);
+    setCode("");
+    setNow(Date.now());
+    setResendAt(Date.now() + RESEND_SECONDS * 1000);
+    setTimeout(() => codeRef.current?.focus(), 0);
+    return true;
+  };
+
+  const submitEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const to = email.trim().toLowerCase();
+    if (!to) return;
+    setBusy(true);
+    setError(null);
+    setNotInvited(false);
+    const invited = await onboardingStore.checkInvite(to, invite?.trim() || undefined);
+    setBusy(false);
+    if (invited === "not_invited") return setNotInvited(true);
+    if (invited === "failed") return setError("Couldn't check your invite. Try again.");
+    await sendCode(to);
+  };
+
+  const verify = async (token: string) => {
+    if (!sentTo || busy) return;
+    setBusy(true);
+    setError(null);
+    const { error } = await createClient().auth.verifyOtp({ email: sentTo, token, type: "email" });
+    if (error) {
+      setBusy(false);
+      setError(authErrorText(error));
+      return;
+    }
+    await onboardingStore.logEvent("signed_up", { method: "email" });
+    location.replace(next);
+  };
+
+  const google = async () => {
+    setBusy(true);
+    setError(null);
+    const { error } = await createClient().auth.signInWithOAuth({
+      provider: "google",
+      options: { scopes: "email profile", redirectTo: `${location.origin}/login?next=${encodeURIComponent(next)}` },
+    });
+    // On success the browser is already leaving for Google.
+    if (error) {
+      setBusy(false);
+      setError(authErrorText(error));
+    }
+  };
+
+  const wait = Math.max(0, Math.ceil((resendAt - now) / 1000));
+
+  if (sentTo) {
+    return (
+      <main className="screen ob">
+        <div className="ob-hero">
+          <TalosAvatar size={56} />
+          <h1>Check your email</h1>
+          <p>
+            We sent a 6-digit code to <b>{sentTo}</b>. It can take a minute.
+          </p>
+        </div>
+        <form
+          className="card ob-card"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (code.length === 6) verify(code);
+          }}
+        >
+          <input
+            ref={codeRef}
+            className="input ob-code"
+            aria-label="6-digit code"
+            autoComplete="one-time-code"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            maxLength={6}
+            value={code}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
+              setCode(digits);
+              if (digits.length === 6) verify(digits);
+            }}
+          />
+          {error && <p className="ob-error" role="alert">{error}</p>}
+          <button type="submit" className="btn btn-primary btn-block" disabled={busy || code.length !== 6}>
+            {busy ? "Checking…" : "Continue"}
+          </button>
+          <div className="ob-actions">
+            <button type="button" className="ob-link" disabled={busy || wait > 0} onClick={() => sendCode(sentTo)}>
+              {wait > 0 ? `Send a new code in ${wait}s` : "Send a new code"}
+            </button>
+            <button
+              type="button"
+              className="ob-link"
+              onClick={() => {
+                setSentTo(null);
+                setError(null);
+              }}
+            >
+              Use a different email
+            </button>
+          </div>
+        </form>
+      </main>
+    );
+  }
+
+  const googleButton = (
+    <button type="button" className={`btn btn-block${googleFirst ? " btn-primary" : ""}`} onClick={google} disabled={busy}>
+      Continue with Google
+    </button>
+  );
+
+  return (
+    <main className="screen ob">
+      <div className="ob-hero">
+        <TalosAvatar size={56} />
+        <h1>Sign up for Talos</h1>
+        <p>Log anything in a sentence. It takes about three minutes to set up.</p>
+      </div>
+      <section className="card ob-card">
+        {googleFirst && (
+          <>
+            {googleButton}
+            <div className="ob-divider">or</div>
+          </>
+        )}
+        <form className="ob-actions" onSubmit={submitEmail}>
+          <label className="field">
+            <span className="label">Email</span>
+            <input className="input" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          {invite === null ? (
+            <button type="button" className="ob-link" style={{ textAlign: "left" }} onClick={() => setInvite("")}>
+              Have a code?
+            </button>
+          ) : (
+            <label className="field">
+              <span className="label">Invite code</span>
+              <input className="input" autoCapitalize="characters" autoComplete="off" value={invite} onChange={(e) => setInvite(e.target.value)} />
+            </label>
+          )}
+          {notInvited && (
+            <p className="ob-error" role="alert">
+              Talos is invite-only for now. If someone invited you, use the email they invited, or enter your invite code.
+            </p>
+          )}
+          {error && <p className="ob-error" role="alert">{error}</p>}
+          <button type="submit" className={`btn btn-block${googleFirst ? "" : " btn-primary"}`} disabled={busy || !email.trim()}>
+            {busy ? "Sending…" : "Email me a code"}
+          </button>
+        </form>
+        {!googleFirst && (
+          <>
+            <div className="ob-divider">or</div>
+            {googleButton}
+          </>
+        )}
+      </section>
+      <button type="button" className="ob-link" onClick={onPassword}>
+        Sign in with a password
+      </button>
+    </main>
+  );
+}

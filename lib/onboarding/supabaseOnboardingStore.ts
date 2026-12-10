@@ -6,7 +6,7 @@ import type { OnboardingStore } from "./types";
 //   onboarding (one row per user)
 //     user_id        uuid primary key default public.default_user_id() references auth.users(id)
 //     step           text not null default 'season'
-//                    check (step in ('season','first_log','notifications','done'))
+//                    check (step in ('season','tabs','first_log','notifications','done'))
 //     path           text check (path in ('chat','connector'))   -- first-log path used
 //     tabs           text[] not null default '{}'                 -- picked from the season's goals
 //     first_log_at   timestamptz

@@ -33,13 +33,13 @@ async function as(sub, fn) {
 }
 const one = async (sub, sql, params = []) => (await as(sub, (tx) => tx.query(sql, params))).rows[0];
 
-// The local stand-in for supabaseAdapter: inserts as the signed-in demo user, deletes and
-// counts with the service key.
+// The local stand-in for supabaseAdapter, all through the service key with no user: the rows
+// name their user, and the triggers they fire must act for that user, not the caller.
 const q = (c) => `"${c.replace(/"/g, '""')}"`;
 const local = {
   async insert(table, rows) {
     const cols = Object.keys(rows[0]).map(q).join(", ");
-    await as(DEMO, (tx) => tx.query(`insert into public.${q(table)} (${cols}) select ${cols} from jsonb_populate_recordset(null::public.${q(table)}, $1::jsonb)`, [JSON.stringify(rows)]));
+    await as(null, (tx) => tx.query(`insert into public.${q(table)} (${cols}) select ${cols} from jsonb_populate_recordset(null::public.${q(table)}, $1::jsonb)`, [JSON.stringify(rows)]));
   },
   async deleteRows(table, filter) {
     const [[column, value], ...rest] = Object.entries(filter);
@@ -98,6 +98,8 @@ const today = logicalDateIn(DEMO_TIMEZONE);
 const data = buildDemoData({ userId: DEMO, today });
 let written = {};
 await check("the seed succeeds", async () => {
+  // Signing up provisioned default settings and lists, which the demo data replaces.
+  await resetDemoUser(local, DEMO);
   written = await seedDemo(local, data);
   return [true];
 });

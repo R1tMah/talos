@@ -63,12 +63,13 @@ if (signInError) die(`Signing in as the demo user failed: ${signInError.message}
 if (signedIn.user.id !== user.id) die("Signed in as a different user than the one found. Stopping.");
 
 const db = supabaseAdapter({ admin, asUser });
-if (reset) {
-  const deleted = await resetDemoUser(db, user.id);
-  console.log(`Reset: deleted ${Object.values(deleted).reduce((a, n) => a + n, 0)} rows of ${email}'s.`);
-} else if (await db.countRows("settings", { user_id: user.id })) {
+// Settings alone don't count: every new user is provisioned with them on sign-up.
+if (!reset && (await db.countRows("food_log", { user_id: user.id }))) {
   die(`${email} already has data. Run with --reset to wipe it and reseed.`);
 }
+// On a first run this clears only what provisioning wrote, which the demo data replaces.
+const deleted = await resetDemoUser(db, user.id);
+if (reset) console.log(`Reset: deleted ${Object.values(deleted).reduce((a, n) => a + n, 0)} rows of ${email}'s.`);
 
 const today = logicalDateIn(DEMO_TIMEZONE);
 const written = await seedDemo(db, buildDemoData({ userId: user.id, today }));

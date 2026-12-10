@@ -30,7 +30,8 @@ select pg_temp.ok('undoing the delete brings it back',
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 create temp table _other as select count(*) n from public.spending;
-select pg_temp.put('other_write', pg_temp.err($$select public.log_spending('2099-10-20', 1, 'sneaky')$$));
+-- Their own spending would be theirs; writing one into the owner's is refused.
+select pg_temp.put('other_write', pg_temp.err($$insert into public.spending (user_id, logical_date, amount, what) values ('440421a2-aa8b-4990-875e-f1433dd8be01', '2099-10-20', 1, 'sneaky')$$));
 select set_config('request.jwt.claims', '{"sub":"440421a2-aa8b-4990-875e-f1433dd8be01","role":"authenticated"}', true);
 select pg_temp.ok('another signed-in user sees no spending', (select n from _other) = 0);
-select pg_temp.ok('another signed-in user cannot log spending', pg_temp.get('other_write') = '42501');
+select pg_temp.ok('another signed-in user cannot log spending as the owner', pg_temp.get('other_write') = '42501');

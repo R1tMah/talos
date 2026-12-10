@@ -66,7 +66,8 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 create temp table _other as select
   (select count(*) from public.finance_transactions) + (select count(*) from public.checking_balances)
   + (select count(*) from public.vanguard_holdings) + (select count(*) from public.net_worth_snapshots) as n;
-select pg_temp.put('other_write', pg_temp.err($$select public.log_transaction('2099-10-20', -1, 'sneaky')$$));
+-- Their own transaction would be theirs; writing one into the owner's is refused.
+select pg_temp.put('other_write', pg_temp.err($$insert into public.finance_transactions (user_id, logical_date, amount, description) values ('440421a2-aa8b-4990-875e-f1433dd8be01', '2099-10-20', -1, 'sneaky')$$));
 select set_config('request.jwt.claims', '{"sub":"440421a2-aa8b-4990-875e-f1433dd8be01","role":"authenticated"}', true);
 select pg_temp.ok('another signed-in user sees no finances', (select n from _other) = 0);
-select pg_temp.ok('another signed-in user cannot add a transaction', pg_temp.get('other_write') = '42501');
+select pg_temp.ok('another signed-in user cannot add a transaction as the owner', pg_temp.get('other_write') = '42501');

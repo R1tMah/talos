@@ -35,9 +35,9 @@ select pg_temp.ok('#145 another signed-in user sees no weights',
   pg_temp.count_as('{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', 'weights') = '0');
 select pg_temp.ok('#145 another signed-in user sees no callbacks',
   pg_temp.count_as('{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', 'callbacks') = '0');
-select pg_temp.ok('#145 another signed-in user cannot insert',
+select pg_temp.ok('#145 another signed-in user cannot insert as the owner',
   pg_temp.as_role('authenticated', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}',
-    $$insert into public.weights (logical_date, weight_lb) values ('2099-09-01', 170)$$) = '42501');
+    $$insert into public.weights (user_id, logical_date, weight_lb) values ('440421a2-aa8b-4990-875e-f1433dd8be01', '2099-09-01', 170)$$) = '42501');
 select pg_temp.ok('#145 is_owner() is false for another user',
   pg_temp.as_role('authenticated', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}',
     $q$do $x$ begin if public.is_owner() then raise exception 'owner'; end if; end $x$$q$) is null);

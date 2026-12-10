@@ -20,6 +20,7 @@ interface Handlers {
   onDay: (e: WeightEntry) => void;
   onBreak: (b: Break) => void;
   onNote: (n: WeightNote) => void;
+  onPhase: (id: string) => void;
 }
 
 /** A trip or note: the owner's words with its date, between weigh-ins or weeks. */
@@ -61,7 +62,14 @@ export function WeightLog({ items, ...on }: { items: LogItem[] } & Handlers) {
         if (item.kind === "phase") {
           const p = item.phase;
           return (
-            <div key={item.id} className="card pad" style={{ borderLeft: "3px solid var(--accent)" }}>
+            <button
+              key={item.id}
+              type="button"
+              className="card pad"
+              style={{ borderLeft: "3px solid var(--accent)", display: "block", width: "100%", textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer" }}
+              aria-label={`Edit phase from ${fmtDay(p.start)}`}
+              onClick={() => on.onPhase(p.id)}
+            >
               <span className="label">
                 {p.calories ? `${p.calories} cal · ` : ""}from {fmtDay(p.start)}
               </span>
@@ -70,7 +78,7 @@ export function WeightLog({ items, ...on }: { items: LogItem[] } & Handlers) {
                   {p.description}
                 </p>
               )}
-            </div>
+            </button>
           );
         }
         if (item.kind === "between") {

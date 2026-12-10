@@ -7,7 +7,7 @@ import { PasswordLogin } from "@/components/PasswordLogin";
 import { detectDevice, type Device } from "@/lib/onboarding/detectDevice";
 import { isStandalone } from "@/lib/onboarding/isStandalone";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
-import { safeNext } from "@/lib/onboarding/safeNext";
+import { safeNext } from "@/lib/safeNext";
 import { createClient } from "@/utils/supabase/client";
 import { InstallScreen } from "./InstallScreen";
 import { SignupScreen } from "./SignupScreen";

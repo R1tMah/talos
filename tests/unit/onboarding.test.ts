@@ -11,7 +11,7 @@ import { nextStep } from "@/lib/onboarding/nextStep";
 import { onboardingRedirect } from "@/lib/onboarding/onboardingRedirect";
 import type { OnboardingState } from "@/lib/onboarding/types";
 import { resumeStep } from "@/lib/onboarding/resumeStep";
-import { safeNext } from "@/lib/onboarding/safeNext";
+import { safeNext } from "@/lib/safeNext";
 import { secondPathOffer } from "@/lib/onboarding/secondPathOffer";
 import { suggestTab } from "@/lib/onboarding/suggestTab";
 
@@ -207,6 +207,8 @@ describe("signup helpers", () => {
   it("only follows same-site next paths", () => {
     expect(safeNext("/onboarding")).toBe("/onboarding");
     expect(safeNext("//evil.com")).toBe("/");
+    expect(safeNext("/\\evil.com")).toBe("/");
+    expect(safeNext(null, "/watch")).toBe("/watch");
     expect(safeNext("https://evil.com")).toBe("/");
     expect(safeNext(null)).toBe("/");
   });

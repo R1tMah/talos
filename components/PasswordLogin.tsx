@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ScreenHeader } from "@/components/ui";
+import { safeNext } from "@/lib/safeNext";
 import { createClient } from "@/utils/supabase/client";
 
 /** Signed once on the phone; the session cookie persists after that. */
@@ -21,9 +22,8 @@ export function PasswordLogin() {
       setBusy(false);
       return;
     }
-    // Only same-site paths, so the redirect can't be pointed elsewhere.
     const next = new URLSearchParams(location.search).get("next");
-    location.replace(next?.startsWith("/") && !next.startsWith("//") ? next : "/");
+    location.replace(safeNext(next));
   };
 
   return (

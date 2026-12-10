@@ -200,6 +200,11 @@ export default function SettingsPage() {
 
       <MockModelSettings />
 
+      <span className="label group-title">Notifications</span>
+      <div className="card list">
+        <Row label="Push notifications" href="/settings/notifications" />
+      </div>
+
       <span className="label group-title">Weekly email</span>
       <div className="card list">
         <Row label="Weekly digest" value={weeklyOn ?? undefined} href="/settings/weekly-email" />

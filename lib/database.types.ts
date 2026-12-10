@@ -2529,6 +2529,57 @@ export type Database = {
         }
         Relationships: []
       }
+      push_settings: {
+        Row: {
+          chess_on: boolean
+          chess_since: number | null
+          digest_at: string
+          digest_on: boolean
+          id: number
+          overdue_on: boolean
+          quiet_end: string
+          quiet_start: string
+          repeat_hours: number
+          updated_at: string
+        }
+        Insert: {
+          chess_on?: boolean
+          chess_since?: number | null
+          digest_at?: string
+          digest_on?: boolean
+          id?: number
+          overdue_on?: boolean
+          quiet_end?: string
+          quiet_start?: string
+          repeat_hours?: number
+          updated_at?: string
+        }
+        Update: {
+          chess_on?: boolean
+          chess_since?: number | null
+          digest_at?: string
+          digest_on?: boolean
+          id?: number
+          overdue_on?: boolean
+          quiet_end?: string
+          quiet_start?: string
+          repeat_hours?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      push_subscriptions: {
+        Row: { auth: string; created_at: string; deleted_at: string | null; device: string | null; endpoint: string; id: string; last_ok_at: string | null; p256dh: string }
+        Insert: { auth: string; created_at?: string; deleted_at?: string | null; device?: string | null; endpoint: string; id?: string; last_ok_at?: string | null; p256dh: string }
+        Update: { auth?: string; created_at?: string; deleted_at?: string | null; device?: string | null; endpoint?: string; id?: string; last_ok_at?: string | null; p256dh?: string }
+        Relationships: []
+      }
+      push_log: {
+        Row: { id: number; item_key: string; kind: string; sent_at: string }
+        Insert: { id?: number; item_key: string; kind: string; sent_at?: string }
+        Update: { id?: number; item_key?: string; kind?: string; sent_at?: string }
+        Relationships: []
+      }
       weekly_email: {
         Row: {
           enabled: boolean
@@ -2805,6 +2856,14 @@ export type Database = {
       }
     }
     Functions: {
+      save_push_subscription: {
+        Args: { p_endpoint: string; p_p256dh: string; p_auth: string; p_device?: string | null }
+        Returns: Json
+      }
+      remove_push_subscription: {
+        Args: { p_endpoint: string }
+        Returns: Json
+      }
       add_resume_entry: {
         Args: {
           p_kind: string; p_title: string | null; p_org: string | null; p_tech: string | null; p_dates_text: string | null

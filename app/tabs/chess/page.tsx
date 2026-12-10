@@ -4,8 +4,11 @@
 // that day's week, read live from the owner's chess.com account (lib/chess.ts). The day
 // bar picks the day (today by default). Games aren't stored; a note on a game is
 // (public.chess_notes). A day is the app's 4 AM to 4 AM day on this device.
+// ?game=<url>&end=<unix seconds> (a push notification's link) opens that game's day with
+// its note sheet open.
 
-import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { DayPicker } from "@/components/DayPicker";
 import { ExportButton } from "@/components/ExportButton";
 import { FormSheet } from "@/components/FormSheet";
@@ -22,9 +25,21 @@ const time = (sec: number) => new Date(sec * 1000).toLocaleTimeString([], { hour
 const OUTCOME = { win: "W", loss: "L", draw: "D" } as const;
 
 export default function ChessPage() {
+  return (
+    <Suspense>
+      <Chess />
+    </Suspense>
+  );
+}
+
+function Chess() {
   const todayIso = logicalToday();
   const min = earliestDay();
-  const [picked, setPicked] = useState<string | null>(null);
+  const params = useSearchParams();
+  const linked = useRef({ url: params.get("game"), end: Number(params.get("end")) });
+  const [picked, setPicked] = useState<string | null>(() =>
+    linked.current.url && linked.current.end > 0 ? logicalToday(new Date(linked.current.end * 1000)) : null,
+  );
   const date = shownDay(picked, todayIso, min);
   const isToday = date === todayIso;
   const on = isToday ? "today" : `on ${fmtDay(date)}`;
@@ -41,6 +56,19 @@ export default function ChessPage() {
   const { notes, loaded: notesLoaded, reload: reloadNotes } = useChessNotes(shown.map((g) => g.url));
   // A new object per opening, so a late save closes only the sheet it came from.
   const [sheet, setSheet] = useState<{ g: ChessGame } | null>(null);
+
+  // The linked game's note opens once, after the notes load (so it never opens blank over a
+  // saved note), and the link leaves the URL so a refresh doesn't open it again.
+  useEffect(() => {
+    const url = linked.current.url;
+    if (!url || !data || !notesLoaded) return;
+    const g = shown.find((x) => x.url === url);
+    // Not on the day yet: wait while a longer range of months is still loading.
+    if (!g && (loading || data.months < months)) return;
+    linked.current.url = null;
+    window.history.replaceState(null, "", "/tabs/chess");
+    if (g) setSheet({ g });
+  }, [data, notesLoaded, shown, loading, months]);
 
   // The sheet stays open (with the draft) until the write succeeds.
   const saveNote = async (from: { g: ChessGame }, body: string) => {

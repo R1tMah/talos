@@ -1,62 +1,129 @@
+/* TALOS's own look (app/globals.css): purple gradient and pink accent in dark, light from the
+   system setting. Copied, not linked: the extension can't load the site's stylesheet. */
 :root {
-  color-scheme: light dark;
-  --bg: #ffffff;
-  --text: #16181d;
-  --muted: #5d6470;
-  --line: #d6d9df;
-  --accent: #2456d6;
-  --danger: #b42318;
+  color-scheme: dark;
+  --bg: #0f0b20;
+  --bg-grad: linear-gradient(180deg, #3d1a78 0%, #2b1660 28%, #1d1345 55%, #140f30 80%, #0f0b20 100%);
+  --surface: #1a1535;
+  --surface-2: #221c42;
+  --border: #2e2754;
+  --text: #c9cdd6;
+  --text-2: #9a96b0;
+  --text-3: #726c8f;
+  --metal: linear-gradient(180deg, #eef0f4 0%, #c5c9d2 45%, #9da2ad 100%);
+  --accent: #f4a6c8;
+  --accent-ink: #2b0f1f;
+  --accent-line: rgba(244, 166, 200, 0.42);
+  --danger: #ef6b73;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, system-ui, sans-serif;
 }
-@media (prefers-color-scheme: dark) {
+@media (prefers-color-scheme: light) {
   :root {
-    --bg: #15171c;
-    --text: #eceef2;
-    --muted: #a0a6b1;
-    --line: #353a44;
-    --accent: #7aa2ff;
-    --danger: #ff8a80;
+    color-scheme: light;
+    --bg: #f5f6f8;
+    --bg-grad: linear-gradient(180deg, #e9e0fb 0%, #f0edfa 40%, #f5f6f8 75%);
+    --surface: #ffffff;
+    --surface-2: #f0f2f5;
+    --border: #e1e5ea;
+    --text: #0e1116;
+    --text-2: #59616c;
+    --text-3: #8b929c;
+    --metal: none;
+    --accent: #c2477f;
+    --accent-ink: #ffffff;
+    --accent-line: rgba(194, 71, 127, 0.38);
+    --danger: #c9343e;
   }
 }
+
 * { box-sizing: border-box; }
 body {
   margin: 0;
   width: 380px;
+  padding: 14px 16px 16px;
+  background: var(--bg-grad), var(--bg);
+  background-attachment: fixed;
+  color: var(--text);
+  font: 14px/1.4 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  background-image: var(--metal);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+@media (prefers-color-scheme: dark) {
+  h1 { -webkit-text-fill-color: transparent; }
+}
+
+form#card, section#result, form#form {
   padding: 12px 14px 14px;
-  background: var(--bg);
-  color: var(--text);
-  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
 }
-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-h1 { font-size: 14px; margin: 0; }
-label { display: block; margin: 8px 0 0; color: var(--muted); font-size: 12px; }
-label.inline { display: flex; align-items: center; gap: 8px; }
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0 0;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+label:first-child { margin-top: 0; }
+label.inline { flex-direction: row; align-items: center; gap: 8px; }
+
 input, textarea {
-  display: block;
   width: 100%;
-  margin-top: 3px;
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: transparent;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
   color: var(--text);
-  font: inherit;
+  font: 14px/1.4 var(--font);
+  letter-spacing: normal;
+  text-transform: none;
+  outline: none;
+  transition: border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-label.inline input { width: auto; margin-top: 0; }
-textarea { resize: vertical; min-height: 110px; }
-.note { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
-.buttons { display: flex; gap: 8px; margin-top: 12px; }
+input:focus, textarea:focus { border-color: var(--accent-line); }
+textarea { padding: 8px 10px; min-height: 120px; resize: vertical; line-height: 1.5; }
+label.inline input { width: auto; flex: 1; }
+
+.note { margin: 6px 0 0; color: var(--text-3); font-size: 12px; }
+.buttons { display: flex; gap: 8px; margin-top: 14px; }
+
 button {
   flex: 1;
-  padding: 7px 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: transparent;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
   color: var(--text);
-  font: inherit;
+  font: 550 14px/1 var(--font);
   cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 160ms;
 }
-button#toApply, button#primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-button:disabled { opacity: 0.5; cursor: default; }
-button.link { flex: none; border: none; padding: 0; color: var(--accent); background: none; }
-#message { margin: 8px 0; }
+button:active { transform: scale(0.98); }
+button:disabled { opacity: 0.4; cursor: default; }
+button#toApply, button#primary, button#save { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.link { flex: none; min-height: 0; padding: 4px 8px; border-color: transparent; background: transparent; color: var(--text-2); font-size: 13px; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+#message { margin: 0 0 12px; color: var(--text-2); }
+#resultText { margin: 0; }
 #message.error, #resultText.error { color: var(--danger); }
+#status { margin: 10px 0 0; color: var(--text-2); font-size: 13px; }

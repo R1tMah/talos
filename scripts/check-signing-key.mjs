@@ -12,7 +12,7 @@ import { createPrivateKey, randomUUID, sign } from "node:crypto";
 const OWNER = "440421a2-aa8b-4990-875e-f1433dd8be01";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const apikey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const jwk = JSON.parse(process.env.SUPABASE_JWT_SIGNING_KEY ?? "null");
+const jwk = JSON.parse(process.env.SUPABASE_JWT_SIGNING_KEY || "null");
 if (!url || !apikey || !jwk?.kid) {
   console.error("Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY and SUPABASE_JWT_SIGNING_KEY (the JWK with its kid).");
   process.exit(1);

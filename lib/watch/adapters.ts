@@ -7,9 +7,15 @@
 
 import type {
   Departure, Game, Headline, HeadlinesConfig, JobData, JobsConfig, NewsConfig, NewsSnap, TeamConfig, TeamSnap,
-  NewsletterConfig, NewsletterSnap, PlaceHit, PlayerSnap, StatLine, TransitAlert, TransitConfig, TransitSnap, WeatherConfig, WeatherSnap,
+  CommuteLeg, LeavePlan, NewsletterConfig, NewsletterSnap, PlaceHit, PlayerSnap, StatLine, TransitAlert, TransitConfig, TransitSnap,
+  WeatherConfig, WeatherSnap,
 } from "./types";
 import { fallbackLink } from "./types";
+import { legAt } from "./leave/legAt";
+import { leaveDay } from "./leave/leaveDay";
+import { matchTrips, type ScheduledDeparture } from "./leave/matchTrips";
+import { serviceWindows } from "./leave/serviceWindows";
+import { withWalk } from "./leave/withWalk";
 import { jobMatches, postedRecently } from "./match";
 import { parseNewsletter } from "./newsletter";
 import { categoryOf, isOpen, onNewGradList } from "./simplify";
@@ -406,12 +412,24 @@ const clockIn = (tz: string, now: Date) =>
 
 /** Which leg of the commute applies now: before switch_at the first, after it the second; flip swaps them. */
 export function commuteLeg(c: TransitConfig, now: Date, flip: boolean) {
-  const after = clockIn(c.timezone, now) >= c.switch_at;
-  return (after !== flip) ? c.after_switch : c.before_switch;
+  return legAt(c, clockIn(c.timezone, now), flip);
 }
 
 // Effects that are about the building, not the trains.
 const QUIET = new Set(["ELEVATOR_CLOSURE", "ESCALATOR_CLOSURE", "ACCESS_ISSUE", "PARKING_CLOSURE", "PARKING_ISSUE", "BIKE_ISSUE", "AMBER_ALERT", "FACILITY_ISSUE"]);
+
+/** A leg's boarding and destination stops on the route, and the direction between them. */
+async function legStops(route: string, leg: CommuteLeg) {
+  const stops = await routeStops(route);
+  const find = (name: string) => {
+    const i = stops.findIndex((s) => norm(s.name) === norm(name));
+    if (i < 0) throw new Error(`no stop named "${name}" on ${route}`);
+    return i;
+  };
+  const from = find(leg.board_stop), to = find(leg.destination);
+  if (from === to) throw new Error("board stop and destination are the same");
+  return { from: stops[from], to: stops[to], direction: from < to ? 0 : 1 };
+}
 
 const transitCache = new Map<string, { at: number; snap: TransitSnap }>();
 
@@ -421,22 +439,14 @@ export async function fetchTransit(c: TransitConfig, flip: boolean, now = new Da
   const hit = transitCache.get(key);
   if (hit && now.getTime() - hit.at < c.cache_seconds * 1000) return { ...hit.snap, flipped: flip };
 
-  const stops = await routeStops(c.route);
-  const find = (name: string) => {
-    const i = stops.findIndex((s) => norm(s.name) === norm(name));
-    if (i < 0) throw new Error(`no stop named "${name}" on ${c.route}`);
-    return i;
-  };
-  const from = find(leg.board_stop), to = find(leg.destination);
-  if (from === to) throw new Error("board stop and destination are the same");
-  const direction = from < to ? 0 : 1;
+  const { from, to, direction } = await legStops(c.route, leg);
 
   const [pred, alerts] = await Promise.all([
     getJson<{
       data: { attributes: { departure_time: string | null; status: string | null }; relationships: { trip: { data: { id: string } } } }[];
       included?: { id: string; type: string; attributes: { headsign?: string } }[];
     }>(
-      `${MBTA}/predictions?filter[stop]=${stops[from].id}&filter[route]=${encodeURIComponent(c.route)}&filter[direction_id]=${direction}&sort=departure_time&include=trip`,
+      `${MBTA}/predictions?filter[stop]=${from.id}&filter[route]=${encodeURIComponent(c.route)}&filter[direction_id]=${direction}&sort=departure_time&include=trip`,
       mbtaInit(),
     ),
     getJson<{ data: { attributes: { header: string; effect: string; severity: number } }[] }>(
@@ -461,9 +471,93 @@ export async function fetchTransit(c: TransitConfig, flip: boolean, now = new Da
     .map((a) => ({ header: a.attributes.header, effect: a.attributes.effect, severity: a.attributes.severity }));
 
   const snap: TransitSnap = {
-    label: leg.label, board: stops[from].name, destination: stops[to].name, flipped: flip,
+    label: leg.label, board: from.name, destination: to.name, flipped: flip,
     departures, alerts: alertList, fetchedAt: now.toISOString(), link: fallbackLink("transit", { ...c }),
   };
   transitCache.set(key, { at: now.getTime(), snap });
   return snap;
+}
+
+// ---- Transit: "what if I leave at…" (MBTA schedules, cached a few minutes) ------------------
+
+type MbtaSchedules = {
+  data: {
+    attributes: { arrival_time: string | null; departure_time: string | null };
+    relationships: { trip: { data: { id: string } } };
+  }[];
+  included?: { id: string; type: string; attributes: { headsign?: string } }[];
+};
+
+const scheduleCache = new Map<string, { at: number; deps: ScheduledDeparture[]; arrivals: [string, string][] }>();
+
+/**
+ * The trains you'd catch leaving at a local "HH:MM": the leg that time picks (flip swaps it,
+ * as on the card), today or tomorrow if the time has passed, plus the walk to the stop. Scheduled
+ * times from the timetable; a live departure is added where the same trip already has one.
+ */
+export async function fetchLeavePlan(c: TransitConfig, leaveAt: string, flip: boolean, now = new Date(), shown = 3): Promise<LeavePlan> {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(leaveAt)) throw new Error("time must be HH:MM");
+  const leg = legAt(c, leaveAt, flip);
+  const { from, to, direction } = await legStops(c.route, leg);
+  const day = leaveDay(c.timezone, now, leaveAt);
+  const walk = Math.max(0, Math.round(c.walk_minutes ?? 0));
+  const stop = withWalk(day.date, leaveAt, walk);
+
+  const key = JSON.stringify([c.route, from.id, to.id, stop]);
+  let hit = scheduleCache.get(key);
+  if (!hit || now.getTime() - hit.at >= 300_000) {
+    // More than needed: a trip that turns back before the destination is dropped.
+    const windows = await Promise.all(serviceWindows(stop.date, stop.time).map(async (w) => ({
+      date: w.date,
+      r: await getJson<MbtaSchedules>(
+        `${MBTA}/schedules?filter[stop]=${from.id}&filter[route]=${encodeURIComponent(c.route)}&filter[direction_id]=${direction}` +
+          `&filter[date]=${w.date}&filter[min_time]=${w.minTime}&sort=departure_time&page[limit]=${shown + 5}&include=trip`,
+        mbtaInit(),
+      ),
+    })));
+    const headsign = new Map(windows.flatMap((w) => w.r.included ?? []).filter((x) => x.type === "trip").map((x) => [x.id, x.attributes.headsign ?? null]));
+    const deps: ScheduledDeparture[] = windows.flatMap((w) => w.r.data)
+      .filter((s) => s.attributes.departure_time)
+      .map((s) => ({ trip: s.relationships.trip.data.id, departs: s.attributes.departure_time!, headsign: headsign.get(s.relationships.trip.data.id) ?? null }));
+    // Asked per service date: without filter[date] the MBTA answers for today's, and a
+    // trip that runs on another day then has no stop times at all.
+    const arrivals: [string, string][] = [];
+    for (const w of windows) {
+      const trips = w.r.data.map((s) => s.relationships.trip.data.id);
+      if (!trips.length) continue;
+      const r = await getJson<MbtaSchedules>(
+        `${MBTA}/schedules?filter[trip]=${trips.join(",")}&filter[stop]=${to.id}&filter[date]=${w.date}`, mbtaInit(),
+      );
+      for (const s of r.data) {
+        const at = s.attributes.arrival_time ?? s.attributes.departure_time;
+        if (at) arrivals.push([s.relationships.trip.data.id, at]);
+      }
+    }
+    hit = { at: now.getTime(), deps, arrivals };
+    scheduleCache.set(key, hit);
+  }
+
+  const picked = matchTrips(hit.deps, new Map(hit.arrivals), new Map(), shown);
+  const live = await livePredictions(picked.map((t) => t.trip), from.id, picked[0]?.departs, now);
+  const trains = picked.map((t) => ({ ...t, live: live.get(t.trip) ?? null }));
+  return {
+    label: leg.label, board: from.name, destination: to.name, leaveAt, date: day.date, tomorrow: day.tomorrow,
+    walk, atStop: stop.time, trains, fetchedAt: now.toISOString(),
+  };
+}
+
+/**
+ * Predicted departures for these trips at the stop, when the first one is soon enough for the
+ * MBTA to predict (about an hour and a half out). A failure here only costs the live column.
+ */
+async function livePredictions(trips: string[], stopId: string, first: string | undefined, now: Date): Promise<Map<string, string>> {
+  if (!trips.length || !first || Date.parse(first) - now.getTime() > 90 * 60_000) return new Map();
+  try {
+    const r = await getJson<{ data: { attributes: { departure_time: string | null }; relationships: { trip: { data: { id: string } } } }[] }>(
+      `${MBTA}/predictions?filter[trip]=${trips.join(",")}&filter[stop]=${stopId}`, mbtaInit(),
+    );
+    return new Map(r.data.filter((p) => p.attributes.departure_time).map((p) => [p.relationships.trip.data.id, p.attributes.departure_time!]));
+  } catch {
+    return new Map();
+  }
 }

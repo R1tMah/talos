@@ -74,7 +74,8 @@ function fieldsFor(kind: WatchKind): Field[] {
         { name: "route", label: "Route (MBTA id)" }, { name: "switch_at", label: "Switch direction at", type: "time" },
         { name: "b_label", label: "Morning label", full: true }, { name: "b_board", label: "Board at" }, { name: "b_dest", label: "Toward" },
         { name: "a_label", label: "Afternoon label", full: true }, { name: "a_board", label: "Board at" }, { name: "a_dest", label: "Toward" },
-        { name: "shown", label: "Departures shown", type: "number" }, { name: "flip", label: "Flip button", type: "toggle" }, show];
+        { name: "shown", label: "Departures shown", type: "number" },
+        { name: "walk", label: "Walk to stop (min)", type: "number", optional: true }, { name: "flip", label: "Flip button", type: "toggle" }, show];
     default:
       return [...common, show];
   }
@@ -95,7 +96,7 @@ function toValues(s: Pick<WatchSource, "kind" | "title" | "config" | "enabled" |
     case "transit": {
       const t = c as unknown as TransitConfig;
       return {
-        ...base, route: t.route, switch_at: t.switch_at, shown: t.departures_shown, flip: t.manual_flip_toggle,
+        ...base, route: t.route, switch_at: t.switch_at, shown: t.departures_shown, flip: t.manual_flip_toggle, walk: t.walk_minutes ?? 0,
         b_label: t.before_switch.label, b_board: t.before_switch.board_stop, b_dest: t.before_switch.destination,
         a_label: t.after_switch.label, a_board: t.after_switch.board_stop, a_dest: t.after_switch.destination,
       };
@@ -119,6 +120,7 @@ function fromValues(kind: WatchKind, prev: Record<string, unknown>, v: Values): 
       ...base, everyMinutes: 15,
       config: {
         ...prev, route: str(v.route), show_alerts_for: str(v.route), switch_at: str(v.switch_at), departures_shown: Number(v.shown), manual_flip_toggle: Boolean(v.flip),
+        walk_minutes: Number(v.walk) || 0,
         before_switch: { label: str(v.b_label), board_stop: str(v.b_board), destination: str(v.b_dest) },
         after_switch: { label: str(v.a_label), board_stop: str(v.a_board), destination: str(v.a_dest) },
       },
@@ -142,6 +144,7 @@ function validate(kind: WatchKind, v: Values): string | null {
     if (!str(v.route)) return "Route is required.";
     if (![v.b_board, v.b_dest, v.a_board, v.a_dest].every((x) => str(x))) return "Each direction needs a stop and a destination.";
     if (!(Number(v.shown) >= 1 && Number(v.shown) <= 6)) return "Show 1 to 6 departures.";
+    if (!(Number(v.walk || 0) >= 0 && Number(v.walk || 0) <= 120)) return "Walk to stop: 0 to 120 minutes.";
   }
   return null;
 }

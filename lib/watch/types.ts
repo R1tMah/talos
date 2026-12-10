@@ -50,6 +50,7 @@ export interface TransitConfig {
   show_alerts_for: string;
   manual_flip_toggle: boolean;
   cache_seconds: number;
+  walk_minutes?: number; // walk to the boarding stop, for planning a leave time; missing means 0
 }
 
 // ---- Snapshots -------------------------------------------------------------------------
@@ -198,4 +199,26 @@ export function fallbackLink(kind: WatchKind, config: Record<string, unknown>): 
     case "newsletter": return c.url || "https://www.morningbrew.com/issues/latest";
     case "calendar": return "https://calendar.google.com/calendar/r";
   }
+}
+
+/** One scheduled train for a planned leave time. Times are MBTA's ISO strings, local offset included. */
+export interface LeaveTrain {
+  trip: string;
+  departs: string; // scheduled, at the boarding stop
+  arrives: string; // scheduled, at the leg's destination
+  live: string | null; // predicted departure for the same trip, when the time is close enough to have one
+  headsign: string | null;
+}
+/** "If I leave at…": the leg that time picks, when you'd be at the stop, and the trains you'd catch. */
+export interface LeavePlan {
+  label: string;
+  board: string;
+  destination: string;
+  leaveAt: string; // "HH:MM" local
+  date: string; // the leave day, "YYYY-MM-DD"
+  tomorrow: boolean;
+  walk: number; // minutes
+  atStop: string; // "HH:MM" local
+  trains: LeaveTrain[];
+  fetchedAt: string;
 }

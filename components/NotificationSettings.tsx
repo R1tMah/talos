@@ -5,8 +5,10 @@
 // lib/push/runTick.ts.
 
 import { useCallback, useEffect, useState } from "react";
-import { deviceState, type DeviceState } from "@/lib/push/deviceState";
-import { urlBase64ToUint8Array } from "@/lib/push/urlBase64ToUint8Array";
+import type { DeviceState } from "@/lib/push/deviceState";
+import { pushApi } from "@/lib/pushApi";
+import { readPushDevice } from "@/lib/readPushDevice";
+import { subscribePush } from "@/lib/subscribePush";
 import { createClient } from "@/utils/supabase/client";
 import { LoadFailed } from "./LoadFailed";
 
@@ -41,25 +43,6 @@ const KINDS = [
   { key: "chess_on", label: "Finished chess games", hint: "Each chess.com game, with a tap to add a note." },
 ] as const;
 
-async function readDevice(): Promise<{ state: DeviceState; sub: PushSubscription | null }> {
-  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-  const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-  let sub: PushSubscription | null = null;
-  if (supported) {
-    const reg = await navigator.serviceWorker.getRegistration("/");
-    sub = (await reg?.pushManager.getSubscription()) ?? null;
-  }
-  const permission = "Notification" in window ? Notification.permission : null;
-  return { state: deviceState({ ios, standalone, supported, permission, subscribed: !!sub }), sub };
-}
-
-const call = async (path: string, method: string, body?: object) => {
-  const res = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) }).catch(() => null);
-  const out = ((await res?.json().catch(() => ({}))) ?? {}) as { error?: string; publicKey?: string };
-  return { ok: !!res?.ok, out };
-};
-
 export function NotificationSettings() {
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [tz, setTz] = useState<string | null>(null);
@@ -77,7 +60,7 @@ export function NotificationSettings() {
   }, []);
   useEffect(() => {
     load();
-    readDevice().then(setDevice, () => setDevice({ state: "unsupported", sub: null }));
+    readPushDevice().then(setDevice, () => setDevice({ state: "unsupported", sub: null }));
   }, [load]);
 
   const save = async (change: Partial<Cfg>) => {
@@ -99,19 +82,11 @@ export function NotificationSettings() {
     setBusy("Enabling…");
     setNotice(null);
     try {
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") {
-        setDevice(await readDevice());
+      if ((await subscribePush()) === "denied") {
+        setDevice(await readPushDevice());
         return;
       }
-      const key = await call("/api/push/subscription", "GET");
-      if (!key.ok || !key.out.publicKey) throw new Error(key.out.error ?? "couldn't get the server's key");
-      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
-      await navigator.serviceWorker.ready;
-      const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key.out.publicKey) }));
-      const saved = await call("/api/push/subscription", "POST", sub.toJSON());
-      if (!saved.ok) throw new Error(saved.out.error ?? "couldn't save");
-      setDevice(await readDevice());
+      setDevice(await readPushDevice());
       setNotice({ text: "On for this device.", ok: true });
     } catch (e) {
       setNotice({ text: `Couldn't enable: ${(e as Error).message ?? e}`, ok: false });
@@ -124,7 +99,7 @@ export function NotificationSettings() {
     if (!device?.sub) return;
     setBusy("Sending…");
     setNotice(null);
-    const { ok, out } = await call("/api/push/test", "POST", { endpoint: device.sub.endpoint });
+    const { ok, out } = await pushApi("/api/push/test", "POST", { endpoint: device.sub.endpoint });
     setBusy("");
     setNotice(ok ? { text: "Sent. It should arrive in a few seconds.", ok: true } : { text: `Couldn't send: ${out.error ?? "failed"}`, ok: false });
   };
@@ -134,9 +109,9 @@ export function NotificationSettings() {
     setBusy("Turning off…");
     setNotice(null);
     const { endpoint } = device.sub;
-    const { ok } = await call("/api/push/subscription", "DELETE", { endpoint });
+    const { ok } = await pushApi("/api/push/subscription", "DELETE", { endpoint });
     await device.sub.unsubscribe().catch(() => false);
-    setDevice(await readDevice());
+    setDevice(await readPushDevice());
     setBusy("");
     setNotice(ok ? { text: "Off for this device.", ok: true } : { text: "Turned off here, but the server copy couldn't be removed. It goes the next time a send fails.", ok: false });
   };

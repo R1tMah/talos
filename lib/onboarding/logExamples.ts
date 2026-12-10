@@ -1,0 +1,22 @@
+// A first message for each tab, shown as a tap-to-fill chip on the first-log step.
+const EXAMPLES: Record<string, string> = {
+  weight: "168.4 this morning",
+  nutrition: "2 eggs and toast with butter",
+  lifts: "bench 3x5 at 185",
+  leetcode: "did Two Sum, easy, 12 min",
+  runs: "ran 3 miles in 27 minutes",
+  applications: "applied to Stripe, new grad SWE",
+  callbacks: "got an OA from Datadog",
+  journal: "work: shipped the login fix",
+  personal: "journal: good day, long walk after dinner",
+  content: "content idea: what I learned from 100 days of logging",
+  spending: "spent $14 on lunch",
+  subscriptions: "Spotify $11.99 a month",
+  experiences: "try the ramen place on 5th",
+};
+
+/** Up to three examples for the picked tabs, in their order, then Weight's and Nutrition's to fill. */
+export function logExamples(tabs: string[]): string[] {
+  const keys = [...new Set([...tabs, "weight", "nutrition"])];
+  return keys.flatMap((k) => (EXAMPLES[k] ? [EXAMPLES[k]] : [])).slice(0, 3);
+}

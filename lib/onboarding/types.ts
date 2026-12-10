@@ -1,0 +1,51 @@
+// The seam between the onboarding screens and wherever their state lives. The screens only
+// talk to an OnboardingStore: localOnboardingStore now, a Supabase-backed one once the
+// multi-user backend lands (supabaseOnboardingStore.ts).
+
+/** Install and signup happen signed out; the rest are per user. "done" never shows onboarding. */
+export type OnboardingStep = "install" | "signup" | "season" | "tabs" | "first_log" | "notifications" | "done";
+
+/** How the first entry was (or is being) logged. */
+export type LogPath = "chat" | "connector";
+
+/** The day-2/3 "try the other logging path" banner: offered once, then never again. */
+export type BannerState = "unseen" | "shown" | "dismissed";
+
+export type OnboardingEvent =
+  | "install_page_viewed"
+  | "signed_up"
+  | "season_created"
+  | "tabs_set"
+  | "first_log"
+  | "notifications"
+  | "second_path_banner";
+
+export interface OnboardingState {
+  step: OnboardingStep;
+  path: LogPath | null;
+  /** When the first entry was seen (ISO timestamp), for the day-2/3 banner. */
+  firstLogAt: string | null;
+  /** Tabs picked from the season's goals, for the first-log examples. */
+  tabs: string[];
+  banner: BannerState;
+}
+
+export type InviteResult = "invited" | "not_invited" | "failed";
+
+export interface OnboardingStore {
+  /** Where this user is. Anyone who already has entries, or finished, gets "done". */
+  getState(): Promise<OnboardingState>;
+  setStep(step: OnboardingStep): Promise<void>;
+  setPath(path: LogPath): Promise<void>;
+  setTabs(tabs: string[]): Promise<void>;
+  logEvent(name: OnboardingEvent, value?: Record<string, unknown>): Promise<void>;
+  /** Whether this email may sign up. `code` is the optional typed invite code. */
+  checkInvite(email: string, code?: string): Promise<InviteResult>;
+  /** The "haven't logged by then" nudge hour (0-23), or null for no nudge. */
+  saveNudge(hour: number | null): Promise<void>;
+  /** Whether the user has saved an entry since `since` (ISO); null when every read failed. */
+  hasFirstEntry(since: string): Promise<boolean | null>;
+  /** The first entry was seen: remembers when and by which path, and moves on to notifications. */
+  recordFirstLog(path: LogPath): Promise<void>;
+  setBanner(banner: Exclude<BannerState, "unseen">): Promise<void>;
+}

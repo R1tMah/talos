@@ -11,4 +11,6 @@ export const FLAGS = {
   finances: flag(process.env.NEXT_PUBLIC_FLAG_FINANCES, true),
   /** Vanguard inside Finances: the total, holdings and its Plaid connection. Off for now. */
   vanguard: flag(process.env.NEXT_PUBLIC_FLAG_VANGUARD, false),
+  /** Beta onboarding (install, signup, season, first log, nudge). Off until the multi-user backend is ready. */
+  onboarding: flag(process.env.NEXT_PUBLIC_ONBOARDING, false),
 };

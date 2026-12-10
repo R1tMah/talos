@@ -8,6 +8,7 @@ import { ServiceWorker } from "@/components/ServiceWorker";
 import { SwipeNav } from "@/components/SwipeNav";
 import { UndoToast } from "@/components/UndoToast";
 import { InboxBanner } from "@/components/InboxBanner";
+import { OnboardingGate } from "@/components/onboarding/OnboardingGate";
 import { Ready, StoreProvider } from "@/lib/store";
 import "./globals.css";
 
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <RestWatcher />
           <UndoToast />
           <InboxBanner />
+          <OnboardingGate />
           <ServiceWorker />
         </StoreProvider>
       </body>

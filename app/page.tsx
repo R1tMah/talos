@@ -52,6 +52,16 @@ export default function ChatPage() {
     if (chosen && archived?.has(chosen)) setChosen(null);
   }, [archived, chosen]);
 
+  // Onboarding's first-log examples open Chat with ?say=<text>: fill the box, then drop it from the URL.
+  useEffect(() => {
+    if (!FLAGS.onboarding) return;
+    const say = new URLSearchParams(location.search).get("say");
+    if (!say) return;
+    setText(say);
+    history.replaceState(history.state, "", "/");
+    taRef.current?.focus();
+  }, []);
+
   const [day, setDay] = useState(() => logicalToday());
   useEffect(() => chatStore.open(day), [day]);
 

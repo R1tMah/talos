@@ -7,7 +7,7 @@
 // letter's, but can read them only once the letter is open.
 
 import { useCallback, useEffect, useState } from "react";
-import { bindPictureMarkers, draftPictureNumbers, LETTER_PICTURES_BUCKET } from "@/lib/letters";
+import { bindPictureMarkers, draftPictureNumbers, LETTER_PICTURES_BUCKET, picturePath } from "@/lib/letters";
 import { createClient } from "@/utils/supabase/client";
 import { sessionUserId } from "@/lib/sessionUserId";
 
@@ -107,7 +107,7 @@ export const lettersApi = {
     let tried = false;
     for (const p of pictures) {
       if (!used.has(p.n)) continue; // its marker was deleted by hand: not part of the letter
-      const path = `${userId}/${id}/${crypto.randomUUID()}.jpg`;
+      const path = picturePath(userId!, id, crypto.randomUUID());
       tried = true;
       const up = await bucket.upload(path, p.blob, { contentType: "image/jpeg", upsert: false }).catch(() => null);
       if (!up || up.error) {

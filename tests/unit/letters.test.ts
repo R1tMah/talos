@@ -3,7 +3,7 @@ import { renderLetter } from "@/lib/email/letter";
 import { mimeMessage } from "@/lib/google/gmail";
 import { letterEmailPictures } from "@/lib/letterPictures";
 import {
-  bindPictureMarkers, draftPictureNumbers, insertPictureMarker, keepPictureMarkers, letterParts, letterPlainText, ownPicture, postponeProblem,
+  bindPictureMarkers, draftPictureNumbers, insertPictureMarker, keepPictureMarkers, letterParts, letterPlainText, ownPicture, picturePath, postponeProblem,
   removePictureMarker, sealProblem, stripFutureMeChrome, unlockAt, untilText, writtenAt,
 } from "@/lib/letters";
 
@@ -125,6 +125,13 @@ describe("Future letters: pictures in the body", () => {
     // An old path stays the letter's own, whoever the writer.
     expect(ownPicture(ID, PIC, WRITER)).toBe(true);
     expect(letterPlainText(`[[picture:${MINE}]]`)).toBe("[picture]");
+  });
+
+  it("uploads a new picture into the writer's folder, which the letter then shows", () => {
+    const path = picturePath(WRITER, ID, "1a2b3c4d-0000-4000-8000-000000000003");
+    expect(path).toBe(MINE);
+    expect(ownPicture(ID, path, WRITER)).toBe(true);
+    expect(letterParts(`[[picture:${path}]]`)).toEqual([{ kind: "picture", path }]);
   });
 
   it("shows [picture] where only text is shown", () => {

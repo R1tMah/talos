@@ -113,6 +113,9 @@ export function letterParts(body: string): LetterPart[] {
     .filter((p) => p.kind === "picture" || p.text !== "");
 }
 
+/** Where a new picture is uploaded: the writer's folder, then the letter's (storage policies require both). */
+export const picturePath = (userId: string, letterId: string, fileId: string) => `${userId}/${letterId}/${fileId}.jpg`;
+
 /**
  * True when a picture's path is in this letter's own folder (only those are shown): its old
  * path, or a user's folder for it. With `userId`, only that user's folder: the server, which

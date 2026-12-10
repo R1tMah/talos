@@ -214,3 +214,6 @@ begin
     execute format('alter table public.%I enable row level security', t);
   end loop;
 end $$;
+
+-- The owner's login, which every existing row belongs to.
+insert into auth.users (id, email) values ('440421a2-aa8b-4990-875e-f1433dd8be01', 'owner@example.com');

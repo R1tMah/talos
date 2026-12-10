@@ -413,11 +413,13 @@ select pg_temp.ok('after Redo of the application, a file attached in between sho
               where f.id = (pg_temp.get('r10')::jsonb->'row'->>'id')::uuid),
   pg_temp.get('redo10'));
 -- Whatever happened above, every live file is listed on a page that shows: a live
--- application, or an open to-apply item.
+-- application, or an open to-apply item. A dismissed item keeps its files on purpose (Undo
+-- of the dismissal brings them back with it), so those don't count as stranded.
 select pg_temp.ok('no live file is stranded (each is listed by a live application or an open to-apply item)',
   not exists (
     select 1 from public.application_resumes f
     where f.deleted_at is null
+      and not exists (select 1 from public.application_reminders d where d.id = f.reminder_id and d.deleted_at is not null)
       and not exists (select 1 from public.applications a, public.list_resume_files(a.id, null) l
                       where a.deleted_at is null and l.id = f.id)
       and not exists (select 1 from public.open_application_reminders r, public.list_resume_files(null, r.id) l

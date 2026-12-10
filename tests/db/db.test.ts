@@ -6,7 +6,14 @@ import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { runSqlFile } from "../helpers/sqlRunner";
 
-const files = readdirSync(new URL("./", import.meta.url).pathname).filter((f) => f.endsWith(".sql") && !f.startsWith("_")).sort();
+// DB_FILES=extension,weights runs only those files. Vitest's -t can't do this: each file's SQL
+// runs while the tests are being collected, before -t filters them.
+const only = (process.env.DB_FILES ?? "").split(",").map((f) => f.trim().replace(/\.sql$/, "")).filter(Boolean);
+const files = readdirSync(new URL("./", import.meta.url).pathname)
+  .filter((f) => f.endsWith(".sql") && !f.startsWith("_"))
+  .filter((f) => !only.length || only.includes(f.replace(/\.sql$/, "")))
+  .sort();
+if (only.length && files.length !== only.length) throw new Error(`DB_FILES names a file that isn't in tests/db: ${only.join(", ")}`);
 
 for (const file of files) {
   describe(file, () => {

@@ -78,6 +78,7 @@ Next code.
   `tests/db/` runs inside a transaction that never commits, so it leaves no rows behind,
   but it reads live data. Don't write tests that depend on what's currently in the
   owner's data. For quick SQL checks, use a throwaway local Postgres instead.
+  `DB_FILES=extension,weights npm run test:db` runs only those files (`-t` doesn't save time).
 - **Never write to the production database without the owner.** Migrations go up with
   `npx supabase db push`, and the owner runs it.
 - **Never edit a migration that's already applied.** Fix forward in a new migration.

@@ -32,7 +32,10 @@ function sleep(ms: number) {
 function runOnce(path: string): { results: SqlResult[] } | { error: string; retry: boolean } {
   let out: string;
   try {
-    out = execFileSync("npx", ["supabase", "db", "query", "--linked", "-f", path], {
+    // The CLI prints a table by default and JSON only when it thinks an AI agent is running it,
+    // with a different shape each way. Pinning both makes a terminal and an agent get the same
+    // output: a plain JSON array of the last statement's rows.
+    out = execFileSync("npx", ["supabase", "db", "query", "--linked", "--agent", "no", "-o", "json", "-f", path], {
       cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 110_000,
     });
   } catch (e) {
@@ -40,13 +43,14 @@ function runOnce(path: string): { results: SqlResult[] } | { error: string; retr
     const text = [err.stdout, err.stderr].filter(Boolean).join("\n").trim() || err.message;
     return { error: text.slice(0, 2000), retry: !SQL_ERROR.test(text) };
   }
-  const start = out.indexOf("{");
+  const start = out.indexOf("[");
   if (start < 0) {
     return { error: `The Supabase CLI returned no JSON:\n${out.trim().slice(0, 2000) || "(no output)"}`, retry: true };
   }
   try {
-    const json = JSON.parse(out.slice(start));
-    const rows = (json.rows ?? []) as { id: string; ok: boolean | string; detail: string | null }[];
+    const json = JSON.parse(out.slice(start, out.lastIndexOf("]") + 1));
+    if (!Array.isArray(json)) throw new Error("not an array");
+    const rows = json as { id: string; ok: boolean | string; detail: string | null }[];
     return { results: rows.map((r) => ({ id: r.id, ok: r.ok === true || r.ok === "true", detail: r.detail })) };
   } catch {
     return { error: `The Supabase CLI returned output that isn't JSON:\n${out.trim().slice(0, 2000)}`, retry: true };

@@ -76,7 +76,8 @@ select pg_temp.ok('no food action is missing any of the estimate keys',
               and ((before is not null and not before ?& array['is_estimate', 'calories_low', 'calories_high', 'protein_low', 'protein_high'])
                 or (after is not null and not after ?& array['is_estimate', 'calories_low', 'calories_high', 'protein_low', 'protein_high']))));
 -- And an action logged before the migration, as the backfill left it, still undoes:
--- the oldest food insert whose row is unchanged since compares equal to the live row.
+-- the oldest food insert whose row is unchanged since compares equal to the live row. user_id
+-- is left out: rows gained it in 20261211100000, older snapshots lack it, and Undo ignores it.
 select pg_temp.ok('an older, unchanged food entry''s action matches its live row (so Undo is no conflict)',
   not exists (
     select 1 from public.actions a join public.food_log f on f.id = a.row_id
@@ -84,4 +85,4 @@ select pg_temp.ok('an older, unchanged food entry''s action matches its live row
       and a.created_at < (select min(created_at) from public.actions where tool = 'mcp:log_food')
       and f.deleted_at is null
       and not exists (select 1 from public.actions b where b.row_id = a.row_id and b.created_at > a.created_at)
-      and to_jsonb(f) is distinct from a.after));
+      and (to_jsonb(f) - 'user_id') is distinct from (a.after - 'user_id')));

@@ -29,16 +29,30 @@ const must = <T>(r: { data: T | null; error: unknown }, what: string): T => {
 };
 
 /**
- * One pass of push notifications: what's due now, sent to every device, and logged in
- * push_log so it isn't sent again before it should be. In quiet hours nothing is sent and
- * nothing is marked, so whatever was due goes out on the first tick after they end.
- * A kind that fails is reported in `errors` and doesn't stop the others.
+ * One user's clients: `db` acts as them (RLS) for everything they could do themselves;
+ * `svc` is the service role on their behalf, for push_log and the chess mark, which their
+ * own session can only read. Every svc update names the user.
  */
-export async function runTick(admin: Db, now: Date, fetchChess: (now: Date) => Promise<ChessGame[]>): Promise<TickResult> {
+export interface TickClients {
+  userId: string;
+  db: Db;
+  svc: Db;
+}
+
+/**
+ * One pass of push notifications for one user: what's due now, sent to every device of
+ * theirs, and logged in push_log so it isn't sent again before it should be. In quiet hours
+ * nothing is sent and nothing is marked, so whatever was due goes out on the first tick
+ * after they end. A kind that fails is reported in `errors` and doesn't stop the others.
+ * Without fetchChess (anyone but the owner, whose chess.com username it is) chess is skipped.
+ */
+export async function runTick(
+  { userId, db, svc }: TickClients, now: Date, fetchChess: ((now: Date) => Promise<ChessGame[]>) | null,
+): Promise<TickResult> {
   const [cfgRes, settingsRes, subsRes] = await Promise.all([
-    admin.from("push_settings").select("*").eq("id", 1).single(),
-    admin.from("settings").select("timezone").eq("id", 1).single(),
-    admin.from("push_subscriptions").select("id, endpoint, p256dh, auth").is("deleted_at", null),
+    db.from("push_settings").select("*").eq("id", 1).single(),
+    db.from("settings").select("timezone").eq("id", 1).single(),
+    db.from("push_subscriptions").select("id, endpoint, p256dh, auth").is("deleted_at", null),
   ]);
   const cfg = must(cfgRes, "push_settings");
   const tz = must(settingsRes, "settings").timezone;
@@ -48,7 +62,7 @@ export async function runTick(admin: Db, now: Date, fetchChess: (now: Date) => P
   // With no device to send to, or chess switched off, forget the chess mark: the next
   // run that can notify starts from a fresh baseline instead of announcing the gap.
   const clearChess = async () => {
-    if (cfg.chess_since != null) await admin.from("push_settings").update({ chess_since: null }).eq("id", 1);
+    if (cfg.chess_since != null) await svc.from("push_settings").update({ chess_since: null }).eq("user_id", userId);
   };
   if (!subs.length) {
     await clearChess();
@@ -60,11 +74,11 @@ export async function runTick(admin: Db, now: Date, fetchChess: (now: Date) => P
 
   const log = async (kind: Kind, keys: string[]) => {
     if (!keys.length) return;
-    const r = await admin.from("push_log").insert(keys.map((item_key) => ({ kind, item_key, sent_at: now.toISOString() })));
+    const r = await svc.from("push_log").insert(keys.map((item_key) => ({ user_id: userId, kind, item_key, sent_at: now.toISOString() })));
     if (r.error) throw new Error(`couldn't log ${kind}`);
     out.sent.push(...keys.map((key) => ({ kind, key })));
   };
-  const send = async (p: PushPayload, ttl?: number) => (await sendPush(admin, subs, p, ttl)).ok > 0;
+  const send = async (p: PushPayload, ttl?: number) => (await sendPush(db, subs, p, ttl)).ok > 0;
   const attempt = async (kind: Kind, fn: () => Promise<void>) => {
     try {
       await fn();
@@ -76,13 +90,13 @@ export async function runTick(admin: Db, now: Date, fetchChess: (now: Date) => P
   if (cfg.overdue_on) await attempt("overdue", async () => {
     const today = logicalDateIn(tz, now);
     const rows = must(
-      await admin.from("reminders").select("id, body, due_date").is("deleted_at", null).is("done_at", null).lt("due_date", today),
+      await db.from("reminders").select("id, body, due_date").is("deleted_at", null).is("done_at", null).lt("due_date", today),
       "reminders",
     ).filter((r) => isOverdue(r.due_date, today));
     if (!rows.length) return;
     const ids = rows.map((r) => r.id);
     const logged = must(
-      await admin.from("push_log").select("item_key, sent_at").eq("kind", "overdue").in("item_key", ids),
+      await db.from("push_log").select("item_key, sent_at").eq("kind", "overdue").in("item_key", ids),
       "push_log",
     );
     const last = new Map<string, number>();
@@ -93,8 +107,8 @@ export async function runTick(admin: Db, now: Date, fetchChess: (now: Date) => P
     // An application's (or a to-apply item's) reminder opens that job's page.
     const dueIds = due.map((r) => r.id);
     const [apps, toApply] = await Promise.all([
-      admin.from("applications").select("id, reminder_id").in("reminder_id", dueIds).is("deleted_at", null),
-      admin.from("application_reminders").select("id, reminder_id").in("reminder_id", dueIds).is("deleted_at", null),
+      db.from("applications").select("id, reminder_id").in("reminder_id", dueIds).is("deleted_at", null),
+      db.from("application_reminders").select("id, reminder_id").in("reminder_id", dueIds).is("deleted_at", null),
     ]);
     const href = new Map<string, string>();
     for (const t of toApply.data ?? []) if (t.reminder_id) href.set(t.reminder_id, jobHref({ kind: "reminder", id: t.id }));
@@ -105,26 +119,27 @@ export async function runTick(admin: Db, now: Date, fetchChess: (now: Date) => P
 
   if (cfg.digest_on) await attempt("digest", async () => {
     const recent = must(
-      await admin.from("push_log").select("item_key").eq("kind", "digest").gte("sent_at", new Date(now.getTime() - 3 * 86_400_000).toISOString()),
+      await db.from("push_log").select("item_key").eq("kind", "digest").gte("sent_at", new Date(now.getTime() - 3 * 86_400_000).toISOString()),
       "push_log",
     );
     const sentKeys = new Set(recent.map((r) => r.item_key));
     const key = digestDue(wall, cfg.digest_at, quiet, (k) => sentKeys.has(k));
     if (!key) return;
-    const rows = must(await admin.from("open_application_reminders").select("company, position"), "the to-apply list");
+    const rows = must(await db.from("open_application_reminders").select("company, position"), "the to-apply list");
     const payload = digestPayload(rows.map((r) => ({ company: r.company ?? "", position: r.position ?? "" })));
     // Nothing to apply to: nothing is sent, but the day is done, so a posting added in the
     // next hour doesn't set it off late.
     if (!payload || (await send(payload))) await log("digest", [key]);
   });
 
+  if (!fetchChess) return out;
   if (!cfg.chess_on) await clearChess();
   else await attempt("chess", async () => {
     const { since, fresh } = newChessGames(await fetchChess(now), cfg.chess_since, Math.floor(now.getTime() / 1000));
     let mark = cfg.chess_since == null ? since : cfg.chess_since;
     if (fresh.length) {
       const logged = must(
-        await admin.from("push_log").select("item_key").eq("kind", "chess").in("item_key", fresh.map((g) => g.url)),
+        await db.from("push_log").select("item_key").eq("kind", "chess").in("item_key", fresh.map((g) => g.url)),
         "push_log",
       );
       const done = new Set(logged.map((l) => l.item_key));
@@ -138,7 +153,7 @@ export async function runTick(admin: Db, now: Date, fetchChess: (now: Date) => P
       }
     }
     if (mark !== cfg.chess_since) {
-      const r = await admin.from("push_settings").update({ chess_since: mark }).eq("id", 1);
+      const r = await svc.from("push_settings").update({ chess_since: mark }).eq("user_id", userId);
       if (r.error) throw new Error("couldn't save the chess mark");
     }
   });

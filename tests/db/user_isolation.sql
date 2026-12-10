@@ -64,12 +64,21 @@ select pg_temp.ok('second user spends in it',
   pg_temp.at_commit($$select public.log_spending('2099-05-01', 9, 'Thing', 'Isolation test category')$$) is null);
 
 -- Can't touch the owner's rows.
+-- How many rows a statement changed: a data-modifying WITH can't sit inside a subquery.
+create function pg_temp.touched(p_sql text) returns int
+language plpgsql as $$
+declare n int;
+begin
+  execute p_sql;
+  get diagnostics n = row_count;
+  return n;
+end $$;
 select pg_temp.ok('second user can''t undo the owner''s action',
   public.undo_action(pg_temp.get('ow_action')::uuid)->>'status' = 'not_found');
 select pg_temp.ok('second user''s update of the owner''s weight touches nothing',
-  (with u as (update public.weights set weight_lb = 1 where id = pg_temp.get('ow_id')::uuid returning 1) select count(*) = 0 from u));
+  pg_temp.touched(format($$update public.weights set weight_lb = 1 where id = %L$$, pg_temp.get('ow_id'))) = 0);
 select pg_temp.ok('second user''s soft delete of the owner''s weight touches nothing',
-  (with u as (update public.weights set deleted_at = now() where id = pg_temp.get('ow_id')::uuid returning 1) select count(*) = 0 from u));
+  pg_temp.touched(format($$update public.weights set deleted_at = now() where id = %L$$, pg_temp.get('ow_id'))) = 0);
 select pg_temp.ok('update_weight on the owner''s weight is not_found',
   public.update_weight(pg_temp.get('ow_id')::uuid, '2099-05-01', 1, null)->>'status' = 'not_found');
 select pg_temp.ok('delete_weight on the owner''s weight is not_found',
@@ -88,5 +97,3 @@ select pg_temp.ok('the owner still has their settings rows only',
 select pg_temp.ok('the owner sees none of the second user''s rows',
   not exists (select 1 from public.weights where user_id <> pg_temp.get('owner')::uuid)
   and not exists (select 1 from public.actions where user_id <> pg_temp.get('owner')::uuid));
-
-select id, ok, detail from _t order by n;

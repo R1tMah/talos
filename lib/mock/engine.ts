@@ -10,26 +10,27 @@
 // Which model plays each role is the owner's choice in Settings (mock_settings).
 
 import Anthropic from "@anthropic-ai/sdk";
+import type { Db } from "@/lib/agent/tools";
+import { callClaude } from "@/lib/claude/callClaude";
+import { OverCapError } from "@/lib/claude/OverCapError";
 import { clampTarget, type Area, type Graded, type MockModel, type Rubric } from "./score";
 
 export type CallResult<T> =
   | { ok: true; value: T; message: Anthropic.Beta.BetaMessage }
   | { ok: false; error: string; message?: Anthropic.Beta.BetaMessage };
 
-let client: Anthropic | null = null;
-const anthropic = () => (client ??= new Anthropic({ timeout: 240_000, maxRetries: 1 }));
-
 /**
  * One structured-output call. Sonnet and Opus get the server-side refusal fallback (on a
  * policy decline the API re-runs the request on another model inside the same call); Haiku
- * has no server-side fallback, so a decline there comes back as an error.
+ * has no server-side fallback, so a decline there comes back as an error. OverCapError when the
+ * user is over their spending cap.
  */
 async function call(
-  model: MockModel, effort: "low" | "medium" | "high", system: string, content: Anthropic.Beta.BetaContentBlockParam[], schema: object, what: string,
+  db: Db, model: MockModel, effort: "low" | "medium" | "high", system: string, content: Anthropic.Beta.BetaContentBlockParam[], schema: object, what: string,
 ): Promise<CallResult<unknown>> {
   let message: Anthropic.Beta.BetaMessage;
   try {
-    const stream = anthropic().beta.messages.stream({
+    message = await callClaude(db, 240_000, (c) => c.beta.messages.stream({
       model,
       max_tokens: 16000,
       ...(model === "claude-haiku-5-5" ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
@@ -37,9 +38,9 @@ async function call(
       output_config: { effort, format: { type: "json_schema", schema: schema as Record<string, unknown> } },
       system,
       messages: [{ role: "user", content }],
-    });
-    message = await stream.finalMessage();
+    }).finalMessage());
   } catch (e) {
+    if (e instanceof OverCapError) throw e;
     if (e instanceof Anthropic.RateLimitError) return { ok: false, error: "The model is busy right now. Try again in a minute." };
     if (e instanceof Anthropic.BadRequestError) return { ok: false, error: `The model couldn't take that request (${e.message.slice(0, 120)}).` };
     if (e instanceof Anthropic.APIError) return { ok: false, error: `The model call failed (${e.status ?? "network"}).` };
@@ -113,7 +114,7 @@ export interface QuestionDraft {
 }
 
 /** The whole mock: one question per area, in the areas' order. */
-export async function writeMock(model: MockModel, input: MockInput): Promise<CallResult<QuestionDraft[]>> {
+export async function writeMock(db: Db, model: MockModel, input: MockInput): Promise<CallResult<QuestionDraft[]>> {
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];
   if (input.pdf) content.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: input.pdf }, title: "Job description" });
   content.push({
@@ -126,7 +127,7 @@ export async function writeMock(model: MockModel, input: MockInput): Promise<Cal
       input.context ? `Job description / company values (pasted):\n"""\n${input.context}\n"""` : input.pdf ? "" : `No job description or values were given: use what you know about ${input.company ? "the company and role" : "the role"}.`,
     ].filter(Boolean).join("\n\n"),
   });
-  const res = await call(model, "high", ARCHITECT_SYSTEM, content, MOCK_SCHEMA, "mock");
+  const res = await call(db, model, "high", ARCHITECT_SYSTEM, content, MOCK_SCHEMA, "mock");
   if (!res.ok) return res;
   const list = Array.isArray((res.value as { questions?: unknown }).questions) ? ((res.value as { questions: unknown[] }).questions) : [];
   // One per area, matched by name when the model kept it, else by position; every area must be covered.
@@ -187,7 +188,7 @@ export interface GradeInput {
   transcription: string;
 }
 
-export async function gradeAnswer(model: MockModel, input: GradeInput): Promise<CallResult<Graded>> {
+export async function gradeAnswer(db: Db, model: MockModel, input: GradeInput): Promise<CallResult<Graded>> {
   const list = (xs: string[]) => xs.map((x) => `- ${x}`).join("\n") || "- (none)";
   const text = [
     input.company ? `Company and role: ${input.company}, ${input.role}` : `Role: ${input.role} (no specific company)`,
@@ -198,7 +199,7 @@ export async function gradeAnswer(model: MockModel, input: GradeInput): Promise<
     `Red flags:\n${list(input.rubric.red_flags)}`,
     `The answer (transcribed):\n"""\n${input.transcription}\n"""`,
   ].join("\n\n");
-  const res = await call(model, "medium", GRADER_SYSTEM, [{ type: "text", text }], GRADE_SCHEMA, "grade");
+  const res = await call(db, model, "medium", GRADER_SYSTEM, [{ type: "text", text }], GRADE_SCHEMA, "grade");
   if (!res.ok) return res;
   const v = res.value as Record<string, unknown>;
   const score = Math.round(Number(v.content_score));

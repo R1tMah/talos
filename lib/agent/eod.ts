@@ -11,7 +11,9 @@ import { loadOwnerList } from "@/lib/loadOwnerList";
 import { DEFAULT_CATEGORY_ROWS, liveCategories } from "@/lib/spending";
 import { isSkip, isToolTarget, targetLabel, type EodAnswer, type EodDraft, type EodEntry, type EodNoteKind, type EodSpend, type EodTarget, type EodToolTarget } from "@/lib/eod";
 import type { ChatTab } from "@/lib/tabs";
-import { anthropic, callModel, logUsage, MODEL, settleApplications } from "./run";
+import { callClaude } from "@/lib/claude/callClaude";
+import { OverCapError } from "@/lib/claude/OverCapError";
+import { callModel, MODEL, settleApplications } from "./run";
 import { TAB_TOOLS } from "./scope";
 import { TOOLS, typed, verbatim, type Check, type Ctx, type Db, type Resolved } from "./tools";
 
@@ -71,12 +73,12 @@ const SYSTEM =
   "A span can only go in one field. Leave a field null, or spending empty, when nothing fits. " +
   "Spending is money the person spent today; use the amount exactly as typed.";
 
-/** One model call. Null when the model can't be reached or doesn't answer with the tool. */
+/** One model call. Null when the model can't be reached or doesn't answer with the tool; OverCapError over the cap. */
 export async function extract(db: Db, text: string): Promise<Extraction | null> {
   try {
     const categories = liveCategories((await loadOwnerList(db, "spend")) ?? DEFAULT_CATEGORY_ROWS);
     const recordEod = tool(categories);
-    const res = await anthropic().messages.create({
+    const res = await callClaude(db, 20_000, (c) => c.messages.create({
       model: MODEL,
       max_tokens: 2000,
       output_config: { effort: "low" },
@@ -84,12 +86,12 @@ export async function extract(db: Db, text: string): Promise<Extraction | null> 
       tools: [recordEod],
       tool_choice: { type: "auto" },
       messages: [{ role: "user", content: `<message>\n${text}\n</message>` }],
-    });
-    await logUsage({ db }, res);
+    }));
     if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") return null;
     const call = res.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use" && b.name === recordEod.name);
     return call ? { ...(call.input as Extraction), categories } : null;
   } catch (e) {
+    if (e instanceof OverCapError) throw e;
     const err = e as { status?: number; message?: string };
     console.error(`[eod] model call failed: ${err.status ?? ""} ${String(err.message ?? e).slice(0, 300)}`);
     return null;

@@ -6,6 +6,7 @@ import { isChatTab, type ChatTab } from "@/lib/tabs";
 import { isLiftoffCsv } from "@/lib/liftoff";
 import type { Json } from "@/lib/database.types";
 import { logCaught } from "@/lib/errors/logCaught";
+import { OverCapError } from "@/lib/claude/OverCapError";
 
 const PER_MINUTE = 20; // a front-end bug can't loop and burn credits
 const MAX_LENGTH = 2000;
@@ -56,18 +57,24 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
   if (!loaded) return failed();
 
   let response: ChatResponse;
+  let status = 200;
   let meta: { route: string; tool_calls: Json; model: string | null } = { route: "model", tool_calls: [], model: MODEL };
   try {
     const result = await run({ ...loaded.ctx, tab }, loaded.threshold, proposer(db, logged.data.id));
     response = { cards: result.cards };
     meta = { route: result.route, tool_calls: result.calls as unknown as Json, model: result.route === "model" ? MODEL : null };
   } catch (e) {
-    await logCaught(req, e);
-    response = { cards: [{ kind: "failed" }] };
+    if (e instanceof OverCapError) {
+      response = { cards: [{ kind: "failed", message: e.message }] };
+      status = 429;
+    } else {
+      await logCaught(req, e);
+      response = { cards: [{ kind: "failed" }] };
+    }
   }
 
   await db.from("message_log").update({ ...meta, response: response as unknown as Json }).eq("id", logged.data.id);
-  return NextResponse.json(response);
+  return NextResponse.json(response, { status });
 }
 
 const STALE_MS = 3 * 60_000; // past this, a message with no answer stopped partway

@@ -1,4 +1,5 @@
 import { classify } from "@/lib/agent/inbox";
+import { OverCapError } from "@/lib/claude/OverCapError";
 import { googleAccountFor } from "@/lib/google/googleAccountFor";
 import { NeedsReadAccess, readMail, searchMail } from "@/lib/google/gmail";
 import { canReadMail } from "@/lib/google/calendar";
@@ -52,6 +53,7 @@ export async function scanInbox(userId: string, cron: boolean): Promise<ScanOutc
     const apps = ((await admin.from("applications").select("id, company, position, status, applied_date").eq("user_id", userId).is("deleted_at", null)).data ?? []) as AppRow[];
     let proposed = 0;
     let unfinished = fresh.length > batch.length;
+    let capped: OverCapError | null = null;
 
     for (const id of batch) {
       const mail = await readMail(acct, id);
@@ -60,7 +62,14 @@ export async function scanInbox(userId: string, cron: boolean): Promise<ScanOutc
         await admin.from("inbox_messages").insert({ message_id: id, received_at: mail.date.toISOString(), kind: "irrelevant" });
         continue;
       }
-      const label = await classify(admin, mail);
+      let label: Awaited<ReturnType<typeof classify>>;
+      try {
+        label = await classify(admin, mail);
+      } catch (e) {
+        if (!(e instanceof OverCapError)) throw e;
+        capped = e;
+        break;
+      }
       if (!label) {
         unfinished = true; // the model was unreachable: try this one again next run
         continue;
@@ -78,6 +87,15 @@ export async function scanInbox(userId: string, cron: boolean): Promise<ScanOutc
         application_id: p.applicationId, proposed_status: p.status,
       });
       proposed++;
+    }
+
+    // Over the spending cap: this run stops here and the window stays put, so the rest is
+    // read once the cap resets. Not an error: the cron goes on to the other users.
+    if (capped) {
+      console.log(`[inbox] ${userId}: over the Claude ${capped.period === "day" ? "daily" : "monthly"} cap, scan skipped until ${capped.resetsAt}`);
+      return cron
+        ? { status: 200, body: { scanned: batch.length, proposed, why: "over_cap" } }
+        : { status: 429, body: { error: capped.message, proposed } };
     }
 
     // Move the window forward only when everything in it was handled.

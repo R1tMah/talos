@@ -2,19 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
-
-// Anthropic first-party prices, $ per million tokens (checked 2026-10-23). Update here when they
-// change. Prompts over `longAbove` input tokens are billed at the `long` rates. Cache writes are
-// 1.25x and cache reads 0.1x the input rate (the app doesn't use prompt caching today).
-export const PRICES: Record<string, { input: number; output: number; longAbove?: number; long?: { input: number; output: number } }> = {
-  "claude-haiku-5-5": { input: 0.1, output: 0.5, longAbove: 100_000, long: { input: 0.5, output: 2.5 } },
-  // Learning's Architect (lib/learning/architect.ts).
-  "claude-sonnet-5-5": { input: 2, output: 10 },
-  // Behavioral mocks, when Opus is picked for a role in Settings.
-  "claude-opus-5-5": { input: 4, output: 20 },
-};
-const CACHE_WRITE = 1.25;
-const CACHE_READ = 0.1;
+import { PRICES } from "@/lib/claude/PRICES";
+import { tokensCost } from "@/lib/claude/tokensCost";
 
 export interface UsageRow {
   created_at: string;
@@ -38,17 +27,9 @@ export interface ModelTotal {
 
 /** One call's cost in dollars, or null for a model with no listed price. */
 export function callCost(r: UsageRow): number | null {
-  const p = PRICES[r.model];
-  if (!p) return null;
+  const longAbove = PRICES[r.model]?.longAbove;
   const prompt = r.input_tokens + r.cache_creation_input_tokens + r.cache_read_input_tokens;
-  const rate = p.long && p.longAbove != null && prompt > p.longAbove ? p.long : p;
-  return (
-    (r.input_tokens * rate.input +
-      r.cache_creation_input_tokens * rate.input * CACHE_WRITE +
-      r.cache_read_input_tokens * rate.input * CACHE_READ +
-      r.output_tokens * rate.output) /
-    1_000_000
-  );
+  return tokensCost(r.model, longAbove != null && prompt > longAbove, r);
 }
 
 /** Per-model totals, most expensive first. */

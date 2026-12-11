@@ -10,9 +10,11 @@ import { POST } from "@/app/api/nutrition/label/route";
 import { model } from "../helpers/model";
 
 vi.mock("@anthropic-ai/sdk", async () => (await import("../helpers/model")).sdkMock);
-const usage = vi.hoisted(() => ({ rows: [] as unknown[] }));
-vi.mock("@/lib/agent/server", () => ({ userDb: async () => ({}) }));
-vi.mock("@/lib/learning/server", () => ({ logUsage: async (_db: unknown, m: unknown) => void usage.rows.push(m) }));
+const usage = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[] }));
+vi.mock("@/lib/agent/server", async () => {
+  const { fakeDb } = await import("../helpers/fakeDb");
+  return { userDb: async () => fakeDb({ tables: { api_usage: usage.rows } }).db };
+});
 
 const good = { is_label: true, name: "Peanut bar", serving_size: "1 bar (68 g)", calories: 250, protein_g: 12 };
 
@@ -102,7 +104,7 @@ async function scan(photo: Blob | null = new Blob([new Uint8Array([0xff, 0xd8, 0
 describe("/api/nutrition/label", () => {
   beforeEach(() => {
     model.reset();
-    usage.rows = [];
+    usage.rows.length = 0;
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
@@ -115,7 +117,7 @@ describe("/api/nutrition/label", () => {
     expect(req.model).toBe("claude-haiku-5-5");
     expect(req.output_config.format.type).toBe("json_schema");
     expect(req.messages[0].content[0]).toMatchObject({ type: "image", source: { media_type: "image/jpeg", data: "/9j/" } });
-    expect(usage.rows).toHaveLength(1);
+    expect(usage.rows).toMatchObject([{ model: "claude-haiku-5-5", input_tokens: 1, output_tokens: 1 }]);
   });
 
   it("says plainly when the photo isn't a label", async () => {

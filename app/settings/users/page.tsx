@@ -6,11 +6,32 @@ import { useIsOwner } from "@/lib/useIsOwner";
 import { callCost, fmtUsd, type UsageRow } from "@/lib/apiUsage";
 import type { Database } from "@/lib/database.types";
 import { createClient } from "@/utils/supabase/client";
+import type { Budget } from "@/lib/claude/Budget";
+import { budgetSpend } from "@/lib/claude/budgetSpend";
+import { readBudget } from "@/lib/claude/readBudget";
 
 type User = Database["public"]["Functions"]["owner_user_overview"]["Returns"][number];
 type ModelUsage = { model: string; calls: number; input_tokens: number; output_tokens: number; cache_creation_input_tokens: number; cache_read_input_tokens: number };
 
 const DAYS = 30;
+
+const cap = (n: number | null) => (n == null ? "no cap" : fmtUsd(n));
+
+/** "Today $0.42 of $2.00 · This month $3.10 of $20.00 (default)", or "Never capped" for the owner. */
+function spendLine(b: Budget): string {
+  const spent = budgetSpend(b);
+  const head = `Today ${fmtUsd(spent.today)}`;
+  if (b.owner) return `${head} · This month ${fmtUsd(spent.month)} · Never capped`;
+  return `${head} of ${cap(b.daily_cap)} · This month ${fmtUsd(spent.month)} of ${cap(b.monthly_cap)}${b.custom ? "" : " (default caps)"}`;
+}
+
+/** A dollar amount typed in a prompt: blank is no cap, null is not a usable number. */
+function parseCap(text: string): number | null | "none" {
+  const t = text.trim().replace(/^\$/, "");
+  if (!t) return "none";
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
+}
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "Never");
 
@@ -42,6 +63,7 @@ export default function UsersPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const [me, setMe] = useState<string | null>(null);
+  const [budgets, setBudgets] = useState<Record<string, Budget | "failed">>({});
 
   const load = useCallback(async () => {
     setFailed(false);
@@ -51,9 +73,27 @@ export default function UsersPage() {
       db.auth.getClaims(),
     ]);
     setMe(claims.data?.claims?.sub ?? null);
-    if (error) setFailed(true);
-    else setUsers(data ?? []);
+    if (error) return setFailed(true);
+    setUsers(data ?? []);
+    const read = await Promise.all((data ?? []).map((u) => readBudget(db, u.user_id).then((b) => [u.user_id, b] as const, () => [u.user_id, "failed"] as const)));
+    setBudgets(Object.fromEntries(read));
   }, []);
+
+  const editCaps = async (u: User, b: Budget) => {
+    const who = u.email ?? u.user_id;
+    const daily = window.prompt(`Daily Claude cap for ${who}, in dollars (blank for no cap):`, b.daily_cap == null ? "" : String(b.daily_cap));
+    if (daily === null) return;
+    const monthly = window.prompt(`Monthly Claude cap for ${who}, in dollars (blank for no cap):`, b.monthly_cap == null ? "" : String(b.monthly_cap));
+    if (monthly === null) return;
+    const d = parseCap(daily), m = parseCap(monthly);
+    if (d === null || m === null) return setNotice({ text: "A cap is a dollar amount, 0 or more, or blank for no cap.", ok: false });
+    setBusy(true);
+    setNotice(null);
+    const { error } = await createClient().rpc("set_api_caps", { p_user: u.user_id, p_daily: d === "none" ? null : d, p_monthly: m === "none" ? null : m });
+    setNotice(error ? { text: `Couldn't save the caps: ${error.message}`, ok: false } : { text: "Caps saved.", ok: true });
+    setBusy(false);
+    await load();
+  };
 
   useEffect(() => {
     load();
@@ -88,7 +128,8 @@ export default function UsersPage() {
       <ScreenHeader title="Users" back="/settings" />
 
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: "0 var(--s-4)" }}>
-        Everyone with a TALOS account. Claude API cost is the last {DAYS} days, rough. Revoke tokens signs a user out of the
+        Everyone with a TALOS account. Claude API cost is the last {DAYS} days, rough. Each user but you has a daily and a
+        monthly Claude cap ($2 and $20 unless you change them); over one, Claude features refuse them until it resets. Revoke tokens signs a user out of the
         connector and the Chrome extension and leaves the app working. Disable also pauses the account: paid features refuse it
         at once and it can&rsquo;t sign in. Re-enable undoes that.
       </p>
@@ -111,6 +152,7 @@ export default function UsersPage() {
           {users?.map((u) => {
             const usage = roughCost(Array.isArray(u.usage) ? (u.usage as unknown as ModelUsage[]) : []);
             const self = u.user_id === me;
+            const budget = budgets[u.user_id];
             return (
               <div key={u.user_id} className="row" style={{ flexWrap: "wrap", gap: "var(--s-2)" }}>
                 <span className="row-label">
@@ -125,8 +167,16 @@ export default function UsersPage() {
                     {u.tokens_revoked_at && ` · Tokens revoked ${when(u.tokens_revoked_at)}`}
                     {u.reason && ` · ${u.reason}`}
                   </span>
+                  <span className="cell-sub" style={{ display: "block" }}>
+                    {budget === "failed" ? "Couldn't read the Claude caps" : budget ? spendLine(budget) : "…"}
+                  </span>
                 </span>
                 <span style={{ display: "flex", gap: "var(--s-2)" }}>
+                  {budget && budget !== "failed" && !budget.owner && (
+                    <button type="button" className="btn btn-sm" disabled={busy} onClick={() => editCaps(u, budget)}>
+                      Caps
+                    </button>
+                  )}
                   <button type="button" className="btn btn-sm" disabled={busy} onClick={() => act(u, "revoke")}>
                     Revoke tokens
                   </button>

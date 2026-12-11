@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { BackupRow } from "@/components/BackupRow";
+import { DeleteAccountSection } from "@/components/DeleteAccountSection";
 import { FeatureSwitches } from "@/components/FeatureSwitches";
 import { FormSheet, Sheet } from "@/components/FormSheet";
 import { IconChevron } from "@/components/Icons";
@@ -243,6 +244,8 @@ export default function SettingsPage() {
         </button>
         <BackupRow />
       </Group>
+
+      <DeleteAccountSection />
 
       {edit === "targets" && (
         <FormSheet

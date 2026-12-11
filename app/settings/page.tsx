@@ -14,6 +14,7 @@ import { fmtNum } from "@/lib/date";
 import { DAYS, hourLabel } from "@/lib/email/weekly";
 import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
 import { useFeatures } from "@/lib/features/useFeatures";
+import { useIsOwner } from "@/lib/useIsOwner";
 import { FLAGS } from "@/lib/flags";
 import { buildReviewPacket } from "@/lib/reviewPacket";
 import { settingsApi, useSettings, type SettingsResult } from "@/lib/settingsData";
@@ -76,6 +77,7 @@ export default function SettingsPage() {
   const { archived, failed: archivedFailed } = useArchivedTabs();
   const weeklyOn = useWeeklyEmailOn();
   const features = useFeatures();
+  const isOwner = useIsOwner();
 
   useEffect(() => {
     try {
@@ -193,6 +195,7 @@ export default function SettingsPage() {
         <Row label="Home cards" href="/settings/cards" />
         <Row label="Talos Improvements" href="/settings/talos" />
         {shownUnlessOff(features, "custom_tools") && <Row label="Custom tools" href="/settings/custom-tools" />}
+        {FLAGS.onboarding && isOwner && <Row label="Invites" href="/settings/invites" />}
       </div>
 
       <span className="label group-title">End of day</span>

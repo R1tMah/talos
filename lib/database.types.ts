@@ -2775,6 +2775,12 @@ export type Database = {
         Update: { id?: number; item_key?: string; kind?: string; sent_at?: string; user_id?: string }
         Relationships: []
       }
+      account_deletions: {
+        Row: { deleted_user: string; rows_deleted: Json; files_deleted: number; rows_deleted_at: string | null; auth_deleted_at: string | null }
+        Insert: { deleted_user: string; rows_deleted?: Json; files_deleted?: number; rows_deleted_at?: string | null; auth_deleted_at?: string | null }
+        Update: { deleted_user?: string; rows_deleted?: Json; files_deleted?: number; rows_deleted_at?: string | null; auth_deleted_at?: string | null }
+        Relationships: []
+      }
       user_features: {
         Row: { enabled: boolean; feature: string; updated_at: string; user_id: string }
         Insert: { enabled?: boolean; feature: string; updated_at?: string; user_id?: string }
@@ -3401,6 +3407,15 @@ export type Database = {
         Returns: Json
       }
       finance_snapshot: { Args: never; Returns: undefined }
+      // Delete account (20261212140000_delete_account).
+      account_storage_paths: {
+        Args: { p_user: string }
+        Returns: { bucket: string; path: string }[]
+      }
+      delete_account_rows: {
+        Args: { p_user: string; p_files?: number }
+        Returns: Json
+      }
       // Feature switches (20261212110000_user_features).
       set_feature: {
         Args: { p_feature: string; p_on: boolean }

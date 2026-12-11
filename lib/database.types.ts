@@ -2805,6 +2805,12 @@ export type Database = {
         }
         Relationships: []
       }
+      feedback: {
+        Row: { app_version: string | null; created_at: string; deleted_at: string | null; id: string; message: string; path: string | null; read_at: string | null; sender: string | null; user_agent: string | null; user_id: string }
+        Insert: { app_version?: string | null; created_at?: string; deleted_at?: string | null; id?: string; message: string; path?: string | null; read_at?: string | null; sender?: string | null; user_agent?: string | null; user_id?: string }
+        Update: { app_version?: string | null; created_at?: string; deleted_at?: string | null; id?: string; message?: string; path?: string | null; read_at?: string | null; sender?: string | null; user_agent?: string | null; user_id?: string }
+        Relationships: []
+      }
       push_subscriptions: {
         Row: { auth: string; created_at: string; deleted_at: string | null; device: string | null; endpoint: string; id: string; last_ok_at: string | null; p256dh: string; user_id: string }
         Insert: { auth: string; created_at?: string; deleted_at?: string | null; device?: string | null; endpoint: string; id?: string; last_ok_at?: string | null; p256dh: string; user_id?: string }

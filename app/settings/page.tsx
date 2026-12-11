@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { BackupRow } from "@/components/BackupRow";
 import { FeatureSwitches } from "@/components/FeatureSwitches";
+import { FeedbackRows } from "@/components/FeedbackRows";
 import { FormSheet, Sheet } from "@/components/FormSheet";
 import { IconChevron } from "@/components/Icons";
 import { MockModelSettings } from "@/components/MockModelSettings";
@@ -151,6 +152,8 @@ export default function SettingsPage() {
           {notice.text}
         </p>
       )}
+
+      <FeedbackRows />
 
       <Group title="Targets">
         <Row label="Calories" value={`${fmtNum(data.targets.calories)} kcal`} onClick={() => setEdit("targets")} />

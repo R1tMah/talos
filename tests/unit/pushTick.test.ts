@@ -357,6 +357,15 @@ describe("more than one user", () => {
     expect(state.db.push_settings.find((p) => p.user_id === OWNER)!.chess_since).toBeNull();
   });
 
+  it("a disabled account gets nothing, and isn't even run", async () => {
+    second();
+    state.db.account_access = [{ user_id: SECOND, disabled_at: "2026-12-09T00:00:00Z", tokens_revoked_at: "2026-12-09T00:00:00Z" }];
+    at("2026-12-10T15:00:00Z");
+    const res = await tick();
+    expect(((await res.json()) as { users: { userId: string }[] }).users.map((u) => u.userId)).toEqual([OWNER]);
+    expect(state.sent.filter((x) => x.endpoint === "https://push.example/theirs")).toEqual([]);
+  });
+
   it("one user failing doesn't stop the next: the owner still gets theirs, and the failure is reported", async () => {
     second();
     state.db.settings = state.db.settings.filter((r) => r.user_id !== SECOND);

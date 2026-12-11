@@ -5,7 +5,20 @@
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ session: { status: "signed_out" } as { status: string; userId?: string }, adminCalls: 0, actedAs: [] as string[] }));
+const state = vi.hoisted(() => ({
+  session: { status: "signed_out" } as { status: string; userId?: string },
+  adminCalls: 0,
+  actedAs: [] as string[],
+  // account_access rows by user (Settings > Users); "unreadable" makes the read fail.
+  access: new Map<string, { disabledAt: string | null; tokensRevokedAt: string | null } | "unreadable">(),
+}));
+vi.mock("@/lib/access/accountAccess", () => ({
+  accountAccess: async (_db: unknown, userId: string) => {
+    const a = state.access.get(userId);
+    if (a === "unreadable") throw new Error("down");
+    return a ?? { disabledAt: null, tokensRevokedAt: null };
+  },
+}));
 vi.mock("@/lib/oauth/ownerSession", () => ({ ownerSession: async () => state.session }));
 vi.mock("@/utils/supabase/admin", () => ({
   createAdminClient: () => {
@@ -112,6 +125,7 @@ beforeEach(() => {
   state.session = { status: "signed_out" };
   state.adminCalls = 0;
   state.actedAs = [];
+  state.access.clear();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -431,6 +445,7 @@ describe("/api/mcp with OAuth", () => {
     const [body, sig] = t.split(".");
     const payload = JSON.parse(Buffer.from(body, "base64url").toString());
     const forged = `${Buffer.from(JSON.stringify({ ...payload, exp: payload.exp + 86400 * 365 })).toString("base64url")}.${sig}`;
+    state.adminCalls = 0;
     const res = await mcp({ bearer: forged });
     expect(res.status).toBe(401);
     expect(res.headers.get("www-authenticate")).toContain('error="invalid_token"');
@@ -455,5 +470,85 @@ describe("/api/mcp with OAuth", () => {
     const t = (await tokensFor(client_id as string)).access_token as string;
     vi.stubEnv("TALOS_MCP_TOKEN", "n3w-t0k3n-".repeat(4));
     expect((await mcp({ bearer: t })).status).toBe(401);
+  });
+});
+
+// ---- Settings > Users: Revoke tokens and Disable -------------------------------------------
+describe("revoked tokens and disabled accounts", () => {
+  const FRIEND = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
+  const friendToken = (typ: "access" | "refresh", extra: Record<string, unknown> = {}) =>
+    seal(typ, { aud: `${ORIGIN}/api/mcp`, cid: "x", uid: FRIEND, ...extra }, 3600);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
+  });
+
+  it("an access token issued before the revoke is 401; one issued after is let in", async () => {
+    const before = await friendToken("access");
+    vi.setSystemTime(new Date("2026-12-11T12:10:00Z"));
+    state.access.set(FRIEND, { disabledAt: null, tokensRevokedAt: "2026-12-11T12:05:00Z" });
+    const after = await friendToken("access");
+    expect((await mcp({ bearer: before! })).status).toBe(401);
+    expect((await mcp({ bearer: after! })).status).toBe(200);
+    expect(state.actedAs).toEqual([FRIEND]);
+  });
+
+  it("tokens carry their issue time; one from before they did counts as issued at 0, so any revoke kills it", async () => {
+    const body = (await friendToken("access"))!.split(".")[0];
+    expect(JSON.parse(Buffer.from(body, "base64url").toString()).iat).toBe(Date.parse("2026-12-11T12:00:00Z"));
+    // Signed by hand, as seal did before it added iat.
+    const { oauthKey } = await import("@/lib/oauth/oauthKey");
+    const old = Buffer.from(JSON.stringify({ aud: `${ORIGIN}/api/mcp`, cid: "x", uid: FRIEND, typ: "access", exp: Date.now() / 1000 + 3600 })).toString("base64url");
+    const sig = Buffer.from(await crypto.subtle.sign("HMAC", await oauthKey()!, new TextEncoder().encode(old))).toString("base64url");
+    expect((await mcp({ bearer: `${old}.${sig}` })).status).toBe(200);
+    state.access.set(FRIEND, { disabledAt: null, tokensRevokedAt: "2000-01-01T00:00:00Z" });
+    expect((await mcp({ bearer: `${old}.${sig}` })).status).toBe(401);
+  });
+
+  it("a refresh token issued before the revoke is invalid_grant; one after gets tokens", async () => {
+    const { client_id } = await registerClient();
+    const refresh = async (t: string) => exchange({ grant_type: "refresh_token", refresh_token: t, client_id: client_id as string });
+    const cid = (await import("@/lib/oauth/clientRef")).clientRef(client_id as string);
+    const before = (await friendToken("refresh", { cid }))!;
+    vi.setSystemTime(new Date("2026-12-11T12:10:00Z"));
+    state.access.set(FRIEND, { disabledAt: null, tokensRevokedAt: "2026-12-11T12:05:00Z" });
+    const after = (await friendToken("refresh", { cid }))!;
+    const refused = await refresh(before);
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).error).toBe("invalid_grant");
+    expect((await refresh(after)).status).toBe(200);
+  });
+
+  it("a disabled account's tokens are refused, however new, at /api/mcp and the token endpoint", async () => {
+    const { client_id } = await registerClient();
+    const cid = (await import("@/lib/oauth/clientRef")).clientRef(client_id as string);
+    state.access.set(FRIEND, { disabledAt: "2026-12-11T11:00:00Z", tokensRevokedAt: "2026-12-11T11:00:00Z" });
+    expect((await mcp({ bearer: (await friendToken("access"))! })).status).toBe(401);
+    const res = await exchange({ grant_type: "refresh_token", refresh_token: (await friendToken("refresh", { cid }))!, client_id: client_id as string });
+    expect(res.status).toBe(400);
+    expect(state.actedAs).toEqual([]);
+    // A code from the hour a disabled user's session still works gets no tokens either.
+    const code = await codeFor(client_id as string);
+    state.access.set(OWNER, { disabledAt: "2026-12-11T11:00:00Z", tokensRevokedAt: "2026-12-11T11:00:00Z" });
+    const viaCode = await exchange({ grant_type: "authorization_code", code, client_id: client_id as string, redirect_uri: GEMINI, code_verifier: VERIFIER, resource: `${ORIGIN}/api/mcp` });
+    expect((await viaCode.json()).error).toBe("invalid_grant");
+  });
+
+  it("re-enabling lets new tokens in, but tokens from before the disable stay dead", async () => {
+    const before = await friendToken("access");
+    vi.setSystemTime(new Date("2026-12-11T12:10:00Z"));
+    state.access.set(FRIEND, { disabledAt: null, tokensRevokedAt: "2026-12-11T12:05:00Z" });
+    expect((await mcp({ bearer: before! })).status).toBe(401);
+    expect((await mcp({ bearer: (await friendToken("access"))! })).status).toBe(200);
+  });
+
+  it("when account_access can't be read, the token is refused", async () => {
+    state.access.set(FRIEND, "unreadable");
+    expect((await mcp({ bearer: (await friendToken("access"))! })).status).toBe(401);
+  });
+
+  it("the owner's ?token= isn't an OAuth token and isn't checked", async () => {
+    expect((await mcp({ query: `?token=${TOKEN}` })).status).toBe(200);
   });
 });

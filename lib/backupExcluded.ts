@@ -19,4 +19,5 @@ export const BACKUP_EXCLUDED: Record<string, string> = {
   push_log: "Server bookkeeping for push notifications: when each one was sent, so repeats wait their interval.",
   future_letter_ids: "Server bookkeeping for letter pictures. The owner's session has no access to this table by design.",
   user_features: "Which features are switched on for this account (Google, Plaid, Portfolio, custom tools): account settings, set in Settings, not entries.",
+  account_access: "Whether the owner has paused this account or revoked its connector tokens: set by the owner, not entries.",
 };

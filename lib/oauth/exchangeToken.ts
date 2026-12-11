@@ -1,7 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
+import { connectorAllowed } from "@/lib/access/connectorAllowed";
+import { OWNER_ID } from "@/lib/ownerId";
 import { acceptsResource } from "./acceptsResource";
 import { clientRef } from "./clientRef";
 import { clientSecret } from "./clientSecret";
+import { issuedAt } from "./issuedAt";
 import { oauthUrls } from "./oauthUrls";
 import { pkceChallenge } from "./pkceChallenge";
 import { readClient, type OAuthClient } from "./readClient";
@@ -13,6 +16,12 @@ const REFRESH_TTL = 90 * 24 * 60 * 60;
 
 type Answer = { status: number; body: Record<string, unknown> };
 const err = (error: string, error_description: string, status = 400): Answer => ({ status, body: { error, error_description } });
+
+/** A code or refresh token from before uid was sealed in is the owner's, as accessTokenUser reads it. */
+async function stillAllowed(sealed: Record<string, unknown>): Promise<boolean> {
+  const uid = sealed.uid ?? OWNER_ID;
+  return typeof uid === "string" && connectorAllowed(uid, issuedAt(sealed));
+}
 
 const sameText = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
@@ -58,7 +67,8 @@ async function tokens(client: OAuthClient, scope: unknown, uid: unknown, request
 /**
  * The token endpoint: authorization_code (with the PKCE verifier) and refresh_token. A code is
  * bound to its client, redirect URI and challenge and lives 5 minutes; with nothing stored it can't
- * be strictly single-use, and an old refresh token stays valid until it expires.
+ * be strictly single-use, and an old refresh token stays valid until it expires, unless the owner
+ * revoked the user's tokens or disabled the account since it was issued (Settings > Users).
  */
 export async function exchangeToken(form: URLSearchParams, authorization: string | null, requestUrl: string): Promise<Answer> {
   const client = await authenticate(form, authorization);
@@ -73,11 +83,13 @@ export async function exchangeToken(form: URLSearchParams, authorization: string
     if (redirectUri != null && redirectUri !== code.ru) return err("invalid_grant", "redirect_uri doesn't match the authorization request.");
     const verifier = form.get("code_verifier");
     if (!verifier || !/^[A-Za-z0-9\-._~]{43,128}$/.test(verifier) || pkceChallenge(verifier) !== code.cc) return err("invalid_grant", "The PKCE code_verifier doesn't match.");
+    if (!(await stillAllowed(code))) return err("invalid_grant", "This account's access was revoked.");
     return tokens(client, code.sc, code.uid, requestUrl);
   }
   if (grant === "refresh_token") {
     const refresh = await unseal(form.get("refresh_token"), "refresh");
     if (!refresh || refresh.cid !== clientRef(client.id) || refresh.aud !== oauthUrls(requestUrl).resource) return err("invalid_grant", "The refresh token is invalid, expired or for another client.");
+    if (!(await stillAllowed(refresh))) return err("invalid_grant", "This account's access was revoked.");
     return tokens(client, refresh.sc, refresh.uid, requestUrl);
   }
   return err("unsupported_grant_type", "Use authorization_code or refresh_token.");

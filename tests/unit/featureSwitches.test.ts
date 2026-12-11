@@ -171,3 +171,26 @@ describe("crons skip users whose switch is off", () => {
     expect(tables.future_letters.find((l) => l.id === "b")?.emailed_at).toBeNull();
   });
 });
+
+describe("crons skip disabled accounts (Settings > Users)", () => {
+  const bothOn = (feature: string) => [
+    { user_id: ON, feature, enabled: true },
+    { user_id: OFF, feature, enabled: true },
+  ];
+
+  it("the inbox scan and the Plaid sync skip a disabled user with the switch on", async () => {
+    tables.user_features = [...bothOn("google"), ...bothOn("plaid")];
+    tables.account_access = [{ user_id: OFF, disabled_at: "2026-12-11T00:00:00Z", tokens_revoked_at: "2026-12-11T00:00:00Z" }];
+    expect((await inboxScan(asCron("http://x/api/inbox/scan"))).status).toBe(200);
+    expect(scanInbox.mock.calls.map((c) => c[0])).toEqual([ON]);
+    expect((await plaidSync(asCron("http://x/api/plaid/sync"))).status).toBe(200);
+    expect(syncAll.mock.calls[0][3]).toEqual([ON]);
+  });
+
+  it("revoked tokens alone don't stop a cron", async () => {
+    tables.user_features = bothOn("google");
+    tables.account_access = [{ user_id: OFF, disabled_at: null, tokens_revoked_at: "2026-12-11T00:00:00Z" }];
+    await inboxScan(asCron("http://x/api/inbox/scan"));
+    expect(scanInbox.mock.calls.map((c) => c[0])).toEqual([ON, OFF]);
+  });
+});

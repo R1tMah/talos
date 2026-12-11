@@ -2,6 +2,7 @@
 // and the proposal store. Runs as that user, so RLS applies to everything.
 
 import { cookies } from "next/headers";
+import { accountAccess } from "@/lib/access/accountAccess";
 import { clockIn, logicalDateIn } from "@/lib/date";
 import { loadOwnerList } from "@/lib/loadOwnerList";
 import { createClient } from "@/utils/supabase/server";
@@ -9,12 +10,24 @@ import type { Propose } from "./run";
 import type { Ctx, Db, Resolved } from "./tools";
 import type { Feature } from "@/lib/features/Feature";
 
-/** The signed-in user's Supabase client and id, or null when no one is signed in. */
+/**
+ * The signed-in user's Supabase client and id, or null when no one is signed in or the owner
+ * has disabled the account. A disabled user's JWT stays valid until it expires (up to an hour),
+ * so the account_access read is what stops chat, scans and the other paid routes at once. An
+ * unreadable row refuses too.
+ */
 export async function sessionUser(): Promise<{ db: Db; userId: string } | null> {
   const db = createClient(await cookies());
   const { data } = await db.auth.getClaims();
   const userId = data?.claims?.sub;
-  return userId ? { db, userId } : null;
+  if (!userId) return null;
+  try {
+    if ((await accountAccess(db, userId)).disabledAt) return null;
+  } catch (e) {
+    console.error("session:", e instanceof Error ? e.message : e);
+    return null;
+  }
+  return { db, userId };
 }
 
 /** The signed-in user's Supabase client (RLS: their rows only), or null when no one is signed in. */

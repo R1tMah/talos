@@ -5,6 +5,8 @@
 -- and 20261212120000_inbox_messages_per_user. Until then this file fails (there is no
 -- user_features table). Before then, scripts/check-user-storage.mjs checks the same on a
 -- local copy.
+-- The Plaid checks pass only once 20261213110000_plaid_owner_only is applied too (until then
+-- a second login can still turn plaid on); scripts/check-plaid-owner-only.mjs checks it locally.
 --
 -- Runs as the owner (see _setup.sql), creates a second login inside the transaction, and
 -- switches between the two by changing the JWT claims. Nothing is kept: the file never commits.
@@ -65,10 +67,10 @@ select pg_temp.put('g', public.set_feature('google', true)::text);
 select pg_temp.ok('they turn Google on themselves',
   pg_temp.get('g')::jsonb->>'status' = 'saved' and public.feature_on('google'), pg_temp.get('g'));
 -- (A check in the same statement as its write can't see it, so each write is its own statement.)
-select pg_temp.put('p', public.set_feature('plaid', true)::text);
-select pg_temp.ok('and Plaid', pg_temp.get('p')::jsonb->>'status' = 'saved' and public.feature_on('plaid'));
-select pg_temp.put('p', public.set_feature('plaid', false)::text);
-select pg_temp.ok('and off again', pg_temp.get('p')::jsonb->>'status' = 'saved' and not public.feature_on('plaid'));
+select pg_temp.put('g', public.set_feature('google', false)::text);
+select pg_temp.ok('and off again', pg_temp.get('g')::jsonb->>'status' = 'saved' and not public.feature_on('google'));
+select pg_temp.ok('Plaid is refused: Finances is the owner''s only',
+  public.set_feature('plaid', true)->>'status' = 'refused' and not public.feature_on('plaid'));
 select pg_temp.ok('Portfolio is refused: it is the owner''s only',
   public.set_feature('portfolio', true)->>'status' = 'refused' and not public.feature_on('portfolio'));
 select pg_temp.ok('Custom tools are refused too',
@@ -84,6 +86,8 @@ select pg_temp.ok('the owner''s switches are not theirs to read',
 reset role;
 select pg_temp.ok('even the server can''t switch Portfolio on for them',
   pg_temp.err(format($$update public.user_features set enabled = true where user_id = %L and feature = 'portfolio'$$, pg_temp.get('other'))) = '42501');
+select pg_temp.ok('or Plaid',
+  pg_temp.err(format($$update public.user_features set enabled = true where user_id = %L and feature = 'plaid'$$, pg_temp.get('other'))) = '42501');
 set local role authenticated;
 
 select pg_temp.ok('a chess username in the wrong shape is invalid',

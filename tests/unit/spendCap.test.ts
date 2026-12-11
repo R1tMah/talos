@@ -14,6 +14,7 @@ import { forEachUser } from "@/lib/cron/forEachUser";
 import { run } from "@/lib/agent/run";
 import { budgetOf, ctxFor, fakeDb } from "../helpers/fakeDb";
 import { model } from "../helpers/model";
+import { OWNER_ID } from "@/lib/ownerId";
 
 vi.mock("@anthropic-ai/sdk", async () => (await import("../helpers/model")).sdkMock);
 
@@ -88,6 +89,16 @@ describe("callClaude", () => {
     const { db } = fakeDb({ rpc: { api_budget: () => null } });
     await expect(ask(db)).rejects.toThrow("couldn't read the Claude budget");
     expect(model.requests).toHaveLength(0);
+  });
+
+  it("still calls for the owner when their budget can't be read, and records it under them", async () => {
+    const usage: Record<string, unknown>[] = [];
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { db } = fakeDb({ tables: { api_usage: usage }, rpc: { api_budget: () => null, is_owner: () => true } });
+    model.raw(reply as never);
+    await ask(db);
+    expect(model.requests).toHaveLength(1);
+    expect(usage[0]?.user_id).toBe(OWNER_ID);
   });
 });
 

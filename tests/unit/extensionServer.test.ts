@@ -5,7 +5,10 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ db: null as unknown, actedAs: [] as string[] }));
+const state = vi.hoisted(() => ({ db: null as unknown, actedAs: [] as string[], disabled: new Set<string>() }));
+vi.mock("@/lib/access/accountAccess", () => ({
+  accountAccess: async (_db: unknown, userId: string) => ({ disabledAt: state.disabled.has(userId) ? "2026-12-11T00:00:00Z" : null, tokensRevokedAt: null }),
+}));
 vi.mock("@/utils/supabase/admin", () => ({ createAdminClient: () => state.db }));
 // Acting as the token's user: the same fake, with whom it was asked for recorded.
 vi.mock("@/utils/supabase/userClient", () => ({ userClient: (id: string) => (state.actedAs.push(id), state.db) }));
@@ -314,6 +317,18 @@ describe("routes", () => {
     expect((await capture(post("capture", good, { authorization: `Bearer ${TOKEN}` }))).status).toBe(401);
     expect((await undo(post("undo", { action_id: "11111111-1111-1111-1111-111111111111" }, { authorization: `Bearer ${TOKEN}` }))).status).toBe(401);
     expect(f.calls).toEqual([]);
+  });
+  it("a live token of a disabled account is refused with 403, writing nothing", async () => {
+    const f = fakeDb({ extension_find_matches: [], extension_save_to_apply: savedRow });
+    state.db = f.db;
+    state.disabled.add("user-tok");
+    try {
+      const res = await capture(post("capture", good, { authorization: `Bearer ${TOKEN}` }));
+      expect(res.status).toBe(403);
+      expect(f.calls).toEqual([]);
+    } finally {
+      state.disabled.clear();
+    }
   });
   it("an unreadable token store is a 503 (fail closed), not a bad token", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});

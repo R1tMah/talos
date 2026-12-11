@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { fromCron } from "@/lib/cronAuth";
+import { withoutDisabled } from "@/lib/access/withoutDisabled";
 import { forEachUser } from "@/lib/cron/forEachUser";
 import { recentChessGames } from "@/lib/push/recentChessGames";
 import { runTick } from "@/lib/push/runTick";
@@ -28,7 +29,12 @@ export async function POST(req: Request) {
   if (devices.error) return NextResponse.json({ error: "couldn't read the devices" }, { status: 500 });
   if (chess.error) return NextResponse.json({ error: "couldn't read the chess usernames" }, { status: 500 });
   const chessOf = new Map(chess.data.map((c) => [c.user_id, c.chess_username!]));
-  const users = [...new Set([...chessOf.keys(), ...devices.data.map((d) => d.user_id)])];
+  let users: string[];
+  try {
+    users = await withoutDisabled(admin, [...new Set([...chessOf.keys(), ...devices.data.map((d) => d.user_id)])]);
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "couldn't read the disabled accounts" }, { status: 500 });
+  }
 
   const now = new Date();
   const outcomes = await forEachUser(users, (userId) =>

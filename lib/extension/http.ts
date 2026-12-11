@@ -3,6 +3,7 @@
 // A browser origin other than a Chrome extension is refused; no Origin at all (curl) is
 // allowed, since the token is what guards the data.
 
+import { accountAccess } from "@/lib/access/accountAccess";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { userClient } from "@/utils/supabase/userClient";
 import { allowedOrigin, corsHeaders } from "./cors";
@@ -30,6 +31,13 @@ export async function handleExtension(req: Request, run: (db: ExtensionDb, body:
     throw e;
   }
   if (!token) return reply(401, { status: "unauthorized", error: "Missing or revoked token. Create one at Settings > Extension." });
+  // Disabling revokes the user's tokens, but a token made after that, in the hour their
+  // session still works, would get through without this.
+  try {
+    if ((await accountAccess(admin, token.userId)).disabledAt) return reply(403, { status: "refused", error: "This TALOS account is paused." });
+  } catch {
+    return reply(503, { status: "error", error: "TALOS couldn't check the token just now. Nothing was saved; try again." });
+  }
   // Everything after the token check acts as the token's user: RLS applies.
   let db: ExtensionDb;
   try {

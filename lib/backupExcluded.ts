@@ -21,4 +21,5 @@ export const BACKUP_EXCLUDED: Record<string, string> = {
   future_letter_ids: "Server bookkeeping for letter pictures. The owner's session has no access to this table by design.",
   account_deletions: "The owner's log of deleted accounts (an id, when, and counts); it describes users who no longer exist, not entries.",
   user_features: "Which features are switched on for this account (Google, Plaid, Portfolio, custom tools): account settings, set in Settings, not entries.",
+  account_access: "Whether the owner has paused this account or revoked its connector tokens: set by the owner, not entries.",
 };

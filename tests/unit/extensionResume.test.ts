@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@/utils/supabase/admin", () => ({ createAdminClient: () => state.db }));
 vi.mock("@/utils/supabase/userClient", () => ({ userClient: () => state.db }));
+vi.mock("@/lib/access/accountAccess", () => ({ accountAccess: async () => ({ disabledAt: null, tokensRevokedAt: null }) }));
 
 import { POST } from "@/app/api/extension/resume/route";
 import { hashToken } from "@/lib/extension/token";

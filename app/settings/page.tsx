@@ -200,6 +200,7 @@ export default function SettingsPage() {
         <Row label="Talos Improvements" href="/settings/talos" />
         {shownUnlessOff(features, "custom_tools") && <Row label="Custom tools" href="/settings/custom-tools" />}
         {owner && <Row label="Errors" href="/settings/errors" />}
+        {owner && <Row label="Users" href="/settings/users" />}
       </div>
 
       <span className="label group-title">End of day</span>

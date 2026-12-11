@@ -9,6 +9,7 @@ import { IconChevron } from "@/components/Icons";
 import { MockModelSettings } from "@/components/MockModelSettings";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader, Segmented } from "@/components/ui";
+import { useIsOwner } from "@/lib/access/useIsOwner";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { fmtNum } from "@/lib/date";
 import { DAYS, hourLabel } from "@/lib/email/weekly";
@@ -76,6 +77,7 @@ export default function SettingsPage() {
   const { archived, failed: archivedFailed } = useArchivedTabs();
   const weeklyOn = useWeeklyEmailOn();
   const features = useFeatures();
+  const isOwner = useIsOwner();
 
   useEffect(() => {
     try {
@@ -193,6 +195,7 @@ export default function SettingsPage() {
         <Row label="Home cards" href="/settings/cards" />
         <Row label="Talos Improvements" href="/settings/talos" />
         {shownUnlessOff(features, "custom_tools") && <Row label="Custom tools" href="/settings/custom-tools" />}
+        {isOwner && <Row label="Users" href="/settings/users" />}
       </div>
 
       <span className="label group-title">End of day</span>

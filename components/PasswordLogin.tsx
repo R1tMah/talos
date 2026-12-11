@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ScreenHeader } from "@/components/ui";
+import { pausedText } from "@/lib/access/pausedText";
 import { safeNext } from "@/lib/safeNext";
 import { createClient } from "@/utils/supabase/client";
 
@@ -18,7 +19,8 @@ export function PasswordLogin() {
     setError(null);
     const { error } = await createClient().auth.signInWithPassword({ email: email.trim(), password });
     if (error) {
-      setError("Failed");
+      // Settings > Users' Disable bans the auth user.
+      setError(error.code === "user_banned" ? pausedText() : "Failed");
       setBusy(false);
       return;
     }

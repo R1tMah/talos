@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
 import { StatCard } from "@/components/StatCard";
+import { ClaudeLimit } from "@/components/ClaudeLimit";
 import { ScreenHeader, Segmented } from "@/components/ui";
 import { fmtUsd, totals, useApiUsage } from "@/lib/apiUsage";
 import { PRICES } from "@/lib/claude/PRICES";
@@ -50,6 +51,7 @@ export default function ApiUsagePage() {
   return (
     <main className="screen">
       <ScreenHeader title="API usage" back="/settings" />
+      <ClaudeLimit />
       <div className="card pad" style={{ padding: "var(--s-2)" }}>
         <Segmented
           options={[
@@ -103,8 +105,8 @@ export default function ApiUsagePage() {
       )}
 
       <p className="faint" style={{ fontSize: "var(--t-xs)", margin: "0 var(--s-4)" }}>
-        Counts every chat message that went to the model, from the token counts Anthropic returns.
-        Rule-matched messages (a bare weight, a saved meal) don&rsquo;t call the API and cost nothing.
+        Counts every call to the model (chat, end of day, Inbox, Learning, mocks, label scans), from the token counts
+        Anthropic returns. Rule-matched messages (a bare weight, a saved meal) don&rsquo;t call the API and cost nothing.
         Other apps using the same key aren&rsquo;t included. Prices:{" "}
         {Object.entries(PRICES)
           .map(([id, p]) => `${id} $${p.input} in / $${p.output} out per 1M tokens`)

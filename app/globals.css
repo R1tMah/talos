@@ -1324,6 +1324,13 @@ html.kb-open .tabbar {
   animation: sheet-up 200ms var(--ease);
 }
 
+/* iOS keeps the layout viewport full-height under the keyboard: sit on top of it, and fit what's left. */
+html.kb-open .sheet {
+  bottom: var(--kb);
+  max-height: calc(100dvh - var(--kb) - var(--safe-t) - 24px);
+  padding-bottom: var(--s-4);
+}
+
 @keyframes sheet-up {
   from {
     transform: translateY(24px);

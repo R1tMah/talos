@@ -19,5 +19,6 @@ export const BACKUP_EXCLUDED: Record<string, string> = {
   push_log: "Server bookkeeping for push notifications: when each one was sent, so repeats wait their interval.",
   app_errors: "Error log for the owner (Settings > Errors): every user's crashes, kept 30 days. Not anyone's entries.",
   future_letter_ids: "Server bookkeeping for letter pictures. The owner's session has no access to this table by design.",
+  account_deletions: "The owner's log of deleted accounts (an id, when, and counts); it describes users who no longer exist, not entries.",
   user_features: "Which features are switched on for this account (Google, Plaid, Portfolio, custom tools): account settings, set in Settings, not entries.",
 };

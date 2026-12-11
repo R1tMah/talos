@@ -20,6 +20,10 @@ const db = await openLocalDb();
 await applyMigrations(db, { to: ONBOARDING });
 await db.query("insert into auth.users (id, email) values ($1, 'used@example.com'), ($2, 'idle@example.com')", [USED, IDLE]);
 await db.query("insert into public.weights (user_id, logical_date, weight_lb) values ($1, '2026-12-01', 180)", [USED]);
+// The owner is done for being the owner, not for the entries the earlier migrations seeded.
+for (const t of ["weights", "food_log", "leetcode_log", "runs", "applications", "callbacks", "notes", "spending", "subscriptions", "life_experiences", "workout_log"]) {
+  await db.query(`update public.${t} set deleted_at = now() where user_id = $1 and deleted_at is null`, [OWNER]);
+}
 await applyMigrations(db, { from: ONBOARDING });
 await db.query("insert into auth.users (id, email) values ($1, 'a@example.com'), ($2, 'b@example.com')", [A, B]);
 

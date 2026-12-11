@@ -39,6 +39,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_access: {
+        Row: { disabled_at: string | null; reason: string | null; tokens_revoked_at: string | null; updated_at: string; user_id: string }
+        Insert: { disabled_at?: string | null; reason?: string | null; tokens_revoked_at?: string | null; updated_at?: string; user_id?: string }
+        Update: { disabled_at?: string | null; reason?: string | null; tokens_revoked_at?: string | null; updated_at?: string; user_id?: string }
+        Relationships: []
+      }
       about_edits: {
         Row: {
           id: number
@@ -3402,6 +3408,27 @@ export type Database = {
       }
       finance_snapshot: { Args: never; Returns: undefined }
       // Feature switches (20261212110000_user_features).
+      revoke_user_tokens: {
+        Args: { p_user: string }
+        Returns: Database["public"]["Tables"]["account_access"]["Row"]
+      }
+      set_account_disabled: {
+        Args: { p_user: string; p_disabled: boolean; p_reason?: string | null }
+        Returns: Database["public"]["Tables"]["account_access"]["Row"]
+      }
+      owner_user_overview: {
+        Args: { p_since: string }
+        Returns: {
+          user_id: string
+          email: string | null
+          joined_at: string
+          last_active_at: string | null
+          disabled_at: string | null
+          tokens_revoked_at: string | null
+          reason: string | null
+          usage: Json
+        }[]
+      }
       set_feature: {
         Args: { p_feature: string; p_on: boolean }
         Returns: Json

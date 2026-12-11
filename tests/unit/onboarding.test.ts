@@ -201,6 +201,8 @@ describe("signup helpers", () => {
     expect(authErrorText({ code: "over_email_send_rate_limit", status: 429 })).toMatch(/Too many/);
     expect(authErrorText({ status: 429 })).toMatch(/Too many/);
     expect(authErrorText({ code: "signup_disabled" })).toBe("Talos is invite-only for now.");
+    // The before-user-created hook's refusal, whatever code Auth wraps it in.
+    expect(authErrorText({ code: "unexpected_failure", status: 403, message: "Talos is invite-only for now." })).toBe("Talos is invite-only for now.");
     expect(authErrorText({ name: "AuthRetryableFetchError", status: 0 })).toMatch(/connection/);
     expect(authErrorText(null)).toBe("Something went wrong. Try again.");
   });

@@ -20,6 +20,7 @@ export function OnboardingFlow() {
   const { state, refresh } = useOnboardingState();
   // Set by the season step for the tabs step; after a reopen the tabs step assumes they were set.
   const [tabsApplied, setTabsApplied] = useState(true);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   useEffect(() => {
     if (state?.step === "done") router.replace("/");
@@ -27,8 +28,14 @@ export function OnboardingFlow() {
 
   if (!state || !SHOWN.includes(state.step)) return <PageSkeleton />;
 
+  // The step's own button has already gone busy, so a failed save is retried from here.
   const advance = async () => {
-    await onboardingStore.setStep(nextStep(state.step));
+    setSaveFailed(false);
+    try {
+      await onboardingStore.setStep(nextStep(state.step));
+    } catch {
+      return setSaveFailed(true);
+    }
     await refresh();
     window.scrollTo({ top: 0 });
   };
@@ -42,6 +49,14 @@ export function OnboardingFlow() {
           ))}
         </div>
       </div>
+      {saveFailed && (
+        <p className="ob-error" role="alert">
+          Couldn&rsquo;t save your progress.{" "}
+          <button type="button" className="ob-link" onClick={advance}>
+            Try again
+          </button>
+        </p>
+      )}
       {state.step === "season" && (
         <SeasonStep
           onDone={(applied) => {

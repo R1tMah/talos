@@ -201,6 +201,7 @@ export default function SettingsPage() {
         {shownUnlessOff(features, "custom_tools") && <Row label="Custom tools" href="/settings/custom-tools" />}
         {owner && <Row label="Errors" href="/settings/errors" />}
         {owner && <Row label="Users" href="/settings/users" />}
+        {FLAGS.onboarding && owner && <Row label="Invites" href="/settings/invites" />}
       </div>
 
       <span className="label group-title">End of day</span>

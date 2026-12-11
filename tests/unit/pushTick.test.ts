@@ -1,7 +1,8 @@
 // /api/push/tick with the service-role client, web-push and chess.com faked: the cron
 // secret is required, overdue reminders go out grouped and repeat on their interval, a
 // 404/410 soft-deletes that device while the others still get theirs, quiet hours hold
-// everything back, the digest goes once, and chess starts from a baseline.
+// everything back, the digest goes once, chess starts from a baseline, and the nudge goes
+// only on a day with nothing logged.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChessGame } from "@/lib/chess";
@@ -15,6 +16,7 @@ const state = vi.hoisted(() => ({
   sent: [] as { endpoint: string; payload: Record<string, string> }[],
   fail: new Map<string, number>(), // endpoint -> status code the push service answers
 }));
+const failing = new Set<string>(); // tables whose reads fail
 
 vi.mock("web-push", () => ({
   default: {
@@ -43,7 +45,8 @@ function from(name: string, { as, onBehalf }: { as?: string; onBehalf?: string }
   const matching = () => rows.filter((r) => filters.every((f) => f(r)));
   const run = () => {
     if (patch) matching().forEach((r) => Object.assign(r, patch));
-    return { data: patch ? null : matching().map((r) => ({ ...r })), error: null };
+    if (failing.has(name)) return { data: null, count: null, error: { message: `${name} failed` } };
+    return { data: patch ? null : matching().map((r) => ({ ...r })), count: matching().length, error: null };
   };
   const q = {
     select: () => q,
@@ -51,10 +54,11 @@ function from(name: string, { as, onBehalf }: { as?: string; onBehalf?: string }
     is: (c: string, v: unknown) => (filters.push((r) => (r[c] ?? null) === v), q),
     not: (c: string, op: string, v: unknown) => (filters.push((r) => op === "is" && (r[c] ?? null) !== v), q),
     lt: (c: string, v: string) => (filters.push((r) => r[c] != null && String(r[c]) < v), q),
-    gte: (c: string, v: string) => (filters.push((r) => String(r[c]) >= v), q),
+    gte: (c: string, v: string) => (filters.push((r) => r[c] != null && String(r[c]) >= v), q),
     in: (c: string, vs: unknown[]) => (filters.push((r) => vs.includes(r[c])), q),
     update: (p: Row) => ((patch = p), q),
     insert: async (add: Row[]) => (rows.push(...add.map((r) => ({ user_id: as ?? onBehalf, ...r }))), { error: null }),
+    maybeSingle: async () => ({ data: matching()[0] ? { ...matching()[0] } : null, error: null }),
     single: async () => {
       const r = matching()[0];
       return r ? { data: { ...r }, error: null } : { data: null, error: { message: "no rows" } };
@@ -92,6 +96,7 @@ beforeEach(() => {
   state.fail = new Map();
   state.games = [];
   state.chessFor = [];
+  failing.clear();
   state.db = {
     settings: [{ id: 1, timezone: "America/New_York", chess_username: "ChessM12326" }],
     push_settings: [{
@@ -303,6 +308,88 @@ describe("chess", () => {
     await tick();
     expect(state.db.push_settings[0].chess_since).toBeNull();
     expect(state.sent).toEqual([]);
+  });
+});
+
+describe("nudge", () => {
+  // The owner nudged at 9 PM Boston (02:00Z the next day), with nothing overdue to muddle the sends.
+  const nudgeAt = (hour: number | null) => {
+    state.db.reminders = [];
+    state.db.onboarding = [{ user_id: OWNER, nudge_hour: hour }];
+    state.db.push_settings[0].quiet_start = state.db.push_settings[0].quiet_end = "00:00";
+  };
+  const nudges = () => state.sent.filter((s) => s.payload.tag === "nudge");
+
+  it("goes out once at the chosen hour on a day with nothing logged", async () => {
+    nudgeAt(21);
+    at("2026-12-11T01:55:00Z");
+    await tick();
+    expect(nudges()).toEqual([]);
+    at("2026-12-11T02:00:00Z");
+    expect((await tick()).status).toBe(200);
+    expect(nudges().map((s) => s.endpoint).sort()).toEqual(["https://push.example/laptop", "https://push.example/phone"]);
+    expect(logged("nudge").map((l) => l.item_key)).toEqual(["2026-12-10"]);
+    at("2026-12-11T02:05:00Z");
+    await tick();
+    expect(nudges()).toHaveLength(2);
+  });
+
+  it("isn't sent when something was logged since 4 AM, and the day is marked done", async () => {
+    nudgeAt(21);
+    state.db.food_log = [{ user_id: OWNER, created_at: "2026-12-10T09:30:00.000Z", deleted_at: null }]; // 4:30 AM Boston
+    at("2026-12-11T02:00:00Z");
+    await tick();
+    expect(nudges()).toEqual([]);
+    expect(logged("nudge").map((l) => l.item_key)).toEqual(["2026-12-10"]);
+  });
+
+  it("an entry from before 4 AM is yesterday's, so it still goes out", async () => {
+    nudgeAt(21);
+    state.db.weights = [{ user_id: OWNER, created_at: "2026-12-10T08:30:00.000Z", deleted_at: null }]; // 3:30 AM Boston
+    at("2026-12-11T02:00:00Z");
+    await tick();
+    expect(nudges()).toHaveLength(2);
+  });
+
+  it("another user's entry doesn't count", async () => {
+    nudgeAt(21);
+    state.db.notes = [{ user_id: SECOND, created_at: "2026-12-10T20:00:00.000Z", deleted_at: null }];
+    at("2026-12-11T02:00:00Z");
+    await tick();
+    expect(nudges()).toHaveLength(2);
+  });
+
+  it("no hour, or no onboarding row, means no nudge", async () => {
+    nudgeAt(null);
+    at("2026-12-11T02:00:00Z");
+    expect((await tick()).status).toBe(200);
+    delete state.db.onboarding;
+    expect((await tick()).status).toBe(200);
+    expect(nudges()).toEqual([]);
+  });
+
+  it("a failed entry read sends nothing and marks nothing, and is reported", async () => {
+    nudgeAt(21);
+    failing.add("runs");
+    at("2026-12-11T02:00:00Z");
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await tick();
+    quiet.mockRestore();
+    expect(await res.json()).toMatchObject({ users: [{ userId: OWNER, errors: ["nudge: couldn't read today's entries"] }] });
+    expect(nudges()).toEqual([]);
+    expect(logged("nudge")).toEqual([]);
+  });
+
+  it("an hour inside quiet hours waits for them to end", async () => {
+    nudgeAt(23);
+    state.db.push_settings[0].quiet_start = "22:00";
+    state.db.push_settings[0].quiet_end = "08:00";
+    at("2026-12-11T04:00:00Z"); // 11 PM Boston
+    await tick();
+    expect(nudges()).toEqual([]);
+    at("2026-12-11T13:00:00Z"); // 8 AM Boston
+    await tick();
+    expect(nudges()).toHaveLength(2);
   });
 });
 

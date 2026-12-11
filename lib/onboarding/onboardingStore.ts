@@ -1,5 +1,5 @@
-import { localOnboardingStore } from "./localOnboardingStore";
+import { supabaseOnboardingStore } from "./supabaseOnboardingStore";
 import type { OnboardingStore } from "./types";
 
-/** The store every onboarding screen uses. Becomes supabaseOnboardingStore when the backend lands. */
-export const onboardingStore: OnboardingStore = localOnboardingStore;
+/** The store every onboarding screen uses. */
+export const onboardingStore: OnboardingStore = supabaseOnboardingStore;

@@ -36,7 +36,9 @@ export function SeasonStep({ onDone }: { onDone: (tabsApplied: boolean) => void 
       return setError(res.status === "invalid" ? "Check the name and the end date." : "Couldn't save the season. Try again.");
     }
     await onboardingStore.logEvent("season_created", { goals: goals.filter((g) => g.text.trim()).length });
-    await onboardingStore.setTabs(tabs);
+    // Not worth stopping for: the season is saved (a retry would add a second one), and the
+    // tabs only pick the first-log examples, which fall back to general ones.
+    await onboardingStore.setTabs(tabs).catch(() => {});
     onDone(await applyStartingTabs(tabs));
   };
 

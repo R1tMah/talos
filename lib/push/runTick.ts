@@ -7,7 +7,10 @@ import { digestDue } from "./digestDue";
 import { digestPayload } from "./digestPayload";
 import { inQuietHours } from "./inQuietHours";
 import { isOverdue } from "./isOverdue";
+import { entryTables } from "../onboarding/entryTables";
+import { logicalDayStart } from "./logicalDayStart";
 import { newChessGames } from "./newChessGames";
+import { nudgePayload } from "./nudgePayload";
 import { overduePayload, type OverdueItem } from "./overduePayload";
 import { repeatDue } from "./repeatDue";
 import { sendPush, type PushSub } from "./sendPush";
@@ -15,7 +18,7 @@ import type { PushPayload } from "./types";
 import { wallClock } from "./wallClock";
 import { wallHM } from "./wallHM";
 
-type Kind = "overdue" | "digest" | "chess";
+type Kind = "overdue" | "digest" | "chess" | "nudge";
 
 export interface TickResult {
   why?: "no devices" | "quiet";
@@ -44,7 +47,8 @@ export interface TickClients {
  * theirs, and logged in push_log so it isn't sent again before it should be. In quiet hours
  * nothing is sent and nothing is marked, so whatever was due goes out on the first tick
  * after they end. A kind that fails is reported in `errors` and doesn't stop the others.
- * Without fetchChess (no chess.com username in their settings) chess is skipped.
+ * Without fetchChess (no chess.com username in their settings) chess is skipped. The nudge's
+ * hour is onboarding.nudge_hour; null means no nudge.
  */
 export async function runTick(
   { userId, db, svc }: TickClients, now: Date, fetchChess: ((now: Date) => Promise<ChessGame[]>) | null,
@@ -130,6 +134,30 @@ export async function runTick(
     // Nothing to apply to: nothing is sent, but the day is done, so a posting added in the
     // next hour doesn't set it off late.
     if (!payload || (await send(payload))) await log("digest", [key]);
+  });
+
+  await attempt("nudge", async () => {
+    const row = await db.from("onboarding").select("nudge_hour").maybeSingle();
+    if (row.error) throw new Error("couldn't read onboarding");
+    const hour = row.data?.nudge_hour;
+    if (hour == null) return;
+    const recent = must(
+      await db.from("push_log").select("item_key").eq("kind", "nudge").gte("sent_at", new Date(now.getTime() - 3 * 86_400_000).toISOString()),
+      "push_log",
+    );
+    const sentKeys = new Set(recent.map((r) => r.item_key));
+    const key = digestDue(wall, `${String(hour).padStart(2, "0")}:00`, quiet, (k) => sentKeys.has(k));
+    if (!key) return;
+    const since = logicalDayStart(tz, now);
+    const reads = await Promise.all(entryTables.map(async (t) => {
+      const { count, error } = await db.from(t).select("id", { count: "exact", head: true }).is("deleted_at", null).gte("created_at", since);
+      return { count, error };
+    }));
+    // Unlike the first-entry poll, one failed read is enough to hold off: it may hold the entry.
+    const logged = reads.some((r) => !r.error && (r.count ?? 0) > 0);
+    if (!logged && reads.some((r) => r.error)) throw new Error("couldn't read today's entries");
+    // Something's logged: the day is done without a send, so a later entry deletion can't set it off.
+    if (logged || (await send(nudgePayload(), 3 * 3600))) await log("nudge", [key]);
   });
 
   if (!fetchChess || !cfg.chess_on) await clearChess();

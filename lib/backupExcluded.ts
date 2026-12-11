@@ -20,6 +20,9 @@ export const BACKUP_EXCLUDED: Record<string, string> = {
   app_errors: "Error log for the owner (Settings > Errors): every user's crashes, kept 30 days. Not anyone's entries.",
   future_letter_ids: "Server bookkeeping for letter pictures. The owner's session has no access to this table by design.",
   account_deletions: "The owner's log of deleted accounts (an id, when, and counts); it describes users who no longer exist, not entries.",
+  onboarding: "Where this account is in first-time setup, and the hour of the nothing-logged nudge (set again in Settings > Notifications).",
+  onboarding_events: "What people did during first-time setup, for the owner to look at; nobody else can read them.",
+  invites: "The owner's list of who may sign up: account administration, not entries.",
   user_features: "Which features are switched on for this account (Google, Plaid, Portfolio, custom tools): account settings, set in Settings, not entries.",
   account_access: "Whether the owner has paused this account or revoked its connector tokens: set by the owner, not entries.",
 };

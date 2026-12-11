@@ -8,8 +8,14 @@
 
 import { normalizeBase, validToken, DEFAULT_BASE } from "./settings.js";
 import { liveTarget, looksLikePdf, MAX_PDF_BYTES, overleafPdfUrl, resumeEndpoint } from "./resumeWatch.js";
+import { handleExternal } from "./connect.js";
 
 let busy = false;
+
+chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
+  handleExternal(message, sender, chrome.storage.local, chrome.runtime.getManifest().version).then(sendResponse, () => sendResponse({ ok: false, error: "storage" }));
+  return true;
+});
 
 chrome.downloads.onChanged.addListener((delta) => {
   if (!delta.state || delta.state.current !== "complete" || busy) return;
@@ -52,7 +58,7 @@ async function attachFrom(downloadId) {
   if (!target) return;
   const job = `${target.company}, ${target.role}`;
   const s = await settings();
-  if (!validToken(s.token)) return notify("Set your TALOS token in the extension's Options to attach resumes.");
+  if (!validToken(s.token)) return notify("Connect the extension in TALOS (Settings > Extension) to attach resumes.");
 
   let pdf;
   try {
@@ -73,7 +79,7 @@ async function attachFrom(downloadId) {
     return notify(`It isn't known whether the resume was attached to ${job}. Check it in TALOS.`);
   }
   const { http, data } = out;
-  if (http === 401) return notify("Token missing or revoked. Create one in TALOS Settings > Extension and paste it in Options.");
+  if (http === 401) return notify("Token missing or revoked. Connect the extension again in TALOS Settings > Extension.");
   switch (data.status) {
     case "saved":
       return notify(`Resume attached to ${job}${data.pdf_name ? ` as ${data.pdf_name}` : ""}.`, data.action_id || null);

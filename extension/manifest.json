@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Send this job to TALOS",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Save a job posting to your TALOS to-apply list or applications, then attach the resume you download from Overleaf.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvLXg4VBWWfVwwdLi+KuXcz4Vi8rscYxdIa6KiwPRV3KTxHLiIq0hPIhMGeuaFhNW9gDHBZAoY0XNQQIV/JuOHe9gEW8H28+xD3QCidyJbgZjRduH25FT5mxskirKiyls7gOOA/donoUiy9H7ezW2Kxyf0ig/ATwQEqQI8KmzDCm4XVb+oBrUUS4Wn84xVt5odWrJF7837L7Ll43L7+pU20TA4fJH9hIxqUdbuK4K8M6k1egZZV/eC+LwJxHcpf9T1nJUpeemKkwiCKgkw8AnnlDoVNQQUUAFq7X2/k7qk9tZUexrP3xveusmuUBlTCPROGdcxRHVVoq1zbpKqAjzTwIDAQAB",
   "permissions": [
     "activeTab",
     "scripting",
@@ -33,5 +34,11 @@
   },
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; base-uri 'none'; form-action 'none'"
+  },
+  "externally_connectable": {
+    "matches": [
+      "https://talos-ap6p.vercel.app/*",
+      "http://localhost:3000/*"
+    ]
   }
 }

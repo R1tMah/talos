@@ -143,7 +143,7 @@ describe("manifest and permissions (spec 6)", () => {
   });
   it("its one background worker is background.js; no content scripts, nothing web-accessible, no remote code", () => {
     expect(manifest.background).toEqual({ service_worker: "background.js", type: "module" });
-    for (const k of ["content_scripts", "web_accessible_resources", "externally_connectable"]) expect(manifest[k]).toBeUndefined();
+    for (const k of ["content_scripts", "web_accessible_resources"]) expect(manifest[k]).toBeUndefined();
     expect(manifest.content_security_policy.extension_pages).toMatch(/script-src 'self'/);
     for (const f of readdirSync(dir).filter((x) => x.endsWith(".html"))) {
       for (const m of read(f).matchAll(/<(?:script|link)[^>]*(?:src|href)="([^"]+)"/g)) expect(m[1]).not.toMatch(/^(https?:)?\/\//);

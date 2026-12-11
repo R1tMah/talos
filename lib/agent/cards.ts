@@ -30,7 +30,8 @@ export type ChatCard =
   | { kind: "warning"; detail: string; proposalId: string; text: string; title?: string; action?: string; resolved?: "saved" | "edit" }
   | { kind: "confirm"; title: string; changes: Change[]; proposalId: string; resolved?: "confirmed" | "cancelled" }
   | { kind: "missing"; title: string; missing: MissingField[]; proposalId: string; resolved?: "filled" | "cancelled" }
-  | { kind: "failed"; detail?: string }
+  // `message`: shown as is, in place of "Failed" (the spending cap's "limit reached").
+  | { kind: "failed"; detail?: string; message?: string }
   // End of day: what will be saved, waiting on Save EOD (lib/eod.ts, /api/eod).
   // `reminders`: open ones due today or overdue, to tick off on the card.
   | {

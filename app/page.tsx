@@ -25,7 +25,8 @@ const tabName = (k: ChatTab) => CHAT_TABS.find((t) => t.key === k)!.label;
 async function post<T>(url: string, body: unknown): Promise<T | null> {
   try {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    return res.ok ? ((await res.json()) as T) : null;
+    // A 429 from the spending cap carries a card saying so; the per-minute 429 a bare "failed".
+    return res.ok || res.status === 429 ? ((await res.json()) as T) : null;
   } catch {
     return null;
   }

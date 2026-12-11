@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { userDb } from "@/lib/agent/server";
-import { logUsage } from "@/lib/learning/server";
+import { overCapResponse } from "@/lib/claude/overCapResponse";
+import { assertUnderCap } from "@/lib/claude/assertUnderCap";
 import { writeMock } from "@/lib/mock/engine";
 import { areasFor } from "@/lib/mock/score";
 import { mockModels, mocksCapped, MOCKS_PER_DAY } from "@/lib/mock/server";
@@ -37,6 +38,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "That file isn't a PDF, or it's over 3 MB." }, { status: 400 });
   }
   if (await mocksCapped(db)) return NextResponse.json({ error: `That's ${MOCKS_PER_DAY} mocks in the last day. Try again tomorrow.` }, { status: 429 });
+  try {
+    await assertUnderCap(db);
+  } catch (e) {
+    const capped = overCapResponse(e);
+    if (capped) return capped;
+    throw e;
+  }
 
   const pdfName = pdf && typeof pdfIn?.name === "string" ? pdfIn.name.slice(0, 200) : null;
   const row = await db.from("mock_sessions").insert({ company, role, include_fit: includeFit, context, pdf_name: pdfName }).select("id").single();
@@ -46,8 +54,15 @@ export async function POST(req: Request) {
   const drop = () => db.from("mock_sessions").update({ deleted_at: new Date().toISOString() }).eq("id", sessionId);
 
   const { architect } = await mockModels(db);
-  const res = await writeMock(architect, { company, role, areas: areasFor(includeFit), context, pdf });
-  if (res.message) await logUsage(db, res.message);
+  let res: Awaited<ReturnType<typeof writeMock>>;
+  try {
+    res = await writeMock(db, architect, { company, role, areas: areasFor(includeFit), context, pdf });
+  } catch (e) {
+    await drop();
+    const capped = overCapResponse(e);
+    if (capped) return capped;
+    throw e;
+  }
   if (!res.ok) {
     await drop();
     return NextResponse.json({ error: res.error }, { status: 502 });

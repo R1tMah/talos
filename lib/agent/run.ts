@@ -5,7 +5,7 @@
 //
 // The model's only output that matters is its tool calls. Its text is discarded.
 
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
 import { fmtDay } from "@/lib/date";
 import { CHAT_TABS, type TabKey } from "@/lib/tabs";
 import { archivedMessage, loadArchived, tabOf } from "./archive";
@@ -16,6 +16,8 @@ import { isLiftoffCsv } from "@/lib/liftoff";
 import { withOwnerLists } from "./withOwnerLists";
 import { TOOL_FEATURE } from "./toolFeature";
 import { callerFeatureOn } from "@/lib/features/callerFeatureOn";
+import { callClaude } from "@/lib/claude/callClaude";
+import { OverCapError } from "@/lib/claude/OverCapError";
 import { chainEventStarts, LONG_TERM_NAMED, MODEL_TOOLS, TOOLS, type Check, type Ctx, type Resolved } from "./tools";
 
 export const MODEL = "claude-haiku-5-5";
@@ -170,27 +172,10 @@ Something recommended to the owner (a book, show, album, restaurant, trip, hobby
 
 If nothing fits, or you would be guessing, call no_match with your best readings. Always respond with tool calls only.`;
 
-/** Records the call's token counts for Settings > API usage. Never fails the chat. */
-export async function logUsage(ctx: Pick<Ctx, "db">, res: Anthropic.Message) {
-  try {
-    const u = res.usage;
-    const { error } = await ctx.db.from("api_usage").insert({
-      model: res.model ?? MODEL,
-      input_tokens: u.input_tokens ?? 0,
-      output_tokens: u.output_tokens ?? 0,
-      cache_creation_input_tokens: u.cache_creation_input_tokens ?? 0,
-      cache_read_input_tokens: u.cache_read_input_tokens ?? 0,
-    });
-    if (error) console.error(`[agent] usage not logged: ${error.message}`);
-  } catch (e) {
-    console.error(`[agent] usage not logged: ${String((e as Error).message ?? e).slice(0, 200)}`);
-  }
-}
-
-let client: Anthropic | null = null;
-export const anthropic = () => (client ??= new Anthropic({ timeout: 20_000, maxRetries: 1 }));
-
-/** One model call for a message. `only` limits the tools (plus no_match) beyond what a tab chip would. */
+/**
+ * One model call for a message. `only` limits the tools (plus no_match) beyond what a tab chip
+ * would. Null when the model fails; OverCapError when the user is over their spending cap.
+ */
 export async function callModel(ctx: Ctx, only?: readonly string[]): Promise<Call[] | null> {
   const foodName = new Map(ctx.foods.map((f) => [f.id, f.name]));
   const meals = ctx.meals.length
@@ -214,7 +199,7 @@ export async function callModel(ctx: Ctx, only?: readonly string[]): Promise<Cal
         .join("\n")
     : "(none)";
   try {
-    const res = await anthropic().messages.create({
+    const res = await callClaude(ctx.db, 20_000, (c) => c.messages.create({
       model: MODEL,
       max_tokens: 4000,
       output_config: { effort: "low" },
@@ -236,8 +221,7 @@ export async function callModel(ctx: Ctx, only?: readonly string[]): Promise<Cal
           }\n</context>\n\n<message>\n${ctx.text}\n</message>`,
         },
       ],
-    });
-    await logUsage(ctx, res);
+    }));
     if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") {
       console.error(`[agent] model stopped: ${res.stop_reason}`);
       return null;
@@ -246,6 +230,7 @@ export async function callModel(ctx: Ctx, only?: readonly string[]): Promise<Cal
       .filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use")
       .map((b) => ({ name: b.name, input: (b.input ?? {}) as Record<string, unknown> }));
   } catch (e) {
+    if (e instanceof OverCapError) throw e;
     // Status and message only; never the request (it holds the owner's text) or the key.
     const err = e as { status?: number; message?: string };
     console.error(`[agent] model call failed: ${err.status ?? ""} ${String(err.message ?? e).slice(0, 300)}`);

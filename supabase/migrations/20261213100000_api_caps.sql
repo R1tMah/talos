@@ -64,7 +64,7 @@ grant execute on function public.set_api_caps(uuid, numeric, numeric) to authent
 -- (a session, or a server client acting as the user); only the owner may name someone else.
 -- Security definer to read the owner flag and, for the owner, other users' rows.
 --
--- Returns { user_id, owner, custom, daily_cap, monthly_cap, day_start, day_end, month_start,
+-- Returns { user_id, owner, timezone, custom, daily_cap, monthly_cap, day_start, day_end, month_start,
 -- month_end, usage: [{ model, long, today, calls, input_tokens, output_tokens,
 -- cache_creation_input_tokens, cache_read_input_tokens }] }. Caps are null for no cap.
 create function public.api_budget(p_user uuid default null, p_long_above jsonb default '{}')
@@ -122,6 +122,7 @@ begin
   return jsonb_build_object(
     'user_id', v_user,
     'owner', v_owner,
+    'timezone', v_tz,
     'custom', v_caps.user_id is not null,
     'daily_cap', case when v_owner then null when v_caps.user_id is not null then v_caps.daily_usd else 2 end,
     'monthly_cap', case when v_owner then null when v_caps.user_id is not null then v_caps.monthly_usd else 20 end,

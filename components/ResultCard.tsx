@@ -203,7 +203,7 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
               <IconAlert />
             </span>
             <span className="rc-text" style={{ color: "var(--danger)" }}>
-              {card.detail ? `Failed: ${card.detail}` : "Failed"}
+              {card.message ?? (card.detail ? `Failed: ${card.detail}` : "Failed")}
             </span>
             {on?.retry && (
               <button type="button" className="btn btn-sm" onClick={on.retry}>

@@ -3,6 +3,9 @@
 // screens only ever render what was written here. Server-side only.
 
 import Anthropic from "@anthropic-ai/sdk";
+import type { Db } from "@/lib/agent/tools";
+import { callClaude } from "@/lib/claude/callClaude";
+import { OverCapError } from "@/lib/claude/OverCapError";
 import type { ModuleDraft } from "./types";
 
 export const ARCHITECT_MODEL = "claude-sonnet-5-5";
@@ -106,16 +109,14 @@ export function checkModules(list: unknown): ModuleDraft[] | string {
 
 // ---- The call ----------------------------------------------------------------------------
 
-let client: Anthropic | null = null;
-// Long outputs: streamed, with room for a slow first token; one retry on connection errors.
-const anthropic = () => (client ??= new Anthropic({ timeout: 280_000, maxRetries: 1 }));
-
 export type ArchitectResult<T> = { ok: true; value: T; message: Anthropic.Beta.BetaMessage } | { ok: false; error: string; message?: Anthropic.Beta.BetaMessage };
 
-async function callArchitect(system: string, user: string, schema: object): Promise<ArchitectResult<unknown>> {
+/** OverCapError when the user is over their spending cap. */
+async function callArchitect(db: Db, system: string, user: string, schema: object): Promise<ArchitectResult<unknown>> {
   let message: Anthropic.Beta.BetaMessage;
   try {
-    const stream = anthropic().beta.messages.stream({
+    // Long outputs: streamed, with room for a slow first token.
+    message = await callClaude(db, 280_000, (c) => c.beta.messages.stream({
       model: ARCHITECT_MODEL,
       max_tokens: 64000,
       // On a policy decline the API re-runs the request on a fallback model inside this call.
@@ -125,9 +126,9 @@ async function callArchitect(system: string, user: string, schema: object): Prom
       output_config: { effort: "high", format: { type: "json_schema", schema: schema as Record<string, unknown> } },
       system,
       messages: [{ role: "user", content: user }],
-    });
-    message = await stream.finalMessage();
+    }).finalMessage());
   } catch (e) {
+    if (e instanceof OverCapError) throw e;
     if (e instanceof Anthropic.RateLimitError) return { ok: false, error: "The model is busy right now. Try again in a minute." };
     if (e instanceof Anthropic.APIError) return { ok: false, error: `The model call failed (${e.status ?? "network"}).` };
     return { ok: false, error: "The model call failed." };
@@ -158,9 +159,9 @@ const scheduleLine = (cadence: string, deadline?: { date: string; sessions: numb
     : `Schedule: ${cadence}, one module per session.`;
 
 /** A whole new curriculum. */
-export async function designCurriculum(input: DesignInput): Promise<ArchitectResult<{ title: string; goal: string; modules: ModuleDraft[] }>> {
+export async function designCurriculum(db: Db, input: DesignInput): Promise<ArchitectResult<{ title: string; goal: string; modules: ModuleDraft[] }>> {
   const user = `Topic: ${input.topic}\n\nWhere I'm starting from: ${input.context || "(not given)"}\n\n${scheduleLine(input.cadenceLabel, input.deadline)}`;
-  const res = await callArchitect(CREATE_SYSTEM, user, CURRICULUM_SCHEMA);
+  const res = await callArchitect(db, CREATE_SYSTEM, user, CURRICULUM_SCHEMA);
   if (!res.ok) return res;
   const v = res.value as { title?: unknown; goal?: unknown; modules?: unknown };
   const modules = checkModules(v.modules);
@@ -183,7 +184,7 @@ export interface RecalibrateInput {
 }
 
 /** Gentler replacements for the stuck module and everything after it. */
-export async function recalibrate(input: RecalibrateInput): Promise<ArchitectResult<ModuleDraft[]>> {
+export async function recalibrate(db: Db, input: RecalibrateInput): Promise<ArchitectResult<ModuleDraft[]>> {
   const mod = (m: ModuleDraft) => `## ${m.title}\nObjective: ${m.objective}\nBullets:\n${m.bullets.map((b) => `- ${b}`).join("\n")}\nDiagram:\n${m.diagram}`;
   const chat = input.transcript.length
     ? input.transcript.map((t) => `${t.role === "user" ? "Learner" : "Tutor"}: ${t.content}`).join("\n\n")
@@ -199,7 +200,7 @@ export async function recalibrate(input: RecalibrateInput): Promise<ArchitectRes
         `Fit the new modules into at most ${Math.max(1, input.deadline.sessions)} if you can; if gentler steps truly need more, use what's needed and keep the count as low as you can.`
       : "",
   ].filter(Boolean).join("\n\n");
-  const res = await callArchitect(RECALIBRATE_SYSTEM, user, RECALIBRATION_SCHEMA);
+  const res = await callArchitect(db, RECALIBRATE_SYSTEM, user, RECALIBRATION_SCHEMA);
   if (!res.ok) return res;
   const modules = checkModules((res.value as { modules?: unknown }).modules);
   if (typeof modules === "string") return { ok: false, error: `The new modules weren't usable: ${modules}.`, message: res.message };

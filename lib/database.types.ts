@@ -116,6 +116,12 @@ export type Database = {
           },
         ]
       }
+      api_caps: {
+        Row: { daily_usd: number | null; monthly_usd: number | null; updated_at: string; user_id: string }
+        Insert: { daily_usd?: number | null; monthly_usd?: number | null; updated_at?: string; user_id?: string }
+        Update: { daily_usd?: number | null; monthly_usd?: number | null; updated_at?: string; user_id?: string }
+        Relationships: []
+      }
       api_usage: {
         Row: {
           cache_creation_input_tokens: number
@@ -3522,6 +3528,14 @@ export type Database = {
       set_account_disabled: {
         Args: { p_user: string; p_disabled: boolean; p_reason?: string | null }
         Returns: Database["public"]["Tables"]["account_access"]["Row"]
+      }
+      set_api_caps: {
+        Args: { p_user: string; p_daily: number | null; p_monthly: number | null }
+        Returns: Database["public"]["Tables"]["api_caps"]["Row"]
+      }
+      api_budget: {
+        Args: { p_user?: string; p_long_above?: Json }
+        Returns: Json
       }
       owner_user_overview: {
         Args: { p_since: string }

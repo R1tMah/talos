@@ -1,7 +1,6 @@
-// Learning, server side: the owner's date, usage logging, spend caps and keeping module
+// Learning, server side: the owner's date, call caps and keeping module
 // dates on the cadence. Everything runs as the logged-in owner (RLS applies).
 
-import type Anthropic from "@anthropic-ai/sdk";
 import type { Db } from "@/lib/agent/tools";
 import { logicalDateIn } from "@/lib/date";
 import { ARCHITECT_MODEL } from "./architect";
@@ -16,23 +15,6 @@ export const TUTOR_PER_HOUR = 40;
 export async function ownerTimezone(db: Db): Promise<string> {
   const { data } = await db.from("settings").select("timezone").eq("id", 1).single();
   return data?.timezone ?? "America/New_York";
-}
-
-/** Records a call's tokens for Settings > API usage. Never throws. */
-export async function logUsage(db: Db, message: Pick<Anthropic.Message, "model" | "usage"> | Pick<Anthropic.Beta.BetaMessage, "model" | "usage">) {
-  try {
-    const u = message.usage;
-    const { error } = await db.from("api_usage").insert({
-      model: message.model,
-      input_tokens: u.input_tokens ?? 0,
-      output_tokens: u.output_tokens ?? 0,
-      cache_creation_input_tokens: u.cache_creation_input_tokens ?? 0,
-      cache_read_input_tokens: u.cache_read_input_tokens ?? 0,
-    });
-    if (error) console.error(`[learning] usage not logged: ${error.message}`);
-  } catch (e) {
-    console.error(`[learning] usage not logged: ${String((e as Error).message ?? e).slice(0, 200)}`);
-  }
 }
 
 const dayAgo = () => new Date(Date.now() - 86_400_000).toISOString();

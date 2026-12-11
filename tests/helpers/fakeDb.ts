@@ -3,6 +3,7 @@
 // answered by per-test handlers (or a generic "saved" reply).
 
 import type { Ctx, Db, LibFood, SavedMeal } from "@/lib/agent/tools";
+import type { Budget } from "@/lib/claude/Budget";
 import { ownerListRows } from "./ownerListRows";
 
 type Row = Record<string, unknown>;
@@ -16,9 +17,17 @@ export interface FakeDb {
   writes: () => { fn: string; args: Record<string, unknown> }[];
 }
 
-const READ_RPCS = new Set(["lc_lookup", "targets_for", "is_owner", "leetcode_counts", "spend_category_for"]);
+const READ_RPCS = new Set(["lc_lookup", "targets_for", "is_owner", "leetcode_counts", "spend_category_for", "api_budget"]);
+
+/** api_budget() for a user with no usage yet: the owner unless `over` says otherwise (lib/claude/Budget.ts). */
+export const budgetOf = (over: Partial<Budget> = {}): Budget => ({
+  user_id: "owner", owner: true, timezone: "America/New_York", custom: false, daily_cap: null, monthly_cap: null,
+  day_start: "2026-10-11T08:00:00Z", day_end: "2026-10-12T08:00:00Z", month_start: "2026-10-01T08:00:00Z", month_end: "2026-11-01T08:00:00Z",
+  usage: [], ...over,
+});
 
 function query(rows: Row[]) {
+  const table = rows;
   let out = [...rows];
   const b: Record<string, unknown> = {};
   const chain = (fn: (xs: Row[]) => Row[]) => {
@@ -29,6 +38,10 @@ function query(rows: Row[]) {
     new RegExp(`^${pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*")}$`, "i").test(String(v ?? ""));
   Object.assign(b, {
     select: () => b,
+    insert: (row: Row | Row[]) => {
+      table.push(...(Array.isArray(row) ? row : [row]));
+      return b;
+    },
     eq: (c: string, v: unknown) => chain((xs) => xs.filter((r) => r[c] === v)),
     neq: (c: string, v: unknown) => chain((xs) => xs.filter((r) => r[c] !== v)),
     is: (c: string, v: unknown) => chain((xs) => xs.filter((r) => (v === null ? r[c] == null : r[c] === v))),
@@ -65,11 +78,12 @@ export function fakeDb(opts: { tables?: Record<string, Row[]>; rpc?: Record<stri
     spend_categories: ownerListRows("spend"), application_statuses: ownerListRows("status"), experience_categories: ownerListRows("experience"), ...opts.tables,
   };
   const db = {
-    from: (t: string) => query(tables[t] ?? []),
+    from: (t: string) => query((tables[t] ??= [])),
     rpc: async (fn: string, args: Record<string, unknown> = {}) => {
       rpcs.push({ fn, args });
       if (opts.rpc?.[fn]) return { data: opts.rpc[fn](args), error: null };
       if (fn === "lc_lookup") return { data: [], error: null };
+      if (fn === "api_budget") return { data: budgetOf(), error: null };
       if (fn === "spend_category_for") {
         const live = tables.spend_categories.find((c) => c.key === args.p_key && c.deleted_at == null);
         return { data: live?.name ?? "Other", error: null };

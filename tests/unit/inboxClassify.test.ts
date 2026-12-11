@@ -8,7 +8,8 @@ const create = async (body: (typeof sent)[number]) => {
   sent.push(body);
   return reply();
 };
-vi.mock("@/lib/agent/run", () => ({ anthropic: () => ({ messages: { create } }), logUsage: vi.fn(), MODEL: "m" }));
+vi.mock("@/lib/agent/run", () => ({ MODEL: "m" }));
+vi.mock("@/lib/claude/callClaude", () => ({ callClaude: (_db: unknown, _t: number, call: (c: unknown) => unknown) => call({ messages: { create } }) }));
 const { classify } = await import("@/lib/agent/inbox");
 
 const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;

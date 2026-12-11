@@ -7,7 +7,9 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { isEmailKind, type EmailKind } from "@/lib/inbox";
 import type { MailMessage } from "@/lib/google/gmail";
 import { wellFormed } from "@/lib/wellFormed";
-import { anthropic, logUsage, MODEL } from "./run";
+import { callClaude } from "@/lib/claude/callClaude";
+import { OverCapError } from "@/lib/claude/OverCapError";
+import { MODEL } from "./run";
 import type { Db } from "./tools";
 
 export interface Classified {
@@ -64,10 +66,13 @@ export function checkLabels(input: { email_type?: unknown; company_name?: unknow
   return { kind, company, role: roleSeen };
 }
 
-/** One model call per email. Null when the model can't be reached (try again next scan); an email the API refuses outright counts as irrelevant. */
+/**
+ * One model call per email. Null when the model can't be reached (try again next scan); an email
+ * the API refuses outright counts as irrelevant. OverCapError when the user is over their cap.
+ */
 export async function classify(db: Db, mail: MailMessage): Promise<Classified | null> {
   try {
-    const res = await anthropic().messages.create({
+    const res = await callClaude(db, 20_000, (c) => c.messages.create({
       model: MODEL,
       max_tokens: 1000,
       output_config: { effort: "low" },
@@ -78,12 +83,12 @@ export async function classify(db: Db, mail: MailMessage): Promise<Classified | 
         role: "user",
         content: wellFormed(`<email>\nFrom: ${mail.from}\nSubject: ${mail.subject}\n\n${mail.text.slice(0, MAX_TEXT)}\n</email>`),
       }],
-    });
-    await logUsage({ db }, res);
+    }));
     if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") return { kind: "irrelevant", company: null, role: null };
     const call = res.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use" && b.name === TOOL.name);
     return checkLabels((call?.input ?? {}) as Record<string, unknown>, mail);
   } catch (e) {
+    if (e instanceof OverCapError) throw e;
     const err = e as { status?: number; message?: string };
     console.error(`[inbox] model call failed: ${err.status ?? ""} ${String(err.message ?? e).slice(0, 200)}`);
     // A 400 is this email's request, not the model being down: sending it again fails the same

@@ -25,4 +25,5 @@ export const BACKUP_EXCLUDED: Record<string, string> = {
   invites: "The owner's list of who may sign up: account administration, not entries.",
   user_features: "Which features are switched on for this account (Google, Plaid, Portfolio, custom tools): account settings, set in Settings, not entries.",
   account_access: "Whether the owner has paused this account or revoked its connector tokens: set by the owner, not entries.",
+  api_caps: "This account's Claude spending caps: set by the owner in Settings > Users, not entries.",
 };

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { userDb } from "@/lib/agent/server";
-import { logUsage } from "@/lib/learning/server";
+import { overCapResponse } from "@/lib/claude/overCapResponse";
 import { gradeAnswer } from "@/lib/mock/engine";
 import { finalScore, yapPenalty, type Rubric } from "@/lib/mock/score";
 import { gradesCapped, GRADES_PER_DAY, mockModels } from "@/lib/mock/server";
@@ -37,8 +37,14 @@ export async function POST(req: Request) {
 
   const { grader } = await mockModels(db);
   const rubric = q.data.rubric as unknown as Rubric;
-  const res = await gradeAnswer(grader, { company: session.company, role: session.role, bucket: q.data.area, question: q.data.question, rubric, transcription });
-  if (res.message) await logUsage(db, res.message);
+  let res: Awaited<ReturnType<typeof gradeAnswer>>;
+  try {
+    res = await gradeAnswer(db, grader, { company: session.company, role: session.role, bucket: q.data.area, question: q.data.question, rubric, transcription });
+  } catch (e) {
+    const capped = overCapResponse(e);
+    if (capped) return capped;
+    throw e;
+  }
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: 502 });
 
   const target = q.data.target_time_seconds;

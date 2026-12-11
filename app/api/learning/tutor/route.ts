@@ -1,16 +1,16 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { userDb } from "@/lib/agent/server";
-import { logUsage, reschedule, tutorCapped, TUTOR_PER_HOUR } from "@/lib/learning/server";
+import { reschedule, tutorCapped, TUTOR_PER_HOUR } from "@/lib/learning/server";
 import { ALREADY_COMPLETE, COMPLETE_TOOL, TUTOR_MODEL, tutorSystem } from "@/lib/learning/tutor";
 import { toCurriculum, toModule, type TutorEvent } from "@/lib/learning/types";
 import { logCaught } from "@/lib/errors/logCaught";
+import { assertUnderCap } from "@/lib/claude/assertUnderCap";
+import { callClaude } from "@/lib/claude/callClaude";
+import { OverCapError } from "@/lib/claude/OverCapError";
 
 export const maxDuration = 60;
 
 const MAX_LENGTH = 2000;
-
-let client: Anthropic | null = null;
-const anthropic = () => (client ??= new Anthropic({ timeout: 45_000, maxRetries: 1 }));
 
 const json = (status: number, message: string) =>
   new Response(JSON.stringify({ type: "error", message } satisfies TutorEvent) + "\n", { status, headers: { "Content-Type": "application/x-ndjson" } });
@@ -46,6 +46,14 @@ export async function POST(req: Request) {
   if (curRow.error || earlier.error || history.error) return json(500, "Couldn't load the lesson.");
   const cur = toCurriculum(curRow.data);
 
+  try {
+    await assertUnderCap(db);
+  } catch (e) {
+    if (e instanceof OverCapError) return json(429, e.message);
+    await logCaught(req, e);
+    return json(500, "Couldn't check your Claude limit. Try again.");
+  }
+
   const saved = await db.from("module_messages").insert({ module_id: moduleId, role: "user", content: text });
   if (saved.error) return json(500, "Couldn't save your message.");
 
@@ -73,26 +81,29 @@ export async function POST(req: Request) {
       try {
         // At most two rounds: a reply that calls the tool, then the words after it.
         for (let round = 0; round < 2; round++) {
-          const s = anthropic().messages.stream({
-            model: TUTOR_MODEL,
-            max_tokens: 8000,
-            output_config: { effort: "low" },
-            system,
-            messages,
-            ...(wasComplete ? {} : { tools: [COMPLETE_TOOL] }),
-          });
-          s.on("text", (delta) => {
-            reply += delta;
-            send({ type: "text", text: delta });
-          });
           let message: Anthropic.Message;
           try {
-            message = await s.finalMessage();
+            message = await callClaude(db, 45_000, (c) => {
+              const s = c.messages.stream({
+                model: TUTOR_MODEL,
+                max_tokens: 8000,
+                output_config: { effort: "low" },
+                system,
+                messages,
+                ...(wasComplete ? {} : { tools: [COMPLETE_TOOL] }),
+              });
+              s.on("text", (delta) => {
+                reply += delta;
+                send({ type: "text", text: delta });
+              });
+              return s.finalMessage();
+            });
           } catch (e) {
-            if (e instanceof Anthropic.APIError) throw e;
-            break; // the tool input couldn't be parsed: end the turn with what was said
+            if (e instanceof Anthropic.APIError || (e instanceof OverCapError && round === 0)) throw e;
+            // The tool input couldn't be parsed, or the cap was reached after the first round:
+            // end the turn with what was said.
+            break;
           }
-          await logUsage(db, message);
           if (message.stop_reason === "refusal") break;
           const call = message.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use" && b.name === COMPLETE_TOOL.name);
           if (!call || message.stop_reason !== "tool_use") break;
@@ -120,9 +131,12 @@ export async function POST(req: Request) {
         if (reply.trim()) await db.from("module_messages").insert({ module_id: moduleId, role: "assistant", content: reply.trim() });
         send({ type: "done" });
       } catch (e) {
-        await logCaught(req, e);
+        if (!(e instanceof OverCapError)) await logCaught(req, e);
         if (reply.trim()) await db.from("module_messages").insert({ module_id: moduleId, role: "assistant", content: reply.trim() });
-        send({ type: "error", message: e instanceof Anthropic.RateLimitError ? "The tutor is busy. Try again in a moment." : "The tutor couldn't answer. Try again." });
+        send({
+          type: "error",
+          message: e instanceof OverCapError ? e.message : e instanceof Anthropic.RateLimitError ? "The tutor is busy. Try again in a moment." : "The tutor couldn't answer. Try again.",
+        });
       } finally {
         controller.close();
       }

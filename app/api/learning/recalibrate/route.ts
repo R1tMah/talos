@@ -3,7 +3,8 @@ import { userDb } from "@/lib/agent/server";
 import { recalibrate } from "@/lib/learning/architect";
 import { logicalDateIn } from "@/lib/date";
 import { sessionsBetween } from "@/lib/learning/schedule";
-import { architectCapped, ARCHITECT_PER_DAY, insertModules, logUsage, ownerTimezone, reschedule } from "@/lib/learning/server";
+import { architectCapped, ARCHITECT_PER_DAY, insertModules, ownerTimezone, reschedule } from "@/lib/learning/server";
+import { overCapResponse } from "@/lib/claude/overCapResponse";
 import { toCurriculum, toModule, type LearningModule, type ModuleDraft } from "@/lib/learning/types";
 
 export const maxDuration = 300;
@@ -51,15 +52,21 @@ export async function POST(req: Request) {
     ? { date: cur.targetDate, sessions: sessionsBetween(cur.cadence, today, cur.targetDate) }
     : null;
 
-  const res = await recalibrate({
-    topic: cur.topic, context: cur.context, title: cur.title ?? cur.topic, goal: cur.goal ?? "",
-    finished: live.filter((m) => m.completedAt && m.id !== stuck.id).map((m) => m.title),
-    stuck: draftOf(stuck),
-    transcript: chat.data.map((c) => ({ role: c.role as "user" | "assistant", content: c.content })),
-    remaining: remaining.map(draftOf),
-    deadline,
-  });
-  if (res.message) await logUsage(db, res.message);
+  let res: Awaited<ReturnType<typeof recalibrate>>;
+  try {
+    res = await recalibrate(db, {
+      topic: cur.topic, context: cur.context, title: cur.title ?? cur.topic, goal: cur.goal ?? "",
+      finished: live.filter((m) => m.completedAt && m.id !== stuck.id).map((m) => m.title),
+      stuck: draftOf(stuck),
+      transcript: chat.data.map((c) => ({ role: c.role as "user" | "assistant", content: c.content })),
+      remaining: remaining.map(draftOf),
+      deadline,
+    });
+  } catch (e) {
+    const capped = overCapResponse(e);
+    if (capped) return capped;
+    throw e;
+  }
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: 502 });
 
   // Replace the stuck module (unless it was finished) and everything still to come.

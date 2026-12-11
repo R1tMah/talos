@@ -1,10 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { userDb } from "@/lib/agent/server";
-import { logUsage } from "@/lib/learning/server";
 import { checkLabelReply } from "@/lib/labelScan/labelReading";
 import { LABEL_MODEL, LABEL_PROMPT, LABEL_SCHEMA } from "@/lib/labelScan/labelPrompt";
 import type { LabelResult } from "@/lib/labelScan/labelResult";
 import { logCaught } from "@/lib/errors/logCaught";
+import { callClaude } from "@/lib/claude/callClaude";
+import { OverCapError } from "@/lib/claude/OverCapError";
 
 export const maxDuration = 30;
 
@@ -12,9 +13,6 @@ const PER_HOUR = 30;
 // The client sends ~200 KB; anything far past that didn't come from the sheet.
 const MAX_BYTES = 3_000_000;
 const TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
-
-let client: Anthropic | null = null;
-const anthropic = () => (client ??= new Anthropic({ timeout: 25_000, maxRetries: 1 }));
 
 // Scans leave no row of their own (images aren't stored, and api_usage can't tell a scan
 // from a chat call without a schema change), so the cap counts in memory. It resets when
@@ -53,23 +51,24 @@ export async function POST(req: Request) {
 
   let message: Anthropic.Message;
   try {
-    message = await anthropic().messages.create({
+    const data = Buffer.from(await photo.arrayBuffer()).toString("base64");
+    message = await callClaude(db, 25_000, (c) => c.messages.create({
       model: LABEL_MODEL,
       max_tokens: 2000,
       output_config: { effort: "low", format: { type: "json_schema", schema: LABEL_SCHEMA } },
       messages: [{
         role: "user",
         content: [
-          { type: "image", source: { type: "base64", media_type: type, data: Buffer.from(await photo.arrayBuffer()).toString("base64") } },
+          { type: "image", source: { type: "base64", media_type: type, data } },
           { type: "text", text: LABEL_PROMPT },
         ],
       }],
-    });
+    }));
   } catch (e) {
+    if (e instanceof OverCapError) return error(429, e.message);
     await logCaught(req, e);
     return error(502, e instanceof Anthropic.RateLimitError ? "The label reader is busy. Try again in a moment." : "Couldn't reach the label reader. Try again.");
   }
-  await logUsage(db, message);
 
   const text = message.stop_reason === "end_turn" ? message.content.find((b) => b.type === "text")?.text : undefined;
   let parsed: unknown = null;

@@ -6,6 +6,7 @@ import { logicalDateIn } from "@/lib/date";
 import { isEodTarget, isToolTarget, targetLabel, targetTab, type EodAnswer, type EodReminder, type EodTarget } from "@/lib/eod";
 import type { Json } from "@/lib/database.types";
 import { logCaught } from "@/lib/errors/logCaught";
+import { OverCapError } from "@/lib/claude/OverCapError";
 
 const PER_MINUTE = 20; // shared with /api/chat: both count message_log rows
 const MAX_LENGTH = 4000;
@@ -75,6 +76,7 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
   const reminders: EodReminder[] = (open.data ?? []).map((r) => ({ id: r.id, body: r.body, due: r.due_date }));
 
   let cards: ChatCard[];
+  let status = 200;
   try {
     const kept = answers?.filter((a) => !archived.has(targetTab(a.target))) ?? null;
     const draft = oneShot
@@ -104,11 +106,16 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
       }];
     }
   } catch (e) {
-    await logCaught(req, e);
-    cards = [{ kind: "failed" }];
+    if (e instanceof OverCapError) {
+      cards = [{ kind: "failed", message: e.message }];
+      status = 429;
+    } else {
+      await logCaught(req, e);
+      cards = [{ kind: "failed" }];
+    }
   }
 
   const response: ChatResponse = { cards };
   await db.from("message_log").update({ response: response as unknown as Json }).eq("id", logged.data.id);
-  return NextResponse.json(response);
+  return NextResponse.json(response, { status });
 }

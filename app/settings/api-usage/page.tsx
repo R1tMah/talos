@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
 import { StatCard } from "@/components/StatCard";
 import { ScreenHeader, Segmented } from "@/components/ui";
-import { fmtUsd, PRICES, totals, useApiUsage } from "@/lib/apiUsage";
+import { fmtUsd, totals, useApiUsage } from "@/lib/apiUsage";
+import { PRICES } from "@/lib/claude/PRICES";
 import { fmtNum, logicalToday } from "@/lib/date";
 
 type Period = "today" | "7d" | "30d" | "all";

@@ -22,6 +22,6 @@ export const OWNERSHIP_TABLES = [
 ];
 
 // Created with a user_id after that migration.
-export const LATER_TABLES = ["account_access", "app_errors", "feedback", "invites", "onboarding", "onboarding_events", "user_features"];
+export const LATER_TABLES = ["account_access", "api_caps", "app_errors", "feedback", "invites", "onboarding", "onboarding_events", "user_features"];
 
 export const OWNED_TABLES = [...OWNERSHIP_TABLES, ...LATER_TABLES];

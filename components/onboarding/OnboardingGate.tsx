@@ -52,7 +52,8 @@ export function OnboardingGate() {
     if (!o) return;
     offered.current = true;
     setOffer(o);
-    onboardingStore.setBanner("shown");
+    // Best effort: if it doesn't save, the banner shows once more next visit.
+    onboardingStore.setBanner("shown").catch(() => {});
     onboardingStore.logEvent("second_path_banner", { action: "shown", offer: o });
   }, [enabled, state, path]);
 
@@ -82,7 +83,8 @@ export function OnboardingGate() {
               type="button"
               className="ob-link"
               onClick={async () => {
-                await onboardingStore.setPath("connector");
+                // The first-log screen asks again if the path didn't save.
+                await onboardingStore.setPath("connector").catch(() => {});
                 await refresh();
                 router.push("/onboarding");
               }}
@@ -109,7 +111,7 @@ export function OnboardingGate() {
   if (offer && path === "/") {
     const close = (action: "dismissed" | "tapped") => {
       setOffer(null);
-      onboardingStore.setBanner("dismissed");
+      onboardingStore.setBanner("dismissed").catch(() => {});
       onboardingStore.logEvent("second_path_banner", { action, offer });
     };
     return (

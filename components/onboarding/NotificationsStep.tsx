@@ -71,7 +71,7 @@ export function NotificationsStep({ onDone }: { onDone: () => void }) {
         <button type="button" className="btn btn-primary btn-block" onClick={turnOn} disabled={busy || !canEnable}>
           {busy ? "Turning on…" : "Turn on"}
         </button>
-        <button type="button" className="btn btn-ghost btn-block" onClick={() => finish(null)} disabled={busy}>
+        <button type="button" className="btn btn-ghost btn-block" onClick={() => finish(null).catch(() => setError("Couldn't save that. Try again."))} disabled={busy}>
           Not now
         </button>
       </div>

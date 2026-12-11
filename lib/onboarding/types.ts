@@ -1,6 +1,5 @@
-// The seam between the onboarding screens and wherever their state lives. The screens only
-// talk to an OnboardingStore: localOnboardingStore now, a Supabase-backed one once the
-// multi-user backend lands (supabaseOnboardingStore.ts).
+// The seam between the onboarding screens and wherever their state lives (the database:
+// supabaseOnboardingStore.ts). The screens only talk to an OnboardingStore.
 
 /** Install and signup happen signed out; the rest are per user. "done" never shows onboarding. */
 export type OnboardingStep = "install" | "signup" | "season" | "tabs" | "first_log" | "notifications" | "done";

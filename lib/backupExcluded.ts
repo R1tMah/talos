@@ -18,5 +18,8 @@ export const BACKUP_EXCLUDED: Record<string, string> = {
   push_subscriptions: "Device addresses and keys for push notifications: they only work in the browser that made them, so a copy restores nothing.",
   push_log: "Server bookkeeping for push notifications: when each one was sent, so repeats wait their interval.",
   future_letter_ids: "Server bookkeeping for letter pictures. The owner's session has no access to this table by design.",
+  onboarding: "Where this account is in first-time setup, and the hour of the nothing-logged nudge (set again in Settings > Notifications).",
+  onboarding_events: "What people did during first-time setup, for the owner to look at; nobody else can read them.",
+  invites: "The owner's list of who may sign up: account administration, not entries.",
   user_features: "Which features are switched on for this account (Google, Plaid, Portfolio, custom tools): account settings, set in Settings, not entries.",
 };

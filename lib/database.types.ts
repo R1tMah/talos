@@ -2781,6 +2781,50 @@ export type Database = {
         Update: { enabled?: boolean; feature?: string; updated_at?: string; user_id?: string }
         Relationships: []
       }
+      onboarding: {
+        Row: {
+          banner: string
+          done_at: string | null
+          first_log_at: string | null
+          nudge_hour: number | null
+          path: string | null
+          started_at: string
+          step: string
+          tabs: string[]
+          user_id: string
+        }
+        Insert: { user_id?: string }
+        Update: {
+          banner?: string
+          done_at?: string | null
+          first_log_at?: string | null
+          nudge_hour?: number | null
+          path?: string | null
+          step?: string
+          tabs?: string[]
+        }
+        Relationships: []
+      }
+      onboarding_events: {
+        Row: { created_at: string; id: string; name: string; user_id: string | null; value: Json | null }
+        Insert: { name: string; user_id?: string | null; value?: Json | null }
+        Update: never
+        Relationships: []
+      }
+      invites: {
+        Row: {
+          code: string
+          deleted_at: string | null
+          email: string
+          id: string
+          invited_at: string
+          used_at: string | null
+          user_id: string
+        }
+        Insert: { email: string; user_id?: string }
+        Update: { deleted_at?: string | null }
+        Relationships: []
+      }
       weekly_email: {
         Row: {
           enabled: boolean
@@ -3402,6 +3446,12 @@ export type Database = {
       }
       finance_snapshot: { Args: never; Returns: undefined }
       // Feature switches (20261212110000_user_features).
+      update_onboarding: { Args: { p_changes: Json }; Returns: Json }
+      record_first_log: { Args: { p_path: string }; Returns: Json }
+      log_onboarding_event: { Args: { p_name: string; p_value?: Json | null }; Returns: undefined }
+      check_invite: { Args: { p_email: string; p_code?: string | null }; Returns: string }
+      add_invite: { Args: { p_email: string }; Returns: Json }
+      remove_invite: { Args: { p_id: string }; Returns: Json }
       set_feature: {
         Args: { p_feature: string; p_on: boolean }
         Returns: Json

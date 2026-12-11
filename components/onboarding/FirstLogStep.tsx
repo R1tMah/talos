@@ -18,6 +18,7 @@ export function FirstLogStep({ tabs, path, onLogged }: { tabs: string[]; path: L
   const router = useRouter();
   const { refresh } = useOnboardingState(false);
   const [connector, setConnector] = useState(path === "connector");
+  const [error, setError] = useState<string | null>(null);
 
   useFirstEntryPoll(connector, async () => {
     await onboardingStore.recordFirstLog("connector");
@@ -26,7 +27,9 @@ export function FirstLogStep({ tabs, path, onLogged }: { tabs: string[]; path: L
   });
 
   const chat = async (say?: string) => {
-    await onboardingStore.setPath("chat");
+    setError(null);
+    // Chat is only left open on this step once the path is saved: without it, it'd bounce back here.
+    if (!(await onboardingStore.setPath("chat").then(() => true, () => false))) return setError("Couldn't open Chat. Try again.");
     await refresh(); // so the gate lets Chat stay open instead of sending it back here
     // Chat fills its box from ?say= with onboarding on (app/page.tsx).
     router.push(say ? `/?say=${encodeURIComponent(say)}` : "/");
@@ -34,7 +37,8 @@ export function FirstLogStep({ tabs, path, onLogged }: { tabs: string[]; path: L
 
   const useConnector = async () => {
     setConnector(true);
-    await onboardingStore.setPath("connector");
+    // The steps show either way; the saved path only decides which screen a reopen lands on.
+    await onboardingStore.setPath("connector").catch(() => {});
   };
 
   if (connector) {
@@ -43,6 +47,7 @@ export function FirstLogStep({ tabs, path, onLogged }: { tabs: string[]; path: L
         <h2>Log from Claude or Gemini</h2>
         <ConnectorSteps />
         <p className="ob-waiting" role="status">Waiting for your first entry…</p>
+        {error && <p className="ob-error" role="alert">{error}</p>}
         <button type="button" className="ob-link" onClick={() => chat()}>
           Log here in Talos instead
         </button>
@@ -62,6 +67,7 @@ export function FirstLogStep({ tabs, path, onLogged }: { tabs: string[]; path: L
             </button>
           ))}
         </div>
+        {error && <p className="ob-error" role="alert">{error}</p>}
         <button type="button" className="btn btn-primary btn-block" onClick={() => chat()}>
           Log here
         </button>

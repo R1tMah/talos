@@ -7,9 +7,10 @@ import { startOfToday } from "./startOfToday";
 /**
  * While `active`, asks every 3 seconds whether today's first entry exists, and calls `onFound`
  * once when it does. Paused while the app is in the background (the connector path sends
- * people to Claude or Gemini), and checked again the moment it's back.
+ * people to Claude or Gemini), and checked again the moment it's back. If `onFound` fails (its
+ * save didn't go through), polling carries on, so it's tried again.
  */
-export function useFirstEntryPoll(active: boolean, onFound: () => void) {
+export function useFirstEntryPoll(active: boolean, onFound: () => void | Promise<void>) {
   const found = useRef(onFound);
   useEffect(() => {
     found.current = onFound;
@@ -31,9 +32,13 @@ export function useFirstEntryPoll(active: boolean, onFound: () => void) {
       busy = false;
       if (stopped) return;
       if (has) {
-        stopped = true;
-        found.current();
-        return;
+        busy = true;
+        const ok = await Promise.resolve().then(() => found.current()).then(() => true, () => false);
+        busy = false;
+        if (ok || stopped) {
+          stopped = true;
+          return;
+        }
       }
       timer = setTimeout(check, 3000);
     };

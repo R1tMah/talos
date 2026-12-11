@@ -8,7 +8,7 @@ export function errorFingerprint(message: string): string {
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<id>")
     .replace(/(https?:\/\/[^\s?#"']+)[?#][^\s"']*/gi, "$1")
     .replace(/"[^"\n]{0,200}"|'[^'\n]{0,200}'/g, "<v>")
-    .replace(/\b0x[0-9a-f]+\b|\b[0-9a-f]{16,}\b/gi, "<hex>")
+    .replace(/\b0x[0-9a-f]+\b|\b(?=[0-9a-f]*[a-f])[0-9a-f]{16,}\b/gi, "<hex>")
     .replace(/\d+(\.\d+)?/g, "<n>")
     .replace(/\s+/g, " ")
     .trim()

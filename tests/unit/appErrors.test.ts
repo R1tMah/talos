@@ -18,6 +18,7 @@ describe("errorFingerprint", () => {
     expect(errorFingerprint(`couldn't read "foods"`)).toBe(errorFingerprint(`couldn't read "settings"`));
     expect(errorFingerprint("fetch https://a.com/x?token=abc failed")).toBe("fetch https://a.com/x failed");
     expect(errorFingerprint("hash deadbeefdeadbeef00 bad")).toBe("hash <hex> bad");
+    expect(errorFingerprint("took 0.2645892024561126 s")).toBe("took <n> s");
   });
   it("keeps different errors apart", () => {
     expect(errorFingerprint("couldn't read push_settings")).not.toBe(errorFingerprint("couldn't read settings"));

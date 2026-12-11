@@ -6,6 +6,7 @@ import { createClient } from "@/utils/supabase/client";
 import { connectExtension, type ConnectResult } from "@/lib/extension/connectExtension";
 import { pingExtension } from "@/lib/extension/pingExtension";
 import { sendToExtension } from "@/lib/extension/sendToExtension";
+import { detectDevice } from "@/lib/onboarding/detectDevice";
 
 type TokenRow = { id: string; created_at: string; last_used_at: string | null; revoked_at: string | null };
 
@@ -46,6 +47,8 @@ export default function ExtensionSettingsPage() {
   const [copied, setCopied] = useState(false);
   // undefined while looking, null when the extension didn't answer, else its version.
   const [installed, setInstalled] = useState<string | null | undefined>(undefined);
+  // Phones and tablets can't run Chrome extensions, so there's nothing to connect there.
+  const [phone, setPhone] = useState<boolean | null>(null);
 
   const load = useCallback(async () => {
     setFailed(false);
@@ -64,7 +67,10 @@ export default function ExtensionSettingsPage() {
 
   useEffect(() => {
     load();
-    ping();
+    const { userAgent, platform, maxTouchPoints } = navigator;
+    const onPhone = detectDevice({ userAgent, platform, maxTouchPoints, standalone: false }) !== "desktop";
+    setPhone(onPhone);
+    if (!onPhone) ping();
   }, [load, ping]);
 
   const connect = async () => {
@@ -134,28 +140,41 @@ export default function ExtensionSettingsPage() {
         undo to-apply items and applications and attach resume PDFs to them, and nothing else.
       </p>
 
-      <span className="label group-title">Connect</span>
-      <div className="card pad">
-        {installed === undefined ? (
-          <p className="muted" style={{ margin: 0 }}>Looking for the extension&hellip;</p>
-        ) : installed ? (
-          <p style={{ margin: 0 }}>Extension installed (version {installed}). Connect it to sign it in to this TALOS with a new token.</p>
-        ) : (
+      {phone && (
+        <div className="card pad" role="status">
           <p style={{ margin: 0 }}>
-            The extension isn&rsquo;t installed in this browser, or this isn&rsquo;t Chrome. <a href="#install" onClick={() => document.getElementById("install")?.setAttribute("open", "")}>How to install it</a>.
+            The extension runs in Chrome on a laptop or desktop, not on a phone or tablet. Open TALOS on your computer, go to
+            Settings &rsaquo; Extension, and connect it there.
           </p>
-        )}
-        <div style={{ display: "flex", gap: "var(--s-2)", marginTop: "var(--s-3)" }}>
-          <button type="button" className="btn" disabled={busy || !installed} onClick={connect}>
-            Connect extension
-          </button>
-          {installed === null && (
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={ping}>
-              Check again
-            </button>
-          )}
         </div>
-      </div>
+      )}
+
+      {phone === false && (
+        <>
+          <span className="label group-title">Connect</span>
+          <div className="card pad">
+            {installed === undefined ? (
+              <p className="muted" style={{ margin: 0 }}>Looking for the extension&hellip;</p>
+            ) : installed ? (
+              <p style={{ margin: 0 }}>Extension installed (version {installed}). Connect it to sign it in to this TALOS with a new token.</p>
+            ) : (
+              <p style={{ margin: 0 }}>
+                The extension isn&rsquo;t installed in this browser, or this isn&rsquo;t Chrome. <a href="#install" onClick={() => document.getElementById("install")?.setAttribute("open", "")}>How to install it</a>.
+              </p>
+            )}
+            <div style={{ display: "flex", gap: "var(--s-2)", marginTop: "var(--s-3)" }}>
+              <button type="button" className="btn" disabled={busy || !installed} onClick={connect}>
+                Connect extension
+              </button>
+              {installed === null && (
+                <button type="button" className="btn btn-sm" disabled={busy} onClick={ping}>
+                  Check again
+                </button>
+              )}
+            </div>
+          </div>
+        </>
+      )}
 
       {notice && (
         <p role={notice.ok ? "status" : "alert"} style={{ color: notice.ok ? "var(--text-2)" : "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>
@@ -215,28 +234,32 @@ export default function ExtensionSettingsPage() {
         </div>
       )}
 
-      <div style={{ margin: "0 var(--s-4)" }}>
-        <p className="faint" style={{ fontSize: "var(--t-sm)", marginTop: 0 }}>
-          Or create a token and paste it in the extension&rsquo;s Options page yourself.
-        </p>
-        <button type="button" className="btn" disabled={busy} onClick={create}>
-          Create token
-        </button>
-      </div>
+      {phone === false && (
+        <>
+          <div style={{ margin: "0 var(--s-4)" }}>
+            <p className="faint" style={{ fontSize: "var(--t-sm)", marginTop: 0 }}>
+              Or create a token and paste it in the extension&rsquo;s Options page yourself.
+            </p>
+            <button type="button" className="btn" disabled={busy} onClick={create}>
+              Create token
+            </button>
+          </div>
 
-      <details id="install" className="card pad">
-        <summary>Install the extension</summary>
-        <ol style={{ fontSize: "var(--t-sm)", paddingLeft: "var(--s-5)" }}>
-          <li>Unzip the TALOS extension folder you were sent. Keep the folder somewhere it won&rsquo;t be deleted: Chrome runs it from there.</li>
-          <li>In Chrome, type <code>chrome://extensions</code> in the address bar and press Enter.</li>
-          <li>Turn on <strong>Developer mode</strong> (top right).</li>
-          <li>Click <strong>Load unpacked</strong> and choose the unzipped folder (the one with manifest.json inside).</li>
-          <li>Come back to this page, reload it, and click <strong>Connect extension</strong>.</li>
-        </ol>
-        <p className="faint" style={{ fontSize: "var(--t-xs)", marginBottom: 0 }}>
-          Pin it with the puzzle-piece icon in Chrome&rsquo;s toolbar so it&rsquo;s one click away.
-        </p>
-      </details>
+          <details id="install" className="card pad">
+            <summary>Install the extension</summary>
+            <ol style={{ fontSize: "var(--t-sm)", paddingLeft: "var(--s-5)" }}>
+              <li>Unzip the TALOS extension folder you were sent. Keep the folder somewhere it won&rsquo;t be deleted: Chrome runs it from there.</li>
+              <li>In Chrome, type <code>chrome://extensions</code> in the address bar and press Enter.</li>
+              <li>Turn on <strong>Developer mode</strong> (top right).</li>
+              <li>Click <strong>Load unpacked</strong> and choose the unzipped folder (the one with manifest.json inside).</li>
+              <li>Come back to this page, reload it, and click <strong>Connect extension</strong>.</li>
+            </ol>
+            <p className="faint" style={{ fontSize: "var(--t-xs)", marginBottom: 0 }}>
+              Pin it with the puzzle-piece icon in Chrome&rsquo;s toolbar so it&rsquo;s one click away.
+            </p>
+          </details>
+        </>
+      )}
     </main>
   );
 }

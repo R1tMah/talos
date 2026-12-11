@@ -39,7 +39,13 @@ begin
   for t in select c.relname from pg_class c
            where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname <> 'lc_catalog'
              and has_table_privilege('authenticated', c.oid, 'select') loop
-    execute format('select count(*) from public.%I where user_id is distinct from auth.uid()', t) into n;
+    -- A table with no user_id (account_deletions: owner-only) must show the second user nothing.
+    if exists (select 1 from information_schema.columns
+               where table_schema = 'public' and table_name = t and column_name = 'user_id') then
+      execute format('select count(*) from public.%I where user_id is distinct from auth.uid()', t) into n;
+    else
+      execute format('select count(*) from public.%I', t) into n;
+    end if;
     if n > 0 then
       v_out := v_out || t || ': ' || n || ' ';
     end if;

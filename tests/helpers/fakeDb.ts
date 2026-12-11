@@ -29,6 +29,11 @@ export const budgetOf = (over: Partial<Budget> = {}): Budget => ({
 function query(rows: Row[]) {
   const table = rows;
   let out = [...rows];
+  // Applied to the filtered rows when the query runs, like a real update.
+  let patch: Row | null = null;
+  const run = () => {
+    if (patch) for (const r of out) Object.assign(r, patch);
+  };
   const b: Record<string, unknown> = {};
   const chain = (fn: (xs: Row[]) => Row[]) => {
     out = fn(out);
@@ -38,6 +43,10 @@ function query(rows: Row[]) {
     new RegExp(`^${pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*")}$`, "i").test(String(v ?? ""));
   Object.assign(b, {
     select: () => b,
+    update: (p: Row) => {
+      patch = p;
+      return b;
+    },
     insert: (row: Row | Row[]) => {
       table.push(...(Array.isArray(row) ? row : [row]));
       return b;
@@ -54,9 +63,9 @@ function query(rows: Row[]) {
     order: (c: string, o?: { ascending?: boolean }) =>
       chain((xs) => [...xs].sort((a, z) => (String(a[c]) < String(z[c]) ? -1 : String(a[c]) > String(z[c]) ? 1 : 0) * (o?.ascending === false ? -1 : 1))),
     limit: (n: number) => chain((xs) => xs.slice(0, n)),
-    single: () => ({ then: (r: (v: unknown) => void) => r(out[0] ? { data: out[0], error: null } : { data: null, error: { message: "no rows" } }) }),
-    maybeSingle: () => ({ then: (r: (v: unknown) => void) => r({ data: out[0] ?? null, error: null }) }),
-    then: (r: (v: unknown) => void) => r({ data: out, error: null, count: out.length }),
+    single: () => ({ then: (r: (v: unknown) => void) => (run(), r(out[0] ? { data: out[0], error: null } : { data: null, error: { message: "no rows" } })) }),
+    maybeSingle: () => ({ then: (r: (v: unknown) => void) => (run(), r({ data: out[0] ?? null, error: null })) }),
+    then: (r: (v: unknown) => void) => (run(), r({ data: out, error: null, count: out.length })),
   });
   return b;
 }

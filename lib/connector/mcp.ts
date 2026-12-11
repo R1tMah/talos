@@ -10,6 +10,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { CONNECTOR_TOOLS } from "./registry";
 import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
 
 /** Shorter than this and the env var counts as unset: the token is the only thing guarding the data. */
@@ -54,7 +55,13 @@ export function mcpServer(db: ConnectorDb, tools: ConnectorTool[], now: () => Da
 
   server.setRequestHandler(CallToolRequestSchema, async (req) => {
     const tool = tools.find((t) => t.name === req.params.name);
-    if (!tool) return result({ status: "refused", reason: `No tool named ${req.params.name}.`, code: "unknown_tool" }, true);
+    if (!tool) {
+      // A tool this account doesn't get (lib/connector/toolsFor.ts), called anyway from a stale list.
+      if (CONNECTOR_TOOLS.some((t) => t.name === req.params.name)) {
+        return result({ status: "refused", reason: `${req.params.name} isn't available for this TALOS account.`, code: "not_available" }, true);
+      }
+      return result({ status: "refused", reason: `No tool named ${req.params.name}.`, code: "unknown_tool" }, true);
+    }
     try {
       const args = req.params.arguments ?? {};
       const outcome = await tool.run(db, args, { now: now() });

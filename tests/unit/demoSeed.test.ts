@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildDemoData } from "../../scripts/demo/demoData.mjs";
-import { OWNED_TABLES } from "../../scripts/demo/ownedTables.mjs";
+import { LATER_TABLES, OWNED_TABLES, OWNERSHIP_TABLES } from "../../scripts/demo/ownedTables.mjs";
 import { resetDemoUser } from "../../scripts/demo/resetDemoUser.mjs";
 import { seedDemo } from "../../scripts/demo/seedDemo.mjs";
 import { supabaseAdapter } from "../../scripts/demo/supabaseAdapter.mjs";
@@ -147,7 +147,13 @@ describe("reset", () => {
   it("lists every table the ownership migration made user-owned", () => {
     const sql = readFileSync("supabase/migrations/20261211100000_user_ownership.sql", "utf8");
     const owned = sql.match(/v_owned constant text\[\] := array\[([^\]]+)\]/)![1].match(/'([a-z_]+)'/g)!.map((s) => s.slice(1, -1));
-    expect([...OWNED_TABLES].sort()).toEqual(owned.sort());
+    expect([...OWNERSHIP_TABLES].sort()).toEqual(owned.sort());
+  });
+
+  it("lists tables created later only if a later migration makes them with a user_id", () => {
+    const later = readdirSync("supabase/migrations").filter((f) => f > "20261211100000_user_ownership.sql").map((f) => readFileSync(`supabase/migrations/${f}`, "utf8")).join("\n");
+    for (const t of LATER_TABLES) expect(later, t).toMatch(new RegExp(`create table public\\.${t} \\([^;]*\\buser_id\\b`));
+    expect(new Set(OWNED_TABLES).size).toBe(OWNED_TABLES.length);
   });
 });
 

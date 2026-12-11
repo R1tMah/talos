@@ -1,7 +1,9 @@
-// Every user-owned table, as 20261211100000_user_ownership.sql lists them. A table added
-// later and not listed here keeps its demo rows on --reset; tests/unit/demoSeed.test.ts
-// checks the list against that migration.
-export const OWNED_TABLES = [
+// Every user-owned table. A table not listed here keeps its demo rows on --reset;
+// scripts/check-demo-seed.mjs fails when one is missing, and tests/unit/demoSeed.test.ts checks
+// both lists against the migrations.
+
+// As 20261211100000_user_ownership.sql lists them.
+export const OWNERSHIP_TABLES = [
   "about_edits", "actions", "api_usage", "application_reminders", "application_resumes",
   "application_statuses", "applications", "breaks", "callback_updates", "callbacks",
   "checking_balances", "chess_notes", "curriculum_modules", "curriculums", "custom_tools",
@@ -18,3 +20,8 @@ export const OWNED_TABLES = [
   "subscriptions", "vanguard_holdings", "watch_items", "watch_sources", "weekly_email",
   "weights", "workout_log", "workouts",
 ];
+
+// Created with a user_id after that migration.
+export const LATER_TABLES = ["account_access", "app_errors", "feedback", "invites", "onboarding", "onboarding_events", "user_features"];
+
+export const OWNED_TABLES = [...OWNERSHIP_TABLES, ...LATER_TABLES];

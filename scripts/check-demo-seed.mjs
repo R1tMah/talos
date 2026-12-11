@@ -58,8 +58,9 @@ await one(OWNER, "select public.set_targets($1, 2100, 165) as r", [DAY]);
 await one(OWNER, "insert into public.application_reminders (noted_date, company, position) values ($1, 'Northwind Labs', 'Software Engineer, New Grad') returning id", [DAY]);
 await applyMigrations(db, { from: OWNERSHIP });
 
-const tables = (await db.query(`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by 1`)).rows.map((r) => r.relname);
-const owned = tables.filter((t) => t !== "lc_catalog");
+// Owned means it has a user_id: lc_catalog is shared, and account_deletions names users that no longer exist.
+const owned = (await db.query(`select c.relname from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attname = 'user_id' and not a.attisdropped
+  where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' order by 1`)).rows.map((r) => r.relname);
 
 // Every table's rows of one user, as one hash: any change to any of them changes it.
 async function fingerprint(user) {

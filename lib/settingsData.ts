@@ -15,6 +15,8 @@ export interface SettingsData {
   confidence: number;
   timezone: string;
   eodFromHour: number;
+  /** chess.com username; empty when chess is off. */
+  chessUsername: string;
   savedMeals: number;
   plans: { name: string; exercises: string[] }[]; // only loaded when FLAGS.workout
 }
@@ -48,6 +50,7 @@ export function useSettings() {
       confidence: Number(s.data.confidence_threshold),
       timezone: s.data.timezone,
       eodFromHour: s.data.eod_from_hour,
+      chessUsername: s.data.chess_username ?? "",
       savedMeals: meals.count ?? 0,
       plans: ((plans.data ?? []) as unknown as PlanRow[]).map((p) => ({
         name: p.name,
@@ -85,6 +88,8 @@ export interface SettingsChanges {
   confidence_threshold?: number;
   timezone?: string;
   eod_from_hour?: number;
+  /** "" turns chess off. */
+  chess_username?: string;
 }
 
 export const settingsApi = {

@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { NAV_ITEMS } from "./TabBar";
+import { useNavItems } from "./useNavItems";
 
 /** Horizontal travel (px) that commits a swipe. */
 const COMMIT = 70;
@@ -34,12 +34,13 @@ function scrollsX(el: Element | null, dx: number): boolean {
 export function SwipeNav() {
   const path = usePathname();
   const router = useRouter();
+  const items = useNavItems();
 
   useEffect(() => {
-    const idx = NAV_ITEMS.findIndex((i) => i.href === path);
+    const idx = items.findIndex((i) => i.href === path);
     if (idx < 0) return;
-    const prev = NAV_ITEMS[idx - 1]?.href;
-    const next = NAV_ITEMS[idx + 1]?.href;
+    const prev = items[idx - 1]?.href;
+    const next = items[idx + 1]?.href;
     if (prev) router.prefetch(prev);
     if (next) router.prefetch(next);
 
@@ -120,7 +121,7 @@ export function SwipeNav() {
       document.removeEventListener("touchend", onEnd);
       document.removeEventListener("touchcancel", onCancel);
     };
-  }, [path, router]);
+  }, [path, router, items]);
 
   return null;
 }

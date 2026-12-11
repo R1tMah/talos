@@ -7,11 +7,12 @@
 -- Rows the owner already has may be purged inside this transaction too; it never commits,
 -- so they're untouched. Assertions name this file's rows, never totals.
 
--- A fresh object under a folder; returns its path. p_age backdates it (orphans count only
--- after a day).
+-- Fails until the owner applies 20261212100000_user_storage: files now go under the user's own
+-- folder. A fresh object under a folder in the signed-in user's; returns its path. p_age
+-- backdates it (orphans count only after a day).
 create function pg_temp.pdf(p_folder text, p_age interval default '0'::interval) returns text
 language plpgsql as $$
-declare v_path text := p_folder || '/' || gen_random_uuid()::text || '.pdf';
+declare v_path text := (select auth.uid())::text || '/' || p_folder || '/' || gen_random_uuid()::text || '.pdf';
 begin
   insert into storage.objects (bucket_id, name, metadata, created_at)
   values ('resumes', v_path, jsonb_build_object('size', 1200, 'mimetype', 'application/pdf'), now() - p_age);

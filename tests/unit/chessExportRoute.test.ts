@@ -4,7 +4,14 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/agent/server", () => ({ ownerDb: async () => ({}) }));
+// The signed-in user's settings row holds their chess.com username (null: chess is off).
+const who = vi.hoisted(() => ({ username: "ChessM12326" as string | null }));
+vi.mock("@/lib/agent/server", () => ({
+  sessionUser: async () => ({
+    userId: "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b",
+    db: { from: () => { const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: { chess_username: who.username }, error: null }) }; return q; } },
+  }),
+}));
 
 const archive = JSON.parse(readFileSync(new URL("../fixtures/chess/archive.json", import.meta.url), "utf8"));
 

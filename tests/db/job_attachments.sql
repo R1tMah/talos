@@ -6,11 +6,14 @@
 --
 -- Assertions name this file's rows, never totals; nothing here commits.
 
--- A fresh object under a folder; returns its path. p_age backdates it (orphans count only after a day).
+-- Fails until the owner applies 20261212100000_user_storage: files now go under the user's own
+-- folder, <user id>/<job id>/<file id>.
+
+-- A fresh object under a job's folder, in the signed-in user's; returns its path. p_age backdates it (orphans count only after a day).
 create function pg_temp.obj(p_folder text, p_mime text default 'application/pdf', p_size int default 1200,
                             p_age interval default '0'::interval) returns text
 language plpgsql as $$
-declare v_path text := p_folder || '/' || gen_random_uuid()::text;
+declare v_path text := (select auth.uid())::text || '/' || p_folder || '/' || gen_random_uuid()::text;
 begin
   insert into storage.objects (bucket_id, name, metadata, created_at)
   values ('job-attachments', v_path, jsonb_build_object('size', p_size, 'mimetype', p_mime), now() - p_age);
@@ -74,7 +77,7 @@ select pg_temp.ok('an object over 10 MB is refused',
 select pg_temp.ok('a path outside the job''s folder is refused',
   public.attach_job_file(pg_temp.get('app')::uuid, null, pg_temp.obj(gen_random_uuid()::text), 'x.pdf')->>'status' = 'invalid');
 select pg_temp.ok('a path that was never uploaded is refused',
-  public.attach_job_file(pg_temp.get('app')::uuid, null, pg_temp.get('app') || '/' || gen_random_uuid()::text, 'x.pdf')->>'status' = 'invalid');
+  public.attach_job_file(pg_temp.get('app')::uuid, null, auth.uid() || '/' || pg_temp.get('app') || '/' || gen_random_uuid()::text, 'x.pdf')->>'status' = 'invalid');
 select pg_temp.ok('both ids, or neither, is refused',
   public.attach_job_file(null, null, pg_temp.get('p1'), 'x')->>'status' = 'invalid'
   and public.add_job_attachment(pg_temp.get('app')::uuid, gen_random_uuid(), 'note', 'x')->>'status' = 'invalid');
@@ -181,7 +184,7 @@ select pg_temp.ok('applying again moves them onto the new application',
 
 -- Resume files still move as before (the trigger was redefined).
 select pg_temp.put('rem2', (public.add_application_reminder('Zz Attach Resume Co', 'SWE', '2099-11-01')::jsonb->'row'->>'id'));
-select pg_temp.put('rpdf', pg_temp.get('rem2') || '/' || gen_random_uuid()::text || '.pdf');
+select pg_temp.put('rpdf', auth.uid() || '/' || pg_temp.get('rem2') || '/' || gen_random_uuid()::text || '.pdf');
 insert into storage.objects (bucket_id, name, metadata)
 values ('resumes', pg_temp.get('rpdf'), jsonb_build_object('size', 1200, 'mimetype', 'application/pdf'));
 select pg_temp.put('rres', public.attach_resume_pdf(null, pg_temp.get('rem2')::uuid, pg_temp.get('rpdf'))::jsonb->'row'->>'id');

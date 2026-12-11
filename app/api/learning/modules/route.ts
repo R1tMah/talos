@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { ownerDb } from "@/lib/agent/server";
+import { userDb } from "@/lib/agent/server";
 import { reschedule } from "@/lib/learning/server";
 
 /** { moduleId, action: "done" | "reopen" }: the manual Mark done, or undoing a completion. Moves the schedule. */
 export async function POST(req: Request) {
-  const db = await ownerDb();
+  const db = await userDb();
   if (!db) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
   let body: { moduleId?: unknown; action?: unknown };
   try {

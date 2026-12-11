@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { ownerDb } from "@/lib/agent/server";
+import { userDb } from "@/lib/agent/server";
 import { sendPush } from "@/lib/push/sendPush";
 import { vapid } from "@/lib/push/vapid";
 
 /** "Send a test": one notification to this device ({ endpoint }), right away, quiet hours or not. */
 export async function POST(req: Request) {
-  const db = await ownerDb();
+  const db = await userDb();
   if (!db) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!vapid()) return NextResponse.json({ error: "VAPID keys are not set" }, { status: 500 });
   const endpoint = ((await req.json().catch(() => null)) as { endpoint?: unknown } | null)?.endpoint;

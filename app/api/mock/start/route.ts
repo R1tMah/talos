@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ownerDb } from "@/lib/agent/server";
+import { userDb } from "@/lib/agent/server";
 import { logUsage } from "@/lib/learning/server";
 import { writeMock } from "@/lib/mock/engine";
 import { areasFor } from "@/lib/mock/score";
@@ -16,7 +16,7 @@ const PDF_MAX_CHARS = 4_200_000;
  * when includeFit); they're saved in order. The PDF (base64) is read for this call only.
  */
 export async function POST(req: Request) {
-  const db = await ownerDb();
+  const db = await userDb();
   if (!db) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
 
   let body: Record<string, unknown>;

@@ -1,9 +1,11 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { FLAGS } from "@/lib/flags";
+import { createClient } from "@/utils/supabase/server";
 
-/** Finances is behind FLAGS.finances; while it's off it sends you to Chat. */
-export default function FinancesFlag({ children }: { children: ReactNode }) {
-  if (!FLAGS.finances) redirect("/");
+/** Finances follows the user's Plaid switch; while it's off it sends you to Chat. */
+export default async function FinancesSwitch({ children }: { children: ReactNode }) {
+  const { data } = await createClient(await cookies()).rpc("feature_on", { p_feature: "plaid" });
+  if (data !== true) redirect("/");
   return children;
 }

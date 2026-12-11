@@ -12,9 +12,9 @@ import { checkToken, TokenCheckUnavailable, type ExtensionDb, type TokenHit } fr
 /** Request bodies above this are refused before parsing (a 200,000-character description is well under it). */
 export const MAX_BODY_BYTES = 1_000_000;
 
-export async function handleExtension(req: Request, run: (db: ExtensionDb, body: unknown) => Promise<Outcome>): Promise<Response>;
-export async function handleExtension(req: Request, run: (db: ExtensionDb, body: Uint8Array) => Promise<Outcome>, opts: { pdfUpTo: number }): Promise<Response>;
-export async function handleExtension(req: Request, run: (db: ExtensionDb, body: never) => Promise<Outcome>, opts?: { pdfUpTo: number }): Promise<Response> {
+export async function handleExtension(req: Request, run: (db: ExtensionDb, body: unknown, userId: string) => Promise<Outcome>): Promise<Response>;
+export async function handleExtension(req: Request, run: (db: ExtensionDb, body: Uint8Array, userId: string) => Promise<Outcome>, opts: { pdfUpTo: number }): Promise<Response>;
+export async function handleExtension(req: Request, run: (db: ExtensionDb, body: never, userId: string) => Promise<Outcome>, opts?: { pdfUpTo: number }): Promise<Response> {
   const origin = req.headers.get("origin");
   const headers = corsHeaders(origin);
   const reply = (http: number, body: Record<string, unknown>) => Response.json(body, { status: http, headers });
@@ -56,7 +56,7 @@ export async function handleExtension(req: Request, run: (db: ExtensionDb, body:
     }
   }
   try {
-    const out = await run(db, body as never);
+    const out = await run(db, body as never, token.userId);
     return reply(out.http, out.body);
   } catch (e) {
     console.error("extension route:", e instanceof Error ? e.name : "error");

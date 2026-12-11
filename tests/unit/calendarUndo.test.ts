@@ -8,8 +8,10 @@ const g = vi.hoisted(() => ({
   deleted: [] as [string, string][],
   deleteError: null as Error | null,
   owner: true,
+  googleOn: true,
   filters: [] as [string, unknown][],
 }));
+const USER = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
 
 vi.mock("@/utils/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -24,7 +26,9 @@ vi.mock("@/utils/supabase/admin", () => ({
   }),
 }));
 vi.mock("@/lib/watch/refresh", () => ({ refreshWatch: async () => [] }));
-vi.mock("@/lib/agent/server", () => ({ ownerDb: async () => (g.owner ? {} : null) }));
+vi.mock("@/lib/agent/server", () => ({ sessionUser: async () => (g.owner ? { db: {}, userId: USER } : null) }));
+vi.mock("@/lib/features/featureOn", () => ({ featureOn: async () => g.googleOn }));
+vi.mock("@/lib/google/googleAccountFor", () => ({ googleAccountFor: (userId: string) => ({ admin: {}, userId }) }));
 vi.mock("@/lib/google/calendar", () => ({
   NeedsWriteAccess: class extends Error {},
   createEvent: async (_a: unknown, _tz: string, e: unknown) => (g.created.push(e), { id: "evt123", link: "L" }),
@@ -37,7 +41,11 @@ vi.mock("@/lib/google/calendar", () => ({
 const { commitCard } = await import("@/lib/agent/run");
 const { POST } = await import("@/app/api/google/events/undo/route");
 
-const db = { from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { timezone: "America/New_York" } }) }) }) }) } as never;
+const db = {
+  from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { timezone: "America/New_York" } }) }) }) }),
+  rpc: async (fn: string, args: { p_feature: string }) => ({ data: fn === "feature_on" && args.p_feature === "google" && g.googleOn, error: null }),
+  auth: { getClaims: async () => ({ data: { claims: { sub: USER } } }) },
+} as never;
 const post = (body: unknown) => POST(new Request("http://x/api/google/events/undo", { method: "POST", body: JSON.stringify(body) }));
 
 beforeEach(() => {
@@ -45,6 +53,7 @@ beforeEach(() => {
   g.deleted = [];
   g.deleteError = null;
   g.owner = true;
+  g.googleOn = true;
   g.filters = [];
 });
 
@@ -62,8 +71,8 @@ describe("calendar Undo", () => {
     const res = await post({ calendarId: "primary", eventId: "evt123" });
     expect(res.status).toBe(200);
     expect(g.deleted).toEqual([["primary", "evt123"]]);
-    // Watch is refreshed from the owner's calendar sources only.
-    expect(g.filters).toEqual([["kind", "calendar"], ["user_id", "440421a2-aa8b-4990-875e-f1433dd8be01"]]);
+    // Watch is refreshed from the signed-in user's calendar sources only.
+    expect(g.filters).toEqual([["kind", "calendar"], ["user_id", USER]]);
   });
 
   it("an event already deleted in Google still counts as undone", async () => {
@@ -78,7 +87,17 @@ describe("calendar Undo", () => {
     expect(await res.json()).toEqual({ error: "Google Calendar returned 500" });
   });
 
-  it("only the owner, only the primary calendar, only a plain event id", async () => {
+  it("with Google switched off: chat adds nothing and Undo deletes nothing", async () => {
+    g.googleOn = false;
+    const resolved = { title: "mock interview", date: "2026-10-31", start: "17:00", end: null, allDay: false, location: null, weekly: false, until: null, count: null };
+    const cards = await commitCard("add_event", resolved, { db, archived: new Set() }, async () => "p1");
+    expect(cards).toEqual([{ kind: "failed", detail: expect.stringMatching(/google is switched off/) }]);
+    expect(g.created).toEqual([]);
+    expect((await post({ calendarId: "primary", eventId: "evt123" })).status).toBe(403);
+    expect(g.deleted).toEqual([]);
+  });
+
+  it("only a signed-in user, only the primary calendar, only a plain event id", async () => {
     expect((await post({ calendarId: "work@x.com", eventId: "evt123" })).status).toBe(400);
     expect((await post({ calendarId: "primary", eventId: "../calendars/x" })).status).toBe(400);
     expect((await post({ calendarId: "primary" })).status).toBe(400);

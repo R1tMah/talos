@@ -80,10 +80,11 @@ export function checkAttachment(file: { name: string; type: string; size: number
 }
 
 /**
- * Where a file goes in the 'job-attachments' bucket: the application's (or to-apply item's)
- * id, then a fresh uuid. No name the owner chose ever appears in it.
+ * Where a file goes in the 'job-attachments' bucket: the user's folder (the only one Storage
+ * lets them write), the application's (or to-apply item's) id, then a fresh uuid. No name the
+ * user chose ever appears in it.
  */
-export const attachmentPath = (parentId: string, fileId: string) => `${parentId}/${fileId}`;
+export const attachmentPath = (userId: string, parentId: string, fileId: string) => `${userId}/${parentId}/${fileId}`;
 
 /**
  * Text typed into "Add note or link": a link when it's one web address and nothing else

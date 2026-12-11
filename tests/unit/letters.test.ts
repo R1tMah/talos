@@ -3,7 +3,7 @@ import { renderLetter } from "@/lib/email/letter";
 import { mimeMessage } from "@/lib/google/gmail";
 import { letterEmailPictures } from "@/lib/letterPictures";
 import {
-  bindPictureMarkers, draftPictureNumbers, insertPictureMarker, keepPictureMarkers, letterParts, letterPlainText, ownPicture, postponeProblem,
+  bindPictureMarkers, draftPictureNumbers, insertPictureMarker, keepPictureMarkers, letterParts, letterPlainText, ownPicture, picturePath, postponeProblem,
   removePictureMarker, sealProblem, stripFutureMeChrome, unlockAt, untilText, writtenAt,
 } from "@/lib/letters";
 
@@ -78,6 +78,9 @@ describe("Future letters: the email", () => {
 const ID = "0b1c2d3e-4f50-4617-8899-aabbccddeeff";
 const PIC = `${ID}/1a2b3c4d-0000-4000-8000-000000000001.jpg`;
 const PIC2 = `${ID}/1a2b3c4d-0000-4000-8000-000000000002.jpg`;
+const WRITER = "0c0c0c0c-0c0c-4c0c-8c0c-0c0c0c0c0c0c";
+/** Sealed since folders are per user: the writer's folder first. */
+const MINE = `${WRITER}/${ID}/1a2b3c4d-0000-4000-8000-000000000003.jpg`;
 
 describe("Future letters: pictures in the body", () => {
   it("splits a body into text and pictures, the picture's own line breaks dropped", () => {
@@ -110,6 +113,25 @@ describe("Future letters: pictures in the body", () => {
   it("knows a letter's own pictures from another letter's", () => {
     expect(ownPicture(ID, PIC)).toBe(true);
     expect(ownPicture("11111111-2222-4333-8444-555555555555", PIC)).toBe(false);
+  });
+
+  it("reads a marker in the writer's folder, and the server takes only the writer's", () => {
+    expect(letterParts(`a\n[[picture:${MINE}]]\nb`)).toEqual([{ kind: "text", text: "a" }, { kind: "picture", path: MINE }, { kind: "text", text: "b" }]);
+    expect(ownPicture(ID, MINE)).toBe(true);
+    expect(ownPicture(ID, MINE, WRITER)).toBe(true);
+    // Someone else's folder for this letter id, or the writer's folder for another letter.
+    expect(ownPicture(ID, MINE, "0d0d0d0d-0d0d-4d0d-8d0d-0d0d0d0d0d0d")).toBe(false);
+    expect(ownPicture("11111111-2222-4333-8444-555555555555", MINE, WRITER)).toBe(false);
+    // An old path stays the letter's own, whoever the writer.
+    expect(ownPicture(ID, PIC, WRITER)).toBe(true);
+    expect(letterPlainText(`[[picture:${MINE}]]`)).toBe("[picture]");
+  });
+
+  it("uploads a new picture into the writer's folder, which the letter then shows", () => {
+    const path = picturePath(WRITER, ID, "1a2b3c4d-0000-4000-8000-000000000003");
+    expect(path).toBe(MINE);
+    expect(ownPicture(ID, path, WRITER)).toBe(true);
+    expect(letterParts(`[[picture:${path}]]`)).toEqual([{ kind: "picture", path }]);
   });
 
   it("shows [picture] where only text is shown", () => {
@@ -253,11 +275,19 @@ describe("Future letters: the email's pictures", () => {
       if (path === PIC2) return { data: null, error: new Error("not found") };
       throw new Error("connection dropped");
     });
-    const out = await letterEmailPictures(admin(download), { id: ID, body });
+    const out = await letterEmailPictures(admin(download), { id: ID, user_id: WRITER, body });
     expect([...out.cids.keys()]).toEqual([PIC]);
     expect(out.inline).toHaveLength(1);
     expect([...out.inline[0].data]).toEqual([1, 2, 3]);
     // Another letter's folder is never fetched.
     expect(download.mock.calls.map((c) => c[0])).not.toContain(OTHER);
+  });
+
+  it("fetches the writer's own folder, never another user's folder for the same letter id", async () => {
+    const theirs = `0d0d0d0d-0d0d-4d0d-8d0d-0d0d0d0d0d0d/${ID}/1a2b3c4d-0000-4000-8000-000000000004.jpg`;
+    const download = vi.fn(async () => ({ data: new Blob([new Uint8Array([9])]), error: null }));
+    const out = await letterEmailPictures(admin(download), { id: ID, user_id: WRITER, body: `[[picture:${MINE}]]\n[[picture:${theirs}]]` });
+    expect(download.mock.calls.map((c) => (c as unknown[])[0])).toEqual([MINE]);
+    expect([...out.cids.keys()]).toEqual([MINE]);
   });
 });

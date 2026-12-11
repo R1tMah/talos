@@ -7,6 +7,7 @@
 // ?game=<url>&end=<unix seconds> (a push notification's link) opens that game's day with
 // its note sheet open.
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { DayPicker } from "@/components/DayPicker";
@@ -16,7 +17,7 @@ import { IconPlus } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
 import { SummaryStrip } from "@/components/StatCard";
 import { ScreenHeader, SectionTitle } from "@/components/ui";
-import { CHESS_PROFILE, CLASSES, dayBoundsOf, dayRecord, earliestDay, fmtChange, fmtRecord, monthsFor, rangeSummary, shownDay, type ChessGame } from "@/lib/chess";
+import { chessProfile, CLASSES, dayBoundsOf, dayRecord, earliestDay, fmtChange, fmtRecord, monthsFor, rangeSummary, shownDay, type ChessGame } from "@/lib/chess";
 import { chessNotesApi, useChess, useChessNotes } from "@/lib/chessData";
 import { addDays, fmtDay, fmtNum, logicalToday, weekStart } from "@/lib/date";
 import { showToast } from "@/lib/undo";
@@ -49,7 +50,7 @@ function Chess() {
   const weekTo = Math.min(dayBoundsOf(addDays(ws, 7)).start, Math.floor(Date.now() / 1000));
   const months = monthsFor(weekFrom);
 
-  const { data, failed, loading, reload } = useChess(months);
+  const { data, failed, off, loading, reload } = useChess(months);
   const day = useMemo(() => (data ? rangeSummary(data.games, start, end) : null), [data, start, end]);
   const shown = useMemo(() => (data ? data.games.filter((g) => g.end >= start && g.end < end).reverse() : []), [data, start, end]);
   const played = useMemo(() => new Set(data?.games.map((g) => logicalToday(new Date(g.end * 1000)))), [data]);
@@ -97,7 +98,11 @@ function Chess() {
     return (
       <main className="screen">
         {header}
-        {failed ? <p role="alert" className="muted">Couldn&rsquo;t reach chess.com. Try Refresh.</p> : <PageSkeleton />}
+        {off ? (
+          <p className="muted">
+            Add your chess.com username in <Link href="/settings">Settings</Link> to see your games here.
+          </p>
+        ) : failed ? <p role="alert" className="muted">Couldn&rsquo;t reach chess.com. Try Refresh.</p> : <PageSkeleton />}
       </main>
     );
   }
@@ -113,7 +118,7 @@ function Chess() {
   return (
     <main className="screen">
       {header}
-      <a className="faint chess-user" href={CHESS_PROFILE} target="_blank" rel="noopener noreferrer">
+      <a className="faint chess-user" href={chessProfile(data.username)} target="_blank" rel="noopener noreferrer">
         {data.username} on chess.com
       </a>
 

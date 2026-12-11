@@ -19,6 +19,7 @@ export function useChess(months = MONTHS_DEFAULT) {
   const [data, setData] = useState<ChessData | null>(null);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [off, setOff] = useState(false);
   const latest = useRef(0);
 
   const load = useCallback(async (refresh = false) => {
@@ -27,9 +28,14 @@ export function useChess(months = MONTHS_DEFAULT) {
     try {
       const q = [months !== MONTHS_DEFAULT ? `months=${months}` : "", refresh ? "refresh" : ""].filter(Boolean).join("&");
       const res = await fetch(`/api/chess${q ? `?${q}` : ""}`, { cache: "no-store" });
+      if (res.status === 403 && (await res.json().catch(() => null))?.off === "chess") {
+        if (id === latest.current) setOff(true);
+        return;
+      }
       if (!res.ok) throw new Error(String(res.status));
       const next = (await res.json()) as ChessData;
       if (id !== latest.current) return;
+      setOff(false);
       setData(next);
       setFailed(false);
     } catch {
@@ -46,7 +52,8 @@ export function useChess(months = MONTHS_DEFAULT) {
     return () => document.removeEventListener("visibilitychange", onShow);
   }, [load]);
 
-  return { data, failed, loading, reload: () => load(true) };
+  // `off`: this user has no chess.com username in Settings.
+  return { data, failed, off, loading, reload: () => load(true) };
 }
 
 /**

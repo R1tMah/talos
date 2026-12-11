@@ -87,6 +87,7 @@ function fakeDb(opts: { reminder?: { application_id: string | null; deleted_at: 
   return { db: db as unknown as ExtensionDb, calls };
 }
 
+const USER = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
 const pathOf = (calls: Call[]) => (calls.find((c) => c.what === "upload:resumes")?.args as { path: string }).path;
 
 describe("runResumeAttach (server)", () => {
@@ -97,31 +98,31 @@ describe("runResumeAttach (server)", () => {
     expect(isPdf(PDF)).toBe(true);
   });
 
-  it("attaches to an application: uploads to its folder, then attach_resume_pdf as the extension's write", async () => {
+  it("attaches to an application: uploads to the user's folder for it, then attach_resume_pdf as the extension's write", async () => {
     const f = fakeDb();
-    const out = await runResumeAttach(f.db, { kind: "application", id: APP }, PDF);
+    const out = await runResumeAttach(f.db, USER, { kind: "application", id: APP }, PDF);
     expect(out).toEqual({ http: 200, body: { status: "saved", action_id: "act-1", pdf_name: "ritvik_mahapatra_resume_12_09_2026_Stripe.pdf" } });
-    expect(pathOf(f.calls)).toMatch(new RegExp(`^${APP}/[0-9a-f-]{36}\\.pdf$`));
+    expect(pathOf(f.calls)).toMatch(new RegExp(`^${USER}/${APP}/[0-9a-f-]{36}\\.pdf$`));
     expect(f.calls.find((c) => c.what === "upload:resumes")?.args).toMatchObject({ bytes: PDF.length, o: { contentType: "application/pdf", upsert: false } });
     expect(f.calls.find((c) => c.what === "rpc:attach_resume_pdf")?.args).toEqual({ p_application_id: APP, p_reminder_id: null, p_path: pathOf(f.calls), p_tool: "extension" });
   });
 
   it("attaches to a to-apply item, or to its application once it's been applied to", async () => {
     const open = fakeDb();
-    await runResumeAttach(open.db, { kind: "to_apply", id: ID }, PDF);
+    await runResumeAttach(open.db, USER, { kind: "to_apply", id: ID }, PDF);
     expect(open.calls.find((c) => c.what === "rpc:attach_resume_pdf")?.args).toMatchObject({ p_application_id: null, p_reminder_id: ID });
-    expect(pathOf(open.calls).startsWith(`${ID}/`)).toBe(true);
+    expect(pathOf(open.calls).startsWith(`${USER}/${ID}/`)).toBe(true);
 
     const applied = fakeDb({ reminder: { application_id: APP, deleted_at: null } });
-    await runResumeAttach(applied.db, { kind: "to_apply", id: ID }, PDF);
+    await runResumeAttach(applied.db, USER, { kind: "to_apply", id: ID }, PDF);
     expect(applied.calls.find((c) => c.what === "rpc:attach_resume_pdf")?.args).toMatchObject({ p_application_id: APP, p_reminder_id: null });
-    expect(pathOf(applied.calls).startsWith(`${APP}/`)).toBe(true);
+    expect(pathOf(applied.calls).startsWith(`${USER}/${APP}/`)).toBe(true);
   });
 
   it("a removed to-apply item attaches nothing", async () => {
     for (const reminder of [null, { application_id: null, deleted_at: "2026-12-09T00:00:00Z" }]) {
       const f = fakeDb({ reminder });
-      expect(await runResumeAttach(f.db, { kind: "to_apply", id: ID }, PDF)).toMatchObject({ http: 409, body: { status: "changed" } });
+      expect(await runResumeAttach(f.db, USER, { kind: "to_apply", id: ID }, PDF)).toMatchObject({ http: 409, body: { status: "changed" } });
       expect(f.calls.some((c) => c.what.startsWith("upload") || c.what.startsWith("rpc"))).toBe(false);
     }
   });
@@ -131,7 +132,7 @@ describe("runResumeAttach (server)", () => {
     big.set(PDF);
     for (const [target, bytes] of [[null, PDF], [{ kind: "application", id: APP }, new TextEncoder().encode("<html>")], [{ kind: "application", id: APP }, big]] as const) {
       const f = fakeDb();
-      expect(await runResumeAttach(f.db, target, bytes)).toMatchObject({ http: 400, body: { status: "invalid" } });
+      expect(await runResumeAttach(f.db, USER, target, bytes)).toMatchObject({ http: 400, body: { status: "invalid" } });
       expect(f.calls).toEqual([]);
     }
   });
@@ -139,18 +140,18 @@ describe("runResumeAttach (server)", () => {
   it("a failed upload attached nothing; a lost attach reply is unknown, never 'not attached'", async () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     const up = fakeDb({ upload: { name: "StorageError" } });
-    expect(await runResumeAttach(up.db, { kind: "application", id: APP }, PDF)).toMatchObject({ http: 500, body: { status: "error" } });
+    expect(await runResumeAttach(up.db, USER, { kind: "application", id: APP }, PDF)).toMatchObject({ http: 500, body: { status: "error" } });
     expect(up.calls.some((c) => c.what.startsWith("rpc"))).toBe(false);
     const lost = fakeDb({ attach: null, attachError: { code: "57014" } });
-    expect(await runResumeAttach(lost.db, { kind: "application", id: APP }, PDF)).toMatchObject({ http: 502, body: { status: "unknown" } });
+    expect(await runResumeAttach(lost.db, USER, { kind: "application", id: APP }, PDF)).toMatchObject({ http: 502, body: { status: "unknown" } });
     err.mockRestore();
   });
 
   it("passes attach_resume_pdf's refusals on", async () => {
     const f = fakeDb({ attach: { status: "invalid", detail: "The PDF must be at most 5 MB." } });
-    expect(await runResumeAttach(f.db, { kind: "application", id: APP }, PDF)).toEqual({ http: 400, body: { status: "invalid", error: "The PDF must be at most 5 MB." } });
+    expect(await runResumeAttach(f.db, USER, { kind: "application", id: APP }, PDF)).toEqual({ http: 400, body: { status: "invalid", error: "The PDF must be at most 5 MB." } });
     const gone = fakeDb({ attach: { status: "not_found" } });
-    expect(await runResumeAttach(gone.db, { kind: "application", id: APP }, PDF)).toMatchObject({ http: 409, body: { status: "changed" } });
+    expect(await runResumeAttach(gone.db, USER, { kind: "application", id: APP }, PDF)).toMatchObject({ http: 409, body: { status: "changed" } });
   });
 });
 

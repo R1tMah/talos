@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { ChatResponse } from "@/lib/agent/cards";
 import { MODEL, run } from "@/lib/agent/run";
-import { loadCtx, ownerDb, proposer } from "@/lib/agent/server";
+import { loadCtx, userDb, proposer } from "@/lib/agent/server";
 import { isChatTab, type ChatTab } from "@/lib/tabs";
 import { isLiftoffCsv } from "@/lib/liftoff";
 import type { Json } from "@/lib/database.types";
@@ -15,7 +15,7 @@ const failed = (status = 200): NextResponse<ChatResponse> => NextResponse.json({
 
 /** One message in, result cards out. Every outcome is decided by code; see lib/agent/run.ts. */
 export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
-  const db = await ownerDb();
+  const db = await userDb();
   if (!db) return failed(401);
 
   let body: { text?: unknown; clientMsgId?: unknown; tab?: unknown; fixes?: unknown };
@@ -76,7 +76,7 @@ const STALE_MS = 3 * 60_000; // past this, a message with no answer stopped part
  * { status: "done", cards } | { status: "working" } | { status: "unknown" } (never arrived) | { status: "failed" }.
  */
 export async function GET(req: Request) {
-  const db = await ownerDb();
+  const db = await userDb();
   if (!db) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const clientMsgId = new URL(req.url).searchParams.get("clientMsgId");
   if (!clientMsgId) return NextResponse.json({ error: "clientMsgId required" }, { status: 400 });

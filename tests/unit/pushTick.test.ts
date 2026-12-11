@@ -11,6 +11,7 @@ type Row = Record<string, unknown>;
 const state = vi.hoisted(() => ({
   db: {} as Record<string, Row[]>,
   games: [] as unknown[],
+  chessFor: [] as string[], // whose chess.com games were fetched
   sent: [] as { endpoint: string; payload: Record<string, string> }[],
   fail: new Map<string, number>(), // endpoint -> status code the push service answers
 }));
@@ -26,7 +27,7 @@ vi.mock("web-push", () => ({
   },
 }));
 
-vi.mock("@/lib/push/recentChessGames", () => ({ recentChessGames: async () => state.games }));
+vi.mock("@/lib/push/recentChessGames", () => ({ recentChessGames: async (username: string) => (state.chessFor.push(username), state.games) }));
 
 const OWNER = "440421a2-aa8b-4990-875e-f1433dd8be01";
 const SECOND = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
@@ -48,6 +49,7 @@ function from(name: string, { as, onBehalf }: { as?: string; onBehalf?: string }
     select: () => q,
     eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), q),
     is: (c: string, v: unknown) => (filters.push((r) => (r[c] ?? null) === v), q),
+    not: (c: string, op: string, v: unknown) => (filters.push((r) => op === "is" && (r[c] ?? null) !== v), q),
     lt: (c: string, v: string) => (filters.push((r) => r[c] != null && String(r[c]) < v), q),
     gte: (c: string, v: string) => (filters.push((r) => String(r[c]) >= v), q),
     in: (c: string, vs: unknown[]) => (filters.push((r) => vs.includes(r[c])), q),
@@ -89,8 +91,9 @@ beforeEach(() => {
   state.sent = [];
   state.fail = new Map();
   state.games = [];
+  state.chessFor = [];
   state.db = {
-    settings: [{ id: 1, timezone: "America/New_York" }],
+    settings: [{ id: 1, timezone: "America/New_York", chess_username: "ChessM12326" }],
     push_settings: [{
       id: 1, overdue_on: true, digest_on: false, chess_on: false, repeat_hours: 4,
       quiet_start: "22:00", quiet_end: "08:00", digest_at: "18:00", chess_since: null,
@@ -333,13 +336,25 @@ describe("more than one user", () => {
     expect(logged("overdue").map((l) => [l.user_id, l.item_key]).sort()).toEqual([[SECOND, "q1"], [OWNER, "r1"], [OWNER, "r2"]].sort());
   });
 
-  it("chess is the owner's: another user's chess setting sends nothing and moves no mark", async () => {
+  it("chess goes by each user's own chess.com username: with none set, chess on sends nothing and moves no mark", async () => {
     second();
     state.games = [game(1_765_100_000)];
     at("2026-12-10T15:00:00Z");
     await tick();
+    expect(state.chessFor).toEqual([]); // the owner's chess is off in push settings; the second user has no username
     expect(state.sent.filter((x) => x.payload.tag === "chess")).toEqual([]);
     expect(state.db.push_settings.find((p) => p.user_id === SECOND)!.chess_since).toBeNull();
+  });
+
+  it("a second user with a username gets their own games, under their own mark", async () => {
+    second();
+    state.db.settings.find((r) => r.user_id === SECOND)!.chess_username = "magnus_c";
+    state.games = [game(1_765_100_000)];
+    at("2026-12-10T15:00:00Z");
+    await tick();
+    expect(state.chessFor).toEqual(["magnus_c"]);
+    expect(state.db.push_settings.find((p) => p.user_id === SECOND)!.chess_since).toBe(1_765_100_000);
+    expect(state.db.push_settings.find((p) => p.user_id === OWNER)!.chess_since).toBeNull();
   });
 
   it("one user failing doesn't stop the next: the owner still gets theirs, and the failure is reported", async () => {

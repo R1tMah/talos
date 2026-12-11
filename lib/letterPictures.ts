@@ -16,12 +16,13 @@ const EMAIL_PICTURE_BUDGET = 24 * 1024 * 1024;
 /**
  * An opened letter's pictures as inline email images, and which path each is attached as
  * (path -> Content-ID). Only the letter's own pictures are fetched: a marker naming another
- * letter's folder is never followed, so one letter can't pull out another's sealed picture.
+ * letter's folder, or another user's, is never followed, so one letter can't pull out
+ * another's sealed picture.
  * A picture that can't be downloaded, or doesn't fit, is left out (it reads "[picture
  * unavailable]" in the email). Never throws: the letter goes out either way.
  */
-export async function letterEmailPictures(admin: Admin, letter: { id: string; body: string }) {
-  const paths = [...new Set(letterParts(letter.body).flatMap((p) => (p.kind === "picture" && ownPicture(letter.id, p.path) ? [p.path] : [])))];
+export async function letterEmailPictures(admin: Admin, letter: { id: string; user_id: string; body: string }) {
+  const paths = [...new Set(letterParts(letter.body).flatMap((p) => (p.kind === "picture" && ownPicture(letter.id, p.path, letter.user_id) ? [p.path] : [])))];
   const inline: InlineImage[] = [];
   const cids = new Map<string, string>();
   let total = 0;
@@ -43,14 +44,17 @@ export async function letterEmailPictures(admin: Admin, letter: { id: string; bo
   return { inline, cids };
 }
 
-/** Removes every picture in a letter's folder. Throws when the folder can't be listed or emptied. */
-export async function removeLetterPictures(admin: Admin, letterId: string): Promise<number> {
+/**
+ * Removes every picture in one folder: a letter's in a user's folder ("<user>/<letter>"), or
+ * an old-path letter's ("<letter>"). Throws when the folder can't be listed or emptied.
+ */
+export async function removeLetterPictures(admin: Admin, folder: string): Promise<number> {
   const bucket = admin.storage.from(LETTER_PICTURES_BUCKET);
   let removed = 0;
   for (;;) {
-    const { data, error } = await bucket.list(letterId, { limit: 100 });
+    const { data, error } = await bucket.list(folder, { limit: 100 });
     if (error) throw new Error(`couldn't list pictures: ${error.message}`);
-    const files = data.filter((f) => f.id != null).map((f) => `${letterId}/${f.name}`);
+    const files = data.filter((f) => f.id != null).map((f) => `${folder}/${f.name}`);
     if (!files.length) return removed;
     const del = await bucket.remove(files);
     if (del.error) throw new Error(`couldn't remove pictures: ${del.error.message}`);
@@ -78,8 +82,9 @@ export async function sweepDeletedLetterPictures(admin: Admin, limit = 20): Prom
  * the database has recorded as deleted (its letter is gone and the id can't come back).
  */
 export async function clearDeletedLetterPictures(admin: Admin, id: string): Promise<boolean> {
-  const row = await admin.from("future_letter_ids").select("deleted_at").eq("id", id).maybeSingle();
+  const row = await admin.from("future_letter_ids").select("deleted_at, user_id").eq("id", id).maybeSingle();
   if (row.error || !row.data?.deleted_at) return false;
+  await removeLetterPictures(admin, `${row.data.user_id}/${id}`);
   await removeLetterPictures(admin, id);
   const done = await admin.from("future_letter_ids").update({ pictures_removed_at: new Date().toISOString() }).eq("id", id);
   return !done.error;

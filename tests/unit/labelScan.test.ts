@@ -11,7 +11,7 @@ import { model } from "../helpers/model";
 
 vi.mock("@anthropic-ai/sdk", async () => (await import("../helpers/model")).sdkMock);
 const usage = vi.hoisted(() => ({ rows: [] as unknown[] }));
-vi.mock("@/lib/agent/server", () => ({ ownerDb: async () => ({}) }));
+vi.mock("@/lib/agent/server", () => ({ userDb: async () => ({}) }));
 vi.mock("@/lib/learning/server", () => ({ logUsage: async (_db: unknown, m: unknown) => void usage.rows.push(m) }));
 
 const good = { is_label: true, name: "Peanut bar", serving_size: "1 bar (68 g)", calories: 250, protein_g: 12 };

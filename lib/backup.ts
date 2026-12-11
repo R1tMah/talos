@@ -34,7 +34,7 @@ async function letters() {
   const opened = await createClient().rpc("opened_letters");
   if (opened.error) throw new Error("backup: future_letters");
   const bodies = new Map(opened.data.map((l) => [l.id, l.body]));
-  const rows = await allRows("future_letters", "id, created_at, written_at, deliver_at, opened_at, emailed_at, email_error");
+  const rows = await allRows("future_letters", "id, created_at, written_at, deliver_at, opened_at, emailed_at, email_error, user_id");
   return rows.map((r) => ({ ...r, body: bodies.get(r.id as string) ?? null }));
 }
 

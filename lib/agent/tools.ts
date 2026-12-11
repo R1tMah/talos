@@ -8,6 +8,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/database.types";
+import type { Feature } from "@/lib/features/Feature";
 import { addDays, daysBetween, fmtDay } from "@/lib/date";
 import type { Change } from "@/lib/types";
 import { fmtDuration, parseDuration } from "@/lib/duration";
@@ -22,7 +23,6 @@ import { DEFAULT_EXPERIENCE_ROWS } from "@/lib/experiences";
 import { appliedStatus, DEFAULT_STATUS_ROWS, statusOf } from "@/lib/applicationStatuses";
 import { liveMatch, liveNames, type ListRow } from "@/lib/ownerLists";
 import { mealSpend, type LinkedSpend } from "@/lib/savedSpendLinks";
-import { OWNER_ID } from "@/lib/ownerId";
 
 export type Db = SupabaseClient<Database>;
 
@@ -67,6 +67,8 @@ export interface Ctx {
   statuses?: ListRow[];
   /** The owner's Recommendations categories (removed ones too). The starting list when unset. */
   experienceCategories?: ListRow[];
+  /** The switches that are on (user_features). Tools in TOOL_FEATURE are offered only while theirs is; none when unset. */
+  features?: ReadonlySet<Feature>;
 }
 
 export interface SavedSpendRow {
@@ -2444,10 +2446,13 @@ const addEvent: ToolDef = {
     const { refreshWatch } = await import("@/lib/watch/refresh");
     const admin = createAdminClient();
     if (!admin) return { status: "failed", detail: "SUPABASE_SECRET_KEY is not set on the server." };
+    // The Google switch was checked before commit (TOOL_FEATURE in run.ts).
+    const userId = (await db.auth.getClaims()).data?.claims?.sub;
+    if (!userId) return { status: "failed", detail: "Not signed in." };
     const { data: settings } = await db.from("settings").select("timezone").eq("id", 1).single();
     let created: { id: string };
     try {
-      created = await createEvent(admin, settings?.timezone ?? "America/New_York", {
+      created = await createEvent({ admin, userId }, settings?.timezone ?? "America/New_York", {
         calendarId: "primary", title: String(r.title), allDay: Boolean(r.allDay), date: String(r.date),
         start: (r.start as string | null) ?? null, end: (r.end as string | null) ?? null, location: (r.location as string | null) ?? null,
         weekly: r.weekly ? { count: (r.count as number | null) ?? null } : null,
@@ -2456,8 +2461,8 @@ const addEvent: ToolDef = {
       return { status: "failed", detail: e instanceof Error ? e.message : "Google Calendar didn't take it." };
     }
     // Show it on Watch right away.
-    const { data: cals } = await admin.from("watch_sources").select("id").eq("kind", "calendar").eq("user_id", OWNER_ID);
-    if (cals?.length) await refreshWatch(admin, { ids: cals.map((c) => c.id), force: true }).catch(() => {});
+    const { data: cals } = await admin.from("watch_sources").select("id").eq("kind", "calendar").eq("user_id", userId);
+    if (cals?.length) await refreshWatch(admin, { ids: cals.map((c) => c.id), force: true, userId }).catch(() => {});
     const when = r.allDay ? "all day" : fmtClock12(String(r.start));
     // Not in the actions log (it lives in Google): the card's Undo deletes it there instead.
     const day = r.weekly ? repeatsLabel(String(r.date), (r.until as string | null) ?? null) : fmtDay(String(r.date));

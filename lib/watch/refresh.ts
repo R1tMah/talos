@@ -10,7 +10,7 @@ import { fetchCalendar } from "@/lib/google/calendar";
 import { fetchHeadlines, fetchJobs, fetchNews, fetchNewsletter, fetchTeam, fetchWeather } from "./adapters";
 import type { CalendarConfig, HeadlinesConfig, JobsConfig, JobsSnap, NewsConfig, NewsletterConfig, TeamConfig, WatchKind, WeatherConfig } from "./types";
 import { fallbackLink } from "./types";
-import { OWNER_ID } from "@/lib/ownerId";
+import { featureOn } from "@/lib/features/featureOn";
 
 type Admin = SupabaseClient<Database>;
 type Source = Database["public"]["Tables"]["watch_sources"]["Row"];
@@ -61,7 +61,7 @@ async function refreshOne(db: Admin, s: Source): Promise<RefreshResult> {
   }
 }
 
-function snapshot(db: Admin, s: Source): Promise<unknown> {
+async function snapshot(db: Admin, s: Source): Promise<unknown> {
   const c = s.config as Record<string, unknown>;
   switch (s.kind as WatchKind) {
     case "espn_team": return fetchTeam(c as unknown as TeamConfig);
@@ -70,10 +70,10 @@ function snapshot(db: Admin, s: Source): Promise<unknown> {
     case "weather": return fetchWeather(c as unknown as WeatherConfig);
     case "jobs": return storeJobs(db, s, c as unknown as JobsConfig);
     case "newsletter": return fetchNewsletter(c as unknown as NewsletterConfig, s.title);
-    // Google is the owner's alone until phase 3: no one else's calendar source reads it.
+    // The source's own user's Google, and only while their switch is on.
     case "calendar":
-      if (s.user_id !== OWNER_ID) throw new Error("Google Calendar isn't available for this account yet.");
-      return fetchCalendar(db, c as unknown as CalendarConfig);
+      if (!(await featureOn(db, s.user_id, "google"))) throw new Error("Google is switched off for this account. Turn it on in Settings.");
+      return fetchCalendar({ admin: db, userId: s.user_id }, c as unknown as CalendarConfig);
     default: throw new Error(`${s.kind} isn't fetched on a schedule`);
   }
 }

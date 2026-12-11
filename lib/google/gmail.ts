@@ -1,13 +1,9 @@
-// The owner's Gmail, server-side only, through the same Google sign-in as the calendar:
+// A user's Gmail, server-side only, through the same Google sign-in as the calendar:
 // sending to themselves (the weekly email, future letters; gmail.send) and, for Inbox
 // updates, reading (gmail.readonly: it can't change, label or delete anything).
 
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/database.types";
 import { accessToken } from "./calendar";
-import { OWNER_ID } from "@/lib/ownerId";
-
-type Admin = SupabaseClient<Database>;
+import type { GoogleAccount } from "./GoogleAccount";
 
 const SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
 
@@ -87,11 +83,11 @@ const UPLOAD_URL = "https://gmail.googleapis.com/upload/gmail/v1/users/me/messag
  * Sends one email from the connected account to that same account. With inline images
  * it goes through Gmail's upload endpoint (up to 35 MB) instead of the JSON one.
  */
-export async function sendToSelf(admin: Admin, subject: string, text: string, html: string, inline: InlineImage[] = []): Promise<void> {
-  const { data } = await admin.from("google_auth").select("email").eq("user_id", OWNER_ID).maybeSingle();
+export async function sendToSelf(acct: GoogleAccount, subject: string, text: string, html: string, inline: InlineImage[] = []): Promise<void> {
+  const { data } = await acct.admin.from("google_auth").select("email").eq("user_id", acct.userId).maybeSingle();
   if (!data?.email) throw new Error("Google isn't connected. Connect it from a Watch calendar's settings.");
   const message = mimeMessage(data.email, subject, text, html, inline);
-  const token = await accessToken(admin);
+  const token = await accessToken(acct);
   const res = inline.length
     ? await fetch(UPLOAD_URL, {
       method: "POST",
@@ -126,9 +122,9 @@ export class NeedsReadAccess extends Error {
   }
 }
 
-async function gmailGet<T>(admin: Admin, path: string): Promise<T> {
+async function gmailGet<T>(acct: GoogleAccount, path: string): Promise<T> {
   const res = await fetch(`${API}${path}`, {
-    headers: { authorization: `Bearer ${await accessToken(admin)}` },
+    headers: { authorization: `Bearer ${await accessToken(acct)}` },
     cache: "no-store",
     signal: AbortSignal.timeout(15_000),
   });
@@ -138,8 +134,8 @@ async function gmailGet<T>(admin: Admin, path: string): Promise<T> {
 }
 
 /** Message ids matching a Gmail search, newest first (at most `max`). */
-export async function searchMail(admin: Admin, q: string, max = 50): Promise<string[]> {
-  const out = await gmailGet<{ messages?: { id: string }[] }>(admin, `/messages?q=${encodeURIComponent(q)}&maxResults=${max}`);
+export async function searchMail(acct: GoogleAccount, q: string, max = 50): Promise<string[]> {
+  const out = await gmailGet<{ messages?: { id: string }[] }>(acct, `/messages?q=${encodeURIComponent(q)}&maxResults=${max}`);
   return (out.messages ?? []).map((m) => m.id);
 }
 
@@ -188,8 +184,8 @@ export function bodyText(payload: Part): string {
 }
 
 /** One message: subject, sender, when it arrived, and its text. */
-export async function readMail(admin: Admin, id: string): Promise<MailMessage> {
-  const m = await gmailGet<{ id: string; internalDate: string; payload: Part }>(admin, `/messages/${id}?format=full`);
+export async function readMail(acct: GoogleAccount, id: string): Promise<MailMessage> {
+  const m = await gmailGet<{ id: string; internalDate: string; payload: Part }>(acct, `/messages/${id}?format=full`);
   const header = (name: string) => m.payload.headers?.find((h) => h.name.toLowerCase() === name)?.value ?? "";
   return { id: m.id, subject: header("subject"), from: header("from"), date: new Date(Number(m.internalDate)), text: bodyText(m.payload) };
 }

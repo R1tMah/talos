@@ -5,15 +5,11 @@
 // Needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (a "Web application" OAuth client in
 // Google Cloud, with <origin>/api/google/callback as an authorized redirect URI).
 
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/database.types";
 import { addDay, dayIn, eventBody, midnightIn, type EventInput } from "@/lib/watch/calendarDays";
 
 export type { EventInput };
 import type { CalEvent, CalendarConfig, CalendarSnap } from "@/lib/watch/types";
-import { OWNER_ID } from "@/lib/ownerId";
-
-type Admin = SupabaseClient<Database>;
+import type { GoogleAccount } from "./GoogleAccount";
 
 /** Lets Talos add, change and delete events (calendar.readonly alone only reads). */
 export const WRITE_SCOPE = "https://www.googleapis.com/auth/calendar.events";
@@ -92,38 +88,39 @@ function emailOf(idToken: string | undefined): string | null {
 }
 
 /** Finishes sign-in: trades the code for tokens and stores the refresh token. */
-export async function connect(admin: Admin, origin: string, code: string): Promise<void> {
+export async function connect(acct: GoogleAccount, origin: string, code: string): Promise<void> {
   const t = await tokenRequest({ code, grant_type: "authorization_code", redirect_uri: redirectUri(origin) });
   if (!t.refresh_token) throw new Error("Google didn't return a refresh token.");
-  // Google is the owner's alone until phase 3 gives each user their own connection.
-  const { error } = await admin.from("google_auth").upsert({
-    user_id: OWNER_ID, id: 1, email: emailOf(t.id_token), scope: t.scope, refresh_token: t.refresh_token, updated_at: new Date().toISOString(),
+  const { error } = await acct.admin.from("google_auth").upsert({
+    user_id: acct.userId, id: 1, email: emailOf(t.id_token), scope: t.scope, refresh_token: t.refresh_token, updated_at: new Date().toISOString(),
   });
   if (error) throw error;
-  cached = { token: t.access_token, until: Date.now() + (t.expires_in - 60) * 1000 };
+  cached.set(acct.userId, { token: t.access_token, until: Date.now() + (t.expires_in - 60) * 1000 });
 }
 
 /** Signs out: revokes the token at Google and forgets it here. */
-export async function disconnect(admin: Admin): Promise<void> {
-  const { data } = await admin.from("google_auth").select("refresh_token").eq("user_id", OWNER_ID).maybeSingle();
+export async function disconnect(acct: GoogleAccount): Promise<void> {
+  const { data } = await acct.admin.from("google_auth").select("refresh_token").eq("user_id", acct.userId).maybeSingle();
   if (data) {
     await fetch(`${REVOKE_URL}?token=${encodeURIComponent(data.refresh_token)}`, { method: "POST", signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => {});
   }
-  const { error } = await admin.from("google_auth").delete().eq("user_id", OWNER_ID);
+  const { error } = await acct.admin.from("google_auth").delete().eq("user_id", acct.userId);
   if (error) throw error;
-  cached = null;
+  cached.delete(acct.userId);
 }
 
-let cached: { token: string; until: number } | null = null;
+/** Each user's current access token, by user id. */
+const cached = new Map<string, { token: string; until: number }>();
 
 /** A current access token, refreshed from the stored refresh token when needed. */
-export async function accessToken(admin: Admin): Promise<string> {
-  if (cached && Date.now() < cached.until) return cached.token;
-  const { data, error } = await admin.from("google_auth").select("refresh_token").eq("user_id", OWNER_ID).maybeSingle();
+export async function accessToken(acct: GoogleAccount): Promise<string> {
+  const hit = cached.get(acct.userId);
+  if (hit && Date.now() < hit.until) return hit.token;
+  const { data, error } = await acct.admin.from("google_auth").select("refresh_token").eq("user_id", acct.userId).maybeSingle();
   if (error) throw error;
   if (!data) throw new Error("Google Calendar isn't connected. Connect it in the calendar's settings.");
   const t = await tokenRequest({ refresh_token: data.refresh_token, grant_type: "refresh_token" });
-  cached = { token: t.access_token, until: Date.now() + (t.expires_in - 60) * 1000 };
+  cached.set(acct.userId, { token: t.access_token, until: Date.now() + (t.expires_in - 60) * 1000 });
   return t.access_token;
 }
 
@@ -135,17 +132,17 @@ export class NeedsWriteAccess extends Error {
 }
 
 async function api<T>(
-  admin: Admin, path: string, query: Record<string, string> = {}, init: { method?: string; body?: unknown } = {},
+  acct: GoogleAccount, path: string, query: Record<string, string> = {}, init: { method?: string; body?: unknown } = {},
 ): Promise<T> {
   const url = `${API}${path}${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ""}`;
   const res = await fetch(url, {
     method: init.method ?? "GET",
-    headers: { authorization: `Bearer ${await accessToken(admin)}`, ...(init.body ? { "content-type": "application/json" } : {}) },
+    headers: { authorization: `Bearer ${await accessToken(acct)}`, ...(init.body ? { "content-type": "application/json" } : {}) },
     body: init.body ? JSON.stringify(init.body) : undefined,
     cache: "no-store",
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  if (res.status === 401) cached = null; // try a fresh token next time
+  if (res.status === 401) cached.delete(acct.userId); // try a fresh token next time
   if (res.status === 403 && init.method && init.method !== "GET") {
     const why = (await res.json().catch(() => ({}))) as { error?: { details?: { reason?: string }[]; errors?: { reason?: string }[] } };
     const reasons = [...(why.error?.details ?? []), ...(why.error?.errors ?? [])].map((d) => d.reason);
@@ -171,8 +168,8 @@ interface GCalendarList {
 }
 
 /** The account's calendars, primary first, for picking which to show. */
-export async function listCalendars(admin: Admin): Promise<CalendarListItem[]> {
-  const out = await api<GCalendarList>(admin, "/users/me/calendarList", { minAccessRole: "reader" });
+export async function listCalendars(acct: GoogleAccount): Promise<CalendarListItem[]> {
+  const out = await api<GCalendarList>(acct, "/users/me/calendarList", { minAccessRole: "reader" });
   return out.items
     .map((c) => ({
       id: c.id, name: c.summaryOverride ?? c.summary, color: c.backgroundColor ?? null, primary: Boolean(c.primary),
@@ -193,16 +190,16 @@ interface GEvent {
 }
 
 /** Events on the chosen calendars from the start of today through `days` days, soonest first. */
-export async function fetchCalendar(admin: Admin, c: CalendarConfig, now = new Date()): Promise<CalendarSnap> {
+export async function fetchCalendar(acct: GoogleAccount, c: CalendarConfig, now = new Date()): Promise<CalendarSnap> {
   if (!c.calendars.length) throw new Error("No calendars picked. Choose some in the calendar's settings.");
   const from = dayIn(c.timezone, now);
   const timeMin = midnightIn(c.timezone, from);
   const timeMax = midnightIn(c.timezone, addDay(from, c.days));
-  const colors = new Map((await listCalendars(admin)).map((x) => [x.id, x.color]));
+  const colors = new Map((await listCalendars(acct)).map((x) => [x.id, x.color]));
 
   const lists = await Promise.all(
     c.calendars.map(async (cal) => {
-      const out = await api<{ items: GEvent[] }>(admin, `/calendars/${encodeURIComponent(cal.id)}/events`, {
+      const out = await api<{ items: GEvent[] }>(acct, `/calendars/${encodeURIComponent(cal.id)}/events`, {
         timeMin, timeMax, singleEvents: "true", orderBy: "startTime", maxResults: "250", timeZone: c.timezone,
       });
       return out.items
@@ -237,10 +234,10 @@ const eventsPath = (calendarId: string, eventId?: string) =>
   `/calendars/${encodeURIComponent(calendarId)}/events${eventId ? `/${encodeURIComponent(eventId)}` : ""}`;
 
 /** Adds an event. Returns its link in Google Calendar. */
-export async function createEvent(admin: Admin, tz: string, e: EventInput): Promise<{ id: string; link: string }> {
+export async function createEvent(acct: GoogleAccount, tz: string, e: EventInput): Promise<{ id: string; link: string }> {
   const b = eventBody(e, tz);
   if ("error" in b) throw new Error(b.error);
-  const out = await api<GEvent>(admin, eventsPath(e.calendarId), {}, { method: "POST", body: b.body });
+  const out = await api<GEvent>(acct, eventsPath(e.calendarId), {}, { method: "POST", body: b.body });
   return { id: out.id, link: out.htmlLink };
 }
 
@@ -248,15 +245,15 @@ export async function createEvent(admin: Admin, tz: string, e: EventInput): Prom
  * Changes an event in place. For a repeating event, `eventId` is the one occurrence
  * (Watch fetches with singleEvents), so only that occurrence changes.
  */
-export async function updateEvent(admin: Admin, tz: string, eventId: string, e: EventInput): Promise<void> {
+export async function updateEvent(acct: GoogleAccount, tz: string, eventId: string, e: EventInput): Promise<void> {
   const b = eventBody(e, tz);
   if ("error" in b) throw new Error(b.error);
-  await api(admin, eventsPath(e.calendarId, eventId), {}, { method: "PATCH", body: b.body });
+  await api(acct, eventsPath(e.calendarId, eventId), {}, { method: "PATCH", body: b.body });
 }
 
 /** Deletes an event (one occurrence, for a repeating event; pass the series id to delete them all). */
-export async function deleteEvent(admin: Admin, calendarId: string, eventId: string): Promise<void> {
-  await api(admin, eventsPath(calendarId, eventId), {}, { method: "DELETE" });
+export async function deleteEvent(acct: GoogleAccount, calendarId: string, eventId: string): Promise<void> {
+  await api(acct, eventsPath(calendarId, eventId), {}, { method: "DELETE" });
 }
 
 /**
@@ -292,10 +289,10 @@ export function rulesUntil(recurrence: string[], occurrenceStart: string, allDay
  * Deletes one occurrence and every later one, keeping the earlier ones: the series is cut
  * off just before it. If it's the first occurrence, that's the whole series.
  */
-export async function deleteFollowing(admin: Admin, calendarId: string, seriesId: string, occurrenceStart: string, allDay: boolean): Promise<void> {
-  const series = await api<GEvent & { recurrence?: string[] }>(admin, eventsPath(calendarId, seriesId));
+export async function deleteFollowing(acct: GoogleAccount, calendarId: string, seriesId: string, occurrenceStart: string, allDay: boolean): Promise<void> {
+  const series = await api<GEvent & { recurrence?: string[] }>(acct, eventsPath(calendarId, seriesId));
   const first = series.start.dateTime ?? series.start.date!;
   const isFirst = allDay ? first.slice(0, 10) >= occurrenceStart.slice(0, 10) : Date.parse(first) >= Date.parse(occurrenceStart);
-  if (isFirst || !series.recurrence?.length) return deleteEvent(admin, calendarId, seriesId);
-  await api(admin, eventsPath(calendarId, seriesId), {}, { method: "PATCH", body: { recurrence: rulesUntil(series.recurrence, occurrenceStart, allDay) } });
+  if (isFirst || !series.recurrence?.length) return deleteEvent(acct, calendarId, seriesId);
+  await api(acct, eventsPath(calendarId, seriesId), {}, { method: "PATCH", body: { recurrence: rulesUntil(series.recurrence, occurrenceStart, allDay) } });
 }

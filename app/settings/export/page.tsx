@@ -6,13 +6,12 @@ import { useArchivedTabs } from "@/lib/archivedTabs";
 import { todayISO } from "@/lib/date";
 import { assembleExport, loadSection, planExport, type Job, type JobResult } from "@/lib/exportAll";
 import { EXPORTS, type ExportKey } from "@/lib/exports";
-import { FLAGS } from "@/lib/flags";
+import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
+import { useFeatures } from "@/lib/features/useFeatures";
 import { useDataChanged } from "@/lib/undo";
 
 // Per device, like the theme: the usual case is open, press Copy.
 const PICKED_KEY = "talos.export.picked";
-
-const SHOWN = EXPORTS.filter((e) => !e.flag || FLAGS[e.flag]);
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const roughChars = (n: number) => (n < 1000 ? plural(n, "character", "characters") : `about ${Math.round(n / 1000).toLocaleString()}k characters`);
@@ -20,6 +19,8 @@ const roughChars = (n: number) => (n < 1000 ? plural(n, "character", "characters
 /** Settings > Export: tick tabs, then copy or download all their exports as one markdown document. */
 export default function ExportAllPage() {
   const tabs = useArchivedTabs();
+  const features = useFeatures();
+  const shown = useMemo(() => EXPORTS.filter((e) => !e.feature || shownUnlessOff(features, e.feature)), [features]);
   // If archived tabs can't be read, offer every tab (as chat's chips do) rather than wait forever.
   const archived = tabs.archived ?? (tabs.failed ? new Set<never>() : null);
   const [picked, setPicked] = useState<Set<ExportKey>>(new Set());
@@ -33,7 +34,7 @@ export default function ExportAllPage() {
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(PICKED_KEY) ?? "[]") as string[];
-      setPicked(new Set(SHOWN.filter((e) => saved.includes(e.key)).map((e) => e.key)));
+      setPicked(new Set(EXPORTS.filter((e) => saved.includes(e.key)).map((e) => e.key)));
     } catch {}
   }, []);
 
@@ -54,7 +55,7 @@ export default function ExportAllPage() {
     setOptions(next);
   };
 
-  const available = useMemo(() => SHOWN.filter((e) => !(e.archive && archived?.has(e.archive))), [archived]);
+  const available = useMemo(() => shown.filter((e) => !(e.archive && archived?.has(e.archive))), [shown, archived]);
   // An archived tab stays remembered but isn't exported until it's shown again.
   const live = useMemo(() => new Set(available.filter((e) => picked.has(e.key)).map((e) => e.key)), [available, picked]);
   const jobs = useMemo(() => (archived ? planExport(live, options, available) : []), [archived, live, options, available]);
@@ -110,7 +111,7 @@ export default function ExportAllPage() {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
-  const groups = [...new Set(SHOWN.map((e) => e.group))];
+  const groups = [...new Set(shown.map((e) => e.group))];
 
   return (
     <main className="screen">
@@ -135,7 +136,7 @@ export default function ExportAllPage() {
         <Fragment key={g}>
           <span className="label group-title">{g}</span>
           <div className="card list">
-            {SHOWN.filter((e) => e.group === g).map((e) => {
+            {shown.filter((e) => e.group === g).map((e) => {
               const off = !!(e.archive && archived?.has(e.archive));
               const on = live.has(e.key);
               return (

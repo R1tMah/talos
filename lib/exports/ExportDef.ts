@@ -1,5 +1,5 @@
 import type { TabExport } from "../exportTab";
-import type { FLAGS } from "../flags";
+import type { Feature } from "../features/Feature";
 import type { TabKey } from "../tabs";
 
 /**
@@ -27,8 +27,8 @@ export interface ExportDef<K extends string = string> {
   addon?: ExportDef;
   /** Archived tabs are greyed out in Settings > Export. */
   archive?: TabKey;
-  /** Left out everywhere while this flag is off. */
-  flag?: keyof typeof FLAGS;
+  /** Left out of Settings > Export while this switch is known to be off. */
+  feature?: Feature;
   /** Why no screen has an Export button for it; the guard test needs one or the other. */
   settingsOnly?: string;
 }

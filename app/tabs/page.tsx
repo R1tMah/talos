@@ -24,6 +24,8 @@ import { GROUPS } from "@/lib/tabGroups";
 import { ARCHIVABLE, ONCE_IN_A_WHILE, type TabKey } from "@/lib/tabs";
 import { dayBounds, dayRecord, daySummary, fmtChange, fmtRecord } from "@/lib/chess";
 import { useChess } from "@/lib/chessData";
+import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
+import { useFeatures } from "@/lib/features/useFeatures";
 
 /** How many future letters are sealed and when the next unlocks (dates only, never text). */
 function useSealedSummary() {
@@ -74,7 +76,9 @@ export default function TabsPage() {
   const journals = GROUPS.journals.filter((j) => shown(j.key));
   const journalCount = stats ? journals.reduce((a, j) => a + stats.notes[j.key].n, 0) : null;
   // Occasional tabs, folded away under "Once in a while": Learning and Long Term (unless archived), Long-Term Reminders, Future Letters and the sites.
-  const occasional = (shown("learning") ? 1 : 0) + (shown("longterm") ? 1 : 0) + 2 + ONCE_IN_A_WHILE.length;
+  const features = useFeatures();
+  const occasionalSites = ONCE_IN_A_WHILE.filter((t) => shownUnlessOff(features, t.feature));
+  const occasional = (shown("learning") ? 1 : 0) + (shown("longterm") ? 1 : 0) + 2 + occasionalSites.length;
   const lettersRead = useSealedSummary();
   const letters = lettersRead === "failed" ? null : lettersRead;
   // Learning: lessons due today across curriculums, and the soonest one coming up.
@@ -169,6 +173,7 @@ export default function TabsPage() {
           ])}
         />
         )}
+        {!chess.off && (
         <StatCard
           title="Chess"
           href="/tabs/chess"
@@ -180,6 +185,7 @@ export default function TabsPage() {
             { key: "rapidChange", label: "Rapid today", value: rapidChange != null ? fmtChange(rapidChange) : "–" },
           ])}
         />
+        )}
       </div>
 
       {/* Once in a while: occasional tabs, folded away below the daily ones. */}
@@ -229,7 +235,7 @@ export default function TabsPage() {
             unit={letters ? "sealed" : undefined}
             rows={pickRows("letters", cards, [{ key: "next", label: "Next unlocks", value: letters?.next ? fmtDay(toISO(new Date(letters.next))) : "–" }])}
           />
-          {ONCE_IN_A_WHILE.map((t) => (
+          {occasionalSites.map((t) => (
             <StatCard key={t.key} compact title={t.label} href={t.href} value="Site" rows={[{ label: t.sub, value: "" }]} />
           ))}
         </div>

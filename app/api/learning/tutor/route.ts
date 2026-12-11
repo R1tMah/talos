@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { ownerDb } from "@/lib/agent/server";
+import { userDb } from "@/lib/agent/server";
 import { logUsage, reschedule, tutorCapped, TUTOR_PER_HOUR } from "@/lib/learning/server";
 import { ALREADY_COMPLETE, COMPLETE_TOOL, TUTOR_MODEL, tutorSystem } from "@/lib/learning/tutor";
 import { toCurriculum, toModule, type TutorEvent } from "@/lib/learning/types";
@@ -20,7 +20,7 @@ const json = (status: number, message: string) =>
  * mark_module_complete call finishes the module and moves the schedule.
  */
 export async function POST(req: Request) {
-  const db = await ownerDb();
+  const db = await userDb();
   if (!db) return json(401, "Not signed in.");
 
   let body: { moduleId?: unknown; text?: unknown };

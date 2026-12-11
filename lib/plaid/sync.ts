@@ -8,7 +8,6 @@ import { logicalDateIn } from "@/lib/date";
 import { plaidErrorCode, type PlaidEnv } from "./client";
 import { checkingAccounts, checkingBalance, holdingRows, statusForError, txnRow, type PlaidAccount } from "./map";
 import { postedReplacements } from "./postedReplacements";
-import { OWNER_ID } from "@/lib/ownerId";
 
 type Admin = SupabaseClient<Database>;
 type Item = Database["public"]["Tables"]["plaid_items"]["Row"];
@@ -148,12 +147,13 @@ export async function syncItem(db: Admin, plaid: PlaidApi, item: Item): Promise<
 }
 
 /**
- * Every Item for the current environment (or just `ids`). Sandbox Items are skipped in production
- * and back. Plaid is the owner's alone until phase 3, so only the owner's Items are synced; each
- * row written names the Item's user.
+ * Every Item of `userIds` for the current environment (or just `ids` among them). Sandbox Items
+ * are skipped in production and back. The caller picks the users (each with Plaid on); each row
+ * written names the Item's user.
  */
-export async function syncAll(db: Admin, plaid: PlaidApi, env: PlaidEnv, ids?: string[]) {
-  let q = db.from("plaid_items").select("*").eq("env", env).eq("user_id", OWNER_ID);
+export async function syncAll(db: Admin, plaid: PlaidApi, env: PlaidEnv, userIds: string[], ids?: string[]) {
+  if (!userIds.length) return [];
+  let q = db.from("plaid_items").select("*").eq("env", env).in("user_id", userIds);
   if (ids) q = q.in("id", ids);
   const { data, error } = await q;
   if (error) throw new Error(error.message);

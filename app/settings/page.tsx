@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { BackupRow } from "@/components/BackupRow";
+import { FeatureSwitches } from "@/components/FeatureSwitches";
 import { FormSheet, Sheet } from "@/components/FormSheet";
 import { IconChevron } from "@/components/Icons";
 import { MockModelSettings } from "@/components/MockModelSettings";
@@ -11,13 +12,15 @@ import { ScreenHeader, Segmented } from "@/components/ui";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { fmtNum } from "@/lib/date";
 import { DAYS, hourLabel } from "@/lib/email/weekly";
+import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
+import { useFeatures } from "@/lib/features/useFeatures";
 import { FLAGS } from "@/lib/flags";
 import { buildReviewPacket } from "@/lib/reviewPacket";
 import { settingsApi, useSettings, type SettingsResult } from "@/lib/settingsData";
 import { ARCHIVABLE } from "@/lib/tabs";
 import { createClient } from "@/utils/supabase/client";
 
-type Edit = "targets" | "rest" | "context" | "confidence" | "timezone" | "plans" | null;
+type Edit = "targets" | "rest" | "context" | "confidence" | "timezone" | "plans" | "chess" | null;
 type Theme = "system" | "dark" | "light";
 
 function Row({ label, value, onClick, href }: { label: string; value?: string; onClick?: () => void; href?: string }) {
@@ -72,6 +75,7 @@ export default function SettingsPage() {
   const [theme, setTheme] = useState<Theme>("system");
   const { archived, failed: archivedFailed } = useArchivedTabs();
   const weeklyOn = useWeeklyEmailOn();
+  const features = useFeatures();
 
   useEffect(() => {
     try {
@@ -177,12 +181,18 @@ export default function SettingsPage() {
         <Row label="API usage" href="/settings/api-usage" />
       </Group>
 
+      <span className="label group-title">Features</span>
+      <div className="card list">
+        <FeatureSwitches />
+        <Row label="Chess.com username" value={data.chessUsername || "Off"} onClick={() => setEdit("chess")} />
+      </div>
+
       <span className="label group-title">Talos</span>
       <div className="card list">
         <Row label="About Talos" href="/settings/about" />
         <Row label="Home cards" href="/settings/cards" />
         <Row label="Talos Improvements" href="/settings/talos" />
-        <Row label="Custom tools" href="/settings/custom-tools" />
+        {shownUnlessOff(features, "custom_tools") && <Row label="Custom tools" href="/settings/custom-tools" />}
       </div>
 
       <span className="label group-title">End of day</span>
@@ -297,6 +307,20 @@ export default function SettingsPage() {
           validate={(v) => (!String(v.timezone ?? "").trim() ? "Timezone is required." : null)}
           onClose={() => setEdit(null)}
           onSubmit={(v) => run(settingsApi.update({ timezone: String(v.timezone).trim() }), "Timezone saved.")}
+        />
+      )}
+      {edit === "chess" && (
+        <FormSheet
+          title="Chess.com username"
+          confirm
+          fields={[{ name: "chess", label: "Your games show on the Chess tab. Empty turns chess off.", full: true }]}
+          initial={{ chess: data.chessUsername }}
+          validate={(v) => {
+            const u = String(v.chess ?? "").trim();
+            return u && !/^[A-Za-z0-9_-]{3,25}$/.test(u) ? "A chess.com username is 3 to 25 letters, digits, _ or -." : null;
+          }}
+          onClose={() => setEdit(null)}
+          onSubmit={(v) => run(settingsApi.update({ chess_username: String(v.chess ?? "").trim() }), "Chess username saved.")}
         />
       )}
       {edit === "plans" && (

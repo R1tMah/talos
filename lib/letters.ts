@@ -70,10 +70,11 @@ export function untilText(when: Date, now = new Date()): string {
 
 // ---- Pictures ---------------------------------------------------------------------------
 //
-// A picture sits in a letter's body as a line of its own: [[picture:<letter id>/<file>.jpg]]
-// once sealed (the file is in the private letter-pictures bucket, readable only once the
-// letter is open: migration 20261127100000), and [[picture:<n>]] while it's being written,
-// n numbering the writer's pictures 1, 2, … for display only.
+// A picture sits in a letter's body as a line of its own: [[picture:<path>]] once sealed, the
+// path of its file in the private letter-pictures bucket, readable only once the letter is open
+// (migrations 20261127100000, 20261212100000). The path is <user id>/<letter id>/<file>.jpg,
+// or <letter id>/<file>.jpg for pictures sealed before folders were per user. While it's being
+// written it's [[picture:<n>]], n numbering the writer's pictures 1, 2, … for display only.
 
 export const LETTER_PICTURES_BUCKET = "letter-pictures";
 export const MAX_PICTURES = 10;
@@ -81,7 +82,7 @@ export const MAX_PICTURE_BYTES = 10 * 1024 * 1024; // before downscaling
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 /** A stored marker. Same shape as the migration's insert policy and picture count. */
-const STORED = new RegExp(`\\[\\[picture:(${UUID}/[A-Za-z0-9_-]{1,64}\\.jpg)\\]\\]`, "g");
+const STORED = new RegExp(`\\[\\[picture:((?:${UUID}/)?${UUID}/[A-Za-z0-9_-]{1,64}\\.jpg)\\]\\]`, "g");
 /** A marker in the writer, before sealing. */
 const DRAFT = /\[\[picture:(\d{1,4})\]\]/g;
 
@@ -112,8 +113,19 @@ export function letterParts(body: string): LetterPart[] {
     .filter((p) => p.kind === "picture" || p.text !== "");
 }
 
-/** True when a picture's path is in this letter's own folder (only those are shown). */
-export const ownPicture = (letterId: string, path: string) => path.startsWith(`${letterId}/`);
+/** Where a new picture is uploaded: the writer's folder, then the letter's (storage policies require both). */
+export const picturePath = (userId: string, letterId: string, fileId: string) => `${userId}/${letterId}/${fileId}.jpg`;
+
+/**
+ * True when a picture's path is in this letter's own folder (only those are shown): its old
+ * path, or a user's folder for it. With `userId`, only that user's folder: the server, which
+ * reads with the service role, passes the letter's writer.
+ */
+export function ownPicture(letterId: string, path: string, userId?: string): boolean {
+  const parts = path.split("/");
+  if (parts.length === 2) return parts[0] === letterId;
+  return parts.length === 3 && parts[1] === letterId && (userId === undefined || parts[0] === userId);
+}
 
 /** A body for places that only show text: each picture becomes "[picture]". */
 export const letterPlainText = (body: string) => body.replace(STORED, "[picture]");

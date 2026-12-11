@@ -53,7 +53,8 @@ describe("fetchCalendar", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const admin = {
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { refresh_token: "r" }, error: null }) }) }) }),
+    admin: { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { refresh_token: "r" }, error: null }) }) }) }) },
+    userId: "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b",
   } as never;
 
   it("merges the picked calendars, sorted, with all-day first, and drops cancelled events", async () => {

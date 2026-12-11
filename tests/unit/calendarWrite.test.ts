@@ -243,7 +243,8 @@ describe("add_event in chat", () => {
 describe("writes to Google", () => {
   afterEach(() => vi.unstubAllGlobals());
   const admin = {
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { refresh_token: "r" }, error: null }) }) }) }),
+    admin: { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { refresh_token: "r" }, error: null }) }) }) }) },
+    userId: "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b",
   } as never;
   const stub = (reply: (url: string, init: RequestInit) => Response) => {
     const calls: { url: string; init: RequestInit }[] = [];

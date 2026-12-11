@@ -1,12 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
-import { ownerDb } from "@/lib/agent/server";
+import { featureSession } from "@/lib/features/featureSession";
 import { authUrl, googleConfigured, STATE_COOKIE } from "@/lib/google/calendar";
 import { safeNext } from "@/lib/safeNext";
 
 /** Starts Google sign-in. `next` is the in-app page to come back to. */
 export async function GET(req: NextRequest) {
-  if (!(await ownerDb())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const s = await featureSession("google");
+  if (s instanceof NextResponse) return s;
   if (!googleConfigured()) return NextResponse.json({ error: "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are not set" }, { status: 500 });
 
   const next = req.nextUrl.searchParams.get("next");

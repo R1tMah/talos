@@ -8,9 +8,10 @@ import type { ApiGame } from "@/lib/chess";
 import { chessExport, chessHeader, exportGameOf, fmtControl, movetext, ratingsOf, type ExportGame } from "@/lib/chessExport";
 import { toCsv, toMarkdown } from "@/lib/exportTab";
 
+const ME = "ChessM12326";
 const archive = JSON.parse(readFileSync(new URL("../fixtures/chess/archive.json", import.meta.url), "utf8")) as { games: ApiGame[] };
-const byId = (id: number, pgn = false) => exportGameOf(archive.games.find((g) => g.url.endsWith(`/${id}`))!, pgn)!;
-const all = (pgn = false) => archive.games.map((g) => exportGameOf(g, pgn)).filter((g) => g !== null);
+const byId = (id: number, pgn = false) => exportGameOf(archive.games.find((g) => g.url.endsWith(`/${id}`))!, pgn, ME)!;
+const all = (pgn = false) => archive.games.map((g) => exportGameOf(g, pgn, ME)).filter((g) => g !== null);
 
 // Dates and times are the device's; pin the zone so the rows don't depend on the machine.
 const tz = process.env.TZ;
@@ -49,7 +50,7 @@ describe("Chess export: a game from chess.com", () => {
 
   it("leaves out a game the owner isn't in", () => {
     const g = archive.games[0];
-    expect(exportGameOf({ ...g, white: { ...g.white, username: "a" }, black: { ...g.black, username: "b" } }, false)).toBeNull();
+    expect(exportGameOf({ ...g, white: { ...g.white, username: "a" }, black: { ...g.black, username: "b" } }, false, ME)).toBeNull();
   });
 
   it("carries the moves, without clocks, only when asked", () => {

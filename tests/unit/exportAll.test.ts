@@ -41,7 +41,7 @@ const { assembleExport, combineExports, loadSection, planExport } = await import
 const { EXPORTS } = await import("@/lib/exports");
 type ExportKey = import("@/lib/exports").ExportKey;
 const { copyText, toCsv, toMarkdown } = await import("@/lib/exportTab");
-const { FLAGS } = await import("@/lib/flags");
+const { FEATURES } = await import("@/lib/features/Feature");
 const { tabLabel } = await import("@/lib/tabs");
 const { GROUPS } = await import("@/lib/tabGroups");
 
@@ -158,7 +158,7 @@ describe("the registry", () => {
     for (const e of EXPORTS) {
       if (e.archive) expect(e.label, e.key).toBe(tabLabel(e.archive));
       if (e.addon) expect(EXPORTS).toContain(e.addon);
-      if (e.flag) expect(FLAGS).toHaveProperty(e.flag);
+      if (e.feature) expect(FEATURES).toContain(e.feature);
     }
   });
 

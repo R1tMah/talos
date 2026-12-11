@@ -7,9 +7,7 @@ const flag = (v: string | undefined, fallback: boolean) =>
 export const FLAGS = {
   /** Workout tab, Lifts progress page, Lifts card on Tabs, workout settings. Off for now. */
   workout: flag(process.env.NEXT_PUBLIC_FLAG_WORKOUT, false),
-  /** Finances tab. On everywhere unless set to off; to be removed once it's settled. */
-  finances: flag(process.env.NEXT_PUBLIC_FLAG_FINANCES, true),
-  /** Vanguard inside Finances: the total, holdings and its Plaid connection. Off for now. */
+  /** Vanguard inside Finances (itself behind the Plaid switch): the total, holdings and its Plaid connection. Off for now. */
   vanguard: flag(process.env.NEXT_PUBLIC_FLAG_VANGUARD, false),
   /** Beta onboarding (install, signup, season, first log, nudge). Off until the multi-user backend is ready. */
   onboarding: flag(process.env.NEXT_PUBLIC_ONBOARDING, false),

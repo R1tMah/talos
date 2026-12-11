@@ -2223,6 +2223,7 @@ export type Database = {
           archived_tabs: string[]
           calorie_target: number
           confidence_threshold: number
+          chess_username: string | null
           context_blurb: string | null
           eod_from_hour: number
           id: number
@@ -2238,6 +2239,7 @@ export type Database = {
           archived_tabs?: string[]
           calorie_target?: number
           confidence_threshold?: number
+          chess_username?: string | null
           context_blurb?: string | null
           eod_from_hour?: number
           id?: number
@@ -2253,6 +2255,7 @@ export type Database = {
           archived_tabs?: string[]
           calorie_target?: number
           confidence_threshold?: number
+          chess_username?: string | null
           context_blurb?: string | null
           eod_from_hour?: number
           id?: number
@@ -2770,6 +2773,12 @@ export type Database = {
         Row: { id: number; item_key: string; kind: string; sent_at: string; user_id: string }
         Insert: { id?: number; item_key: string; kind: string; sent_at?: string; user_id?: string }
         Update: { id?: number; item_key?: string; kind?: string; sent_at?: string; user_id?: string }
+        Relationships: []
+      }
+      user_features: {
+        Row: { enabled: boolean; feature: string; updated_at: string; user_id: string }
+        Insert: { enabled?: boolean; feature: string; updated_at?: string; user_id?: string }
+        Update: { enabled?: boolean; feature?: string; updated_at?: string; user_id?: string }
         Relationships: []
       }
       weekly_email: {
@@ -3392,6 +3401,15 @@ export type Database = {
         Returns: Json
       }
       finance_snapshot: { Args: never; Returns: undefined }
+      // Feature switches (20261212110000_user_features).
+      set_feature: {
+        Args: { p_feature: string; p_on: boolean }
+        Returns: Json
+      }
+      feature_on: {
+        Args: { p_feature: string }
+        Returns: boolean
+      }
       google_status: {
         Args: never
         Returns: {

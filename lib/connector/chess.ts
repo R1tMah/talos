@@ -9,11 +9,11 @@
 // chess.com gives it, so a URL passed in is matched by its game id and the note is saved
 // under chess.com's own spelling of it.
 
-import { CHESS_USERNAME } from "@/lib/chess";
+import { chessUsername } from "@/lib/chessUsername";
 import { exportGameOf, fmtControl, howLabel, type ExportGame } from "@/lib/chessExport";
 import { archive, monthPath } from "@/lib/chessFetch";
 import { NO_SOURCE, noChange, ownerDay, refused, sourceText, str } from "./args";
-import type { ConnectorDb, ConnectorTool } from "./types";
+import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
 
 export const WRITE_CHESS_NOTE_TOOL = "mcp:write_chess_note";
 
@@ -24,15 +24,15 @@ const LIMIT_MAX = 30;
 const NOTE_MAX = 10_000;
 
 /**
- * The owner's games in the last MONTHS archives, newest first. The live months are refetched
+ * The user's games in the last MONTHS archives, newest first. The live months are refetched
  * every call: the game they just finished is the one they ask about.
  */
-async function recentGames(now: Date): Promise<ExportGame[]> {
-  const user = CHESS_USERNAME.toLowerCase();
+async function recentGames(username: string, now: Date): Promise<ExportGame[]> {
+  const user = username.toLowerCase();
   const months = await Promise.all(Array.from({ length: MONTHS }, (_, back) => archive(user, monthPath(back, now), now, true).p));
   return months
     .flatMap((a) => a.games ?? [])
-    .map((g) => exportGameOf(g, true))
+    .map((g) => exportGameOf(g, true, username))
     .filter((g) => g !== null)
     .sort((a, b) => b.end - a.end);
 }
@@ -43,15 +43,25 @@ function gameKey(url: string): string | null {
   return m ? `${m[1].toLowerCase()}/${m[2]}` : null;
 }
 
-/** The owner's game at this URL among the recent ones, or a refusal saying why there's none. */
-async function findGame(raw: unknown, now: Date) {
+/** The connector user's chess.com username (RLS: their settings row), or a refusal when chess is off for them. */
+async function usernameOf(db: ConnectorDb): Promise<{ refusal: ToolOutcome; username?: never } | { refusal?: never; username: string }> {
+  const { data, error } = await db.from("settings").select("chess_username").eq("id", 1).maybeSingle();
+  if (error) return { refusal: refused("Couldn't read the chess.com username.", "unavailable") };
+  if (!data?.chess_username) return { refusal: refused("Chess is off for this account: set a chess.com username in TALOS Settings.", "not_found") };
+  return { username: data.chess_username };
+}
+
+/** The user's game at this URL among the recent ones, or a refusal saying why there's none. */
+async function findGame(db: ConnectorDb, raw: unknown, now: Date) {
   const url = str(raw);
   if (!url) return { refusal: refused("url is required: the game's chess.com URL from recent_chess_games.", "invalid_input") };
   const key = gameKey(url);
   if (!key) return { refusal: refused(`${url} isn't a chess.com game URL. Pass a url from recent_chess_games.`, "invalid_input") };
-  const game = (await recentGames(now)).find((g) => gameKey(g.url) === key);
+  const user = await usernameOf(db);
+  if (user.refusal) return { refusal: user.refusal };
+  const game = (await recentGames(user.username, now)).find((g) => gameKey(g.url) === key);
   if (!game) {
-    return { refusal: refused(`${url} isn't one of the owner's chess.com games from the last ${MONTHS} months, so nothing was written. Call recent_chess_games and use one of its urls.`, "not_found") };
+    return { refusal: refused(`${url} isn't one of your chess.com games from the last ${MONTHS} months, so nothing was written. Call recent_chess_games and use one of its urls.`, "not_found") };
   }
   return { game };
 }
@@ -99,8 +109,10 @@ const recentChessGames: ConnectorTool = {
   async run(db, input, { now }) {
     const n = input.limit;
     const limit = typeof n === "number" && Number.isFinite(n) ? Math.min(LIMIT_MAX, Math.max(1, Math.floor(n))) : LIMIT_DEFAULT;
+    const user = await usernameOf(db);
+    if (user.refusal) return user.refusal;
     const { timezone } = await ownerDay(db, now);
-    const games = (await recentGames(now)).slice(0, limit);
+    const games = (await recentGames(user.username, now)).slice(0, limit);
     const notes = await liveNotes(db, games.map((g) => g.url));
     return {
       status: "ok",
@@ -144,7 +156,7 @@ const chessGameMoves: ConnectorTool = {
   },
 
   async run(db, input, { now }) {
-    const found = await findGame(input.url, now);
+    const found = await findGame(db, input.url, now);
     if (found.refusal) return found.refusal;
     const g = found.game;
     const note = (await liveNotes(db, [g.url])).get(g.url) ?? null;
@@ -204,7 +216,7 @@ const writeChessNote: ConnectorTool = {
     if (!text) return refused("text is required: the note to save. A note can't be cleared from here; that's done in the Chess tab.", "invalid_input");
     if (text.length > NOTE_MAX) return refused(`The note is over ${NOTE_MAX.toLocaleString("en-US")} characters, so it wasn't saved. Make it shorter.`, "too_long");
 
-    const found = await findGame(input.url, now);
+    const found = await findGame(db, input.url, now);
     if (found.refusal) return found.refusal;
     const g = found.game;
     const { timezone } = await ownerDay(db, now);

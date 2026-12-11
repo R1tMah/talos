@@ -1,10 +1,12 @@
 "use client";
 
 // Settings > Notifications: turn push on for this device (permission, subscribe, save), send
-// a test, turn it off, and the three kinds with their times. The tick that sends them is
-// lib/push/runTick.ts.
+// a test, turn it off, and the four kinds with their times. The tick that sends them is
+// lib/push/runTick.ts. The nudge's hour lives in onboarding.nudge_hour (null: off), as the
+// last onboarding step sets it, so it has its own switch below the others.
 
 import { useCallback, useEffect, useState } from "react";
+import { hourLabel } from "@/lib/onboarding/hourLabel";
 import type { DeviceState } from "@/lib/push/deviceState";
 import { pushApi } from "@/lib/pushApi";
 import { readPushDevice } from "@/lib/readPushDevice";
@@ -23,6 +25,8 @@ interface Cfg {
 }
 
 const REPEATS = [1, 2, 3, 4, 6, 8, 12, 24];
+// Where the nudge switch turns on, as in onboarding: late enough that most days have an entry.
+const NUDGE_DEFAULT = 21;
 const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
 const timeLabel = (hm: string) => {
   const h = Number(hm.slice(0, 2));
@@ -46,6 +50,8 @@ const KINDS = [
 export function NotificationSettings() {
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [tz, setTz] = useState<string | null>(null);
+  // undefined while loading; null means no nudge.
+  const [nudge, setNudge] = useState<number | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   const [device, setDevice] = useState<{ state: DeviceState; sub: PushSubscription | null } | null>(null);
   const [busy, setBusy] = useState("");
@@ -53,8 +59,14 @@ export function NotificationSettings() {
 
   const load = useCallback(async () => {
     const db = createClient();
-    const [p, s] = await Promise.all([db.from("push_settings").select("*").eq("id", 1).maybeSingle(), db.from("settings").select("timezone").eq("id", 1).maybeSingle()]);
+    const [p, s, o] = await Promise.all([
+      db.from("push_settings").select("*").eq("id", 1).maybeSingle(),
+      db.from("settings").select("timezone").eq("id", 1).maybeSingle(),
+      db.from("onboarding").select("nudge_hour").maybeSingle(),
+    ]);
     setFailed(!p.data || !!p.error);
+    // A failed read leaves the nudge switch disabled rather than hiding the other kinds.
+    setNudge(o.error ? undefined : (o.data?.nudge_hour ?? null));
     if (p.data) setCfg(p.data);
     setTz(s.data?.timezone ?? null);
   }, []);
@@ -72,6 +84,15 @@ export function NotificationSettings() {
       .update({ overdue_on, digest_on, chess_on, repeat_hours, quiet_start, quiet_end, digest_at, updated_at: new Date().toISOString() })
       .eq("id", 1);
     if (error) {
+      setNotice({ text: "Failed to save.", ok: false });
+      load();
+    }
+  };
+
+  const saveNudge = async (hour: number | null) => {
+    setNudge(hour);
+    const { data, error } = await createClient().rpc("update_onboarding", { p_changes: { nudge_hour: hour } });
+    if (error || (data as { status?: string } | null)?.status !== "saved") {
       setNotice({ text: "Failed to save.", ok: false });
       load();
     }
@@ -174,6 +195,16 @@ export function NotificationSettings() {
                 <button type="button" role="switch" className="switch" aria-checked={cfg[k.key]} aria-label={k.label} onClick={() => save({ [k.key]: !cfg[k.key] })} />
               </div>
             ))}
+            <div className="row">
+              <span className="row-label">
+                Nothing-logged nudge
+                <span className="faint" style={{ display: "block", fontSize: "var(--t-xs)" }}>Once, on days nothing&rsquo;s been logged by then.</span>
+              </span>
+              <button
+                type="button" role="switch" className="switch" aria-checked={nudge != null} aria-label="Nothing-logged nudge"
+                disabled={nudge === undefined} onClick={() => saveNudge(nudge == null ? NUDGE_DEFAULT : null)}
+              />
+            </div>
           </div>
 
           <span className="label group-title">When</span>
@@ -188,6 +219,12 @@ export function NotificationSettings() {
               <span className="row-label" style={dim(cfg.digest_on)}>Digest at</span>
               <select className="row-select" value={cfg.digest_at} disabled={!cfg.digest_on} onChange={(e) => save({ digest_at: e.target.value })}>
                 {TIMES.map((t) => <option key={t} value={t}>{timeLabel(t)}</option>)}
+              </select>
+            </label>
+            <label className="row">
+              <span className="row-label" style={dim(nudge != null)}>Nudge at</span>
+              <select className="row-select" value={nudge ?? NUDGE_DEFAULT} disabled={nudge == null} onChange={(e) => saveNudge(Number(e.target.value))}>
+                {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
               </select>
             </label>
             <label className="row">

@@ -71,7 +71,7 @@ export const ABOUT_TABS: AboutTab[] = [
   { key: "home-cards", label: "Home cards", where: "Settings", about: "Picks which rows each card on the TALOS page shows; an untouched card shows its defaults." },
   { key: "talos", label: "Talos Improvements", where: "Settings", about: "A checklist of ideas for improving Talos itself." },
   { key: "weekly-email", label: "Weekly email", where: "Settings", about: "A digest emailed to the owner each week: open reminders and a summary of the last 7 days, with each section switchable." },
-  { key: "notifications", label: "Notifications", where: "Settings", about: "Push notifications to the installed app, turned on per device (on iPhone, from TALOS opened from the Home Screen): overdue reminders, repeated every few hours while they stay overdue; a daily digest of jobs not yet applied to; and each finished chess.com game, which opens its note. Each kind can be switched off, with quiet hours when nothing is sent." },
+  { key: "notifications", label: "Notifications", where: "Settings", about: "Push notifications to the installed app, turned on per device (on iPhone, from TALOS opened from the Home Screen): overdue reminders, repeated every few hours while they stay overdue; a daily digest of jobs not yet applied to; each finished chess.com game, which opens its note; and a nudge at a chosen hour on days nothing has been logged yet. Each kind can be switched off, with quiet hours when nothing is sent." },
 ];
 
 /** What each kind of Watch tab shows. A Record, so a new WatchKind can't be left out. */

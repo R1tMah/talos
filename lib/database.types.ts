@@ -143,6 +143,48 @@ export type Database = {
         }
         Relationships: []
       }
+      app_errors: {
+        Row: {
+          alerted_at: string | null
+          at: string
+          digest: string | null
+          fingerprint: string
+          id: string
+          message: string
+          route: string | null
+          source: string
+          stack: string | null
+          user_agent: string | null
+          user_id: string | null
+        }
+        Insert: {
+          alerted_at?: string | null
+          at?: string
+          digest?: string | null
+          fingerprint: string
+          id?: string
+          message: string
+          route?: string | null
+          source: string
+          stack?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          alerted_at?: string | null
+          at?: string
+          digest?: string | null
+          fingerprint?: string
+          id?: string
+          message?: string
+          route?: string | null
+          source?: string
+          stack?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       application_reminders: {
         Row: {
           application_id: string | null
@@ -3474,6 +3516,19 @@ export type Database = {
           key: string
           n: number
         }[]
+      }
+      log_app_error: {
+        Args: {
+          p_digest?: string
+          p_fingerprint: string
+          p_message: string
+          p_route?: string
+          p_source: string
+          p_stack?: string
+          p_user_agent?: string
+          p_user_id?: string
+        }
+        Returns: Json
       }
       log_callback: {
         Args: {

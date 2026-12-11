@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Source_Serif_4 } from "next/font/google";
 import type { ReactNode } from "react";
+import { ErrorReporter } from "@/components/ErrorReporter";
 import { KeyboardInset } from "@/components/KeyboardInset";
 import { TabBar } from "@/components/TabBar";
 import { RestWatcher } from "@/components/RestWatcher";
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
+        <ErrorReporter />
         <KeyboardInset />
         <StoreProvider>
           <Ready>{children}</Ready>

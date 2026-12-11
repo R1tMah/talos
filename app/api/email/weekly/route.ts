@@ -5,6 +5,7 @@ import { gather, isDue, isItem, render } from "@/lib/email/weekly";
 import { featureSession } from "@/lib/features/featureSession";
 import { usersWithFeature } from "@/lib/features/usersWithFeature";
 import { NeedsMailAccess, sendToSelf } from "@/lib/google/gmail";
+import { logCaught } from "@/lib/errors/logCaught";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { userClient } from "@/utils/supabase/userClient";
 
@@ -32,6 +33,7 @@ export async function POST(req: Request) {
     if (s instanceof NextResponse) return s;
     const preview = (await req.json().catch(() => ({})) as { preview?: unknown }).preview === true;
     const out = await weeklyFor(admin, s.userId, origin, preview ? "preview" : "test");
+    if (out.status >= 500) await logCaught(req, null, { userId: s.userId, message: String(out.body.error ?? "failed") });
     return NextResponse.json(out.body, { status: out.status });
   }
   let users: string[];
@@ -42,6 +44,7 @@ export async function POST(req: Request) {
   }
   const outcomes = await forEachUser(users, (userId) => weeklyFor(admin, userId, origin, "cron"));
   const results = outcomes.map((o) => (o.ok ? { userId: o.userId, status: o.result.status, ...o.result.body } : { userId: o.userId, status: 500, error: o.error }));
+  for (const r of results) if (r.status >= 500) await logCaught(req, null, { source: "cron", userId: r.userId, message: String(r.error ?? "failed") });
   return NextResponse.json({ users: results }, { status: results.some((r) => r.status >= 500) ? 500 : 200 });
 }
 

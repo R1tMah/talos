@@ -5,6 +5,7 @@ import { loadCtx, userDb, proposer } from "@/lib/agent/server";
 import { isChatTab, type ChatTab } from "@/lib/tabs";
 import { isLiftoffCsv } from "@/lib/liftoff";
 import type { Json } from "@/lib/database.types";
+import { logCaught } from "@/lib/errors/logCaught";
 
 const PER_MINUTE = 20; // a front-end bug can't loop and burn credits
 const MAX_LENGTH = 2000;
@@ -60,7 +61,8 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
     const result = await run({ ...loaded.ctx, tab }, loaded.threshold, proposer(db, logged.data.id));
     response = { cards: result.cards };
     meta = { route: result.route, tool_calls: result.calls as unknown as Json, model: result.route === "model" ? MODEL : null };
-  } catch {
+  } catch (e) {
+    await logCaught(req, e);
     response = { cards: [{ kind: "failed" }] };
   }
 

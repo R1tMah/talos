@@ -3,6 +3,7 @@ import { handleMcp } from "@/lib/connector/mcp";
 import { toolsFor } from "@/lib/connector/toolsFor";
 import { oauthUrls } from "@/lib/oauth/oauthUrls";
 import { userClient } from "@/utils/supabase/userClient";
+import { logCaught } from "@/lib/errors/logCaught";
 
 /**
  * The TALOS MCP connector (Streamable HTTP, stateless, JSON responses). Claude reaches it at
@@ -34,6 +35,7 @@ export async function POST(req: Request) {
     tools = await toolsFor(userId);
   } catch (e) {
     console.error("mcp:", e instanceof Error ? e.message : e);
+    await logCaught(req, e, { userId });
     return Response.json({ jsonrpc: "2.0", error: { code: -32603, message: "TALOS can't act for this user: SUPABASE_JWT_SIGNING_KEY is not set" }, id: null }, { status: 500 });
   }
   return handleMcp(req, db, tools);

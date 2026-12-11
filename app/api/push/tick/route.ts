@@ -7,6 +7,7 @@ import { vapid } from "@/lib/push/vapid";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { serviceClientFor } from "@/utils/supabase/serviceClientFor";
 import { userClient } from "@/utils/supabase/userClient";
+import { logCaught } from "@/lib/errors/logCaught";
 
 /**
  * pg_cron's push tick, every 5 minutes (Bearer WATCH_CRON_SECRET): sends whatever push
@@ -35,6 +36,9 @@ export async function POST(req: Request) {
       chessOf.has(userId) ? (at: Date) => recentChessGames(chessOf.get(userId)!, at) : null));
   const errors = outcomes.flatMap((o) => (o.ok ? o.result.errors : [o.error]).map((e) => `${o.userId}: ${e}`));
   if (errors.length) console.error(`[push] ${errors.join("; ")}`);
+  for (const o of outcomes) {
+    for (const message of o.ok ? o.result.errors : [o.error]) await logCaught(req, null, { source: "cron", userId: o.userId, message });
+  }
   const results = outcomes.map((o) => (o.ok ? { userId: o.userId, ...o.result } : { userId: o.userId, sent: [], errors: [o.error] }));
   return NextResponse.json({ users: results }, { status: errors.length ? 500 : 200 });
 }

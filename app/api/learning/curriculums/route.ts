@@ -4,6 +4,7 @@ import { designCurriculum } from "@/lib/learning/architect";
 import { logicalDateIn } from "@/lib/date";
 import { cadenceLabel, sessionsBetween } from "@/lib/learning/schedule";
 import { architectCapped, ARCHITECT_PER_DAY, insertModules, logUsage, ownerTimezone, reschedule } from "@/lib/learning/server";
+import { logCaught } from "@/lib/errors/logCaught";
 
 // The Architect call runs after the response, for up to this long.
 export const maxDuration = 300;
@@ -57,6 +58,7 @@ export async function POST(req: Request) {
       await reschedule(db, id);
     } catch (e) {
       console.error(`[learning] build failed: ${String((e as Error).message ?? e).slice(0, 300)}`);
+      await logCaught(req, e);
       await fail("Something went wrong while building it.");
     }
   });

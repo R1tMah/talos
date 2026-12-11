@@ -4,6 +4,7 @@ import { renderLetter } from "@/lib/email/letter";
 import { sendToSelf } from "@/lib/google/gmail";
 import { letterEmailPictures, sweepDeletedLetterPictures } from "@/lib/letterPictures";
 import { usersWithFeature } from "@/lib/features/usersWithFeature";
+import { logCaught } from "@/lib/errors/logCaught";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 const fromCron = (req: Request) => {
@@ -61,6 +62,7 @@ export async function POST(req: Request) {
       sent++;
     } catch (e) {
       const message = (e instanceof Error ? e.message : String(e)).slice(0, 300);
+      await logCaught(req, e, { source: "cron", userId: letter.user_id });
       await admin.from("future_letters").update({ email_error: message }).eq("id", letter.id).eq("user_id", letter.user_id);
     }
   }

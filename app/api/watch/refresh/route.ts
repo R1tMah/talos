@@ -4,6 +4,7 @@ import { sessionUser } from "@/lib/agent/server";
 import { isScheduled, refreshWatch } from "@/lib/watch/refresh";
 import type { WatchKind } from "@/lib/watch/types";
 import { createAdminClient } from "@/utils/supabase/admin";
+import { logCaught } from "@/lib/errors/logCaught";
 
 // The job list download is ~13 MB; give the whole refresh room to finish.
 export const maxDuration = 60;
@@ -44,6 +45,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ results });
   } catch (e) {
     console.error(`[watch] refresh failed: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300));
+    await logCaught(req, e, { source: userId ? "server" : "cron", userId: userId ?? null });
     return NextResponse.json({ error: "refresh failed" }, { status: 500 });
   }
 }

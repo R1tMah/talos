@@ -4,6 +4,7 @@ import { forEachUser } from "@/lib/cron/forEachUser";
 import { featureSession } from "@/lib/features/featureSession";
 import { usersWithFeature } from "@/lib/features/usersWithFeature";
 import { scanInbox } from "@/lib/scanInbox";
+import { logCaught } from "@/lib/errors/logCaught";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 /**
@@ -21,6 +22,7 @@ export async function POST(req: Request) {
       const out = await scanInbox(s.userId, false);
       return NextResponse.json(out.body, { status: out.status });
     } catch (e) {
+      await logCaught(req, e, { userId: s.userId });
       return NextResponse.json({ error: String((e as Error)?.message ?? e).slice(0, 300) }, { status: 500 });
     }
   }
@@ -34,5 +36,6 @@ export async function POST(req: Request) {
   }
   const outcomes = await forEachUser(users, (userId) => scanInbox(userId, true));
   const results = outcomes.map((o) => (o.ok ? { userId: o.userId, status: o.result.status, ...o.result.body } : { userId: o.userId, status: 500, error: o.error }));
+  for (const r of results) if (r.status >= 500) await logCaught(req, null, { source: "cron", userId: r.userId, message: String(r.error ?? "failed") });
   return NextResponse.json({ users: results }, { status: results.some((r) => r.status >= 500) ? 500 : 200 });
 }

@@ -18,6 +18,7 @@ import { FLAGS } from "@/lib/flags";
 import { buildReviewPacket } from "@/lib/reviewPacket";
 import { settingsApi, useSettings, type SettingsResult } from "@/lib/settingsData";
 import { ARCHIVABLE } from "@/lib/tabs";
+import { useIsOwner } from "@/lib/useIsOwner";
 import { createClient } from "@/utils/supabase/client";
 
 type Edit = "targets" | "rest" | "context" | "confidence" | "timezone" | "plans" | "chess" | null;
@@ -76,6 +77,7 @@ export default function SettingsPage() {
   const { archived, failed: archivedFailed } = useArchivedTabs();
   const weeklyOn = useWeeklyEmailOn();
   const features = useFeatures();
+  const owner = useIsOwner();
 
   useEffect(() => {
     try {
@@ -193,6 +195,7 @@ export default function SettingsPage() {
         <Row label="Home cards" href="/settings/cards" />
         <Row label="Talos Improvements" href="/settings/talos" />
         {shownUnlessOff(features, "custom_tools") && <Row label="Custom tools" href="/settings/custom-tools" />}
+        {owner && <Row label="Errors" href="/settings/errors" />}
       </div>
 
       <span className="label group-title">End of day</span>

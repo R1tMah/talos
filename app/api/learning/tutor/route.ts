@@ -3,6 +3,7 @@ import { userDb } from "@/lib/agent/server";
 import { logUsage, reschedule, tutorCapped, TUTOR_PER_HOUR } from "@/lib/learning/server";
 import { ALREADY_COMPLETE, COMPLETE_TOOL, TUTOR_MODEL, tutorSystem } from "@/lib/learning/tutor";
 import { toCurriculum, toModule, type TutorEvent } from "@/lib/learning/types";
+import { logCaught } from "@/lib/errors/logCaught";
 
 export const maxDuration = 60;
 
@@ -119,6 +120,7 @@ export async function POST(req: Request) {
         if (reply.trim()) await db.from("module_messages").insert({ module_id: moduleId, role: "assistant", content: reply.trim() });
         send({ type: "done" });
       } catch (e) {
+        await logCaught(req, e);
         if (reply.trim()) await db.from("module_messages").insert({ module_id: moduleId, role: "assistant", content: reply.trim() });
         send({ type: "error", message: e instanceof Anthropic.RateLimitError ? "The tutor is busy. Try again in a moment." : "The tutor couldn't answer. Try again." });
       } finally {

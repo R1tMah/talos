@@ -1,18 +1,19 @@
 import type { Metadata } from "next";
 import { ScreenHeader } from "@/components/ui";
-import { ownerSession } from "@/lib/oauth/ownerSession";
+import { connectSession } from "@/lib/oauth/connectSession";
 import { readClient } from "@/lib/oauth/readClient";
 import { unseal } from "@/lib/oauth/unseal";
 
 export const metadata: Metadata = { title: "Connect an app · TALOS" };
 
 /**
- * The OAuth consent screen. /api/oauth/authorize sends the owner here with the checked request,
- * signed; Allow and Cancel post it back there, which decides again and issues the code.
+ * The OAuth consent screen. /api/oauth/authorize sends the signed-in user here with the checked
+ * request, signed; Allow and Cancel post it back there, which decides again and issues the code.
+ * It names the account, so someone with two knows which one the app gets.
  */
 export default async function ConsentPage({ searchParams }: { searchParams: Promise<{ request?: string }> }) {
   const { request } = await searchParams;
-  const [consent, session] = await Promise.all([unseal(request, "consent"), ownerSession()]);
+  const [consent, session] = await Promise.all([unseal(request, "consent"), connectSession()]);
   const client = consent ? await readClient(consent.cid) : null;
 
   const notice = (text: string) => (
@@ -23,7 +24,8 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
       </div>
     </main>
   );
-  if (session.status !== "owner") return notice("This TALOS belongs to someone else.");
+  if (session.status === "signed_out") return notice("Sign in to TALOS and start again from the app.");
+  if (session.status === "disabled") return notice("This TALOS account is paused.");
   if (!consent || !client || consent.uid !== session.userId) return notice("This request expired. Start again from the app.");
 
   return (
@@ -34,8 +36,13 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
         <p style={{ margin: 0 }}>
           Allow <b>{client.name}</b> to use your TALOS tools?
         </p>
+        {session.email && (
+          <p style={{ margin: "var(--s-2) 0 0" }}>
+            It connects the TALOS account <b>{session.email}</b>. Wrong account? Sign out of TALOS and start again from the app.
+          </p>
+        )}
         <p className="faint" style={{ fontSize: "var(--t-sm)", margin: "var(--s-2) 0 0" }}>
-          It will read and log your entries the way Claude does, until TALOS_MCP_TOKEN changes. It returns to{" "}
+          It can read and log entries in this account until you disconnect it in that app. It returns to{" "}
           {new URL(consent.ru as string).hostname}.
         </p>
         <div className="sheet-actions">

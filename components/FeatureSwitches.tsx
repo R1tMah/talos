@@ -4,6 +4,7 @@ import { useState } from "react";
 import { announceFeatures } from "@/lib/features/announceFeatures";
 import { FEATURES, OWNER_ONLY_FEATURES, type Feature } from "@/lib/features/Feature";
 import { useFeatures } from "@/lib/features/useFeatures";
+import { useIsOwner } from "@/lib/useIsOwner";
 import { createClient } from "@/utils/supabase/client";
 
 const LABELS: Record<Feature, string> = {
@@ -14,11 +15,13 @@ const LABELS: Record<Feature, string> = {
 };
 
 /**
- * The account's feature switches (public.user_features). Google and Plaid are the user's to
- * flip; Portfolio and Custom tools are owner-only, so they're shown but not tappable.
+ * The account's feature switches (public.user_features). Google is the user's to flip. Plaid,
+ * Portfolio and Custom tools are owner-only (the database refuses them for anyone else), so
+ * only the owner sees them, and not until is_owner() has answered.
  */
 export function FeatureSwitches() {
   const on = useFeatures();
+  const owner = useIsOwner();
   const [error, setError] = useState<string | null>(null);
 
   const flip = async (f: Feature) => {
@@ -31,18 +34,15 @@ export function FeatureSwitches() {
 
   return (
     <>
-      {FEATURES.map((f) => {
-        const ownerOnly = OWNER_ONLY_FEATURES.includes(f);
-        return (
-          <div key={f} className="row">
-            <span className="row-label">{LABELS[f]}</span>
-            <button
-              type="button" role="switch" className="switch" aria-checked={on?.has(f) ?? false} aria-label={LABELS[f]}
-              disabled={on === null || ownerOnly} title={ownerOnly ? "Owner only" : undefined} onClick={() => flip(f)}
-            />
-          </div>
-        );
-      })}
+      {FEATURES.filter((f) => owner === true || !OWNER_ONLY_FEATURES.includes(f)).map((f) => (
+        <div key={f} className="row">
+          <span className="row-label">{LABELS[f]}</span>
+          <button
+            type="button" role="switch" className="switch" aria-checked={on?.has(f) ?? false} aria-label={LABELS[f]}
+            disabled={on === null} onClick={() => flip(f)}
+          />
+        </div>
+      ))}
       {error && (
         <p role="alert" className="row" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>
           {error}

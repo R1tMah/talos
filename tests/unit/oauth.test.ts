@@ -6,7 +6,8 @@ import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  session: { status: "signed_out" } as { status: string; userId?: string },
+  // The browser's TALOS session (getClaims), or null when signed out.
+  claims: null as { sub: string; email?: string } | null,
   adminCalls: 0,
   actedAs: [] as string[],
   // account_access rows by user (Settings > Users); "unreadable" makes the read fail.
@@ -19,7 +20,10 @@ vi.mock("@/lib/access/accountAccess", () => ({
     return a ?? { disabledAt: null, tokensRevokedAt: null };
   },
 }));
-vi.mock("@/lib/oauth/ownerSession", () => ({ ownerSession: async () => state.session }));
+vi.mock("next/headers", () => ({ cookies: async () => ({}) }));
+vi.mock("@/utils/supabase/server", () => ({
+  createClient: () => ({ auth: { getClaims: async () => ({ data: state.claims ? { claims: state.claims } : null }) } }),
+}));
 vi.mock("@/utils/supabase/admin", () => ({
   createAdminClient: () => {
     state.adminCalls++;
@@ -53,12 +57,16 @@ import { POST as token } from "@/app/api/oauth/token/route";
 import { GET as mcpGet, POST as mcpPost } from "@/app/api/mcp/route";
 import { allowedRedirect } from "@/lib/oauth/allowedRedirect";
 import { seal } from "@/lib/oauth/seal";
+import { safeNext } from "@/lib/safeNext";
+import ConsentPage from "@/app/oauth/consent/page";
+import { renderToStaticMarkup } from "react-dom/server";
 import { OWNER_ID } from "@/lib/ownerId";
 
 const ORIGIN = "https://talos.example";
 const TOKEN = "t0k3n-".repeat(8);
 const GEMINI = "https://oauth-redirect.googleusercontent.com/r/gemini";
 const OWNER = "owner-uuid";
+const FRIEND = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
 const VERIFIER = "v".repeat(20) + "-verifier-" + "x".repeat(30);
 const CHALLENGE = createHash("sha256").update(VERIFIER).digest("base64url");
 
@@ -85,9 +93,9 @@ const authorizeUrl = (clientId: string, over: Record<string, string | null> = {}
   return `${ORIGIN}/api/oauth/authorize?${q}`;
 };
 
-/** Runs authorize as the owner, through the consent page's Allow: the redirect back to the client. */
-async function approve(clientId: string, decision = "allow"): Promise<URL> {
-  state.session = { status: "owner", userId: OWNER };
+/** Runs authorize as `userId` (the owner unless named), through the consent page's Allow: the redirect back to the client. */
+async function approve(clientId: string, decision = "allow", userId = OWNER): Promise<URL> {
+  state.claims = { sub: userId, email: `${userId}@example.com` };
   const res = await authorizeGet(new Request(authorizeUrl(clientId)));
   expect(res.status).toBe(303);
   const consent = new URL(res.headers.get("location")!);
@@ -97,14 +105,14 @@ async function approve(clientId: string, decision = "allow"): Promise<URL> {
   return new URL(post.headers.get("location")!);
 }
 
-async function codeFor(clientId: string): Promise<string> {
-  return (await approve(clientId)).searchParams.get("code")!;
+async function codeFor(clientId: string, userId = OWNER): Promise<string> {
+  return (await approve(clientId, "allow", userId)).searchParams.get("code")!;
 }
 
 const exchange = (fields: Record<string, string>, headers: Record<string, string> = {}) => token(form("/api/oauth/token", fields, headers));
 
-async function tokensFor(clientId: string): Promise<Json> {
-  const code = await codeFor(clientId);
+async function tokensFor(clientId: string, userId = OWNER): Promise<Json> {
+  const code = await codeFor(clientId, userId);
   const res = await exchange({ grant_type: "authorization_code", code, client_id: clientId, redirect_uri: GEMINI, code_verifier: VERIFIER, resource: `${ORIGIN}/api/mcp` });
   expect(res.status).toBe(200);
   return res.json();
@@ -122,7 +130,7 @@ const mcp = (opts: { bearer?: string; query?: string } = {}) =>
 
 beforeEach(() => {
   vi.stubEnv("TALOS_MCP_TOKEN", TOKEN);
-  state.session = { status: "signed_out" };
+  state.claims = null;
   state.adminCalls = 0;
   state.actedAs = [];
   state.access.clear();
@@ -238,13 +246,56 @@ describe("authorize", () => {
     expect(loc.searchParams.get("next")).toBe(u.pathname + u.search);
   });
 
-  it("as someone other than the owner: a plain page, no consent and no code", async () => {
+  it("signed out: the login page keeps that next as it is (same-site)", async () => {
     const { client_id } = await registerClient();
-    state.session = { status: "not_owner" };
+    const next = new URL((await authorizeGet(new Request(authorizeUrl(client_id as string)))).headers.get("location")!).searchParams.get("next")!;
+    expect(safeNext(next)).toBe(next);
+  });
+
+  it("a user who isn't the owner: consent, then a code for their own account", async () => {
+    const { client_id } = await registerClient();
+    const back = await approve(client_id as string, "allow", FRIEND);
+    expect(back.searchParams.get("code")).toBeTruthy();
+    const res = await exchange({ grant_type: "authorization_code", code: back.searchParams.get("code")!, client_id: client_id as string, redirect_uri: GEMINI, code_verifier: VERIFIER });
+    expect(res.status).toBe(200);
+    await mcp({ bearer: (await res.json()).access_token });
+    expect(state.actedAs).toEqual([FRIEND]);
+  });
+
+  it("the consent page names the account being connected, and refuses one that's paused", async () => {
+    const { client_id } = await registerClient();
+    state.claims = { sub: FRIEND, email: "friend@example.com" };
+    const request = new URL((await authorizeGet(new Request(authorizeUrl(client_id as string)))).headers.get("location")!).searchParams.get("request")!;
+    const page = async () => renderToStaticMarkup(await ConsentPage({ searchParams: Promise.resolve({ request }) }));
+    const shown = await page();
+    expect(shown).toContain("friend@example.com");
+    expect(shown).toContain('value="allow"');
+    state.access.set(FRIEND, { disabledAt: "2026-12-11T00:00:00Z", tokensRevokedAt: null });
+    const paused = await page();
+    expect(paused).toContain("paused");
+    expect(paused).not.toContain('value="allow"');
+  });
+
+  it("a disabled account gets a plain page at authorize and at Allow, and no code", async () => {
+    const { client_id } = await registerClient();
+    state.claims = { sub: FRIEND };
+    const consent = await authorizeGet(new Request(authorizeUrl(client_id as string)));
+    const request = new URL(consent.headers.get("location")!).searchParams.get("request")!;
+    state.access.set(FRIEND, { disabledAt: "2026-12-11T00:00:00Z", tokensRevokedAt: null });
     const res = await authorizeGet(new Request(authorizeUrl(client_id as string)));
     expect(res.status).toBe(403);
     expect(res.headers.get("location")).toBeNull();
-    expect(await res.text()).toContain("This TALOS belongs to someone else.");
+    expect(await res.text()).toContain("paused");
+    const post = await authorizePost(form("/api/oauth/authorize", { request, decision: "allow" }, { origin: ORIGIN }));
+    expect(post.status).toBe(403);
+    expect(post.headers.get("location")).toBeNull();
+  });
+
+  it("when account_access can't be read, a user who isn't the owner can't consent", async () => {
+    const { client_id } = await registerClient();
+    state.claims = { sub: FRIEND };
+    state.access.set(FRIEND, "unreadable");
+    expect((await authorizeGet(new Request(authorizeUrl(client_id as string)))).status).toBe(403);
   });
 
   it("as the owner: consent, then Allow sends a code and the state back to the registered redirect", async () => {
@@ -265,7 +316,7 @@ describe("authorize", () => {
 
   it("an unknown client or unregistered redirect is a page, never a redirect", async () => {
     const { client_id } = await registerClient();
-    state.session = { status: "owner", userId: OWNER };
+    state.claims = { sub: OWNER };
     for (const url of [authorizeUrl("forged"), authorizeUrl(client_id as string, { redirect_uri: "https://oauth-redirect.googleusercontent.com/r/other" })]) {
       const res = await authorizeGet(new Request(url));
       expect(res.status).toBe(400);
@@ -280,7 +331,7 @@ describe("authorize", () => {
     ["another resource", { resource: "https://elsewhere.example/api/mcp" }, "invalid_target"],
   ])("%s: an error back to the client, with its state", async (_, over, error) => {
     const { client_id } = await registerClient();
-    state.session = { status: "owner", userId: OWNER };
+    state.claims = { sub: OWNER };
     const res = await authorizeGet(new Request(authorizeUrl(client_id as string, over)));
     const back = new URL(res.headers.get("location")!);
     expect(`${back.origin}${back.pathname}`).toBe(GEMINI);
@@ -290,16 +341,14 @@ describe("authorize", () => {
 
   it("the consent POST is refused cross-site, for another sign-in, or with a forged request", async () => {
     const { client_id } = await registerClient();
-    state.session = { status: "owner", userId: OWNER };
+    state.claims = { sub: OWNER };
     const res = await authorizeGet(new Request(authorizeUrl(client_id as string)));
     const request = new URL(res.headers.get("location")!).searchParams.get("request")!;
     expect((await authorizePost(form("/api/oauth/authorize", { request, decision: "allow" }, { origin: "https://evil.example" }))).status).toBe(403);
     expect((await authorizePost(form("/api/oauth/authorize", { request: `${request}x`, decision: "allow" }, { origin: ORIGIN }))).status).toBe(400);
-    state.session = { status: "owner", userId: "other-owner-session" };
+    state.claims = { sub: FRIEND };
     expect((await authorizePost(form("/api/oauth/authorize", { request, decision: "allow" }, { origin: ORIGIN }))).status).toBe(403);
-    state.session = { status: "not_owner" };
-    expect((await authorizePost(form("/api/oauth/authorize", { request, decision: "allow" }, { origin: ORIGIN }))).status).toBe(403);
-    state.session = { status: "signed_out" };
+    state.claims = null;
     expect((await authorizePost(form("/api/oauth/authorize", { request, decision: "allow" }, { origin: ORIGIN }))).status).toBe(401);
   });
 });
@@ -422,6 +471,16 @@ describe("/api/mcp with OAuth", () => {
     expect(names).toContain("log_weight");
     for (const n of ["propose_tool", "list_custom_tools", "talos_schema", "recent_chess_games"]) expect(names).not.toContain(n);
     expect(state.actedAs).toEqual(["0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b"]);
+  });
+
+  it("another user calling an owner-only tool anyway is told it isn't available to them", async () => {
+    const theirs = await seal("access", { aud: `${ORIGIN}/api/mcp`, cid: "x", uid: FRIEND }, 3600);
+    const res = await mcpPost(new Request(`${ORIGIN}/api/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${theirs}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "propose_tool", arguments: {} } }),
+    }));
+    expect((await res.json()).result).toMatchObject({ isError: true, structuredContent: { status: "refused", code: "not_available" } });
   });
 
   it("?token= still works, and is the owner", async () => {

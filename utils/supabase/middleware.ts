@@ -56,7 +56,7 @@ export const updateSession = async (request: NextRequest) => {
   // The MCP connector: no session; the route checks its ?token= (TALOS_MCP_TOKEN) or an OAuth bearer token.
   if (request.nextUrl.pathname === "/api/mcp") return supabaseResponse;
   // The connector's OAuth (Gemini): public metadata, client registration and the token endpoint
-  // need no session; /api/oauth/authorize checks the session itself, to send the owner to
+  // need no session; /api/oauth/authorize checks the session itself, to send the user to
   // /login and back with the whole request, not just the path.
   if (request.nextUrl.pathname.startsWith("/.well-known/oauth-")) return supabaseResponse;
   if (request.nextUrl.pathname.startsWith("/api/oauth/")) return supabaseResponse;

@@ -20,7 +20,7 @@ export const BACKUP_TABLES = [
   "seasons", "season_notes", "eod_questions", "eod_answers",
   "resume_templates", "application_resumes", "resume_entries", "resume_bullets", "resume_skill_lines",
   "job_attachments",
-  "custom_tools",
+  "custom_tools", "feedback",
   "watch_sources", "weekly_email", "push_settings", "inbox_scan",
   // Every letter's dates; bodies only of opened letters (lib/backup.ts).
   "future_letters",

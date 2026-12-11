@@ -23,6 +23,7 @@ export const ABOUT_TECHNICAL: TechSection[] = [
       "- Models: the Anthropic SDK, which reads ANTHROPIC_API_KEY. Every call's token usage is logged to api_usage (Settings > API usage, priced in lib/apiUsage.ts).",
       "- Chrome extension (extension/): Manifest V3. It posts a job posting to /api/extension/capture with a bearer token made in Settings > Extension (only its SHA-256 is stored, revocable); CORS is pinned to the extension's id (TALOS_EXTENSION_ID).",
       "- Feature flags (lib/flags.ts): NEXT_PUBLIC_FLAG_WORKOUT (off by default), NEXT_PUBLIC_FLAG_FINANCES (on), NEXT_PUBLIC_FLAG_VANGUARD (off), NEXT_PUBLIC_ONBOARDING (off; the beta onboarding flow). They are inlined at build time, so changing one needs a redeploy.",
+      "- Feedback (Settings > Help): anyone signed in sends a message to /api/feedback, with the page they came from unless they turn it off (only its path; lib/lastPage.ts remembers it per browser tab). It's saved to feedback through their own session; a trigger fills sender from auth.users, and app_version is the deployed commit (VERCEL_GIT_COMMIT_SHA, when Vercel sets it). Then the owner's devices get a push. A push that fails is logged and the feedback is still saved. Each person reads their own; the owner reads everyone's in Settings > Feedback and marks them read. \"Something broken? Text me\" is an sms: link to NEXT_PUBLIC_SUPPORT_PHONE, hidden when it's unset.",
       "- A leftover localStorage store (lib/store.tsx, key talos.v1) still wraps the app in app/layout.tsx; no screen reads it. All data is in Supabase.",
     ),
   },
@@ -98,7 +99,7 @@ export const ABOUT_TECHNICAL: TechSection[] = [
       "- plaid-daily-sync, 07:00 UTC: /api/plaid/sync. Plaid's webhook (/api/plaid/webhook, signature verified) also triggers syncs.",
       "- finance-snapshot, 07:30 UTC (3:30 AM Boston in summer, 2:30 in winter, before the 4 AM rollover): a SQL function, no HTTP, writes the day's net-worth snapshot.",
       "- friday-work-journal, 12:00 UTC Fridays: adds an \"Update your work journal\" reminder unless an identical one is still open. It's the only recurring reminder; others are one-off.",
-      "- Env vars (names only): ANTHROPIC_API_KEY, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, SUPABASE_JWT_SIGNING_KEY, WATCH_CRON_SECRET, TALOS_MCP_TOKEN, TALOS_EXTENSION_ID, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, PLAID_CLIENT_ID, PLAID_SECRET, PLAID_ENV, PLAID_WEBHOOK_URL, PLAID_REDIRECT_URI, MBTA_API_KEY, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, PORTFOLIO_BASE_URL, PORTFOLIO_ADMIN_USERNAME (or PORTFOLIO_ADMIN_USER), PORTFOLIO_ADMIN_PASSWORD, and the three NEXT_PUBLIC_FLAG_ variables.",
+      "- Env vars (names only): ANTHROPIC_API_KEY, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, SUPABASE_JWT_SIGNING_KEY, WATCH_CRON_SECRET, TALOS_MCP_TOKEN, TALOS_EXTENSION_ID, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, PLAID_CLIENT_ID, PLAID_SECRET, PLAID_ENV, PLAID_WEBHOOK_URL, PLAID_REDIRECT_URI, MBTA_API_KEY, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, PORTFOLIO_BASE_URL, PORTFOLIO_ADMIN_USERNAME (or PORTFOLIO_ADMIN_USER), PORTFOLIO_ADMIN_PASSWORD, NEXT_PUBLIC_SUPPORT_PHONE, VERCEL_GIT_COMMIT_SHA (set by Vercel), and the three NEXT_PUBLIC_FLAG_ variables.",
     ),
   },
   {

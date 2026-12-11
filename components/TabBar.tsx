@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { fmtClock } from "@/lib/date";
 import { FLAGS } from "@/lib/flags";
+import { rememberPage } from "@/lib/lastPage";
 import { useWorkoutClock } from "@/lib/workoutClock";
 import { IconDumbbell, IconEye, IconGrid, IconSliders, IconTalos, IconWallet } from "./Icons";
 
@@ -34,6 +35,7 @@ function useElapsed(startedAt: number | undefined) {
 export function TabBar() {
   const path = usePathname();
   const elapsed = useElapsed(useWorkoutClock().startedAt ?? undefined);
+  useEffect(() => rememberPage(path), [path]);
 
   if (path === "/login" || path === "/privacy" || path === "/terms" || path === "/onboarding") return null;
 

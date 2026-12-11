@@ -32,7 +32,9 @@ const when = (iso: string | null) =>
 
 /**
  * Settings > Extension: the token the "Send this job to TALOS" Chrome extension signs in with.
- * A new token is shown once (only its hash is kept), and works only for /api/extension/*.
+ * Connect extension creates one and hands it straight to the installed extension, never on
+ * screen; Create token is the paste fallback, shown once (only its hash is kept). A token works
+ * only for /api/extension/*.
  * Revoking is immediate and can't be undone; create a new one instead.
  */
 export default function ExtensionSettingsPage() {
@@ -140,7 +142,7 @@ export default function ExtensionSettingsPage() {
           <p style={{ margin: 0 }}>Extension installed (version {installed}). Connect it to sign it in to this TALOS with a new token.</p>
         ) : (
           <p style={{ margin: 0 }}>
-            The extension isn&rsquo;t installed in this browser, or this isn&rsquo;t Chrome. <a href="#install">How to install it</a>.
+            The extension isn&rsquo;t installed in this browser, or this isn&rsquo;t Chrome. <a href="#install" onClick={() => document.getElementById("install")?.setAttribute("open", "")}>How to install it</a>.
           </p>
         )}
         <div style={{ display: "flex", gap: "var(--s-2)", marginTop: "var(--s-3)" }}>

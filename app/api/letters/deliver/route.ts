@@ -5,6 +5,7 @@ import { sendToSelf } from "@/lib/google/gmail";
 import { letterEmailPictures, sweepDeletedLetterPictures } from "@/lib/letterPictures";
 import { OWNER_ID } from "@/lib/ownerId";
 import { createAdminClient } from "@/utils/supabase/admin";
+import { logCaught } from "@/lib/errors/logCaught";
 
 const fromCron = (req: Request) => {
   const secret = process.env.WATCH_CRON_SECRET;
@@ -51,6 +52,7 @@ export async function POST(req: Request) {
       sent++;
     } catch (e) {
       const message = (e instanceof Error ? e.message : String(e)).slice(0, 300);
+      await logCaught(req, e, { source: "cron", userId: OWNER_ID });
       await admin.from("future_letters").update({ email_error: message }).eq("id", letter.id).eq("user_id", OWNER_ID);
     }
   }

@@ -5,6 +5,7 @@ import { loadCtx, ownerDb, proposer } from "@/lib/agent/server";
 import { logicalDateIn } from "@/lib/date";
 import { isEodTarget, isToolTarget, targetLabel, targetTab, type EodAnswer, type EodReminder, type EodTarget } from "@/lib/eod";
 import type { Json } from "@/lib/database.types";
+import { logCaught } from "@/lib/errors/logCaught";
 
 const PER_MINUTE = 20; // shared with /api/chat: both count message_log rows
 const MAX_LENGTH = 4000;
@@ -102,7 +103,8 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
         ...(reminders.length ? { reminders } : {}), ...(draft.unclear.length ? { unclear: draft.unclear } : {}),
       }];
     }
-  } catch {
+  } catch (e) {
+    await logCaught(req, e);
     cards = [{ kind: "failed" }];
   }
 

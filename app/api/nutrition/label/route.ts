@@ -4,6 +4,7 @@ import { logUsage } from "@/lib/learning/server";
 import { checkLabelReply } from "@/lib/labelScan/labelReading";
 import { LABEL_MODEL, LABEL_PROMPT, LABEL_SCHEMA } from "@/lib/labelScan/labelPrompt";
 import type { LabelResult } from "@/lib/labelScan/labelResult";
+import { logCaught } from "@/lib/errors/logCaught";
 
 export const maxDuration = 30;
 
@@ -65,6 +66,7 @@ export async function POST(req: Request) {
       }],
     });
   } catch (e) {
+    await logCaught(req, e);
     return error(502, e instanceof Anthropic.RateLimitError ? "The label reader is busy. Try again in a moment." : "Couldn't reach the label reader. Try again.");
   }
   await logUsage(db, message);

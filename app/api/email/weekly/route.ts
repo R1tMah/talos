@@ -6,6 +6,7 @@ import { NeedsMailAccess, sendToSelf } from "@/lib/google/gmail";
 import { OWNER_ID } from "@/lib/ownerId";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { userClient } from "@/utils/supabase/userClient";
+import { logCaught } from "@/lib/errors/logCaught";
 
 const fromCron = (req: Request) => {
   const secret = process.env.WATCH_CRON_SECRET;
@@ -66,6 +67,7 @@ export async function POST(req: Request) {
   } catch (e) {
     const message = (e instanceof Error ? e.message : String(e)).slice(0, 300);
     // Not marked sent: the next tick tries again. The error shows in Settings.
+    await logCaught(req, e, { source: cron ? "cron" : "server", userId: OWNER_ID });
     if (cron) await admin.from("weekly_email").update({ last_error: message }).eq("user_id", OWNER_ID);
     return NextResponse.json({ error: message, reconnect: e instanceof NeedsMailAccess }, { status: cron ? 500 : 502 });
   }

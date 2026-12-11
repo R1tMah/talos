@@ -7,6 +7,7 @@ import { canReadMail } from "@/lib/google/calendar";
 import { inboxQuery, matchApplication, proposal, type AppRow } from "@/lib/inbox";
 import { OWNER_ID } from "@/lib/ownerId";
 import { serviceClientFor } from "@/utils/supabase/serviceClientFor";
+import { logCaught } from "@/lib/errors/logCaught";
 
 const fromCron = (req: Request) => {
   const secret = process.env.WATCH_CRON_SECRET;
@@ -103,6 +104,7 @@ export async function POST(req: Request) {
     await admin.from("inbox_scan").update({ ...(unfinished ? {} : { last_scanned_at: started.toISOString() }), last_error: null }).eq("user_id", OWNER_ID);
     return NextResponse.json({ found: ids.length, new: fresh.length, scanned: batch.length, proposed, more: unfinished });
   } catch (e) {
+    await logCaught(req, e, { source: cron ? "cron" : "server", userId: OWNER_ID });
     return fail(e instanceof Error ? e.message : String(e), cron ? 500 : 502);
   }
 }

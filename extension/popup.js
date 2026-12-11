@@ -91,7 +91,7 @@ async function toggleExisting() {
     out = null;
   }
   setBusy(false);
-  if (out && out.http === 401) return message("Token missing or revoked. Create one in TALOS Settings > Extension and paste it in Options.", true);
+  if (out && out.http === 401) return message("Token missing or revoked. Connect the extension again in TALOS Settings > Extension.", true);
   const list = out && out.data.status === "ok" && Array.isArray(out.data.items) ? out.data.items : null;
   if (!list) return message(out && out.data.error ? out.data.error : "Couldn't load your to-apply list. Try again.", true);
   if (!list.length) return message("Your to-apply list in TALOS is empty.", true);
@@ -183,7 +183,7 @@ async function save(action, extra = {}, shown = null) {
   }
   setBusy(false);
   const { http, data } = out;
-  if (http === 401) return showResult("Token missing or revoked. Create one in TALOS Settings > Extension and paste it in Options.", { isError: true, primary: { label: "Options", run: () => chrome.runtime.openOptionsPage() } });
+  if (http === 401) return showResult("Token missing or revoked. Connect the extension again in TALOS Settings > Extension.", { isError: true, primary: { label: "Options", run: () => chrome.runtime.openOptionsPage() } });
 
   switch (data.status) {
     case "unchanged":
@@ -311,7 +311,7 @@ async function init() {
 
   if (!validToken(settings.token)) {
     for (const id of ["toApply", "applied", "pickItem"]) $(id).disabled = true;
-    message("Set your TALOS token in Options first.", true);
+    message("Connect the extension first: in TALOS, Settings > Extension, click Connect extension.", true);
   }
 }
 

@@ -11,6 +11,16 @@
   </head>
   <body>
     <h1>Send this job to TALOS</h1>
+    <section id="connected" hidden>
+      <p><strong id="connectedTo"></strong></p>
+      <div class="buttons">
+        <button type="button" id="disconnect">Disconnect</button>
+      </div>
+      <p class="note">Disconnecting removes the token from this browser. Revoke it in TALOS (Settings › Extension) too if you won't use it again.</p>
+    </section>
+    <p class="note" id="howto">
+      The easy way: open TALOS, go to Settings › Extension and click Connect extension. Or create a token there and paste it below.
+    </p>
     <form id="form">
       <label>
         TALOS address

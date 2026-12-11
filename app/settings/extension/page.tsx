@@ -3,15 +3,38 @@
 import { useCallback, useEffect, useState } from "react";
 import { ScreenHeader } from "@/components/ui";
 import { createClient } from "@/utils/supabase/client";
+import { connectExtension, type ConnectResult } from "@/lib/extension/connectExtension";
+import { pingExtension } from "@/lib/extension/pingExtension";
+import { sendToExtension } from "@/lib/extension/sendToExtension";
 
 type TokenRow = { id: string; created_at: string; last_used_at: string | null; revoked_at: string | null };
+
+const rpc = (f: string, a: object) =>
+  (createClient().rpc as unknown as (f: string, a: object) => Promise<{ data: unknown; error: unknown }>)(f, a);
+
+const connectNotice = (r: ConnectResult): { text: string; ok: boolean } => {
+  switch (r.status) {
+    case "connected":
+      return { text: "Connected. The extension is signed in to this TALOS.", ok: true };
+    case "not_installed":
+      return { text: "The extension didn't answer. Check it's installed and turned on in this browser, then try again.", ok: false };
+    case "create_failed":
+      return { text: "Failed to create a token, so nothing was sent to the extension.", ok: false };
+    case "send_failed":
+      return r.revoked
+        ? { text: "The extension didn't take the token. That token was revoked; try again.", ok: false }
+        : { text: "The extension didn't take the token, and revoking it failed. Revoke the newest active token below, then try again.", ok: false };
+  }
+};
 
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "Never";
 
 /**
  * Settings > Extension: the token the "Send this job to TALOS" Chrome extension signs in with.
- * A new token is shown once (only its hash is kept), and works only for /api/extension/*.
+ * Connect extension creates one and hands it straight to the installed extension, never on
+ * screen; Create token is the paste fallback, shown once (only its hash is kept). A token works
+ * only for /api/extension/*.
  * Revoking is immediate and can't be undone; create a new one instead.
  */
 export default function ExtensionSettingsPage() {
@@ -21,6 +44,8 @@ export default function ExtensionSettingsPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
+  // undefined while looking, null when the extension didn't answer, else its version.
+  const [installed, setInstalled] = useState<string | null | undefined>(undefined);
 
   const load = useCallback(async () => {
     setFailed(false);
@@ -32,15 +57,44 @@ export default function ExtensionSettingsPage() {
     else setRows(data ?? []);
   }, []);
 
+  const ping = useCallback(async () => {
+    setInstalled(undefined);
+    setInstalled(await pingExtension(sendToExtension));
+  }, []);
+
   useEffect(() => {
     load();
-  }, [load]);
+    ping();
+  }, [load, ping]);
+
+  const connect = async () => {
+    setBusy(true);
+    setNotice(null);
+    setFresh(null);
+    const result = await connectExtension({
+      send: sendToExtension,
+      createToken: async () => {
+        const { data, error } = await rpc("create_extension_token", {});
+        const out = data as { status?: string; token?: string; row?: { id?: string } } | null;
+        return error || out?.status !== "saved" || !out.token || !out.row?.id ? null : { id: out.row.id, token: out.token };
+      },
+      revokeToken: async (id) => {
+        const { data, error } = await rpc("revoke_extension_token", { p_id: id });
+        return !error && (data as { status?: string } | null)?.status === "saved";
+      },
+      base: window.location.origin,
+    });
+    setNotice(connectNotice(result));
+    if (result.status === "not_installed") setInstalled(null);
+    setBusy(false);
+    await load();
+  };
 
   const create = async () => {
     setBusy(true);
     setNotice(null);
     setCopied(false);
-    const { data, error } = await (createClient().rpc as unknown as (f: string, a: object) => Promise<{ data: unknown; error: unknown }>)("create_extension_token", {});
+    const { data, error } = await rpc("create_extension_token", {});
     const out = data as { status?: string; token?: string } | null;
     if (error || out?.status !== "saved" || !out.token) setNotice({ text: "Failed to create a token.", ok: false });
     else setFresh(out.token);
@@ -49,10 +103,10 @@ export default function ExtensionSettingsPage() {
   };
 
   const revoke = async (id: string) => {
-    if (!window.confirm("Revoke this token? The extension stops working until you paste a new one.")) return;
+    if (!window.confirm("Revoke this token? The extension stops working until you connect it again.")) return;
     setBusy(true);
     setNotice(null);
-    const { data, error } = await (createClient().rpc as unknown as (f: string, a: object) => Promise<{ data: unknown; error: unknown }>)("revoke_extension_token", { p_id: id });
+    const { data, error } = await rpc("revoke_extension_token", { p_id: id });
     const out = data as { status?: string } | null;
     setNotice(error || out?.status !== "saved" ? { text: "Failed to revoke.", ok: false } : { text: "Revoked.", ok: true });
     setBusy(false);
@@ -79,6 +133,29 @@ export default function ExtensionSettingsPage() {
         with an Undo in the notification. It signs in with a token from here. Treat the token like a password: it can add and
         undo to-apply items and applications and attach resume PDFs to them, and nothing else.
       </p>
+
+      <span className="label group-title">Connect</span>
+      <div className="card pad">
+        {installed === undefined ? (
+          <p className="muted" style={{ margin: 0 }}>Looking for the extension&hellip;</p>
+        ) : installed ? (
+          <p style={{ margin: 0 }}>Extension installed (version {installed}). Connect it to sign it in to this TALOS with a new token.</p>
+        ) : (
+          <p style={{ margin: 0 }}>
+            The extension isn&rsquo;t installed in this browser, or this isn&rsquo;t Chrome. <a href="#install" onClick={() => document.getElementById("install")?.setAttribute("open", "")}>How to install it</a>.
+          </p>
+        )}
+        <div style={{ display: "flex", gap: "var(--s-2)", marginTop: "var(--s-3)" }}>
+          <button type="button" className="btn" disabled={busy || !installed} onClick={connect}>
+            Connect extension
+          </button>
+          {installed === null && (
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={ping}>
+              Check again
+            </button>
+          )}
+        </div>
+      </div>
 
       {notice && (
         <p role={notice.ok ? "status" : "alert"} style={{ color: notice.ok ? "var(--text-2)" : "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>
@@ -139,10 +216,27 @@ export default function ExtensionSettingsPage() {
       )}
 
       <div style={{ margin: "0 var(--s-4)" }}>
+        <p className="faint" style={{ fontSize: "var(--t-sm)", marginTop: 0 }}>
+          Or create a token and paste it in the extension&rsquo;s Options page yourself.
+        </p>
         <button type="button" className="btn" disabled={busy} onClick={create}>
           Create token
         </button>
       </div>
+
+      <details id="install" className="card pad">
+        <summary>Install the extension</summary>
+        <ol style={{ fontSize: "var(--t-sm)", paddingLeft: "var(--s-5)" }}>
+          <li>Unzip the TALOS extension folder you were sent. Keep the folder somewhere it won&rsquo;t be deleted: Chrome runs it from there.</li>
+          <li>In Chrome, type <code>chrome://extensions</code> in the address bar and press Enter.</li>
+          <li>Turn on <strong>Developer mode</strong> (top right).</li>
+          <li>Click <strong>Load unpacked</strong> and choose the unzipped folder (the one with manifest.json inside).</li>
+          <li>Come back to this page, reload it, and click <strong>Connect extension</strong>.</li>
+        </ol>
+        <p className="faint" style={{ fontSize: "var(--t-xs)", marginBottom: 0 }}>
+          Pin it with the puzzle-piece icon in Chrome&rsquo;s toolbar so it&rsquo;s one click away.
+        </p>
+      </details>
     </main>
   );
 }

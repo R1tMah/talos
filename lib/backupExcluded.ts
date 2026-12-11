@@ -18,5 +18,6 @@ export const BACKUP_EXCLUDED: Record<string, string> = {
   push_subscriptions: "Device addresses and keys for push notifications: they only work in the browser that made them, so a copy restores nothing.",
   push_log: "Server bookkeeping for push notifications: when each one was sent, so repeats wait their interval.",
   future_letter_ids: "Server bookkeeping for letter pictures. The owner's session has no access to this table by design.",
+  account_deletions: "The owner's log of deleted accounts (an id, when, and counts); it describes users who no longer exist, not entries.",
   user_features: "Which features are switched on for this account (Google, Plaid, Portfolio, custom tools): account settings, set in Settings, not entries.",
 };

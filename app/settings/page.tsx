@@ -10,6 +10,7 @@ import { FormSheet, Sheet } from "@/components/FormSheet";
 import { IconChevron } from "@/components/Icons";
 import { MockModelSettings } from "@/components/MockModelSettings";
 import { PageSkeleton } from "@/components/Skeleton";
+import { TargetsCalculatorSheet } from "@/components/TargetsCalculatorSheet";
 import { ScreenHeader, Segmented } from "@/components/ui";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { fmtNum } from "@/lib/date";
@@ -20,10 +21,11 @@ import { FLAGS } from "@/lib/flags";
 import { buildReviewPacket } from "@/lib/reviewPacket";
 import { settingsApi, useSettings, type SettingsResult } from "@/lib/settingsData";
 import { ARCHIVABLE } from "@/lib/tabs";
+import { targetsProblem } from "@/lib/targetsProblem";
 import { useIsOwner } from "@/lib/useIsOwner";
 import { createClient } from "@/utils/supabase/client";
 
-type Edit = "targets" | "rest" | "context" | "confidence" | "timezone" | "plans" | "chess" | null;
+type Edit = "targets" | "calculator" | "rest" | "context" | "confidence" | "timezone" | "plans" | "chess" | null;
 type Theme = "system" | "dark" | "light";
 
 function Row({ label, value, onClick, href }: { label: string; value?: string; onClick?: () => void; href?: string }) {
@@ -159,6 +161,7 @@ export default function SettingsPage() {
       <Group title="Targets">
         <Row label="Calories" value={`${fmtNum(data.targets.calories)} kcal`} onClick={() => setEdit("targets")} />
         <Row label="Protein" value={`${data.targets.protein} g`} onClick={() => setEdit("targets")} />
+        <Row label="Work out maintenance" onClick={() => setEdit("calculator")} />
       </Group>
 
       {FLAGS.workout && (
@@ -264,15 +267,18 @@ export default function SettingsPage() {
             { name: "protein", label: "Protein (g)", type: "number" },
           ]}
           initial={data.targets}
-          validate={(v) =>
-            !isInt(v.calories, 500, 10000) ? "Calories must be a whole number from 500 to 10,000."
-              : !isInt(v.protein, 0, 500) ? "Protein must be a whole number from 0 to 500."
-              : null
-          }
+          validate={(v) => targetsProblem(v.calories as number, v.protein as number)}
           onClose={() => setEdit(null)}
           onSubmit={(v) =>
             run(settingsApi.setTargets(v.calories as number, v.protein as number), "Targets saved. They apply from today; past days keep theirs.")
           }
+        />
+      )}
+      {edit === "calculator" && (
+        <TargetsCalculatorSheet
+          initial={data.targets}
+          onClose={() => setEdit(null)}
+          onSave={(calories, protein) => run(settingsApi.setTargets(calories, protein), "Targets saved. They apply from today; past days keep theirs.")}
         />
       )}
       {edit === "rest" && (

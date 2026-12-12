@@ -1,9 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { MaintenanceCalculator } from "@/components/MaintenanceCalculator";
 import { settingsApi, useSettings } from "@/lib/settingsData";
+import { targetsProblem } from "@/lib/targetsProblem";
 
-/** Nutrition's daily targets, and a word on Weight's unit. Both tabs are always on. */
+/**
+ * Nutrition's daily targets, filled from the maintenance calculator and editable, and a word
+ * on Weight's unit. Both tabs are always on. Only the targets are saved.
+ */
 export function TargetsStep({ onDone }: { onDone: () => void }) {
   const settings = useSettings().data;
   const [calories, setCalories] = useState("");
@@ -20,7 +25,8 @@ export function TargetsStep({ onDone }: { onDone: () => void }) {
   const next = async () => {
     if (!settings) return;
     const cal = Number(calories), pro = Number(protein);
-    if (!(cal > 0 && pro > 0)) return setError("Targets need to be numbers above zero.");
+    const problem = targetsProblem(cal, pro);
+    if (problem) return setError(problem);
     setBusy(true);
     setError(null);
     if (cal !== settings.targets.calories || pro !== settings.targets.protein) {
@@ -36,10 +42,16 @@ export function TargetsStep({ onDone }: { onDone: () => void }) {
   return (
     <section className="card ob-card">
       <h2>Your daily targets</h2>
-      <p className="ob-note">Weight is logged in pounds.</p>
+      <p className="ob-note">Work out your maintenance calories, or type your own targets below. Weight is logged in pounds.</p>
+      <MaintenanceCalculator
+        onResult={(t) => {
+          setCalories(String(t.calories));
+          setProtein(String(t.protein));
+        }}
+      />
       <div className="form">
         <label className="field">
-          <span className="label">Calories a day</span>
+          <span className="label">Calories target</span>
           <input className="input" inputMode="numeric" value={calories} onChange={(e) => setCalories(e.target.value.replace(/\D/g, ""))} />
         </label>
         <label className="field">

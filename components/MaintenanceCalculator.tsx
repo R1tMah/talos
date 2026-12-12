@@ -38,7 +38,7 @@ export function MaintenanceCalculator({ onResult }: { onResult: (t: { calories: 
           <input className="input" inputMode="numeric" placeholder="5" value={form.heightFt} onChange={(e) => set({ heightFt: digits(e.target.value) })} />
         </label>
         <label className="field">
-          <span className="label">(in)</span>
+          <span className="label">Height (in)</span>
           <input className="input" inputMode="numeric" placeholder="10" value={form.heightIn} onChange={(e) => set({ heightIn: digits(e.target.value) })} />
         </label>
         <label className="field">

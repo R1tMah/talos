@@ -8,16 +8,22 @@ import { IconChevron, IconList } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
 import { Fab, ScreenHeader } from "@/components/ui";
 import { DeleteSourceSheet } from "@/components/watch/DeleteSourceSheet";
-import { DEFAULTS, KIND_LABELS, SourceForm } from "@/components/watch/SourceForm";
+import { KIND_LABELS, SourceForm } from "@/components/watch/SourceForm";
+import { newSource } from "@/components/watch/newSource";
 import { SourceRows } from "@/components/watch/SourceRows";
 import { WatchCard } from "@/components/watch/Views";
 import { useFreshCalendars, useWatchSources, watchApi } from "@/lib/watch/data";
-import { blockAt, fmtHHMM, orderByTime } from "@/lib/watch/schedule";
+import { fmtHHMM } from "@/lib/watch/schedule";
+import { watchOrder } from "@/lib/watch/watchOrder";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { showToast } from "@/lib/undo";
 import { logicalToday } from "@/lib/date";
 import { dueToday, useCurriculums } from "@/lib/learning/data";
 import type { WatchKind } from "@/lib/watch/types";
+import { addableKinds } from "@/lib/watch/addableKinds";
+import { userTimezone } from "@/lib/watch/userTimezone";
+import { useIsOwner } from "@/lib/useIsOwner";
+import { createClient } from "@/utils/supabase/client";
 
 /**
  * Watch: outside information, read-only. Each card shows what the last scheduled
@@ -28,6 +34,7 @@ export default function WatchPage() {
   useFreshCalendars(data, reload);
   const learning = useCurriculums();
   const { archived } = useArchivedTabs();
+  const owner = useIsOwner();
   const router = useRouter();
   const [adding, setAdding] = useState<WatchKind | "pick" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -36,6 +43,11 @@ export default function WatchPage() {
   const [busy, setBusy] = useState(false);
   // What the last delete or hide did, said inside the Sources sheet (the app's toast sits under it).
   const [done, setDone] = useState<string | null>(null);
+  // Settings' timezone, the fallback for a new source when the device doesn't say (userTimezone).
+  const [settingsTz, setSettingsTz] = useState<string | null>(null);
+  useEffect(() => {
+    createClient().from("settings").select("timezone").maybeSingle().then(({ data }) => setSettingsTz(data?.timezone ?? null));
+  }, []);
   // Re-render each minute so the order switches when a block of the day starts.
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -54,7 +66,9 @@ export default function WatchPage() {
     } else setNotice(g === "denied" ? "Google sign-in was cancelled." : "Google sign-in failed. Try again.");
   }, []);
 
-  if (!data) {
+  // Until is_owner() answers, neither order is shown: the owner's routine order isn't
+  // flashed at anyone else, nor the plain one at the owner.
+  if (!data || owner === null) {
     return failed ? (
       <main className="screen">
         <ScreenHeader title="WATCH" brand />
@@ -70,13 +84,12 @@ export default function WatchPage() {
     );
   }
 
-  // Ordered by the block of the day (lib/watch/schedule.ts), not the set position.
-  const shown = orderByTime(data.filter((s) => s.enabled), now);
+  const { cards: shown, block } = watchOrder(data.filter((s) => s.enabled), now, owner);
   // Today's Learning lessons go above everything; each one leaves once it's finished.
   const lessons = learning.rows && !archived?.has("learning") ? dueToday(learning.rows, logicalToday(now)) : [];
-  const { block, until } = blockAt(now);
   const hidden = data.filter((s) => !s.enabled);
-  const adder = adding && adding !== "pick" ? DEFAULTS[adding] : null;
+  // Calendar is the owner's alone in the beta, even when ?add=calendar reopens its form.
+  const adder = adding && adding !== "pick" && (adding !== "calendar" || owner) ? newSource(adding, userTimezone(settingsTz)) : null;
   const asked = deleting ? data.find((s) => s.id === deleting) : undefined;
 
   const settle = async (ok: boolean, said: string, failed: string) => {
@@ -100,10 +113,12 @@ export default function WatchPage() {
         )}
       />
       <Fab onClick={() => setAdding("pick")} label="Add source" />
-      <p className="faint watch-block">
-        {block.name}
-        {until && ` · until ${fmtHHMM(until)}`}
-      </p>
+      {block && (
+        <p className="faint watch-block">
+          {block.name}
+          {block.until && ` · until ${fmtHHMM(block.until)}`}
+        </p>
+      )}
       {notice && <p role="alert" className="watch-fallback">{notice}</p>}
       {lessons.map(({ curriculum, module }) => (
         <Link key={module.id} href={`/tabs/learning/lesson/${module.id}`} className="card pad learn-today">
@@ -115,7 +130,9 @@ export default function WatchPage() {
         </Link>
       ))}
       {shown.map((s) => <WatchCard key={s.id} s={s} onChanged={reload} />)}
-      {!shown.length && <p className="muted">Nothing to watch. Add a source with +.</p>}
+      {!shown.length && (
+        <p className="muted">{data.length ? "Nothing to watch. Add a source with +." : "Add weather, a team or headlines with +."}</p>
+      )}
 
       {hidden.length > 0 && (
         <details className="card archived-acc">
@@ -163,7 +180,7 @@ export default function WatchPage() {
       {adding === "pick" && (
         <Sheet title="Add source" onClose={() => setAdding(null)}>
           <div className="card list">
-            {(Object.keys(KIND_LABELS) as WatchKind[]).map((k) => (
+            {addableKinds({ owner, applicationsArchived: archived?.has("applications") ?? true }).map((k) => (
               <button key={k} type="button" className="row" onClick={() => setAdding(k)}>
                 <span className="row-label">{KIND_LABELS[k]}</span>
                 <IconChevron />
@@ -174,7 +191,7 @@ export default function WatchPage() {
       )}
       {adding && adding !== "pick" && adder && (
         <SourceForm
-          source={{ kind: adding, title: adder.title, config: adder.config as Record<string, unknown>, enabled: true, everyMinutes: adder.every }}
+          source={adder}
           onClose={() => setAdding(null)}
           onSubmit={async (v) => {
             const kind = adding;

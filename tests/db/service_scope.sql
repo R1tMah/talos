@@ -50,7 +50,7 @@ select pg_temp.ok('the starting lists were made for the new user',
   and (select count(*) from public.exercises where user_id = pg_temp.get('new')::uuid) = 17
   and (select count(*) from public.plans where user_id = pg_temp.get('new')::uuid) = 3
   and (select count(*) from public.plan_exercises where user_id = pg_temp.get('new')::uuid) = 17
-  and (select count(*) from public.watch_sources where user_id = pg_temp.get('new')::uuid) = 6
+  and (select count(*) from public.watch_sources where user_id = pg_temp.get('new')::uuid) = 0
   and (select count(*) from public.eod_questions where user_id = pg_temp.get('new')::uuid) = 3);
 select pg_temp.ok('provisioning again adds nothing',
   public.provision_user(pg_temp.get('new')::uuid)->>'status' = 'skipped'

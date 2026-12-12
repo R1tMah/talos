@@ -12,7 +12,8 @@ import { PlaceForecast } from "./PlaceForecast";
  * Show when it's already saved.
  */
 export function PlaceSearch({ near, saved, onAdd, onShow, children }: {
-  near: { lat: number; lon: number };
+  /** Ranks the nearest matches first; a new card has nowhere to be near yet. */
+  near?: { lat: number; lon: number };
   saved: Set<string>;
   onAdd: (hit: PlaceHit, snap: WeatherSnap) => Promise<boolean>;
   onShow: (hit: PlaceHit) => void;
@@ -53,7 +54,7 @@ export function PlaceSearch({ near, saved, onAdd, onShow, children }: {
     return () => clearTimeout(t);
     // near's fields, not the object, which is new each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, near.lat, near.lon]);
+  }, [q, near?.lat, near?.lon]);
 
   const open = async (hit: PlaceHit) => {
     setPreview({ hit, snap: null });

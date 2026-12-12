@@ -24,6 +24,7 @@ export interface WatchSource {
   triedAt: string | null;
   error: string | null;
   seenAt: string | null;
+  createdAt: string;
   /** Jobs only: open postings first seen since the owner last looked. */
   newCount?: number;
 }
@@ -31,7 +32,7 @@ export interface WatchSource {
 const toSource = (r: Row): WatchSource => ({
   id: r.id, kind: r.kind as WatchKind, title: r.title, config: (r.config ?? {}) as Record<string, unknown>,
   position: r.position, enabled: r.enabled, everyMinutes: r.every_minutes, data: r.data, fetchedAt: r.fetched_at,
-  triedAt: r.tried_at, error: r.error, seenAt: r.seen_at,
+  triedAt: r.tried_at, error: r.error, seenAt: r.seen_at, createdAt: r.created_at,
 });
 
 /** Before the owner has ever opened the jobs tab, "new" means first seen in the last 3 days. */

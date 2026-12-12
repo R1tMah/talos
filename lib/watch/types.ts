@@ -8,7 +8,9 @@ export type WatchKind = "espn_team" | "espn_news" | "headlines" | "jobs" | "weat
 export interface TeamConfig {
   sport: string;
   league: string;
-  team: string;
+  team: string; // ESPN's abbreviation, lowercase ("por"), or its numeric id where the abbreviation isn't unique
+  /** The team's full name, as picked ("Portland Trail Blazers"); missing on sources from before the picker. */
+  name?: string;
   /** Players to show averages for, by name as on the roster ("Damian Lillard"). */
   players?: string[];
 }
@@ -190,7 +192,7 @@ export interface TransitSnap {
 export function fallbackLink(kind: WatchKind, config: Record<string, unknown>): string {
   const c = config as Record<string, string>;
   switch (kind) {
-    case "espn_team": return `https://www.espn.com/${c.league}/team/_/name/${c.team}`;
+    case "espn_team": return `https://www.espn.com/${c.league}/team/_/${/^\d+$/.test(c.team) ? "id" : "name"}/${c.team}`;
     case "espn_news": return `https://www.espn.com/${c.league}/`;
     case "headlines": return (config as unknown as HeadlinesConfig).hn ? "https://news.ycombinator.com/" : (config as unknown as HeadlinesConfig).feeds[0] ?? "https://news.ycombinator.com/";
     case "jobs": return "https://github.com/SimplifyJobs/New-Grad-Positions";

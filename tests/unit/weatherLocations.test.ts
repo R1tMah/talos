@@ -79,7 +79,7 @@ describe("weather Locations list", () => {
 
   const s = {
     id: "x", kind: "weather" as const, title: "Weather", config: config as unknown as Record<string, unknown>, position: 0, enabled: true,
-    everyMinutes: 30, data: snap("Boston", 40), fetchedAt: new Date().toISOString(), triedAt: null, error: null, seenAt: null,
+    everyMinutes: 30, data: snap("Boston", 40), fetchedAt: new Date().toISOString(), triedAt: null, error: null, seenAt: null, createdAt: "2026-12-01T00:00:00Z",
   };
 
   it("has an × by each place's name on the card, but not for its only place or when it can't change", () => {

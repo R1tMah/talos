@@ -7,8 +7,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/database.types";
 import { fetchCalendar } from "@/lib/google/calendar";
-import { fetchHeadlines, fetchJobs, fetchNews, fetchNewsletter, fetchTeam, fetchWeather } from "./adapters";
-import type { CalendarConfig, HeadlinesConfig, JobsConfig, JobsSnap, NewsConfig, NewsletterConfig, TeamConfig, WatchKind, WeatherConfig } from "./types";
+import { fetchHeadlines, fetchListings, fetchNews, fetchNewsletter, fetchTeam, fetchWeather, matchListings, type JobsFetch, type Listing } from "./adapters";
+import { fetchKey } from "./fetchKey";
+import { refreshGrouped, type Outcome } from "./refreshGrouped";
+import type { CalendarConfig, HeadlinesConfig, JobsConfig, JobsSnap, NewsConfig, NewsletterConfig, NewsletterSnap, NewsSnap, TeamConfig, WatchKind, WeatherConfig, WeatherSnap } from "./types";
 import { fallbackLink } from "./types";
 import { featureOn } from "@/lib/features/featureOn";
 import { withoutDisabled } from "@/lib/access/withoutDisabled";
@@ -45,15 +47,23 @@ export async function refreshWatch(db: Admin, opts: { ids?: string[]; kind?: Wat
     (s) => live.has(s.user_id) && SCHEDULED.has(s.kind as WatchKind) &&
       (opts.force || !s.tried_at || now - Date.parse(s.tried_at) >= s.every_minutes * 60_000 - SLACK_MS),
   );
-  return Promise.all(due.map((s) => refreshOne(db, s)));
+  // Each distinct outside call is made once, and its answer written to each row that asked for it.
+  const outcomes = await refreshGrouped(due, {
+    key: (s) => fetchKey(s.kind as WatchKind, s.config as Record<string, unknown>),
+    fetch: (s) => fetchShared(db, s),
+    finish: (s, shared) => finish(db, s, shared),
+  });
+  return Promise.all(outcomes.map((o) => store(db, o)));
 }
 
-async function refreshOne(db: Admin, s: Source): Promise<RefreshResult> {
+/** Writes one row's result, or its error, to that row alone. */
+async function store(db: Admin, o: Outcome<Source>): Promise<RefreshResult> {
+  const s = o.source;
   const triedAt = new Date().toISOString();
   try {
-    const data = await snapshot(db, s);
+    if (!o.ok) throw o.error;
     const { error } = await db.from("watch_sources")
-      .update({ data: data as unknown as Json, fetched_at: triedAt, tried_at: triedAt, error: null }).eq("id", s.id);
+      .update({ data: o.result as Json, fetched_at: triedAt, tried_at: triedAt, error: null }).eq("id", s.id);
     if (error) throw error;
     return { id: s.id, title: s.title, ok: true };
   } catch (e) {
@@ -63,20 +73,34 @@ async function refreshOne(db: Admin, s: Source): Promise<RefreshResult> {
   }
 }
 
-async function snapshot(db: Admin, s: Source): Promise<unknown> {
+/** The outside call, made for the first row of its key; nothing in it is any one row's own. */
+async function fetchShared(db: Admin, s: Source): Promise<unknown> {
   const c = s.config as Record<string, unknown>;
   switch (s.kind as WatchKind) {
     case "espn_team": return fetchTeam(c as unknown as TeamConfig);
     case "espn_news": return fetchNews(c as unknown as NewsConfig);
     case "headlines": return fetchHeadlines(c as unknown as HeadlinesConfig);
     case "weather": return fetchWeather(c as unknown as WeatherConfig);
-    case "jobs": return storeJobs(db, s, c as unknown as JobsConfig);
+    case "jobs": return fetchListings();
     case "newsletter": return fetchNewsletter(c as unknown as NewsletterConfig, s.title);
-    // The source's own user's Google, and only while their switch is on.
+    // The source's own user's Google, and only while their switch is on. Never shared (fetchKey).
     case "calendar":
       if (!(await featureOn(db, s.user_id, "google"))) throw new Error("Google is switched off for this account. Turn it on in Settings.");
       return fetchCalendar({ admin: db, userId: s.user_id }, c as unknown as CalendarConfig);
     default: throw new Error(`${s.kind} isn't fetched on a schedule`);
+  }
+}
+
+/** One row's result from the shared answer, with the row's own display fields put back. */
+async function finish(db: Admin, s: Source, shared: unknown): Promise<unknown> {
+  const c = s.config as Record<string, unknown>;
+  switch (s.kind as WatchKind) {
+    case "weather": return { ...(shared as WeatherSnap), place: (c as unknown as WeatherConfig).place };
+    case "newsletter": return { ...(shared as NewsletterSnap), name: s.title };
+    // The same feeds in another order are the same fetch, but the link is this row's first feed.
+    case "headlines": return { ...(shared as NewsSnap), link: fallbackLink("headlines", c) };
+    case "jobs": return storeJobs(db, s, matchListings(shared as Listing[], c as unknown as JobsConfig));
+    default: return shared;
   }
 }
 
@@ -87,8 +111,7 @@ async function snapshot(db: Admin, s: Source): Promise<unknown> {
  * or were marked inactive get closed_at. Ones that are still open but no longer match
  * the filters are removed, since they were filtered out, not closed.
  */
-async function storeJobs(db: Admin, s: Source, c: JobsConfig): Promise<JobsSnap> {
-  const { open, matched } = await fetchJobs(c);
+async function storeJobs(db: Admin, s: Source, { open, matched }: JobsFetch): Promise<JobsSnap> {
   const firstRun = !s.fetched_at;
   const now = new Date().toISOString();
 

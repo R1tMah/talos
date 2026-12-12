@@ -13,6 +13,7 @@ import { addDay, dayIn, eventBody, localParts, onDay } from "@/lib/watch/calenda
 import { useCalendarHeight } from "@/lib/watch/useCalendarHeight";
 import type { CalEvent, CalendarConfig, CalendarSnap } from "@/lib/watch/types";
 import { Fallback } from "./Views";
+import { calendarProblem } from "./calendarProblem";
 
 const linkOut = { target: "_blank", rel: "noopener noreferrer" } as const;
 
@@ -359,9 +360,9 @@ export function CalendarForm({
   const back = source.id ? `/watch/${source.id}` : "/watch?add=calendar";
 
   const save = () => {
-    if (!title.trim()) return setError("Name is required.");
     const calendars = (status?.calendars ?? []).filter((x) => picked.has(x.id)).map((x) => ({ id: x.id, name: x.name }));
-    if (!calendars.length) return setError("Pick at least one calendar.");
+    const problem = calendarProblem(title, calendars);
+    if (problem) return setError(problem);
     onSubmit({ title: title.trim(), enabled, everyMinutes: 15, config: { ...c, calendars } });
   };
 

@@ -19,6 +19,7 @@ import { withWalk } from "./leave/withWalk";
 import { jobMatches, postedRecently } from "./match";
 import { parseNewsletter } from "./newsletter";
 import { categoryOf, isOpen, onNewGradList } from "./simplify";
+import { teamList } from "./teamList";
 
 const TIMEOUT_MS = 15_000;
 
@@ -132,6 +133,10 @@ interface EspnRoster {
   season?: { year: number };
   athletes: { id: string; displayName: string; shortName: string }[];
 }
+
+/** A league's teams, for the Team picker. */
+export const fetchTeams = async (c: Pick<TeamConfig, "sport" | "league">) =>
+  teamList(await getJson(`${ESPN}/site/v2/sports/${c.sport}/${c.league}/teams?limit=1000`));
 
 /** The team's current roster, as ESPN lists it (also what the settings form picks from). */
 export const fetchRoster = (c: Pick<TeamConfig, "sport" | "league" | "team">) =>
@@ -345,7 +350,7 @@ export async function searchPlaces(q: string, near?: { lat: number; lon: number 
 
 const LISTINGS = "https://raw.githubusercontent.com/SimplifyJobs/New-Grad-Positions/dev/.github/scripts/listings.json";
 
-interface Listing {
+export interface Listing {
   id: string;
   company_name: string;
   title: string;
@@ -368,9 +373,15 @@ export interface JobsFetch {
   matched: Set<string>;
 }
 
-export async function fetchJobs(c: JobsConfig): Promise<JobsFetch> {
+/** The whole job list. The same download for every jobs source, so the refresh makes it once. */
+export async function fetchListings(): Promise<Listing[]> {
   const all = await getJson<Listing[]>(LISTINGS);
   if (!Array.isArray(all) || !all.length) throw new Error("job list was empty");
+  return all;
+}
+
+/** One jobs source's view of the list: what's open, and what matches its filters. */
+export function matchListings(all: readonly Listing[], c: JobsConfig): JobsFetch {
   const open = new Map<string, JobData>();
   const matched = new Set<string>();
   for (const l of all) {

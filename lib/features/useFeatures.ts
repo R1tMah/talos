@@ -21,7 +21,11 @@ export function useFeatures() {
     const read = () =>
       createClient().from("user_features").select("feature, enabled").then(({ data, error }) => {
         if (!live) return;
-        if (!error && data) store.set(new Set(data.filter((r) => r.enabled).map((r) => r.feature as Feature).filter((f) => FEATURES.includes(f))));
+        if (error || !data) return;
+        const on = new Set(data.filter((r) => r.enabled).map((r) => r.feature as Feature).filter((f) => FEATURES.includes(f)));
+        store.set(on);
+        // The pre-paint class (app/layout.tsx) has to follow a switch turned on or off later.
+        document.documentElement.classList.toggle("no-plaid", !on.has("plaid"));
       });
     read();
     window.addEventListener(FEATURES_CHANGED, read);

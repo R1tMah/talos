@@ -539,12 +539,19 @@ html[data-swipe] .screen:has(.header-sticky-back) {
   height: calc(var(--tabbar-h) + var(--safe-b));
   padding: 0 var(--s-2) var(--safe-b);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr; /* one column per shown item, so a hidden one leaves no gap */
   background: var(--bar-bg);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   border-top: 1px solid var(--border);
   transition: transform var(--dur) var(--ease);
+}
+
+/* Set before first paint from the last known switches (app/layout.tsx), so a server-rendered
+   bar doesn't show Finances to someone without Plaid until the app starts. */
+html.no-plaid .tabbar a.tab-finances {
+  display: none;
 }
 
 html.kb-open .tabbar {

@@ -1,4 +1,4 @@
-// Beta onboarding's pure logic: device detection, goal → tab, the step machine and resume,
+// Beta onboarding's pure logic: device detection, the step machine and resume,
 // first-entry detection, and the once-only day-2/3 banner.
 
 import { describe, expect, it } from "vitest";
@@ -13,7 +13,6 @@ import type { OnboardingState } from "@/lib/onboarding/types";
 import { resumeStep } from "@/lib/onboarding/resumeStep";
 import { safeNext } from "@/lib/safeNext";
 import { secondPathOffer } from "@/lib/onboarding/secondPathOffer";
-import { suggestTab } from "@/lib/onboarding/suggestTab";
 
 const UA = {
   iphoneSafari: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1",
@@ -49,44 +48,6 @@ describe("detectDevice", () => {
   });
   it("skips install when already running installed, on any device", () => {
     for (const ua of Object.values(UA)) expect(detectDevice(dev(ua, { standalone: true }))).toBe("installed");
-  });
-});
-
-describe("suggestTab", () => {
-  const ALL = new Set(["weight", "nutrition", "lifts", "leetcode", "runs", "applications", "callbacks", "content", "journal", "personal", "learning", "spending", "sysdesign", "behavioral", "experiences"]);
-  it.each([
-    ["Lose 10 lb by May", "weight"],
-    ["get to 75kg", "weight"],
-    ["drop to 160lbs", "weight"],
-    ["Bench 225", "lifts"],
-    ["squat twice a week", "lifts"],
-    ["Hit 150g protein every day", "nutrition"],
-    ["track calories", "nutrition"],
-    ["Apply to 5 jobs a week", "applications"],
-    ["recruiting for new grad", "applications"],
-    ["2 LeetCode problems a day", "leetcode"],
-    ["practice system design interviews", "sysdesign"],
-    ["pass more interviews", "callbacks"],
-    ["Run a half marathon", "runs"],
-    ["keep a work journal", "journal"],
-    ["journal every night", "personal"],
-    ["post on YouTube weekly", "content"],
-    ["learn Rust", "learning"],
-    ["stick to a budget", "spending"],
-  ])("%s → %s", (goal, tab) => {
-    expect(suggestTab(goal, ALL)).toBe(tab);
-  });
-  it("returns null when nothing matches", () => {
-    expect(suggestTab("be happier", ALL)).toBeNull();
-    expect(suggestTab("", ALL)).toBeNull();
-  });
-  it("only suggests tabs that exist", () => {
-    const noLifts = new Set([...ALL].filter((k) => k !== "lifts"));
-    expect(suggestTab("Bench 225", noLifts)).toBeNull();
-  });
-  it("doesn't match words inside other words", () => {
-    expect(suggestTab("rerun the numbers", ALL)).toBeNull();
-    expect(suggestTab("be a better cook", ALL)).toBeNull();
   });
 });
 
@@ -188,6 +149,16 @@ describe("secondPathOffer", () => {
 describe("season goals and first-log examples", () => {
   it("writes goals as plan lines, dropping blanks", () => {
     expect(goalsPlan([" Lose 10 lb ", "", "Bench 225"])).toBe("- Lose 10 lb\n- Bench 225");
+  });
+  it("keeps a multi-line goal's later lines under it, indented, without blank lines", () => {
+    expect(goalsPlan(["Lose 10 lb\n  by cutting snacks \n\nand walking", "Bench 225"])).toBe(
+      "- Lose 10 lb\n  by cutting snacks\n  and walking\n- Bench 225",
+    );
+    expect(goalsPlan(["\n\n", "  \n Read more"])).toBe("- Read more");
+  });
+  it("writes every goal, however many", () => {
+    const goals = Array.from({ length: 8 }, (_, i) => `Goal ${i + 1}`);
+    expect(goalsPlan(goals).split("\n")).toEqual(goals.map((g) => `- ${g}`));
   });
   it("picks examples for the chosen tabs first, then fills with Weight and Nutrition", () => {
     expect(logExamples(["applications"])).toEqual(["applied to Stripe, new grad SWE", "168.4 this morning", "2 eggs and toast with butter"]);

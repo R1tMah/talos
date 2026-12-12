@@ -28,6 +28,32 @@
   max-width: 34ch;
 }
 
+/* The progress dots, centred, with Back on their left. */
+.ob-top {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: var(--tap); /* the same with Back or without, so the dots don't jump */
+}
+
+.ob-back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--tap);
+  padding: 0 var(--s-2) 0 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-size: var(--t-sm);
+}
+
+.ob-top .ob-progress {
+  grid-column: 2;
+}
+
 .ob-progress {
   display: flex;
   justify-content: center;
@@ -162,37 +188,6 @@
   background: var(--border);
 }
 
-/* Season goals: the input, then its tab chip. */
-.ob-goal {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.ob-goal-chip {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 28px;
-  padding: 0 var(--s-3);
-  border-radius: 999px;
-  border: 1px solid var(--accent-line);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: var(--t-xs);
-  font-weight: 600;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.ob-goal-chip[data-none] {
-  border-style: dashed;
-  border-color: var(--border-strong);
-  background: transparent;
-  color: var(--text-3);
-}
-
 /* First log: the two paths, and the example chips. */
 .ob-path {
   text-align: left;
@@ -294,4 +289,44 @@
 
 .ob-link:disabled {
   color: var(--text-3);
+}
+
+/* Season goals: a note that grows, and × beside it. */
+.ob-goal {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-1);
+}
+
+.ob-goal textarea.input {
+  flex: 1;
+  min-height: var(--tap);
+  padding: 10px var(--s-3);
+  resize: none;
+  overflow: hidden;
+}
+
+.ob-goal .icon-btn {
+  color: var(--text-3);
+}
+
+/* Tabs: Settings > Tabs' switch rows, framed inside the step's card. */
+.ob-tabs {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.ob-tabs .row {
+  padding: 0 var(--s-3);
+}
+
+.ob-tabs .switch:disabled {
+  opacity: 0.6;
+}
+
+/* Connector: a button per app, side by side. */
+.ob-open {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
 }

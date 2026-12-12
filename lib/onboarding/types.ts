@@ -24,7 +24,7 @@ export interface OnboardingState {
   path: LogPath | null;
   /** When the first entry was seen (ISO timestamp), for the day-2/3 banner. */
   firstLogAt: string | null;
-  /** Tabs picked from the season's goals, for the first-log examples. */
+  /** Tabs picked on the tabs step, then Weight and Nutrition: for the first-log examples, and a return to the step. */
   tabs: string[];
   banner: BannerState;
 }

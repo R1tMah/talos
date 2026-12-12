@@ -12,15 +12,22 @@ import { ConnectorSteps } from "./ConnectorSteps";
 /**
  * Log one entry, here in Chat or from Claude or Gemini. Chat happens on the Chat screen, where
  * OnboardingGate watches for the entry; the connector path waits here. `onLogged` runs once
- * the entry is seen.
+ * the entry is seen. Back from the next step finds it already logged (`loggedAt`), and only
+ * offers to go on.
  */
-export function FirstLogStep({ tabs, path, onLogged }: { tabs: string[]; path: LogPath | null; onLogged: () => void }) {
+export function FirstLogStep({ tabs, path, loggedAt, onLogged, onContinue }: {
+  tabs: string[];
+  path: LogPath | null;
+  loggedAt: string | null;
+  onLogged: () => void;
+  onContinue: () => void;
+}) {
   const router = useRouter();
   const { refresh } = useOnboardingState(false);
   const [connector, setConnector] = useState(path === "connector");
   const [error, setError] = useState<string | null>(null);
 
-  useFirstEntryPoll(connector, async () => {
+  useFirstEntryPoll(connector && !loggedAt, async () => {
     await onboardingStore.recordFirstLog("connector");
     await onboardingStore.logEvent("first_log", { path: "connector" });
     onLogged();
@@ -40,6 +47,18 @@ export function FirstLogStep({ tabs, path, onLogged }: { tabs: string[]; path: L
     // The steps show either way; the saved path only decides which screen a reopen lands on.
     await onboardingStore.setPath("connector").catch(() => {});
   };
+
+  if (loggedAt) {
+    return (
+      <section className="card ob-card">
+        <h2>First entry logged</h2>
+        <p className="ob-note">You&rsquo;re set: log the same way any time.</p>
+        <button type="button" className="btn btn-primary btn-block" onClick={onContinue}>
+          Continue
+        </button>
+      </section>
+    );
+  }
 
   if (connector) {
     return (

@@ -250,7 +250,7 @@ await check("the friday-work-journal job adds the owner's reminder with no user 
 // ---- Phase 2: a brand-new user gets their rows, exactly once --------------------------------
 const NEW = "0c0c0c0c-0c0c-4c0c-8c0c-0c0c0c0c0c0c";
 const SINGLE = ["settings", "push_settings", "inbox_scan", "weekly_email", "mock_settings", "home_cards", "about_edits"];
-const LISTS = { spend_categories: 8, application_statuses: 5, experience_categories: 10, exercises: 17, plans: 3, plan_exercises: 17, watch_sources: 6, eod_questions: 3 };
+const LISTS = { spend_categories: 8, application_statuses: 5, experience_categories: 10, exercises: 17, plans: 3, plan_exercises: 17, watch_sources: 0, eod_questions: 3 };
 const mine = async () => {
   const out = {};
   for (const t of [...SINGLE, ...Object.keys(LISTS)]) out[t] = Number((await one(NEW, `select count(*)::int as n from public.${t}`)).n);

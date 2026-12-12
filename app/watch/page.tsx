@@ -13,7 +13,8 @@ import { newSource } from "@/components/watch/newSource";
 import { SourceRows } from "@/components/watch/SourceRows";
 import { WatchCard } from "@/components/watch/Views";
 import { useFreshCalendars, useWatchSources, watchApi } from "@/lib/watch/data";
-import { blockAt, fmtHHMM, orderByTime } from "@/lib/watch/schedule";
+import { fmtHHMM } from "@/lib/watch/schedule";
+import { watchOrder } from "@/lib/watch/watchOrder";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { showToast } from "@/lib/undo";
 import { logicalToday } from "@/lib/date";
@@ -65,7 +66,9 @@ export default function WatchPage() {
     } else setNotice(g === "denied" ? "Google sign-in was cancelled." : "Google sign-in failed. Try again.");
   }, []);
 
-  if (!data) {
+  // Until is_owner() answers, neither order is shown: the owner's routine order isn't
+  // flashed at anyone else, nor the plain one at the owner.
+  if (!data || owner === null) {
     return failed ? (
       <main className="screen">
         <ScreenHeader title="WATCH" brand />
@@ -81,14 +84,12 @@ export default function WatchPage() {
     );
   }
 
-  // Ordered by the block of the day (lib/watch/schedule.ts), not the set position.
-  const shown = orderByTime(data.filter((s) => s.enabled), now);
+  const { cards: shown, block } = watchOrder(data.filter((s) => s.enabled), now, owner);
   // Today's Learning lessons go above everything; each one leaves once it's finished.
   const lessons = learning.rows && !archived?.has("learning") ? dueToday(learning.rows, logicalToday(now)) : [];
-  const { block, until } = blockAt(now);
   const hidden = data.filter((s) => !s.enabled);
   // Calendar is the owner's alone in the beta, even when ?add=calendar reopens its form.
-  const adder = adding && adding !== "pick" && (adding !== "calendar" || owner === true) ? newSource(adding, userTimezone(settingsTz)) : null;
+  const adder = adding && adding !== "pick" && (adding !== "calendar" || owner) ? newSource(adding, userTimezone(settingsTz)) : null;
   const asked = deleting ? data.find((s) => s.id === deleting) : undefined;
 
   const settle = async (ok: boolean, said: string, failed: string) => {
@@ -112,10 +113,12 @@ export default function WatchPage() {
         )}
       />
       <Fab onClick={() => setAdding("pick")} label="Add source" />
-      <p className="faint watch-block">
-        {block.name}
-        {until && ` · until ${fmtHHMM(until)}`}
-      </p>
+      {block && (
+        <p className="faint watch-block">
+          {block.name}
+          {block.until && ` · until ${fmtHHMM(block.until)}`}
+        </p>
+      )}
       {notice && <p role="alert" className="watch-fallback">{notice}</p>}
       {lessons.map(({ curriculum, module }) => (
         <Link key={module.id} href={`/tabs/learning/lesson/${module.id}`} className="card pad learn-today">
@@ -178,7 +181,7 @@ export default function WatchPage() {
       {adding === "pick" && (
         <Sheet title="Add source" onClose={() => setAdding(null)}>
           <div className="card list">
-            {addableKinds({ owner: owner === true, applicationsArchived: archived?.has("applications") ?? true }).map((k) => (
+            {addableKinds({ owner, applicationsArchived: archived?.has("applications") ?? true }).map((k) => (
               <button key={k} type="button" className="row" onClick={() => setAdding(k)}>
                 <span className="row-label">{KIND_LABELS[k]}</span>
                 <IconChevron />

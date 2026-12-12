@@ -340,7 +340,7 @@ export async function decide(rawCalls: Call[], ctx: Ctx, threshold: number, prop
     const tool = TOOLS[call.name];
     const tab = tabOf(call.name, call.input);
     if (tab && ctx.archived?.has(tab)) {
-      cards.push({ kind: "failed", detail: archivedMessage(tab) });
+      cards.push({ kind: "failed", detail: archivedMessage(tab, ctx.owner) });
       continue;
     }
     const check = await tool.check!(call.input, ctx);
@@ -434,7 +434,7 @@ const foodDates = (saved: { name: string; resolved: Resolved }[]) =>
  * whole message instead, so three foods in one message get one summary).
  */
 export async function commitCard(
-  name: string, resolved: Resolved, ctx: Pick<Ctx, "db" | "archived">, propose: Propose, opts: { left?: boolean } = {},
+  name: string, resolved: Resolved, ctx: Pick<Ctx, "db" | "archived" | "owner">, propose: Propose, opts: { left?: boolean } = {},
 ): Promise<ChatCard[]> {
   const cards = await commitCards(name, resolved, ctx, propose);
   if (opts.left !== false && cards[0]?.kind === "saved") {
@@ -446,14 +446,14 @@ export async function commitCard(
   return cards;
 }
 
-async function commitCards(name: string, resolved: Resolved, ctx: Pick<Ctx, "db" | "archived">, propose: Propose): Promise<ChatCard[]> {
+async function commitCards(name: string, resolved: Resolved, ctx: Pick<Ctx, "db" | "archived" | "owner">, propose: Propose): Promise<ChatCard[]> {
   const tool = TOOLS[name];
   if (!tool) return [{ kind: "failed" }];
   // Every chat write (and every confirm) passes through here: an archived tab is refused
   // even for a proposal made before it was archived.
   const archived = ctx.archived ?? (await loadArchived(ctx.db));
   const tab = tabOf(name, resolved);
-  if (tab && archived.has(tab)) return [{ kind: "failed", detail: archivedMessage(tab) }];
+  if (tab && archived.has(tab)) return [{ kind: "failed", detail: archivedMessage(tab, ctx.owner) }];
   // And a tool that reaches Google or the portfolio, once its switch is off.
   const feature = TOOL_FEATURE[name];
   if (feature && !(await callerFeatureOn(ctx.db, feature))) return [{ kind: "failed", detail: `${feature} is switched off for this account. Turn it on in Settings.` }];
@@ -480,7 +480,7 @@ export async function run(ctx: Ctx, threshold: number, propose: Propose): Promis
     return { route: "rule", calls, cards: await decide(calls, ctx, threshold, propose) };
   }
   if (ctx.tab) {
-    if (ctx.archived?.has(ctx.tab)) return { route: "rule", calls: [], cards: [{ kind: "failed", detail: archivedMessage(ctx.tab as TabKey) }] };
+    if (ctx.archived?.has(ctx.tab)) return { route: "rule", calls: [], cards: [{ kind: "failed", detail: archivedMessage(ctx.tab as TabKey, ctx.owner) }] };
     // Content / Work Journal / Personal Journal chip: the whole message is the note, saved as typed. No model.
     if (ctx.tab === "content" || ctx.tab === "journal" || ctx.tab === "personal" || ctx.tab === "talos") {
       const calls: Call[] = [{ name: "add_note", input: { kind: ctx.tab, text: null, confidence: 1 } }];

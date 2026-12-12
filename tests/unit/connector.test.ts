@@ -26,12 +26,19 @@ vi.mock("@/utils/supabase/userClient", () => ({
 // Who has the custom_tools switch on and a chess.com username: the owner, as provisioned.
 const switches = vi.hoisted(() => {
   const owner = "440421a2-aa8b-4990-875e-f1433dd8be01";
-  return { customTools: new Set([owner]), chess: new Map([[owner, "ChessM12326"]]) };
+  // archived: what the database keeps, Talos Improvements archived for everyone but the owner (20261213150000).
+  return { customTools: new Set([owner]), chess: new Map([[owner, "ChessM12326"]]), archived: new Map<string, string[] | null>([[owner, []]]) };
 });
 vi.mock("@/lib/features/featureOn", () => ({
   featureOn: async (_db: unknown, userId: string, feature: string) => feature === "custom_tools" && switches.customTools.has(userId),
 }));
 vi.mock("@/lib/chessUsername", () => ({ chessUsername: async (_db: unknown, userId: string) => switches.chess.get(userId) ?? null }));
+vi.mock("@/lib/archivedTabsOf", () => ({
+  archivedTabsOf: async (_db: unknown, userId: string) => {
+    const a = switches.archived.has(userId) ? switches.archived.get(userId)! : ["talos"];
+    return a && new Set(a);
+  },
+}));
 vi.mock("@/utils/supabase/serviceClientFor", () => ({
   serviceClientFor: () => {
     state.adminCalls++;
@@ -706,17 +713,31 @@ describe("toolsFor", () => {
   const OTHER = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
   const BUILDER = ["propose_tool", "list_custom_tools", "talos_schema"];
   const CHESS = ["recent_chess_games", "chess_game_moves", "write_chess_note"];
-  afterEach(() => switches.chess.delete(OTHER));
-
-  it("a user with no switches on gets the code tools without the tool builder, custom tools or chess", async () => {
-    const tools = await toolsFor(OTHER, () => ({}) as never);
-    expect(tools.map((t) => t.name)).toEqual(CONNECTOR_TOOLS.map((t) => t.name).filter((n) => !BUILDER.includes(n) && !CHESS.includes(n)));
+  const TALOS = "add_talos_improvement";
+  afterEach(() => {
+    switches.chess.delete(OTHER);
+    switches.archived.set(OWNER_ID, []);
   });
 
-  it("a user with a chess.com username gets chess, still without the tool builder", async () => {
+  it("a user with no switches on gets the code tools without the tool builder, custom tools, chess or Talos Improvements", async () => {
+    const tools = await toolsFor(OTHER, () => ({}) as never);
+    expect(tools.map((t) => t.name)).toEqual(CONNECTOR_TOOLS.map((t) => t.name).filter((n) => !BUILDER.includes(n) && !CHESS.includes(n) && n !== TALOS));
+  });
+
+  it("a user with a chess.com username gets chess, still without the tool builder or Talos Improvements", async () => {
     switches.chess.set(OTHER, "magnus_c");
     const tools = await toolsFor(OTHER, () => ({}) as never);
-    expect(tools.map((t) => t.name)).toEqual(CONNECTOR_TOOLS.map((t) => t.name).filter((n) => !BUILDER.includes(n)));
+    expect(tools.map((t) => t.name)).toEqual(CONNECTOR_TOOLS.map((t) => t.name).filter((n) => !BUILDER.includes(n) && n !== TALOS));
+  });
+
+  it("Talos Improvements goes with the talos tab: not while the owner has it archived, nor when the read fails", async () => {
+    const svc = { rpc: async () => ({ data: { tables: {}, functions: [] }, error: null }), from: () => { throw new Error("no custom tools"); } };
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const archived of [["talos"], null]) {
+      switches.archived.set(OWNER_ID, archived);
+      expect((await toolsFor(OWNER_ID, () => svc as never)).map((t) => t.name)).not.toContain(TALOS);
+    }
+    quiet.mockRestore();
   });
 
   it("the owner gets every code tool, the tool builder running with the service role on their behalf", async () => {

@@ -36,7 +36,7 @@ export async function userDb(): Promise<Db | null> {
 }
 
 export async function loadCtx(db: Db, text: string): Promise<{ ctx: Ctx; threshold: number } | null> {
-  const [settings, meals, foods, items, spends, categories, statuses, experienceCategories, features] = await Promise.all([
+  const [settings, meals, foods, items, spends, categories, statuses, experienceCategories, features, owner] = await Promise.all([
     db.from("settings").select("timezone, confidence_threshold, archived_tabs").eq("id", 1).single(),
     db.from("saved_meals").select("id, name, aliases, portion_unit, price").is("deleted_at", null).order("name"),
     db.from("foods").select("id, name, aliases, serving_unit").is("deleted_at", null).order("name"),
@@ -46,6 +46,7 @@ export async function loadCtx(db: Db, text: string): Promise<{ ctx: Ctx; thresho
     loadOwnerList(db, "status"),
     loadOwnerList(db, "experience"),
     db.from("user_features").select("feature").eq("enabled", true),
+    db.rpc("is_owner"),
   ]);
   if (settings.error || meals.error || foods.error || items.error) return null;
   // Saved meals and saved spendings linked to each other (logging either logs both). A link to
@@ -72,6 +73,7 @@ export async function loadCtx(db: Db, text: string): Promise<{ ctx: Ctx; thresho
         meal: s.meal_id && mealName.has(s.meal_id) ? { id: s.meal_id, name: mealName.get(s.meal_id)! } : null,
       })),
       archived: new Set(settings.data.archived_tabs),
+      owner: !owner.error && owner.data === true,
       // Unread, no switched tool is offered (commit checks again either way).
       features: new Set((features.data ?? []).map((f) => f.feature as Feature)),
       // Unread, chat offers the starting list (log_spending's commit still checks in the database).

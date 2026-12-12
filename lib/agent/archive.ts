@@ -1,6 +1,7 @@
 // Chat never writes to an archived tab. Which tab a tool writes to is named here,
 // once; tools that aren't listed (weight, food, saved meals) belong to tabs that
 // can't be archived.
+import { OWNER_ONLY_TABS } from "@/lib/ownerOnlyTabs";
 import { tabLabel, type TabKey } from "@/lib/tabs";
 import type { Db } from "./tools";
 
@@ -20,7 +21,11 @@ export function tabOf(tool: string, args: Record<string, unknown>): TabKey | nul
   return TOOL_TAB[tool] ?? null;
 }
 
-export const archivedMessage = (tab: TabKey) => `${tabLabel(tab)} is archived. Unarchive it to log there.`;
+/** Anyone but the owner can't unarchive an owner-only tab, so they're told where ideas go instead. Unknown counts as not the owner. */
+export const archivedMessage = (tab: TabKey, owner?: boolean) =>
+  !owner && OWNER_ONLY_TABS.includes(tab)
+    ? `${tabLabel(tab)} is the owner's own list, so nothing was saved. Send ideas for TALOS from Settings > Help > Send feedback.`
+    : `${tabLabel(tab)} is archived. Unarchive it to log there.`;
 
 /** Archived tabs from the settings row. A failed read counts as none archived. */
 export async function loadArchived(db: Db): Promise<ReadonlySet<string>> {

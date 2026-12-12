@@ -6,9 +6,10 @@ import { useArchivedTabs } from "@/lib/archivedTabs";
 import { todayISO } from "@/lib/date";
 import { assembleExport, loadSection, planExport, type Job, type JobResult } from "@/lib/exportAll";
 import { EXPORTS, type ExportKey } from "@/lib/exports";
-import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
 import { useFeatures } from "@/lib/features/useFeatures";
+import { shownExports } from "@/lib/shownExports";
 import { useDataChanged } from "@/lib/undo";
+import { useIsOwner } from "@/lib/useIsOwner";
 
 // Per device, like the theme: the usual case is open, press Copy.
 const PICKED_KEY = "talos.export.picked";
@@ -20,7 +21,8 @@ const roughChars = (n: number) => (n < 1000 ? plural(n, "character", "characters
 export default function ExportAllPage() {
   const tabs = useArchivedTabs();
   const features = useFeatures();
-  const shown = useMemo(() => EXPORTS.filter((e) => !e.feature || shownUnlessOff(features, e.feature)), [features]);
+  const owner = useIsOwner();
+  const shown = useMemo(() => shownExports(features, owner), [features, owner]);
   // If archived tabs can't be read, offer every tab (as chat's chips do) rather than wait forever.
   const archived = tabs.archived ?? (tabs.failed ? new Set<never>() : null);
   const [picked, setPicked] = useState<Set<ExportKey>>(new Set());

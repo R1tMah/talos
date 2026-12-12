@@ -12,7 +12,7 @@ import { ARCHIVABLE } from "@/lib/tabs";
  * What the goals turned on, with Settings > Tabs a tap away, and the settings for the picked
  * tabs: Nutrition's targets, and a word on Weight's unit. `picked` are the goals' tab keys.
  */
-export function TabsStep({ picked, tabsApplied, onDone }: { picked: string[]; tabsApplied: boolean; onDone: () => void }) {
+export function TabsStep({ picked, onDone }: { picked: string[]; onDone: () => void }) {
   const { archived, failed } = useArchivedTabs();
   const settings = useSettings().data;
   const [calories, setCalories] = useState("");
@@ -27,7 +27,7 @@ export function TabsStep({ picked, tabsApplied, onDone }: { picked: string[]; ta
   }, [settings]);
 
   const on = ["Weight", "Nutrition", ...ARCHIVABLE.filter((t) => archived && !archived.has(t.key)).map((t) => t.label)];
-  const askTargets = picked.includes("nutrition");
+  const askTargets = true; // Nutrition is always on
 
   const next = async () => {
     setBusy(true);
@@ -53,7 +53,6 @@ export function TabsStep({ picked, tabsApplied, onDone }: { picked: string[]; ta
   return (
     <section className="card ob-card">
       <h2>Your tabs</h2>
-      {!tabsApplied && <p className="ob-error">Couldn&rsquo;t set every tab. Check them in Settings &gt; Tabs.</p>}
       <p className="ob-note">
         {archived ? <>We turned on {listOf(on)}. </> : failed ? "Couldn't load your tabs. " : "Loading your tabs… "}
         <Link href="/settings/tabs" style={{ color: "var(--accent)" }}>

@@ -5,9 +5,10 @@ import { Sheet } from "@/components/FormSheet";
 import { LoadFailed } from "@/components/LoadFailed";
 import { ScreenHeader } from "@/components/ui";
 import { setTabArchived, useArchivedTabs } from "@/lib/archivedTabs";
-import { ARCHIVABLE, type TabKey } from "@/lib/tabs";
+import { tabLabel, type TabKey } from "@/lib/tabs";
+import { TabSections } from "@/components/TabSections";
 
-/** Settings > Tabs: show or archive each tab. Archiving asks first. */
+/** Settings > Tabs: show or archive each tab, grouped in accordions. Archiving asks first. */
 export default function TabsSettingsPage() {
   const { archived, failed, reload } = useArchivedTabs();
   const [archiving, setArchiving] = useState<{ tab: TabKey; label: string; archive: boolean } | null>(null);
@@ -22,26 +23,12 @@ export default function TabsSettingsPage() {
         </p>
       )}
       {!archived && failed && <LoadFailed onRetry={reload} />}
-      <div className="card list">
-        {ARCHIVABLE.map((t) => {
-          const on = !archived?.has(t.key);
-          return (
-            <div key={t.key} className="row">
-              <span className="row-label">{t.label}</span>
-              <span className="row-value">{!archived ? "" : on ? "Shown" : "Archived"}</span>
-              <button
-                type="button"
-                role="switch"
-                className="switch"
-                aria-checked={on}
-                aria-label={`${t.label} shown`}
-                disabled={!archived}
-                onClick={() => setArchiving({ tab: t.key, label: t.label, archive: on })}
-              />
-            </div>
-          );
-        })}
-      </div>
+      <TabSections
+        isOn={(key) => !!archived && !archived.has(key)}
+        disabled={!archived}
+        value={(on) => (!archived ? "" : on ? "Shown" : "Archived")}
+        onToggle={(key, on) => setArchiving({ tab: key, label: tabLabel(key), archive: on })}
+      />
       <p className="faint" style={{ fontSize: "var(--t-xs)", margin: "calc(-1 * var(--s-2)) var(--s-4) 0" }}>
         Archived tabs move to the bottom of Tabs and chat won&rsquo;t log to them. Weight and Nutrition always stay.
       </p>

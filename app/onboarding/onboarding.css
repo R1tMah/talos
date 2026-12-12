@@ -330,3 +330,9 @@
   grid-template-columns: 1fr 1fr;
   gap: var(--s-2);
 }
+
+/* The tab step's accordions, stacked with a little air between them. */
+.ob-tab-sections {
+  display: grid;
+  gap: var(--s-2);
+}

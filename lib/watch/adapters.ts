@@ -19,6 +19,7 @@ import { withWalk } from "./leave/withWalk";
 import { jobMatches, postedRecently } from "./match";
 import { parseNewsletter } from "./newsletter";
 import { categoryOf, isOpen, onNewGradList } from "./simplify";
+import { teamList } from "./teamList";
 
 const TIMEOUT_MS = 15_000;
 
@@ -132,6 +133,10 @@ interface EspnRoster {
   season?: { year: number };
   athletes: { id: string; displayName: string; shortName: string }[];
 }
+
+/** A league's teams, for the Team picker. */
+export const fetchTeams = async (c: Pick<TeamConfig, "sport" | "league">) =>
+  teamList(await getJson(`${ESPN}/site/v2/sports/${c.sport}/${c.league}/teams?limit=1000`));
 
 /** The team's current roster, as ESPN lists it (also what the settings form picks from). */
 export const fetchRoster = (c: Pick<TeamConfig, "sport" | "league" | "team">) =>

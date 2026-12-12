@@ -1,7 +1,7 @@
 "use client";
 
-// Settings for a Team source. Players are picked from the team's current ESPN roster,
-// loaded as the league and team code are filled in, instead of typed by name.
+// Settings for a Team source. The team is picked from the league's ESPN team list, and
+// players from that team's current roster, instead of either being typed.
 
 import { useEffect, useState } from "react";
 import { Sheet } from "@/components/FormSheet";
@@ -9,15 +9,14 @@ import type { SourceInput, WatchSource } from "@/lib/watch/data";
 import type { TeamConfig } from "@/lib/watch/types";
 import { LEAGUES } from "./SourceForm";
 import { teamProblem } from "./teamProblem";
-
-const TEAM_CODE = /^[a-z0-9]{2,6}$/i;
+import { TeamPicker } from "./TeamPicker";
 
 /** Roster names for a league and team code: null while loading, "failed" if ESPN didn't answer. */
 function useRoster(league: string, team: string) {
   const [names, setNames] = useState<string[] | null | "failed">(null);
   useEffect(() => {
     setNames(null);
-    if (!league || !TEAM_CODE.test(team)) return;
+    if (!league || !team) return;
     let live = true;
     // Waits for typing to settle before asking.
     const t = setTimeout(async () => {
@@ -50,12 +49,12 @@ export function TeamForm({
   const c = source.config as unknown as TeamConfig;
   const [title, setTitle] = useState(source.title);
   const [league, setLeague] = useState(c.league);
-  const [team, setTeam] = useState(c.team);
+  const [team, setTeam] = useState<{ code: string; name?: string } | null>(c.team ? { code: c.team, name: c.name } : null);
   const [every, setEvery] = useState(String(source.everyMinutes));
   const [picked, setPicked] = useState<Set<string>>(() => new Set(c.players ?? []));
   const [enabled, setEnabled] = useState(source.enabled);
   const [error, setError] = useState<string | null>(null);
-  const roster = useRoster(league, team.trim());
+  const roster = useRoster(league, team?.code ?? "");
   const names = Array.isArray(roster) ? roster : [];
   // Picked earlier but not on this roster (traded, or another team's code): kept visible so they can be turned off.
   const offRoster = Array.isArray(roster) ? [...picked].filter((n) => !names.includes(n)) : [...picked];
@@ -68,12 +67,12 @@ export function TeamForm({
   };
 
   const save = () => {
-    const problem = teamProblem({ title, league, team, every });
+    const problem = teamProblem({ title, league, team: team?.code ?? "", every });
     if (problem) return setError(problem);
     const players = [...names.filter((n) => picked.has(n)), ...offRoster];
     onSubmit({
       title: title.trim(), enabled, everyMinutes: Number(every),
-      config: { ...c, league, sport: LEAGUES[league], team: team.trim().toLowerCase(), players },
+      config: { ...c, league, sport: LEAGUES[league], team: team!.code, name: team!.name ?? c.name, players },
     });
   };
 
@@ -93,7 +92,10 @@ export function TeamForm({
         </label>
         <label className="field">
           <span className="label">League</span>
-          <select className="input" value={league} onChange={(e) => setLeague(e.target.value)}>
+          <select className="input" value={league} onChange={(e) => {
+            setLeague(e.target.value);
+            setTeam(null);
+          }}>
             <option value="" disabled>
               Pick a league
             </option>
@@ -102,10 +104,16 @@ export function TeamForm({
             ))}
           </select>
         </label>
-        <label className="field">
-          <span className="label">Team (ESPN code, e.g. por)</span>
-          <input className="input" value={team} autoCapitalize="none" onChange={(e) => setTeam(e.target.value)} />
-        </label>
+        <span className="label">Team</span>
+        <TeamPicker
+          league={league}
+          value={team}
+          onPick={(t) => {
+            // The name follows the team while it's still the generic one, or the last team's.
+            if (t && (title.trim() === "Team" || title.trim() === team?.name)) setTitle(t.name);
+            setTeam(t);
+          }}
+        />
         <label className="field">
           <span className="label">Refresh every (min)</span>
           <input className="input num" inputMode="numeric" value={every} onChange={(e) => setEvery(e.target.value)} />
@@ -124,12 +132,12 @@ export function TeamForm({
             </span>
           )}
         </div>
-        {!league || !TEAM_CODE.test(team.trim()) ? (
-          <p className="faint" style={{ margin: 0 }}>Pick a league and enter a team code to see its roster.</p>
+        {!team ? (
+          <p className="faint" style={{ margin: 0 }}>Pick a team to see its roster.</p>
         ) : roster === null ? (
           <p className="faint" style={{ margin: 0 }}>Loading roster…</p>
         ) : roster === "failed" ? (
-          <p className="watch-fallback">Couldn&rsquo;t load that roster. Check the league and team code.</p>
+          <p className="watch-fallback">Couldn&rsquo;t load that roster. Try again.</p>
         ) : null}
         {(names.length > 0 || offRoster.length > 0) && (
           <div className="card list">

@@ -51,7 +51,7 @@ describe("about", () => {
     expect(text.indexOf("Watch tabs:")).toBeGreaterThan(text.indexOf("Tabs currently supported:"));
     expect(text).toContain("- Runs (TALOS, archived):");
     expect(text).toContain(`- Blazers (Team): ${WATCH_KINDS.espn_team.about}`);
-    expect(text).toContain("- Commute (Train departures, paused):");
+    expect(text).toContain("- Commute (Boston MBTA, paused):");
   });
 
   it("says so when there are no Watch tabs or they failed to load", () => {

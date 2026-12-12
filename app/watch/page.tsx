@@ -19,7 +19,9 @@ import { showToast } from "@/lib/undo";
 import { logicalToday } from "@/lib/date";
 import { dueToday, useCurriculums } from "@/lib/learning/data";
 import type { WatchKind } from "@/lib/watch/types";
+import { addableKinds } from "@/lib/watch/addableKinds";
 import { userTimezone } from "@/lib/watch/userTimezone";
+import { useIsOwner } from "@/lib/useIsOwner";
 import { createClient } from "@/utils/supabase/client";
 
 /**
@@ -31,6 +33,7 @@ export default function WatchPage() {
   useFreshCalendars(data, reload);
   const learning = useCurriculums();
   const { archived } = useArchivedTabs();
+  const owner = useIsOwner();
   const router = useRouter();
   const [adding, setAdding] = useState<WatchKind | "pick" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -84,7 +87,8 @@ export default function WatchPage() {
   const lessons = learning.rows && !archived?.has("learning") ? dueToday(learning.rows, logicalToday(now)) : [];
   const { block, until } = blockAt(now);
   const hidden = data.filter((s) => !s.enabled);
-  const adder = adding && adding !== "pick" ? newSource(adding, userTimezone(settingsTz)) : null;
+  // Calendar is the owner's alone in the beta, even when ?add=calendar reopens its form.
+  const adder = adding && adding !== "pick" && (adding !== "calendar" || owner === true) ? newSource(adding, userTimezone(settingsTz)) : null;
   const asked = deleting ? data.find((s) => s.id === deleting) : undefined;
 
   const settle = async (ok: boolean, said: string, failed: string) => {
@@ -174,7 +178,7 @@ export default function WatchPage() {
       {adding === "pick" && (
         <Sheet title="Add source" onClose={() => setAdding(null)}>
           <div className="card list">
-            {(Object.keys(KIND_LABELS) as WatchKind[]).map((k) => (
+            {addableKinds({ owner: owner === true, applicationsArchived: archived?.has("applications") ?? true }).map((k) => (
               <button key={k} type="button" className="row" onClick={() => setAdding(k)}>
                 <span className="row-label">{KIND_LABELS[k]}</span>
                 <IconChevron />

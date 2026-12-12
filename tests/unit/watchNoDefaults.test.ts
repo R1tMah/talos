@@ -57,7 +57,7 @@ const blank = (kind: WatchKind): Record<string, unknown> => {
     case "espn_news": return { ...base, league: c.league, limit: c.limit };
     case "headlines": return { ...base, hn: c.hn, feeds: (c.feeds as string[]).join("\n"), limit: c.limit };
     case "jobs": return { ...base, categories: (c.categories as string[]).join(", "), locations: "", exclude: "" };
-    case "newsletter": return { ...base, url: c.url, markets: c.markets };
+    case "newsletter": return { ...base, edition: c.url, markets: c.markets };
     case "weather": return { ...base, place: c.place, lat: c.lat ?? "", lon: c.lon ?? "" };
     case "transit": {
       const b = c.before_switch as Record<string, string>, a = c.after_switch as Record<string, string>;
@@ -73,7 +73,7 @@ describe("Watch: each add form refuses to save until it's filled", () => {
     ["espn_news", "Pick a league.", { league: "nhl" }],
     ["headlines", "Turn on Hacker News or add a feed.", { hn: true }],
     ["jobs", "Add at least one role.", { categories: "Quant" }],
-    ["newsletter", "Add the newsletter's latest-issue page.", { url: "https://example.com/issues/latest" }],
+    ["newsletter", "Pick a newsletter.", { edition: "Morning Brew" }],
     ["weather", "Pick a place.", { place: "Denver", lat: 39.74, lon: -104.99 }],
     ["transit", "Route is required.", { route: "Red", b_board: "Alewife", b_dest: "Park Street", a_board: "Park Street", a_dest: "Alewife" }],
   ];
@@ -88,11 +88,11 @@ describe("Watch: each add form refuses to save until it's filled", () => {
     expect(sourceProblem("transit", { ...blank("transit"), route: "Red" })).toBe("Each direction needs a stop and a destination.");
   });
 
-  it("team: a league, then a team code", () => {
+  it("team: a league, then a team", () => {
     const d = newSource("espn_team", "UTC")!;
     const v = { title: d.title, league: d.config.league as string, team: d.config.team as string, every: String(d.everyMinutes) };
     expect(teamProblem(v)).toBe("Pick a league.");
-    expect(teamProblem({ ...v, league: "nhl" })).toBe("Team is ESPN's short code, like por.");
+    expect(teamProblem({ ...v, league: "nhl" })).toBe("Pick a team.");
     expect(teamProblem({ ...v, league: "nhl", team: "bos" })).toBeNull();
   });
 

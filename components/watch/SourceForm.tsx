@@ -7,6 +7,7 @@ import { useState } from "react";
 import { FormSheet, type Field } from "@/components/FormSheet";
 import { CalendarForm } from "./Calendar";
 import { DeleteSourceSheet } from "./DeleteSourceSheet";
+import { NEWSLETTER_PRESETS } from "@/lib/watch/newsletterPresets";
 import { sourceProblem } from "./sourceProblem";
 import { TeamForm } from "./TeamForm";
 import { WeatherAddForm } from "./WeatherAddForm";
@@ -19,7 +20,7 @@ export const LEAGUES: Record<string, string> = {
 };
 
 export const KIND_LABELS: Partial<Record<WatchKind, string>> = {
-  espn_team: "Team", espn_news: "Sports headlines", headlines: "Tech headlines", jobs: "Job postings", weather: "Weather", transit: "Train departures",
+  espn_team: "Team", espn_news: "Sports headlines", headlines: "Tech headlines", jobs: "Job postings", weather: "Weather", transit: "Boston MBTA",
   newsletter: "Newsletter", calendar: "Google Calendar",
 };
 
@@ -70,8 +71,9 @@ function fieldsFor(kind: WatchKind): Field[] {
         { name: "bachelors", label: "Leave out Master's/PhD roles", type: "toggle" },
         { name: "exclude", label: "Leave out titles with", full: true, placeholder: "Senior, Clearance" }, every, show];
     case "newsletter":
-      return [...common, { name: "url", label: "Latest-issue page", full: true, placeholder: "https://www.morningbrew.com/issues/latest" },
-        { name: "markets", label: "Markets numbers", type: "toggle" }, every, show];
+      return [...common,
+        { name: "edition", label: "Newsletter", type: "select", options: NEWSLETTER_PRESETS.map((p) => p.name), placeholder: "Pick a newsletter", full: true },
+        { name: "markets", label: "Markets numbers (Morning Brew)", type: "toggle" }, every, show];
     case "weather":
       return [...common, { name: "place", label: "Place" }, { name: "lat", label: "Latitude", type: "number", optional: true },
         { name: "lon", label: "Longitude", type: "number", optional: true }, every, show];
@@ -98,7 +100,8 @@ function toValues(s: Pick<WatchSource, "kind" | "title" | "config" | "enabled" |
       return { ...base, categories: j.categories.join(", "), locations: j.locations.join(", "), exclude: j.exclude.join(", "), us_only: j.us_only, bachelors: j.bachelors };
     }
     case "weather": return { ...base, place: c.place, lat: c.lat, lon: c.lon };
-    case "newsletter": return { ...base, url: c.url, markets: c.markets };
+    // A source from before the presets keeps its own page, shown as its own choice.
+    case "newsletter": return { ...base, edition: NEWSLETTER_PRESETS.find((p) => p.url === c.url)?.name ?? c.url, markets: c.markets };
     case "transit": {
       const t = c as unknown as TransitConfig;
       return {
@@ -121,7 +124,12 @@ function fromValues(kind: WatchKind, prev: Record<string, unknown>, v: Values): 
       us_only: Boolean(v.us_only), bachelors: Boolean(v.bachelors) } };
     // Without the place fields (an existing card's places are set in Locations), the places stay as they are.
     case "weather": return { ...base, config: v.place === undefined ? prev : { ...prev, place: str(v.place), lat: Number(v.lat), lon: Number(v.lon) } };
-    case "newsletter": return { ...base, config: { ...prev, url: str(v.url), markets: Boolean(v.markets) } };
+    case "newsletter": {
+      const preset = NEWSLETTER_PRESETS.find((p) => p.name === v.edition);
+      // The name follows the pick while it's still the generic one.
+      const title = preset && base.title === DEFAULTS.newsletter!.title ? preset.name : base.title;
+      return { ...base, title, config: { ...prev, url: preset?.url ?? str(v.edition), markets: Boolean(v.markets) && (preset?.markets ?? true) } };
+    }
     case "transit": return {
       ...base, everyMinutes: 15,
       config: {

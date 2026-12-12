@@ -1,3 +1,4 @@
+import { NEWSLETTER_PRESETS } from "@/lib/watch/newsletterPresets";
 import type { WatchKind } from "@/lib/watch/types";
 
 const list = (v: unknown) => String(v ?? "").split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
@@ -18,9 +19,9 @@ export function sourceProblem(kind: WatchKind, v: Record<string, unknown>): stri
     if (list(v.feeds).some((f) => !/^https?:\/\/\S+$/.test(f))) return "Each feed must be a full http(s) link.";
   }
   if (kind === "jobs" && !list(v.categories).length) return "Add at least one role.";
-  if (kind === "newsletter") {
-    if (!str(v.url)) return "Add the newsletter's latest-issue page.";
-    if (!/^https:\/\/\S+$/.test(str(v.url))) return "The latest-issue page must be a full https link.";
+  // A preset by name, or the page a source from before the presets already had.
+  if (kind === "newsletter" && !NEWSLETTER_PRESETS.some((p) => p.name === v.edition) && !/^https:\/\/\S+$/.test(str(v.edition))) {
+    return "Pick a newsletter.";
   }
   // Without the place fields (an existing card's places are set in Locations), there's nothing to check.
   if (kind === "weather" && v.place !== undefined) {

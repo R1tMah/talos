@@ -14,6 +14,7 @@ import { secondPathOffer } from "@/lib/onboarding/secondPathOffer";
 import type { DeviceKind, LogPath } from "@/lib/onboarding/types";
 import { useFirstEntryPoll } from "@/lib/onboarding/useFirstEntryPoll";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
+import { ChatStepBar } from "./ChatStepBar";
 import { SetupChecklistCard } from "./SetupChecklistCard";
 
 // Signed-out pages: no user, so nothing to look up.
@@ -67,40 +68,23 @@ export function OnboardingGate() {
   if (!enabled || !state || target) return null;
 
   if (inChat) {
+    if (!kind) return null; // a moment, on the first render: never the "partway through" pill
+    const toSetup = async () => {
+      await refresh();
+      router.push("/onboarding");
+    };
     return (
-      <div className="card ob-pill" role="status">
-        {logged ? (
-          <>
-            <span>Saved. One more step.</span>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={async () => {
-                await refresh();
-                router.push("/onboarding");
-              }}
-            >
-              Next
-            </button>
-          </>
-        ) : (
-          <>
-            <span>Log one thing to finish setting up.</span>
-            <button
-              type="button"
-              className="ob-link"
-              onClick={async () => {
-                // The first-log screen asks again if the path didn't save.
-                await onboardingStore.setPath("connector").catch(() => {});
-                await refresh();
-                router.push("/onboarding");
-              }}
-            >
-              Use Claude or Gemini
-            </button>
-          </>
-        )}
-      </div>
+      <ChatStepBar
+        kind={kind}
+        logged={logged}
+        onNext={toSetup}
+        onBack={toSetup}
+        onConnector={async () => {
+          // The first-log screen asks again if the path didn't save.
+          await onboardingStore.setPath("connector").catch(() => {});
+          await toSetup();
+        }}
+      />
     );
   }
 

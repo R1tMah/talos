@@ -10,6 +10,7 @@ import { onboardingScreens, type OnboardingScreen } from "@/lib/onboarding/onboa
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
 import { previousScreen } from "@/lib/onboarding/previousScreen";
 import { screenStep } from "@/lib/onboarding/screenStep";
+import { stepLabel } from "@/lib/onboarding/stepLabel";
 import type { DeviceKind } from "@/lib/onboarding/types";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
 import { FinishOnLaptopStep } from "./FinishOnLaptopStep";
@@ -84,7 +85,7 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
               <IconBack size={18} /> Back
             </button>
           )}
-          <div className="ob-progress" aria-label={`Step ${at + 1} of ${screens.length}`}>
+          <div className="ob-progress" aria-label={stepLabel(screen, kind)}>
             {screens.map((s, i) => (
               <span key={s} data-on={i <= at ? "" : undefined} />
             ))}

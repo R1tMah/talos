@@ -422,3 +422,29 @@
 .ob-qr svg {
   border-radius: var(--r-md);
 }
+
+/* The first-log step over Chat: setup's dots and step number, then the line and its action. */
+.ob-chat-step {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+.ob-chat-step .ob-top {
+  min-height: 32px;
+}
+
+.ob-chat-step .ob-back {
+  min-height: 32px;
+}
+
+.ob-chat-step-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.ob-chat-step-row > span {
+  flex: 1;
+  min-width: 0;
+}

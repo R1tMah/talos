@@ -4,11 +4,21 @@
 // (games played on chess.com show up without a reload), plus the owner's notes on games
 // (public.chess_notes, keyed by the game's chess.com URL since games aren't stored).
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { MONTHS_DEFAULT, type ChessData } from "./chess";
 import type { Json } from "./database.types";
+import { lastKnownSet } from "./lastKnownSet";
 import { announceWrite, useDataChanged } from "./undo";
+
+// Whether this user has no chess.com username, as last answered on this device. Only
+// /api/chess knows (a 403 after a chess.com round trip), so starting from "on" showed the
+// Chess card on every reload for people without chess.
+const offStore = lastKnownSet<"off">("talos.chessOff");
+const readOff = () => {
+  const s = offStore.get();
+  return s === null ? null : s.has("off");
+};
 
 /**
  * Ratings and the games in the last `months` monthly archives. When `months` changes, the
@@ -19,7 +29,7 @@ export function useChess(months = MONTHS_DEFAULT) {
   const [data, setData] = useState<ChessData | null>(null);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [off, setOff] = useState(false);
+  const off = useSyncExternalStore(offStore.subscribe, readOff, () => null);
   const latest = useRef(0);
 
   const load = useCallback(async (refresh = false) => {
@@ -29,13 +39,13 @@ export function useChess(months = MONTHS_DEFAULT) {
       const q = [months !== MONTHS_DEFAULT ? `months=${months}` : "", refresh ? "refresh" : ""].filter(Boolean).join("&");
       const res = await fetch(`/api/chess${q ? `?${q}` : ""}`, { cache: "no-store" });
       if (res.status === 403 && (await res.json().catch(() => null))?.off === "chess") {
-        if (id === latest.current) setOff(true);
+        if (id === latest.current) offStore.set(new Set(["off"]));
         return;
       }
       if (!res.ok) throw new Error(String(res.status));
       const next = (await res.json()) as ChessData;
       if (id !== latest.current) return;
-      setOff(false);
+      offStore.set(new Set());
       setData(next);
       setFailed(false);
     } catch {
@@ -52,7 +62,7 @@ export function useChess(months = MONTHS_DEFAULT) {
     return () => document.removeEventListener("visibilitychange", onShow);
   }, [load]);
 
-  // `off`: this user has no chess.com username in Settings.
+  // `off`: this user has no chess.com username in Settings; null until known on this device.
   return { data, failed, off, loading, reload: () => load(true) };
 }
 

@@ -261,13 +261,13 @@ describe("7. Applications", () => {
   const app = (company: string, extra: Record<string, unknown> = {}) =>
     call("add_application", { company, position: null, applied_days_ago: null, status: null, resume_name: null, confidence: 0.95, ...extra });
 
-  it('#54 "applied to Stripe" defaults to SWE, Applied and today, asks only for the resume name, and creates no row', async () => {
+  it('#54 "applied to Stripe" defaults to SWE, Applied and today and saves, without asking for a resume name', async () => {
     model.toolCalls(app("Stripe"));
     const r = await send("applied to Stripe");
-    expect(kinds(r.cards)).toEqual(["missing"]);
-    const card = r.cards[0] as Extract<ChatCard, { kind: "missing" }>;
-    expect(card.missing.map((m) => m.name)).toEqual(["resume_name"]);
-    expect(r.writes()).toEqual([]);
+    expect(kinds(r.cards)).toEqual(["saved"]);
+    const [w] = r.writes();
+    expect(w.fn).toBe("save_application");
+    expect(w.args).toMatchObject({ p_company: "Stripe", p_position: "SWE", p_status: "Applied", p_applied_date: TODAY, p_resume_name: null });
   });
 
   it("a day the owner names wins over today", async () => {

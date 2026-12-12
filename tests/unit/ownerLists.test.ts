@@ -84,7 +84,6 @@ describe("chat", () => {
     TOOLS.add_application.check!({ company: "Stripe", applied_days_ago: 0, resume_name: null, confidence: 0.95, position: null, ...input }, ctx(text));
 
   it("add_application: no status is the owner's Applied; their word maps onto their list", async () => {
-    // resume_name null: the card still asks for it (optional), whatever the status.
     expect(await addApp({ status: null })).toMatchObject({ resolved: { status: "Submitted" } });
     expect(await addApp({ status: "ghosted" })).toMatchObject({ resolved: { status: "Ghosted" } });
     expect(await addApp({ status: "rejected" })).toMatchObject({ resolved: { status: "Declined" } });

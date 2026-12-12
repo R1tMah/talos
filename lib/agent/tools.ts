@@ -1700,7 +1700,7 @@ function missingAppFields(r: Resolved, statuses: string[] = []): MissingField[] 
   if (!r.position) m.push({ name: "position", label: "Position", type: "text" });
   if (!r.applied_date) m.push({ name: "applied_date", label: "Date applied", type: "date" });
   if (!r.status) m.push({ name: "status", label: "Status", type: "select", options: statuses });
-  if (r.resume_name == null) m.push({ name: "resume_name", label: "Resume name", type: "text", optional: true });
+  // Not the resume name: it's kept if said, but never worth a card of its own.
   return m;
 }
 

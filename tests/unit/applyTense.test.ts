@@ -58,8 +58,8 @@ describe("chat", () => {
 
   it("'applied to' the model read as a plan becomes an application", async () => {
     const r = await send("applied to Figma for PM", { name: "plan_application", input: { company: "Figma", position: "PM", confidence: 0.6 } });
-    // The date wasn't said, so the card asks for it rather than guessing.
-    expect(r.cards[0].kind).toBe("missing");
+    // Today and Applied are the defaults, and the resume name isn't asked for, so it saves.
+    expect(r.cards[0].kind).toBe("saved");
     expect(r.calls[0].name).toBe("add_application");
   });
 

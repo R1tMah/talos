@@ -1,11 +1,21 @@
 // The seam between the onboarding screens and wherever their state lives (the database:
 // supabaseOnboardingStore.ts). The screens only talk to an OnboardingStore.
 
-/** Install and signup happen signed out; the rest are per user. "done" never shows onboarding. */
-export type OnboardingStep = "install" | "signup" | "season" | "tabs" | "first_log" | "notifications" | "done";
+/**
+ * Install and signup happen signed out; the rest are per user, in this order (a computer skips
+ * notifications). "finish" is what this device sets up for the other one. "done" never shows
+ * onboarding.
+ */
+export type OnboardingStep = "install" | "signup" | "season" | "tabs" | "notifications" | "first_log" | "finish" | "done";
 
 /** How the first entry was (or is being) logged. */
 export type LogPath = "chat" | "connector";
+
+/** The kind of device: a phone (or tablet) does the Home Screen and notifications, a computer the extension and connector. */
+export type DeviceKind = "phone" | "computer";
+
+/** A setup step that needs one kind of device, shown on the checklist of the device that didn't do onboarding. */
+export type ChecklistItem = "home_screen" | "notifications" | "connector" | "extension";
 
 /** The day-2/3 "try the other logging path" banner: offered once, then never again. */
 export type BannerState = "unseen" | "shown" | "dismissed";
@@ -27,6 +37,11 @@ export interface OnboardingState {
   /** Tabs picked on the tabs step, then Weight and Nutrition: for the first-log examples, and a return to the step. */
   tabs: string[];
   banner: BannerState;
+  /** The device onboarding first ran on; null for anyone who finished before that was kept. */
+  startedOn: DeviceKind | null;
+  /** Checklist items ticked on any device, so every device shows them ticked. */
+  checklistDone: ChecklistItem[];
+  checklistDismissed: boolean;
 }
 
 export type InviteResult = "invited" | "not_invited" | "failed";
@@ -44,7 +59,13 @@ export interface OnboardingStore {
   saveNudge(hour: number | null): Promise<void>;
   /** Whether the user has saved an entry since `since` (ISO); null when every read failed. */
   hasFirstEntry(since: string): Promise<boolean | null>;
-  /** The first entry was seen: remembers when and by which path, and moves on to notifications. */
+  /** The first entry was seen: remembers when and by which path, and moves a user on the first-log step on to finish. */
   recordFirstLog(path: LogPath): Promise<void>;
   setBanner(banner: Exclude<BannerState, "unseen">): Promise<void>;
+  /** Remembers the device onboarding runs on; the first one recorded is kept. */
+  setStartedOn(kind: DeviceKind): Promise<void>;
+  /** Adds items to the ticked ones. */
+  tickChecklist(items: ChecklistItem[]): Promise<void>;
+  /** The checklist card's ×, or false to bring it back. */
+  dismissChecklist(dismissed: boolean): Promise<void>;
 }

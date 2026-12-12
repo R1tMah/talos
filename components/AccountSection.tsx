@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Sheet } from "@/components/FormSheet";
 import { IconChevron } from "@/components/Icons";
 import type { DeleteAccountResult } from "@/lib/account/DeleteAccountResult";
+import { signOutHere } from "@/lib/account/signOutHere";
 import { createClient } from "@/utils/supabase/client";
 
 /**
@@ -49,11 +50,9 @@ export function AccountSection() {
     setError(r ? r.detail : "Couldn't reach the server, so some of it may be deleted. Try again: it picks up where it stopped.");
   };
 
-  // This device only: signing out here shouldn't end the session on the user's other devices.
-  const signOut = async () => {
+  const signOut = () => {
     setSigningOut(true);
-    await createClient().auth.signOut({ scope: "local" }).catch(() => {});
-    window.location.replace("/login");
+    signOutHere();
   };
 
   return (

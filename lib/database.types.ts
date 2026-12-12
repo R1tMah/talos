@@ -2850,11 +2850,14 @@ export type Database = {
       onboarding: {
         Row: {
           banner: string
+          checklist_dismissed_at: string | null
+          checklist_done: string[]
           done_at: string | null
           first_log_at: string | null
           nudge_hour: number | null
           path: string | null
           started_at: string
+          started_on: string | null
           step: string
           tabs: string[]
           user_id: string
@@ -2862,10 +2865,13 @@ export type Database = {
         Insert: { user_id?: string }
         Update: {
           banner?: string
+          checklist_dismissed_at?: string | null
+          checklist_done?: string[]
           done_at?: string | null
           first_log_at?: string | null
           nudge_hour?: number | null
           path?: string | null
+          started_on?: string | null
           step?: string
           tabs?: string[]
         }

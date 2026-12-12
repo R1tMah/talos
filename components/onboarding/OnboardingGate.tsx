@@ -6,12 +6,16 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { IconX } from "@/components/Icons";
 import { FLAGS } from "@/lib/flags";
+import { checklistCardShown } from "@/lib/onboarding/checklistCardShown";
+import { deviceKind } from "@/lib/onboarding/deviceKind";
 import { onboardingRedirect } from "@/lib/onboarding/onboardingRedirect";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
 import { secondPathOffer } from "@/lib/onboarding/secondPathOffer";
-import type { LogPath } from "@/lib/onboarding/types";
+import type { DeviceKind, LogPath } from "@/lib/onboarding/types";
 import { useFirstEntryPoll } from "@/lib/onboarding/useFirstEntryPoll";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
+import { ChatStepBar } from "./ChatStepBar";
+import { SetupChecklistCard } from "./SetupChecklistCard";
 
 // Signed-out pages: no user, so nothing to look up.
 const SIGNED_OUT = ["/login", "/privacy", "/terms"];
@@ -19,8 +23,8 @@ const SIGNED_OUT = ["/login", "/privacy", "/terms"];
 /**
  * Onboarding's hold on the rest of the app, mounted once in the root layout. Renders nothing
  * unless the onboarding flag is on. It sends a reopened app to the current step, watches Chat
- * for the first entry, points back to setup from other screens, and on day 2 or 3 offers the
- * other logging path once.
+ * for the first entry, points back to setup from other screens, on day 2 or 3 offers the
+ * other logging path once, and on the device that didn't run setup, lists what's left there.
  */
 export function OnboardingGate() {
   const path = usePathname();
@@ -30,6 +34,8 @@ export function OnboardingGate() {
   const [logged, setLogged] = useState(false);
   const [offer, setOffer] = useState<LogPath | null>(null);
   const offered = useRef(false);
+  const [kind, setKind] = useState<DeviceKind | null>(null);
+  useEffect(() => setKind(deviceKind(navigator)), []);
 
   const target = enabled && state ? onboardingRedirect(state, path) : null;
   useEffect(() => {
@@ -47,7 +53,9 @@ export function OnboardingGate() {
 
   // The banner's once: marked shown the moment it first appears, and kept up for this visit.
   useEffect(() => {
-    if (!enabled || !state || offered.current || path !== "/") return;
+    if (!enabled || !state || !kind || offered.current || path !== "/") return;
+    // One card at a time: the offer waits until the setup checklist is done or dismissed.
+    if (checklistCardShown(state, kind)) return;
     const o = secondPathOffer(state, new Date());
     if (!o) return;
     offered.current = true;
@@ -55,45 +63,28 @@ export function OnboardingGate() {
     // Best effort: if it doesn't save, the banner shows once more next visit.
     onboardingStore.setBanner("shown").catch(() => {});
     onboardingStore.logEvent("second_path_banner", { action: "shown", offer: o });
-  }, [enabled, state, path]);
+  }, [enabled, state, path, kind]);
 
   if (!enabled || !state || target) return null;
 
   if (inChat) {
+    if (!kind) return null; // a moment, on the first render: never the "partway through" pill
+    const toSetup = async () => {
+      await refresh();
+      router.push("/onboarding");
+    };
     return (
-      <div className="card ob-pill" role="status">
-        {logged ? (
-          <>
-            <span>Saved. One more step.</span>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={async () => {
-                await refresh();
-                router.push("/onboarding");
-              }}
-            >
-              Next
-            </button>
-          </>
-        ) : (
-          <>
-            <span>Log one thing to finish setting up.</span>
-            <button
-              type="button"
-              className="ob-link"
-              onClick={async () => {
-                // The first-log screen asks again if the path didn't save.
-                await onboardingStore.setPath("connector").catch(() => {});
-                await refresh();
-                router.push("/onboarding");
-              }}
-            >
-              Use Claude or Gemini
-            </button>
-          </>
-        )}
-      </div>
+      <ChatStepBar
+        kind={kind}
+        logged={logged}
+        onNext={toSetup}
+        onBack={toSetup}
+        onConnector={async () => {
+          // The first-log screen asks again if the path didn't save.
+          await onboardingStore.setPath("connector").catch(() => {});
+          await toSetup();
+        }}
+      />
     );
   }
 
@@ -108,6 +99,10 @@ export function OnboardingGate() {
     );
   }
 
+  const checklist = path === "/" && kind && checklistCardShown(state, kind) && (
+    <SetupChecklistCard state={state} kind={kind} onChange={refresh} />
+  );
+
   if (offer && path === "/") {
     const close = (action: "dismissed" | "tapped") => {
       setOffer(null);
@@ -115,19 +110,22 @@ export function OnboardingGate() {
       onboardingStore.logEvent("second_path_banner", { action, offer });
     };
     return (
-      <div className="card ob-pill" role="status">
-        <span>{offer === "connector" ? "You can also log from Claude or Gemini." : "You can also log right here: just type it below."}</span>
-        {offer === "connector" && (
-          <Link href="/onboarding/connector" className="ob-link" onClick={() => close("tapped")}>
-            Set it up
-          </Link>
-        )}
-        <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => close("dismissed")}>
-          <IconX size={16} />
-        </button>
-      </div>
+      <>
+        {checklist}
+        <div className="card ob-pill" role="status">
+          <span>{offer === "connector" ? "You can also log from Claude or Gemini." : "You can also log right here: just type it below."}</span>
+          {offer === "connector" && (
+            <Link href="/onboarding/connector" className="ob-link" onClick={() => close("tapped")}>
+              Set it up
+            </Link>
+          )}
+          <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => close("dismissed")}>
+            <IconX size={16} />
+          </button>
+        </div>
+      </>
     );
   }
 
-  return null;
+  return checklist || null;
 }

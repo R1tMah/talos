@@ -1,10 +1,17 @@
-import type { OnboardingStep } from "./types";
+import type { DeviceKind } from "./types";
 
 /**
- * The signed-in screens, in order, for the progress dots. Targets has no stored step of its
- * own: it is the second screen of "tabs", so a reopen there lands on the tab picker, with the
- * picks kept.
+ * The signed-in screens, in order, for the progress dots and Back. Notifications come before
+ * the first log, on phones only, and the last screen is what this device can set up for the
+ * other one:
+ * - a phone gets "Finish on your laptop" (laptop);
+ * - a computer gets a QR code for the phone (phone).
+ * Targets has no stored step of its own (screenStep), so a reopen there lands on the tab picker.
  */
-export const ONBOARDING_SCREENS = ["season", "tabs", "targets", "first_log", "notifications"] as const satisfies readonly (OnboardingStep | "targets")[];
+export function onboardingScreens(kind: DeviceKind) {
+  return kind === "phone"
+    ? (["season", "tabs", "targets", "notifications", "first_log", "laptop"] as const)
+    : (["season", "tabs", "targets", "first_log", "phone"] as const);
+}
 
-export type OnboardingScreen = (typeof ONBOARDING_SCREENS)[number];
+export type OnboardingScreen = ReturnType<typeof onboardingScreens>[number];

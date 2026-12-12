@@ -54,6 +54,18 @@
   grid-column: 2;
 }
 
+/* Quieter than Back: it's for the rare wrong-account sign-in. */
+.ob-signout {
+  grid-column: 3;
+  justify-self: end;
+  min-height: var(--tap);
+  padding: 0 0 0 var(--s-2);
+  background: none;
+  border: 0;
+  color: var(--text-2);
+  font-size: var(--t-sm);
+}
+
 .ob-progress {
   display: flex;
   justify-content: center;
@@ -335,4 +347,110 @@
 .ob-tab-sections {
   display: grid;
   gap: var(--s-2);
+}
+
+/* Setup checklist: a tick, the item and its how-to, and Mark done where it's offered. */
+.ob-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.ob-checklist li {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  align-items: start;
+  gap: var(--s-2) var(--s-3);
+}
+
+.ob-tick {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ob-checklist li[data-done] .ob-tick {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.ob-checklist li[data-done] .ob-checklist-text {
+  color: var(--text-2);
+}
+
+.ob-checklist-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--t-md);
+}
+
+.ob-checklist-text a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* The home screen's checklist floats at the top, like the pills, until done or dismissed. */
+.ob-checklist-card {
+  position: fixed;
+  z-index: 41;
+  top: calc(var(--safe-t) + var(--s-2));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 2 * var(--gutter)));
+  max-height: calc(100dvh - var(--safe-t) - 160px);
+  overflow-y: auto;
+  border-color: var(--accent-line);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+
+.ob-checklist-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+/* The phone QR: on white whatever the theme, which is what cameras read best. */
+.ob-qr {
+  display: flex;
+  justify-content: center;
+}
+
+.ob-qr svg {
+  border-radius: var(--r-md);
+}
+
+/* The first-log step over Chat: setup's dots and step number, then the line and its action. */
+.ob-chat-step {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+.ob-chat-step .ob-top {
+  min-height: 32px;
+}
+
+.ob-chat-step .ob-back {
+  min-height: 32px;
+}
+
+.ob-chat-step-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.ob-chat-step-row > span {
+  flex: 1;
+  min-width: 0;
 }

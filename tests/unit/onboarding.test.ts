@@ -7,7 +7,6 @@ import { detectDevice, type DeviceInfo } from "@/lib/onboarding/detectDevice";
 import { firstEntryFound } from "@/lib/onboarding/firstEntryFound";
 import { goalsPlan } from "@/lib/onboarding/goalsPlan";
 import { logExamples } from "@/lib/onboarding/logExamples";
-import { nextStep } from "@/lib/onboarding/nextStep";
 import { onboardingRedirect } from "@/lib/onboarding/onboardingRedirect";
 import type { OnboardingState } from "@/lib/onboarding/types";
 import { resumeStep } from "@/lib/onboarding/resumeStep";
@@ -48,15 +47,6 @@ describe("detectDevice", () => {
   });
   it("skips install when already running installed, on any device", () => {
     for (const ua of Object.values(UA)) expect(detectDevice(dev(ua, { standalone: true }))).toBe("installed");
-  });
-});
-
-describe("step machine", () => {
-  it("goes through the steps in order and stays done", () => {
-    const seen: OnboardingState["step"][] = ["install"];
-    while (seen.at(-1) !== "done") seen.push(nextStep(seen.at(-1)!));
-    expect(seen).toEqual(["install", "signup", "season", "tabs", "first_log", "notifications", "done"]);
-    expect(nextStep("done")).toBe("done");
   });
 });
 

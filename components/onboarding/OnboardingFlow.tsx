@@ -4,16 +4,19 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { IconBack } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
+import { deviceTimezone } from "@/lib/deviceTimezone";
 import { deviceKind } from "@/lib/onboarding/deviceKind";
 import { flowScreen } from "@/lib/onboarding/flowScreen";
 import { nextScreen } from "@/lib/onboarding/nextScreen";
 import { onboardingScreens, type OnboardingScreen } from "@/lib/onboarding/onboardingScreens";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
 import { previousScreen } from "@/lib/onboarding/previousScreen";
+import { recordStart } from "@/lib/onboarding/recordStart";
 import { screenStep } from "@/lib/onboarding/screenStep";
 import { stepLabel } from "@/lib/onboarding/stepLabel";
 import type { DeviceKind } from "@/lib/onboarding/types";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
+import { settingsApi } from "@/lib/settingsData";
 import { FinishOnLaptopStep } from "./FinishOnLaptopStep";
 import { FirstLogStep } from "./FirstLogStep";
 import { NotificationsStep } from "./NotificationsStep";
@@ -46,11 +49,17 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
     if (state?.step === "done") router.replace("/");
   }, [state?.step, router]);
 
-  // The first device to run onboarding is the one the checklist leaves out. Best effort: with
-  // none saved, the checklist card just never shows.
+  // The first device to run onboarding is the one the checklist leaves out, and its timezone
+  // becomes the user's (recordStart). Best effort: with none saved, the checklist card just
+  // never shows.
   const unsaved = !!state && !state.startedOn && state.step !== "done";
   useEffect(() => {
-    if (unsaved && kind) onboardingStore.setStartedOn(kind).catch(() => {});
+    if (unsaved && kind)
+      recordStart(kind, {
+        setStartedOn: onboardingStore.setStartedOn,
+        setTimezone: (timezone) => settingsApi.update({ timezone }),
+        timezone: deviceTimezone(),
+      });
   }, [unsaved, kind]);
 
   const screen = state && kind ? flowScreen(state.step, kind, targets, state.firstLogAt) : undefined;

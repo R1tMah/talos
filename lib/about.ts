@@ -96,9 +96,18 @@ export type AboutEdits = Record<string, string>;
 
 /** Longest text one edit may be. */
 export const ABOUT_MAX = 4000;
-/** A Technical section runs longer. Every key at its cap still fits the table's 256 KB check (tested). */
+/** A Technical section runs longer. */
 export const TECH_MAX = 6000;
 export const maxFor = (key: string) => (key.startsWith("tech:") ? TECH_MAX : ABOUT_MAX);
+
+/**
+ * The most all saved edits together may take, as JSON bytes. The table refuses more than
+ * 256 KB; jsonb stores an edit in no more bytes than its JSON text (escapes shrink, a key's
+ * header grows by a few bytes), so this leaves room. Checked on the whole save rather than
+ * reserving every key's cap, so a new section doesn't need the check raised.
+ */
+export const EDITS_MAX_BYTES = 250_000;
+export const editsBytes = (edits: AboutEdits) => new TextEncoder().encode(JSON.stringify(edits)).length;
 
 export const GENERAL_KEY = "general";
 export const watchKey = (kind: WatchKind) => `watch:${kind}`;

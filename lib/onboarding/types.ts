@@ -1,8 +1,12 @@
 // The seam between the onboarding screens and wherever their state lives (the database:
 // supabaseOnboardingStore.ts). The screens only talk to an OnboardingStore.
 
-/** Install and signup happen signed out; the rest are per user. "done" never shows onboarding. */
-export type OnboardingStep = "install" | "signup" | "season" | "tabs" | "first_log" | "notifications" | "done";
+/**
+ * Install and signup happen signed out; the rest are per user, in this order (a computer skips
+ * notifications). "finish" is what this device sets up for the other one. "done" never shows
+ * onboarding.
+ */
+export type OnboardingStep = "install" | "signup" | "season" | "tabs" | "notifications" | "first_log" | "finish" | "done";
 
 /** How the first entry was (or is being) logged. */
 export type LogPath = "chat" | "connector";
@@ -55,7 +59,7 @@ export interface OnboardingStore {
   saveNudge(hour: number | null): Promise<void>;
   /** Whether the user has saved an entry since `since` (ISO); null when every read failed. */
   hasFirstEntry(since: string): Promise<boolean | null>;
-  /** The first entry was seen: remembers when and by which path, and moves on to notifications. */
+  /** The first entry was seen: remembers when and by which path, and moves a user on the first-log step on to finish. */
   recordFirstLog(path: LogPath): Promise<void>;
   setBanner(banner: Exclude<BannerState, "unseen">): Promise<void>;
   /** Remembers the device onboarding runs on; the first one recorded is kept. */

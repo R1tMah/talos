@@ -9,6 +9,7 @@ import { checklistItems } from "@/lib/onboarding/checklistItems";
 import { deviceKind } from "@/lib/onboarding/deviceKind";
 import { flowScreen } from "@/lib/onboarding/flowScreen";
 import { freshTicks } from "@/lib/onboarding/freshTicks";
+import { nextScreen } from "@/lib/onboarding/nextScreen";
 import { laptopLink } from "@/lib/onboarding/laptopLink";
 import { onboardingScreens } from "@/lib/onboarding/onboardingScreens";
 import { phoneLink } from "@/lib/onboarding/phoneLink";
@@ -31,8 +32,8 @@ describe("deviceKind", () => {
 });
 
 describe("onboardingScreens", () => {
-  it("gives a phone notifications, then Finish on your laptop", () => {
-    expect(onboardingScreens("phone")).toEqual(["season", "tabs", "targets", "first_log", "notifications", "laptop"]);
+  it("gives a phone notifications before the first log, then Finish on your laptop", () => {
+    expect(onboardingScreens("phone")).toEqual(["season", "tabs", "targets", "notifications", "first_log", "laptop"]);
   });
   it("gives a computer no notifications, and the phone QR screen instead", () => {
     expect(onboardingScreens("computer")).toEqual(["season", "tabs", "targets", "first_log", "phone"]);
@@ -40,18 +41,42 @@ describe("onboardingScreens", () => {
 });
 
 describe("flowScreen", () => {
-  it("shows the phone QR screen for the notifications step on a computer", () => {
-    expect(flowScreen("notifications", "computer", null)).toBe("phone");
-    expect(flowScreen("notifications", "computer", "laptop")).toBe("phone");
+  const LOGGED = "2026-12-13T10:00:00Z";
+  it("shows the finish step as the laptop card on a phone and the QR screen on a computer", () => {
+    expect(flowScreen("finish", "phone", false, LOGGED)).toBe("laptop");
+    expect(flowScreen("finish", "computer", false, LOGGED)).toBe("phone");
   });
-  it("shows notifications, then the laptop card, on a phone", () => {
-    expect(flowScreen("notifications", "phone", null)).toBe("notifications");
-    expect(flowScreen("notifications", "phone", "laptop")).toBe("laptop");
+  it("shows notifications on a phone, logged or not", () => {
+    expect(flowScreen("notifications", "phone", false, null)).toBe("notifications");
+    expect(flowScreen("notifications", "phone", false, LOGGED)).toBe("notifications");
+  });
+  it("never skips the first log for an old-order row at notifications on a computer", () => {
+    expect(flowScreen("notifications", "computer", false, null)).toBe("first_log");
+    expect(flowScreen("notifications", "computer", false, LOGGED)).toBe("phone");
   });
   it("keeps targets inside the tabs step, and has no screen for done", () => {
-    expect(flowScreen("tabs", "phone", "targets")).toBe("targets");
-    expect(flowScreen("tabs", "computer", null)).toBe("tabs");
-    expect(flowScreen("done", "phone", null)).toBeUndefined();
+    expect(flowScreen("tabs", "phone", true, null)).toBe("targets");
+    expect(flowScreen("tabs", "computer", false, null)).toBe("tabs");
+    expect(flowScreen("first_log", "phone", false, null)).toBe("first_log");
+    expect(flowScreen("done", "phone", false, null)).toBeUndefined();
+  });
+});
+
+describe("nextScreen", () => {
+  it("goes targets → notifications → first log → laptop → done on a phone", () => {
+    expect(nextScreen("targets", "phone", null)).toBe("notifications");
+    expect(nextScreen("notifications", "phone", null)).toBe("first_log");
+    expect(nextScreen("first_log", "phone", "2026-12-13T10:00:00Z")).toBe("laptop");
+    expect(nextScreen("laptop", "phone", null)).toBe("done");
+  });
+  it("goes targets → first log → QR → done on a computer", () => {
+    expect(nextScreen("targets", "computer", null)).toBe("first_log");
+    expect(nextScreen("first_log", "computer", null)).toBe("phone");
+    expect(nextScreen("phone", "computer", null)).toBe("done");
+  });
+  it("passes over the first log only once there is one", () => {
+    expect(nextScreen("notifications", "phone", "2026-12-13T10:00:00Z")).toBe("laptop");
+    expect(nextScreen("targets", "computer", "2026-12-13T10:00:00Z")).toBe("phone");
   });
 });
 

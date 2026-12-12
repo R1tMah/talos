@@ -6,6 +6,7 @@ import { IconBack } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
 import { deviceKind } from "@/lib/onboarding/deviceKind";
 import { flowScreen } from "@/lib/onboarding/flowScreen";
+import { nextScreen } from "@/lib/onboarding/nextScreen";
 import { onboardingScreens, type OnboardingScreen } from "@/lib/onboarding/onboardingScreens";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
 import { previousScreen } from "@/lib/onboarding/previousScreen";
@@ -23,16 +24,17 @@ import { TabsStep } from "./TabsStep";
 import { TargetsStep } from "./TargetsStep";
 
 /**
- * /onboarding: the signed-in steps, resumed wherever the store says this user is. The last
- * screens depend on the device (onboardingScreens): a phone turns on notifications, a computer
- * gets a QR code for the phone. `initialKind` skips reading the device (tests and previews).
+ * /onboarding: the signed-in steps, resumed wherever the store says this user is. The screens
+ * depend on the device (onboardingScreens): a phone turns on notifications before the first
+ * log and ends with Finish on your laptop; a computer ends with a QR code for the phone.
+ * `initialKind` skips reading the device (tests and previews).
  */
 export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKind | null }) {
   const router = useRouter();
   const { state, refresh } = useOnboardingState();
   const [kind, setKind] = useState<DeviceKind | null>(initialKind);
-  // A screen within the stored step that this visit has moved on to.
-  const [sub, setSub] = useState<"targets" | "laptop" | null>(null);
+  // The targets screen, within the stored "tabs" step.
+  const [targets, setTargets] = useState(false);
   // A step change that didn't save, to retry from the error.
   const [failed, setFailed] = useState<(() => void) | null>(null);
 
@@ -51,7 +53,15 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
     if (unsaved && kind) onboardingStore.setStartedOn(kind).catch(() => {});
   }, [unsaved, kind]);
 
-  const screen = state && kind ? flowScreen(state.step, kind, sub) : undefined;
+  const screen = state && kind ? flowScreen(state.step, kind, targets, state.firstLogAt) : undefined;
+
+  // A row from the old order can be at a step this device shows as another screen (a computer
+  // at "notifications"). Saving the screen's own step lets Chat and a reopen agree with it.
+  const healed = screen && state && screenStep(screen) !== state.step ? screenStep(screen) : null;
+  useEffect(() => {
+    if (healed) onboardingStore.setStep(healed).then(refresh, () => {});
+  }, [healed, refresh]);
+
   if (!state || !kind || !screen) return <PageSkeleton />;
   const screens: readonly OnboardingScreen[] = onboardingScreens(kind);
   const at = screens.indexOf(screen);
@@ -68,11 +78,11 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
         return setFailed(() => () => go(target));
       }
     }
-    setSub(target === "targets" || target === "laptop" ? target : null);
+    setTargets(target === "targets");
     await refresh();
     window.scrollTo({ top: 0 });
   };
-  const advance = () => go(screens[at + 1] ?? "done");
+  const advance = () => go(nextScreen(screen, kind, state.firstLogAt));
   const prev = previousScreen(screen, kind);
   const back = prev && (() => go(prev));
 

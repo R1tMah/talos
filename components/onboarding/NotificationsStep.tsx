@@ -72,7 +72,7 @@ export function NotificationsStep({ onDone, initialDevice = null }: { onDone: ()
     return (
       <section className="card ob-card">
         <h2>Notifications are on</h2>
-        <p className="ob-note">Want a nudge at {hourLabel(hour)} on days you haven&rsquo;t logged anything yet? One notification, only on those days.</p>
+        <p className="ob-note">Want a nudge at {hourLabel(hour)} on days you haven&rsquo;t logged anything by then? One notification, only on those days.</p>
         <label className="row" style={{ padding: 0 }}>
           <span className="row-label">Nudge at</span>
           <select className="row-select" value={hour} onChange={(e) => setHour(Number(e.target.value))}>
@@ -145,7 +145,7 @@ export function NotificationsStep({ onDone, initialDevice = null }: { onDone: ()
   return (
     <section className="card ob-card">
       <h2>Turn on notifications</h2>
-      <p className="ob-note">So Talos can nudge you on days you haven&rsquo;t logged. You pick the hour next.</p>
+      <p className="ob-note">Talos can send you one nudge on days you haven&rsquo;t logged anything. You pick the hour next, then log your first entry.</p>
       {errorLine}
       <div className="ob-actions">
         <button type="button" className="btn btn-primary btn-block" onClick={allow} disabled={busy || view === "loading"}>

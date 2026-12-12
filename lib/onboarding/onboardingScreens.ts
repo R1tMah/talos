@@ -1,16 +1,16 @@
 import type { DeviceKind } from "./types";
 
 /**
- * The signed-in screens, in order, for the progress dots and Back. They end with what this
- * device can set up for the other one:
- * - a phone turns on notifications, then gets "Finish on your laptop" (laptop);
- * - a computer skips notifications and gets a QR code for the phone (phone).
- * Targets and laptop have no stored step of their own (screenStep), so a reopen lands on the
- * screen before them.
+ * The signed-in screens, in order, for the progress dots and Back. Notifications come before
+ * the first log, on phones only, and the last screen is what this device can set up for the
+ * other one:
+ * - a phone gets "Finish on your laptop" (laptop);
+ * - a computer gets a QR code for the phone (phone).
+ * Targets has no stored step of its own (screenStep), so a reopen there lands on the tab picker.
  */
 export function onboardingScreens(kind: DeviceKind) {
   return kind === "phone"
-    ? (["season", "tabs", "targets", "first_log", "notifications", "laptop"] as const)
+    ? (["season", "tabs", "targets", "notifications", "first_log", "laptop"] as const)
     : (["season", "tabs", "targets", "first_log", "phone"] as const);
 }
 

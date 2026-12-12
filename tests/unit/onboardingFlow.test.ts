@@ -19,37 +19,45 @@ import { signOutHere } from "@/lib/account/signOutHere";
 
 beforeEach(() => signOut.mockClear());
 
-const render = async (step: string, kind: "phone" | "computer") => {
+const render = async (step: string, kind: "phone" | "computer", firstLogAt: string | null = null) => {
   const { OnboardingFlow } = await import("@/components/onboarding/OnboardingFlow");
-  state.current = { ...state.current, step };
+  state.current = { ...state.current, step, firstLogAt };
   return renderToStaticMarkup(createElement(OnboardingFlow, { initialKind: kind }));
 };
 
 describe("which screen each device gets", () => {
-  it("a phone turns on notifications at the last step", async () => {
-    const html = await render("notifications", "phone");
-    expect(html).toContain("<i>NotificationsStep</i>");
-    expect(html).toContain('aria-label="Step 5 of 6"');
+  it("a phone turns on notifications at step 4, before the first log at 5", async () => {
+    const n = await render("notifications", "phone");
+    expect(n).toContain("<i>NotificationsStep</i>");
+    expect(n).toContain('aria-label="Step 4 of 6"');
+    const f = await render("first_log", "phone");
+    expect(f).toContain("<i>FirstLogStep</i>");
+    expect(f).toContain('aria-label="Step 5 of 6"');
   });
-  it("a computer gets the phone QR screen there instead, and one step fewer", async () => {
+  it("a computer logs first at step 4 of 5", async () => {
+    const html = await render("first_log", "computer");
+    expect(html).toContain("<i>FirstLogStep</i>");
+    expect(html).toContain('aria-label="Step 4 of 5"');
+  });
+  it("ends with Finish on your laptop on a phone, and the QR screen on a computer", async () => {
+    const p = await render("finish", "phone", "2026-12-13T10:00:00Z");
+    expect(p).toContain("<i>FinishOnLaptopStep</i>");
+    expect(p).toContain('aria-label="Step 6 of 6"');
+    const c = await render("finish", "computer", "2026-12-13T10:00:00Z");
+    expect(c).toContain("<i>PhoneStep</i>");
+    expect(c).toContain('aria-label="Step 5 of 5"');
+  });
+  it("sends an old-order computer row at notifications that hasn't logged to the first log", async () => {
     const html = await render("notifications", "computer");
-    expect(html).toContain("<i>PhoneStep</i>");
-    expect(html).not.toContain("NotificationsStep");
-    expect(html).toContain('aria-label="Step 5 of 5"');
-  });
-  it("both log first at step 4", async () => {
-    for (const kind of ["phone", "computer"] as const) {
-      const html = await render("first_log", kind);
-      expect(html, kind).toContain("<i>FirstLogStep</i>");
-      expect(html, kind).toMatch(/Step 4 of [56]/);
-    }
+    expect(html).toContain("<i>FirstLogStep</i>");
+    expect(html).not.toContain("PhoneStep");
   });
 });
 
 describe("onboarding Sign out", () => {
   it("is on every signed-in step, on both kinds of device", async () => {
     for (const kind of ["phone", "computer"] as const) {
-      for (const step of ["season", "tabs", "first_log", "notifications"]) {
+      for (const step of ["season", "tabs", "notifications", "first_log", "finish"]) {
         expect(await render(step, kind), `${kind} ${step}`).toContain(">Sign out</button>");
       }
     }

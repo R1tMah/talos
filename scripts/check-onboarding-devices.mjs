@@ -3,7 +3,8 @@
 //   PGLITE_DIR=/path/outside/repo node scripts/check-onboarding-devices.mjs
 //
 // One user records the device onboarding started on, ticks checklist items from two devices,
-// and dismisses the card; a second user's row must not move. Exits 1 if any check fails.
+// and dismisses the card; a second user's row must not move. A third walks the new order's
+// steps through record_first_log. Exits 1 if any check fails.
 
 import { localDb } from "./db-local/localDb.mjs";
 
@@ -79,6 +80,40 @@ await check("the earlier keys still work", async () => {
   return [r.status === "saved" && r.row.nudge_hour === 21 && r.row.banner === "shown", JSON.stringify(r)];
 });
 await check("an unknown key is still refused", async () => [(await update(A, { colour: "blue" })).status === "invalid"]);
+// ---- The new order: notifications, then the first log, then finish ---------------------------
+const firstLog = async (sub, path = "chat") => (await as(sub, (tx) => tx.query("select public.record_first_log($1) as r", [path]))).rows[0].r;
+const C = "0c0c0c0c-0c0c-4c0c-8c0c-0c0c0c0c0c0c";
+await db.query("insert into auth.users (id, email) values ($1, 'c@example.com')", [C]);
+
+await check("finish is a step, after first_log", async () => {
+  const r = await update(C, { step: "finish" });
+  return [r.status === "saved" && r.row.step === "finish", JSON.stringify(r)];
+});
+await check("an unknown step is still refused by the table", async () =>
+  [/check/.test(await update(C, { step: "laundry" }).then(() => "", (e) => e.message))]);
+await check("the first log moves a user on the first-log step past it, to finish", async () => {
+  await update(C, { step: "first_log" });
+  const r = await firstLog(C);
+  return [r.row.step === "finish" && r.row.first_log_at && r.row.path === "chat", JSON.stringify(r.row)];
+});
+await check("a second first log keeps the first time and doesn't move them again", async () => {
+  await db.query("update public.onboarding set first_log_at = '2026-01-01T00:00:00Z' where user_id = $1", [C]);
+  const r = await firstLog(C, "connector");
+  return [r.row.step === "finish" && String(r.row.first_log_at).startsWith("2026-01-01") && r.row.path === "connector", JSON.stringify(r.row)];
+});
+await check("it never moves anyone back from done", async () => {
+  await update(C, { step: "done" });
+  return [(await firstLog(C)).row.step === "done"];
+});
+await check("it never skips a step not yet reached: season, tabs and notifications stay", async () => {
+  const seen = [];
+  for (const step of ["season", "tabs", "notifications"]) {
+    await update(C, { step });
+    seen.push((await firstLog(C)).row.step);
+  }
+  return [JSON.stringify(seen) === JSON.stringify(["season", "tabs", "notifications"]), JSON.stringify(seen)];
+});
+
 await check("the other user's row didn't move", async () => {
   const r = await row(B);
   return [r.started_on === null && r.checklist_done.length === 0 && r.step === "season", JSON.stringify(r)];

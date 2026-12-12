@@ -23,13 +23,16 @@ beforeEach(() => {
 });
 
 describe("previousScreen", () => {
-  it("goes back one screen at a time on a phone: … ← first log ← notifications ← finish on laptop", () => {
+  it("goes back one screen at a time on a phone: … ← targets ← notifications ← first log ← finish on laptop", () => {
     expect(previousScreen("season", "phone")).toBeNull();
     expect(previousScreen("tabs", "phone")).toBe("season");
     expect(previousScreen("targets", "phone")).toBe("tabs");
-    expect(previousScreen("first_log", "phone")).toBe("targets");
-    expect(previousScreen("notifications", "phone")).toBe("first_log");
-    expect(previousScreen("laptop", "phone")).toBe("notifications");
+    expect(previousScreen("notifications", "phone")).toBe("targets");
+    expect(previousScreen("first_log", "phone")).toBe("notifications");
+    expect(previousScreen("laptop", "phone")).toBe("first_log");
+  });
+  it("goes from first log straight back to targets on a computer, which has no notifications", () => {
+    expect(previousScreen("first_log", "computer")).toBe("targets");
   });
   it("goes from the phone QR screen back to first log on a computer", () => {
     expect(previousScreen("phone", "computer")).toBe("first_log");
@@ -40,10 +43,9 @@ describe("previousScreen", () => {
       for (const [i, s] of screens.entries()) expect(previousScreen(s, kind)).toBe(screens[i - 1] ?? null);
     }
   });
-  it("lists the screens in the stored steps' order, on either device", () => {
-    for (const kind of ["phone", "computer"] as const) {
-      expect([...new Set(onboardingScreens(kind).map(screenStep))]).toEqual(["season", "tabs", "first_log", "notifications"]);
-    }
+  it("lists the screens in the stored steps' order, notifications before the first log", () => {
+    expect([...new Set(onboardingScreens("phone").map(screenStep))]).toEqual(["season", "tabs", "notifications", "first_log", "finish"]);
+    expect([...new Set(onboardingScreens("computer").map(screenStep))]).toEqual(["season", "tabs", "first_log", "finish"]);
   });
 });
 

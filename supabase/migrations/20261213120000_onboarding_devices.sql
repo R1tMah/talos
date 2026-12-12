@@ -11,6 +11,8 @@
 --     so the other device shows them ticked too. Only ever added to.
 --   checklist_dismissed_at: the card's ×. Settings > Setup checklist still shows it.
 --
+-- It also puts notifications before the first log, with a new last step, 'finish' (below).
+--
 -- Not logged for Undo, like the rest of onboarding (20261212170000_onboarding).
 
 alter table public.onboarding
@@ -91,3 +93,44 @@ $$;
 
 revoke execute on function public.update_onboarding(jsonb) from public, anon;
 grant execute on function public.update_onboarding(jsonb) to authenticated;
+
+-- ---- The new order: notifications before the first log ---------------------------------------
+-- Setup now runs season, tabs, notifications (phones only), first_log, then 'finish': the
+-- phone's "Finish on your laptop" card, or the computer's QR code for the phone. 'finish' is a
+-- stored step of its own so a reopen lands back on it. Rows stored at 'notifications' by the
+-- old order (where it came after the first log) are moved forward by the screens: a computer,
+-- which has no notifications step, goes on to first_log, or to finish once it has logged.
+alter table public.onboarding drop constraint onboarding_step_check;
+alter table public.onboarding add constraint onboarding_step_check
+  check (step in ('season', 'tabs', 'notifications', 'first_log', 'finish', 'done'));
+
+-- Latest definition: 20261212170000_onboarding. The first entry was seen: when (the first time
+-- only) and by which path. A user on the first-log step moves past it, to finish. Nobody else
+-- moves: not back from finish or done, and not forward from an earlier step, which would skip
+-- a phone's notifications step unseen (the first-log screen finds the entry when they reach
+-- it, and offers to go on).
+create or replace function public.record_first_log(p_path text)
+returns jsonb
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_row public.onboarding;
+begin
+  if v_user is null then
+    raise exception 'record_first_log: no user' using errcode = '42501';
+  end if;
+  insert into public.onboarding (user_id) values (v_user) on conflict (user_id) do nothing;
+  update public.onboarding set
+    path = p_path,
+    first_log_at = coalesce(first_log_at, now()),
+    step = case when step = 'first_log' then 'finish' else step end
+  where user_id = v_user
+  returning * into v_row;
+  return jsonb_build_object('status', 'saved', 'row', to_jsonb(v_row));
+end;
+$$;
+
+revoke execute on function public.record_first_log(text) from public, anon;
+grant execute on function public.record_first_log(text) to authenticated;

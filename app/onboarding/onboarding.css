@@ -54,6 +54,18 @@
   grid-column: 2;
 }
 
+/* Quieter than Back: it's for the rare wrong-account sign-in. */
+.ob-signout {
+  grid-column: 3;
+  justify-self: end;
+  min-height: var(--tap);
+  padding: 0 0 0 var(--s-2);
+  background: none;
+  border: 0;
+  color: var(--text-2);
+  font-size: var(--t-sm);
+}
+
 .ob-progress {
   display: flex;
   justify-content: center;

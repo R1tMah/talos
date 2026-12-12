@@ -13,6 +13,7 @@ import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
 import { FirstLogStep } from "./FirstLogStep";
 import { NotificationsStep } from "./NotificationsStep";
 import { SeasonStep } from "./SeasonStep";
+import { SignOutLink } from "./SignOutLink";
 import { TabsStep } from "./TabsStep";
 import { TargetsStep } from "./TargetsStep";
 
@@ -67,6 +68,7 @@ export function OnboardingFlow() {
               <span key={s} data-on={i <= at ? "" : undefined} />
             ))}
           </div>
+          <SignOutLink />
         </div>
       </div>
       {failed && (

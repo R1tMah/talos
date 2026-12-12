@@ -3,6 +3,7 @@ import { Space_Grotesk, Source_Serif_4 } from "next/font/google";
 import type { ReactNode } from "react";
 import { ErrorReporter } from "@/components/ErrorReporter";
 import { AccountPaused } from "@/components/AccountPaused";
+import { StorageOwnerGuard } from "@/components/StorageOwnerGuard";
 import { KeyboardInset } from "@/components/KeyboardInset";
 import { TabBar } from "@/components/TabBar";
 import { RestWatcher } from "@/components/RestWatcher";
@@ -50,6 +51,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <ErrorReporter />
+        <StorageOwnerGuard />
         <KeyboardInset />
         <StoreProvider>
           <Ready>{children}</Ready>

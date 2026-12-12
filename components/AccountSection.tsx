@@ -5,6 +5,7 @@ import { Sheet } from "@/components/FormSheet";
 import { IconChevron } from "@/components/Icons";
 import type { DeleteAccountResult } from "@/lib/account/DeleteAccountResult";
 import { signOutHere } from "@/lib/account/signOutHere";
+import { clearUserStorage } from "@/lib/account/clearUserStorage";
 import { createClient } from "@/utils/supabase/client";
 
 /**
@@ -43,6 +44,7 @@ export function AccountSection() {
     if (r?.status === "deleted") {
       // The session's tokens outlive the user; clear them here so nothing tries to use them.
       await createClient().auth.signOut({ scope: "local" }).catch(() => {});
+      clearUserStorage();
       window.location.replace("/login");
       return;
     }

@@ -173,7 +173,7 @@ export default function TabsPage() {
           ])}
         />
         )}
-        {!chess.off && (
+        {chess.off === false && (
         <StatCard
           title="Chess"
           href="/tabs/chess"

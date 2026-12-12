@@ -297,3 +297,10 @@
 .ob-tabs .switch:disabled {
   opacity: 0.6;
 }
+
+/* Connector: a button per app, side by side. */
+.ob-open {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+}

@@ -7,11 +7,11 @@ import type { DeleteAccountResult } from "@/lib/account/DeleteAccountResult";
 import { createClient } from "@/utils/supabase/client";
 
 /**
- * Settings > Account > Delete account. Hidden from the owner (the server refuses the owner too),
- * and while it's unknown whether this is the owner. The user types DELETE; a failure says what's
- * still there and the same button tries again.
+ * Settings > Account: Sign out, for everyone, and Delete account. Delete is hidden from the owner
+ * (the server refuses the owner too) and while it's unknown whether this is the owner. The user
+ * types DELETE; a failure says what's still there and the same button tries again.
  */
-export function DeleteAccountSection() {
+export function AccountSection() {
   const [owner, setOwner] = useState<boolean | null>(null);
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -22,7 +22,7 @@ export function DeleteAccountSection() {
     createClient().rpc("is_owner").then(({ data, error }) => setOwner(error ? null : data === true));
   }, []);
 
-  if (owner !== false) return null;
+  const [signingOut, setSigningOut] = useState(false);
 
   const close = () => {
     if (busy) return;
@@ -49,14 +49,26 @@ export function DeleteAccountSection() {
     setError(r ? r.detail : "Couldn't reach the server, so some of it may be deleted. Try again: it picks up where it stopped.");
   };
 
+  // This device only: signing out here shouldn't end the session on the user's other devices.
+  const signOut = async () => {
+    setSigningOut(true);
+    await createClient().auth.signOut({ scope: "local" }).catch(() => {});
+    window.location.replace("/login");
+  };
+
   return (
     <>
       <span className="label group-title">Account</span>
       <div className="card list">
-        <button type="button" className="row" onClick={() => setOpen(true)}>
-          <span className="row-label" style={{ color: "var(--danger)" }}>Delete account</span>
-          <IconChevron />
+        <button type="button" className="row" onClick={signOut} disabled={signingOut}>
+          <span className="row-label">{signingOut ? "Signing out…" : "Sign out"}</span>
         </button>
+        {owner === false && (
+          <button type="button" className="row" onClick={() => setOpen(true)}>
+            <span className="row-label" style={{ color: "var(--danger)" }}>Delete account</span>
+            <IconChevron />
+          </button>
+        )}
       </div>
 
       {open && (

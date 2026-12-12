@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { TalosAvatar } from "@/components/TalosAvatar";
 import { authErrorText } from "@/lib/onboarding/authErrorText";
+import { afterSignIn } from "@/lib/onboarding/afterSignIn";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
 import { createClient } from "@/utils/supabase/client";
 
@@ -74,7 +75,7 @@ export function SignupScreen({ googleFirst, next, initialError, onPassword }: { 
       return;
     }
     await onboardingStore.logEvent("signed_up", { method: "email" });
-    location.replace(next);
+    location.replace(await afterSignIn(next, onboardingStore.getState));
   };
 
   const google = async () => {

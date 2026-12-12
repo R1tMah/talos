@@ -4,6 +4,7 @@ import "@/app/onboarding/onboarding.css";
 import { useEffect, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
 import { PasswordLogin } from "@/components/PasswordLogin";
+import { afterSignIn } from "@/lib/onboarding/afterSignIn";
 import { detectDevice, type Device } from "@/lib/onboarding/detectDevice";
 import { isStandalone } from "@/lib/onboarding/isStandalone";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
@@ -36,7 +37,7 @@ export function OnboardingLogin() {
       .then(async ({ data }) => {
         if (data.session) {
           if (params.has("code")) await onboardingStore.logEvent("signed_up", { method: "google" });
-          location.replace(to);
+          location.replace(await afterSignIn(to, onboardingStore.getState));
           return;
         }
         if (params.has("error") || hash.has("error")) setError("Google sign-in didn't finish. Try again, or use your email.");

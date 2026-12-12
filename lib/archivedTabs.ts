@@ -1,23 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { createClient } from "@/utils/supabase/client";
+import { lastKnownSet } from "./lastKnownSet";
 import type { TabKey } from "./tabs";
 import { dataChanged, useDataChanged } from "./undo";
 
+const store = lastKnownSet<TabKey>("talos.archivedTabs");
+
 /**
- * The archived tabs, from the settings row. `archived` is null until the first read
- * succeeds; a later failed read keeps the last good set, so tabs don't reappear. Callers
+ * The archived tabs, from the settings row. `archived` is the last answer on this device
+ * (lastKnownSet) until the fresh read lands, and null until a read first succeeds here; a later failed read keeps the last good set, so tabs don't reappear. Callers
  * that list tabs show `failed` instead of treating null as "nothing archived".
  */
 export function useArchivedTabs() {
-  const [archived, setArchived] = useState<Set<TabKey> | null>(null);
+  const archived = useSyncExternalStore(store.subscribe, store.get, () => null);
   const [failed, setFailed] = useState(false);
 
   const reload = useCallback(async () => {
     const { data, error } = await createClient().from("settings").select("archived_tabs").eq("id", 1).single();
     setFailed(!!error);
-    if (!error) setArchived(new Set(data.archived_tabs as TabKey[]));
+    if (!error) store.set(new Set(data.archived_tabs as TabKey[]));
   }, []);
 
   useDataChanged(reload);

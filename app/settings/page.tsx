@@ -198,6 +198,7 @@ export default function SettingsPage() {
 
       <span className="label group-title">Talos</span>
       <div className="card list">
+        {FLAGS.onboarding && <Row label="Setup checklist" href="/settings/setup" />}
         <Row label="About Talos" href="/settings/about" />
         <Row label="Home cards" href="/settings/cards" />
         <Row label="Talos Improvements" href="/settings/talos" />

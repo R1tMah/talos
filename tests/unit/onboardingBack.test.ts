@@ -11,11 +11,11 @@ const api = vi.hoisted(() => ({
 vi.mock("@/lib/seasonsData", () => ({ seasonsApi: api }));
 
 import { goalsPlan } from "@/lib/onboarding/goalsPlan";
-import { nextStep } from "@/lib/onboarding/nextStep";
-import { ONBOARDING_SCREENS } from "@/lib/onboarding/onboardingScreens";
+import { onboardingScreens, type OnboardingScreen } from "@/lib/onboarding/onboardingScreens";
 import { planGoals } from "@/lib/onboarding/planGoals";
 import { previousScreen } from "@/lib/onboarding/previousScreen";
 import { saveSeason } from "@/lib/onboarding/saveSeason";
+import { screenStep } from "@/lib/onboarding/screenStep";
 import type { Season } from "@/lib/seasonsData";
 
 beforeEach(() => {
@@ -23,19 +23,27 @@ beforeEach(() => {
 });
 
 describe("previousScreen", () => {
-  it("goes back one screen at a time: season ← tabs ← targets ← first log ← notifications", () => {
-    expect(previousScreen("season")).toBeNull();
-    expect(previousScreen("tabs")).toBe("season");
-    expect(previousScreen("targets")).toBe("tabs");
-    expect(previousScreen("first_log")).toBe("targets");
-    expect(previousScreen("notifications")).toBe("first_log");
+  it("goes back one screen at a time on a phone: … ← first log ← notifications ← finish on laptop", () => {
+    expect(previousScreen("season", "phone")).toBeNull();
+    expect(previousScreen("tabs", "phone")).toBe("season");
+    expect(previousScreen("targets", "phone")).toBe("tabs");
+    expect(previousScreen("first_log", "phone")).toBe("targets");
+    expect(previousScreen("notifications", "phone")).toBe("first_log");
+    expect(previousScreen("laptop", "phone")).toBe("notifications");
+  });
+  it("goes from the phone QR screen back to first log on a computer", () => {
+    expect(previousScreen("phone", "computer")).toBe("first_log");
   });
   it("undoes what Continue does, for every screen after the first", () => {
-    for (const [i, s] of ONBOARDING_SCREENS.entries()) expect(previousScreen(s)).toBe(ONBOARDING_SCREENS[i - 1] ?? null);
+    for (const kind of ["phone", "computer"] as const) {
+      const screens: readonly OnboardingScreen[] = onboardingScreens(kind);
+      for (const [i, s] of screens.entries()) expect(previousScreen(s, kind)).toBe(screens[i - 1] ?? null);
+    }
   });
-  it("lists the screens in the stored steps' order, targets inside tabs", () => {
-    const stored = ONBOARDING_SCREENS.filter((s) => s !== "targets");
-    for (let i = 0; i < stored.length - 1; i++) expect(nextStep(stored[i])).toBe(stored[i + 1]);
+  it("lists the screens in the stored steps' order, on either device", () => {
+    for (const kind of ["phone", "computer"] as const) {
+      expect([...new Set(onboardingScreens(kind).map(screenStep))]).toEqual(["season", "tabs", "first_log", "notifications"]);
+    }
   });
 });
 

@@ -1,0 +1,148 @@
+// The phone and laptop split: which screens each device gets, which checklist items each
+// device shows and when they count as done, when the home card appears, and the QR code.
+import { describe, expect, it } from "vitest";
+import qrcode from "qrcode-generator";
+import type { ChecklistFacts } from "@/lib/onboarding/ChecklistFacts";
+import { checklistCardShown } from "@/lib/onboarding/checklistCardShown";
+import { checklistDone } from "@/lib/onboarding/checklistDone";
+import { checklistItems } from "@/lib/onboarding/checklistItems";
+import { deviceKind } from "@/lib/onboarding/deviceKind";
+import { flowScreen } from "@/lib/onboarding/flowScreen";
+import { freshTicks } from "@/lib/onboarding/freshTicks";
+import { laptopLink } from "@/lib/onboarding/laptopLink";
+import { onboardingScreens } from "@/lib/onboarding/onboardingScreens";
+import { phoneLink } from "@/lib/onboarding/phoneLink";
+import { qrSvgPath } from "@/lib/qrSvgPath";
+
+const UA = {
+  iphone: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1",
+  android: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+  ipad: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15",
+  mac: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+};
+
+describe("deviceKind", () => {
+  it("reads a laptop as a computer, and phones and tablets as phones", () => {
+    expect(deviceKind({ userAgent: UA.mac, platform: "MacIntel", maxTouchPoints: 0 })).toBe("computer");
+    expect(deviceKind({ userAgent: UA.iphone, platform: "iPhone", maxTouchPoints: 5 })).toBe("phone");
+    expect(deviceKind({ userAgent: UA.android, platform: "Linux armv8l", maxTouchPoints: 5 })).toBe("phone");
+    expect(deviceKind({ userAgent: UA.ipad, platform: "MacIntel", maxTouchPoints: 5 })).toBe("phone");
+  });
+});
+
+describe("onboardingScreens", () => {
+  it("gives a phone notifications, then Finish on your laptop", () => {
+    expect(onboardingScreens("phone")).toEqual(["season", "tabs", "targets", "first_log", "notifications", "laptop"]);
+  });
+  it("gives a computer no notifications, and the phone QR screen instead", () => {
+    expect(onboardingScreens("computer")).toEqual(["season", "tabs", "targets", "first_log", "phone"]);
+  });
+});
+
+describe("flowScreen", () => {
+  it("shows the phone QR screen for the notifications step on a computer", () => {
+    expect(flowScreen("notifications", "computer", null)).toBe("phone");
+    expect(flowScreen("notifications", "computer", "laptop")).toBe("phone");
+  });
+  it("shows notifications, then the laptop card, on a phone", () => {
+    expect(flowScreen("notifications", "phone", null)).toBe("notifications");
+    expect(flowScreen("notifications", "phone", "laptop")).toBe("laptop");
+  });
+  it("keeps targets inside the tabs step, and has no screen for done", () => {
+    expect(flowScreen("tabs", "phone", "targets")).toBe("targets");
+    expect(flowScreen("tabs", "computer", null)).toBe("tabs");
+    expect(flowScreen("done", "phone", null)).toBeUndefined();
+  });
+});
+
+describe("checklistItems", () => {
+  it("lists the Home Screen and notifications on a phone", () => {
+    expect(checklistItems("phone", true)).toEqual(["home_screen", "notifications"]);
+  });
+  it("lists the connector and the extension on a computer, the extension only with Applications on", () => {
+    expect(checklistItems("computer", true)).toEqual(["connector", "extension"]);
+    expect(checklistItems("computer", false)).toEqual(["connector"]);
+  });
+});
+
+describe("checklistDone", () => {
+  const none: ChecklistFacts = { saved: [], standalone: null, pushOn: null, extensionToken: false, connectorUsed: false };
+
+  it("counts nothing done with nothing known", () => {
+    for (const i of ["home_screen", "notifications", "connector", "extension"] as const) expect(checklistDone(i, none), i).toBe(false);
+  });
+  it("ticks the Home Screen when running installed", () => {
+    expect(checklistDone("home_screen", { ...none, standalone: true })).toBe(true);
+    expect(checklistDone("home_screen", { ...none, standalone: false })).toBe(false);
+  });
+  it("ticks notifications when this device's push is on", () => {
+    expect(checklistDone("notifications", { ...none, pushOn: true })).toBe(true);
+    expect(checklistDone("notifications", { ...none, pushOn: false })).toBe(false);
+  });
+  it("ticks the extension when it has a token, and the connector once it has written", () => {
+    expect(checklistDone("extension", { ...none, extensionToken: true })).toBe(true);
+    expect(checklistDone("connector", { ...none, connectorUsed: true })).toBe(true);
+  });
+  it("ticks anything saved, so a computer shows the phone's Home Screen and notifications", () => {
+    const saved: ChecklistFacts = { ...none, saved: ["home_screen", "notifications", "connector"] };
+    expect(checklistDone("home_screen", saved)).toBe(true);
+    expect(checklistDone("notifications", saved)).toBe(true);
+    expect(checklistDone("connector", saved)).toBe(true);
+    expect(checklistDone("extension", saved)).toBe(false);
+  });
+  it("doesn't let one item's fact tick another", () => {
+    expect(checklistDone("connector", { ...none, extensionToken: true, standalone: true, pushOn: true })).toBe(false);
+    expect(checklistDone("extension", { ...none, connectorUsed: true })).toBe(false);
+  });
+});
+
+describe("freshTicks", () => {
+  it("saves what only the phone can see, once", () => {
+    expect(freshTicks({ standalone: true, pushOn: true }, [])).toEqual(["home_screen", "notifications"]);
+    expect(freshTicks({ standalone: true, pushOn: true }, ["home_screen"])).toEqual(["notifications"]);
+    expect(freshTicks({ standalone: true, pushOn: true }, ["home_screen", "notifications"])).toEqual([]);
+  });
+  it("saves nothing a computer reports (null) or that isn't done", () => {
+    expect(freshTicks({ standalone: null, pushOn: null }, [])).toEqual([]);
+    expect(freshTicks({ standalone: false, pushOn: false }, [])).toEqual([]);
+  });
+});
+
+describe("checklistCardShown", () => {
+  const done = { step: "done" as const, startedOn: "phone" as const, checklistDismissed: false };
+  it("shows on the other kind of device once setup is done", () => {
+    expect(checklistCardShown(done, "computer")).toBe(true);
+    expect(checklistCardShown({ ...done, startedOn: "computer" }, "phone")).toBe(true);
+  });
+  it("doesn't show on the device that ran setup", () => {
+    expect(checklistCardShown(done, "phone")).toBe(false);
+  });
+  it("doesn't show mid-setup, once dismissed, or for anyone with no starting device (the owner)", () => {
+    expect(checklistCardShown({ ...done, step: "first_log" }, "computer")).toBe(false);
+    expect(checklistCardShown({ ...done, checklistDismissed: true }, "computer")).toBe(false);
+    expect(checklistCardShown({ ...done, startedOn: null }, "computer")).toBe(false);
+  });
+});
+
+describe("links", () => {
+  it("sends the laptop to the setup checklist through sign-in, and the phone to the install page", () => {
+    expect(laptopLink("https://t.example")).toBe("https://t.example/login?next=%2Fsettings%2Fsetup");
+    expect(phoneLink("https://t.example")).toBe("https://t.example/login?invite");
+  });
+});
+
+describe("qrSvgPath", () => {
+  it("draws exactly the library's dark modules", () => {
+    const text = phoneLink("https://talos.example");
+    const { size, d } = qrSvgPath(text);
+    const qr = qrcode(0, "M");
+    qr.addData(text);
+    qr.make();
+    expect(size).toBe(qr.getModuleCount());
+    let dark = 0;
+    for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) if (qr.isDark(r, c)) dark++;
+    expect(d.match(/M/g)?.length).toBe(dark);
+    // The finder pattern's top-left corner is always dark.
+    expect(d.startsWith("M0 0h1v1h-1z")).toBe(true);
+  });
+});

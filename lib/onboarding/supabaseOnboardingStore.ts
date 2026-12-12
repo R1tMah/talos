@@ -4,14 +4,25 @@ import type { Json } from "@/lib/database.types";
 import { createClient } from "@/utils/supabase/client";
 import { entriesSince } from "./entriesSince";
 import { resumeStep } from "./resumeStep";
-import type { BannerState, InviteResult, LogPath, OnboardingState, OnboardingStep, OnboardingStore } from "./types";
+import type { BannerState, ChecklistItem, DeviceKind, InviteResult, LogPath, OnboardingState, OnboardingStep, OnboardingStore } from "./types";
 
 // Each user's onboarding in public.onboarding (migration 20261212170000_onboarding), so it
 // follows them to every device. Provisioning gives every new user a row at "season".
 
-const SIGNED_OUT: OnboardingState = { step: "signup", path: null, firstLogAt: null, tabs: [], banner: "unseen" };
+const SIGNED_OUT: OnboardingState = {
+  step: "signup", path: null, firstLogAt: null, tabs: [], banner: "unseen", startedOn: null, checklistDone: [], checklistDismissed: false,
+};
 
-type Changes = Partial<{ step: OnboardingStep; path: LogPath; tabs: string[]; banner: BannerState; nudge_hour: number | null }>;
+type Changes = Partial<{
+  step: OnboardingStep;
+  path: LogPath;
+  tabs: string[];
+  banner: BannerState;
+  nudge_hour: number | null;
+  started_on: DeviceKind;
+  checklist_tick: ChecklistItem[];
+  checklist_dismissed: boolean;
+}>;
 
 const failed = (what: string, error: unknown) => new Error(`Couldn't save ${what}: ${(error as { message?: string } | null)?.message ?? "failed"}`);
 
@@ -27,7 +38,9 @@ export const supabaseOnboardingStore: OnboardingStore = {
     const db = createClient();
     const { data: auth } = await db.auth.getSession();
     if (!auth.session) return SIGNED_OUT;
-    const { data, error } = await db.from("onboarding").select("step, path, first_log_at, tabs, banner").maybeSingle();
+    // Every column, so this still reads before 20261213120000_onboarding_devices adds the
+    // device ones: they then default to none.
+    const { data, error } = await db.from("onboarding").select("*").maybeSingle();
     if (error) throw error;
     if (data) {
       return {
@@ -36,6 +49,9 @@ export const supabaseOnboardingStore: OnboardingStore = {
         firstLogAt: data.first_log_at,
         tabs: data.tabs,
         banner: data.banner as BannerState,
+        startedOn: (data.started_on ?? null) as DeviceKind | null,
+        checklistDone: (data.checklist_done ?? []) as ChecklistItem[],
+        checklistDismissed: !!data.checklist_dismissed_at,
       };
     }
     // No row: an account provisioning missed. Decided as before the table existed, and saved
@@ -63,4 +79,7 @@ export const supabaseOnboardingStore: OnboardingStore = {
     if (error || (data as { status?: string } | null)?.status !== "saved") throw failed("the first log", error);
   },
   setBanner: (banner) => save({ banner }),
+  setStartedOn: (kind) => save({ started_on: kind }),
+  tickChecklist: (items) => save({ checklist_tick: items }),
+  dismissChecklist: (dismissed) => save({ checklist_dismissed: dismissed }),
 };

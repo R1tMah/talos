@@ -47,9 +47,23 @@ describe("getState", () => {
   });
 
   it("maps the row", async () => {
-    row = { data: { step: "first_log", path: "chat", first_log_at: null, tabs: ["nutrition"], banner: "unseen" }, error: null };
-    expect(await store.getState()).toEqual({ step: "first_log", path: "chat", firstLogAt: null, tabs: ["nutrition"], banner: "unseen" });
+    row = {
+      data: {
+        step: "done", path: "chat", first_log_at: null, tabs: ["nutrition"], banner: "unseen",
+        started_on: "phone", checklist_done: ["notifications"], checklist_dismissed_at: "2026-12-13T10:00:00Z",
+      },
+      error: null,
+    };
+    expect(await store.getState()).toEqual({
+      step: "done", path: "chat", firstLogAt: null, tabs: ["nutrition"], banner: "unseen",
+      startedOn: "phone", checklistDone: ["notifications"], checklistDismissed: true,
+    });
     expect(calls).toEqual([]);
+  });
+
+  it("reads a row from before the device columns existed", async () => {
+    row = { data: { step: "first_log", path: "chat", first_log_at: null, tabs: [], banner: "unseen" }, error: null };
+    expect(await store.getState()).toMatchObject({ step: "first_log", startedOn: null, checklistDone: [], checklistDismissed: false });
   });
 
   it("throws when the row can't be read, rather than guessing a step", async () => {
@@ -76,12 +90,18 @@ describe("writes", () => {
     await store.setTabs(["leetcode"]);
     await store.saveNudge(null);
     await store.setBanner("shown");
+    await store.setStartedOn("computer");
+    await store.tickChecklist(["connector"]);
+    await store.dismissChecklist(true);
     expect(calls.map((c) => c.args)).toEqual([
       { p_changes: { step: "tabs" } },
       { p_changes: { path: "connector" } },
       { p_changes: { tabs: ["leetcode"] } },
       { p_changes: { nudge_hour: null } },
       { p_changes: { banner: "shown" } },
+      { p_changes: { started_on: "computer" } },
+      { p_changes: { checklist_tick: ["connector"] } },
+      { p_changes: { checklist_dismissed: true } },
     ]);
   });
 

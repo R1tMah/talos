@@ -1,0 +1,91 @@
+// The notifications step: Allow first, the nudge hour only once notifications are on, and a
+// way forward (never an hour picker) where they can't work.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({}) }));
+
+import { NotificationsStep } from "@/components/onboarding/NotificationsStep";
+import { notificationsView } from "@/lib/onboarding/notificationsView";
+import { unblockSteps } from "@/lib/onboarding/unblockSteps";
+import type { DeviceState } from "@/lib/push/deviceState";
+
+const show = (d: DeviceState | null) => renderToStaticMarkup(createElement(NotificationsStep, { onDone: () => {}, initialDevice: d }));
+const HOUR_PICKER = "<select";
+
+describe("notificationsView", () => {
+  it("maps each device state to what the step shows", () => {
+    expect(notificationsView(null)).toBe("loading");
+    expect(notificationsView("off")).toBe("allow");
+    expect(notificationsView("on")).toBe("hour");
+    expect(notificationsView("blocked")).toBe("blocked");
+    expect(notificationsView("install")).toBe("install");
+    expect(notificationsView("unsupported")).toBe("unsupported");
+  });
+});
+
+describe("NotificationsStep", () => {
+  it("asks to allow notifications first, with no hour picker", () => {
+    const html = show("off");
+    expect(html).toContain("Allow notifications");
+    expect(html).not.toContain(HOUR_PICKER);
+    expect(html).toContain("Not now");
+  });
+
+  it("asks the nudge hour only once they're on", () => {
+    const html = show("on");
+    expect(html).toContain(HOUR_PICKER);
+    expect(html).toContain("Nudge me at 9 PM");
+    expect(html).not.toContain("Allow notifications");
+  });
+
+  it("never shows the hour picker where notifications can't work, and always has a way on", () => {
+    for (const d of ["blocked", "install", "unsupported"] as const) {
+      const html = show(d);
+      expect(html, d).not.toContain(HOUR_PICKER);
+      expect(html, d).not.toContain("Allow notifications");
+      expect(html, d).toMatch(/Not now|Finish setup now|Continue/);
+    }
+  });
+
+  it("tells an iPhone in Safari to use the Home Screen app, and lets setup finish now", () => {
+    const html = show("install");
+    expect(html).toContain("Add to Home Screen");
+    expect(html).toContain("Finish setup now");
+  });
+
+  it("offers Check again when blocked", () => {
+    expect(show("blocked")).toContain("Check again");
+  });
+
+  it("disables Allow until the device has been read", () => {
+    expect(show(null)).toMatch(/<button[^>]*disabled[^>]*>Allow notifications/);
+  });
+});
+
+describe("unblockSteps", () => {
+  const ua = {
+    iphone: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1",
+    android: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+    macSafari: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15",
+    macChrome: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    firefox: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0",
+  };
+  const steps = (userAgent: string, platform = "MacIntel", maxTouchPoints = 0) => unblockSteps({ userAgent, platform, maxTouchPoints }).join(" ");
+
+  it("sends an iPhone or iPad to the Settings app", () => {
+    expect(steps(ua.iphone, "iPhone", 5)).toContain("Settings app");
+    expect(steps(ua.macSafari, "MacIntel", 5)).toContain("Settings app"); // iPadOS
+  });
+  it("gives Android Chrome its site settings", () => {
+    expect(steps(ua.android, "Linux armv8l", 5)).toContain("Site settings");
+  });
+  it("tells Safari on a Mac from Chrome on a Mac", () => {
+    expect(steps(ua.macSafari)).toContain("Safari → Settings → Websites");
+    expect(steps(ua.macChrome)).toContain("site settings icon");
+  });
+  it("gives Firefox its permissions icon", () => {
+    expect(steps(ua.firefox, "Win32")).toContain("Send Notifications");
+  });
+});

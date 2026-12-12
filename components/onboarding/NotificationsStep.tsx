@@ -2,78 +2,156 @@
 
 import { useEffect, useState } from "react";
 import { hourLabel } from "@/lib/onboarding/hourLabel";
+import { notificationsView } from "@/lib/onboarding/notificationsView";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
+import { unblockSteps } from "@/lib/onboarding/unblockSteps";
 import type { DeviceState } from "@/lib/push/deviceState";
 import { readPushDevice } from "@/lib/readPushDevice";
 import { subscribePush } from "@/lib/subscribePush";
 
 /**
- * The last step: a nudge at a chosen hour on days nothing's been logged. Turning it on goes
- * through the same enable flow as Settings > Notifications. "Not now" always works.
+ * Notifications on this device first, through the same enable flow as Settings >
+ * Notifications; only once they're on, the nudge hour. Where they can't work yet it says how
+ * to fix that and asks no hour. "Not now" always works. `initialDevice` skips the first read
+ * (tests and previews); the real screen reads the device on mount.
  */
-export function NotificationsStep({ onDone }: { onDone: () => void }) {
+export function NotificationsStep({ onDone, initialDevice = null }: { onDone: () => void; initialDevice?: DeviceState | null }) {
   const [hour, setHour] = useState(21);
-  const [device, setDevice] = useState<DeviceState | null>(null);
+  const [device, setDevice] = useState<DeviceState | null>(initialDevice);
+  const [steps, setSteps] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const read = () =>
     readPushDevice().then(
       (d) => setDevice(d.state),
       () => setDevice("unsupported"),
     );
-  }, []);
+
+  useEffect(() => {
+    if (!initialDevice) read();
+    setSteps(unblockSteps(navigator));
+  }, [initialDevice]);
 
   const finish = async (nudge: number | null) => {
-    await onboardingStore.saveNudge(nudge);
-    await onboardingStore.logEvent("notifications", { on: nudge !== null, hour: nudge });
-    onDone();
-  };
-
-  // Straight from the tap: iOS only shows the permission prompt for a user gesture.
-  const turnOn = async () => {
     setBusy(true);
     setError(null);
     try {
-      if (device !== "on" && (await subscribePush()) === "denied") {
-        setDevice((await readPushDevice()).state);
-        setBusy(false);
-        return setError("Notifications weren't allowed. You can turn them on later in Settings > Notifications.");
-      }
-      await finish(hour);
-    } catch (e) {
+      await onboardingStore.saveNudge(nudge);
+      await onboardingStore.logEvent("notifications", { on: device === "on", hour: nudge, device });
+      onDone();
+    } catch {
       setBusy(false);
-      setError(`Couldn't turn them on: ${(e as Error).message ?? e}`);
+      setError("Couldn't save that. Try again.");
     }
   };
 
-  const canEnable = device === "on" || device === "off";
+  // Straight from the tap: iOS only shows the permission prompt for a user gesture.
+  const allow = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      // A denial that blocks shows the unblock steps; a dismissed prompt can just be tried again.
+      if ((await subscribePush()) === "denied") setError("Notifications weren't allowed.");
+      await read();
+    } catch (e) {
+      setError(`Couldn't turn them on: ${(e as Error).message ?? e}`);
+    }
+    setBusy(false);
+  };
+
+  const view = notificationsView(device);
+  const notNow = (label = "Not now") => (
+    <button type="button" className="btn btn-ghost btn-block" onClick={() => finish(null)} disabled={busy}>
+      {label}
+    </button>
+  );
+  const errorLine = error && <p className="ob-error" role="alert">{error}</p>;
+
+  if (view === "hour") {
+    return (
+      <section className="card ob-card">
+        <h2>Notifications are on</h2>
+        <p className="ob-note">Want a nudge at {hourLabel(hour)} on days you haven&rsquo;t logged anything yet? One notification, only on those days.</p>
+        <label className="row" style={{ padding: 0 }}>
+          <span className="row-label">Nudge at</span>
+          <select className="row-select" value={hour} onChange={(e) => setHour(Number(e.target.value))}>
+            {Array.from({ length: 24 }, (_, h) => (
+              <option key={h} value={h}>
+                {hourLabel(h)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {errorLine}
+        <div className="ob-actions">
+          <button type="button" className="btn btn-primary btn-block" onClick={() => finish(hour)} disabled={busy}>
+            {busy ? "Saving…" : `Nudge me at ${hourLabel(hour)}`}
+          </button>
+          {notNow("No nudge")}
+        </div>
+      </section>
+    );
+  }
+
+  if (view === "install") {
+    return (
+      <section className="card ob-card">
+        <h2>Notifications need the Home Screen app</h2>
+        <p className="ob-note">On iPhone, notifications only work in Talos opened from the Home Screen.</p>
+        <ol className="ob-app-steps">
+          <li>In Safari, tap Share, then Add to Home Screen.</li>
+          <li>Open Talos from your Home Screen.</li>
+          <li>Turn them on in Settings → Setup checklist.</li>
+        </ol>
+        {errorLine}
+        <div className="ob-actions">{notNow("Finish setup now, do this later")}</div>
+      </section>
+    );
+  }
+
+  if (view === "blocked") {
+    return (
+      <section className="card ob-card">
+        <h2>Notifications are blocked</h2>
+        <p className="ob-note">Talos was blocked from sending notifications on this device. To allow them:</p>
+        <ol className="ob-app-steps">
+          {steps.map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ol>
+        {errorLine}
+        <div className="ob-actions">
+          <button type="button" className="btn btn-block" onClick={read} disabled={busy}>
+            Check again
+          </button>
+          {notNow()}
+        </div>
+      </section>
+    );
+  }
+
+  if (view === "unsupported") {
+    return (
+      <section className="card ob-card">
+        <h2>No notifications in this browser</h2>
+        <p className="ob-note">This browser can&rsquo;t receive notifications. Open Talos in Chrome or Safari to turn them on later.</p>
+        {errorLine}
+        <div className="ob-actions">{notNow("Continue")}</div>
+      </section>
+    );
+  }
 
   return (
     <section className="card ob-card">
-      <h2>Want a nudge at {hourLabel(hour)} if you haven&rsquo;t logged?</h2>
-      <p className="ob-note">One notification, only on days with nothing logged yet.</p>
-      <label className="row" style={{ padding: 0 }}>
-        <span className="row-label">Nudge at</span>
-        <select className="row-select" value={hour} onChange={(e) => setHour(Number(e.target.value))}>
-          {Array.from({ length: 24 }, (_, h) => (
-            <option key={h} value={h}>
-              {hourLabel(h)}
-            </option>
-          ))}
-        </select>
-      </label>
-      {device === "install" && <p className="ob-note">Notifications on iPhone only work in Talos opened from the Home Screen.</p>}
-      {device === "blocked" && <p className="ob-note">Notifications are blocked for Talos in this browser&rsquo;s settings.</p>}
-      {device === "unsupported" && <p className="ob-note">This browser can&rsquo;t receive notifications.</p>}
-      {error && <p className="ob-error" role="alert">{error}</p>}
+      <h2>Turn on notifications</h2>
+      <p className="ob-note">So Talos can nudge you on days you haven&rsquo;t logged. You pick the hour next.</p>
+      {errorLine}
       <div className="ob-actions">
-        <button type="button" className="btn btn-primary btn-block" onClick={turnOn} disabled={busy || !canEnable}>
-          {busy ? "Turning on…" : "Turn on"}
+        <button type="button" className="btn btn-primary btn-block" onClick={allow} disabled={busy || view === "loading"}>
+          {busy ? "Asking…" : "Allow notifications"}
         </button>
-        <button type="button" className="btn btn-ghost btn-block" onClick={() => finish(null).catch(() => setError("Couldn't save that. Try again."))} disabled={busy}>
-          Not now
-        </button>
+        {notNow()}
       </div>
     </section>
   );

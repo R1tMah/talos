@@ -11,6 +11,7 @@ export interface Field {
   type?: "text" | "number" | "date" | "time" | "select" | "textarea" | "toggle";
   options?: string[];
   step?: string;
+  /** Selects: an unpickable first choice, shown while nothing is picked. */
   placeholder?: string;
   full?: boolean;
   /** Small badge next to the label, e.g. "inferred". */
@@ -202,6 +203,11 @@ export function FormSheet({
                     value={vals[f.name] as string}
                     onChange={(e) => (e.target.value === NEW_OPTION ? setAdding({ field: f.name, name: "" }) : setVals({ ...vals, [f.name]: e.target.value }))}
                   >
+                    {f.placeholder && (
+                      <option value="" disabled>
+                        {f.placeholder}
+                      </option>
+                    )}
                     {choices(f).map((o) => (
                       <option key={o}>{o}</option>
                     ))}

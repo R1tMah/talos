@@ -8,7 +8,8 @@ import { IconChevron, IconList } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
 import { Fab, ScreenHeader } from "@/components/ui";
 import { DeleteSourceSheet } from "@/components/watch/DeleteSourceSheet";
-import { DEFAULTS, KIND_LABELS, SourceForm } from "@/components/watch/SourceForm";
+import { KIND_LABELS, SourceForm } from "@/components/watch/SourceForm";
+import { newSource } from "@/components/watch/newSource";
 import { SourceRows } from "@/components/watch/SourceRows";
 import { WatchCard } from "@/components/watch/Views";
 import { useFreshCalendars, useWatchSources, watchApi } from "@/lib/watch/data";
@@ -18,6 +19,8 @@ import { showToast } from "@/lib/undo";
 import { logicalToday } from "@/lib/date";
 import { dueToday, useCurriculums } from "@/lib/learning/data";
 import type { WatchKind } from "@/lib/watch/types";
+import { userTimezone } from "@/lib/watch/userTimezone";
+import { createClient } from "@/utils/supabase/client";
 
 /**
  * Watch: outside information, read-only. Each card shows what the last scheduled
@@ -36,6 +39,11 @@ export default function WatchPage() {
   const [busy, setBusy] = useState(false);
   // What the last delete or hide did, said inside the Sources sheet (the app's toast sits under it).
   const [done, setDone] = useState<string | null>(null);
+  // Settings' timezone, the fallback for a new source when the device doesn't say (userTimezone).
+  const [settingsTz, setSettingsTz] = useState<string | null>(null);
+  useEffect(() => {
+    createClient().from("settings").select("timezone").maybeSingle().then(({ data }) => setSettingsTz(data?.timezone ?? null));
+  }, []);
   // Re-render each minute so the order switches when a block of the day starts.
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -76,7 +84,7 @@ export default function WatchPage() {
   const lessons = learning.rows && !archived?.has("learning") ? dueToday(learning.rows, logicalToday(now)) : [];
   const { block, until } = blockAt(now);
   const hidden = data.filter((s) => !s.enabled);
-  const adder = adding && adding !== "pick" ? DEFAULTS[adding] : null;
+  const adder = adding && adding !== "pick" ? newSource(adding, userTimezone(settingsTz)) : null;
   const asked = deleting ? data.find((s) => s.id === deleting) : undefined;
 
   const settle = async (ok: boolean, said: string, failed: string) => {
@@ -116,6 +124,9 @@ export default function WatchPage() {
       ))}
       {shown.map((s) => <WatchCard key={s.id} s={s} onChanged={reload} />)}
       {!shown.length && <p className="muted">Nothing to watch. Add a source with +.</p>}
+      {!data.length && (
+        <p className="faint">The weather, your train, a team&rsquo;s games, headlines, job postings or your calendar, kept up to date in one place.</p>
+      )}
 
       {hidden.length > 0 && (
         <details className="card archived-acc">
@@ -174,7 +185,7 @@ export default function WatchPage() {
       )}
       {adding && adding !== "pick" && adder && (
         <SourceForm
-          source={{ kind: adding, title: adder.title, config: adder.config as Record<string, unknown>, enabled: true, everyMinutes: adder.every }}
+          source={adder}
           onClose={() => setAdding(null)}
           onSubmit={async (v) => {
             const kind = adding;

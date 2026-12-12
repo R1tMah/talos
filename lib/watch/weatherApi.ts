@@ -18,9 +18,9 @@ async function get<T>(params: Record<string, string>): Promise<T | { error: stri
 }
 
 export const weatherApi = {
-  /** Places matching `q`, nearest to `near` first. */
-  search: (q: string, near: { lat: number; lon: number }) =>
-    get<{ places: PlaceHit[] }>({ q, lat: String(near.lat), lon: String(near.lon) }),
+  /** Places matching `q`, nearest to `near` first when given. */
+  search: (q: string, near?: { lat: number; lon: number }) =>
+    get<{ places: PlaceHit[] }>(near ? { q, lat: String(near.lat), lon: String(near.lon) } : { q }),
 
   forecast: (p: { place: string; lat: number; lon: number }) =>
     get<WeatherSnap>({ lat: String(p.lat), lon: String(p.lon), place: p.place }),

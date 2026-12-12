@@ -8,6 +8,7 @@ import { Sheet } from "@/components/FormSheet";
 import type { SourceInput, WatchSource } from "@/lib/watch/data";
 import type { TeamConfig } from "@/lib/watch/types";
 import { LEAGUES } from "./SourceForm";
+import { teamProblem } from "./teamProblem";
 
 const TEAM_CODE = /^[a-z0-9]{2,6}$/i;
 
@@ -16,7 +17,7 @@ function useRoster(league: string, team: string) {
   const [names, setNames] = useState<string[] | null | "failed">(null);
   useEffect(() => {
     setNames(null);
-    if (!TEAM_CODE.test(team)) return;
+    if (!league || !TEAM_CODE.test(team)) return;
     let live = true;
     // Waits for typing to settle before asking.
     const t = setTimeout(async () => {
@@ -67,13 +68,11 @@ export function TeamForm({
   };
 
   const save = () => {
-    const minutes = Number(every);
-    if (!title.trim()) return setError("Name is required.");
-    if (!TEAM_CODE.test(team.trim())) return setError("Team is ESPN's short code, like por.");
-    if (!Number.isInteger(minutes) || minutes < 15 || minutes > 1440) return setError("Refresh every 15 to 1440 minutes.");
+    const problem = teamProblem({ title, league, team, every });
+    if (problem) return setError(problem);
     const players = [...names.filter((n) => picked.has(n)), ...offRoster];
     onSubmit({
-      title: title.trim(), enabled, everyMinutes: minutes,
+      title: title.trim(), enabled, everyMinutes: Number(every),
       config: { ...c, league, sport: LEAGUES[league], team: team.trim().toLowerCase(), players },
     });
   };
@@ -95,6 +94,9 @@ export function TeamForm({
         <label className="field">
           <span className="label">League</span>
           <select className="input" value={league} onChange={(e) => setLeague(e.target.value)}>
+            <option value="" disabled>
+              Pick a league
+            </option>
             {Object.keys(LEAGUES).map((l) => (
               <option key={l}>{l}</option>
             ))}
@@ -122,8 +124,8 @@ export function TeamForm({
             </span>
           )}
         </div>
-        {!TEAM_CODE.test(team.trim()) ? (
-          <p className="faint" style={{ margin: 0 }}>Enter a team code to see its roster.</p>
+        {!league || !TEAM_CODE.test(team.trim()) ? (
+          <p className="faint" style={{ margin: 0 }}>Pick a league and enter a team code to see its roster.</p>
         ) : roster === null ? (
           <p className="faint" style={{ margin: 0 }}>Loading roster…</p>
         ) : roster === "failed" ? (

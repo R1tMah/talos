@@ -7,7 +7,9 @@ import { useState } from "react";
 import { FormSheet, type Field } from "@/components/FormSheet";
 import { CalendarForm } from "./Calendar";
 import { DeleteSourceSheet } from "./DeleteSourceSheet";
+import { sourceProblem } from "./sourceProblem";
 import { TeamForm } from "./TeamForm";
+import { WeatherAddForm } from "./WeatherAddForm";
 import type { SourceInput, WatchSource } from "@/lib/watch/data";
 import type { CalendarConfig, HeadlinesConfig, JobsConfig, NewsConfig, NewsletterConfig, TeamConfig, TransitConfig, WatchKind, WeatherConfig } from "@/lib/watch/types";
 
@@ -21,21 +23,25 @@ export const KIND_LABELS: Partial<Record<WatchKind, string>> = {
   newsletter: "Newsletter", calendar: "Google Calendar",
 };
 
-/** Starting settings for a source added from the form. */
+/**
+ * Starting settings for a source added from the form: blank, so nothing of anyone else's
+ * carries into a new account. An empty timezone is filled with the user's own (newSource);
+ * weather's "auto" is the picked place's own.
+ */
 export const DEFAULTS: Partial<Record<WatchKind, { title: string; every: number; config: object }>> = {
-  espn_team: { title: "Team", every: 30, config: { sport: "basketball", league: "nba", team: "" } satisfies TeamConfig },
-  espn_news: { title: "Sports", every: 60, config: { sport: "football", league: "nfl", limit: 15 } satisfies NewsConfig },
+  espn_team: { title: "Team", every: 30, config: { sport: "", league: "", team: "" } satisfies TeamConfig },
+  espn_news: { title: "Sports", every: 60, config: { sport: "", league: "", limit: 15 } satisfies NewsConfig },
   headlines: { title: "Headlines", every: 60, config: { hn: false, feeds: [], limit: 15 } satisfies HeadlinesConfig },
-  jobs: { title: "Jobs", every: 240, config: { categories: ["Software"], locations: [], exclude: [] } satisfies JobsConfig },
-  calendar: { title: "Calendar", every: 15, config: { calendars: [], timezone: "America/New_York", days: 7 } satisfies CalendarConfig },
-  newsletter: { title: "Morning Brew", every: 60, config: { url: "https://www.morningbrew.com/issues/latest", markets: true } satisfies NewsletterConfig },
-  weather: { title: "Weather", every: 30, config: { place: "Boston", lat: 42.3601, lon: -71.0589, timezone: "America/New_York" } satisfies WeatherConfig },
+  jobs: { title: "Jobs", every: 240, config: { categories: [], locations: [], exclude: [] } satisfies JobsConfig },
+  calendar: { title: "Calendar", every: 15, config: { calendars: [], timezone: "", days: 7 } satisfies CalendarConfig },
+  newsletter: { title: "Newsletter", every: 60, config: { url: "", markets: true } satisfies NewsletterConfig },
+  weather: { title: "Weather", every: 30, config: { place: "", timezone: "auto" } satisfies Partial<WeatherConfig> },
   transit: {
     title: "Train", every: 15,
     config: {
-      route: "Green-B", timezone: "America/New_York", switch_at: "12:00",
+      route: "", timezone: "", switch_at: "12:00",
       before_switch: { label: "", board_stop: "", destination: "" }, after_switch: { label: "", board_stop: "", destination: "" },
-      departures_shown: 3, show_alerts_for: "Green-B", manual_flip_toggle: true, cache_seconds: 20,
+      departures_shown: 3, show_alerts_for: "", manual_flip_toggle: true, cache_seconds: 20,
     } satisfies TransitConfig,
   },
 };
@@ -50,7 +56,7 @@ function fieldsFor(kind: WatchKind): Field[] {
   const show: Field = { name: "enabled", label: "Show on Watch", type: "toggle" };
   switch (kind) {
     case "espn_news":
-      return [...common, { name: "league", label: "League", type: "select", options: Object.keys(LEAGUES) },
+      return [...common, { name: "league", label: "League", type: "select", options: Object.keys(LEAGUES), placeholder: "Pick a league" },
         { name: "limit", label: "Headlines", type: "number" }, every, show];
     case "headlines":
       return [...common, { name: "hn", label: "Hacker News front page", type: "toggle" },
@@ -71,7 +77,7 @@ function fieldsFor(kind: WatchKind): Field[] {
         { name: "lon", label: "Longitude", type: "number", optional: true }, every, show];
     case "transit":
       return [...common,
-        { name: "route", label: "Route (MBTA id)" }, { name: "switch_at", label: "Switch direction at", type: "time" },
+        { name: "route", label: "Route (MBTA id)", placeholder: "Red, Orange, Green-B" }, { name: "switch_at", label: "Switch direction at", type: "time" },
         { name: "b_label", label: "Morning label", full: true }, { name: "b_board", label: "Board at" }, { name: "b_dest", label: "Toward" },
         { name: "a_label", label: "Afternoon label", full: true }, { name: "a_board", label: "Board at" }, { name: "a_dest", label: "Toward" },
         { name: "shown", label: "Departures shown", type: "number" },
@@ -129,26 +135,6 @@ function fromValues(kind: WatchKind, prev: Record<string, unknown>, v: Values): 
   }
 }
 
-function validate(kind: WatchKind, v: Values): string | null {
-  if (!str(v.title)) return "Name is required.";
-  const every = Number(v.every);
-  if (kind !== "transit" && (!Number.isInteger(every) || every < 15 || every > 1440)) return "Refresh every 15 to 1440 minutes.";
-  if ((kind === "espn_news" || kind === "headlines") && !(Number(v.limit) >= 1 && Number(v.limit) <= 50)) return "Show 1 to 50 headlines.";
-  if (kind === "headlines") {
-    if (!v.hn && !list(v.feeds).length) return "Turn on Hacker News or add a feed.";
-    if (list(v.feeds).some((f) => !/^https?:\/\/\S+$/.test(f))) return "Each feed must be a full http(s) link.";
-  }
-  if (kind === "newsletter" && !/^https:\/\/\S+$/.test(str(v.url))) return "The latest-issue page must be a full https link.";
-  if (kind === "weather" && v.place !== undefined && !(Math.abs(Number(v.lat)) <= 90 && Math.abs(Number(v.lon)) <= 180 && str(v.lat) && str(v.lon))) return "Latitude and longitude are required.";
-  if (kind === "transit") {
-    if (!str(v.route)) return "Route is required.";
-    if (![v.b_board, v.b_dest, v.a_board, v.a_dest].every((x) => str(x))) return "Each direction needs a stop and a destination.";
-    if (!(Number(v.shown) >= 1 && Number(v.shown) <= 6)) return "Show 1 to 6 departures.";
-    if (!(Number(v.walk || 0) >= 0 && Number(v.walk || 0) <= 120)) return "Walk to stop: 0 to 120 minutes.";
-  }
-  return null;
-}
-
 export function SourceForm({
   source, onSubmit, onClose, onDelete, onHide, onLocations,
 }: {
@@ -173,13 +159,15 @@ export function SourceForm({
   if (source.kind === "calendar") return <CalendarForm source={source} onSubmit={onSubmit} onClose={onClose} onDelete={askDelete} />;
   // A team picks its players from the live roster.
   if (source.kind === "espn_team") return <TeamForm source={source} onSubmit={onSubmit} onClose={onClose} onDelete={askDelete} />;
+  // A new weather source starts from a place search, not typed coordinates.
+  if (source.kind === "weather" && !source.id) return <WeatherAddForm source={source} onSubmit={onSubmit} onClose={onClose} />;
   return (
     <FormSheet
       title={source.id ? `${source.title} settings` : `Add ${KIND_LABELS[source.kind]?.toLowerCase() ?? "source"}`}
       fields={onLocations ? fieldsFor(source.kind).filter((f) => !["place", "lat", "lon"].includes(f.name)) : fieldsFor(source.kind)}
       extra={onLocations && { label: "Locations", run: onLocations }}
       initial={toValues(source)}
-      validate={(v) => validate(source.kind, v)}
+      validate={(v) => sourceProblem(source.kind, v)}
       onClose={onClose}
       onDelete={askDelete}
       onSubmit={(v) => onSubmit(fromValues(source.kind, source.config, v))}

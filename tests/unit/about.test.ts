@@ -5,8 +5,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  ABOUT_GENERAL, ABOUT_MAX, ABOUT_TABS, TECH_MAX, WATCH_KINDS,
-  aboutDefaults, aboutSections, aboutText, cleanEdits, maxFor, parseEdits, technicalSections, technicalText, watchKey,
+  ABOUT_GENERAL, ABOUT_MAX, ABOUT_TABS, EDITS_MAX_BYTES, TECH_MAX, WATCH_KINDS,
+  aboutDefaults, aboutSections, aboutText, cleanEdits, editsBytes, maxFor, parseEdits, technicalSections, technicalText, watchKey,
 } from "@/lib/about";
 import { ABOUT_TECHNICAL } from "@/lib/aboutTechnical";
 import { MODEL } from "@/lib/agent/run";
@@ -186,11 +186,9 @@ describe("about, technical view", () => {
     expect(missing(names, all)).toEqual([]);
   });
 
-  it("every edit at its cap still fits about_edits' 256 KB check", () => {
-    // ASCII text; JSON quoting and keys get 64 bytes each. Text far from ASCII could still hit the check, and saving then fails.
-    let total = 0;
-    for (const k of aboutDefaults().keys()) total += maxFor(k) + 64;
-    expect(total).toBeLessThanOrEqual(262144);
+  it("measures saved edits in UTF-8 bytes, under the table's 256 KB check", () => {
+    expect(editsBytes({ runs: "é" })).toBe(JSON.stringify({ runs: "" }).length + 2);
+    expect(EDITS_MAX_BYTES).toBeLessThan(262144);
   });
 
   it("copies as markdown sections in order, with the owner's edits", () => {

@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ScreenHeader, Segmented } from "@/components/ui";
 import {
-  ABOUT_GENERAL, ABOUT_TABS, GENERAL_KEY, WATCH_KINDS,
-  aboutDefaults, aboutSections, aboutText, cleanEdits, maxFor, technicalSections, technicalText, watchKey,
+  ABOUT_GENERAL, ABOUT_TABS, EDITS_MAX_BYTES, GENERAL_KEY, WATCH_KINDS,
+  aboutDefaults, aboutSections, aboutText, cleanEdits, editsBytes, maxFor, technicalSections, technicalText, watchKey,
   type AboutEdits, type AboutWatchTab,
 } from "@/lib/about";
 import { ABOUT_TECHNICAL } from "@/lib/aboutTechnical";
+import { IconChevron } from "@/components/Icons";
 import { useAboutEdits } from "@/lib/aboutData";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import type { WatchKind } from "@/lib/watch/types";
@@ -71,9 +72,10 @@ export default function AboutPage() {
   };
 
   const tooLong = draft ? Object.entries(draft).some(([k, t]) => t.length > maxFor(k)) : false;
+  const tooBig = draft ? editsBytes(cleanEdits(draft)) > EDITS_MAX_BYTES : false;
 
   const finish = async () => {
-    if (!draft || tooLong) return;
+    if (!draft || tooLong || tooBig) return;
     setSaving(true);
     setError("");
     const ok = await save(draft);
@@ -89,7 +91,7 @@ export default function AboutPage() {
       <button type="button" className="btn btn-sm" onClick={() => { setDraft(null); setError(""); }} disabled={saving}>
         Cancel
       </button>
-      <button type="button" className="btn btn-sm btn-primary" onClick={finish} disabled={saving || tooLong || !unsaved}>
+      <button type="button" className="btn btn-sm btn-primary" onClick={finish} disabled={saving || tooLong || tooBig || !unsaved}>
         {saving ? "Saving…" : "Save"}
       </button>
     </div>
@@ -111,6 +113,7 @@ export default function AboutPage() {
         <Segmented options={[{ value: "general", label: "General" }, { value: "technical", label: "Technical" }]} value={view} onChange={pickView} />
       )}
       {error && <p role="alert" className="about-error">{error}</p>}
+      {tooBig && <p role="alert" className="about-error">All your edits together are too long to save: shorten some.</p>}
       {loading ? (
         <p className="muted">Loading…</p>
       ) : draft ? (
@@ -120,39 +123,58 @@ export default function AboutPage() {
           {edits === null && <p className="muted">Couldn&apos;t load your edits, so this is the built-in text.</p>}
           {view === "general" && !archived && <p className="muted">Couldn&apos;t load which tabs are archived, so every tab is listed.</p>}
           {view === "technical" && tech.map((s) => (
-            <section key={s.key} className="card pad about-section">
-              <span className="label">
-                {s.title}
-                {s.edited && <span className="about-edited"> · edited</span>}
-              </span>
+            <AboutAccordion key={s.key} title={s.title} edited={s.edited}>
               <TechBody text={s.text} />
-            </section>
+            </AboutAccordion>
           ))}
-          {view === "general" && sections.map((s) => (
-            <section key={s.title} className="card pad about-section">
-              <span className="label">
-                {s.title}
-                {s.title === "General" && s.items[0].edited && <span className="about-edited"> · edited</span>}
-              </span>
-              {s.title === "General" ? (
-                s.items[0].text.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)
-              ) : s.items.length ? (
-                <ul>
-                  {s.items.map((it, i) => (
-                    <li key={`${i}-${it.head}`}>
-                      <strong>{it.head}</strong>
-                      {it.edited && <span className="about-edited"> · edited</span>}: {it.text}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>{s.note}</p>
-              )}
-            </section>
-          ))}
+          {view === "general" && sections.map((s) =>
+            s.title === "General" ? (
+              <section key={s.title} className="card pad about-section">
+                <span className="label">
+                  {s.title}
+                  {s.items[0].edited && <span className="about-edited"> · edited</span>}
+                </span>
+                {s.items[0].text.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
+              </section>
+            ) : (
+              <AboutAccordion key={s.title} title={s.title} count={s.items.length || undefined}>
+                {s.items.length ? (
+                  s.items.map((it, i) => (
+                    <details key={`${i}-${it.head}`} className="about-item">
+                      <summary>
+                        <strong>{it.head}</strong>
+                        {it.edited && <span className="about-edited"> · edited</span>}
+                        <IconChevron />
+                      </summary>
+                      <p>{it.text}</p>
+                    </details>
+                  ))
+                ) : (
+                  <p className="about-acc-note">{s.note}</p>
+                )}
+              </AboutAccordion>
+            ),
+          )}
         </>
       )}
     </main>
+  );
+}
+
+/** A section folded shut until tapped, so the page reads as a list of headings. */
+function AboutAccordion({ title, edited, count, children }: { title: string; edited?: boolean; count?: number; children: ReactNode }) {
+  return (
+    <details className="card archived-acc about-acc">
+      <summary>
+        <span className="label">
+          {title}
+          {edited && <span className="about-edited"> · edited</span>}
+        </span>
+        {count != null && <span className="row-value" style={{ marginLeft: "auto", marginRight: "var(--s-2)" }}>{count}</span>}
+        <IconChevron />
+      </summary>
+      <div className="about-section about-acc-body">{children}</div>
+    </details>
   );
 }
 

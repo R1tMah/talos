@@ -117,8 +117,8 @@ export default function PrivacyPage() {
         </li>
         <li>
           <b>Connector:</b> an AI assistant (Claude or Gemini) can be connected to TALOS to read and add entries.
-          Right now only the owner can connect one. What an assistant reads then falls under that
-          assistant&rsquo;s own terms.
+          Anyone with an account can connect their own, and it sees only that account&rsquo;s data. What an
+          assistant reads then falls under that assistant&rsquo;s own terms.
         </li>
       </ul>
 

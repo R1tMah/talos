@@ -526,6 +526,47 @@ html[data-swipe] .screen:has(.header-sticky-back) {
   flex-direction: column;
   gap: var(--s-2);
 }
+/* Folded: each section a card, each tab or Watch kind a row that opens to its description. */
+.about-acc-body {
+  gap: 0;
+}
+.about-acc-body > p,
+.about-acc-body > ul,
+.about-acc-note {
+  padding: 0 var(--s-4) var(--s-3);
+}
+.about-acc-body > p + p,
+.about-acc-body > p + ul,
+.about-acc-body > ul + p {
+  padding-top: 0;
+}
+.about-item {
+  border-top: 1px solid var(--border);
+}
+.about-item > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--tap);
+  padding: var(--s-2) var(--s-4);
+  cursor: pointer;
+}
+.about-item > summary::-webkit-details-marker {
+  display: none;
+}
+.about-item > summary svg {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-3);
+  transition: transform var(--dur) var(--ease);
+}
+.about-item[open] > summary svg {
+  transform: rotate(90deg);
+}
+.about-item > p {
+  padding: 0 var(--s-4) var(--s-3);
+}
 
 /* ============================================================
    TabBar

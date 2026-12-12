@@ -130,9 +130,8 @@ export default function WatchPage() {
         </Link>
       ))}
       {shown.map((s) => <WatchCard key={s.id} s={s} onChanged={reload} />)}
-      {!shown.length && <p className="muted">Nothing to watch. Add a source with +.</p>}
-      {!data.length && (
-        <p className="faint">The weather, your train, a team&rsquo;s games, headlines, job postings or your calendar, kept up to date in one place.</p>
+      {!shown.length && (
+        <p className="muted">{data.length ? "Nothing to watch. Add a source with +." : "Add weather, a team or headlines with +."}</p>
       )}
 
       {hidden.length > 0 && (

@@ -18,6 +18,7 @@ import { DAYS, hourLabel } from "@/lib/email/weekly";
 import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
 import { useFeatures } from "@/lib/features/useFeatures";
 import { FLAGS } from "@/lib/flags";
+import { OWNER_ONLY_TABS } from "@/lib/ownerOnlyTabs";
 import { buildReviewPacket } from "@/lib/reviewPacket";
 import { settingsApi, useSettings, type SettingsResult } from "@/lib/settingsData";
 import { ARCHIVABLE } from "@/lib/tabs";
@@ -82,6 +83,8 @@ export default function SettingsPage() {
   const weeklyOn = useWeeklyEmailOn();
   const features = useFeatures();
   const owner = useIsOwner();
+  // The tabs Settings > Tabs lists for this user: not the owner's own, which are always archived for anyone else.
+  const pickable = ARCHIVABLE.filter((t) => owner || !OWNER_ONLY_TABS.includes(t.key));
 
   useEffect(() => {
     try {
@@ -180,7 +183,7 @@ export default function SettingsPage() {
 
       <span className="label group-title">Tabs</span>
       <div className="card list">
-        <Row label="Shown and archived" value={archived ? `${ARCHIVABLE.length - archived.size} shown · ${archived.size} archived` : archivedFailed ? "Failed" : undefined} href="/settings/tabs" />
+        <Row label="Shown and archived" value={archived ? `${pickable.filter((t) => !archived.has(t.key)).length} shown · ${pickable.filter((t) => archived.has(t.key)).length} archived` : archivedFailed ? "Failed" : undefined} href="/settings/tabs" />
       </div>
 
       <Group title="Chat">
@@ -201,7 +204,7 @@ export default function SettingsPage() {
         {FLAGS.onboarding && <Row label="Setup checklist" href="/settings/setup" />}
         <Row label="About Talos" href="/settings/about" />
         <Row label="Home cards" href="/settings/cards" />
-        <Row label="Talos Improvements" href="/settings/talos" />
+        {owner && <Row label="Talos Improvements" href="/settings/talos" />}
         {shownUnlessOff(features, "custom_tools") && <Row label="Custom tools" href="/settings/custom-tools" />}
         {owner && <Row label="Errors" href="/settings/errors" />}
         {owner && <Row label="Users" href="/settings/users" />}

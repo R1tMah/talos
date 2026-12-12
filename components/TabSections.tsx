@@ -2,13 +2,15 @@
 
 import type { ReactNode } from "react";
 import { IconChevron } from "@/components/Icons";
-import { TAB_SECTIONS } from "@/lib/tabSections";
 import { tabLabel, type TabKey } from "@/lib/tabs";
+import { useIsOwner } from "@/lib/useIsOwner";
+import { visibleTabSections } from "@/lib/visibleTabSections";
 
 /**
  * The hideable tabs as accordions, one per section, each closed until tapped and saying how many
  * of its tabs are on. `extra` adds rows to a section by title (onboarding's always-on Weight and
- * Nutrition under Health). The caller decides what a switch does.
+ * Nutrition under Health). The caller decides what a switch does. The owner's own tabs
+ * (lib/ownerOnlyTabs.ts) are listed for the owner alone.
  */
 export function TabSections({
   isOn,
@@ -26,9 +28,10 @@ export function TabSections({
   extra?: Record<string, { rows: ReactNode; count: number }>;
   className?: string;
 }) {
+  const owner = useIsOwner();
   return (
     <>
-      {TAB_SECTIONS.map((s) => {
+      {visibleTabSections(owner).map((s) => {
         const more = extra[s.title];
         const on = s.keys.filter(isOn).length + (more?.count ?? 0);
         const total = s.keys.length + (more?.count ?? 0);

@@ -57,6 +57,8 @@ export interface Ctx {
   foods: LibFood[];
   /** Archived tab keys (settings.archived_tabs). Chat refuses to write to these. */
   archived?: ReadonlySet<string>;
+  /** Whether this is the owner (is_owner()), for what an archived owner-only tab's refusal says. */
+  owner?: boolean;
   /** The tab chip the owner picked for this message, if any: only its tools apply. */
   tab?: import("@/lib/tabs").ChatTab;
   /** Saved spendings (Finances > Spending), for log_saved_spend. */

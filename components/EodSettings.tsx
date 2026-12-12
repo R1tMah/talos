@@ -8,6 +8,8 @@ import { useCallback, useEffect, useState } from "react";
 import { DEFAULT_PROMPT, EOD_TARGETS, isEodTarget, type EodQuestion } from "@/lib/eod";
 import { eodApi, loadEodAnswers, loadEodQuestions, type PastAnswer } from "@/lib/eodData";
 import { fmtDay } from "@/lib/date";
+import { OWNER_ONLY_TABS } from "@/lib/ownerOnlyTabs";
+import { useIsOwner } from "@/lib/useIsOwner";
 import { LoadFailed } from "./LoadFailed";
 
 const MAX_PROMPT = 200;
@@ -17,6 +19,10 @@ export function EodSettings() {
   const [failed, setFailed] = useState(false);
   const [notice, setNotice] = useState("");
   const [past, setPast] = useState<Map<string, PastAnswer[]>>(new Map());
+  const owner = useIsOwner();
+  // Not the owner's own tabs for anyone else, except where a question already points there (the select shows its value).
+  const targets = (current?: string) =>
+    EOD_TARGETS.filter((t) => owner || t.key === current || !(OWNER_ONLY_TABS as readonly string[]).includes(t.tab));
 
   const load = useCallback(async () => {
     const [data, answers] = await Promise.all([loadEodQuestions(), loadEodAnswers()]);
@@ -77,7 +83,7 @@ export function EodSettings() {
                 if (isEodTarget(target)) run(set(q.id, { target }), () => eodApi.update(q.id, { target }));
               }}
             >
-              {EOD_TARGETS.map((t) => (
+              {targets(q.target).map((t) => (
                 <option key={t.key} value={t.key}>
                   {t.label}
                 </option>
@@ -137,7 +143,7 @@ export function EodSettings() {
           }}
         >
           <option value="" disabled>Pick a tab…</option>
-          {EOD_TARGETS.map((t) => (
+          {targets().map((t) => (
             <option key={t.key} value={t.key}>
               {t.label}{t.key !== "custom" && qs.some((q) => q.target === t.key) ? " (already asked)" : ""}
             </option>

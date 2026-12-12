@@ -2,7 +2,10 @@
 // turned on or off at all.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// As the owner, who has every tab; others: talosOwnerOnly.test.ts.
+vi.mock("@/lib/useIsOwner", () => ({ useIsOwner: () => true }));
 import { TabSections } from "@/components/TabSections";
 import { TAB_SECTIONS } from "@/lib/tabSections";
 import { ARCHIVABLE } from "@/lib/tabs";

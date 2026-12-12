@@ -5,6 +5,8 @@ import { onboardingStore } from "@/lib/onboarding/onboardingStore";
 import { saveStartingTabs } from "@/lib/onboarding/saveStartingTabs";
 import { startingPicks } from "@/lib/onboarding/startingPicks";
 import { TabSections } from "@/components/TabSections";
+import { OWNER_ONLY_TABS } from "@/lib/ownerOnlyTabs";
+import { useIsOwner } from "@/lib/useIsOwner";
 
 /**
  * Turn each tab on or off: the same tabs, in the same accordions, as Settings > Tabs.
@@ -14,15 +16,18 @@ export function TabsStep({ saved, onDone }: { saved: string[]; onDone: () => voi
   const [picked, setPicked] = useState(() => startingPicks(saved));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const owner = useIsOwner();
 
   const next = async () => {
     setBusy(true);
     setError(null);
-    if (!(await saveStartingTabs(picked))) {
+    // A pick saved before a tab became the owner's (a last visit) would be refused, and fail the step.
+    const tabs = owner ? picked : picked.filter((k) => !(OWNER_ONLY_TABS as readonly string[]).includes(k));
+    if (!(await saveStartingTabs(tabs))) {
       setBusy(false);
       return setError("Couldn't save every tab. Try again.");
     }
-    await onboardingStore.logEvent("tabs_set", { tabs: picked });
+    await onboardingStore.logEvent("tabs_set", { tabs });
     onDone();
   };
 

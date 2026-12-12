@@ -47,6 +47,8 @@ vi.mock("@/lib/connector/loadCustomTools", () => ({ loadCustomTools: async () =>
 // The owner has every switch on and a chess.com username, as provisioned; no one else has either.
 vi.mock("@/lib/features/featureOn", () => ({ featureOn: async (_db: unknown, userId: string) => userId === "440421a2-aa8b-4990-875e-f1433dd8be01" }));
 vi.mock("@/lib/chessUsername", () => ({ chessUsername: async (_db: unknown, userId: string) => (userId === "440421a2-aa8b-4990-875e-f1433dd8be01" ? "ChessM12326" : null) }));
+// The database keeps Talos Improvements archived for everyone but the owner (20261213150000).
+vi.mock("@/lib/archivedTabsOf", () => ({ archivedTabsOf: async (_db: unknown, userId: string) => new Set(userId === "440421a2-aa8b-4990-875e-f1433dd8be01" ? [] : ["talos"]) }));
 
 import { GET as protectedResource } from "@/app/.well-known/oauth-protected-resource/route";
 import { GET as protectedResourceForMcp } from "@/app/.well-known/oauth-protected-resource/api/mcp/route";
@@ -469,7 +471,7 @@ describe("/api/mcp with OAuth", () => {
     }));
     const names = (await res.json()).result.tools.map((t: { name: string }) => t.name);
     expect(names).toContain("log_weight");
-    for (const n of ["propose_tool", "list_custom_tools", "talos_schema", "recent_chess_games"]) expect(names).not.toContain(n);
+    for (const n of ["propose_tool", "list_custom_tools", "talos_schema", "recent_chess_games", "add_talos_improvement"]) expect(names).not.toContain(n);
     expect(state.actedAs).toEqual(["0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b"]);
   });
 
@@ -479,6 +481,16 @@ describe("/api/mcp with OAuth", () => {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${theirs}` },
       body: JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "propose_tool", arguments: {} } }),
+    }));
+    expect((await res.json()).result).toMatchObject({ isError: true, structuredContent: { status: "refused", code: "not_available" } });
+  });
+
+  it("another user calling add_talos_improvement from a stale tool list is told it isn't available", async () => {
+    const theirs = await seal("access", { aud: `${ORIGIN}/api/mcp`, cid: "x", uid: FRIEND }, 3600);
+    const res = await mcpPost(new Request(`${ORIGIN}/api/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${theirs}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "add_talos_improvement", arguments: { text: "dark mode", source_text: "dark mode" } } }),
     }));
     expect((await res.json()).result).toMatchObject({ isError: true, structuredContent: { status: "refused", code: "not_available" } });
   });

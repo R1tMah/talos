@@ -2,10 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { IconBack } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
 import { nextStep } from "@/lib/onboarding/nextStep";
 import { ONBOARDING_SCREENS, type OnboardingScreen } from "@/lib/onboarding/onboardingScreens";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
+import { previousScreen } from "@/lib/onboarding/previousScreen";
+import type { OnboardingStep } from "@/lib/onboarding/types";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
 import { FirstLogStep } from "./FirstLogStep";
 import { NotificationsStep } from "./NotificationsStep";
@@ -19,7 +22,8 @@ export function OnboardingFlow() {
   const { state, refresh } = useOnboardingState();
   // The targets screen, within the stored "tabs" step.
   const [onTargets, setOnTargets] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  // A step change that didn't save, to retry from the error.
+  const [failed, setFailed] = useState<(() => void) | null>(null);
 
   useEffect(() => {
     if (state?.step === "done") router.replace("/");
@@ -30,32 +34,45 @@ export function OnboardingFlow() {
   if (!state || !screen) return <PageSkeleton />;
   const at = ONBOARDING_SCREENS.indexOf(screen);
 
-  // The step's own button has already gone busy, so a failed save is retried from here.
-  const advance = async () => {
-    setSaveFailed(false);
-    try {
-      await onboardingStore.setStep(nextStep(state.step));
-    } catch {
-      return setSaveFailed(true);
+  // Saves the step, then shows `targets` or not. The step's own button has already gone busy,
+  // so a failed save is retried from here.
+  const go = async (step: OnboardingStep, targets: boolean) => {
+    setFailed(null);
+    if (step !== state.step) {
+      try {
+        await onboardingStore.setStep(step);
+      } catch {
+        return setFailed(() => () => go(step, targets));
+      }
     }
-    setOnTargets(false);
+    setOnTargets(targets);
     await refresh();
     window.scrollTo({ top: 0 });
   };
+  const advance = () => go(nextStep(state.step), false);
+  const prev = previousScreen(screen);
+  const back = prev && (() => go(prev === "targets" ? "tabs" : prev, prev === "targets"));
 
   return (
     <main className="screen ob">
       <div className="ob-hero">
-        <div className="ob-progress" aria-label={`Step ${at + 1} of ${ONBOARDING_SCREENS.length}`}>
-          {ONBOARDING_SCREENS.map((s, i) => (
-            <span key={s} data-on={i <= at ? "" : undefined} />
-          ))}
+        <div className="ob-top">
+          {back && (
+            <button type="button" className="ob-back" onClick={back}>
+              <IconBack size={18} /> Back
+            </button>
+          )}
+          <div className="ob-progress" aria-label={`Step ${at + 1} of ${ONBOARDING_SCREENS.length}`}>
+            {ONBOARDING_SCREENS.map((s, i) => (
+              <span key={s} data-on={i <= at ? "" : undefined} />
+            ))}
+          </div>
         </div>
       </div>
-      {saveFailed && (
+      {failed && (
         <p className="ob-error" role="alert">
           Couldn&rsquo;t save your progress.{" "}
-          <button type="button" className="ob-link" onClick={advance}>
+          <button type="button" className="ob-link" onClick={failed}>
             Try again
           </button>
         </p>
@@ -72,7 +89,9 @@ export function OnboardingFlow() {
         />
       )}
       {screen === "targets" && <TargetsStep onDone={advance} />}
-      {screen === "first_log" && <FirstLogStep tabs={state.tabs} path={state.path} onLogged={refresh} />}
+      {screen === "first_log" && (
+        <FirstLogStep tabs={state.tabs} path={state.path} loggedAt={state.firstLogAt} onLogged={refresh} onContinue={advance} />
+      )}
       {screen === "notifications" && <NotificationsStep onDone={advance} />}
     </main>
   );

@@ -10,7 +10,8 @@ import { seasonProblem } from "@/lib/seasons";
 import { loadSeasons, type Season } from "@/lib/seasonsData";
 import { GoalNote } from "./GoalNote";
 
-const PLACEHOLDERS = ["Lose 10 lb", "Hit 150g protein a day", "Apply to 5 jobs a week"];
+// Things to do, not results to reach: a habit can be logged every day, a result only at the end.
+const PLACEHOLDERS = ["Log what I eat every day", "Apply to 5 jobs a week", "Journal for 10 minutes before bed"];
 
 const withIds = (texts: string[]) => texts.map((text, id) => ({ id, text }));
 

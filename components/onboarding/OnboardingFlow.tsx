@@ -4,27 +4,31 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
 import { nextStep } from "@/lib/onboarding/nextStep";
+import { ONBOARDING_SCREENS, type OnboardingScreen } from "@/lib/onboarding/onboardingScreens";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
-import type { OnboardingStep } from "@/lib/onboarding/types";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
 import { FirstLogStep } from "./FirstLogStep";
 import { NotificationsStep } from "./NotificationsStep";
 import { SeasonStep } from "./SeasonStep";
 import { TabsStep } from "./TabsStep";
-
-const SHOWN: OnboardingStep[] = ["season", "tabs", "first_log", "notifications"];
+import { TargetsStep } from "./TargetsStep";
 
 /** /onboarding: the signed-in steps, resumed wherever the store says this user is. */
 export function OnboardingFlow() {
   const router = useRouter();
   const { state, refresh } = useOnboardingState();
+  // The targets screen, within the stored "tabs" step.
+  const [onTargets, setOnTargets] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
 
   useEffect(() => {
     if (state?.step === "done") router.replace("/");
   }, [state?.step, router]);
 
-  if (!state || !SHOWN.includes(state.step)) return <PageSkeleton />;
+  const screen: OnboardingScreen | undefined =
+    state?.step === "tabs" && onTargets ? "targets" : ONBOARDING_SCREENS.find((s) => s === state?.step);
+  if (!state || !screen) return <PageSkeleton />;
+  const at = ONBOARDING_SCREENS.indexOf(screen);
 
   // The step's own button has already gone busy, so a failed save is retried from here.
   const advance = async () => {
@@ -34,6 +38,7 @@ export function OnboardingFlow() {
     } catch {
       return setSaveFailed(true);
     }
+    setOnTargets(false);
     await refresh();
     window.scrollTo({ top: 0 });
   };
@@ -41,9 +46,9 @@ export function OnboardingFlow() {
   return (
     <main className="screen ob">
       <div className="ob-hero">
-        <div className="ob-progress" aria-label={`Step ${SHOWN.indexOf(state.step) + 1} of ${SHOWN.length}`}>
-          {SHOWN.map((s, i) => (
-            <span key={s} data-on={i <= SHOWN.indexOf(state.step) ? "" : undefined} />
+        <div className="ob-progress" aria-label={`Step ${at + 1} of ${ONBOARDING_SCREENS.length}`}>
+          {ONBOARDING_SCREENS.map((s, i) => (
+            <span key={s} data-on={i <= at ? "" : undefined} />
           ))}
         </div>
       </div>
@@ -55,12 +60,20 @@ export function OnboardingFlow() {
           </button>
         </p>
       )}
-      {state.step === "season" && (
-<SeasonStep onDone={advance} />
+      {screen === "season" && <SeasonStep onDone={advance} />}
+      {screen === "tabs" && (
+        <TabsStep
+          saved={state.tabs}
+          onDone={async () => {
+            await refresh(); // so a Back to this screen shows the picks just saved
+            setOnTargets(true);
+            window.scrollTo({ top: 0 });
+          }}
+        />
       )}
-      {state.step === "tabs" && <TabsStep picked={state.tabs} onDone={advance} />}
-      {state.step === "first_log" && <FirstLogStep tabs={state.tabs} path={state.path} onLogged={refresh} />}
-      {state.step === "notifications" && <NotificationsStep onDone={advance} />}
+      {screen === "targets" && <TargetsStep onDone={advance} />}
+      {screen === "first_log" && <FirstLogStep tabs={state.tabs} path={state.path} onLogged={refresh} />}
+      {screen === "notifications" && <NotificationsStep onDone={advance} />}
     </main>
   );
 }

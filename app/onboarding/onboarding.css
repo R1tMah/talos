@@ -283,3 +283,17 @@
 .ob-goal .icon-btn {
   color: var(--text-3);
 }
+
+/* Tabs: Settings > Tabs' switch rows, framed inside the step's card. */
+.ob-tabs {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.ob-tabs .row {
+  padding: 0 var(--s-3);
+}
+
+.ob-tabs .switch:disabled {
+  opacity: 0.6;
+}

@@ -350,7 +350,7 @@ export async function searchPlaces(q: string, near?: { lat: number; lon: number 
 
 const LISTINGS = "https://raw.githubusercontent.com/SimplifyJobs/New-Grad-Positions/dev/.github/scripts/listings.json";
 
-interface Listing {
+export interface Listing {
   id: string;
   company_name: string;
   title: string;
@@ -373,9 +373,15 @@ export interface JobsFetch {
   matched: Set<string>;
 }
 
-export async function fetchJobs(c: JobsConfig): Promise<JobsFetch> {
+/** The whole job list. The same download for every jobs source, so the refresh makes it once. */
+export async function fetchListings(): Promise<Listing[]> {
   const all = await getJson<Listing[]>(LISTINGS);
   if (!Array.isArray(all) || !all.length) throw new Error("job list was empty");
+  return all;
+}
+
+/** One jobs source's view of the list: what's open, and what matches its filters. */
+export function matchListings(all: readonly Listing[], c: JobsConfig): JobsFetch {
   const open = new Map<string, JobData>();
   const matched = new Set<string>();
   for (const l of all) {

@@ -6,17 +6,21 @@ import { goalsPlan } from "@/lib/onboarding/goalsPlan";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
 import { seasonProblem } from "@/lib/seasons";
 import { seasonsApi } from "@/lib/seasonsData";
+import { GoalNote } from "./GoalNote";
 
-/** The season's name, end date and up to five goals. */
+const PLACEHOLDERS = ["Lose 10 lb", "Hit 150g protein a day", "Apply to 5 jobs a week"];
+
+/** The season's name, end date and its goals, each a short note. */
 export function SeasonStep({ onDone }: { onDone: () => void }) {
   const today = logicalToday();
   const [name, setName] = useState("");
   const [ends, setEnds] = useState(() => addDays(today, 90));
-  const [goals, setGoals] = useState(["", "", ""]);
+  // An id each, so removing a goal doesn't hand its height (or focus) to the next one.
+  const [goals, setGoals] = useState(() => ["", "", ""].map((text, id) => ({ id, text })));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const setGoal = (i: number, text: string) => setGoals((gs) => gs.map((g, j) => (j === i ? text : g)));
+  const texts = goals.map((g) => g.text);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,12 +28,12 @@ export function SeasonStep({ onDone }: { onDone: () => void }) {
     if (problem) return setError(problem);
     setBusy(true);
     setError(null);
-    const res = await seasonsApi.add(name.trim(), goalsPlan(goals), today, ends || null);
+    const res = await seasonsApi.add(name.trim(), goalsPlan(texts), today, ends || null);
     if (res.status !== "saved") {
       setBusy(false);
       return setError(res.status === "invalid" ? "Check the name and the end date." : "Couldn't save the season. Try again.");
     }
-    await onboardingStore.logEvent("season_created", { goals: goals.filter((g) => g.trim()).length });
+    await onboardingStore.logEvent("season_created", { goals: texts.filter((t) => t.trim()).length });
     onDone();
   };
 
@@ -48,21 +52,23 @@ export function SeasonStep({ onDone }: { onDone: () => void }) {
 
       <span className="label">Goals</span>
       {goals.map((g, i) => (
-        <input
-          key={i}
-          className="input"
-          aria-label={`Goal ${i + 1}`}
-          placeholder={["Lose 10 lb", "Hit 150g protein a day", "Apply to 5 jobs a week", "", ""][i]}
-          value={g}
-          onChange={(e) => setGoal(i, e.target.value)}
+        <GoalNote
+          key={g.id}
+          n={i + 1}
+          value={g.text}
+          placeholder={PLACEHOLDERS[i]}
+          onChange={(text) => setGoals((gs) => gs.map((x) => (x.id === g.id ? { ...x, text } : x)))}
+          onRemove={() => setGoals((gs) => gs.filter((x) => x.id !== g.id))}
         />
       ))}
-      {goals.length < 5 && (
-        <button type="button" className="ob-link" style={{ textAlign: "left" }} onClick={() => setGoals((gs) => [...gs, ""])}>
-          + Add a goal
-        </button>
-      )}
-      <p className="ob-note">Fewer goals stick better. Three is plenty.</p>
+      <button
+        type="button"
+        className="ob-link"
+        style={{ textAlign: "left" }}
+        onClick={() => setGoals((gs) => [...gs, { id: Math.max(-1, ...gs.map((x) => x.id)) + 1, text: "" }])}
+      >
+        + Add a goal
+      </button>
 
       {error && <p className="ob-error" role="alert">{error}</p>}
       <button type="submit" className="btn btn-primary btn-block" disabled={busy || !name.trim()}>

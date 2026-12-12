@@ -264,3 +264,22 @@
 .ob-link:disabled {
   color: var(--text-3);
 }
+
+/* Season goals: a note that grows, and × beside it. */
+.ob-goal {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-1);
+}
+
+.ob-goal textarea.input {
+  flex: 1;
+  min-height: var(--tap);
+  padding: 10px var(--s-3);
+  resize: none;
+  overflow: hidden;
+}
+
+.ob-goal .icon-btn {
+  color: var(--text-3);
+}

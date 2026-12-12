@@ -150,6 +150,16 @@ describe("season goals and first-log examples", () => {
   it("writes goals as plan lines, dropping blanks", () => {
     expect(goalsPlan([" Lose 10 lb ", "", "Bench 225"])).toBe("- Lose 10 lb\n- Bench 225");
   });
+  it("keeps a multi-line goal's later lines under it, indented, without blank lines", () => {
+    expect(goalsPlan(["Lose 10 lb\n  by cutting snacks \n\nand walking", "Bench 225"])).toBe(
+      "- Lose 10 lb\n  by cutting snacks\n  and walking\n- Bench 225",
+    );
+    expect(goalsPlan(["\n\n", "  \n Read more"])).toBe("- Read more");
+  });
+  it("writes every goal, however many", () => {
+    const goals = Array.from({ length: 8 }, (_, i) => `Goal ${i + 1}`);
+    expect(goalsPlan(goals).split("\n")).toEqual(goals.map((g) => `- ${g}`));
+  });
   it("picks examples for the chosen tabs first, then fills with Weight and Nutrition", () => {
     expect(logExamples(["applications"])).toEqual(["applied to Stripe, new grad SWE", "168.4 this morning", "2 eggs and toast with butter"]);
     expect(logExamples(["runs", "leetcode", "applications", "weight"])).toHaveLength(3);

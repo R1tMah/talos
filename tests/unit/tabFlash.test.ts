@@ -49,3 +49,22 @@ describe("afterSignIn", () => {
     expect(await afterSignIn("/watch", async () => { throw new Error("offline"); })).toBe("/watch");
   });
 });
+
+describe("featuresScript", () => {
+  const run = async (stored: string | null) => {
+    const { featuresScript } = await import("@/lib/features/featuresScript");
+    const classes = new Set<string>();
+    const document = { documentElement: { classList: { add: (c: string) => classes.add(c) } } };
+    const localStorage = { getItem: () => stored };
+    new Function("document", "localStorage", featuresScript)(document, localStorage);
+    return classes;
+  };
+  it("hides Finances when the last known switches have Plaid off", async () => {
+    expect(await run(JSON.stringify(["google"]))).toEqual(new Set(["no-plaid"]));
+  });
+  it("leaves it when Plaid is on, or nothing is known yet, or storage is junk", async () => {
+    expect(await run(JSON.stringify(["plaid"]))).toEqual(new Set());
+    expect(await run(null)).toEqual(new Set());
+    expect(await run("{oops")).toEqual(new Set());
+  });
+});

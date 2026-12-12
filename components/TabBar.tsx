@@ -42,14 +42,14 @@ export function TabBar() {
   if (path === "/login" || path === "/privacy" || path === "/terms" || path === "/onboarding") return null;
 
   return (
-    <nav className="tabbar" aria-label="Main" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>
+    <nav className="tabbar" aria-label="Main">
       {items.map(({ href, label, Icon, match, primary }) => {
         const live = href === "/workout" && elapsed != null;
         return (
           <Link
             key={href}
             href={href}
-            className={`${primary ? "primary" : ""}${live ? " live" : ""}`}
+            className={`${primary ? "primary" : ""}${live ? " live" : ""}${href === "/finances" ? " tab-finances" : ""}`}
             aria-current={match(path) ? "page" : undefined}
             aria-label={live ? `Workout in progress, ${elapsed}` : undefined}
           >

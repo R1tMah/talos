@@ -12,6 +12,7 @@ import { UndoToast } from "@/components/UndoToast";
 import { InboxBanner } from "@/components/InboxBanner";
 import { OnboardingGate } from "@/components/onboarding/OnboardingGate";
 import { Ready, StoreProvider } from "@/lib/store";
+import { featuresScript } from "@/lib/features/featuresScript";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${wordmark.variable} ${reply.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: featuresScript }} />
       </head>
       <body>
         <ErrorReporter />

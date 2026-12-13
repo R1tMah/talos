@@ -437,7 +437,15 @@ export default function ChatPage() {
               rows={1}
               value={text}
               placeholder={
-                dictation.listening ? "Listening…" : eod ? "Answer, or type skip" : chosen ? `Log to ${tabName(chosen)}` : aiOff ? "Quick log" : "Log anything"
+                dictation.listening
+                  ? "Listening…"
+                  : eod
+                    ? "Answer, or type skip"
+                    : chosen
+                      ? `Log to ${tabName(chosen)}`
+                      : aiOff
+                        ? "Quick log weight, saved meal, or journal:…"
+                        : "Log weight, food, a job, a note…"
               }
               enterKeyHint="send"
               autoCapitalize="sentences"

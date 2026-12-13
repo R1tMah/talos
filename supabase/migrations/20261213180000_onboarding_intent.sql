@@ -28,8 +28,8 @@ alter table public.onboarding alter column step set default 'intent';
 
 alter table public.onboarding_events drop constraint onboarding_events_name_check;
 alter table public.onboarding_events add constraint onboarding_events_name_check
-  check (name in ('install_page_viewed', 'signed_up', 'intent_chosen', 'season_created', 'tabs_set',
-    'first_log', 'notifications', 'second_path_banner'));
+  check (name in ('install_page_viewed', 'signed_up', 'intent_chosen', 'season_created', 'season_written', 'tabs_set',
+    'first_log', 'notifications', 'second_path_banner', 'quick_log_redirect'));
 
 -- Latest definition: 20261213120000_onboarding_devices, plus two keys:
 --   intents: a non-empty list of the keys above; stored sorted, without repeats.

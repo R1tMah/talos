@@ -129,8 +129,8 @@ for each row execute function public.invite_ai_to_account();
 -- (never the message).
 alter table public.onboarding_events drop constraint onboarding_events_name_check;
 alter table public.onboarding_events add constraint onboarding_events_name_check check (name in (
-  'install_page_viewed', 'signed_up', 'season_created', 'tabs_set', 'first_log', 'notifications', 'second_path_banner',
-  'quick_log_redirect'));
+  'install_page_viewed', 'signed_up', 'season_created', 'season_written', 'tabs_set', 'first_log', 'notifications',
+  'second_path_banner', 'quick_log_redirect'));
 
 -- ---- api_budget: and whether the user's AI is on --------------------------------------------
 -- Latest definition: 20261213100000_api_caps. Adds ai_enabled (true for the owner, and for a

@@ -12,7 +12,10 @@ const state = vi.hoisted(() => ({
   actedAs: [] as string[],
   // account_access rows by user (Settings > Users); "unreadable" makes the read fail.
   access: new Map<string, { disabledAt: string | null; tokensRevokedAt: string | null } | "unreadable">(),
+  // Users whose AI the owner switched off (account_access.ai_enabled).
+  aiOff: new Set<string>(),
 }));
+vi.mock("@/lib/access/aiEnabled", () => ({ aiEnabled: async (_db: unknown, userId: string) => !state.aiOff.has(userId) }));
 vi.mock("@/lib/access/accountAccess", () => ({
   accountAccess: async (_db: unknown, userId: string) => {
     const a = state.access.get(userId);
@@ -136,6 +139,7 @@ beforeEach(() => {
   state.adminCalls = 0;
   state.actedAs = [];
   state.access.clear();
+  state.aiOff.clear();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -288,6 +292,21 @@ describe("authorize", () => {
     expect(res.status).toBe(403);
     expect(res.headers.get("location")).toBeNull();
     expect(await res.text()).toContain("paused");
+    const post = await authorizePost(form("/api/oauth/authorize", { request, decision: "allow" }, { origin: ORIGIN }));
+    expect(post.status).toBe(403);
+    expect(post.headers.get("location")).toBeNull();
+  });
+
+  it("a user whose AI is off gets a plain page at authorize and at Allow, and no code", async () => {
+    const { client_id } = await registerClient();
+    state.claims = { sub: FRIEND };
+    const consent = await authorizeGet(new Request(authorizeUrl(client_id as string)));
+    const request = new URL(consent.headers.get("location")!).searchParams.get("request")!;
+    state.aiOff.add(FRIEND);
+    const res = await authorizeGet(new Request(authorizeUrl(client_id as string)));
+    expect(res.status).toBe(403);
+    expect(res.headers.get("location")).toBeNull();
+    expect(await res.text()).toContain("off for this TALOS account");
     const post = await authorizePost(form("/api/oauth/authorize", { request, decision: "allow" }, { origin: ORIGIN }));
     expect(post.status).toBe(403);
     expect(post.headers.get("location")).toBeNull();
@@ -604,6 +623,19 @@ describe("revoked tokens and disabled accounts", () => {
     state.access.set(OWNER, { disabledAt: "2026-12-11T11:00:00Z", tokensRevokedAt: "2026-12-11T11:00:00Z" });
     const viaCode = await exchange({ grant_type: "authorization_code", code, client_id: client_id as string, redirect_uri: GEMINI, code_verifier: VERIFIER, resource: `${ORIGIN}/api/mcp` });
     expect((await viaCode.json()).error).toBe("invalid_grant");
+  });
+
+  it("an AI-off user's tokens are refused at /api/mcp and the token endpoint, and work again once AI is on", async () => {
+    const { client_id } = await registerClient();
+    const cid = (await import("@/lib/oauth/clientRef")).clientRef(client_id as string);
+    const access = (await friendToken("access"))!;
+    const refresh = (await friendToken("refresh", { cid }))!;
+    state.aiOff.add(FRIEND);
+    expect((await mcp({ bearer: access })).status).toBe(401);
+    expect((await exchange({ grant_type: "refresh_token", refresh_token: refresh, client_id: client_id as string })).status).toBe(400);
+    expect(state.actedAs).toEqual([]);
+    state.aiOff.delete(FRIEND);
+    expect((await mcp({ bearer: access })).status).toBe(200);
   });
 
   it("re-enabling lets new tokens in, but tokens from before the disable stay dead", async () => {

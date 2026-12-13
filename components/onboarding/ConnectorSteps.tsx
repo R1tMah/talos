@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useAiOff } from "@/lib/ai/useAiOff";
 
 // Neither app documents a link that opens "add connector" with the URL filled in (checked
 // 2026-12-12: support.claude.com article 11175166, support.google.com/gemini answer 17209137),
@@ -13,9 +14,11 @@ const APPS = [
 /**
  * How to add Talos to Claude or Gemini as a connector: the URL to paste, a button per app,
  * each app's short path to it, and a first message to try. The connector signs in with
- * OAuth, so the URL has no token.
+ * OAuth, so the URL has no token. Not while the owner has the user's AI off: the connector
+ * refuses them, so it says so instead.
  */
 export function ConnectorSteps() {
+  const aiOff = useAiOff() === true;
   const [url, setUrl] = useState("");
   const [copied, setCopied] = useState<"url" | "claude" | "gemini" | "failed" | null>(null);
 
@@ -27,6 +30,8 @@ export function ConnectorSteps() {
       () => setCopied(what),
       () => setCopied("failed"),
     );
+
+  if (aiOff) return <p className="ob-note">Connecting Claude or Gemini is off for this account. Log in Talos instead.</p>;
 
   return (
     <>

@@ -26,6 +26,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
   );
   if (session.status === "signed_out") return notice("Sign in to TALOS and start again from the app.");
   if (session.status === "disabled") return notice("This TALOS account is paused.");
+  if (session.status === "ai_off") return notice("Connecting an AI app is off for this TALOS account.");
   if (!consent || !client || consent.uid !== session.userId) return notice("This request expired. Start again from the app.");
 
   return (

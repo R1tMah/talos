@@ -9,8 +9,28 @@ import type { Budget } from "@/lib/claude/Budget";
 import { run } from "@/lib/agent/run";
 import { budgetOf, ctxFor, fakeDb, proposals } from "../helpers/fakeDb";
 import { model } from "../helpers/model";
+import { checklistItems } from "@/lib/onboarding/checklistItems";
+import { secondPathOffer } from "@/lib/onboarding/secondPathOffer";
+import { withoutAiOff } from "@/lib/access/withoutAiOff";
+import { aiEnabled } from "@/lib/access/aiEnabled";
+import { connectorAllowed } from "@/lib/access/connectorAllowed";
+import { OWNER_ID } from "@/lib/ownerId";
 
 vi.mock("@anthropic-ai/sdk", async () => (await import("../helpers/model")).sdkMock);
+
+// account_access as the service key sees it, for the connector's check.
+const access = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], fail: false }));
+vi.mock("@/utils/supabase/admin", async () => {
+  const { fakeDb } = await import("../helpers/fakeDb");
+  return {
+    createAdminClient: () => {
+      if (!access.fail) return fakeDb({ tables: { account_access: access.rows } }).db;
+      const failing = { maybeSingle: async () => ({ data: null, error: { message: "down" } }) } as Record<string, unknown>;
+      failing.select = failing.eq = () => failing;
+      return { from: () => failing };
+    },
+  };
+});
 
 const FRIEND = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
 const aiOff = (over: Partial<Budget> = {}) => budgetOf({ user_id: FRIEND, owner: false, daily_cap: 2, monthly_cap: 20, ai_enabled: false, ...over });
@@ -118,5 +138,49 @@ describe("chat with AI off (Quick log)", () => {
     model.toolCalls({ name: "no_match", input: { candidates: [] } });
     await run(ctxFor("chicken bowl", db), 0.8, proposals().propose);
     expect(model.requests).toHaveLength(1);
+  });
+});
+
+describe("what an AI-off user doesn't get", () => {
+  beforeEach(() => {
+    access.rows = [];
+    access.fail = false;
+  });
+
+  it("the connector refuses their tokens, and gives them back once AI is on", async () => {
+    access.rows = [{ user_id: FRIEND, disabled_at: null, tokens_revoked_at: null, ai_enabled: false }];
+    expect(await connectorAllowed(FRIEND, Date.now())).toBe(false);
+    access.rows[0].ai_enabled = true;
+    expect(await connectorAllowed(FRIEND, Date.now())).toBe(true);
+  });
+
+  it("the connector refuses when whether AI is on can't be read, except for the owner", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    access.fail = true;
+    expect(await connectorAllowed(FRIEND, Date.now())).toBe(false);
+    expect(await aiEnabled({} as never, OWNER_ID)).toBe(true);
+  });
+
+  it("no access row is AI on", async () => {
+    expect(await aiEnabled(fakeDb({ tables: { account_access: [] } }).db, FRIEND)).toBe(true);
+  });
+
+  it("the Inbox cron leaves them out", async () => {
+    const { db } = fakeDb({ tables: { account_access: [{ user_id: FRIEND, ai_enabled: false }, { user_id: "on", ai_enabled: true }] } });
+    expect(await withoutAiOff(db, [FRIEND, "on", "norow"])).toEqual(["on", "norow"]);
+  });
+
+  it("the setup checklist doesn't list the connector", () => {
+    expect(checklistItems("computer", true, true)).toEqual(["extension"]);
+    expect(checklistItems("computer", false, true)).toEqual([]);
+    expect(checklistItems("computer", true)).toEqual(["connector", "extension"]);
+  });
+
+  it("the day-2 banner never offers the connector", () => {
+    const state = { step: "done" as const, path: "chat" as const, firstLogAt: new Date(2026, 11, 7, 21, 0).toISOString(), banner: "unseen" as const };
+    const day2 = new Date(2026, 11, 8, 12, 0);
+    expect(secondPathOffer(state, day2, true)).toBeNull();
+    expect(secondPathOffer(state, day2)).toBe("connector");
+    expect(secondPathOffer({ ...state, path: "connector" }, day2, true)).toBe("chat");
   });
 });

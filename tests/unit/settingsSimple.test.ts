@@ -1,0 +1,240 @@
+// Settings simplification: Advanced accordion, About Talos Technical view owner-only,
+// Google owner-only and hidden/degraded, dark default with explicit System option,
+// honest Tabs list, Long Term always on, and Chess archivable & archived by default.
+
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({
+  owner: null as boolean | null,
+  features: new Set<string>(),
+  archived: new Set<string>(["chess", "talos", "learning", "behavioral"]),
+}));
+
+vi.mock("@/lib/useIsOwner", () => ({ useIsOwner: () => state.owner }));
+vi.mock("@/lib/features/useFeatures", () => ({ useFeatures: () => state.features }));
+vi.mock("@/lib/archivedTabs", () => ({
+  useArchivedTabs: () => ({ archived: state.archived, failed: false, reload: () => {} }),
+  setTabArchived: async () => true,
+}));
+vi.mock("@/lib/ai/useAiOff", () => ({ useAiOff: () => false }));
+vi.mock("@/lib/settingsData", () => ({
+  settingsApi: {},
+  useSettings: () => ({
+    data: {
+      targets: { calories: 2200, protein: 180 }, restSeconds: 90, plans: [], savedMeals: 0, contextBlurb: "",
+      confidence: 0.9, timezone: "America/New_York", chessUsername: null, eodFromHour: 22,
+    },
+    failed: false,
+    reload: async () => {},
+  }),
+}));
+vi.mock("@/lib/aboutData", () => ({ useAboutEdits: () => ({ edits: {}, save: async () => true }) }));
+vi.mock("@/lib/seasonsData", () => ({
+  seasonsApi: {},
+  useSeasons: () => ({ rows: [{ id: "s1", position: 1, name: "Spring", plan: "Ship", startsOn: null, endsOn: null, notes: [] }], failed: false, reload: async () => {} }),
+}));
+vi.mock("@/lib/chessData", () => ({
+  chessNotesApi: {},
+  useChess: () => ({ data: null, failed: false, off: true, loading: false, reload: () => {} }),
+  useChessNotes: () => ({ notes: {}, loaded: true, reload: async () => {} }),
+}));
+vi.mock("@/lib/undo", () => ({ dataChanged: () => {}, showToast: () => {}, useDataChanged: () => {} }));
+vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }) }) }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: () => {} }) }));
+vi.mock("@/components/AccountSection", () => ({ AccountSection: () => null }));
+vi.mock("@/components/BackupRow", () => ({ BackupRow: () => null }));
+vi.mock("@/components/FeedbackRows", () => ({ FeedbackRows: () => null }));
+vi.mock("@/components/MockModelSettings", () => ({ MockModelSettings: () => null }));
+vi.mock("@/components/InboxSettings", () => ({ InboxSettings: () => "INBOX-SETTINGS" }));
+vi.mock("@/components/WeeklyEmailSettings", () => ({ WeeklyEmailSettings: () => "WEEKLY-SETTINGS" }));
+vi.mock("@/components/ExportButton", () => ({ ExportButton: () => null }));
+
+const { default: SettingsPage } = await import("@/app/settings/page");
+const { default: AboutPage } = await import("@/app/settings/about/page");
+const { default: TabsSettingsPage } = await import("@/app/settings/tabs/page");
+const { default: InboxSettingsPage } = await import("@/app/settings/inbox/page");
+const { default: WeeklyEmailPage } = await import("@/app/settings/weekly-email/page");
+const { InboxBanner } = await import("@/components/InboxBanner");
+const { LongTermScreen } = await import("@/components/LongTerm");
+const { TabsStep } = await import("@/components/onboarding/TabsStep");
+const { themeScript } = await import("@/lib/themeScript");
+const { FEATURES, OWNER_ONLY_FEATURES } = await import("@/lib/features/Feature");
+const { ARCHIVABLE, CHAT_TABS } = await import("@/lib/tabs");
+const { TAB_SECTIONS } = await import("@/lib/tabSections");
+const { visibleTabSections } = await import("@/lib/visibleTabSections");
+const { shownExports } = await import("@/lib/shownExports");
+const { longterm: longtermExport } = await import("@/lib/exports/longterm");
+const { chess: chessExport } = await import("@/lib/exports/chess");
+const { OWNER_ONLY_TABS } = await import("@/lib/ownerOnlyTabs");
+
+const ROOT = new URL("../../", import.meta.url).pathname;
+const read = (p: string) => readFileSync(`${ROOT}${p}`, "utf8");
+
+const render = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
+
+beforeEach(() => {
+  state.owner = false;
+  state.features = new Set();
+  state.archived = new Set(["chess", "talos", "learning", "behavioral"]);
+});
+
+describe("1 & 2. Settings Advanced accordion and About Talos", () => {
+  it("moves Chat rows into an Advanced accordion near the bottom for everyone", () => {
+    for (const owner of [false, true]) {
+      state.owner = owner;
+      const html = render(createElement(SettingsPage));
+      expect(html).not.toContain(">Chat<");
+      const advIdx = html.indexOf(">Advanced<");
+      expect(advIdx).toBeGreaterThan(html.indexOf(">Data<"));
+      const advSlice = html.slice(advIdx);
+      for (const label of ["Auto-save confidence", "Timezone", "/settings/chat-history", "/settings/api-usage"]) {
+        expect(advSlice).toContain(label);
+      }
+    }
+  });
+
+  it("puts About Talos inside Advanced for non-owners, and keeps it in Talos for the owner", () => {
+    state.owner = false;
+    const userHtml = render(createElement(SettingsPage));
+    const userAdv = userHtml.slice(userHtml.indexOf(">Advanced<"));
+    expect(userAdv).toContain("/settings/about");
+    expect(userHtml.slice(0, userHtml.indexOf(">Advanced<"))).not.toContain("/settings/about");
+
+    state.owner = true;
+    const ownerHtml = render(createElement(SettingsPage));
+    const ownerAdv = ownerHtml.slice(ownerHtml.indexOf(">Advanced<"));
+    expect(ownerAdv).not.toContain("/settings/about");
+    expect(ownerHtml.slice(0, ownerHtml.indexOf(">Advanced<"))).toContain("/settings/about");
+  });
+
+  it("hides the Technical view toggle on About Talos from non-owners, and keeps it for the owner", () => {
+    for (const owner of [false, null]) {
+      state.owner = owner;
+      const html = render(createElement(AboutPage));
+      expect(html).not.toContain(">Technical<");
+    }
+    state.owner = true;
+    const ownerHtml = render(createElement(AboutPage));
+    expect(ownerHtml).toContain(">General<");
+    expect(ownerHtml).toContain(">Technical<");
+  });
+});
+
+describe("3. Google is owner-only and degrades cleanly", () => {
+  it("marks google (and all feature switches) as owner-only", () => {
+    expect(OWNER_ONLY_FEATURES).toContain("google");
+    expect([...OWNER_ONLY_FEATURES].sort()).toEqual([...FEATURES].sort());
+  });
+
+  it("hides Google switches, Inbox updates and Weekly email from non-owners in Settings", () => {
+    state.owner = false;
+    state.features = new Set();
+    const html = render(createElement(SettingsPage));
+    expect(html).not.toContain("Google (Inbox scan");
+    expect(html).not.toContain("/settings/inbox");
+    expect(html).not.toContain("/settings/weekly-email");
+
+    state.owner = true;
+    state.features = new Set(["google"]);
+    const ownerHtml = render(createElement(SettingsPage));
+    expect(ownerHtml).toContain("Google (Inbox scan");
+    expect(ownerHtml).toContain("/settings/inbox");
+    expect(ownerHtml).toContain("/settings/weekly-email");
+  });
+
+  it("degrades Inbox and Weekly email settings pages cleanly when google is off", () => {
+    state.features = new Set();
+    expect(render(createElement(InboxSettingsPage))).not.toContain("INBOX-SETTINGS");
+    expect(render(createElement(WeeklyEmailPage))).not.toContain("WEEKLY-SETTINGS");
+    expect(render(createElement(InboxBanner))).toBe("");
+
+    state.features = new Set(["google"]);
+    expect(render(createElement(InboxSettingsPage))).toContain("INBOX-SETTINGS");
+    expect(render(createElement(WeeklyEmailPage))).toContain("WEEKLY-SETTINGS");
+  });
+});
+
+describe("4. Dark mode default with explicit System choice", () => {
+  const runThemeScript = (stored: string | null, prefersLight = true) => {
+    const dataset: Record<string, string> = {};
+    const meta = { content: "#3d1a78", setAttribute: (_k: string, v: string) => { meta.content = v; } };
+    const doc = {
+      documentElement: { dataset },
+      querySelector: (sel: string) => (sel.includes("theme-color") ? meta : null),
+    };
+    const localStorage = { getItem: () => stored };
+    const matchMedia = () => ({ matches: prefersLight });
+    new Function("document", "localStorage", "matchMedia", themeScript)(doc, localStorage, matchMedia);
+    return { theme: dataset.theme, meta: meta.content };
+  };
+
+  it("defaults to dark when nothing is saved, even when the OS prefers light", () => {
+    expect(runThemeScript(null, true)).toEqual({ theme: "dark", meta: "#3d1a78" });
+    expect(runThemeScript("bogus", true)).toEqual({ theme: "dark", meta: "#3d1a78" });
+  });
+
+  it("honors explicit light, dark, and system (removing data-theme for system)", () => {
+    expect(runThemeScript("light", false)).toEqual({ theme: "light", meta: "#f5f6f8" });
+    expect(runThemeScript("dark", true)).toEqual({ theme: "dark", meta: "#3d1a78" });
+    expect(runThemeScript("system", true)).toEqual({ theme: undefined, meta: "#f5f6f8" });
+    expect(runThemeScript("system", false)).toEqual({ theme: undefined, meta: "#3d1a78" });
+  });
+
+  it("SSR html defaults to data-theme=dark and dark themeColor so there is no light flash", () => {
+    const layout = read("app/layout.tsx");
+    expect(layout).toContain('data-theme="dark"');
+    expect(layout).toContain('themeColor: "#3d1a78"');
+  });
+});
+
+describe("5, 6, 7. Honest Tabs list, Long Term always on, Chess archivable & starts archived", () => {
+  it("Settings > Tabs and its 'N shown · N archived' count list only tabs a non-owner can actually have", () => {
+    state.owner = false;
+    state.archived = new Set(["chess", "talos", "learning", "behavioral"]);
+    const visible = visibleTabSections(false).flatMap((s) => s.keys);
+    for (const k of OWNER_ONLY_TABS) expect(visible).not.toContain(k);
+    expect(visible).not.toContain("longterm");
+    expect(visible).toContain("chess");
+
+    const settingsHtml = render(createElement(SettingsPage));
+    expect(settingsHtml).toContain(`${visible.length - 1} shown · 1 archived`);
+
+    const tabsHtml = render(createElement(TabsSettingsPage));
+    expect(tabsHtml.match(/role="switch"/g)).toHaveLength(visible.length);
+    expect(tabsHtml).not.toContain('aria-label="Long Term on"');
+    expect(tabsHtml).not.toContain("Talos Improvements");
+    expect(tabsHtml).not.toContain("Learning");
+    expect(tabsHtml).not.toContain("Behavioral Mocks");
+    expect(tabsHtml).toContain('aria-label="Chess on"');
+  });
+
+  it("Long Term cannot be archived anywhere", () => {
+    expect(ARCHIVABLE.some((t) => (t.key as string) === "longterm")).toBe(false);
+    expect(TAB_SECTIONS.flatMap((s) => s.keys as string[])).not.toContain("longterm");
+    expect(CHAT_TABS.some((t) => (t.key as string) === "longterm")).toBe(false);
+    expect(longtermExport.archive).toBeUndefined();
+
+    const longTermHtml = render(createElement(LongTermScreen));
+    expect(longTermHtml).not.toContain("Archive Long Term");
+
+    const obTabsHtml = render(createElement(TabsStep, { saved: [], intents: [], onDone: () => {} }));
+    expect(obTabsHtml).toContain("Long Term");
+    expect(obTabsHtml).toContain("Always on");
+  });
+
+  it("Chess is archivable, out of chat chips, and starts archived in provision_user", () => {
+    expect(ARCHIVABLE.some((t) => t.key === "chess")).toBe(true);
+    expect(TAB_SECTIONS.flatMap((s) => s.keys)).toContain("chess");
+    expect(CHAT_TABS.some((t) => (t.key as string) === "chess")).toBe(false);
+    expect(chessExport.archive).toBe("chess");
+    expect(shownExports(new Set(), false).some((e) => e.key === "chess")).toBe(true);
+
+    const migration = read("supabase/migrations/20261213210000_settings_simple.sql");
+    expect(migration).toContain("insert into public.settings (user_id, archived_tabs) values (p_user, array['chess']) on conflict do nothing;");
+    expect(migration).toContain("'google', 'plaid', 'portfolio', 'custom_tools'");
+    expect(migration).toContain("array_remove(archived_tabs, 'longterm')");
+  });
+});

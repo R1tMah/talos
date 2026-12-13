@@ -44,8 +44,8 @@ describe("startingPicks with answers", () => {
   it("lets the last visit's picks win over the answers", () => {
     expect(startingPicks(["runs", "weight", "nutrition"], ["job"])).toEqual(["runs"]);
   });
-  it("starts someone with no answers (past the step before it existed) with Long Term, as before", () => {
-    expect(startingPicks([], [])).toEqual(["longterm"]);
+  it("starts someone with no answers (past the step before it existed) with no optional picks (Long Term is always on)", () => {
+    expect(startingPicks([], [])).toEqual([]);
   });
 });
 

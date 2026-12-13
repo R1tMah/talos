@@ -17,6 +17,7 @@
 // takes the spending with it (the food_log_sync_spending trigger).
 
 import { describeAction, mealsUsing, type ActionRow } from "@/lib/actionText";
+import { WRITE_JOURNAL_ENTRY_TOOL } from "./customJournals";
 import { ADD_JOURNAL_ENTRY_TOOL } from "./journal";
 import type { ConnectorTool, ToolOutcome } from "./types";
 
@@ -58,7 +59,9 @@ const refused = (reason: string, code: string): ToolOutcome => ({ status: "refus
 export function inScope(a: Meta, byId = false): boolean {
   if (!a.row_id || !(UNDO_TABLES as readonly string[]).includes(a.table_name)) return false;
   if (a.table_name === "notes") {
-    return a.note_kind === "talos" || (byId && a.tool === ADD_JOURNAL_ENTRY_TOOL && (a.note_kind === "journal" || a.note_kind === "personal"));
+    return a.note_kind === "talos"
+      || (byId && a.tool === ADD_JOURNAL_ENTRY_TOOL && (a.note_kind === "journal" || a.note_kind === "personal"))
+      || (byId && a.tool === WRITE_JOURNAL_ENTRY_TOOL && a.note_kind === "custom");
   }
   if (a.table_name === "spending") return a.finance_id == null;
   return true;
@@ -70,7 +73,7 @@ export const undoLastTool: ConnectorTool = {
   description:
     "Undo a TALOS write of the kind this connector makes (weight, food, saved meal or food, spending, Talos Improvement, reminder, application, callback or note, LeetCode or redo queue, chess game note), the same Undo as TALOS chat's button. " +
     "which: an action_id from a receipt (preferred), or 'last' for the most recent such write. " +
-    "A journal entry add_journal_entry saved is undone only by its receipt's action_id: 'last' skips journals. " +
+    "A journal entry add_journal_entry or write_journal_entry saved is undone only by its receipt's action_id: 'last' skips journals. " +
     "Works on entries logged from TALOS chat, the website or this connector. Undoing an undo is a redo. " +
     "Returns saved with a receipt, or refused with the reason (already undone, changed since, a saved food a saved meal uses, not a kind this connector undoes).",
   annotations: { readOnlyHint: false, destructiveHint: true },

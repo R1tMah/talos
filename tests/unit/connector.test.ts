@@ -621,7 +621,7 @@ describe("the MCP endpoint", () => {
       "week_overview", "period_overview", "day_rows", "lift_history",
       "list_saved_foods", "save_saved_food", "log_spending", "update_spending", "spending_totals", "add_talos_improvement", "add_journal_entry", "add_reminder", "list_reminders", "complete_reminder",
       "add_application", "update_application_status", "log_callback", "log_leetcode", "list_redo_queue", "add_to_redo_queue", "clear_redo_item",
-      "interview_day_sheet", "add_callback_note", "recent_chess_games", "chess_game_moves", "write_chess_note", "propose_tool", "list_custom_tools", "talos_schema",
+      "interview_day_sheet", "add_callback_note", "recent_chess_games", "chess_game_moves", "write_chess_note", "write_journal_entry", "read_journal_entries", "propose_tool", "list_custom_tools", "talos_schema",
     ]);
     // Reads say so, and only reads.
     const readOnly = Object.fromEntries(tools.map((t: { name: string; annotations: { readOnlyHint: boolean } }) => [t.name, t.annotations.readOnlyHint]));
@@ -633,6 +633,7 @@ describe("the MCP endpoint", () => {
       add_application: false, update_application_status: false, log_callback: false, log_leetcode: false, list_redo_queue: true,
       add_to_redo_queue: false, clear_redo_item: false, interview_day_sheet: true, add_callback_note: false,
       recent_chess_games: true, chess_game_moves: true, write_chess_note: false,
+      write_journal_entry: false, read_journal_entries: true,
       propose_tool: false, list_custom_tools: true, talos_schema: true,
     });
     for (const t of tools) {

@@ -9,9 +9,11 @@ import { createClient } from "@/utils/supabase/client";
 
 // Supabase lets one address ask for a new code once a minute by default.
 const RESEND_SECONDS = 60;
+// Must match the hosted project's Email OTP length (Authentication > Providers > Email), which is 8.
+const CODE_DIGITS = 8;
 
 /**
- * Signup and sign-in, one screen: an email gets a 6-digit code, or Continue with Google.
+ * Signup and sign-in, one screen: an email gets an 8-digit code, or Continue with Google.
  * The code comes first on iPhone, where it fills from Mail above the keyboard; Google comes
  * first elsewhere (`googleFirst`). `next` is where to go once signed in.
  */
@@ -101,33 +103,33 @@ export function SignupScreen({ googleFirst, next, initialError, onPassword }: { 
           <TalosAvatar size={56} />
           <h1>Check your email</h1>
           <p>
-            We sent a 6-digit code to <b>{sentTo}</b>. It can take a minute.
+            We sent a {CODE_DIGITS}-digit code to <b>{sentTo}</b>. It can take a minute.
           </p>
         </div>
         <form
           className="card ob-card"
           onSubmit={(e) => {
             e.preventDefault();
-            if (code.length === 6) verify(code);
+            if (code.length === CODE_DIGITS) verify(code);
           }}
         >
           <input
             ref={codeRef}
             className="input ob-code"
-            aria-label="6-digit code"
+            aria-label={`${CODE_DIGITS}-digit code`}
             autoComplete="one-time-code"
             inputMode="numeric"
             pattern="[0-9]*"
-            maxLength={6}
+            maxLength={CODE_DIGITS}
             value={code}
             onChange={(e) => {
-              const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
+              const digits = e.target.value.replace(/\D/g, "").slice(0, CODE_DIGITS);
               setCode(digits);
-              if (digits.length === 6) verify(digits);
+              if (digits.length === CODE_DIGITS) verify(digits);
             }}
           />
           {error && <p className="ob-error" role="alert">{error}</p>}
-          <button type="submit" className="btn btn-primary btn-block" disabled={busy || code.length !== 6}>
+          <button type="submit" className="btn btn-primary btn-block" disabled={busy || code.length !== CODE_DIGITS}>
             {busy ? "Checking…" : "Continue"}
           </button>
           <div className="ob-actions">

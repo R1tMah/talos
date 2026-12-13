@@ -4,6 +4,7 @@ import { ArchiveButton, ArchivedBar } from "./TabArchive";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { fmtDay, fmtDow, logicalToday } from "@/lib/date";
 import { notesApi, useNotes, type NoteKind } from "@/lib/notesData";
+import type { ExportDef } from "@/lib/exports/ExportDef";
 import { SwipeRow } from "./DataTable";
 import { FullScreenEditor } from "./Editor";
 import { IconCheck } from "./Icons";
@@ -28,9 +29,18 @@ interface Draft {
  * where the header's back arrow goes.
  */
 export function NotepadScreen({
-  kind, title, checkable, switcher, back = "/tabs",
-}: { kind: NoteKind; title: string; checkable?: boolean; switcher?: ReactNode; back?: string }) {
-  const { rows, failed, reload } = useNotes(kind);
+  kind, journalId, exportDef, headerActions, title, checkable, switcher, back = "/tabs",
+}: {
+  kind: NoteKind;
+  journalId?: string | null;
+  exportDef?: ExportDef;
+  headerActions?: ReactNode;
+  title: string;
+  checkable?: boolean;
+  switcher?: ReactNode;
+  back?: string;
+}) {
+  const { rows, failed, reload } = useNotes(kind, journalId);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState(false);
   const [copied, setCopied] = useState<"" | "Copied" | "Failed">("");
@@ -50,10 +60,10 @@ export function NotepadScreen({
     if (d.text === d.saved) return d;
     // A new entry with nothing in it is simply not created.
     if (d.id === null && !d.text.trim()) return d;
-    const res = d.id === null ? await notesApi.add(kind, d.date, d.text) : await notesApi.setBody(d.id, d.text);
+    const res = d.id === null ? await notesApi.add(kind, d.date, d.text, journalId) : await notesApi.setBody(d.id, d.text);
     if (res.status !== "saved") return null;
     return { ...d, id: d.id ?? res.id ?? null, saved: d.text };
-  }, [kind]);
+  }, [kind, journalId]);
 
   // iOS fires visibilitychange when switching apps or locking the phone.
   useEffect(() => {
@@ -100,11 +110,29 @@ export function NotepadScreen({
   // Open entries first, then done; newest first within each (the stable sort keeps the query's order).
   const shown = checkable ? [...rows].sort((a, b) => Number(a.done) - Number(b.done)) : rows;
 
+  const builtInTab = kind === "custom" ? null : kind;
+
   return (
     <main className="screen">
-      <ScreenHeader title={title} back={back} right={<><ArchiveButton tab={kind} /><ExportButton tab={kind} /></>} />
+      <ScreenHeader
+        title={title}
+        back={back}
+        right={
+          builtInTab ? (
+            <>
+              <ArchiveButton tab={builtInTab} />
+              <ExportButton tab={builtInTab} />
+            </>
+          ) : (
+            <>
+              {headerActions}
+              {exportDef && <ExportButton def={exportDef} />}
+            </>
+          )
+        }
+      />
       {switcher}
-      <ArchivedBar tab={kind} />
+      {builtInTab && <ArchivedBar tab={builtInTab} />}
       {rows.length === 0 ? (
         <div className="card">
           <EmptyState text="No entries." onAdd={create} />

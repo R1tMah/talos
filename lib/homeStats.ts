@@ -26,6 +26,8 @@ export interface HomeStats {
   callbacks: Record<string, number>;
   /** Live notepad entries per kind: count and latest logical date. Talos counts only entries not checked off. */
   notes: Record<"personal" | "content" | "journal" | "talos" | "sysdesign" | "aiassisted", { n: number; last: string | null }>;
+  /** Live custom journal entries keyed by journal_id: count and latest logical date. */
+  customNotes: Record<string, { n: number; last: string | null }>;
   /** Finished workouts this logical week, and the latest one. */
   lifts: { week: number; last: { plan: string; date: string } | null };
   /** Runs this logical week: count and miles; plus the latest run. */
@@ -57,7 +59,7 @@ export function useHomeStats() {
       db.from("redo_queue").select("id", { count: "exact", head: true }),
       db.from("applications").select("status").is("deleted_at", null),
       db.from("callback_counts").select("*"),
-      db.from("notes").select("kind, logical_date, done_at").is("deleted_at", null),
+      db.from("notes").select("kind, journal_id, logical_date, done_at").is("deleted_at", null),
       db.from("workout_history").select("logical_date, plan_name").eq("status", "done")
         .order("logical_date", { ascending: false }).order("started_at", { ascending: false }).limit(30),
       db.from("runs").select("logical_date, distance_mi, duration_sec").is("deleted_at", null)
@@ -73,11 +75,18 @@ export function useHomeStats() {
         return r ? { avg: Number(r.avg_lb), n: Number(r.n) } : null;
       };
       const count = (rows: { dimension: string; n: number }[], dim: string) => rows.find((r) => r.dimension === dim)?.n ?? 0;
-      const pad = (rows: { kind: string; logical_date: string; done_at: string | null }[], kind: string, openOnly = false) => {
+      const pad = (rows: { kind: string; journal_id: string | null; logical_date: string; done_at: string | null }[], kind: string, openOnly = false) => {
         const mine = rows.filter((r) => r.kind === kind);
         const dates = mine.map((r) => r.logical_date).sort();
         return { n: openOnly ? mine.filter((r) => r.done_at == null).length : dates.length, last: dates.at(-1) ?? null };
       };
+      const customNotes: Record<string, { n: number; last: string | null }> = {};
+      for (const r of notes.data) {
+        if (r.kind !== "custom" || !r.journal_id) continue;
+        const cur = customNotes[r.journal_id];
+        const last = !cur?.last || r.logical_date > cur.last ? r.logical_date : cur.last;
+        customNotes[r.journal_id] = { n: (cur?.n ?? 0) + 1, last };
+      }
       setFailed(false);
       setData({
         weight: {
@@ -107,6 +116,7 @@ export function useHomeStats() {
           sysdesign: pad(notes.data, "sysdesign"),
           aiassisted: pad(notes.data, "aiassisted"),
         },
+        customNotes,
         runs: (() => {
           const week = runs.data.filter((r) => r.logical_date >= thisWeek && r.logical_date <= today);
           const r0 = runs.data[0];

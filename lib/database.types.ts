@@ -1143,6 +1143,33 @@ export type Database = {
         Update: { enabled?: boolean; id?: number; last_error?: string | null; last_scanned_at?: string | null; started_at?: string; updated_at?: string; user_id?: string }
         Relationships: []
       }
+      journals: {
+        Row: {
+          created_at: string
+          deleted_at: string | null
+          id: string
+          name: string
+          position: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          name: string
+          position: number
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          name?: string
+          position?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       pending_inbox_updates: {
         Row: {
           application_id: string | null
@@ -1529,6 +1556,7 @@ export type Database = {
           deleted_at: string | null
           done_at: string | null
           id: string
+          journal_id: string | null
           kind: string
           logical_date: string
           user_id: string
@@ -1539,6 +1567,7 @@ export type Database = {
           deleted_at?: string | null
           done_at?: string | null
           id?: string
+          journal_id?: string | null
           kind: string
           logical_date: string
           user_id?: string
@@ -1549,6 +1578,7 @@ export type Database = {
           deleted_at?: string | null
           done_at?: string | null
           id?: string
+          journal_id?: string | null
           kind?: string
           logical_date?: string
           user_id?: string
@@ -3298,7 +3328,9 @@ export type Database = {
       move_spend_category: { Args: { p_id: string; p_by: number; p_tool?: string }; Returns: Json }
       spend_category_for: { Args: { p_key: string }; Returns: string }
       add_application_status: { Args: { p_name: string; p_tool?: string }; Returns: Json }
+      remove_journal: { Args: { p_id: string; p_tool?: string }; Returns: Json }
       rename_application_status: { Args: { p_id: string; p_name: string; p_tool?: string }; Returns: Json }
+      rename_journal: { Args: { p_id: string; p_name: string; p_tool?: string }; Returns: Json }
       remove_application_status: { Args: { p_id: string; p_tool?: string }; Returns: Json }
       move_application_status: { Args: { p_id: string; p_by: number; p_tool?: string }; Returns: Json }
       application_status_name: { Args: { p_status: string }; Returns: string }
@@ -3370,10 +3402,12 @@ export type Database = {
         }
         Returns: Json
       }
+      add_journal: { Args: { p_name: string; p_tool?: string }; Returns: Json }
       add_note: {
         Args: {
           p_body: string
           p_date: string
+          p_journal_id?: string
           p_kind: string
           p_tool?: string
         }

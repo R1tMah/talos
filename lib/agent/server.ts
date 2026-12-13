@@ -36,7 +36,7 @@ export async function userDb(): Promise<Db | null> {
 }
 
 export async function loadCtx(db: Db, text: string): Promise<{ ctx: Ctx; threshold: number } | null> {
-  const [settings, meals, foods, items, spends, categories, statuses, experienceCategories, features, owner] = await Promise.all([
+  const [settings, meals, foods, items, spends, categories, statuses, experienceCategories, features, owner, journals] = await Promise.all([
     db.from("settings").select("timezone, confidence_threshold, archived_tabs").eq("id", 1).single(),
     db.from("saved_meals").select("id, name, aliases, portion_unit, price").is("deleted_at", null).order("name"),
     db.from("foods").select("id, name, aliases, serving_unit").is("deleted_at", null).order("name"),
@@ -47,6 +47,7 @@ export async function loadCtx(db: Db, text: string): Promise<{ ctx: Ctx; thresho
     loadOwnerList(db, "experience"),
     db.from("user_features").select("feature").eq("enabled", true),
     db.rpc("is_owner"),
+    db.from("journals").select("id, name").is("deleted_at", null).order("position").order("id"),
   ]);
   if (settings.error || meals.error || foods.error || items.error) return null;
   // Saved meals and saved spendings linked to each other (logging either logs both). A link to
@@ -80,6 +81,7 @@ export async function loadCtx(db: Db, text: string): Promise<{ ctx: Ctx; thresho
       ...(categories ? { spendCategories: categories } : {}),
       ...(statuses ? { statuses } : {}),
       ...(experienceCategories ? { experienceCategories } : {}),
+      ...(journals.data ? { customJournals: journals.data.map((j) => ({ id: j.id, name: j.name })) } : {}),
     },
   };
 }

@@ -18,13 +18,14 @@ const failure = (e: unknown) => (e instanceof ExportError ? e.message : "");
  * lib/exports: the sheet reads the tab's whole history when it opens, whatever the screen
  * has loaded.
  */
-export function ExportButton({ tab, variant = "icon" }: {
-  tab: ExportKey;
+export function ExportButton({ tab, def, variant = "icon" }: {
+  tab?: ExportKey;
+  def?: ExportDef;
   /** "icon" for a header, "button" for a full-width Export button at the bottom of a screen. */
   variant?: "icon" | "button";
 }) {
-  const def: ExportDef = EXPORTS.find((e) => e.key === tab)!;
-  const { addon, option, order, label: title } = def;
+  const resolved: ExportDef = def ?? EXPORTS.find((e) => e.key === tab)!;
+  const { addon, option, order, label: title } = resolved;
   const [open, setOpen] = useState(false);
   const [copy, setCopy] = useState<"" | "Copied" | "Failed">("");
   const [fetched, setFetched] = useState<Loaded | "loading" | "failed" | null>(null);
@@ -60,7 +61,7 @@ export function ExportButton({ tab, variant = "icon" }: {
     setOptProgress("");
     setOptFailedWith("");
     if (!on) return;
-    const t = await def
+    const t = await resolved
       .load({ option: true, progress: (text) => req === optReq.current && setOptProgress(text) })
       .catch((e: unknown) => (req === optReq.current && setOptFailedWith(failure(e)), null));
     if (req === optReq.current) setOpt(t ?? "failed");
@@ -78,14 +79,14 @@ export function ExportButton({ tab, variant = "icon" }: {
     setFetched("loading");
     setProgress("");
     setFailedWith("");
-    def.load({ progress: (text) => current && setProgress(text) }).then(
+    resolved.load({ progress: (text) => current && setProgress(text) }).then(
       (t) => current && setFetched(t),
       (e: unknown) => current && (setFailedWith(failure(e)), setFetched("failed")),
     );
     return () => {
       current = false;
     };
-  }, [open, def, attempt]);
+  }, [open, resolved, attempt]);
 
   const base = fetched && typeof fetched === "object" ? fetched : undefined;
   // With the option on, only its fuller export is used; until it loads (or if it fails) nothing is exported.
@@ -116,7 +117,7 @@ export function ExportButton({ tab, variant = "icon" }: {
   };
   // The added tab has different columns, so it's its own file rather than more rows.
   const downloadCsv = () => {
-    save(csv(), tab);
+    save(csv(), resolved.key);
     if (added && addon) setTimeout(() => save(toCsv(added), addon.key), 300);
   };
 

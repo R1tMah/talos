@@ -5,8 +5,8 @@ import type { NoteKind } from "../notesData";
 import { tabLabel } from "../tabs";
 import { rowsOrThrow } from "./rowsOrThrow";
 
-/** A notepad's entries (one `notes.kind`), newest first, each entry's text under its date. */
-export async function notepadExport(kind: NoteKind): Promise<{ table: TabExport }> {
+/** A notepad's entries (one built-in `notes.kind`), newest first, each entry's text under its date. */
+export async function notepadExport(kind: Exclude<NoteKind, "custom">): Promise<{ table: TabExport }> {
   const rows = rowsOrThrow(
     await createClient().from("notes").select("*").eq("kind", kind).is("deleted_at", null)
       .order("logical_date", { ascending: false }).order("created_at", { ascending: false }),

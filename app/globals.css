@@ -918,6 +918,36 @@ html.kb-open .tabbar {
   color: var(--text);
 }
 
+.seg-scroll {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 2px;
+}
+
+.seg-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.seg-scroll button {
+  flex: 1 0 auto;
+  padding: 0 var(--s-3);
+  white-space: nowrap;
+}
+
+.journals-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.journals-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+
 /* ============================================================
    StatCard / summary strip
    ============================================================ */

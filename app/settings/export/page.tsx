@@ -5,8 +5,11 @@ import { ScreenHeader } from "@/components/ui";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { todayISO } from "@/lib/date";
 import { assembleExport, loadSection, planExport, type Job, type JobResult } from "@/lib/exportAll";
-import { EXPORTS, type ExportKey } from "@/lib/exports";
+import { customJournalExport } from "@/lib/customJournalExport";
+import { EXPORTS } from "@/lib/exports";
+import type { ExportDef } from "@/lib/exports/ExportDef";
 import { useFeatures } from "@/lib/features/useFeatures";
+import { useJournals } from "@/lib/journalsData";
 import { shownExports } from "@/lib/shownExports";
 import { useDataChanged } from "@/lib/undo";
 import { useIsOwner } from "@/lib/useIsOwner";
@@ -22,12 +25,21 @@ export default function ExportAllPage() {
   const tabs = useArchivedTabs();
   const features = useFeatures();
   const owner = useIsOwner();
-  const shown = useMemo(() => shownExports(features, owner), [features, owner]);
+  const { rows: customJournalRows } = useJournals();
+  const shown = useMemo(() => {
+    const base: ExportDef[] = [...shownExports(features, owner)];
+    const customDefs = (customJournalRows ?? []).map(customJournalExport);
+    if (!customDefs.length) return base;
+    const afterContent = base.findIndex((e) => e.key === "content");
+    const insertAt = afterContent >= 0 ? afterContent + 1 : base.length;
+    base.splice(insertAt, 0, ...customDefs);
+    return base;
+  }, [features, owner, customJournalRows]);
   // If archived tabs can't be read, offer every tab (as chat's chips do) rather than wait forever.
   const archived = tabs.archived ?? (tabs.failed ? new Set<never>() : null);
-  const [picked, setPicked] = useState<Set<ExportKey>>(new Set());
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   // Off each time, as on the tab's own sheet.
-  const [options, setOptions] = useState<Set<ExportKey>>(new Set());
+  const [options, setOptions] = useState<Set<string>>(new Set());
   const [results, setResults] = useState<Record<string, JobResult>>({});
   // Failed sections the owner chose to leave out ("Copy without them"); any other failure blocks Copy.
   const [skip, setSkip] = useState<Set<string>>(new Set());
@@ -36,22 +48,23 @@ export default function ExportAllPage() {
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(PICKED_KEY) ?? "[]") as string[];
-      setPicked(new Set(EXPORTS.filter((e) => saved.includes(e.key)).map((e) => e.key)));
+      const known = new Set([...EXPORTS.map((e) => e.key as string), ...(customJournalRows ?? []).map((j) => `journal-${j.id}`)]);
+      setPicked(new Set(saved.filter((k) => known.has(k))));
     } catch {}
-  }, []);
+  }, [customJournalRows]);
 
-  const pick = (next: Set<ExportKey>) => {
+  const pick = (next: Set<string>) => {
     setPicked(next);
     try {
       localStorage.setItem(PICKED_KEY, JSON.stringify([...next]));
     } catch {}
   };
-  const toggle = (k: ExportKey) => {
+  const toggle = (k: string) => {
     const next = new Set(picked);
     if (!next.delete(k)) next.add(k);
     pick(next);
   };
-  const toggleOption = (k: ExportKey) => {
+  const toggleOption = (k: string) => {
     const next = new Set(options);
     if (!next.delete(k)) next.add(k);
     setOptions(next);

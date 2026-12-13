@@ -22,6 +22,7 @@ import { CADENCES, cadenceIn, priceLabel, type Cadence } from "@/lib/subscriptio
 import { DEFAULT_EXPERIENCE_ROWS } from "@/lib/experiences";
 import { appliedStatus, DEFAULT_STATUS_ROWS, statusOf } from "@/lib/applicationStatuses";
 import { liveMatch, liveNames, type ListRow } from "@/lib/ownerLists";
+import { findCustomJournal, matchCustomJournalPrefix, type CustomJournal } from "@/lib/journals";
 import { mealSpend, type LinkedSpend } from "@/lib/savedSpendLinks";
 
 export type Db = SupabaseClient<Database>;
@@ -71,6 +72,8 @@ export interface Ctx {
   experienceCategories?: ListRow[];
   /** The switches that are on (user_features). Tools in TOOL_FEATURE are offered only while theirs is; none when unset. */
   features?: ReadonlySet<Feature>;
+  /** User-created custom journals (public.journals), for prefix routing and add_note. */
+  customJournals?: CustomJournal[];
 }
 
 export interface SavedSpendRow {
@@ -279,9 +282,12 @@ export const saveNewFood = (
 // ---- Notes and reminders writes ----------------------------------------------------------
 // Shared with the Claude connector (lib/connector/notes.ts, reminders.ts). The text is saved as given.
 
-/** A note of one kind (content, journal, personal, talos). */
-export const saveNote = (db: Db, a: { kind: unknown; date: unknown; body: unknown }, tool: string) =>
-  rpc(db, "add_note", { p_kind: a.kind, p_date: a.date, p_body: a.body, p_tool: tool });
+/** A note of one kind (content, journal, personal, talos, or custom with journalId). */
+export const saveNote = (db: Db, a: { kind: unknown; date: unknown; body: unknown; journalId?: string | null }, tool: string) =>
+  rpc(db, "add_note", {
+    p_kind: a.kind, p_date: a.date, p_body: a.body, p_tool: tool,
+    ...(a.journalId ? { p_journal_id: a.journalId } : {}),
+  });
 
 /** A general reminder. `surface` is its "show from" day (a long-term reminder); left out, it's an ordinary one. */
 export const saveReminder = (db: Db, a: { body: unknown; due: unknown; date: unknown; surface?: unknown }, tool: string) =>
@@ -1256,7 +1262,20 @@ const addNote: ToolDef = {
       },
     },
   },
-  async check(input, ctx) {
+  async check(input, ctx): Promise<Check> {
+    const custom = findCustomJournal(ctx.customJournals ?? [], input.kind);
+    if (custom) {
+      const span = verbatim(input.text, ctx.text);
+      const m = matchCustomJournalPrefix(ctx.text, [custom]);
+      const body = span ?? (m ? m.body : ctx.text);
+      if (!body.trim()) return { status: "invalid", detail: "The note is empty." };
+      return {
+        status: "ready",
+        resolved: { kind: "custom", journal_id: custom.id, journal_name: custom.name, date: ctx.today, body },
+        fields: [["Journal", custom.name], ["Text", body]],
+        warnings: [],
+      };
+    }
     const kind = input.kind === "journal" || input.kind === "personal" || input.kind === "talos" ? input.kind : "content";
     // The owner's own words: the model's span if it appears verbatim in the message
     // (needed when the note shares a message with other items), else the whole
@@ -1273,12 +1292,16 @@ const addNote: ToolDef = {
     };
   },
   async commit(r, db) {
-    const out = await saveNote(db, { kind: r.kind, date: r.date, body: r.body }, "add_note");
+    const journalId = typeof r.journal_id === "string" ? r.journal_id : null;
+    const out = await saveNote(db, { kind: r.kind, date: r.date, body: r.body, journalId }, "add_note");
     if (out?.status !== "saved") return { status: "failed" };
     const body = String(r.body);
+    const prefix = r.kind === "custom" && typeof r.journal_name === "string"
+      ? r.journal_name
+      : ({ journal: "Work journal", personal: "Personal journal", talos: "Talos improvement" }[String(r.kind)] ?? "Content idea");
     return {
       status: "saved",
-      label: `${{ journal: "Work journal", personal: "Personal journal", talos: "Talos improvement" }[String(r.kind)] ?? "Content idea"}: ${body.length > 60 ? `${body.slice(0, 60)}…` : body}`,
+      label: `${prefix}: ${body.length > 60 ? `${body.slice(0, 60)}…` : body}`,
       actionId: out.action_id ?? null,
     };
   },

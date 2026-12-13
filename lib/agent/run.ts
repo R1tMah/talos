@@ -7,6 +7,7 @@
 
 import type Anthropic from "@anthropic-ai/sdk";
 import { fmtDay } from "@/lib/date";
+import { matchCustomJournalPrefix } from "@/lib/journals";
 import { CHAT_TABS, type TabKey } from "@/lib/tabs";
 import { archivedMessage, loadArchived, tabOf } from "./archive";
 import { learnedTab, loadPastPicks, suggest } from "./learned";
@@ -79,9 +80,11 @@ export function preRoute(ctx: Ctx): Call[] | null {
   // Just "leetcode" / "leetcode problem": ask for the problem's name.
   if (BARE_LEETCODE.test(t)) return [{ name: "log_leetcode", input: { title: null, confidence: 1 } }];
 
-  // "content idea: ..." / "journal: ..."
+  // "content idea: ..." / "journal: ..." / "<custom journal>: ..."
   const n = t.match(NOTE_PREFIX);
   if (n) return [{ name: "add_note", input: { kind: noteKind(n[1]), text: null, confidence: 1 } }];
+  const cj = matchCustomJournalPrefix(ctx.text, ctx.customJournals ?? []);
+  if (cj) return [{ name: "add_note", input: { kind: cj.journal.name, text: null, confidence: 1 } }];
 
   return null;
 }
@@ -202,6 +205,9 @@ export async function callModel(ctx: Ctx, only?: readonly string[]): Promise<Cal
         .map((s) => `- ${s.name} (${s.amount == null ? "amount varies" : `$${s.amount.toFixed(2)}`}, ${s.category})${s.aliases.length ? `; aliases: ${s.aliases.join(", ")}` : ""}${s.meal ? `; logs both with saved meal ${s.meal.name}` : ""}`)
         .join("\n")
     : "(none)";
+  const customJournals = ctx.customJournals?.length
+    ? `\nCustom journals: ${ctx.customJournals.map((j) => j.name).join(", ")}`
+    : "";
   try {
     const res = await callClaude(ctx.db, 20_000, (c) => c.messages.create({
       model: MODEL,
@@ -220,7 +226,7 @@ export async function callModel(ctx: Ctx, only?: readonly string[]): Promise<Cal
       messages: [
         {
           role: "user",
-          content: `<context>\nToday: ${ctx.today} (${fmtDay(ctx.today)})${ctx.clock ? `\nNow: ${ctx.clock}` : ""}\nSaved meals:\n${meals}\nFoods:\n${foods}\nSaved spendings:\n${spends}${
+          content: `<context>\nToday: ${ctx.today} (${fmtDay(ctx.today)})${ctx.clock ? `\nNow: ${ctx.clock}` : ""}\nSaved meals:\n${meals}\nFoods:\n${foods}\nSaved spendings:\n${spends}${customJournals}${
             ctx.tab ? `\nTab: the owner filed this message under ${CHAT_TABS.find((t) => t.key === ctx.tab)!.label}.` : ""
           }\n</context>\n\n<message>\n${ctx.text}\n</message>`,
         },

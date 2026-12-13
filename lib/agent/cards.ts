@@ -47,7 +47,28 @@ export type ChatCard =
   // + form, on `tab` when the message or chip named one.
   | { kind: "quick_log"; tab?: ChatTab }
   // After food is logged: that day's totals against its targets, read from the database (no model).
-  | { kind: "left"; date: string; cal: number; calTarget: number; protein: number; proteinTarget: number };
+  | { kind: "left"; date: string; cal: number; calTarget: number; protein: number; proteinTarget: number }
+  // Zero-LLM status read: today's totals or 7-day overview from the database.
+  | {
+      kind: "today_status";
+      date: string;
+      nutrition?: { calories: number; protein: number; entries: number; estimates: number } | null;
+      targets?: { calories: number; protein: number } | null;
+      weight?: { lb: number; date: string } | null;
+      spending?: { category: string; total: number; entries: number } | null;
+    }
+  | {
+      kind: "week_status";
+      from: string;
+      to: string;
+      days: number;
+      weight?: { avgLb: number; entries: number } | null;
+      nutrition?: { daysLogged: number; avgCalories: number; avgProtein: number; calTarget?: number; proteinTarget?: number } | null;
+      gym?: { workouts: number; daysTrained: number } | null;
+      recruiting?: { applications?: number; callbacks?: number; href: string } | null;
+      leetcode?: { attempts: number; problems: number } | null;
+      spending?: { total: number; entries: number } | null;
+    };
 
 export interface ChatResponse {
   cards: ChatCard[];

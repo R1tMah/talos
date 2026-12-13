@@ -23,6 +23,9 @@ import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 import { AiOffError } from "@/lib/claude/AiOffError";
 import { quickLogRedirect } from "./quickLogRedirect";
 import { quickLogTab } from "./quickLogTab";
+import { matchStatusQuery } from "./matchStatusQuery";
+import { readTodayStatus } from "./readTodayStatus";
+import { readWeekStatus } from "./readWeekStatus";
 import { chainEventStarts, LONG_TERM_NAMED, MODEL_TOOLS, TOOLS, type Check, type Ctx, type Resolved } from "./tools";
 
 export const MODEL = "claude-haiku-5-5";
@@ -39,7 +42,7 @@ export interface Call {
 
 export interface RunResult {
   cards: ChatCard[];
-  route: "rule" | "model";
+  route: "rule" | "rule_read" | "model";
   calls: Call[];
 }
 
@@ -496,6 +499,14 @@ export async function run(ctx: Ctx, threshold: number, propose: Propose): Promis
       const calls: Call[] = [{ name: "add_note", input: { kind: ctx.tab, text: null, confidence: 1 } }];
       return { route: "rule", calls, cards: await decide(calls, ctx, threshold, propose) };
     }
+  }
+  const statusQuery = matchStatusQuery(ctx.text);
+  if (statusQuery) {
+    return {
+      route: "rule_read",
+      calls: [],
+      cards: [statusQuery === "today" ? await readTodayStatus(ctx) : await readWeekStatus(ctx)],
+    };
   }
   const ruled = preRoute(ctx);
   // A rule match outside the chosen tab ("168" under Runs) goes to the model instead.

@@ -6,6 +6,7 @@ import { fmtDay, fmtNum, logicalToday } from "@/lib/date";
 import { ChangeList } from "./ChangeList";
 import { IconAlert, IconCheck, IconQuestion, IconX } from "./Icons";
 import { OptionChip } from "./OptionChip";
+import { StatusCard } from "./StatusCard";
 
 export interface CardHandlers {
   undo: () => void;
@@ -196,6 +197,10 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
         </div>
       );
     }
+
+    case "today_status":
+    case "week_status":
+      return <StatusCard card={card} />;
 
     case "quick_log":
       return (

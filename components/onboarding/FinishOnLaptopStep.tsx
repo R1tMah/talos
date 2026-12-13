@@ -2,21 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { useAiOff } from "@/lib/ai/useAiOff";
-import { useArchivedTabs } from "@/lib/archivedTabs";
 import { useFeatures } from "@/lib/features/useFeatures";
-import { checklistItems } from "@/lib/onboarding/checklistItems";
+import { laptopExtras } from "@/lib/onboarding/laptopExtras";
 import { laptopLink } from "@/lib/onboarding/laptopLink";
 import type { OnboardingState } from "@/lib/onboarding/types";
 import { useChecklistFacts } from "@/lib/onboarding/useChecklistFacts";
 import { ChecklistRows } from "./ChecklistRows";
 
 /**
- * A phone's last screen: what's left needs a computer (the connector is added on the web, the
- * extension is Chrome's), so it lists that and gives the link to open there, by copy or, with
- * Google on and allowed to send, by email to themselves.
+ * A phone's last screen. Setup is finished; this says what a computer adds (the connector is
+ * added on the web, the extension is Chrome's) and gives the link to open there, by copy or,
+ * with Google on and allowed to send, by email to themselves.
  */
 export function FinishOnLaptopStep({ state, onDone }: { state: OnboardingState; onDone: () => void }) {
-  const { archived } = useArchivedTabs();
   const aiOff = useAiOff() === true;
   const features = useFeatures();
   const facts = useChecklistFacts("computer", state.checklistDone);
@@ -34,8 +32,7 @@ export function FinishOnLaptopStep({ state, onDone }: { state: OnboardingState; 
       .then((out: { canSend?: boolean }) => setCanEmail(out.canSend === true), () => {});
   }, [googleOn]);
 
-  // The extension saves to Applications: offered once Applications is known to be on.
-  const items = checklistItems("computer", archived !== null && !archived.has("applications"), aiOff);
+  const items = laptopExtras(aiOff);
 
   const copy = () =>
     navigator.clipboard.writeText(link).then(
@@ -54,9 +51,9 @@ export function FinishOnLaptopStep({ state, onDone }: { state: OnboardingState; 
 
   return (
     <section className="card ob-card">
-      <h2>Finish on your laptop</h2>
-      <p className="ob-note">{items.length ? "You can log from here now. These last steps need a computer:" : "You can log from here now, and on a computer too."}</p>
-      {items.length > 0 && <ChecklistRows items={items} facts={facts} links={false} />}
+      <h2>Also on a laptop (optional)</h2>
+      <p className="ob-note">You&rsquo;re all set. On a computer you can also:</p>
+      <ChecklistRows items={items} facts={facts} links={false} />
       <div className="ob-actions">
         <button type="button" className="btn btn-block" onClick={copy}>
           Copy link
@@ -73,8 +70,8 @@ export function FinishOnLaptopStep({ state, onDone }: { state: OnboardingState; 
         </p>
       )}
       <p className="ob-note">They&rsquo;re also in Settings → Setup checklist.</p>
-      <button type="button" className="btn btn-primary btn-block" onClick={onDone}>
-        Done
+      <button type="button" className="btn btn-primary btn-block ob-start" onClick={onDone}>
+        Start using Talos
       </button>
     </section>
   );

@@ -7,7 +7,7 @@ import { logCaught } from "@/lib/errors/logCaught";
 import { laptopLink } from "@/lib/onboarding/laptopLink";
 
 /**
- * "Email me the link" on the phone's Finish on your laptop card: the setup checklist link,
+ * "Email me the link" on the phone's Also on a laptop card: the setup checklist link,
  * from the user's own Gmail to themselves, like the weekly email. GET says whether this
  * account can (Google on, connected, with the send grant), so the button only shows then.
  */

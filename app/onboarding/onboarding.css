@@ -476,3 +476,25 @@
 .ob-intents li[data-done] .ob-checklist-text {
   color: var(--text);
 }
+
+/* The last screen's button: the end of setup, so larger than an ordinary step's. */
+.ob-start {
+  min-height: 56px;
+  font-size: var(--t-lg);
+  font-weight: 650;
+}
+
+/* After Start using Talos saves, the screen steps back and fades before the TALOS page's entrance. */
+@media (prefers-reduced-motion: no-preference) {
+  .ob[data-leaving] {
+    animation: ob-leave 240ms var(--ease) forwards;
+    pointer-events: none;
+  }
+}
+
+@keyframes ob-leave {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}

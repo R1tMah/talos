@@ -5,7 +5,7 @@ import type { DeviceKind, Intent } from "./types";
  * The signed-in screens, in order, for the progress dots and Back. Notifications come before
  * the first log, on phones only, and the last screen is what this device can set up for the
  * other one:
- * - a phone gets "Finish on your laptop" (laptop);
+ * - a phone gets "Also on a laptop (optional)" (laptop);
  * - a computer gets a QR code for the phone (phone).
  * Targets has no stored step of its own (screenStep), so a reopen there lands on the tab picker,
  * and it's left out unless the answers ask for it (targetsShown).

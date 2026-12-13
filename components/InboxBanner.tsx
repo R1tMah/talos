@@ -8,14 +8,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { bannerDetail, bannerText, type PendingUpdate } from "@/lib/inbox";
 import { readInbox } from "@/lib/readInbox";
 import { useAiOff } from "@/lib/ai/useAiOff";
+import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
+import { useFeatures } from "@/lib/features/useFeatures";
 import { dataChanged, showToast } from "@/lib/undo";
 import { createClient } from "@/utils/supabase/client";
 import { IconX } from "./Icons";
 import { LoadFailed } from "./LoadFailed";
 
 export function InboxBanner() {
-  // Claude labels the emails: with the user's AI off there's no scan, so nothing to ask about.
+  // Claude labels the emails: with AI or Google off there's no scan, so nothing to ask about.
   const aiOff = useAiOff() === true;
+  const googleOff = !shownUnlessOff(useFeatures(), "google");
   const [items, setItems] = useState<PendingUpdate[]>([]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -57,7 +60,7 @@ export function InboxBanner() {
     };
   }, [load]);
 
-  if (aiOff) return null;
+  if (aiOff || googleOff) return null;
   const u = items[0];
   // Updates already showing stay up; with none, a failed read must not look like "no updates".
   if (!u && failed) {

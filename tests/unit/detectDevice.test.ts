@@ -31,6 +31,13 @@ describe("detectDevice", () => {
     expect(device(UA.ipad, "MacIntel", 5)).toBe("ios-safari");
   });
 
+  it("reads an iPhone asking for the desktop site as an iPhone, whatever its platform says", () => {
+    expect(device(UA.ipad, "iPhone", 5)).toBe("ios-safari");
+    expect(device(UA.ipad, "MacIntel", 5)).toBe("ios-safari");
+    expect(device(UA.ipad, "", 5)).toBe("ios-safari");
+    expect(device(UA.ipad, "MacIntel", 0)).toBe("desktop");
+  });
+
   it("says installed for a Home Screen app, so callers asking about the hardware pass standalone false", () => {
     expect(device(UA.iphoneSafari, "iPhone", 5, true)).toBe("installed");
     expect(device(UA.iphoneSafari, "iPhone", 5, false)).not.toBe("desktop");

@@ -23,8 +23,9 @@ const NOT_SAFARI = /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|DuckDuckGo|FBAN|FBAV|In
 
 export function detectDevice(d: DeviceInfo): Device {
   if (d.standalone) return "installed";
-  // iPadOS asks for desktop sites and reports itself as a Mac; touch gives it away.
-  const ios = /iPad|iPhone|iPod/.test(d.userAgent) || (d.platform === "MacIntel" && d.maxTouchPoints > 1);
+  // iPadOS, and an iPhone with Safari's Request Desktop Website on, send a Mac user agent (and
+  // the platform may say MacIntel or iPhone); no Mac has a touchscreen, so touch gives them away.
+  const ios = /iPad|iPhone|iPod/.test(d.userAgent) || /iPad|iPhone|iPod/.test(d.platform) || (/Macintosh/.test(d.userAgent) && d.maxTouchPoints > 1);
   if (ios) return /Safari\//.test(d.userAgent) && !NOT_SAFARI.test(d.userAgent) ? "ios-safari" : "ios-other";
   if (/Android/.test(d.userAgent)) return "android";
   return "desktop";

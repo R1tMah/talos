@@ -4,7 +4,7 @@ import type { ChecklistItem } from "./types";
 export const checklistText: Record<ChecklistItem, { label: string; hint: string; href?: string }> = {
   home_screen: {
     label: "Add Talos to your Home Screen",
-    hint: "iPhone: in Safari, tap Share, then Add to Home Screen. Android: in Chrome, tap ⋮, then Install app. Then open Talos from there.",
+    hint: "iPhone: in Safari, tap the 3 lines, then Share, then Add to Home Screen. Android: in Chrome, tap ⋮, then Install app. Then open Talos from there.",
   },
   notifications: { label: "Turn on notifications", hint: "For the nudge on days you haven't logged.", href: "/settings/notifications" },
   connector: { label: "Connect Claude or Gemini", hint: "Log and ask about your data by talking to Claude or Gemini. Once added, it works in their phone apps too.", href: "/onboarding/connector" },

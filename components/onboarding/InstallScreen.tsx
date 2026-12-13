@@ -27,6 +27,12 @@ const Dots = (
   </svg>
 );
 
+const Lines = (
+  <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" aria-hidden>
+    <path d="M5 7h14M5 12h14M5 17h14" />
+  </svg>
+);
+
 const AppTile = <span className="ob-step-icon app" aria-hidden>T</span>;
 
 /**
@@ -100,8 +106,8 @@ export function InstallScreen({ device, onContinue }: { device: Exclude<Device, 
       ) : device === "ios-safari" ? (
         <section className="card ob-card">
           <ol className="ob-steps">
-            {step(<IconShare size={22} />, <>Tap <b>Share</b> in Safari&rsquo;s toolbar.</>)}
-            {step(PlusSquare, <>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</>)}
+            {step(Lines, <>In Safari, tap the <b>3 lines</b>.</>)}
+            {step(<IconShare size={22} />, <>Tap <b>Share</b>, then <b>Add to Home Screen</b>, then <b>Add</b>.</>)}
             {step(AppTile, <>Open <b>Talos</b> from your Home Screen and sign up there.</>)}
           </ol>
           <span className="ob-share-hint" aria-hidden>

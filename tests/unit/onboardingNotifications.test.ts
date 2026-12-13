@@ -6,10 +6,12 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({}) }));
 
+import { InstallScreen } from "@/components/onboarding/InstallScreen";
 import { NotificationsStep } from "@/components/onboarding/NotificationsStep";
+import { checklistText } from "@/lib/onboarding/checklistText";
 import { notificationsView } from "@/lib/onboarding/notificationsView";
 import { unblockSteps } from "@/lib/onboarding/unblockSteps";
-import type { DeviceState } from "@/lib/push/deviceState";
+import { deviceState, type DeviceState } from "@/lib/push/deviceState";
 
 const show = (d: DeviceState | null) => renderToStaticMarkup(createElement(NotificationsStep, { onDone: () => {}, initialDevice: d }));
 const HOUR_PICKER = "<select";
@@ -55,12 +57,36 @@ describe("NotificationsStep", () => {
     expect(html).toContain("Finish setup now");
   });
 
+  it("gives iPhone Safari the Home Screen steps, and the installed app doesn't", () => {
+    const iphone = { ios: true, supported: true, permission: "default" as const, subscribed: false };
+    const steps = ["In Safari, tap the 3 lines.", "Tap Share, then Add to Home Screen.", "Open Talos from your Home Screen."];
+    const safari = show(deviceState({ ...iphone, standalone: false }));
+    expect(safari).toContain("Notifications need the Home Screen app");
+    for (const s of steps) expect(safari).toContain(`<li>${s}</li>`);
+    const installed = show(deviceState({ ...iphone, standalone: true }));
+    expect(installed).toContain("Allow notifications");
+    expect(installed).not.toContain("Home Screen");
+  });
+
   it("offers Check again when blocked", () => {
     expect(show("blocked")).toContain("Check again");
   });
 
   it("disables Allow until the device has been read", () => {
     expect(show(null)).toMatch(/<button[^>]*disabled[^>]*>Allow notifications/);
+  });
+});
+
+describe("InstallScreen and checklist Home Screen steps", () => {
+  it("gives ios-safari the 3 lines, Share, Add to Home Screen steps", () => {
+    const html = renderToStaticMarkup(createElement(InstallScreen, { device: "ios-safari", onContinue: () => {} })).replace(/<[^>]+>/g, "");
+    expect(html).toContain("In Safari, tap the 3 lines.");
+    expect(html).toContain("Tap Share, then Add to Home Screen, then Add.");
+    expect(html).toContain("Open Talos from your Home Screen and sign up there.");
+  });
+
+  it("uses the same 3-lines steps in the Home Screen checklist hint", () => {
+    expect(checklistText.home_screen.hint).toContain("in Safari, tap the 3 lines, then Share, then Add to Home Screen");
   });
 });
 

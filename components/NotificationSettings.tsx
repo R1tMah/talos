@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { hourLabel } from "@/lib/onboarding/hourLabel";
 import type { DeviceState } from "@/lib/push/deviceState";
+import { homeScreenSteps } from "@/lib/push/homeScreenSteps";
 import { pushApi } from "@/lib/pushApi";
 import { readPushDevice } from "@/lib/readPushDevice";
 import { subscribePush } from "@/lib/subscribePush";
@@ -169,7 +170,7 @@ export function NotificationSettings() {
         )}
       </div>
       <p className="faint" style={hint}>
-        {state === "install" && "On iPhone, notifications only work in TALOS opened from the Home Screen. In Safari, tap Share, then Add to Home Screen, and open TALOS from there."}
+        {state === "install" && `Notifications need the Home Screen app. Add Talos to your Home Screen: ${homeScreenSteps.join(" ")}`}
         {state === "blocked" && "Notifications are blocked for TALOS. On iPhone: Settings > Notifications > TALOS > Allow Notifications. In Chrome: the site settings icon left of the address > Notifications > Allow. Then come back here."}
         {state === "unsupported" && "This browser can't receive push notifications."}
         {(state === "on" || state === "off") && "Each device is turned on separately."}

@@ -6,6 +6,7 @@ import { notificationsView } from "@/lib/onboarding/notificationsView";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
 import { unblockSteps } from "@/lib/onboarding/unblockSteps";
 import type { DeviceState } from "@/lib/push/deviceState";
+import { homeScreenSteps } from "@/lib/push/homeScreenSteps";
 import { readPushDevice } from "@/lib/readPushDevice";
 import { subscribePush } from "@/lib/subscribePush";
 
@@ -98,12 +99,13 @@ export function NotificationsStep({ onDone, initialDevice = null }: { onDone: ()
     return (
       <section className="card ob-card">
         <h2>Notifications need the Home Screen app</h2>
-        <p className="ob-note">On iPhone, notifications only work in Talos opened from the Home Screen.</p>
+        <p className="ob-note">On iPhone, notifications only work in Talos opened from the Home Screen. Add Talos to your Home Screen:</p>
         <ol className="ob-app-steps">
-          <li>In Safari, tap Share, then Add to Home Screen.</li>
-          <li>Open Talos from your Home Screen.</li>
-          <li>Turn them on in Settings → Setup checklist.</li>
+          {homeScreenSteps.map((s) => (
+            <li key={s}>{s}</li>
+          ))}
         </ol>
+        <p className="ob-note">Then turn them on there, in Settings → Setup checklist.</p>
         {errorLine}
         <div className="ob-actions">{notNow("Finish setup now, do this later")}</div>
       </section>

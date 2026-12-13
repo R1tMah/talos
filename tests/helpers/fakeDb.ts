@@ -76,6 +76,13 @@ function echo(fn: string, args: Record<string, unknown>): Row {
   row.id = `${fn}-row`;
   if ("p_date" in args) row.logical_date = args.p_date;
   if (fn === "log_food") row.source = args.p_source ?? "typed";
+  if (fn === "log_food_estimate") {
+    const [cl, ch, pl, ph] = [args.p_calories_low, args.p_calories_high, args.p_protein_low, args.p_protein_high].map(Number);
+    row.calories = Math.round((cl + ch) / 2);
+    row.protein_g = Math.round(((pl + ph) / 2) * 10) / 10;
+    row.is_estimate = true;
+    row.source = "photo_estimate";
+  }
   return row;
 }
 

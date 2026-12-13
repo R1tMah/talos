@@ -23,14 +23,15 @@ import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 import { AiOffError } from "@/lib/claude/AiOffError";
 import { quickLogRedirect } from "./quickLogRedirect";
 import { quickLogTab } from "./quickLogTab";
+import { estimateCard } from "./estimateCard";
 import { chainEventStarts, LONG_TERM_NAMED, MODEL_TOOLS, TOOLS, type Check, type Ctx, type Resolved } from "./tools";
 
 export const MODEL = "claude-haiku-5-5";
 const MARGIN = 0.15; // the top reading must lead the runner-up by this much to auto-save
-// Tools whose every proposal is confirmed before it's saved (they write outside the app).
+// Tools whose every proposal is confirmed before it's saved (external writes or estimated food ranges).
 // With no competing reading, low model confidence would only swap the confirm card for a
 // one-option "unsure" card, so the confidence bar is skipped for them.
-const ALWAYS_CONFIRMED = new Set(["add_event"]);
+const ALWAYS_CONFIRMED = new Set(["add_event", "log_food_estimate"]);
 
 export interface Call {
   name: string;
@@ -171,7 +172,7 @@ Job applications go by the owner's verb: "apply to X" (want to, need to, remind 
 
 "Add a long term reminder to X" (any message saying "long term reminder") is add_long_term_reminder, never add_reminder: put when it should start showing in show_text and the deadline in due_text, as written.
 
-Call one tool per distinct item in the message; a message can hold several. A saved meal with changes is one item: what was left out and what came with it go in that log_saved_meal call, not separate calls. Foods and saved meals are matched against the owner's lists in the context; copy names the way the owner wrote them. Copy only what the owner actually wrote. Never estimate, calculate, convert units or fill in defaults: if a field wasn't said, leave it null. Dates are handled by code; only set days_ago when the owner names another day.
+Call one tool per distinct item in the message; a message can hold several. A saved meal with changes is one item: what was left out and what came with it go in that log_saved_meal call, not separate calls. Foods and saved meals are matched against the owner's lists in the context; copy names the way the owner wrote them. Copy only what the owner actually wrote. Never estimate, calculate, convert units or fill in defaults: if a field wasn't said, leave it null. The only exception is log_food_estimate: when the owner describes food or drink they ate that does not match a saved meal or library food in the context and they gave no calorie or protein numbers, call log_food_estimate with estimated calorie and protein ranges (they will confirm before anything is saved); copy name in their own words, pass price only if they explicitly typed a dollar amount with $ (and do not also call log_spending for that food). If they typed calorie or protein numbers, use log_food instead. Dates are handled by code; only set days_ago when the owner names another day.
 
 Money spent with an amount ("$14 chipotle", "uber 18.40") is log_spending. If what they paid for is food or drink they had, also call log_food for the food (a priced meal is both); a non-food purchase is log_spending only. A purchase named after one of the owner's saved spendings (in the context, by name or other name) is log_saved_spend instead of log_spending, with or without an amount. A saved meal and a saved spending linked to each other (marked "logs both" in the context) are one item: call only one of them, whichever the owner named.
 
@@ -387,6 +388,10 @@ export async function decide(rawCalls: Call[], ctx: Ctx, threshold: number, prop
       });
       continue;
     }
+    if (call.name === "log_food_estimate") {
+      cards.push(estimateCard(check.resolved, await propose(call.name, check.resolved)));
+      continue;
+    }
     const out = await commitCard(call.name, check.resolved, ctx, propose, { left: false });
     if (out[0]?.kind === "saved") saved.push({ name: call.name, resolved: check.resolved });
     cards.push(...out);
@@ -409,7 +414,7 @@ export async function decide(rawCalls: Call[], ctx: Ctx, threshold: number, prop
 }
 
 // Tools that log food: after they save, chat says what's left of that day's calories and protein.
-const FOOD_TOOLS = new Set(["log_food", "log_saved_meal"]);
+const FOOD_TOOLS = new Set(["log_food", "log_food_estimate", "log_saved_meal"]);
 
 /**
  * That day's calories and protein against its targets, after everything just logged.

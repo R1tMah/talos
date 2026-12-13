@@ -13,7 +13,9 @@ import {
 } from "@/lib/agent/tools";
 import { loadOwnerList } from "@/lib/loadOwnerList";
 import { DEFAULT_SPEND_CATEGORIES } from "@/lib/spending";
-import { foodWarnings, portionWarnings } from "@/lib/validate";
+import { foodEstimateError, foodWarnings, LIMITS, portionWarnings } from "@/lib/validate";
+import { moneyTyped } from "@/lib/moneyTyped";
+export { moneyTyped };
 import { CONFIRM_TOKEN_PROP, confirmGate, dateConflict, isOutcome, logDay, pastDayLead } from "./args";
 import type { ConnectorDb, ConnectorTool, Receipt, ToolOutcome } from "./types";
 
@@ -30,19 +32,7 @@ const g = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const cal = (n: number) => fmtNum(Math.round(n));
 const money = (n: number) => `$${n.toFixed(2)}`;
 
-/**
- * One rule: a price is an amount the owner wrote with a dollar sign, taken whole
- * ("$16.50", "$1,250"; not "-$12", and not the "1.2" of "$1.2k"). So a calorie, protein or
- * minutes number can't pass as one.
- */
-export function moneyTyped(n: number, text: string): boolean {
-  // Any sign before it (-, +, a Unicode minus or dash, with or without a space) rules it out,
-  // and so does a letter or more digits right after it ("$1.2k", "$12m").
-  return [...text.matchAll(/([-+−‒-―]?)\s*\$\s?([\d,]*\d(?:\.\d+)?)(?![\p{L}\p{N}_]|[.,]\d)/gu)].some(([, sign, amt]) => {
-    if (sign || !/^(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/.test(amt)) return false;
-    return Number(amt.replace(/,/g, "")) === n;
-  });
-}
+// Kept re-exported above from lib/moneyTyped for connector callers.
 
 /** A number argument: null when left out, "bad" when it's there but not a usable number. */
 function numArg(v: unknown): number | null | "bad" {
@@ -364,7 +354,10 @@ const logFood: ConnectorTool = {
       if (cl == null || ch == null || pl == null || ph == null) {
         return refused("An estimate needs calories_low, calories_high, protein_low and protein_high.", "incomplete_estimate");
       }
-      if (cl > ch || pl > ph) return refused("Each range's low end must be at or below its high end.", "bad_range");
+      if (cl > ch || pl > ph || ch > LIMITS.foodEstimateMaxCalories || ph > LIMITS.foodEstimateMaxProtein) {
+        const msg = foodEstimateError({ calories_low: cl, calories_high: ch, protein_low: pl, protein_high: ph });
+        return refused(msg ?? "Each range's low end must be at or below its high end.", "bad_range");
+      }
       const plain = `Log ${what} as an estimate: ${cal(cl)}–${cal(ch)} cal, ${g(pl)}–${g(ph)} g protein${price != null ? `, ${money(price)} spending` : ""}, ${fmtDay(date)}?`;
       const gate = confirmGate(input, "log_food", lead ? `${lead} ${plain}` : plain, { date, what, range: [cl, ch, pl, ph], price }, plain);
       if (gate) return gate;

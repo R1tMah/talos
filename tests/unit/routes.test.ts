@@ -80,6 +80,7 @@ describe("15. /api/confirm", () => {
         { id: "p-weight", tool: "log_weight", args: { date: "2026-10-11", weight_lb: 168.2, note: null, _option: false }, message_id: "m1", used_at: null, expires_at: future },
         { id: "p-old", tool: "log_weight", args: { date: "2026-10-11", weight_lb: 168.2, note: null }, message_id: "m1", used_at: null, expires_at: past },
         { id: "p-food", tool: "log_food", args: { mode: "typed", date: "2026-10-11", description: "chicken bowl", calories: null, protein_g: null, carbs_g: null, fat_g: null }, message_id: "m2", used_at: null, expires_at: future },
+        { id: "p-est", tool: "log_food_estimate", args: { date: "2026-10-11", description: "turkey sandwich", calories_low: 420, calories_high: 540, protein_low: 24, protein_high: 32, price: null }, message_id: "m2", used_at: null, expires_at: future },
         { id: "p-pick", tool: "log_weight", args: { date: "2026-10-11", weight_lb: 170, note: null, _option: true }, message_id: "m3", used_at: null, expires_at: future },
       ],
       message_log: [{ id: "m3", corrected: false }],
@@ -137,6 +138,21 @@ describe("15. /api/confirm", () => {
       { message_id: "m1", cards: [{ kind: "saved" }] },
       { message_id: "m2", cards: [{ kind: "failed" }] },
     ]);
+  });
+
+  it("confirming a food estimate commits log_food_estimate once with midpoint and ranges", async () => {
+    const res = await (await confirm(post({ proposalId: "p-est" }))).json();
+    expect(res.cards[0].kind).toBe("saved");
+    expect(s.rpcs.map((r) => r.fn)).toEqual(["log_food_estimate", "targets_for"]);
+    expect(s.rpcs[0].args).toMatchObject({
+      p_date: "2026-10-11",
+      p_description: "turkey sandwich",
+      p_calories_low: 420,
+      p_calories_high: 540,
+      p_protein_low: 24,
+      p_protein_high: 32,
+      p_tool: "log_food_estimate",
+    });
   });
 
   it("#144 without the owner's session it returns 401", async () => {

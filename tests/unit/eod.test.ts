@@ -251,6 +251,21 @@ describe("EOD: Save EOD with tab entries", () => {
     expect(out.status).toBe("failed");
   });
 
+  it("never silently commits an estimate inside Save EOD; routes it separately for confirmation", () => {
+    const estResolved = { date: "2026-11-13", description: "turkey sandwich", calories_low: 420, calories_high: 540, protein_low: 24, protein_high: 32, price: null };
+    const out = fromCheck("nutrition", "log_food_estimate", { status: "ready", resolved: estResolved, fields: [], warnings: [] });
+    expect(out.entry).toBeUndefined();
+    expect(out.estimate).toEqual(estResolved);
+  });
+
+  it("Save EOD drops any log_food_estimate entry as defense in depth", async () => {
+    const out = await TOOLS.save_eod.commit(
+      { date: "2026-11-13", entries: [{ tool: "log_food_estimate", resolved: { date: "2026-11-13", description: "turkey sandwich", calories_low: 420, calories_high: 540, protein_low: 24, protein_high: 32 } }] },
+      noDb,
+    );
+    expect(out.status).toBe("failed");
+  });
+
   it("with journals too: saves them in one transaction, then the tab entries", async () => {
     const db = { rpc: async () => ({ data: { status: "saved", saved: [{ table: "notes", row: { kind: "journal", body: "shipped" }, action_id: "a1" }] }, error: null }) } as unknown as Db;
     const out = await TOOLS.save_eod.commit({ date: "2026-11-13", notes: [{ kind: "journal", body: "shipped" }], entries: [entry] }, db);

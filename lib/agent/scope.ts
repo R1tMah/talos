@@ -4,7 +4,7 @@ import type { ChatTab } from "@/lib/tabs";
 
 export const TAB_TOOLS: Record<ChatTab, readonly string[]> = {
   weight: ["log_weight"],
-  nutrition: ["log_food", "log_saved_meal", "save_meal", "save_food"],
+  nutrition: ["log_food", "log_food_estimate", "log_saved_meal", "save_meal", "save_food"],
   leetcode: ["log_leetcode"],
   runs: ["log_run"],
   applications: ["add_application", "plan_application", "update_application"],

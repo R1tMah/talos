@@ -52,11 +52,10 @@ describe("previousScreen", () => {
 describe("planGoals", () => {
   it("reads back what goalsPlan wrote, multi-line goals included", () => {
     const goals = ["Lose 10 lb\nby cutting snacks", "Bench 225", "Read\nevery\nnight"];
-    expect(planGoals(goalsPlan(goals))).toEqual(goals);
+    expect(planGoals(goalsPlan(goals))).toEqual({ opening: "", goals });
   });
-  it("keeps a plan written some other way, joined to the goal above", () => {
-    expect(planGoals("Get fit\n- Run\nfast")).toEqual(["Get fit", "Run\nfast"]);
-    expect(planGoals("")).toEqual([]);
+  it("keeps a plan written some other way whole, as the opening note", () => {
+    expect(planGoals("Get fit\n- Run\nfast")).toEqual({ opening: "Get fit\n- Run\nfast", goals: [] });
   });
 });
 

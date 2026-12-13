@@ -3,13 +3,13 @@
 import { useLayoutEffect, useRef } from "react";
 import { IconX } from "@/components/Icons";
 
-/** One season goal: a note that grows with what's typed, and × to remove it. */
+/** One season goal: a note that grows with what's typed, and × to remove it (none for the last one left). */
 export function GoalNote({ n, value, placeholder, onChange, onRemove }: {
   n: number;
   value: string;
   placeholder?: string;
   onChange: (text: string) => void;
-  onRemove: () => void;
+  onRemove?: () => void;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
 
@@ -23,9 +23,11 @@ export function GoalNote({ n, value, placeholder, onChange, onRemove }: {
   return (
     <div className="ob-goal">
       <textarea ref={ref} className="input" rows={1} aria-label={`Goal ${n}`} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
-      <button type="button" className="icon-btn" aria-label={`Remove goal ${n}`} onClick={onRemove}>
-        <IconX size={16} />
-      </button>
+      {onRemove && (
+        <button type="button" className="icon-btn" aria-label={`Remove goal ${n}`} onClick={onRemove}>
+          <IconX size={16} />
+        </button>
+      )}
     </div>
   );
 }

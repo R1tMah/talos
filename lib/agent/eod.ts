@@ -175,8 +175,8 @@ export interface TabEntry {
   card: EodEntry;
 }
 
-/** What one checked call adds to the card: an entry, or a line saying why it can't be saved yet. Pure, for tests. */
-export function fromCheck(target: EodTarget, tool: string, check: Check): { entry?: TabEntry; unclear?: string } {
+/** What one checked call adds to the card: an entry, an estimate to confirm separately, or a line saying why it can't be saved yet. */
+export function fromCheck(target: EodTarget, tool: string, check: Check): { entry?: TabEntry; estimate?: Resolved; unclear?: string } {
   const label = targetLabel(target);
   const inChat = `Log it in Chat with the ${label} chip.`;
   if (check.status === "invalid") return { unclear: `${label}: ${check.detail}` };
@@ -185,6 +185,8 @@ export function fromCheck(target: EodTarget, tool: string, check: Check): { entr
     const q = check.title?.trim() || "Couldn't tell which one you meant.";
     return { unclear: `${label}: ${/[.?!]$/.test(q) ? q : `${q}.`} ${inChat}` };
   }
+  // Estimates never ride along inside Save EOD; they always get their own confirmation card.
+  if (tool === "log_food_estimate") return { estimate: check.resolved };
   const entry: TabEntry = { tool, resolved: check.resolved, card: { target, title: TOOLS[tool]?.display ?? label, fields: check.fields } };
   return { entry, ...(check.warnings.length ? { unclear: `${label}: ${check.warnings.join(" ")}` } : {}) };
 }
@@ -192,10 +194,11 @@ export function fromCheck(target: EodTarget, tool: string, check: Check): { entr
 /**
  * Reads each tab answer the way Chat reads a message with that tab's chip: one model call,
  * limited to the tab's tools, then the same checks. Nothing is written; ready entries go on
- * the card, and anything that needs more (a missing amount, which meal?) says so instead.
+ * the card, estimates stay separate to confirm, and anything that needs more says so instead.
  */
-export async function readTabAnswers(answers: EodAnswer[], ctxFor: (text: string) => Promise<Ctx | null>): Promise<{ entries: TabEntry[]; unclear: string[] }> {
+export async function readTabAnswers(answers: EodAnswer[], ctxFor: (text: string) => Promise<Ctx | null>): Promise<{ entries: TabEntry[]; estimates: Resolved[]; unclear: string[] }> {
   const entries: TabEntry[] = [];
+  const estimates: Resolved[] = [];
   const unclear: string[] = [];
   for (const a of answers) {
     const text = a.text.trim();
@@ -212,8 +215,9 @@ export async function readTabAnswers(answers: EodAnswer[], ctxFor: (text: string
     for (const c of usable) {
       const out = fromCheck(a.target, c.name, await TOOLS[c.name].check!(c.input, ctx));
       if (out.entry) entries.push(out.entry);
+      if (out.estimate) estimates.push(out.estimate);
       if (out.unclear) unclear.push(out.unclear);
     }
   }
-  return { entries, unclear };
+  return { entries, estimates, unclear };
 }

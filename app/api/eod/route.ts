@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { ChatCard, ChatResponse } from "@/lib/agent/cards";
 import { draftFromAnswers, draftFromOneShot, extract, needsModel, readTabAnswers, spendingText } from "@/lib/agent/eod";
+import { estimateCard } from "@/lib/agent/estimateCard";
 import { loadCtx, userDb, proposer } from "@/lib/agent/server";
 import { logicalDateIn } from "@/lib/date";
 import { isEodTarget, isToolTarget, targetLabel, targetTab, type EodAnswer, type EodReminder, type EodTarget } from "@/lib/eod";
@@ -86,24 +87,34 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
     const base = !oneShot && kept!.some((a) => isToolTarget(a.target)) ? await loadCtx(db, "") : null;
     const tab = base
       ? await readTabAnswers(kept!, async (text) => ({ ...base.ctx, text }))
-      : { entries: [], unclear: [] as string[] };
+      : { entries: [], estimates: [], unclear: [] as string[] };
     draft.unclear.push(...tab.unclear);
+    const propose = proposer(db, logged.data.id);
+    const estimateCards: ChatCard[] = [];
+    for (const resolved of tab.estimates) {
+      estimateCards.push(estimateCard(resolved, await propose("log_food_estimate", resolved)));
+    }
     if (!draft.notes.length && !draft.spending.length && !draft.answers.length && !tab.entries.length && !reminders.length) {
-      cards = [{ kind: "failed", detail: draft.unclear.length ? draft.unclear.join(" ") : "Nothing to save for today." }];
+      cards = estimateCards.length
+        ? [...estimateCards, ...(draft.unclear.length ? [{ kind: "failed", detail: draft.unclear.join(" ") } as ChatCard] : [])]
+        : [{ kind: "failed", detail: draft.unclear.length ? draft.unclear.join(" ") : "Nothing to save for today." }];
     } else {
       // The reminders go in the proposal too: Save EOD can only tick ones offered here.
-      const proposalId = await proposer(db, logged.data.id)("save_eod", {
+      const proposalId = await propose("save_eod", {
         date: today, notes: draft.notes as unknown as Json, spending: draft.spending as unknown as Json,
         answers: draft.answers as unknown as Json, reminders: reminders as unknown as Json,
         // Each tab entry is the checked write itself; Save EOD hands it to its tool.
         entries: tab.entries.map((e) => ({ tool: e.tool, resolved: e.resolved })) as unknown as Json,
       });
-      cards = [{
-        kind: "eod", date: today, notes: draft.notes, spending: draft.spending, proposalId,
-        ...(draft.answers.length ? { answers: draft.answers } : {}),
-        ...(tab.entries.length ? { entries: tab.entries.map((e) => e.card) } : {}),
-        ...(reminders.length ? { reminders } : {}), ...(draft.unclear.length ? { unclear: draft.unclear } : {}),
-      }];
+      cards = [
+        {
+          kind: "eod", date: today, notes: draft.notes, spending: draft.spending, proposalId,
+          ...(draft.answers.length ? { answers: draft.answers } : {}),
+          ...(tab.entries.length ? { entries: tab.entries.map((e) => e.card) } : {}),
+          ...(reminders.length ? { reminders } : {}), ...(draft.unclear.length ? { unclear: draft.unclear } : {}),
+        },
+        ...estimateCards,
+      ];
     }
   } catch (e) {
     if (isClaudeRefused(e)) {

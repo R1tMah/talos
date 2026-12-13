@@ -301,7 +301,7 @@ export default function ChatPage() {
       },
       confirm: () => {
         if (m.card.kind === "eod") return confirm(m.id, m.card.proposalId, (c) => ({ ...c, resolved: "saved" }) as ChatCard);
-        if (m.card.kind !== "confirm") return;
+        if (m.card.kind !== "confirm" && m.card.kind !== "estimate") return;
         confirm(m.id, m.card.proposalId, (c) => ({ ...c, resolved: "confirmed" }) as ChatCard);
       },
       // Only the EOD question being asked right now can be skipped or stopped.

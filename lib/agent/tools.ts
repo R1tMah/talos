@@ -14,7 +14,8 @@ import type { Change } from "@/lib/types";
 import { fmtDuration, parseDuration } from "@/lib/duration";
 import { DEFAULT_CATEGORY_ROWS, liveCategories, liveCategory, type SpendCategoryRow } from "@/lib/spending";
 import { importSummary, parseLiftoff, sessionKey } from "@/lib/liftoff";
-import { foodWarnings, leetcodeWarnings, portionWarnings, runWarnings, weightWarnings } from "@/lib/validate";
+import { foodEstimateError, foodWarnings, leetcodeWarnings, portionWarnings, runWarnings, weightWarnings } from "@/lib/validate";
+import { moneyTyped } from "@/lib/moneyTyped";
 import type { MissingField } from "./cards";
 import { closest, nameScore } from "./fuzzy";
 import { matchTitle } from "./lcMatch";
@@ -230,6 +231,19 @@ export const saveTypedFood = (
   rpc(db, "log_food", {
     p_date: a.date, p_description: a.description, p_calories: a.calories, p_protein_g: a.protein_g,
     p_carbs_g: a.carbs_g ?? null, p_fat_g: a.fat_g ?? null, p_tool: tool,
+  });
+
+/** A confirmed food estimate (midpoint + range + is_estimate = true). */
+export const saveFoodEstimate = (
+  db: Db,
+  a: { date: unknown; description: unknown; calories_low: unknown; calories_high: unknown; protein_low: unknown; protein_high: unknown },
+  tool: string,
+) =>
+  rpc(db, "log_food_estimate", {
+    p_date: a.date, p_description: a.description,
+    p_calories_low: a.calories_low, p_calories_high: a.calories_high,
+    p_protein_low: a.protein_low, p_protein_high: a.protein_high,
+    p_tool: tool,
   });
 
 /**
@@ -603,7 +617,8 @@ const saveEod: ToolDef = {
   // Journals, notes, spending, own-log answers and ticked reminders: one transaction. Tab
   // entries (a run, a weigh-in) follow, each through that tab's own tool (Commit.then).
   async commit(r, db) {
-    const then = ((r.entries ?? []) as { tool: string; resolved: Resolved }[]).filter((e) => TOOLS[e.tool]);
+    // Estimates are never silently committed inside Save EOD; they get their own confirm card.
+    const then = ((r.entries ?? []) as { tool: string; resolved: Resolved }[]).filter((e) => TOOLS[e.tool] && e.tool !== "log_food_estimate");
     const own = [r.notes, r.spending, r.answers, r.done].some((x) => Array.isArray(x) && x.length > 0);
     if (!own) {
       if (!then.length) return { status: "failed", detail: "Nothing to save: no entries and no reminders ticked." };
@@ -1124,6 +1139,122 @@ const logFood: ToolDef = {
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     const row = out.row;
     return { status: "saved", label: `${row.description}: ${row.calories} cal, ${g(row.protein_g)} g protein`, actionId: out.action_id ?? null };
+  },
+};
+
+const EXPLICIT_PROTEIN = /\d+(?:\.\d+)?\s*(?:g\s*)?protein\b/i;
+
+const logFoodEstimate: ToolDef = {
+  name: "log_food_estimate",
+  display: "Food estimate",
+  definition: {
+    name: "log_food_estimate",
+    description:
+      "Estimate calories and protein as ranges for food or drink the owner ate ONLY when: " +
+      "(1) it does not match any saved meal or library food in the context, and " +
+      "(2) the owner did not type calorie or protein numbers (if they typed numbers, use log_food instead). " +
+      "Copy name in the owner's own words. Set price only if they explicitly typed a dollar amount with $ (e.g. '$14.50'), otherwise null.",
+    strict: false,
+    input_schema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["name", "calories_low", "calories_high", "protein_low", "protein_high", "price", "days_ago", "confidence"],
+      properties: {
+        name: { type: "string", description: "Short name of the food, copied in the owner's own words." },
+        calories_low: { type: "number", description: "Low end of the estimated calorie range." },
+        calories_high: { type: "number", description: "High end of the estimated calorie range." },
+        protein_low: { type: "number", description: "Low end of the estimated protein range in grams." },
+        protein_high: { type: "number", description: "High end of the estimated protein range in grams." },
+        price: { type: ["number", "null"], description: "Dollars the owner explicitly typed with a $ for this food (e.g. 14.5 for '$14.50'). Null if no $ amount was typed." },
+        days_ago: daysAgo,
+        confidence,
+      },
+    },
+  },
+  async check(input, ctx) {
+    const date = dateFor(input, ctx.today);
+    const name = (verbatim(input.name, ctx.text) ?? (typeof input.name === "string" ? input.name : "")).trim();
+    if (!name) return { status: "invalid", detail: "No food named." };
+    const mealHit = exactMatches(name, ctx.meals)[0];
+    if (mealHit) return { status: "invalid", detail: `${mealHit.name} is a saved meal. Log it by name instead of an estimate.` };
+    const foodHit = exactMatches(name, ctx.foods)[0];
+    if (foodHit) return { status: "invalid", detail: `${foodHit.name} is in your food list. Log it by name instead of an estimate.` };
+    if (CALORIES.test(ctx.text) || EXPLICIT_PROTEIN.test(ctx.text) || bareProteinG(ctx.text) != null) {
+      return { status: "invalid", detail: "Use the nutrition numbers you typed instead of estimating." };
+    }
+    const rangeErr = foodEstimateError({
+      calories_low: input.calories_low,
+      calories_high: input.calories_high,
+      protein_low: input.protein_low,
+      protein_high: input.protein_high,
+    });
+    if (rangeErr) return { status: "invalid", detail: rangeErr };
+    const cl = input.calories_low as number;
+    const ch = input.calories_high as number;
+    const pl = input.protein_low as number;
+    const ph = input.protein_high as number;
+    // Price is kept only when explicitly written with a dollar sign in the message.
+    const price =
+      typeof input.price === "number" && Number.isFinite(input.price) && input.price > 0 && moneyTyped(input.price, ctx.text)
+        ? Math.round(input.price * 100) / 100
+        : null;
+    const resolved: Resolved = {
+      date, description: name, calories_low: cl, calories_high: ch, protein_low: pl, protein_high: ph, price,
+    };
+    const fields: [string, string][] = [
+      ["Food", name],
+      ["Calories", `${Math.round(cl)}–${Math.round(ch)} cal (est.)`],
+      ["Protein", `${g(pl)}–${g(ph)} g (est.)`],
+      ...(price != null ? [["Spending", `$${price.toFixed(2)}`] as [string, string]] : []),
+      ["Date", fmtDay(date)],
+    ];
+    return { status: "ready", resolved, fields, warnings: [] };
+  },
+  async commit(r, db) {
+    if (foodEstimateError({
+      calories_low: r.calories_low, calories_high: r.calories_high,
+      protein_low: r.protein_low, protein_high: r.protein_high,
+    })) {
+      return { status: "failed", detail: "Invalid estimate range." };
+    }
+    const out = await saveFoodEstimate(
+      db,
+      {
+        date: r.date, description: r.description,
+        calories_low: r.calories_low, calories_high: r.calories_high,
+        protein_low: r.protein_low, protein_high: r.protein_high,
+      },
+      "log_food_estimate",
+    );
+    if (out?.status !== "saved" || !out.row) return { status: "failed" };
+    const row = out.row;
+    const cl = Number(r.calories_low), ch = Number(r.calories_high);
+    const pl = Number(r.protein_low), ph = Number(r.protein_high);
+    const cal = row.calories != null ? num(row.calories) : Math.round((cl + ch) / 2);
+    const prot = row.protein_g != null ? num(row.protein_g) : Math.round(((pl + ph) / 2) * 10) / 10;
+    const saved: Commit = {
+      status: "saved",
+      label: `${String(row.description)} (est.): ${cal} cal (${Math.round(cl)}–${Math.round(ch)}), ${g(prot)} g protein (${g(pl)}–${g(ph)})`,
+      actionId: out.action_id ?? null,
+    };
+    if (typeof r.price === "number" && r.price > 0) {
+      const catRes = await db.rpc("spend_category_for", { p_key: "food" });
+      const category = !catRes.error && typeof catRes.data === "string" && catRes.data ? catRes.data : "Other";
+      const s = await saveSpending(
+        db,
+        { date: r.date, amount: r.price, what: String(row.description), category, foodLogId: String(row.id) },
+        "log_food_estimate",
+      );
+      if (s?.status === "saved" && s.row) {
+        saved.also = [{
+          label: `Spent $${num(s.row.amount).toFixed(2)}, ${String(s.row.what)} (${String(s.row.category)})`,
+          actionId: s.action_id ?? null,
+        }];
+      } else {
+        saved.also = [{ label: `Spending $${r.price.toFixed(2)} wasn't saved.`, actionId: null }];
+      }
+    }
+    return saved;
   },
 };
 
@@ -2881,7 +3012,7 @@ async function commitExperience(r: Resolved, db: Db): Promise<Commit> {
 }
 
 const WRITE_TOOLS = [
-  "log_weight", "log_saved_meal", "log_food", "log_leetcode", "add_note",
+  "log_weight", "log_saved_meal", "log_food", "log_food_estimate", "log_leetcode", "add_note",
   "save_meal", "save_food", "add_application", "plan_application", "update_application", "log_callback", "log_run", "add_reminder", "add_long_term_reminder", "add_event",
   "portfolio_add_project", "portfolio_set_timeline_month", "portfolio_add_card", "portfolio_set_hidden",
   "add_subscription", "cancel_subscription", "log_spending", "log_saved_spend", "add_experience", "complete_experience",
@@ -2919,7 +3050,7 @@ export const NO_MATCH: Anthropic.Tool = {
 export const TOOLS: Record<string, ToolDef> = Object.fromEntries(
   [
     addReminder, addLongTermReminder, importLiftoff, addEvent, portfolioAddProject, portfolioSetMonth, portfolioAddCard, portfolioSetHidden,
-    logWeight, updateWeight, logRun, logSavedMeal, logFood, logLeetcode, addNote,
+    logWeight, updateWeight, logRun, logSavedMeal, logFood, logFoodEstimate, logLeetcode, addNote,
     saveMeal, updateMeal, saveFood, applyFoodUpdate, addApplication, planApplication, updateApplication, applyApplicationUpdate, logCallback,
     addSubscription, cancelSubscription, logSpending, logSavedSpend, saveEod, addExperience, completeExperience,
   ].map((t) => [t.name, t]),

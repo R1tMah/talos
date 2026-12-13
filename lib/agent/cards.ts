@@ -30,6 +30,18 @@ export type ChatCard =
   // Also used for "ask first" confirmations (a calendar event): then `title` and `action` replace the warning wording.
   | { kind: "warning"; detail: string; proposalId: string; text: string; title?: string; action?: string; resolved?: "saved" | "edit" }
   | { kind: "confirm"; title: string; changes: Change[]; proposalId: string; resolved?: "confirmed" | "cancelled" }
+  | {
+      kind: "estimate";
+      name: string;
+      date: string;
+      caloriesLow: number;
+      caloriesHigh: number;
+      proteinLow: number;
+      proteinHigh: number;
+      price?: number | null;
+      proposalId: string;
+      resolved?: "confirmed" | "cancelled";
+    }
   | { kind: "missing"; title: string; missing: MissingField[]; proposalId: string; resolved?: "filled" | "cancelled" }
   // `message`: shown as is, in place of "Failed" (the spending cap's "limit reached").
   | { kind: "failed"; detail?: string; message?: string }

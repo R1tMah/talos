@@ -10,12 +10,36 @@ export const LIMITS = {
   weightJump: 10, // lb from the previous weigh-in
   foodCalories: 3000,
   foodProtein: 300,
+  foodEstimateMaxCalories: 10000,
+  foodEstimateMaxProtein: 1000,
   leetcodeMinutes: 180,
   portions: 10,
   runMiles: 30,
   runPaceFast: 4 * 60, // seconds per mile
   runPaceSlow: 20 * 60,
 };
+
+export interface FoodEstimateRange {
+  calories_low: unknown;
+  calories_high: unknown;
+  protein_low: unknown;
+  protein_high: unknown;
+}
+
+/** Validates food estimate ranges for both Chat and MCP; returns an error message or null. */
+export function foodEstimateError(r: FoodEstimateRange): string | null {
+  const nums = [r.calories_low, r.calories_high, r.protein_low, r.protein_high];
+  if (nums.some((v) => typeof v !== "number" || !Number.isFinite(v))) {
+    return "An estimate needs calorie and protein ranges.";
+  }
+  const [cl, ch, pl, ph] = nums as number[];
+  if (cl < 0 || ch < 0 || pl < 0 || ph < 0) return "Estimate ranges can't be negative.";
+  if (cl > ch) return "Calorie low end must be at or below its high end.";
+  if (pl > ph) return "Protein low end must be at or below its high end.";
+  if (ch > LIMITS.foodEstimateMaxCalories) return `Calorie estimate can't exceed ${LIMITS.foodEstimateMaxCalories} cal.`;
+  if (ph > LIMITS.foodEstimateMaxProtein) return `Protein estimate can't exceed ${LIMITS.foodEstimateMaxProtein} g.`;
+  return null;
+}
 
 export function weightWarnings(lb: number, previous: number | null): string[] {
   const out: string[] = [];

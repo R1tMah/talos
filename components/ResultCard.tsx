@@ -37,6 +37,8 @@ export const leftText = (left: number, unit: string) => {
   return left >= 0 ? `${fmtNum(n)} ${unit} left` : `${fmtNum(n)} ${unit} over`;
 };
 
+const grams = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
 const Done = ({ children }: { children: string }) => (
   <span className="faint" style={{ fontSize: "var(--t-sm)" }}>
     {children}
@@ -145,6 +147,42 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
           )}
         </div>
       );
+
+    case "estimate": {
+      const midCal = Math.round((card.caloriesLow + card.caloriesHigh) / 2);
+      const midProtein = Math.round(((card.proteinLow + card.proteinHigh) / 2) * 10) / 10;
+      const past = card.date !== logicalToday();
+      return (
+        <div className={`rc${card.resolved ? " resolved" : ""}`}>
+          <div className="rc-line">
+            <span className="tag tag-outline">Estimate</span>
+            <span className="rc-title">{card.name}</span>
+          </div>
+          <span className="rc-text num">
+            {fmtNum(Math.round(card.caloriesLow))}–{fmtNum(Math.round(card.caloriesHigh))} cal · {grams(card.proteinLow)}–{grams(card.proteinHigh)} g protein
+            {card.price != null && ` · $${card.price.toFixed(2)}`}
+            {past && ` · ${fmtDay(card.date)}`}
+          </span>
+          <span className="rc-detail num">
+            Confirming logs the midpoint ({fmtNum(midCal)} cal, {grams(midProtein)} g protein).
+          </span>
+          {card.resolved ? (
+            <Done>{card.resolved === "confirmed" ? "Confirmed" : "Cancelled"}</Done>
+          ) : (
+            on && (
+              <div className="rc-actions">
+                <button type="button" className="btn btn-primary" onClick={on.confirm}>
+                  Confirm
+                </button>
+                <button type="button" className="btn" onClick={on.cancel}>
+                  Cancel
+                </button>
+              </div>
+            )
+          )}
+        </div>
+      );
+    }
 
     case "missing":
       return (

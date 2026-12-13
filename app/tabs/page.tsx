@@ -30,6 +30,7 @@ import { dayBounds, dayRecord, daySummary, fmtChange, fmtRecord } from "@/lib/ch
 import { useChess } from "@/lib/chessData";
 import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
 import { useFeatures } from "@/lib/features/useFeatures";
+import { useArrival } from "@/lib/onboarding/useArrival";
 
 /** How many future letters are sealed and when the next unlocks (dates only, never text). */
 function useSealedSummary() {
@@ -54,6 +55,7 @@ function useSeasonSummary() {
 export default function TabsPage() {
   // Every card reads Supabase through one round of queries (lib/homeStats.ts).
   const { data: stats, failed } = useHomeStats();
+  const arrived = useArrival();
   const w = stats?.weight;
   const n = stats?.nutrition;
   const ap = stats?.applications;
@@ -152,7 +154,7 @@ export default function TabsPage() {
   );
 
   return (
-    <main className="screen">
+    <main className={arrived ? "screen arrive" : "screen"}>
       <ScreenHeader title="TALOS" brand />
       <Reminders />
       {shown("applications") && <ApplyReminders variant="banner" />}

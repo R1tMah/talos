@@ -275,6 +275,44 @@ a {
   }
 }
 
+/* The TALOS page's first render after setup (useArrival): its cards rise in, a little apart. */
+@media (prefers-reduced-motion: no-preference) {
+  .screen.arrive {
+    animation: none;
+  }
+
+  .arrive > :not(.grid-2),
+  .arrive > .grid-2 > * {
+    animation: arrive-rise 380ms var(--ease) backwards;
+  }
+
+  .arrive > :nth-child(2),
+  .arrive > .grid-2 > :nth-child(-n + 2) {
+    animation-delay: 40ms;
+  }
+
+  .arrive > :nth-child(3),
+  .arrive > .grid-2 > :nth-child(n + 3) {
+    animation-delay: 80ms;
+  }
+
+  .arrive > .grid-2 > :nth-child(n + 5) {
+    animation-delay: 120ms;
+  }
+
+  .arrive > :nth-child(n + 4):not(.grid-2),
+  .arrive > .grid-2 > :nth-child(n + 7) {
+    animation-delay: 160ms;
+  }
+}
+
+@keyframes arrive-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+}
+
 /* After a tab swipe (SwipeNav), the incoming screen slides in from the side swiped toward */
 html[data-swipe="next"] :is(.screen, .chat) {
   animation: screen-in-next var(--dur) var(--ease);

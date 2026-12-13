@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IconBack } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
 import { deviceTimezone } from "@/lib/deviceTimezone";
 import { deviceKind } from "@/lib/onboarding/deviceKind";
 import { flowScreen } from "@/lib/onboarding/flowScreen";
+import { markArrival } from "@/lib/onboarding/markArrival";
 import { nextScreen } from "@/lib/onboarding/nextScreen";
 import { onboardingScreens, type OnboardingScreen } from "@/lib/onboarding/onboardingScreens";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
@@ -30,7 +31,7 @@ import { TargetsStep } from "./TargetsStep";
 /**
  * /onboarding: the signed-in steps, resumed wherever the store says this user is. The screens
  * depend on the device (onboardingScreens): a phone turns on notifications before the first
- * log and ends with Finish on your laptop; a computer ends with a QR code for the phone.
+ * log and ends with Also on a laptop; a computer ends with Also on your phone, a QR code.
  * `initialKind` skips reading the device (tests and previews).
  */
 export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKind | null }) {
@@ -46,9 +47,19 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
     if (!initialKind) setKind(deviceKind(navigator));
   }, [initialKind]);
 
+  // The card fading out after Start using Talos, before the TALOS page's entrance.
+  const [leaving, setLeaving] = useState(false);
+  const finished = useRef(false);
+
   useEffect(() => {
     if (state?.step === "done") router.replace("/");
   }, [state?.step, router]);
+
+  // Finishing goes to TALOS, and only rereads the state once this page is gone: rereading on
+  // /onboarding would have the gate send a done user to Chat first.
+  useEffect(() => () => {
+    if (finished.current) refresh();
+  }, [refresh]);
 
   // The first device to run onboarding is the one the checklist leaves out, and its timezone
   // becomes the user's (recordStart). Best effort: with none saved, the checklist card just
@@ -88,16 +99,27 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
         return setFailed(() => () => go(target));
       }
     }
+    if (target === "done") return finish();
     setTargets(target === "targets");
     await refresh();
     window.scrollTo({ top: 0 });
+  };
+  // Only once done is saved, so a failed save shows the retry and nothing moves.
+  const finish = async () => {
+    finished.current = true;
+    markArrival(sessionStorage);
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setLeaving(true);
+      await new Promise((r) => setTimeout(r, 240));
+    }
+    router.replace("/tabs");
   };
   const advance = () => go(nextScreen(screen, kind, state.intents, state.firstLogAt));
   const prev = previousScreen(screen, kind, state.intents);
   const back = prev && (() => go(prev));
 
   return (
-    <main className="screen ob">
+    <main className="screen ob" data-leaving={leaving ? "" : undefined}>
       <div className="ob-hero">
         <div className="ob-top">
           {back && (

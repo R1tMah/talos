@@ -23,7 +23,6 @@ import { FirstLogStep } from "./FirstLogStep";
 import { IntentStep } from "./IntentStep";
 import { NotificationsStep } from "./NotificationsStep";
 import { PhoneStep } from "./PhoneStep";
-import { SeasonStep } from "./SeasonStep";
 import { SignOutLink } from "./SignOutLink";
 import { TabsStep } from "./TabsStep";
 import { TargetsStep } from "./TargetsStep";
@@ -144,7 +143,6 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
         </p>
       )}
       {screen === "intent" && <IntentStep saved={state.intents} savedOther={state.intentOther} onDone={advance} />}
-      {screen === "season" && <SeasonStep intents={state.intents} onDone={advance} />}
       {screen === "tabs" && <TabsStep saved={state.tabs} intents={state.intents} onDone={advance} />}
       {screen === "targets" && <TargetsStep onDone={advance} />}
       {screen === "first_log" && (

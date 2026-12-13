@@ -26,18 +26,17 @@ beforeEach(() => {
 });
 
 describe("previousScreen", () => {
-  it("goes back one screen at a time on a phone: intent ← season ← tabs ← targets ← notifications ← first log ← finish on laptop", () => {
+  it("goes back one screen at a time on a phone: intent ← tabs ← targets ← notifications ← first log ← finish on laptop", () => {
     expect(previousScreen("intent", "phone", SHAPE)).toBeNull();
-    expect(previousScreen("season", "phone", SHAPE)).toBe("intent");
-    expect(previousScreen("tabs", "phone", SHAPE)).toBe("season");
+    expect(previousScreen("tabs", "phone", SHAPE)).toBe("intent");
     expect(previousScreen("targets", "phone", SHAPE)).toBe("tabs");
     expect(previousScreen("notifications", "phone", SHAPE)).toBe("targets");
     expect(previousScreen("first_log", "phone", SHAPE)).toBe("notifications");
     expect(previousScreen("laptop", "phone", SHAPE)).toBe("first_log");
   });
-  it("goes from the season back to What brings you here? on a computer too", () => {
+  it("goes from tabs back to What brings you here? on a computer too", () => {
     expect(previousScreen("intent", "computer", SHAPE)).toBeNull();
-    expect(previousScreen("season", "computer", SHAPE)).toBe("intent");
+    expect(previousScreen("tabs", "computer", SHAPE)).toBe("intent");
   });
   it("goes from first log straight back to targets on a computer, which has no notifications", () => {
     expect(previousScreen("first_log", "computer", SHAPE)).toBe("targets");
@@ -52,8 +51,8 @@ describe("previousScreen", () => {
     }
   });
   it("lists the screens in the stored steps' order, notifications before the first log", () => {
-    expect([...new Set(onboardingScreens("phone", SHAPE).map(screenStep))]).toEqual(["intent", "season", "tabs", "notifications", "first_log", "finish"]);
-    expect([...new Set(onboardingScreens("computer", SHAPE).map(screenStep))]).toEqual(["intent", "season", "tabs", "first_log", "finish"]);
+    expect([...new Set(onboardingScreens("phone", SHAPE).map(screenStep))]).toEqual(["intent", "tabs", "notifications", "first_log", "finish"]);
+    expect([...new Set(onboardingScreens("computer", SHAPE).map(screenStep))]).toEqual(["intent", "tabs", "first_log", "finish"]);
   });
 });
 

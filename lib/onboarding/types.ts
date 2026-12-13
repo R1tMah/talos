@@ -29,6 +29,7 @@ export type OnboardingEvent =
   | "intent_chosen"
   | "season_created"
   | "season_written"
+  | "season_banner"
   | "tabs_set"
   | "first_log"
   | "notifications"
@@ -51,6 +52,7 @@ export interface OnboardingState {
   /** Checklist items ticked on any device, so every device shows them ticked. */
   checklistDone: ChecklistItem[];
   checklistDismissed: boolean;
+  seasonBannerDismissed: boolean;
 }
 
 export type InviteResult = "invited" | "not_invited" | "failed";
@@ -79,4 +81,6 @@ export interface OnboardingStore {
   tickChecklist(items: ChecklistItem[]): Promise<void>;
   /** The checklist card's ×, or false to bring it back. */
   dismissChecklist(dismissed: boolean): Promise<void>;
+  /** The TALOS page "CREATE YOUR SEASON" banner's dismiss, or false to bring it back. */
+  dismissSeasonBanner(dismissed: boolean): Promise<void>;
 }

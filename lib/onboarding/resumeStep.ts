@@ -13,6 +13,7 @@ import type { OnboardingStep } from "./types";
  */
 export function resumeStep(saved: OnboardingStep | null, hasEntries: boolean | null): OnboardingStep {
   if (saved === "done") return "done";
+  if (saved === "season") return "tabs";
   if (saved && saved !== "install" && saved !== "signup") return saved;
   if (hasEntries !== false) return "done";
   return "intent";

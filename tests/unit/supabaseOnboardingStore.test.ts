@@ -51,6 +51,7 @@ describe("getState", () => {
       data: {
         step: "done", path: "chat", first_log_at: null, tabs: ["nutrition"], banner: "unseen",
         started_on: "phone", checklist_done: ["notifications"], checklist_dismissed_at: "2026-12-13T10:00:00Z",
+        season_banner_dismissed_at: "2026-12-13T11:00:00Z",
         intents: ["job", "other"], intent_other: "learn piano",
       },
       error: null,
@@ -58,6 +59,7 @@ describe("getState", () => {
     expect(await store.getState()).toEqual({
       step: "done", path: "chat", firstLogAt: null, tabs: ["nutrition"], banner: "unseen",
       startedOn: "phone", checklistDone: ["notifications"], checklistDismissed: true,
+      seasonBannerDismissed: true,
       intents: ["job", "other"], intentOther: "learn piano",
     });
     expect(calls).toEqual([]);
@@ -66,7 +68,7 @@ describe("getState", () => {
   it("reads a row from before the device and intent columns existed", async () => {
     row = { data: { step: "first_log", path: "chat", first_log_at: null, tabs: [], banner: "unseen" }, error: null };
     expect(await store.getState()).toMatchObject({
-      step: "first_log", startedOn: null, checklistDone: [], checklistDismissed: false, intents: [], intentOther: null,
+      step: "first_log", startedOn: null, checklistDone: [], checklistDismissed: false, seasonBannerDismissed: false, intents: [], intentOther: null,
     });
   });
 
@@ -97,6 +99,7 @@ describe("writes", () => {
     await store.setStartedOn("computer");
     await store.tickChecklist(["connector"]);
     await store.dismissChecklist(true);
+    await store.dismissSeasonBanner(true);
     await store.setIntents(["shape", "other"], "learn piano");
     expect(calls.map((c) => c.args)).toEqual([
       { p_changes: { step: "tabs" } },
@@ -107,6 +110,7 @@ describe("writes", () => {
       { p_changes: { started_on: "computer" } },
       { p_changes: { checklist_tick: ["connector"] } },
       { p_changes: { checklist_dismissed: true } },
+      { p_changes: { season_banner_dismissed: true } },
       { p_changes: { intents: ["shape", "other"], intent_other: "learn piano" } },
     ]);
   });

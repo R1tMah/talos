@@ -3,8 +3,10 @@
 import { useParams } from "next/navigation";
 import { StatCard } from "@/components/StatCard";
 import { ScreenHeader } from "@/components/ui";
-import { cardDef, shownRows } from "@/lib/homeCards";
+import { shownRows } from "@/lib/homeCards";
 import { useHomeCards } from "@/lib/homeCardsData";
+import { useIsOwner } from "@/lib/useIsOwner";
+import { visibleHomeCards } from "@/lib/visibleHomeCards";
 
 /**
  * Settings > Home cards > one card: a switch per row it can show, a preview of the card
@@ -12,7 +14,7 @@ import { useHomeCards } from "@/lib/homeCardsData";
  */
 export default function HomeCardPage() {
   const { card } = useParams<{ card: string }>();
-  const def = cardDef(card);
+  const def = visibleHomeCards(useIsOwner()).find((c) => c.key === card);
   const { config, failed, save } = useHomeCards();
 
   if (!def) {

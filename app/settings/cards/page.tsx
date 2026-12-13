@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { IconChevron } from "@/components/Icons";
 import { ScreenHeader } from "@/components/ui";
-import { HOME_CARDS, shownRows } from "@/lib/homeCards";
+import { shownRows } from "@/lib/homeCards";
 import { useHomeCards } from "@/lib/homeCardsData";
+import { useIsOwner } from "@/lib/useIsOwner";
+import { visibleHomeCards } from "@/lib/visibleHomeCards";
 
 /** Settings > Home cards: every TALOS card, with how many of its rows are showing; tap one to pick. */
 export default function HomeCardsPage() {
   const { config, failed } = useHomeCards();
+  const owner = useIsOwner();
   return (
     <main className="screen">
       <ScreenHeader title="Home cards" back="/settings" />
@@ -16,7 +19,7 @@ export default function HomeCardsPage() {
         Pick what each card on TALOS shows under its big number.
       </p>
       <div className="card list">
-        {HOME_CARDS.map((c) => {
+        {visibleHomeCards(owner).map((c) => {
           const on = shownRows(c.key, config).size;
           return (
             <Link key={c.key} href={`/settings/cards/${c.key}`} className="row">

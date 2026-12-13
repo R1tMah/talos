@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
-import { userDb } from "@/lib/agent/server";
+import { ownerDb } from "@/lib/access/ownerDb";
 import { reschedule } from "@/lib/learning/server";
 
 /** { moduleId, action: "done" | "reopen" }: the manual Mark done, or undoing a completion. Moves the schedule. */
 export async function POST(req: Request) {
-  const db = await userDb();
-  if (!db) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
+  // The owner's alone for now (lib/ownerOnlyTabs.ts): anyone else gets 403 before any model call.
+  const owner = await ownerDb();
+  if (owner instanceof Response) return owner;
+  const { db } = owner;
   let body: { moduleId?: unknown; action?: unknown };
   try {
     body = await req.json();

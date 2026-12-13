@@ -224,7 +224,7 @@ export default function SettingsPage() {
         <Row label="Extension" href="/settings/extension" />
       </div>
 
-      <MockModelSettings />
+      {owner && <MockModelSettings />}
 
       <span className="label group-title">Notifications</span>
       <div className="card list">

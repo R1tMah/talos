@@ -9,20 +9,23 @@ import { useHomeStats } from "@/lib/homeStats";
 import { lastAnswer, useMockHistory } from "@/lib/mock/data";
 import { overall } from "@/lib/mock/score";
 import { GROUPS } from "@/lib/tabGroups";
+import { tabShown } from "@/lib/tabShown";
 import type { TabKey } from "@/lib/tabs";
+import { useIsOwner } from "@/lib/useIsOwner";
 
 const hrefOf = (key: TabKey) => `/tabs/interviews?tab=${GROUPS.interviews.find((t) => t.key === key)!.tab}`;
 
 /**
  * The Interviews hub, shown as the Interviews tab of Recruiting (`switcher` is that page's
  * Applications | Callbacks | Interviews control): one roomy card per kind of practice, each opening its own screen.
- * Archived ones drop off (they're still in the Archived list on TALOS).
+ * Archived ones drop off (they're still in the Archived list on TALOS), and Behavioral is the owner's alone.
  */
 export function InterviewsHub({ switcher }: { switcher?: ReactNode }) {
   const { data: stats, failed } = useHomeStats();
   const mocks = useMockHistory();
   const { archived } = useArchivedTabs();
-  const shown = (k: TabKey) => !archived?.has(k);
+  const owner = useIsOwner();
+  const shown = (k: TabKey) => tabShown(k, archived, owner);
   const pending = failed ? "Failed" : "–";
 
   const lc = stats?.leetcode;

@@ -22,6 +22,7 @@ import { dueToday, useCurriculums } from "@/lib/learning/data";
 import type { WatchKind } from "@/lib/watch/types";
 import { addableKinds } from "@/lib/watch/addableKinds";
 import { userTimezone } from "@/lib/watch/userTimezone";
+import { tabShown } from "@/lib/tabShown";
 import { useIsOwner } from "@/lib/useIsOwner";
 import { createClient } from "@/utils/supabase/client";
 
@@ -86,7 +87,7 @@ export default function WatchPage() {
 
   const { cards: shown, block } = watchOrder(data.filter((s) => s.enabled), now, owner);
   // Today's Learning lessons go above everything; each one leaves once it's finished.
-  const lessons = learning.rows && !archived?.has("learning") ? dueToday(learning.rows, logicalToday(now)) : [];
+  const lessons = learning.rows && tabShown("learning", archived, owner) ? dueToday(learning.rows, logicalToday(now)) : [];
   const hidden = data.filter((s) => !s.enabled);
   // Calendar is the owner's alone in the beta, even when ?add=calendar reopens its form.
   const adder = adding && adding !== "pick" && (adding !== "calendar" || owner) ? newSource(adding, userTimezone(settingsTz)) : null;

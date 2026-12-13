@@ -35,6 +35,8 @@ const { shownExports } = await import("@/lib/shownExports");
 const { archivedMessage } = await import("@/lib/agent/archive");
 const { run } = await import("@/lib/agent/run");
 const { ARCHIVABLE } = await import("@/lib/tabs");
+const { OWNER_ONLY_TABS } = await import("@/lib/ownerOnlyTabs");
+const OTHERS = ARCHIVABLE.length - OWNER_ONLY_TABS.length;
 
 const as = (owner: boolean | null, el: Parameters<typeof renderToStaticMarkup>[0]) => {
   state.owner = owner;
@@ -49,7 +51,7 @@ describe("Talos Improvements, the owner's alone", () => {
     const owner = as(true, createElement(SettingsPage));
     expect(owner).toContain("/settings/talos");
     expect(owner).toContain(`${ARCHIVABLE.length - 1} shown · 1 archived`);
-    expect(as(false, createElement(SettingsPage))).toContain(`${ARCHIVABLE.length - 1} shown · 0 archived`);
+    expect(as(false, createElement(SettingsPage))).toContain(`${OTHERS} shown · 0 archived`);
   });
 
   it("the tab pickers have no TALOS section for anyone else, or before is_owner() answers", () => {
@@ -57,7 +59,7 @@ describe("Talos Improvements, the owner's alone", () => {
       const html = as(owner, sections());
       expect(html).not.toContain("Talos Improvements");
       expect(html).not.toMatch(/>TALOS</);
-      expect(html.match(/role="switch"/g)).toHaveLength(ARCHIVABLE.length - 1);
+      expect(html.match(/role="switch"/g)).toHaveLength(OTHERS);
     }
   });
 

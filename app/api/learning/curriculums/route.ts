@@ -1,5 +1,5 @@
 import { after, NextResponse } from "next/server";
-import { userDb } from "@/lib/agent/server";
+import { ownerDb } from "@/lib/access/ownerDb";
 import { designCurriculum } from "@/lib/learning/architect";
 import { logicalDateIn } from "@/lib/date";
 import { cadenceLabel, sessionsBetween } from "@/lib/learning/schedule";
@@ -18,8 +18,10 @@ export const maxDuration = 300;
  * the row ends 'failed' with a reason the Learning tab shows.
  */
 export async function POST(req: Request) {
-  const db = await userDb();
-  if (!db) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
+  // The owner's alone for now (lib/ownerOnlyTabs.ts): anyone else gets 403 before any model call.
+  const owner = await ownerDb();
+  if (owner instanceof Response) return owner;
+  const { db } = owner;
 
   let body: { topic?: unknown; context?: unknown; cadence?: unknown; targetDate?: unknown };
   try {

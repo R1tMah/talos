@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { userDb } from "@/lib/agent/server";
+import { ownerDb } from "@/lib/access/ownerDb";
 import { overCapResponse } from "@/lib/claude/overCapResponse";
 import { assertUnderCap } from "@/lib/claude/assertUnderCap";
 import { writeMock } from "@/lib/mock/engine";
@@ -17,8 +17,10 @@ const PDF_MAX_CHARS = 4_200_000;
  * when includeFit); they're saved in order. The PDF (base64) is read for this call only.
  */
 export async function POST(req: Request) {
-  const db = await userDb();
-  if (!db) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
+  // The owner's alone for now (lib/ownerOnlyTabs.ts): anyone else gets 403 before any model call.
+  const owner = await ownerDb();
+  if (owner instanceof Response) return owner;
+  const { db } = owner;
 
   let body: Record<string, unknown>;
   try {

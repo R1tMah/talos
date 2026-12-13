@@ -21,11 +21,13 @@ export function tabOf(tool: string, args: Record<string, unknown>): TabKey | nul
   return TOOL_TAB[tool] ?? null;
 }
 
-/** Anyone but the owner can't unarchive an owner-only tab, so they're told where ideas go instead. Unknown counts as not the owner. */
+/** Anyone but the owner can't unarchive an owner-only tab, so they're told why instead (and where ideas go). Unknown counts as not the owner. */
 export const archivedMessage = (tab: TabKey, owner?: boolean) =>
-  !owner && OWNER_ONLY_TABS.includes(tab)
-    ? `${tabLabel(tab)} is the owner's own list, so nothing was saved. Send ideas for TALOS from Settings > Help > Send feedback.`
-    : `${tabLabel(tab)} is archived. Unarchive it to log there.`;
+  owner || !OWNER_ONLY_TABS.includes(tab)
+    ? `${tabLabel(tab)} is archived. Unarchive it to log there.`
+    : tab === "talos"
+      ? `${tabLabel(tab)} is the owner's own list, so nothing was saved. Send ideas for TALOS from Settings > Help > Send feedback.`
+      : `${tabLabel(tab)} isn't part of the beta yet, so nothing was saved.`;
 
 /** Archived tabs from the settings row. A failed read counts as none archived. */
 export async function loadArchived(db: Db): Promise<ReadonlySet<string>> {

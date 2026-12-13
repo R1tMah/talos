@@ -38,7 +38,7 @@ const ilike = (v: unknown, p: string) => {
   return new RegExp(`^${re}$`, "is").test(String(v ?? ""));
 };
 
-function model(seed: Record<string, Row[]> = {}) {
+function model(seed: Record<string, Row[]> = {}, { owner = true } = {}) {
   const tables: Record<string, Row[]> = {
     settings: [{ id: 1, timezone: TZ }], actions: [], applications: [], application_reminders: [], application_resumes: [],
     callbacks: [], callback_updates: [], leetcode_log: [], lc_catalog: [], mock_sessions: [], mock_answers: [], notes: [], watch_sources: [],
@@ -95,6 +95,7 @@ function model(seed: Record<string, Row[]> = {}) {
   };
 
   const fns: Record<string, (a: Row) => unknown> = {
+    is_owner: () => owner,
     save_application: (a) => insert("applications", {
       company: a.p_company, position: a.p_position, applied_date: a.p_applied_date, status: a.p_status, resume_name: a.p_resume_name ?? null, job_description: null,
     }, String(a.p_tool)),
@@ -234,7 +235,7 @@ function model(seed: Record<string, Row[]> = {}) {
       return { data: f(args), error: null };
     },
   } as unknown as ConnectorDb;
-  const writes = () => rpcs.filter((r) => !["lc_lookup", "leetcode_counts", "list_resume_files", "undo_action"].includes(r.fn));
+  const writes = () => rpcs.filter((r) => !["lc_lookup", "leetcode_counts", "list_resume_files", "undo_action", "is_owner"].includes(r.fn));
   return { db, tables, rpcs, reads, live, writes };
 }
 
@@ -429,6 +430,16 @@ describe("interview_day_sheet", () => {
     const out = JSON.stringify(d);
     for (const s of ["PRIVATE JOURNAL TEXT", "rate limiter", "Pair coded", "Valid Parentheses"]) expect(out).not.toContain(s);
     expect(m.reads.filter((r) => r.table === "notes").every((r) => !r.cols.includes("body"))).toBe(true);
+  });
+
+  it("a non-owner's sheet neither reads nor mentions behavioral mocks, which are the owner's alone", async () => {
+    const seed = { ...fullSeed(), mock_sessions: [{ id: "ms3", created_at: "2026-11-30T14:00:00Z", role: "SWE", company: "Stripe", deleted_at: null }] };
+    const other = model(seed, { owner: false });
+    const d = sheet(await run(other, "interview_day_sheet", { company: "Stripe" }));
+    expect((d.practice_last_7_days as Row).mocks).toEqual({ system_design: "none saved", ai_assisted: "none saved" });
+    expect(other.reads.some((r) => r.table === "mock_sessions")).toBe(false);
+    const owner = model(seed);
+    expect((sheet(await run(owner, "interview_day_sheet", { company: "Stripe" })).practice_last_7_days as Row).mocks).toMatchObject({ behavioral: 1 });
   });
 
   it("#7 no score, prediction or advice text, and nothing from journals, letters, Finances or graded mocks", async () => {

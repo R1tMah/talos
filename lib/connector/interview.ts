@@ -87,11 +87,14 @@ const interviewDaySheet: ConnectorTool = {
     }
     const name = company!;
 
-    const [apps, callbacks, reminders] = await Promise.all([
+    const [apps, callbacks, reminders, isOwner] = await Promise.all([
       app ? Promise.resolve({ data: [app], error: null }) : db.from("applications").select(APP_COLS).is("deleted_at", null).ilike("company", likePattern(name)).order("applied_date", { ascending: false }),
       db.from("callbacks").select(CALLBACK_COLS).is("deleted_at", null).ilike("company", likePattern(name)).order("logical_date"),
       db.from("open_application_reminders").select("id, company, position, noted_date").ilike("company", likePattern(name)),
+      db.rpc("is_owner"),
     ]);
+    // Behavioral Mocks are the owner's alone (lib/ownerOnlyTabs.ts): anyone else's sheet never reads or mentions them. Unread counts as not the owner.
+    const owner = !isOwner.error && isOwner.data === true;
     if (apps.error || callbacks.error || reminders.error) throw new Error("couldn't read the company's records");
     const mine = (rows: unknown) => ((rows ?? []) as Row[]).filter((r) => sameName(r.company, name));
     const appRows = mine(apps.data);
@@ -113,7 +116,7 @@ const interviewDaySheet: ConnectorTool = {
         : Promise.resolve({ data: [], error: null }),
       db.rpc("leetcode_counts", { p_from: from, p_to: today }),
       // Behavioral mocks: sessions only (never their answers or grades), by the logical day they were made.
-      db.from("mock_sessions").select("id, created_at").is("deleted_at", null).gte("created_at", new Date(Date.parse(`${from}T00:00:00Z`) - 86_400_000).toISOString()),
+      !owner ? Promise.resolve({ data: [], error: null }) : db.from("mock_sessions").select("id, created_at").is("deleted_at", null).gte("created_at", new Date(Date.parse(`${from}T00:00:00Z`) - 86_400_000).toISOString()),
       // System design and AI-assisted mocks are notes: ids and kinds only, never their text.
       db.from("notes").select("id, kind, logical_date").is("deleted_at", null).in("kind", Object.keys(MOCK_NOTES)).gte("logical_date", from).lte("logical_date", today),
       db.from("watch_sources").select("data").eq("kind", "calendar").eq("enabled", true),
@@ -153,7 +156,7 @@ const interviewDaySheet: ConnectorTool = {
       from, to: today,
       leetcode_attempts: count(lcCounts.attempts ?? 0),
       leetcode_problems: count(lcCounts.problems ?? 0),
-      mocks: { behavioral: count(behavioral), system_design: count(byKind("sysdesign")), ai_assisted: count(byKind("aiassisted")) },
+      mocks: { ...(owner ? { behavioral: count(behavioral) } : {}), system_design: count(byKind("sysdesign")), ai_assisted: count(byKind("aiassisted")) },
     };
 
     // Calendar: upcoming events in the Watch snapshot whose title names the company.

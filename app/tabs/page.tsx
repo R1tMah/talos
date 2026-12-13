@@ -21,7 +21,10 @@ import { useLiftsSummary } from "@/lib/liftoffData";
 import { dueToday, useCurriculums } from "@/lib/learning/data";
 import { useExperiences } from "@/lib/experiencesData";
 import { GROUPS } from "@/lib/tabGroups";
+import { OWNER_ONLY_TABS } from "@/lib/ownerOnlyTabs";
 import { ARCHIVABLE, ONCE_IN_A_WHILE, type TabKey } from "@/lib/tabs";
+import { tabShown } from "@/lib/tabShown";
+import { useIsOwner } from "@/lib/useIsOwner";
 import { dayBounds, dayRecord, daySummary, fmtChange, fmtRecord } from "@/lib/chess";
 import { useChess } from "@/lib/chessData";
 import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
@@ -69,9 +72,11 @@ export default function TabsPage() {
   const longTerm = useLongTermReminders();
   // The next long-term reminder still waiting to show up on TALOS.
   const nextUp = longTerm.rows?.find((r) => !r.surfaced);
-  const shown = (k: TabKey) => !archived?.has(k);
-  // Talos Improvements lives in Settings, so it isn't listed here even when archived.
-  const archivedTabs = ARCHIVABLE.filter((t) => archived?.has(t.key) && t.key !== "talos");
+  const owner = useIsOwner();
+  const shown = (k: TabKey) => tabShown(k, archived, owner);
+  // Talos Improvements lives in Settings, so it isn't listed here even when archived; nor is another
+  // owner-only tab for anyone else, who can't unarchive it.
+  const archivedTabs = ARCHIVABLE.filter((t) => archived?.has(t.key) && t.key !== "talos" && (owner || !OWNER_ONLY_TABS.includes(t.key)));
   // Content, Work and Personal share one Journals card; it hides when all three are archived.
   const journals = GROUPS.journals.filter((j) => shown(j.key));
   const journalCount = stats ? journals.reduce((a, j) => a + stats.notes[j.key].n, 0) : null;

@@ -1,5 +1,6 @@
 "use client";
 
+import { OwnerOnly } from "@/components/OwnerOnly";
 import type { GroupTabName } from "@/lib/tabGroups";
 import { AiAssistedScreen } from "./AiAssistedScreen";
 import { BehavioralScreen } from "./BehavioralScreen";
@@ -16,6 +17,12 @@ export function Interviews({ initial }: { initial: GroupTabName<"interviews"> | 
   if (initial === "leetcode") return <LeetCodeScreen />;
   if (initial === "system-design") return <SystemDesignScreen />;
   if (initial === "ai-assisted") return <AiAssistedScreen />;
-  if (initial === "behavioral") return <BehavioralScreen />;
+  if (initial === "behavioral") {
+    return (
+      <OwnerOnly tab="behavioral" back="/tabs/recruiting?tab=interviews">
+        <BehavioralScreen />
+      </OwnerOnly>
+    );
+  }
   return <InterviewsHub />;
 }

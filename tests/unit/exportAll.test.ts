@@ -38,6 +38,7 @@ vi.mock("@/utils/supabase/client", () => ({
 
 
 const { assembleExport, combineExports, loadSection, planExport } = await import("@/lib/exportAll");
+const { customJournalExport } = await import("@/lib/customJournalExport");
 const { EXPORTS } = await import("@/lib/exports");
 type ExportKey = import("@/lib/exports").ExportKey;
 const { copyText, toCsv, toMarkdown } = await import("@/lib/exportTab");
@@ -230,6 +231,26 @@ describe("each tab's section", () => {
     await expect(loadSection(entry("chess"), {})).rejects.toThrow("Couldn't load December 2026 from chess.com.");
     db.failing = new Set(["chess_notes"]);
     await expect(loadSection(entry("chess"), {})).rejects.toThrow("Couldn't load your notes on games.");
+  });
+
+  it("custom journals export newest first, throw on failure, and combine cleanly", async () => {
+    const customId = "99999999-9999-4999-8999-999999999999";
+    db.tables.notes.push({
+      id: "nc1", kind: "custom", journal_id: customId, logical_date: "2026-03-23", created_at: at("2026-03-23"), body: "Grateful for tea", deleted_at: null,
+    });
+    const def = customJournalExport({ id: customId, name: "Gratitude" });
+    const loaded = await def.load({});
+    expect(loaded.table.title).toBe("Gratitude");
+    expect(loaded.table.rows).toHaveLength(1);
+    expect(loaded.table.rows[0].text).toBe("Grateful for tea");
+
+    const jobs = planExport(new Set([def.key]), new Set(), [...EXPORTS, def]);
+    const sec = await loadSection(jobs[0].entry, jobs[0].options);
+    const doc = assembleExport(jobs, { [jobs[0].id]: sec }, "2026-12-08");
+    expect(doc.status === "ready" && doc.text).toContain("Grateful for tea");
+
+    db.failing.add("notes");
+    await expect(def.load({})).rejects.toThrow();
   });
 
   it("a failed read rejects instead of giving an empty section", async () => {

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Json } from "./database.types";
 import type { CustomJournal } from "./journals";
-import { announceWrite, useDataChanged } from "./undo";
+import { announceWrite, dataChanged, useDataChanged } from "./undo";
 
 export type JournalWrite =
   | { status: "saved"; row: CustomJournal }
@@ -44,8 +44,11 @@ export function useJournals() {
 function parse(res: { data: Json | null; error: unknown }): JournalWrite {
   const out = res.data as { status?: string; row?: CustomJournal; detail?: string; action_id?: string | null } | null;
   if (res.error || !out) return { status: "failed" };
-  announceWrite("journals", out as { row?: Json; action_id?: string | null });
-  if (out.status === "saved" && out.row) return { status: "saved", row: { id: out.row.id, name: out.row.name } };
+  if (out.status === "saved" && out.row) {
+    announceWrite("journals", out as { row?: Json; action_id?: string | null });
+    dataChanged();
+    return { status: "saved", row: { id: out.row.id, name: out.row.name } };
+  }
   if (out.status === "unchanged" && out.row) return { status: "unchanged", row: { id: out.row.id, name: out.row.name } };
   if (out.status === "conflict" || out.status === "reserved" || out.status === "invalid") {
     return { status: out.status, detail: out.detail ?? "Invalid journal name." };

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useAiOff } from "@/lib/ai/useAiOff";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { useFeatures } from "@/lib/features/useFeatures";
 import { checklistItems } from "@/lib/onboarding/checklistItems";
@@ -16,6 +17,7 @@ import { ChecklistRows } from "./ChecklistRows";
  */
 export function FinishOnLaptopStep({ state, onDone }: { state: OnboardingState; onDone: () => void }) {
   const { archived } = useArchivedTabs();
+  const aiOff = useAiOff() === true;
   const features = useFeatures();
   const facts = useChecklistFacts("computer", state.checklistDone);
   const [link, setLink] = useState("");
@@ -33,7 +35,7 @@ export function FinishOnLaptopStep({ state, onDone }: { state: OnboardingState; 
   }, [googleOn]);
 
   // The extension saves to Applications: offered once Applications is known to be on.
-  const items = checklistItems("computer", archived !== null && !archived.has("applications"));
+  const items = checklistItems("computer", archived !== null && !archived.has("applications"), aiOff);
 
   const copy = () =>
     navigator.clipboard.writeText(link).then(
@@ -53,8 +55,8 @@ export function FinishOnLaptopStep({ state, onDone }: { state: OnboardingState; 
   return (
     <section className="card ob-card">
       <h2>Finish on your laptop</h2>
-      <p className="ob-note">You can log from here now. These last steps need a computer:</p>
-      <ChecklistRows items={items} facts={facts} links={false} />
+      <p className="ob-note">{items.length ? "You can log from here now. These last steps need a computer:" : "You can log from here now, and on a computer too."}</p>
+      {items.length > 0 && <ChecklistRows items={items} facts={facts} links={false} />}
       <div className="ob-actions">
         <button type="button" className="btn btn-block" onClick={copy}>
           Copy link

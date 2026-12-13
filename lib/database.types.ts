@@ -40,9 +40,9 @@ export type Database = {
   public: {
     Tables: {
       account_access: {
-        Row: { disabled_at: string | null; reason: string | null; tokens_revoked_at: string | null; updated_at: string; user_id: string }
-        Insert: { disabled_at?: string | null; reason?: string | null; tokens_revoked_at?: string | null; updated_at?: string; user_id?: string }
-        Update: { disabled_at?: string | null; reason?: string | null; tokens_revoked_at?: string | null; updated_at?: string; user_id?: string }
+        Row: { ai_enabled: boolean; disabled_at: string | null; reason: string | null; tokens_revoked_at: string | null; updated_at: string; user_id: string }
+        Insert: { ai_enabled?: boolean; disabled_at?: string | null; reason?: string | null; tokens_revoked_at?: string | null; updated_at?: string; user_id?: string }
+        Update: { ai_enabled?: boolean; disabled_at?: string | null; reason?: string | null; tokens_revoked_at?: string | null; updated_at?: string; user_id?: string }
         Relationships: []
       }
       about_edits: {
@@ -2889,6 +2889,7 @@ export type Database = {
       }
       invites: {
         Row: {
+          ai_enabled: boolean
           code: string
           deleted_at: string | null
           email: string
@@ -2897,7 +2898,7 @@ export type Database = {
           used_at: string | null
           user_id: string
         }
-        Insert: { email: string; user_id?: string }
+        Insert: { ai_enabled?: boolean; email: string; user_id?: string }
         Update: { deleted_at?: string | null }
         Relationships: []
       }
@@ -3539,6 +3540,10 @@ export type Database = {
         Args: { p_user: string; p_disabled: boolean; p_reason?: string | null }
         Returns: Database["public"]["Tables"]["account_access"]["Row"]
       }
+      set_user_ai: {
+        Args: { p_user: string; p_on: boolean }
+        Returns: Database["public"]["Tables"]["account_access"]["Row"]
+      }
       set_api_caps: {
         Args: { p_user: string; p_daily: number | null; p_monthly: number | null }
         Returns: Database["public"]["Tables"]["api_caps"]["Row"]
@@ -3564,7 +3569,7 @@ export type Database = {
       record_first_log: { Args: { p_path: string }; Returns: Json }
       log_onboarding_event: { Args: { p_name: string; p_value?: Json | null }; Returns: undefined }
       check_invite: { Args: { p_email: string; p_code?: string | null }; Returns: string }
-      add_invite: { Args: { p_email: string }; Returns: Json }
+      add_invite: { Args: { p_email: string; p_ai_enabled?: boolean }; Returns: Json }
       remove_invite: { Args: { p_id: string }; Returns: Json }
       set_feature: {
         Args: { p_feature: string; p_on: boolean }

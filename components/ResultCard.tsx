@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ChatCard } from "@/lib/agent/cards";
 import { targetLabel } from "@/lib/eod";
-import type { ChatTab } from "@/lib/tabs";
+import { CHAT_TABS, type ChatTab } from "@/lib/tabs";
 import { fmtDay, fmtNum, logicalToday } from "@/lib/date";
 import { ChangeList } from "./ChangeList";
 import { IconAlert, IconCheck, IconQuestion, IconX } from "./Icons";
@@ -27,6 +27,8 @@ export interface CardHandlers {
   /** Save EOD, with the ids of the reminders ticked on the card. */
   saveEod: (doneReminderIds: string[]) => void;
   dismiss: () => void;
+  /** Quick log's redirect: the + sheet, opened on `tab`'s form when given. */
+  openPlus?: (tab?: ChatTab) => void;
 }
 
 /** "1,450 cal left", "320 cal over": what's left of a target, never a negative number. */
@@ -194,6 +196,20 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
         </div>
       );
     }
+
+    case "quick_log":
+      return (
+        <div className="rc">
+          <div className="rc-line">
+            <span className="rc-text">Use the + button to log that.</span>
+            {on?.openPlus && (
+              <button type="button" className="btn btn-sm" onClick={() => on.openPlus!(card.tab)}>
+                {card.tab ? `Open ${CHAT_TABS.find((t) => t.key === card.tab)?.label ?? "+"}` : "Open +"}
+              </button>
+            )}
+          </div>
+        </div>
+      );
 
     case "failed":
       return (

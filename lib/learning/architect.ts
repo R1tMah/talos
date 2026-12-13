@@ -6,6 +6,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Db } from "@/lib/agent/tools";
 import { callClaude } from "@/lib/claude/callClaude";
 import { OverCapError } from "@/lib/claude/OverCapError";
+import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 import type { ModuleDraft } from "./types";
 
 export const ARCHITECT_MODEL = "claude-sonnet-5-5";
@@ -128,7 +129,7 @@ async function callArchitect(db: Db, system: string, user: string, schema: objec
       messages: [{ role: "user", content: user }],
     }).finalMessage());
   } catch (e) {
-    if (e instanceof OverCapError) throw e;
+    if (isClaudeRefused(e)) throw e;
     if (e instanceof Anthropic.RateLimitError) return { ok: false, error: "The model is busy right now. Try again in a minute." };
     if (e instanceof Anthropic.APIError) return { ok: false, error: `The model call failed (${e.status ?? "network"}).` };
     return { ok: false, error: "The model call failed." };

@@ -6,7 +6,7 @@ import { isChatTab, type ChatTab } from "@/lib/tabs";
 import { isLiftoffCsv } from "@/lib/liftoff";
 import type { Json } from "@/lib/database.types";
 import { logCaught } from "@/lib/errors/logCaught";
-import { OverCapError } from "@/lib/claude/OverCapError";
+import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 
 const PER_MINUTE = 20; // a front-end bug can't loop and burn credits
 const MAX_LENGTH = 2000;
@@ -64,9 +64,9 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
     response = { cards: result.cards };
     meta = { route: result.route, tool_calls: result.calls as unknown as Json, model: result.route === "model" ? MODEL : null };
   } catch (e) {
-    if (e instanceof OverCapError) {
+    if (isClaudeRefused(e)) {
       response = { cards: [{ kind: "failed", message: e.message }] };
-      status = 429;
+      status = e.status;
     } else {
       await logCaught(req, e);
       response = { cards: [{ kind: "failed" }] };

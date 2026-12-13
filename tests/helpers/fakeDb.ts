@@ -23,7 +23,7 @@ const READ_RPCS = new Set(["lc_lookup", "targets_for", "is_owner", "leetcode_cou
 export const budgetOf = (over: Partial<Budget> = {}): Budget => ({
   user_id: "owner", owner: true, timezone: "America/New_York", custom: false, daily_cap: null, monthly_cap: null,
   day_start: "2026-10-11T08:00:00Z", day_end: "2026-10-12T08:00:00Z", month_start: "2026-10-01T08:00:00Z", month_end: "2026-11-01T08:00:00Z",
-  usage: [], ...over,
+  usage: [], ai_enabled: true, ...over,
 });
 
 function query(rows: Row[]) {

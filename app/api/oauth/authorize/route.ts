@@ -7,6 +7,7 @@ import { seal } from "@/lib/oauth/seal";
 import { unseal } from "@/lib/oauth/unseal";
 
 const DISABLED = () => oauthPage("Can't connect", "This TALOS account is paused.", 403);
+const AI_OFF = () => oauthPage("Can't connect", "Connecting an AI app is off for this TALOS account.", 403);
 const redirect = (url: string) => new Response(null, { status: 303, headers: { location: url, "cache-control": "no-store" } });
 
 /**
@@ -26,6 +27,7 @@ export async function GET(req: Request) {
     return redirect(new URL(`/login?next=${encodeURIComponent(here.pathname + here.search)}`, req.url).toString());
   }
   if (session.status === "disabled") return DISABLED();
+  if (session.status === "ai_off") return AI_OFF();
 
   const r = check.request;
   const consent = await seal("consent", { cid: r.client.id, ru: r.redirectUri, cc: r.challenge, st: r.state, sc: r.scope, uid: session.userId }, 10 * 60);
@@ -50,6 +52,7 @@ export async function POST(req: Request) {
   const session = await connectSession();
   if (session.status === "signed_out") return oauthPage("Can't connect", "Sign in to TALOS and start again from the app.", 401);
   if (session.status === "disabled") return DISABLED();
+  if (session.status === "ai_off") return AI_OFF();
   if (session.userId !== consent.uid) return oauthPage("Can't connect", "This request was made for another sign-in. Start again from the app.", 403);
 
   const ru = consent.ru as string;

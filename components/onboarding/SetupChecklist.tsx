@@ -4,6 +4,7 @@ import "@/app/onboarding/onboarding.css";
 import { useEffect, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader } from "@/components/ui";
+import { useAiOff } from "@/lib/ai/useAiOff";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { checklistItems } from "@/lib/onboarding/checklistItems";
 import { deviceKind } from "@/lib/onboarding/deviceKind";
@@ -21,6 +22,7 @@ import { ChecklistRows } from "./ChecklistRows";
 export function SetupChecklist() {
   const { state, refresh } = useOnboardingState();
   const { archived } = useArchivedTabs();
+  const aiOff = useAiOff() === true;
   const [kind, setKind] = useState<DeviceKind | null>(null);
   useEffect(() => setKind(deviceKind(navigator)), []);
   const facts = useChecklistFacts(kind, state?.checklistDone);
@@ -41,7 +43,7 @@ export function SetupChecklist() {
             {k === kind ? " (this device)" : ""}
           </span>
           <section className="card ob-card">
-            <ChecklistRows items={checklistItems(k, applicationsOn)} facts={facts} onTick={tick} links={k === kind} />
+            <ChecklistRows items={checklistItems(k, applicationsOn, aiOff)} facts={facts} onTick={tick} links={k === kind} />
           </section>
         </div>
       ))}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { IconX } from "@/components/Icons";
+import { useAiOff } from "@/lib/ai/useAiOff";
 import { FLAGS } from "@/lib/flags";
 import { checklistCardShown } from "@/lib/onboarding/checklistCardShown";
 import { deviceKind } from "@/lib/onboarding/deviceKind";
@@ -31,6 +32,7 @@ export function OnboardingGate() {
   const router = useRouter();
   const enabled = FLAGS.onboarding && !SIGNED_OUT.includes(path) && !path.startsWith("/oauth");
   const { state, refresh } = useOnboardingState(enabled);
+  const aiOff = useAiOff();
   const [logged, setLogged] = useState(false);
   const [offer, setOffer] = useState<LogPath | null>(null);
   const offered = useRef(false);
@@ -53,17 +55,18 @@ export function OnboardingGate() {
 
   // The banner's once: marked shown the moment it first appears, and kept up for this visit.
   useEffect(() => {
-    if (!enabled || !state || !kind || offered.current || path !== "/") return;
+    // Until whether AI is on is known: the connector may not be offered.
+    if (!enabled || !state || !kind || aiOff === null || offered.current || path !== "/") return;
     // One card at a time: the offer waits until the setup checklist is done or dismissed.
     if (checklistCardShown(state, kind)) return;
-    const o = secondPathOffer(state, new Date());
+    const o = secondPathOffer(state, new Date(), aiOff);
     if (!o) return;
     offered.current = true;
     setOffer(o);
     // Best effort: if it doesn't save, the banner shows once more next visit.
     onboardingStore.setBanner("shown").catch(() => {});
     onboardingStore.logEvent("second_path_banner", { action: "shown", offer: o });
-  }, [enabled, state, path, kind]);
+  }, [enabled, state, path, kind, aiOff]);
 
   if (!enabled || !state || target) return null;
 

@@ -18,6 +18,10 @@ import { TOOL_FEATURE } from "./toolFeature";
 import { callerFeatureOn } from "@/lib/features/callerFeatureOn";
 import { callClaude } from "@/lib/claude/callClaude";
 import { OverCapError } from "@/lib/claude/OverCapError";
+import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
+import { AiOffError } from "@/lib/claude/AiOffError";
+import { quickLogRedirect } from "./quickLogRedirect";
+import { quickLogTab } from "./quickLogTab";
 import { chainEventStarts, LONG_TERM_NAMED, MODEL_TOOLS, TOOLS, type Check, type Ctx, type Resolved } from "./tools";
 
 export const MODEL = "claude-haiku-5-5";
@@ -230,7 +234,7 @@ export async function callModel(ctx: Ctx, only?: readonly string[]): Promise<Cal
       .filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use")
       .map((b) => ({ name: b.name, input: (b.input ?? {}) as Record<string, unknown> }));
   } catch (e) {
-    if (e instanceof OverCapError) throw e;
+    if (isClaudeRefused(e)) throw e;
     // Status and message only; never the request (it holds the owner's text) or the key.
     const err = e as { status?: number; message?: string };
     console.error(`[agent] model call failed: ${err.status ?? ""} ${String(err.message ?? e).slice(0, 300)}`);
@@ -490,7 +494,15 @@ export async function run(ctx: Ctx, threshold: number, propose: Propose): Promis
   const ruled = preRoute(ctx);
   // A rule match outside the chosen tab ("168" under Runs) goes to the model instead.
   if (ruled && ruled.every((c) => inScope(ctx.tab, c.name))) return { route: "rule", calls: ruled, cards: await decide(ruled, ctx, threshold, propose) };
-  const raw = await callModel(ctx);
+  let raw: Call[] | null;
+  try {
+    raw = await callModel(ctx);
+  } catch (e) {
+    // AI off: Quick log. The refusal came before any network call, and nothing is guessed.
+    if (!(e instanceof AiOffError)) throw e;
+    const named = Object.keys(NAMED).filter((k) => NAMED[k].test(ctx.text));
+    return { route: "rule", calls: [], cards: [await quickLogRedirect(ctx.db, quickLogTab(ctx.tab, named, ctx.archived))] };
+  }
   if (!raw) return { route: "model", calls: [], cards: [{ kind: "failed" }] };
   const calls = settleApplications(raw, ctx.text).filter((c) => inScope(ctx.tab, c.name));
   return { route: "model", calls, cards: await decide(calls, ctx, threshold, propose) };

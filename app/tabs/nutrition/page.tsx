@@ -8,6 +8,7 @@ import { ExportButton } from "@/components/ExportButton";
 import { FormSheet, Sheet, type Field } from "@/components/FormSheet";
 import { IconCamera, IconChevron } from "@/components/Icons";
 import { LabelCameraInput } from "@/components/LabelCameraInput";
+import { useAiOff } from "@/lib/ai/useAiOff";
 import { LabelScanSheet, type LabelLog } from "@/components/LabelScanSheet";
 import { IngredientsSheet, itemsSummary, LogMealSheet, MealSheet } from "@/components/MealSheets";
 import { PageSkeleton } from "@/components/Skeleton";
@@ -148,6 +149,8 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const { data, failed, reload } = useNutritionData(date);
+  // The label scan reads the photo with Claude: not while the user's AI is off.
+  const aiOff = useAiOff() === true;
 
   /** Runs a write, reloads, and reports anything other than a save in plain words. */
   const run = async (write: Promise<WriteResult>, ok?: string) => {
@@ -490,7 +493,7 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
         />
       )}
 
-      {view === "log" && (
+      {view === "log" && !aiOff && (
         <LabelCameraInput className="fab fab-camera" label="Scan a nutrition label" onPhoto={(file) => setSheet({ kind: "label", file })}>
           <IconCamera size={22} />
         </LabelCameraInput>

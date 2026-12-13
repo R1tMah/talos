@@ -17,6 +17,7 @@ import { fmtNum } from "@/lib/date";
 import { DAYS, hourLabel } from "@/lib/email/weekly";
 import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
 import { useFeatures } from "@/lib/features/useFeatures";
+import { useAiOff } from "@/lib/ai/useAiOff";
 import { FLAGS } from "@/lib/flags";
 import { OWNER_ONLY_TABS } from "@/lib/ownerOnlyTabs";
 import { buildReviewPacket } from "@/lib/reviewPacket";
@@ -83,6 +84,7 @@ export default function SettingsPage() {
   const weeklyOn = useWeeklyEmailOn();
   const features = useFeatures();
   const owner = useIsOwner();
+  const aiOff = useAiOff() === true;
   // The tabs Settings > Tabs lists for this user: not the owner's own, which are always archived for anyone else.
   const pickable = ARCHIVABLE.filter((t) => owner || !OWNER_ONLY_TABS.includes(t.key));
 
@@ -219,7 +221,7 @@ export default function SettingsPage() {
 
       <span className="label group-title">Applications</span>
       <div className="card list">
-        <Row label="Inbox updates" href="/settings/inbox" />
+        {!aiOff && <Row label="Inbox updates" href="/settings/inbox" />}
         <Row label="Resumes" href="/settings/resumes" />
         <Row label="Extension" href="/settings/extension" />
       </div>

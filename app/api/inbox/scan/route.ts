@@ -3,6 +3,7 @@ import { fromCron } from "@/lib/cronAuth";
 import { forEachUser } from "@/lib/cron/forEachUser";
 import { featureSession } from "@/lib/features/featureSession";
 import { usersWithFeature } from "@/lib/features/usersWithFeature";
+import { withoutAiOff } from "@/lib/access/withoutAiOff";
 import { scanInbox } from "@/lib/scanInbox";
 import { logCaught } from "@/lib/errors/logCaught";
 import { createAdminClient } from "@/utils/supabase/admin";
@@ -10,7 +11,7 @@ import { createAdminClient } from "@/utils/supabase/admin";
 /**
  * Inbox updates (lib/scanInbox.ts). Two callers:
  *   - pg_cron every 15 minutes (Bearer WATCH_CRON_SECRET): every user with Google on and
- *     their scan on, one at a time.
+ *     their scan on, one at a time, except those whose AI is off (Claude labels each email).
  *   - a user's "Scan now": theirs, with Google on.
  * The proxy lets this path through without a session; the checks here decide.
  */
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
   if (!admin) return NextResponse.json({ error: "SUPABASE_SECRET_KEY is not set" }, { status: 500 });
   let users: string[];
   try {
-    users = await usersWithFeature(admin, "google");
+    users = await withoutAiOff(admin, await usersWithFeature(admin, "google"));
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });
   }

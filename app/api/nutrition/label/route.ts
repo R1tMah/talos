@@ -5,7 +5,7 @@ import { LABEL_MODEL, LABEL_PROMPT, LABEL_SCHEMA } from "@/lib/labelScan/labelPr
 import type { LabelResult } from "@/lib/labelScan/labelResult";
 import { logCaught } from "@/lib/errors/logCaught";
 import { callClaude } from "@/lib/claude/callClaude";
-import { OverCapError } from "@/lib/claude/OverCapError";
+import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 
 export const maxDuration = 30;
 
@@ -65,7 +65,7 @@ export async function POST(req: Request) {
       }],
     }));
   } catch (e) {
-    if (e instanceof OverCapError) return error(429, e.message);
+    if (isClaudeRefused(e)) return error(e.status, e.message);
     await logCaught(req, e);
     return error(502, e instanceof Anthropic.RateLimitError ? "The label reader is busy. Try again in a moment." : "Couldn't reach the label reader. Try again.");
   }

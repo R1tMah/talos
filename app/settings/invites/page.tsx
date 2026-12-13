@@ -19,6 +19,7 @@ export default function InvitesPage() {
   const [rows, setRows] = useState<Invite[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [email, setEmail] = useState("");
+  const [ai, setAi] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const [link, setLink] = useState("/login?invite");
@@ -51,7 +52,10 @@ export default function InvitesPage() {
     e.preventDefault();
     const to = email.trim();
     if (!to) return;
-    if (await act(() => createClient().rpc("add_invite", { p_email: to }), `Invited ${to.toLowerCase()}.`)) setEmail("");
+    if (await act(() => createClient().rpc("add_invite", { p_email: to, p_ai_enabled: ai }), `Invited ${to.toLowerCase()}${ai ? "" : ", AI off"}.`)) {
+      setEmail("");
+      setAi(true);
+    }
   };
 
   const remove = (i: Invite) => {
@@ -72,6 +76,11 @@ export default function InvitesPage() {
           <button type="submit" className="btn btn-sm btn-primary" disabled={busy || !email.trim()}>
             Invite
           </button>
+        </label>
+        {/* Off: they start in no-AI mode (Settings > Users turns it back on). */}
+        <label className="row" style={{ gap: "var(--s-2)" }}>
+          <input type="checkbox" checked={ai} onChange={(e) => setAi(e.target.checked)} />
+          <span className="row-label">AI on</span>
         </label>
       </form>
       <p className="faint" style={{ fontSize: "var(--t-xs)", margin: "0 var(--s-4)" }}>
@@ -104,6 +113,7 @@ export default function InvitesPage() {
                 {i.email}
                 <span className="cell-sub" style={{ display: "block" }}>
                   {i.used_at ? `Signed up ${day(i.used_at)}` : `Not used yet · code ${i.code}`} · invited {day(i.invited_at)}
+                  {i.ai_enabled === false && " · AI off"}
                 </span>
               </span>
               <button type="button" className="btn btn-sm" disabled={busy} onClick={() => remove(i)} aria-label={`Remove ${i.email}`}>

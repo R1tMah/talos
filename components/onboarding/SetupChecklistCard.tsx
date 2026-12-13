@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { IconX } from "@/components/Icons";
+import { useAiOff } from "@/lib/ai/useAiOff";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { checklistDone } from "@/lib/onboarding/checklistDone";
 import { checklistItems } from "@/lib/onboarding/checklistItems";
@@ -17,9 +18,10 @@ import { ChecklistRows } from "./ChecklistRows";
  */
 export function SetupChecklistCard({ state, kind, onChange }: { state: OnboardingState; kind: DeviceKind; onChange: () => void }) {
   const { archived } = useArchivedTabs();
+  const aiOff = useAiOff() === true;
   const facts = useChecklistFacts(kind, state.checklistDone);
   const [closed, setClosed] = useState(false);
-  const items = checklistItems(kind, archived !== null && !archived.has("applications"));
+  const items = checklistItems(kind, archived !== null && !archived.has("applications"), aiOff);
 
   const allDone = !!facts && items.every((i) => checklistDone(i, facts));
   // Nothing left: put away for good, which also lets the day-2/3 offer have its turn.

@@ -99,6 +99,18 @@ export default function UsersPage() {
     load();
   }, [load]);
 
+  // No-AI mode (account_access.ai_enabled): with it off, Talos makes no Claude call for them.
+  const setAi = async (u: User, on: boolean) => {
+    const who = u.email ?? u.user_id;
+    if (!on && !window.confirm(`Turn AI off for ${who}? Chat becomes Quick log (its rules only), and the connector, label scan and Inbox updates stop for them.`)) return;
+    setBusy(true);
+    setNotice(null);
+    const { error } = await createClient().rpc("set_user_ai", { p_user: u.user_id, p_on: on });
+    setNotice(error ? { text: `Couldn't change AI: ${error.message}`, ok: false } : { text: on ? `AI on for ${who}.` : `AI off for ${who}.`, ok: true });
+    setBusy(false);
+    await load();
+  };
+
   const act = async (u: User, action: "revoke" | "disable" | "enable") => {
     const who = u.email ?? u.user_id;
     let reason: string | null = null;
@@ -129,7 +141,8 @@ export default function UsersPage() {
 
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: "0 var(--s-4)" }}>
         Everyone with a TALOS account. Claude API cost is the last {DAYS} days, rough. Each user but you has a daily and a
-        monthly Claude cap ($2 and $20 unless you change them); over one, Claude features refuse them until it resets. Revoke tokens signs a user out of the
+        monthly Claude cap ($2 and $20 unless you change them); over one, Claude features refuse them until it resets.
+        The AI switch turns off every Claude feature for a user: chat answers from its rules alone (Quick log), and nothing they write is sent to Anthropic. Revoke tokens signs a user out of the
         connector and the Chrome extension and leaves the app working. Disable also pauses the account: paid features refuse it
         at once and it can&rsquo;t sign in. Re-enable undoes that.
       </p>
@@ -169,9 +182,19 @@ export default function UsersPage() {
                   </span>
                   <span className="cell-sub" style={{ display: "block" }}>
                     {budget === "failed" ? "Couldn't read the Claude caps" : budget ? spendLine(budget) : "…"}
+                    {budget && budget !== "failed" && budget.ai_enabled === false && <strong> · AI off</strong>}
                   </span>
                 </span>
-                <span style={{ display: "flex", gap: "var(--s-2)" }}>
+                <span style={{ display: "flex", gap: "var(--s-2)", alignItems: "center" }}>
+                  {budget && budget !== "failed" && !budget.owner && (
+                    <label style={{ display: "flex", gap: "var(--s-1)", alignItems: "center", fontSize: "var(--t-sm)" }}>
+                      AI
+                      <button
+                        type="button" role="switch" className="switch" aria-checked={budget.ai_enabled !== false}
+                        aria-label={`AI for ${u.email ?? u.user_id}`} disabled={busy} onClick={() => setAi(u, budget.ai_enabled === false)}
+                      />
+                    </label>
+                  )}
                   {budget && budget !== "failed" && !budget.owner && (
                     <button type="button" className="btn btn-sm" disabled={busy} onClick={() => editCaps(u, budget)}>
                       Caps

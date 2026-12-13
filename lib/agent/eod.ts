@@ -13,6 +13,7 @@ import { isSkip, isToolTarget, targetLabel, type EodAnswer, type EodDraft, type 
 import type { ChatTab } from "@/lib/tabs";
 import { callClaude } from "@/lib/claude/callClaude";
 import { OverCapError } from "@/lib/claude/OverCapError";
+import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 import { callModel, MODEL, settleApplications } from "./run";
 import { TAB_TOOLS } from "./scope";
 import { TOOLS, typed, verbatim, type Check, type Ctx, type Db, type Resolved } from "./tools";
@@ -91,7 +92,7 @@ export async function extract(db: Db, text: string): Promise<Extraction | null> 
     const call = res.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use" && b.name === recordEod.name);
     return call ? { ...(call.input as Extraction), categories } : null;
   } catch (e) {
-    if (e instanceof OverCapError) throw e;
+    if (isClaudeRefused(e)) throw e;
     const err = e as { status?: number; message?: string };
     console.error(`[eod] model call failed: ${err.status ?? ""} ${String(err.message ?? e).slice(0, 300)}`);
     return null;

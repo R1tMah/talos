@@ -18,4 +18,6 @@ export interface Budget {
   month_start: string;
   month_end: string;
   usage: (Tokens & { model: string; long: boolean; today: boolean; calls: number })[];
+  /** False when the owner switched this user's AI off (account_access.ai_enabled). Missing before 20261213170000. */
+  ai_enabled?: boolean;
 }

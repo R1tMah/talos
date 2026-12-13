@@ -21,6 +21,7 @@ import { useLiftsSummary } from "@/lib/liftoffData";
 import { dueToday, useCurriculums } from "@/lib/learning/data";
 import { useExperiences } from "@/lib/experiencesData";
 import { GROUPS } from "@/lib/tabGroups";
+import { onceFold } from "@/lib/onceFold";
 import { OWNER_ONLY_TABS } from "@/lib/ownerOnlyTabs";
 import { ARCHIVABLE, ONCE_IN_A_WHILE, type TabKey } from "@/lib/tabs";
 import { tabShown } from "@/lib/tabShown";
@@ -80,9 +81,10 @@ export default function TabsPage() {
   // Content, Work and Personal share one Journals card; it hides when all three are archived.
   const journals = GROUPS.journals.filter((j) => shown(j.key));
   const journalCount = stats ? journals.reduce((a, j) => a + stats.notes[j.key].n, 0) : null;
-  // Occasional tabs, folded away under "Once in a while": Learning and Long Term (unless archived), Long-Term Reminders, Future Letters and the sites.
+  // Occasional tabs, folded away under "Once in a while" for the owner and in the grid for anyone else (lib/onceFold.ts): Learning and Long Term (unless archived), Long-Term Reminders, Future Letters and the sites.
   const features = useFeatures();
   const occasionalSites = ONCE_IN_A_WHILE.filter((t) => shownUnlessOff(features, t.feature));
+  const fold = onceFold(owner);
   const occasional = (shown("learning") ? 1 : 0) + (shown("longterm") ? 1 : 0) + 2 + occasionalSites.length;
   const lettersRead = useSealedSummary();
   const letters = lettersRead === "failed" ? null : lettersRead;
@@ -99,6 +101,55 @@ export default function TabsPage() {
   const chessToday = chess.data ? fmtRecord(dayRecord(chess.data.games, chessDay.start, chessDay.end)) : null;
   const rapidChange = chess.data ? daySummary(chess.data.games, chessDay.start, chessDay.end).rapid.change : null;
   const nextLesson = learning.rows?.filter((r) => r.status === "active" && r.next?.date).sort((a, b) => a.next!.date!.localeCompare(b.next!.date!))[0];
+
+  // Normal-size in the grid; compact inside the owner's fold.
+  const occasionalCards = (
+    <>
+      {/* Learning: moved out of the daily grid; lessons due today still show at the top of Watch. */}
+      {shown("learning") && (
+        <StatCard
+          compact={fold === "fold"}
+          title="Learning"
+          href="/tabs/learning"
+          value={learning.rows ? due.length : learning.failed ? "Failed" : "–"}
+          unit={learning.rows ? (due.length === 1 ? "lesson today" : "lessons today") : undefined}
+          rows={pickRows("learning", cards, [
+            { key: "next", label: "Next", value: nextLesson ? nextLesson.next!.title : "–" },
+            { key: "active", label: "Active", value: learning.rows ? learning.rows.filter((r) => r.status === "active").length : "–" },
+          ])}
+        />
+      )}
+      {shown("longterm") && (
+        <StatCard
+          compact={fold === "fold"}
+          title="Long Term"
+          href="/tabs/long-term"
+          value={seasons ? seasons.count : seasonsRead === "failed" ? "Failed" : "–"}
+          unit={seasons ? (seasons.count === 1 ? "season" : "seasons") : undefined}
+          rows={pickRows("longterm", cards, [{ key: "current", label: "Current", value: seasons?.current ?? "–" }])}
+        />
+      )}
+      <StatCard
+        compact={fold === "fold"}
+        title="Long-Term Reminders"
+        href="/tabs/reminders"
+        value={longTerm.rows ? longTerm.rows.length : longTerm.failed ? "Failed" : "–"}
+        unit={longTerm.rows ? (longTerm.rows.length === 1 ? "reminder" : "reminders") : undefined}
+        rows={pickRows("reminders", cards, [{ key: "next", label: "Next shows", value: nextUp ? fmtDay(nextUp.surface) : "–" }])}
+      />
+      <StatCard
+        compact={fold === "fold"}
+        title="Future Letters"
+        href="/tabs/letters"
+        value={letters ? letters.sealed : lettersRead === "failed" ? "Failed" : "–"}
+        unit={letters ? "sealed" : undefined}
+        rows={pickRows("letters", cards, [{ key: "next", label: "Next unlocks", value: letters?.next ? fmtDay(toISO(new Date(letters.next))) : "–" }])}
+      />
+      {occasionalSites.map((t) => (
+        <StatCard key={t.key} compact={fold === "fold"} title={t.label} href={t.href} value="Site" rows={[{ label: t.sub, value: "" }]} />
+      ))}
+    </>
+  );
 
   return (
     <main className="screen">
@@ -191,60 +242,19 @@ export default function TabsPage() {
           ])}
         />
         )}
+        {fold === "grid" && occasionalCards}
       </div>
 
-      {/* Once in a while: occasional tabs, folded away below the daily ones. */}
+      {/* Once in a while: the owner's occasional tabs, folded away below the daily ones. */}
+      {fold === "fold" && (
       <details className="card archived-acc once-acc">
         <summary>
           <span className="label">Once in a while ({occasional})</span>
           <IconChevron />
         </summary>
-        <div className="grid-2">
-          {/* Learning: moved here from the daily grid; lessons due today still show at the top of Watch. */}
-          {shown("learning") && (
-            <StatCard
-              compact
-              title="Learning"
-              href="/tabs/learning"
-              value={learning.rows ? due.length : learning.failed ? "Failed" : "–"}
-              unit={learning.rows ? (due.length === 1 ? "lesson today" : "lessons today") : undefined}
-              rows={pickRows("learning", cards, [
-                { key: "next", label: "Next", value: nextLesson ? nextLesson.next!.title : "–" },
-                { key: "active", label: "Active", value: learning.rows ? learning.rows.filter((r) => r.status === "active").length : "–" },
-              ])}
-            />
-          )}
-          {shown("longterm") && (
-            <StatCard
-              compact
-              title="Long Term"
-              href="/tabs/long-term"
-              value={seasons ? seasons.count : seasonsRead === "failed" ? "Failed" : "–"}
-              unit={seasons ? (seasons.count === 1 ? "season" : "seasons") : undefined}
-              rows={pickRows("longterm", cards, [{ key: "current", label: "Current", value: seasons?.current ?? "–" }])}
-            />
-          )}
-          <StatCard
-            compact
-            title="Long-Term Reminders"
-            href="/tabs/reminders"
-            value={longTerm.rows ? longTerm.rows.length : longTerm.failed ? "Failed" : "–"}
-            unit={longTerm.rows ? (longTerm.rows.length === 1 ? "reminder" : "reminders") : undefined}
-            rows={pickRows("reminders", cards, [{ key: "next", label: "Next shows", value: nextUp ? fmtDay(nextUp.surface) : "–" }])}
-          />
-          <StatCard
-            compact
-            title="Future Letters"
-            href="/tabs/letters"
-            value={letters ? letters.sealed : lettersRead === "failed" ? "Failed" : "–"}
-            unit={letters ? "sealed" : undefined}
-            rows={pickRows("letters", cards, [{ key: "next", label: "Next unlocks", value: letters?.next ? fmtDay(toISO(new Date(letters.next))) : "–" }])}
-          />
-          {occasionalSites.map((t) => (
-            <StatCard key={t.key} compact title={t.label} href={t.href} value="Site" rows={[{ label: t.sub, value: "" }]} />
-          ))}
-        </div>
+        <div className="grid-2">{occasionalCards}</div>
       </details>
+      )}
 
       {/* Until archived tabs load, every tab shows; a failed read says so rather than pass for "none archived". */}
       {!archived && archivedFailed && (

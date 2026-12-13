@@ -6,11 +6,12 @@
 // Checked by code only (lib/applicationsImport.ts), and again by import_applications.
 
 import { useEffect, useMemo, useState } from "react";
+import { announceImport } from "@/lib/announceImport";
 import { applicationsImport } from "@/lib/applicationsImport";
 import { applicationsImportApi } from "@/lib/applicationsImportData";
 import { guessImportColumns, type ImportColumns, type ImportField } from "@/lib/guessImportColumns";
 import { IMPORT_MAX_BYTES, readImportText } from "@/lib/readImportText";
-import { dataChanged, revertAll, showToast } from "@/lib/undo";
+import { dataChanged } from "@/lib/undo";
 import { useOwnerList } from "@/lib/useOwnerList";
 import { Sheet } from "./FormSheet";
 import { Segmented } from "./ui";
@@ -80,14 +81,7 @@ export function ApplicationsImport({ onClose }: { onClose: () => void }) {
     if (r.status !== "saved") return setError(r.detail);
     dataChanged();
     onClose();
-    if (!r.actionIds.length) return showToast({ text: "Nothing imported: those applications were already there." });
-    const n = r.inserted + r.replaced;
-    const what = `import of ${plural(n, "application", "applications")}`;
-    const ids = [...r.actionIds].reverse();
-    showToast({
-      text: `Imported ${plural(r.inserted, "application", "applications")}${r.replaced ? `, replaced ${r.replaced.toLocaleString("en-US")}` : ""}`,
-      action: { label: "Undo", run: () => void revertAll(ids, ids[0], what) },
-    });
+    announceImport(r);
   };
 
   return (

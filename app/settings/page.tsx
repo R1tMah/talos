@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { BackupRow } from "@/components/BackupRow";
 import { AccountSection } from "@/components/AccountSection";
+import { ApplicationsImport } from "@/components/ApplicationsImport";
 import { FeatureSwitches } from "@/components/FeatureSwitches";
 import { FeedbackRows } from "@/components/FeedbackRows";
 import { FormSheet, Sheet } from "@/components/FormSheet";
@@ -79,6 +80,7 @@ export default function SettingsPage() {
   const [edit, setEdit] = useState<Edit>(null);
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const [copy, setCopy] = useState<"" | "Copying…" | "Copied" | "Failed">("");
+  const [importing, setImporting] = useState(false);
   const [theme, setTheme] = useState<Theme>("system");
   const { archived, failed: archivedFailed } = useArchivedTabs();
   const weeklyOn = useWeeklyEmailOn();
@@ -260,7 +262,12 @@ export default function SettingsPage() {
           </span>
         </button>
         <BackupRow />
+        <button type="button" className="row" onClick={() => setImporting(true)}>
+          <span className="row-label">Import applications</span>
+          <span className="row-value">CSV</span>
+        </button>
       </Group>
+      {importing && <ApplicationsImport onClose={() => setImporting(false)} />}
 
       <AccountSection />
 

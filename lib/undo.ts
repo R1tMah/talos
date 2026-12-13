@@ -160,9 +160,10 @@ export function announceWrite(table: string, out: { row?: Json; action_id?: stri
 /**
  * Reverts several actions of one write, all or none (undo_actions runs them in one
  * transaction), and says what happened to `main`. Its Redo replays them in the opposite
- * order, so a link that moved between rows moves back cleanly.
+ * order, so a link that moved between rows moves back cleanly. `what` names the whole write
+ * (an import of 142 rows) where `main`'s own description would name one row of it.
  */
-export async function revertAll(ids: string[], main: string): Promise<void> {
+export async function revertAll(ids: string[], main: string, what?: string): Promise<void> {
   const { data, error } = await createClient().rpc("undo_actions", { p_ids: ids, p_main: main });
   const out = data as { status?: string; kind?: string; action?: ActionRow; redo_ids?: string[] } | null;
   if (error || out?.status !== "done") {
@@ -170,8 +171,8 @@ export async function revertAll(ids: string[], main: string): Promise<void> {
     return;
   }
   dataChanged();
-  const text = out.action ? `${out.kind === "redo" ? "Redid" : "Undid"}: ${describeAction(out.action)}` : "Done";
+  const text = out.action ? `${out.kind === "redo" ? "Redid" : "Undid"}: ${what ?? describeAction(out.action)}` : "Done";
   // Redo ids come back in the order undone; main was first, so it's last on the way back.
   const back = [...(out.redo_ids ?? [])].reverse();
-  showToast({ text, action: back.length ? { label: "Redo", run: () => void revertAll(back, back[back.length - 1]) } : undefined });
+  showToast({ text, action: back.length ? { label: "Redo", run: () => void revertAll(back, back[back.length - 1], what) } : undefined });
 }

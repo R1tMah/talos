@@ -330,12 +330,14 @@ export type Database = {
           created_at: string
           deleted_at: string | null
           id: string
+          import_id: string | null
           job_description: string | null
           job_description_updated_at: string | null
           position: string
           posting_url: string | null
           reminder_id: string | null
           resume_name: string | null
+          source: string | null
           status: string
           user_id: string
         }
@@ -345,12 +347,14 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           id?: string
+          import_id?: string | null
           job_description?: string | null
           job_description_updated_at?: string | null
           position: string
           posting_url?: string | null
           reminder_id?: string | null
           resume_name?: string | null
+          source?: string | null
           status: string
           user_id?: string
         }
@@ -360,12 +364,14 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           id?: string
+          import_id?: string | null
           job_description?: string | null
           job_description_updated_at?: string | null
           position?: string
           posting_url?: string | null
           reminder_id?: string | null
           resume_name?: string | null
+          source?: string | null
           status?: string
           user_id?: string
         }
@@ -3237,6 +3243,8 @@ export type Database = {
       }
       import_resume_bank: { Args: { p_payload: Json; p_tool?: string }; Returns: Json }
       import_liftoff: { Args: { p_sets: Json; p_tool?: string }; Returns: Json }
+      import_applications: { Args: { p_rows: Json; p_duplicates: string; p_tool?: string }; Returns: Json }
+      import_status: { Args: { p_status: string; p_default: string }; Returns: string }
       owner_today: { Args: never; Returns: string }
       add_callback_update: {
         Args: {

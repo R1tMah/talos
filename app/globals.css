@@ -5690,3 +5690,52 @@ html.kb-open .letter-pics-note {
 .calc-result b {
   color: var(--text);
 }
+
+/* ============================================================
+   Import applications (components/ApplicationsImport.tsx)
+   ============================================================ */
+.import-head {
+  margin: var(--s-3) 0 var(--s-2);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.import-preview {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 40vh;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  font-size: var(--t-sm);
+}
+
+.import-preview li {
+  display: grid;
+  grid-template-columns: 3ch minmax(0, 1fr) auto;
+  gap: var(--s-2);
+  align-items: center;
+  padding: 6px var(--s-2);
+}
+
+.import-preview li + li {
+  border-top: 1px solid var(--border);
+}
+
+.import-what {
+  min-width: 0;
+}
+
+.import-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  font-size: var(--t-xs);
+}
+
+.import-error {
+  color: var(--danger);
+  max-width: 22ch;
+}

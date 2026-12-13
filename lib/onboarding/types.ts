@@ -24,6 +24,7 @@ export type OnboardingEvent =
   | "install_page_viewed"
   | "signed_up"
   | "season_created"
+  | "season_written"
   | "tabs_set"
   | "first_log"
   | "notifications"

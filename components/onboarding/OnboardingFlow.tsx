@@ -19,6 +19,7 @@ import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
 import { settingsApi } from "@/lib/settingsData";
 import { FinishOnLaptopStep } from "./FinishOnLaptopStep";
 import { FirstLogStep } from "./FirstLogStep";
+import { IntentStep } from "./IntentStep";
 import { NotificationsStep } from "./NotificationsStep";
 import { PhoneStep } from "./PhoneStep";
 import { SeasonStep } from "./SeasonStep";
@@ -120,11 +121,12 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
           </button>
         </p>
       )}
-      {screen === "season" && <SeasonStep onDone={advance} />}
-      {screen === "tabs" && <TabsStep saved={state.tabs} onDone={() => go("targets")} />}
+      {screen === "intent" && <IntentStep saved={state.intents} savedOther={state.intentOther} onDone={advance} />}
+      {screen === "season" && <SeasonStep intents={state.intents} onDone={advance} />}
+      {screen === "tabs" && <TabsStep saved={state.tabs} intents={state.intents} onDone={() => go("targets")} />}
       {screen === "targets" && <TargetsStep onDone={advance} />}
       {screen === "first_log" && (
-        <FirstLogStep tabs={state.tabs} path={state.path} loggedAt={state.firstLogAt} onLogged={refresh} onContinue={advance} />
+        <FirstLogStep tabs={state.tabs} intents={state.intents} path={state.path} loggedAt={state.firstLogAt} onLogged={refresh} onContinue={advance} />
       )}
       {screen === "notifications" && <NotificationsStep onDone={advance} />}
       {screen === "laptop" && <FinishOnLaptopStep state={state} onDone={advance} />}

@@ -10,23 +10,23 @@ const bar = (kind: "phone" | "computer", logged: boolean) =>
   renderToStaticMarkup(createElement(ChatStepBar, { kind, logged, onNext() {}, onBack() {}, onConnector() {} }));
 
 describe("stepLabel", () => {
-  it("numbers first log 5 of 6 on a phone (after notifications) and 4 of 5 on a computer", () => {
-    expect(stepLabel("first_log", "phone")).toBe("Step 5 of 6");
-    expect(stepLabel("notifications", "phone")).toBe("Step 4 of 6");
-    expect(stepLabel("first_log", "computer")).toBe("Step 4 of 5");
-    expect(stepLabel("phone", "computer")).toBe("Step 5 of 5");
+  it("numbers first log 6 of 7 on a phone (after notifications) and 5 of 6 on a computer", () => {
+    expect(stepLabel("first_log", "phone")).toBe("Step 6 of 7");
+    expect(stepLabel("notifications", "phone")).toBe("Step 5 of 7");
+    expect(stepLabel("first_log", "computer")).toBe("Step 5 of 6");
+    expect(stepLabel("phone", "computer")).toBe("Step 6 of 6");
   });
 });
 
 describe("ChatStepBar", () => {
   it("says which setup step this is, with the setup's dots up to it", () => {
     const html = bar("computer", false);
-    expect(html).toContain("<b>Step 4 of 5</b> · log anything below");
-    expect(html.match(/<span data-on="">/g)?.length).toBe(4);
+    expect(html).toContain("<b>Step 5 of 6</b> · log anything below");
+    expect(html.match(/<span data-on="">/g)?.length).toBe(5);
     expect(html.match(/<span><\/span>/g)?.length).toBe(1);
     const phone = bar("phone", false);
-    expect(phone).toContain("<b>Step 5 of 6</b> · log anything below");
-    expect(phone.match(/<span data-on="">/g)?.length).toBe(5);
+    expect(phone).toContain("<b>Step 6 of 7</b> · log anything below");
+    expect(phone.match(/<span data-on="">/g)?.length).toBe(6);
   });
   it("keeps the connector path one tap away", () => {
     expect(bar("phone", false)).toContain("Use Claude or Gemini");

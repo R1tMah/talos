@@ -10,8 +10,8 @@ import type { DeviceKind } from "./types";
  */
 export function onboardingScreens(kind: DeviceKind) {
   return kind === "phone"
-    ? (["season", "tabs", "targets", "notifications", "first_log", "laptop"] as const)
-    : (["season", "tabs", "targets", "first_log", "phone"] as const);
+    ? (["intent", "season", "tabs", "targets", "notifications", "first_log", "laptop"] as const)
+    : (["intent", "season", "tabs", "targets", "first_log", "phone"] as const);
 }
 
 export type OnboardingScreen = ReturnType<typeof onboardingScreens>[number];

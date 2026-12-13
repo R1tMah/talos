@@ -18,9 +18,10 @@ const withIds = (texts: string[]) => texts.map((text, id) => ({ id, text }));
 /**
  * The season's name, end date and its goals, each a short note. A user who already has a
  * season (they came Back to this step, or reopened it) sees it filled in, and Continue edits
- * it rather than adding another.
+ * it rather than adding another. `intents` are the answers to "What brings you here?", for
+ * the placeholders.
  */
-export function SeasonStep({ onDone }: { onDone: () => void }) {
+export function SeasonStep({ intents, onDone }: { intents: string[]; onDone: () => void }) {
   const today = logicalToday();
   // undefined while looking for a season already saved; null when there's none.
   const [existing, setExisting] = useState<Season | null | undefined>(undefined);

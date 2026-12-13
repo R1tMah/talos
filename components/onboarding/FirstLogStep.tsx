@@ -15,8 +15,9 @@ import { ConnectorSteps } from "./ConnectorSteps";
  * the entry is seen. Back from the next step finds it already logged (`loggedAt`), and only
  * offers to go on.
  */
-export function FirstLogStep({ tabs, path, loggedAt, onLogged, onContinue }: {
+export function FirstLogStep({ tabs, intents = [], path, loggedAt, onLogged, onContinue }: {
   tabs: string[];
+  intents?: string[];
   path: LogPath | null;
   loggedAt: string | null;
   onLogged: () => void;
@@ -80,7 +81,7 @@ export function FirstLogStep({ tabs, path, loggedAt, onLogged, onContinue }: {
         <h2>Log your first entry</h2>
         <p className="ob-note">Say it like you&rsquo;d text it. Tap one to try it:</p>
         <div className="ob-examples">
-          {logExamples(tabs).map((ex) => (
+          {logExamples(tabs, intents).map((ex) => (
             <button key={ex} type="button" className="ob-example" onClick={() => chat(ex)}>
               {ex}
             </button>

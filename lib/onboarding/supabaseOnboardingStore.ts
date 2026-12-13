@@ -4,13 +4,13 @@ import type { Json } from "@/lib/database.types";
 import { createClient } from "@/utils/supabase/client";
 import { entriesSince } from "./entriesSince";
 import { resumeStep } from "./resumeStep";
-import type { BannerState, ChecklistItem, DeviceKind, InviteResult, LogPath, OnboardingState, OnboardingStep, OnboardingStore } from "./types";
+import type { BannerState, ChecklistItem, DeviceKind, Intent, InviteResult, LogPath, OnboardingState, OnboardingStep, OnboardingStore } from "./types";
 
 // Each user's onboarding in public.onboarding (migration 20261212170000_onboarding), so it
-// follows them to every device. Provisioning gives every new user a row at "season".
+// follows them to every device. Provisioning gives every new user a row at "intent".
 
 const SIGNED_OUT: OnboardingState = {
-  step: "signup", path: null, firstLogAt: null, tabs: [], banner: "unseen", startedOn: null, checklistDone: [], checklistDismissed: false,
+  step: "signup", path: null, firstLogAt: null, tabs: [], banner: "unseen", intents: [], intentOther: null, startedOn: null, checklistDone: [], checklistDismissed: false,
 };
 
 type Changes = Partial<{
@@ -22,6 +22,8 @@ type Changes = Partial<{
   started_on: DeviceKind;
   checklist_tick: ChecklistItem[];
   checklist_dismissed: boolean;
+  intents: Intent[];
+  intent_other: string | null;
 }>;
 
 const failed = (what: string, error: unknown) => new Error(`Couldn't save ${what}: ${(error as { message?: string } | null)?.message ?? "failed"}`);
@@ -38,8 +40,8 @@ export const supabaseOnboardingStore: OnboardingStore = {
     const db = createClient();
     const { data: auth } = await db.auth.getSession();
     if (!auth.session) return SIGNED_OUT;
-    // Every column, so this still reads before 20261213120000_onboarding_devices adds the
-    // device ones: they then default to none.
+    // Every column, so this still reads before 20261213120000_onboarding_devices and
+    // 20261213180000_onboarding_intent add theirs: they then default to none.
     const { data, error } = await db.from("onboarding").select("*").maybeSingle();
     if (error) throw error;
     if (data) {
@@ -49,6 +51,8 @@ export const supabaseOnboardingStore: OnboardingStore = {
         firstLogAt: data.first_log_at,
         tabs: data.tabs,
         banner: data.banner as BannerState,
+        intents: (data.intents ?? []) as Intent[],
+        intentOther: data.intent_other ?? null,
         startedOn: (data.started_on ?? null) as DeviceKind | null,
         checklistDone: (data.checklist_done ?? []) as ChecklistItem[],
         checklistDismissed: !!data.checklist_dismissed_at,
@@ -64,6 +68,7 @@ export const supabaseOnboardingStore: OnboardingStore = {
   setStep: (step) => save({ step }),
   setPath: (path) => save({ path }),
   setTabs: (tabs) => save({ tabs }),
+  setIntents: (intents, other) => save({ intents, intent_other: other }),
   async logEvent(name, value) {
     // Counting what people do never gets in the way of doing it: a failed write is dropped.
     await createClient().rpc("log_onboarding_event", { p_name: name, p_value: (value ?? null) as Json }).then(() => {}, () => {});

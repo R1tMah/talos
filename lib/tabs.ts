@@ -15,7 +15,7 @@ export const ARCHIVABLE = [
   { key: "talos", label: "Talos Improvements", href: "/settings/talos" }, // lives in Settings, not on Tabs
   { key: "sysdesign", label: "System Design Mocks", href: "/tabs/interviews?tab=system-design" },
   { key: "aiassisted", label: "AI-Assisted Mocks", href: "/tabs/interviews?tab=ai-assisted" },
-  { key: "longterm", label: "Long Term", href: "/tabs/long-term" }, // under "Once in a while" on Tabs
+  { key: "longterm", label: "Long Term", href: "/tabs/long-term" }, // under "Once in a while" on Tabs for the owner
   { key: "learning", label: "Learning", href: "/tabs/learning" },
   { key: "behavioral", label: "Behavioral Mocks", href: "/tabs/interviews?tab=behavioral" },
   { key: "experiences", label: "Recommendations", href: "/tabs/experiences" },
@@ -80,7 +80,8 @@ export function tabFromReply(text: string): ChatTab | null {
 
 /**
  * "Once in a while": tabs opened occasionally rather than daily (a set that started with
- * Portfolio). They sit in their own section at the bottom of the TALOS page.
+ * Portfolio). For the owner they sit in their own section at the bottom of the TALOS page;
+ * everyone else sees them in the main grid (lib/onceFold.ts).
  */
 export const ONCE_IN_A_WHILE = [
   { key: "portfolio", label: "Portfolio", href: "/tabs/portfolio", sub: "Projects · Timeline · Experience", feature: "portfolio" },

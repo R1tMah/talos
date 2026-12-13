@@ -36,10 +36,10 @@ describe("deviceKind", () => {
 
 describe("onboardingScreens", () => {
   it("starts with What brings you here? and gives a phone notifications before the first log, then Finish on your laptop", () => {
-    expect(onboardingScreens("phone", SHAPE)).toEqual(["intent", "season", "tabs", "targets", "notifications", "first_log", "laptop"]);
+    expect(onboardingScreens("phone", SHAPE)).toEqual(["intent", "tabs", "targets", "notifications", "first_log", "laptop"]);
   });
   it("starts a computer with What brings you here? too, with no notifications, and the phone QR screen instead", () => {
-    expect(onboardingScreens("computer", SHAPE)).toEqual(["intent", "season", "tabs", "targets", "first_log", "phone"]);
+    expect(onboardingScreens("computer", SHAPE)).toEqual(["intent", "tabs", "targets", "first_log", "phone"]);
   });
 });
 

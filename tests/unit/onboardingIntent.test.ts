@@ -32,17 +32,18 @@ describe("intentTabs", () => {
 });
 
 describe("startingPicks with answers", () => {
-  it("pre-checks Applications, Callbacks and LeetCode for shape and job (Weight, Nutrition and Lifts are always on)", () => {
-    expect(startingPicks([], ["shape", "job"]).map((k) => tabLabel(k as TabKey)).sort()).toEqual(["Applications", "Callbacks", "LeetCode"]);
+  it("pre-checks Applications, Callbacks, LeetCode and Long Term for shape and job (Weight, Nutrition and Lifts are always on)", () => {
+    expect(startingPicks([], ["shape", "job"]).map((k) => tabLabel(k as TabKey)).sort()).toEqual(["Applications", "Callbacks", "LeetCode", "Long Term"]);
   });
-  it("pre-checks the two journals for journal", () => {
-    expect(startingPicks([], ["journal"]).sort()).toEqual(["journal", "personal"]);
+  it("pre-checks the two journals and Long Term for journal", () => {
+    expect(startingPicks([], ["journal"]).sort()).toEqual(["journal", "longterm", "personal"]);
   });
-  it("pre-checks nothing for Something else alone", () => {
-    expect(startingPicks([], ["other"])).toEqual([]);
+  it("pre-checks Long Term for Something else alone, so the season banner stays reachable", () => {
+    expect(startingPicks([], ["other"])).toEqual(["longterm"]);
   });
-  it("lets the last visit's picks win over the answers", () => {
+  it("lets the last visit's picks win over the answers (including unchecking Long Term)", () => {
     expect(startingPicks(["runs", "weight", "nutrition"], ["job"])).toEqual(["runs"]);
+    expect(startingPicks(["weight", "nutrition"], ["shape"])).toEqual([]);
   });
   it("starts someone with no answers (past the step before it existed) with Long Term, as before", () => {
     expect(startingPicks([], [])).toEqual(["longterm"]);

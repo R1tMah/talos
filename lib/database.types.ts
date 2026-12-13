@@ -2864,6 +2864,7 @@ export type Database = {
           intents: string[]
           nudge_hour: number | null
           path: string | null
+          season_banner_dismissed_at: string | null
           started_at: string
           started_on: string | null
           step: string
@@ -2881,6 +2882,7 @@ export type Database = {
           intents?: string[]
           nudge_hour?: number | null
           path?: string | null
+          season_banner_dismissed_at?: string | null
           started_on?: string | null
           step?: string
           tabs?: string[]

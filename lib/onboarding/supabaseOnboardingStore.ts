@@ -10,7 +10,7 @@ import type { BannerState, ChecklistItem, DeviceKind, Intent, InviteResult, LogP
 // follows them to every device. Provisioning gives every new user a row at "intent".
 
 const SIGNED_OUT: OnboardingState = {
-  step: "signup", path: null, firstLogAt: null, tabs: [], banner: "unseen", intents: [], intentOther: null, startedOn: null, checklistDone: [], checklistDismissed: false,
+  step: "signup", path: null, firstLogAt: null, tabs: [], banner: "unseen", intents: [], intentOther: null, startedOn: null, checklistDone: [], checklistDismissed: false, seasonBannerDismissed: false,
 };
 
 type Changes = Partial<{
@@ -22,6 +22,7 @@ type Changes = Partial<{
   started_on: DeviceKind;
   checklist_tick: ChecklistItem[];
   checklist_dismissed: boolean;
+  season_banner_dismissed: boolean;
   intents: Intent[];
   intent_other: string | null;
 }>;
@@ -56,6 +57,7 @@ export const supabaseOnboardingStore: OnboardingStore = {
         startedOn: (data.started_on ?? null) as DeviceKind | null,
         checklistDone: (data.checklist_done ?? []) as ChecklistItem[],
         checklistDismissed: !!data.checklist_dismissed_at,
+        seasonBannerDismissed: !!data.season_banner_dismissed_at,
       };
     }
     // No row: an account provisioning missed. Decided as before the table existed, and saved
@@ -87,4 +89,5 @@ export const supabaseOnboardingStore: OnboardingStore = {
   setStartedOn: (kind) => save({ started_on: kind }),
   tickChecklist: (items) => save({ checklist_tick: items }),
   dismissChecklist: (dismissed) => save({ checklist_dismissed: dismissed }),
+  dismissSeasonBanner: (dismissed) => save({ season_banner_dismissed: dismissed }),
 };

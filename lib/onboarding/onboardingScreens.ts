@@ -15,7 +15,7 @@ export function onboardingScreens(kind: DeviceKind, intents: readonly Intent[]):
   return targetsShown(intents) ? screens : screens.filter((s) => s !== "targets");
 }
 
-const PHONE = ["intent", "season", "tabs", "targets", "notifications", "first_log", "laptop"] as const;
-const COMPUTER = ["intent", "season", "tabs", "targets", "first_log", "phone"] as const;
+const PHONE = ["intent", "tabs", "targets", "notifications", "first_log", "laptop"] as const;
+const COMPUTER = ["intent", "tabs", "targets", "first_log", "phone"] as const;
 
 export type OnboardingScreen = (typeof PHONE)[number] | (typeof COMPUTER)[number];

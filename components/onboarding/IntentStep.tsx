@@ -9,7 +9,7 @@ import type { Intent } from "@/lib/onboarding/types";
 
 /**
  * "What brings you here?": tap as many as apply. The answers pre-check tabs on the tab step
- * and pick the first-log examples. Back from the season finds them as they were saved.
+ * and pick the first-log examples. Back from tabs finds them as they were saved.
  */
 export function IntentStep({ saved, savedOther, onDone }: { saved: Intent[]; savedOther: string | null; onDone: () => void }) {
   const [picked, setPicked] = useState<Intent[]>(saved);

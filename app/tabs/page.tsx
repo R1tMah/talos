@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { ApplyReminders } from "@/components/ApplyReminders";
 import { Reminders } from "@/components/Reminders";
+import { SeasonBanner } from "@/components/SeasonBanner";
 import { IconChevron } from "@/components/Icons";
 import { LoadFailed } from "@/components/LoadFailed";
 import { StatCard } from "@/components/StatCard";
@@ -30,6 +31,9 @@ import { dayBounds, dayRecord, daySummary, fmtChange, fmtRecord } from "@/lib/ch
 import { useChess } from "@/lib/chessData";
 import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
 import { useFeatures } from "@/lib/features/useFeatures";
+import { seasonBannerShown } from "@/lib/onboarding/seasonBannerShown";
+import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
+import { useDataChanged } from "@/lib/undo";
 
 /** How many future letters are sealed and when the next unlocks (dates only, never text). */
 function useSealedSummary() {
@@ -44,10 +48,14 @@ function useSealedSummary() {
 /** The current season's name and how many seasons there are, for the Long Term card. */
 function useSeasonSummary() {
   const [v, setV] = useState<{ current: string | null; count: number } | "failed" | null>(null);
-  useEffect(() => {
+  const reload = useCallback(() => {
     createClient().from("seasons").select("name, position").is("deleted_at", null).order("position", { ascending: false })
       .then(({ data, error }) => setV(error ? "failed" : { current: data[0]?.name ?? null, count: data.length }));
   }, []);
+  useDataChanged(reload);
+  useEffect(() => {
+    reload();
+  }, [reload]);
   return v;
 }
 
@@ -70,6 +78,15 @@ export default function TabsPage() {
   const liftoff = useLiftsSummary(weekStart(logicalToday()));
   const seasonsRead = useSeasonSummary();
   const seasons = seasonsRead === "failed" ? null : seasonsRead;
+  const { state: onboarding, refresh: refreshOnboarding } = useOnboardingState();
+  useEffect(() => {
+    refreshOnboarding().catch(() => {});
+  }, [refreshOnboarding]);
+  const showSeasonBanner = seasonBannerShown({
+    onboarding,
+    seasonsCount: seasons ? seasons.count : null,
+    archived,
+  });
   const longTerm = useLongTermReminders();
   // The next long-term reminder still waiting to show up on TALOS.
   const nextUp = longTerm.rows?.find((r) => !r.surfaced);
@@ -155,6 +172,7 @@ export default function TabsPage() {
     <main className="screen">
       <ScreenHeader title="TALOS" brand />
       <Reminders />
+      {showSeasonBanner && <SeasonBanner onDismissed={refreshOnboarding} />}
       {shown("applications") && <ApplyReminders variant="banner" />}
       <div className="grid-2">
         <StatCard

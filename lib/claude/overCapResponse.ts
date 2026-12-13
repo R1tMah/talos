@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { OverCapError } from "./OverCapError";
+import { isClaudeRefused } from "./isClaudeRefused";
 
-/** The 429 for a route whose Claude call was refused over the cap; null for any other error. */
+/** The answer for a route whose Claude call was refused (429 over the cap, 403 AI off); null for any other error. */
 export function overCapResponse(e: unknown): NextResponse<{ error: string }> | null {
-  return e instanceof OverCapError ? NextResponse.json({ error: e.message }, { status: 429 }) : null;
+  return isClaudeRefused(e) ? NextResponse.json({ error: e.message }, { status: e.status }) : null;
 }

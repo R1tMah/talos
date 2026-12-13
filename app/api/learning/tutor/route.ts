@@ -6,7 +6,7 @@ import { toCurriculum, toModule, type TutorEvent } from "@/lib/learning/types";
 import { logCaught } from "@/lib/errors/logCaught";
 import { assertUnderCap } from "@/lib/claude/assertUnderCap";
 import { callClaude } from "@/lib/claude/callClaude";
-import { OverCapError } from "@/lib/claude/OverCapError";
+import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 
 export const maxDuration = 60;
 
@@ -49,7 +49,7 @@ export async function POST(req: Request) {
   try {
     await assertUnderCap(db);
   } catch (e) {
-    if (e instanceof OverCapError) return json(429, e.message);
+    if (isClaudeRefused(e)) return json(e.status, e.message);
     await logCaught(req, e);
     return json(500, "Couldn't check your Claude limit. Try again.");
   }
@@ -99,7 +99,7 @@ export async function POST(req: Request) {
               return s.finalMessage();
             });
           } catch (e) {
-            if (e instanceof Anthropic.APIError || (e instanceof OverCapError && round === 0)) throw e;
+            if (e instanceof Anthropic.APIError || (isClaudeRefused(e) && round === 0)) throw e;
             // The tool input couldn't be parsed, or the cap was reached after the first round:
             // end the turn with what was said.
             break;
@@ -131,11 +131,11 @@ export async function POST(req: Request) {
         if (reply.trim()) await db.from("module_messages").insert({ module_id: moduleId, role: "assistant", content: reply.trim() });
         send({ type: "done" });
       } catch (e) {
-        if (!(e instanceof OverCapError)) await logCaught(req, e);
+        if (!(isClaudeRefused(e))) await logCaught(req, e);
         if (reply.trim()) await db.from("module_messages").insert({ module_id: moduleId, role: "assistant", content: reply.trim() });
         send({
           type: "error",
-          message: e instanceof OverCapError ? e.message : e instanceof Anthropic.RateLimitError ? "The tutor is busy. Try again in a moment." : "The tutor couldn't answer. Try again.",
+          message: isClaudeRefused(e) ? e.message : e instanceof Anthropic.RateLimitError ? "The tutor is busy. Try again in a moment." : "The tutor couldn't answer. Try again.",
         });
       } finally {
         controller.close();

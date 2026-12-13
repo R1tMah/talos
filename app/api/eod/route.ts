@@ -6,7 +6,7 @@ import { logicalDateIn } from "@/lib/date";
 import { isEodTarget, isToolTarget, targetLabel, targetTab, type EodAnswer, type EodReminder, type EodTarget } from "@/lib/eod";
 import type { Json } from "@/lib/database.types";
 import { logCaught } from "@/lib/errors/logCaught";
-import { OverCapError } from "@/lib/claude/OverCapError";
+import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 
 const PER_MINUTE = 20; // shared with /api/chat: both count message_log rows
 const MAX_LENGTH = 4000;
@@ -106,9 +106,9 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
       }];
     }
   } catch (e) {
-    if (e instanceof OverCapError) {
+    if (isClaudeRefused(e)) {
       cards = [{ kind: "failed", message: e.message }];
-      status = 429;
+      status = e.status;
     } else {
       await logCaught(req, e);
       cards = [{ kind: "failed" }];

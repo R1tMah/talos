@@ -13,6 +13,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Db } from "@/lib/agent/tools";
 import { callClaude } from "@/lib/claude/callClaude";
 import { OverCapError } from "@/lib/claude/OverCapError";
+import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 import { clampTarget, type Area, type Graded, type MockModel, type Rubric } from "./score";
 
 export type CallResult<T> =
@@ -40,7 +41,7 @@ async function call(
       messages: [{ role: "user", content }],
     }).finalMessage());
   } catch (e) {
-    if (e instanceof OverCapError) throw e;
+    if (isClaudeRefused(e)) throw e;
     if (e instanceof Anthropic.RateLimitError) return { ok: false, error: "The model is busy right now. Try again in a minute." };
     if (e instanceof Anthropic.BadRequestError) return { ok: false, error: `The model couldn't take that request (${e.message.slice(0, 120)}).` };
     if (e instanceof Anthropic.APIError) return { ok: false, error: `The model call failed (${e.status ?? "network"}).` };

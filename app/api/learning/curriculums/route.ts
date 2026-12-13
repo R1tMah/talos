@@ -6,7 +6,7 @@ import { cadenceLabel, sessionsBetween } from "@/lib/learning/schedule";
 import { architectCapped, ARCHITECT_PER_DAY, insertModules, ownerTimezone, reschedule } from "@/lib/learning/server";
 import { logCaught } from "@/lib/errors/logCaught";
 import { assertUnderCap } from "@/lib/claude/assertUnderCap";
-import { OverCapError } from "@/lib/claude/OverCapError";
+import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 import { overCapResponse } from "@/lib/claude/overCapResponse";
 
 // The Architect call runs after the response, for up to this long.
@@ -69,7 +69,7 @@ export async function POST(req: Request) {
       await reschedule(db, id);
     } catch (e) {
       // Reached the cap since the check above (another call finished in between).
-      if (e instanceof OverCapError) return void (await fail(e.message));
+      if (isClaudeRefused(e)) return void (await fail(e.message));
       console.error(`[learning] build failed: ${String((e as Error).message ?? e).slice(0, 300)}`);
       await logCaught(req, e);
       await fail("Something went wrong while building it.");

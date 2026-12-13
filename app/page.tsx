@@ -4,7 +4,13 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FormSheet } from "@/components/FormSheet";
 import { SavedSpendChips } from "@/components/SavedSpends";
 import { FLAGS } from "@/lib/flags";
-import { IconArrowUp, IconMic, IconStop } from "@/components/Icons";
+import { IconArrowUp, IconMic, IconPlus, IconStop } from "@/components/Icons";
+import { QuickLogSheet } from "@/components/QuickLogSheet";
+import { useAiOff } from "@/lib/ai/useAiOff";
+import { chatTabHref } from "@/lib/chatTabHref";
+import { useFeatures } from "@/lib/features/useFeatures";
+import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
+import { useRouter } from "next/navigation";
 import { ResultCard, type CardHandlers } from "@/components/ResultCard";
 import { TalosAvatar } from "@/components/TalosAvatar";
 import type { ChatCard, ChatResponse, ConfirmResponse } from "@/lib/agent/cards";
@@ -25,8 +31,8 @@ const tabName = (k: ChatTab) => CHAT_TABS.find((t) => t.key === k)!.label;
 async function post<T>(url: string, body: unknown): Promise<T | null> {
   try {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    // A 429 from the spending cap carries a card saying so; the per-minute 429 a bare "failed".
-    return res.ok || res.status === 429 ? ((await res.json()) as T) : null;
+    // A 429 from the spending cap or a 403 with AI off carries a card saying so; the per-minute 429 a bare "failed".
+    return res.ok || res.status === 429 || res.status === 403 ? ((await res.json()) as T) : null;
   } catch {
     return null;
   }
@@ -48,6 +54,14 @@ export default function ChatPage() {
   // The three you're likeliest to use at this time of day go first (lib/chipRank.ts).
   const top = useTopChips(chips.map((c) => c.key));
   const { first, rest } = orderChips(chips, top);
+  // AI switched off by the owner: chat is Quick log, its rules only, and the + sheet logs the rest.
+  const aiOff = useAiOff() === true;
+  const router = useRouter();
+  const features = useFeatures();
+  const [plusOpen, setPlusOpen] = useState(false);
+  // Spending and Subscriptions have a screen only in Finances.
+  const plusTabs = chips.filter((c) => (c.key !== "spending" && c.key !== "subscriptions") || shownUnlessOff(features, "plaid"));
+  const openPlus = (tab?: ChatTab) => (tab && plusTabs.some((c) => c.key === tab) ? router.push(chatTabHref(tab)) : setPlusOpen(true));
   const [chosen, setChosen] = useState<ChatTab | null>(null);
   useEffect(() => {
     if (chosen && archived?.has(chosen)) setChosen(null);
@@ -194,7 +208,7 @@ export default function ChatPage() {
       return answerEod(isSkip(t) ? null : t);
     }
     // A tab chip means an ordinary message, even one that starts with "EOD".
-    const cmd = chosen ? null : eodCommand(t);
+    const cmd = chosen || aiOff ? null : eodCommand(t);
     if (cmd?.kind === "start") {
       said(t);
       return startEod();
@@ -307,6 +321,7 @@ export default function ChatPage() {
       tabs: chips,
       fill: () => setFillFor(m.id),
       dismiss: () => setMsgs((xs) => xs.filter((x) => x.id !== m.id)),
+      openPlus,
     };
   };
 
@@ -315,7 +330,7 @@ export default function ChatPage() {
 
   return (
     <>
-      {eodTime && !eod && (
+      {eodTime && !eod && !aiOff && (
         <button
           type="button"
           className="btn btn-sm btn-primary eod-fab"
@@ -332,7 +347,7 @@ export default function ChatPage() {
         {msgs.length === 0 && !busy && (
           <div className="talos-hello">
             <TalosAvatar size={96} />
-            <span>Log anything.</span>
+            <span>{aiOff ? "Quick log" : "Log anything."}</span>
           </div>
         )}
         {msgs.map((m, i) => {
@@ -399,6 +414,11 @@ export default function ChatPage() {
             send();
           }}
         >
+          {aiOff && (
+            <button type="button" className="round-btn" aria-label="Log by hand" onClick={() => setPlusOpen(true)}>
+              <IconPlus />
+            </button>
+          )}
           {dictation.supported && (
             <button
               type="button"
@@ -417,7 +437,7 @@ export default function ChatPage() {
               rows={1}
               value={text}
               placeholder={
-                dictation.listening ? "Listening…" : eod ? "Answer, or type skip" : chosen ? `Log to ${tabName(chosen)}` : "Log anything"
+                dictation.listening ? "Listening…" : eod ? "Answer, or type skip" : chosen ? `Log to ${tabName(chosen)}` : aiOff ? "Quick log" : "Log anything"
               }
               enterKeyHint="send"
               autoCapitalize="sentences"
@@ -440,6 +460,7 @@ export default function ChatPage() {
         </form>
       </div>
 
+      {plusOpen && <QuickLogSheet tabs={plusTabs} onClose={() => setPlusOpen(false)} />}
       {fillCard && fillFor && (
         <FormSheet
           title={fillCard.title}

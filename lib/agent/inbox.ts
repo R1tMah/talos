@@ -9,6 +9,7 @@ import type { MailMessage } from "@/lib/google/gmail";
 import { wellFormed } from "@/lib/wellFormed";
 import { callClaude } from "@/lib/claude/callClaude";
 import { OverCapError } from "@/lib/claude/OverCapError";
+import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 import { MODEL } from "./run";
 import type { Db } from "./tools";
 
@@ -88,7 +89,7 @@ export async function classify(db: Db, mail: MailMessage): Promise<Classified | 
     const call = res.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use" && b.name === TOOL.name);
     return checkLabels((call?.input ?? {}) as Record<string, unknown>, mail);
   } catch (e) {
-    if (e instanceof OverCapError) throw e;
+    if (isClaudeRefused(e)) throw e;
     const err = e as { status?: number; message?: string };
     console.error(`[inbox] model call failed: ${err.status ?? ""} ${String(err.message ?? e).slice(0, 200)}`);
     // A 400 is this email's request, not the model being down: sending it again fails the same

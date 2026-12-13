@@ -6,6 +6,7 @@
 
 import type { EodEntry, EodNote, EodQa, EodReminder, EodSpend } from "@/lib/eod";
 import type { Change } from "@/lib/types";
+import type { ChatTab } from "@/lib/tabs";
 
 export interface CardOption {
   tool: string; // display name, e.g. "Saved meal"
@@ -42,6 +43,9 @@ export type ChatCard =
     }
   // An EOD interview question. Asked by the chat page itself, never by the server.
   | { kind: "ask"; text: string; step: number; of: number; resolved?: "answered" | "skipped" | "cancelled" }
+  // AI off (Quick log): the rules couldn't settle the message, so nothing was saved. Points to the
+  // + form, on `tab` when the message or chip named one.
+  | { kind: "quick_log"; tab?: ChatTab }
   // After food is logged: that day's totals against its targets, read from the database (no model).
   | { kind: "left"; date: string; cal: number; calTarget: number; protein: number; proteinTarget: number };
 

@@ -1,5 +1,7 @@
 import { classify } from "@/lib/agent/inbox";
-import { OverCapError } from "@/lib/claude/OverCapError";
+import { AiOffError } from "@/lib/claude/AiOffError";
+import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
+import type { OverCapError } from "@/lib/claude/OverCapError";
 import { googleAccountFor } from "@/lib/google/googleAccountFor";
 import { NeedsReadAccess, readMail, searchMail } from "@/lib/google/gmail";
 import { canReadMail } from "@/lib/google/calendar";
@@ -53,7 +55,7 @@ export async function scanInbox(userId: string, cron: boolean): Promise<ScanOutc
     const apps = ((await admin.from("applications").select("id, company, position, status, applied_date").eq("user_id", userId).is("deleted_at", null)).data ?? []) as AppRow[];
     let proposed = 0;
     let unfinished = fresh.length > batch.length;
-    let capped: OverCapError | null = null;
+    let capped: OverCapError | AiOffError | null = null;
 
     for (const id of batch) {
       const mail = await readMail(acct, id);
@@ -66,7 +68,7 @@ export async function scanInbox(userId: string, cron: boolean): Promise<ScanOutc
       try {
         label = await classify(admin, mail);
       } catch (e) {
-        if (!(e instanceof OverCapError)) throw e;
+        if (!isClaudeRefused(e)) throw e;
         capped = e;
         break;
       }
@@ -91,11 +93,13 @@ export async function scanInbox(userId: string, cron: boolean): Promise<ScanOutc
 
     // Over the spending cap: this run stops here and the window stays put, so the rest is
     // read once the cap resets. Not an error: the cron goes on to the other users.
+    // AI switched off for them: the same, until the owner turns it back on.
     if (capped) {
-      console.log(`[inbox] ${userId}: over the Claude ${capped.period === "day" ? "daily" : "monthly"} cap, scan skipped until ${capped.resetsAt}`);
+      if (capped instanceof AiOffError) console.log(`[inbox] ${userId}: AI is off, scan skipped`);
+      else console.log(`[inbox] ${userId}: over the Claude ${capped.period === "day" ? "daily" : "monthly"} cap, scan skipped until ${capped.resetsAt}`);
       return cron
-        ? { status: 200, body: { scanned: batch.length, proposed, why: "over_cap" } }
-        : { status: 429, body: { error: capped.message, proposed } };
+        ? { status: 200, body: { scanned: batch.length, proposed, why: capped instanceof AiOffError ? "ai_off" : "over_cap" } }
+        : { status: capped.status, body: { error: capped.message, proposed } };
     }
 
     // Move the window forward only when everything in it was handled.

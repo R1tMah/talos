@@ -23,13 +23,18 @@ beforeEach(() => {
 });
 
 describe("previousScreen", () => {
-  it("goes back one screen at a time on a phone: … ← targets ← notifications ← first log ← finish on laptop", () => {
-    expect(previousScreen("season", "phone")).toBeNull();
+  it("goes back one screen at a time on a phone: intent ← season ← tabs ← targets ← notifications ← first log ← finish on laptop", () => {
+    expect(previousScreen("intent", "phone")).toBeNull();
+    expect(previousScreen("season", "phone")).toBe("intent");
     expect(previousScreen("tabs", "phone")).toBe("season");
     expect(previousScreen("targets", "phone")).toBe("tabs");
     expect(previousScreen("notifications", "phone")).toBe("targets");
     expect(previousScreen("first_log", "phone")).toBe("notifications");
     expect(previousScreen("laptop", "phone")).toBe("first_log");
+  });
+  it("goes from the season back to What brings you here? on a computer too", () => {
+    expect(previousScreen("intent", "computer")).toBeNull();
+    expect(previousScreen("season", "computer")).toBe("intent");
   });
   it("goes from first log straight back to targets on a computer, which has no notifications", () => {
     expect(previousScreen("first_log", "computer")).toBe("targets");
@@ -44,8 +49,8 @@ describe("previousScreen", () => {
     }
   });
   it("lists the screens in the stored steps' order, notifications before the first log", () => {
-    expect([...new Set(onboardingScreens("phone").map(screenStep))]).toEqual(["season", "tabs", "notifications", "first_log", "finish"]);
-    expect([...new Set(onboardingScreens("computer").map(screenStep))]).toEqual(["season", "tabs", "first_log", "finish"]);
+    expect([...new Set(onboardingScreens("phone").map(screenStep))]).toEqual(["intent", "season", "tabs", "notifications", "first_log", "finish"]);
+    expect([...new Set(onboardingScreens("computer").map(screenStep))]).toEqual(["intent", "season", "tabs", "first_log", "finish"]);
   });
 });
 

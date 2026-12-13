@@ -2854,6 +2854,8 @@ export type Database = {
           checklist_done: string[]
           done_at: string | null
           first_log_at: string | null
+          intent_other: string | null
+          intents: string[]
           nudge_hour: number | null
           path: string | null
           started_at: string
@@ -2869,6 +2871,8 @@ export type Database = {
           checklist_done?: string[]
           done_at?: string | null
           first_log_at?: string | null
+          intent_other?: string | null
+          intents?: string[]
           nudge_hour?: number | null
           path?: string | null
           started_on?: string | null

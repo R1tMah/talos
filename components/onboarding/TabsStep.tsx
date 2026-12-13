@@ -10,10 +10,11 @@ import { useIsOwner } from "@/lib/useIsOwner";
 
 /**
  * Turn each tab on or off: the same tabs, in the same accordions, as Settings > Tabs.
- * `saved` is what the store remembers from a last visit, so a return shows the same picks.
+ * `saved` is what the store remembers from a last visit, so a return shows the same picks; a
+ * first visit starts from what the answers to "What brings you here?" (`intents`) turn on.
  */
-export function TabsStep({ saved, onDone }: { saved: string[]; onDone: () => void }) {
-  const [picked, setPicked] = useState(() => startingPicks(saved));
+export function TabsStep({ saved, intents, onDone }: { saved: string[]; intents: string[]; onDone: () => void }) {
+  const [picked, setPicked] = useState(() => startingPicks(saved, intents));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const owner = useIsOwner();

@@ -12,6 +12,7 @@ import type { DeviceKind, OnboardingStep } from "./types";
  */
 export function flowScreen(step: OnboardingStep, kind: DeviceKind, targets: boolean, loggedAt: string | null): OnboardingScreen | undefined {
   switch (step) {
+    case "intent":
     case "season":
     case "first_log":
       return step;

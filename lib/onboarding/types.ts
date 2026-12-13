@@ -6,7 +6,10 @@
  * notifications). "finish" is what this device sets up for the other one. "done" never shows
  * onboarding.
  */
-export type OnboardingStep = "install" | "signup" | "season" | "tabs" | "notifications" | "first_log" | "finish" | "done";
+export type OnboardingStep = "install" | "signup" | "intent" | "season" | "tabs" | "notifications" | "first_log" | "finish" | "done";
+
+/** An answer to "What brings you here?"; "other" is "Something else". */
+export type Intent = "shape" | "job" | "journal" | "habits" | "other";
 
 /** How the first entry was (or is being) logged. */
 export type LogPath = "chat" | "connector";
@@ -23,6 +26,7 @@ export type BannerState = "unseen" | "shown" | "dismissed";
 export type OnboardingEvent =
   | "install_page_viewed"
   | "signed_up"
+  | "intent_chosen"
   | "season_created"
   | "season_written"
   | "tabs_set"
@@ -38,6 +42,10 @@ export interface OnboardingState {
   /** Tabs picked on the tabs step, then Weight and Nutrition: for the first-log examples, and a return to the step. */
   tabs: string[];
   banner: BannerState;
+  /** The answers to "What brings you here?"; none for anyone past that step before it existed. */
+  intents: Intent[];
+  /** What was typed for "Something else", or null. */
+  intentOther: string | null;
   /** The device onboarding first ran on; null for anyone who finished before that was kept. */
   startedOn: DeviceKind | null;
   /** Checklist items ticked on any device, so every device shows them ticked. */
@@ -53,6 +61,8 @@ export interface OnboardingStore {
   setStep(step: OnboardingStep): Promise<void>;
   setPath(path: LogPath): Promise<void>;
   setTabs(tabs: string[]): Promise<void>;
+  /** Saves "What brings you here?": at least one answer, and the "Something else" text or null. */
+  setIntents(intents: Intent[], other: string | null): Promise<void>;
   logEvent(name: OnboardingEvent, value?: Record<string, unknown>): Promise<void>;
   /** Whether this email may sign up. `code` is the optional typed invite code. */
   checkInvite(email: string, code?: string): Promise<InviteResult>;

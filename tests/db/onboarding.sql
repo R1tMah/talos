@@ -51,8 +51,9 @@ values (pg_temp.get('other')::uuid, 'zz-onboarding-test@example.invalid', 'authe
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.get('other'), 'role', 'authenticated')::text, true);
 
-select pg_temp.ok('a new login starts at the season step',
-  (select count(*) = 1 and bool_and(step = 'season' and user_id = pg_temp.get('other')::uuid) from public.onboarding));
+-- 'intent' since 20261213180000_onboarding_intent.
+select pg_temp.ok('a new login starts at the intent step',
+  (select count(*) = 1 and bool_and(step = 'intent' and user_id = pg_temp.get('other')::uuid) from public.onboarding));
 select pg_temp.put('r', public.update_onboarding('{"step": "tabs", "tabs": ["nutrition"]}')::text);
 select pg_temp.ok('they move on and pick tabs', pg_temp.get('r')::jsonb->'row'->>'step' = 'tabs', pg_temp.get('r'));
 select pg_temp.put('r', public.record_first_log('chat')::text);

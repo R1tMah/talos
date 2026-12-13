@@ -1,3 +1,5 @@
+import { intentTabs } from "./intentTabs";
+
 // A first message for each tab, shown as a tap-to-fill chip on the first-log step.
 const EXAMPLES: Record<string, string> = {
   weight: "168.4 this morning",
@@ -13,10 +15,15 @@ const EXAMPLES: Record<string, string> = {
   spending: "spent $14 on lunch",
   subscriptions: "Spotify $11.99 a month",
   experiences: "try the ramen place on 5th",
+  reminders: "remind me to stretch at 9pm",
 };
 
-/** Up to three examples for the picked tabs, in their order, then Weight's and Nutrition's to fill. */
-export function logExamples(tabs: string[]): string[] {
-  const keys = [...new Set([...tabs, "weight", "nutrition"])];
+/**
+ * Up to three examples: first for what the answers to "What brings you here?" turn on (Weight
+ * for "Get in shape", Applications for "Get a job"), then for the picked tabs in their order,
+ * then Weight's and Nutrition's to fill.
+ */
+export function logExamples(tabs: string[], intents: readonly string[] = []): string[] {
+  const keys = [...new Set([...intentTabs(intents), ...tabs, "weight", "nutrition"])];
   return keys.flatMap((k) => (EXAMPLES[k] ? [EXAMPLES[k]] : [])).slice(0, 3);
 }

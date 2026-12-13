@@ -15,5 +15,5 @@ export function resumeStep(saved: OnboardingStep | null, hasEntries: boolean | n
   if (saved === "done") return "done";
   if (saved && saved !== "install" && saved !== "signup") return saved;
   if (hasEntries !== false) return "done";
-  return "season";
+  return "intent";
 }

@@ -52,6 +52,7 @@ describe("detectDevice", () => {
 
 describe("resumeStep", () => {
   it("resumes at the saved step", () => {
+    expect(resumeStep("intent", false)).toBe("intent");
     expect(resumeStep("season", false)).toBe("season");
     expect(resumeStep("tabs", true)).toBe("tabs");
     expect(resumeStep("first_log", true)).toBe("first_log");
@@ -64,9 +65,9 @@ describe("resumeStep", () => {
   it("treats a failed read as done rather than onboarding an established user", () => {
     expect(resumeStep(null, null)).toBe("done");
   });
-  it("starts a new, signed-in user at the season", () => {
-    expect(resumeStep(null, false)).toBe("season");
-    expect(resumeStep("signup", false)).toBe("season");
+  it("starts a new, signed-in user at What brings you here?", () => {
+    expect(resumeStep(null, false)).toBe("intent");
+    expect(resumeStep("signup", false)).toBe("intent");
   });
 });
 

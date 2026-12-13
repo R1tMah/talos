@@ -454,3 +454,25 @@
   flex: 1;
   min-width: 0;
 }
+
+/* "What brings you here?": the checklist's round ticks, as buttons that toggle. */
+.ob-intents li {
+  display: block;
+}
+
+.ob-intent {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  padding: var(--s-2) 0;
+  background: none;
+  border: 0;
+  color: var(--text);
+  text-align: left;
+}
+
+.ob-intents li[data-done] .ob-checklist-text {
+  color: var(--text);
+}

@@ -51,19 +51,23 @@ describe("getState", () => {
       data: {
         step: "done", path: "chat", first_log_at: null, tabs: ["nutrition"], banner: "unseen",
         started_on: "phone", checklist_done: ["notifications"], checklist_dismissed_at: "2026-12-13T10:00:00Z",
+        intents: ["job", "other"], intent_other: "learn piano",
       },
       error: null,
     };
     expect(await store.getState()).toEqual({
       step: "done", path: "chat", firstLogAt: null, tabs: ["nutrition"], banner: "unseen",
       startedOn: "phone", checklistDone: ["notifications"], checklistDismissed: true,
+      intents: ["job", "other"], intentOther: "learn piano",
     });
     expect(calls).toEqual([]);
   });
 
-  it("reads a row from before the device columns existed", async () => {
+  it("reads a row from before the device and intent columns existed", async () => {
     row = { data: { step: "first_log", path: "chat", first_log_at: null, tabs: [], banner: "unseen" }, error: null };
-    expect(await store.getState()).toMatchObject({ step: "first_log", startedOn: null, checklistDone: [], checklistDismissed: false });
+    expect(await store.getState()).toMatchObject({
+      step: "first_log", startedOn: null, checklistDone: [], checklistDismissed: false, intents: [], intentOther: null,
+    });
   });
 
   it("throws when the row can't be read, rather than guessing a step", async () => {
@@ -77,9 +81,9 @@ describe("getState", () => {
     expect(calls).toEqual([{ fn: "update_onboarding", args: { p_changes: { step: "done" } } }]);
   });
 
-  it("with no row and no entries, starts at the season", async () => {
-    expect((await store.getState()).step).toBe("season");
-    expect(calls[0].args).toEqual({ p_changes: { step: "season" } });
+  it("with no row and no entries, starts at What brings you here?", async () => {
+    expect((await store.getState()).step).toBe("intent");
+    expect(calls[0].args).toEqual({ p_changes: { step: "intent" } });
   });
 });
 
@@ -93,6 +97,7 @@ describe("writes", () => {
     await store.setStartedOn("computer");
     await store.tickChecklist(["connector"]);
     await store.dismissChecklist(true);
+    await store.setIntents(["shape", "other"], "learn piano");
     expect(calls.map((c) => c.args)).toEqual([
       { p_changes: { step: "tabs" } },
       { p_changes: { path: "connector" } },
@@ -102,6 +107,7 @@ describe("writes", () => {
       { p_changes: { started_on: "computer" } },
       { p_changes: { checklist_tick: ["connector"] } },
       { p_changes: { checklist_dismissed: true } },
+      { p_changes: { intents: ["shape", "other"], intent_other: "learn piano" } },
     ]);
   });
 

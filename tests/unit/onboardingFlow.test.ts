@@ -11,7 +11,7 @@ vi.mock("@/lib/onboarding/useOnboardingState", () => ({ useOnboardingState: () =
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
 // The steps themselves read data on mount; only the frame around them matters here.
 // Each stands in as its own name, so the render shows which screen came up.
-for (const step of ["SeasonStep", "TabsStep", "TargetsStep", "FirstLogStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
+for (const step of ["IntentStep", "SeasonStep", "TabsStep", "TargetsStep", "FirstLogStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
   vi.doMock(`@/components/onboarding/${step}`, () => ({ [step]: () => createElement("i", null, step) }));
 }
 
@@ -26,26 +26,39 @@ const render = async (step: string, kind: "phone" | "computer", firstLogAt: stri
 };
 
 describe("which screen each device gets", () => {
-  it("a phone turns on notifications at step 4, before the first log at 5", async () => {
+  it("a phone turns on notifications at step 5, before the first log at 6", async () => {
     const n = await render("notifications", "phone");
     expect(n).toContain("<i>NotificationsStep</i>");
-    expect(n).toContain('aria-label="Step 4 of 6"');
+    expect(n).toContain('aria-label="Step 5 of 7"');
     const f = await render("first_log", "phone");
     expect(f).toContain("<i>FirstLogStep</i>");
-    expect(f).toContain('aria-label="Step 5 of 6"');
+    expect(f).toContain('aria-label="Step 6 of 7"');
   });
-  it("a computer logs first at step 4 of 5", async () => {
+  it("a computer logs first at step 5 of 6", async () => {
     const html = await render("first_log", "computer");
     expect(html).toContain("<i>FirstLogStep</i>");
-    expect(html).toContain('aria-label="Step 4 of 5"');
+    expect(html).toContain('aria-label="Step 5 of 6"');
   });
   it("ends with Finish on your laptop on a phone, and the QR screen on a computer", async () => {
     const p = await render("finish", "phone", "2026-12-13T10:00:00Z");
     expect(p).toContain("<i>FinishOnLaptopStep</i>");
-    expect(p).toContain('aria-label="Step 6 of 6"');
+    expect(p).toContain('aria-label="Step 7 of 7"');
     const c = await render("finish", "computer", "2026-12-13T10:00:00Z");
     expect(c).toContain("<i>PhoneStep</i>");
-    expect(c).toContain('aria-label="Step 5 of 5"');
+    expect(c).toContain('aria-label="Step 6 of 6"');
+  });
+  it("opens on What brings you here? for a new user, with no Back, on both kinds of device", async () => {
+    for (const kind of ["phone", "computer"] as const) {
+      const html = await render("intent", kind);
+      expect(html).toContain("<i>IntentStep</i>");
+      expect(html).toContain(`aria-label="Step 1 of ${kind === "phone" ? 7 : 6}"`);
+      expect(html).not.toContain("ob-back");
+    }
+  });
+  it("gives the season step Back, to the answers", async () => {
+    const html = await render("season", "computer");
+    expect(html).toContain("<i>SeasonStep</i>");
+    expect(html).toContain("ob-back");
   });
   it("sends an old-order computer row at notifications that hasn't logged to the first log", async () => {
     const html = await render("notifications", "computer");
@@ -57,7 +70,7 @@ describe("which screen each device gets", () => {
 describe("onboarding Sign out", () => {
   it("is on every signed-in step, on both kinds of device", async () => {
     for (const kind of ["phone", "computer"] as const) {
-      for (const step of ["season", "tabs", "notifications", "first_log", "finish"]) {
+      for (const step of ["intent", "season", "tabs", "notifications", "first_log", "finish"]) {
         expect(await render(step, kind), `${kind} ${step}`).toContain(">Sign out</button>");
       }
     }

@@ -3,6 +3,7 @@
 import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { DataTable } from "@/components/DataTable";
+import { ApplicationsImport } from "@/components/ApplicationsImport";
 import { ApplyReminders } from "@/components/ApplyReminders";
 import { ExportButton } from "@/components/ExportButton";
 import { JdSearch } from "@/components/resume/JdSearch";
@@ -48,6 +49,7 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
   const [query, setQuery] = useState("");
   const { list: statusList } = useOwnerList("status");
   const [editStatuses, setEditStatuses] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const rows = useMemo(() => data ?? [], [data]);
   const counts = countBy(rows, (a) => a.status);
@@ -101,10 +103,12 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
           ...statuses.map((s) => ({ label: s, value: counts[s] ?? 0 })),
         ]}
       />
-      <p style={{ margin: 0, display: "flex", justifyContent: "flex-end" }}>
+      <p style={{ margin: 0, display: "flex", justifyContent: "flex-end", gap: "var(--s-2)" }}>
+        <button type="button" className="btn btn-sm" onClick={() => setImporting(true)}>Import CSV</button>
         <button type="button" className="btn btn-sm" onClick={() => setEditStatuses(true)}>Edit statuses</button>
       </p>
       {editStatuses && <OwnerListSheet kind="status" list={statusList} onClose={() => setEditStatuses(false)} />}
+      {importing && <ApplicationsImport onClose={() => setImporting(false)} />}
 
       {notice && (
         <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>

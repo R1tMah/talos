@@ -6,7 +6,7 @@ import type { Json } from "./database.types";
 import { announceWrite, useDataChanged } from "./undo";
 import { toHM } from "./date";
 
-export type NoteKind = "content" | "journal" | "personal" | "talos" | "sysdesign" | "aiassisted";
+export type NoteKind = "content" | "journal" | "personal" | "talos" | "sysdesign" | "aiassisted" | "custom";
 
 export interface NoteEntry {
   id: string;
@@ -18,22 +18,27 @@ export interface NoteEntry {
 
 export type WriteResult = { status: "saved"; id?: string } | { status: "not_found" } | { status: "failed" };
 
-/** Entries of one kind, newest first. Call `reload` after a write. */
-export function useNotes(kind: NoteKind) {
+/** Entries of one kind (and journalId for custom journals), newest first. Call `reload` after a write. */
+export function useNotes(kind: NoteKind, journalId?: string | null) {
   const [rows, setRows] = useState<NoteEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   const reload = useCallback(async () => {
-    const { data, error } = await createClient()
-      .from("notes").select("*").eq("kind", kind).is("deleted_at", null)
-      .order("logical_date", { ascending: false }).order("created_at", { ascending: false });
+    if (kind === "custom" && !journalId) {
+      setFailed(false);
+      setRows([]);
+      return;
+    }
+    let query = createClient().from("notes").select("*").eq("kind", kind).is("deleted_at", null);
+    if (kind === "custom" && journalId) query = query.eq("journal_id", journalId);
+    const { data, error } = await query.order("logical_date", { ascending: false }).order("created_at", { ascending: false });
     if (error) {
       setFailed(true);
       return;
     }
     setFailed(false);
     setRows(data.map((r) => ({ id: r.id, date: r.logical_date, time: toHM(new Date(r.created_at)), body: r.body, done: r.done_at != null })));
-  }, [kind]);
+  }, [kind, journalId]);
 
   useDataChanged(reload);
 
@@ -56,8 +61,11 @@ function parse(table: string, res: { data: Json | null; error: unknown }): Write
 /** Bodies are saved exactly as given; the database functions also log an actions row. */
 export const notesApi = {
   /** "weight" notes live in the Weight tab's log, not a notepad screen. */
-  add: async (kind: NoteKind | "weight", date: string, body: string) =>
-    parse("notes", await createClient().rpc("add_note", { p_kind: kind, p_date: date, p_body: body })),
+  add: async (kind: NoteKind | "weight", date: string, body: string, journalId?: string | null) =>
+    parse("notes", await createClient().rpc("add_note", {
+      p_kind: kind, p_date: date, p_body: body,
+      ...(journalId ? { p_journal_id: journalId } : {}),
+    })),
   setBody: async (id: string, body: string) => parse("notes", await createClient().rpc("set_note_body", { p_id: id, p_body: body })),
   setDone: async (id: string, done: boolean) => parse("notes", await createClient().rpc("set_note_done", { p_id: id, p_done: done })),
   remove: async (id: string) => parse("notes", await createClient().rpc("delete_note", { p_id: id })),

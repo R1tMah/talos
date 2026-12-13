@@ -71,14 +71,15 @@ export function EmptyState({ text, onAdd }: { text: string; onAdd?: () => void }
 }
 
 export function Segmented<T extends string>({
-  options, value, onChange,
+  options, value, onChange, scrollable,
 }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (v: T) => void;
+  scrollable?: boolean;
 }) {
   return (
-    <div className="seg" role="group">
+    <div className={scrollable ? "seg seg-scroll" : "seg"} role="group">
       {options.map((o) => (
         <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
           {o.label}

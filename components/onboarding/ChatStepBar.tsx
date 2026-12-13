@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { IconBack } from "@/components/Icons";
 import { onboardingScreens } from "@/lib/onboarding/onboardingScreens";
 import { stepLabel } from "@/lib/onboarding/stepLabel";
-import type { DeviceKind } from "@/lib/onboarding/types";
+import type { DeviceKind, Intent } from "@/lib/onboarding/types";
 
 /**
  * The first-log step while it happens in Chat: the setup's own progress dots and step number
@@ -12,8 +12,9 @@ import type { DeviceKind } from "@/lib/onboarding/types";
  * is seen (`logged`) it moves on by itself after a moment, long enough to see the reply card;
  * Next goes at once.
  */
-export function ChatStepBar({ kind, logged, onNext, onBack, onConnector }: {
+export function ChatStepBar({ kind, intents, logged, onNext, onBack, onConnector }: {
   kind: DeviceKind;
+  intents: readonly Intent[];
   logged: boolean;
   onNext: () => void;
   onBack: () => void;
@@ -29,7 +30,7 @@ export function ChatStepBar({ kind, logged, onNext, onBack, onConnector }: {
     return () => clearTimeout(t);
   }, [logged]);
 
-  const screens = onboardingScreens(kind);
+  const screens = onboardingScreens(kind, intents);
   const at = screens.indexOf("first_log");
 
   return (
@@ -56,7 +57,7 @@ export function ChatStepBar({ kind, logged, onNext, onBack, onConnector }: {
       ) : (
         <div className="ob-chat-step-row">
           <span>
-            <b>{stepLabel("first_log", kind)}</b> · log anything below
+            <b>{stepLabel("first_log", kind, intents)}</b> · log anything below
           </span>
           <button type="button" className="ob-link" onClick={onConnector}>
             Use Claude or Gemini

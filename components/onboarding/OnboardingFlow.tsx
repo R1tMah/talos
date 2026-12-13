@@ -73,7 +73,7 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
   }, [healed, refresh]);
 
   if (!state || !kind || !screen) return <PageSkeleton />;
-  const screens: readonly OnboardingScreen[] = onboardingScreens(kind);
+  const screens = onboardingScreens(kind, state.intents);
   const at = screens.indexOf(screen);
 
   // Saves the step the target screen belongs to, then shows it. The step's own button has
@@ -92,8 +92,8 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
     await refresh();
     window.scrollTo({ top: 0 });
   };
-  const advance = () => go(nextScreen(screen, kind, state.firstLogAt));
-  const prev = previousScreen(screen, kind);
+  const advance = () => go(nextScreen(screen, kind, state.intents, state.firstLogAt));
+  const prev = previousScreen(screen, kind, state.intents);
   const back = prev && (() => go(prev));
 
   return (
@@ -105,7 +105,7 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
               <IconBack size={18} /> Back
             </button>
           )}
-          <div className="ob-progress" aria-label={stepLabel(screen, kind)}>
+          <div className="ob-progress" aria-label={stepLabel(screen, kind, state.intents)}>
             {screens.map((s, i) => (
               <span key={s} data-on={i <= at ? "" : undefined} />
             ))}
@@ -123,7 +123,7 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
       )}
       {screen === "intent" && <IntentStep saved={state.intents} savedOther={state.intentOther} onDone={advance} />}
       {screen === "season" && <SeasonStep intents={state.intents} onDone={advance} />}
-      {screen === "tabs" && <TabsStep saved={state.tabs} intents={state.intents} onDone={() => go("targets")} />}
+      {screen === "tabs" && <TabsStep saved={state.tabs} intents={state.intents} onDone={advance} />}
       {screen === "targets" && <TargetsStep onDone={advance} />}
       {screen === "first_log" && (
         <FirstLogStep tabs={state.tabs} intents={state.intents} path={state.path} loggedAt={state.firstLogAt} onLogged={refresh} onContinue={advance} />

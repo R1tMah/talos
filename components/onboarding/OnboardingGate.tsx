@@ -79,6 +79,7 @@ export function OnboardingGate() {
     return (
       <ChatStepBar
         kind={kind}
+        intents={state.intents}
         logged={logged}
         onNext={toSetup}
         onBack={toSetup}

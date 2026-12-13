@@ -15,6 +15,9 @@ import { onboardingScreens } from "@/lib/onboarding/onboardingScreens";
 import { phoneLink } from "@/lib/onboarding/phoneLink";
 import { qrSvgPath } from "@/lib/qrSvgPath";
 
+// "Get in shape", so the targets screen is in the order.
+const SHAPE = ["shape" as const];
+
 const UA = {
   iphone: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1",
   android: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
@@ -33,10 +36,10 @@ describe("deviceKind", () => {
 
 describe("onboardingScreens", () => {
   it("starts with What brings you here? and gives a phone notifications before the first log, then Finish on your laptop", () => {
-    expect(onboardingScreens("phone")).toEqual(["intent", "season", "tabs", "targets", "notifications", "first_log", "laptop"]);
+    expect(onboardingScreens("phone", SHAPE)).toEqual(["intent", "season", "tabs", "targets", "notifications", "first_log", "laptop"]);
   });
   it("starts a computer with What brings you here? too, with no notifications, and the phone QR screen instead", () => {
-    expect(onboardingScreens("computer")).toEqual(["intent", "season", "tabs", "targets", "first_log", "phone"]);
+    expect(onboardingScreens("computer", SHAPE)).toEqual(["intent", "season", "tabs", "targets", "first_log", "phone"]);
   });
 });
 
@@ -64,19 +67,19 @@ describe("flowScreen", () => {
 
 describe("nextScreen", () => {
   it("goes targets → notifications → first log → laptop → done on a phone", () => {
-    expect(nextScreen("targets", "phone", null)).toBe("notifications");
-    expect(nextScreen("notifications", "phone", null)).toBe("first_log");
-    expect(nextScreen("first_log", "phone", "2026-12-13T10:00:00Z")).toBe("laptop");
-    expect(nextScreen("laptop", "phone", null)).toBe("done");
+    expect(nextScreen("targets", "phone", SHAPE, null)).toBe("notifications");
+    expect(nextScreen("notifications", "phone", SHAPE, null)).toBe("first_log");
+    expect(nextScreen("first_log", "phone", SHAPE, "2026-12-13T10:00:00Z")).toBe("laptop");
+    expect(nextScreen("laptop", "phone", SHAPE, null)).toBe("done");
   });
   it("goes targets → first log → QR → done on a computer", () => {
-    expect(nextScreen("targets", "computer", null)).toBe("first_log");
-    expect(nextScreen("first_log", "computer", null)).toBe("phone");
-    expect(nextScreen("phone", "computer", null)).toBe("done");
+    expect(nextScreen("targets", "computer", SHAPE, null)).toBe("first_log");
+    expect(nextScreen("first_log", "computer", SHAPE, null)).toBe("phone");
+    expect(nextScreen("phone", "computer", SHAPE, null)).toBe("done");
   });
   it("passes over the first log only once there is one", () => {
-    expect(nextScreen("notifications", "phone", "2026-12-13T10:00:00Z")).toBe("laptop");
-    expect(nextScreen("targets", "computer", "2026-12-13T10:00:00Z")).toBe("phone");
+    expect(nextScreen("notifications", "phone", SHAPE, "2026-12-13T10:00:00Z")).toBe("laptop");
+    expect(nextScreen("targets", "computer", SHAPE, "2026-12-13T10:00:00Z")).toBe("phone");
   });
 });
 

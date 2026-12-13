@@ -235,14 +235,10 @@ export default function SettingsPage() {
         <Row label="Push notifications" href="/settings/notifications" />
       </div>
 
-      {shownUnlessOff(features, "google") && (
-        <>
-          <span className="label group-title">Weekly email</span>
-          <div className="card list">
-            <Row label="Weekly digest" value={weeklyOn ?? undefined} href="/settings/weekly-email" />
-          </div>
-        </>
-      )}
+      <span className="label group-title">Weekly email</span>
+      <div className="card list">
+        <Row label="Weekly digest" value={weeklyOn ?? undefined} href="/settings/weekly-email" />
+      </div>
 
       <span className="label group-title">Appearance</span>
       <div className="card pad" style={{ padding: "var(--s-2)" }}>

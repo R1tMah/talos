@@ -1,14 +1,12 @@
 "use client";
 
 // Settings > Weekly email: on/off, the day and hour it goes out, which items go in, whether
-// empty lines are left out, a preview and a test send. It goes from the owner's Gmail to
-// themselves (lib/email/weekly.ts).
+// empty lines are left out, a preview and a test send to the user's account email (lib/email/weekly.ts).
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { fmtDay } from "@/lib/date";
 import { DAYS, GROUPS, HOURS, ITEMS, hourLabel, isItem, type Item } from "@/lib/email/weekly";
-import { googleApi, type GoogleStatus } from "@/lib/watch/data";
 import { Sheet } from "./FormSheet";
 import { LoadFailed } from "./LoadFailed";
 
@@ -26,7 +24,7 @@ type Editable = Pick<Cfg, "enabled" | "items" | "day" | "hour" | "hideEmpty">;
 export function WeeklyEmailSettings() {
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [failed, setFailed] = useState(false);
-  const [google, setGoogle] = useState<GoogleStatus | null | undefined>(undefined);
+  const [email, setEmail] = useState<string | null>(null);
   const [busy, setBusy] = useState<"" | "Sending…" | "Loading…">("");
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const [preview, setPreview] = useState<{ subject: string; html: string } | null>(null);
@@ -44,7 +42,10 @@ export function WeeklyEmailSettings() {
   }, []);
   useEffect(() => {
     load();
-    googleApi.status().then(setGoogle);
+    createClient().auth.getClaims().then(({ data }) => {
+      const claim = data?.claims?.email;
+      setEmail(typeof claim === "string" && claim ? claim : null);
+    });
   }, [load]);
 
   const save = async (change: Partial<Editable>) => {
@@ -64,7 +65,7 @@ export function WeeklyEmailSettings() {
 
   const call = async (body: object) => {
     const res = await fetch("/api/email/weekly", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
-    const out = (await res?.json().catch(() => ({}))) as { error?: string; reconnect?: boolean; subject?: string; html?: string } | undefined;
+    const out = (await res?.json().catch(() => ({}))) as { error?: string; subject?: string; html?: string } | undefined;
     return { ok: !!res?.ok, out };
   };
 
@@ -73,8 +74,7 @@ export function WeeklyEmailSettings() {
     setNotice(null);
     const { ok, out } = await call({});
     setBusy("");
-    if (ok) setNotice({ text: `Sent to ${google?.email ?? "your Gmail"}. Check your inbox.`, ok: true });
-    else if (out?.reconnect) setGoogle((g) => (g ? { ...g, canSendMail: false } : g));
+    if (ok) setNotice({ text: `Sent to ${email ?? "your email"}. Check your inbox.`, ok: true });
     else setNotice({ text: `Couldn't send: ${out?.error ?? "failed"}`, ok: false });
   };
 
@@ -88,7 +88,6 @@ export function WeeklyEmailSettings() {
   };
 
   if (!cfg) return failed ? <LoadFailed onRetry={load} /> : <p className="faint">Loading…</p>;
-  const needsGoogle = google !== undefined && (!google?.connected || !google.canSendMail);
   const dim = cfg.enabled ? undefined : { color: "var(--text-3)" };
 
   return (
@@ -151,20 +150,13 @@ export function WeeklyEmailSettings() {
           <span className="row-label">Preview</span>
           <span className="row-value">{busy === "Loading…" ? busy : ""}</span>
         </button>
-        {needsGoogle ? (
-          <button type="button" className="row" onClick={() => googleApi.connect("/settings")}>
-            <span className="row-label">{google?.connected ? "Reconnect Google to allow sending" : "Connect Google to send"}</span>
-            <span className="row-value" style={{ color: "var(--accent)" }}>Connect</span>
-          </button>
-        ) : (
-          <button type="button" className="row" onClick={test} disabled={!!busy || !cfg.items.length}>
-            <span className="row-label">Send a test email now</span>
-            <span className="row-value">{busy === "Sending…" ? busy : (google?.email ?? "")}</span>
-          </button>
-        )}
+        <button type="button" className="row" onClick={test} disabled={!!busy || !cfg.items.length}>
+          <span className="row-label">Send a test email now</span>
+          <span className="row-value">{busy === "Sending…" ? busy : (email ?? "")}</span>
+        </button>
       </div>
       <p className="faint" style={{ fontSize: "var(--t-xs)", margin: "calc(-1 * var(--s-2)) var(--s-4) 0" }}>
-        Leaving out empty lines drops ones like &ldquo;no weigh-ins this week&rdquo;. From your Gmail to yourself. Your own entries and numbers only, nothing written by AI.
+        Leaving out empty lines drops ones like &ldquo;no weigh-ins this week&rdquo;. Sent to {email ?? "your account email"}. Your own entries and numbers only, nothing written by AI.
         {cfg.lastSentOn && ` Last sent ${fmtDay(cfg.lastSentOn)}.`}
         {cfg.lastError && ` Last try failed: ${cfg.lastError}`}
       </p>

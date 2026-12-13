@@ -23,6 +23,7 @@
     "@supabase/supabase-js": "^2.117.3",
     "mermaid": "^11.17.2",
     "next": "16.4.5",
+    "nodemailer": "^10.6.6",
     "plaid": "^48.0.0",
     "qrcode-generator": "^2.0.4",
     "react": "^19.3.0",
@@ -31,6 +32,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/web-push": "^3.6.4",

@@ -5,7 +5,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
-import type { InlineImage } from "@/lib/google/gmail";
+import type { InlineImage } from "@/lib/email/InlineImage";
 import { LETTER_PICTURES_BUCKET, letterParts, ownPicture } from "@/lib/letters";
 
 type Admin = SupabaseClient<Database>;

@@ -2,8 +2,11 @@
 // sending to themselves (the weekly email, future letters; gmail.send) and, for Inbox
 // updates, reading (gmail.readonly: it can't change, label or delete anything).
 
+import type { InlineImage } from "@/lib/email/InlineImage";
 import { accessToken } from "./calendar";
 import type { GoogleAccount } from "./GoogleAccount";
+
+export type { InlineImage };
 
 const SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
 
@@ -20,13 +23,6 @@ const encodedWord = (s: string) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${
 const lines76 = (s: string) => s.replace(/.{1,76}/g, "$&\r\n");
 
 /** An image shown inside the HTML (`<img src="cid:…">`), sent as a multipart/related part. */
-export interface InlineImage {
-  cid: string;
-  contentType: string;
-  filename: string;
-  data: Uint8Array;
-}
-
 const boundaryFor = (kind = "") => `talos-${kind}${Math.random().toString(36).slice(2)}`;
 const imageType = (t: string) => (/^image\/[a-z0-9.+-]+$/i.test(t) ? t : "application/octet-stream");
 

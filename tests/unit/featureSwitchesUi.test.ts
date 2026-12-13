@@ -1,5 +1,5 @@
-// Settings' switches: Plaid, Portfolio and Custom tools are the owner's alone, so no one else
-// sees them (the database refuses them anyway: 20261213110000_plaid_owner_only).
+// Settings' switches: Google, Plaid, Portfolio and Custom tools are the owner's alone, so no one
+// else sees them (the database refuses them anyway).
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -17,12 +17,12 @@ const shown = (owner: boolean | null) => {
 };
 
 describe("feature switches in Settings", () => {
-  it("someone who isn't the owner sees only Google", () => {
-    expect(shown(false)).toEqual(["Google"]);
+  it("someone who isn't the owner sees no feature switches", () => {
+    expect(shown(false)).toEqual([]);
   });
 
-  it("until is_owner() answers, only Google too", () => {
-    expect(shown(null)).toEqual(["Google"]);
+  it("until is_owner() answers, no feature switches either", () => {
+    expect(shown(null)).toEqual([]);
   });
 
   it("the owner sees every switch, and can flip each", () => {

@@ -87,7 +87,7 @@ export default function TabsPage() {
   const features = useFeatures();
   const occasionalSites = ONCE_IN_A_WHILE.filter((t) => shownUnlessOff(features, t.feature));
   const fold = onceFold(owner);
-  const occasional = (shown("learning") ? 1 : 0) + (shown("longterm") ? 1 : 0) + 2 + occasionalSites.length;
+  const occasional = (shown("learning") ? 1 : 0) + 1 + 2 + occasionalSites.length;
   const lettersRead = useSealedSummary();
   const letters = lettersRead === "failed" ? null : lettersRead;
   // Learning: lessons due today across curriculums, and the soonest one coming up.
@@ -121,16 +121,14 @@ export default function TabsPage() {
           ])}
         />
       )}
-      {shown("longterm") && (
-        <StatCard
-          compact={fold === "fold"}
-          title="Long Term"
-          href="/tabs/long-term"
-          value={seasons ? seasons.count : seasonsRead === "failed" ? "Failed" : "–"}
-          unit={seasons ? (seasons.count === 1 ? "season" : "seasons") : undefined}
-          rows={pickRows("longterm", cards, [{ key: "current", label: "Current", value: seasons?.current ?? "–" }])}
-        />
-      )}
+      <StatCard
+        compact={fold === "fold"}
+        title="Long Term"
+        href="/tabs/long-term"
+        value={seasons ? seasons.count : seasonsRead === "failed" ? "Failed" : "–"}
+        unit={seasons ? (seasons.count === 1 ? "season" : "seasons") : undefined}
+        rows={pickRows("longterm", cards, [{ key: "current", label: "Current", value: seasons?.current ?? "–" }])}
+      />
       <StatCard
         compact={fold === "fold"}
         title="Long-Term Reminders"
@@ -231,7 +229,7 @@ export default function TabsPage() {
           ])}
         />
         )}
-        {chess.off === false && (
+        {shown("chess") && chess.off === false && (
         <StatCard
           title="Chess"
           href="/tabs/chess"

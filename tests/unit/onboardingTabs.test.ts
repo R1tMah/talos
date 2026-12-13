@@ -31,7 +31,7 @@ const archivedBy = () =>
   Object.fromEntries(rpcs.filter((r) => r.fn === "set_tab_archived").map((r) => [r.args.p_tab, r.args.p_archived]));
 
 describe("saveStartingTabs", () => {
-  it("shows exactly the picked tabs and archives every other one, Long Term included", async () => {
+  it("shows exactly the picked tabs and archives every other archivable one", async () => {
     expect(await saveStartingTabs(["runs", "personal"])).toBe(true);
     const archived = archivedBy();
     expect(Object.keys(archived).sort()).toEqual(ARCHIVABLE.map((t) => t.key).sort());
@@ -53,8 +53,8 @@ describe("saveStartingTabs", () => {
 });
 
 describe("startingPicks", () => {
-  it("starts a first visit with Long Term only", () => {
-    expect(startingPicks([])).toEqual(["longterm"]);
+  it("starts a first visit with no optional picks when no answers exist (Long Term is always on)", () => {
+    expect(startingPicks([])).toEqual([]);
   });
   it("brings back the last picks, without the always-on tabs", () => {
     expect(startingPicks(["runs", "personal", "weight", "nutrition"]).sort()).toEqual(["personal", "runs"]);

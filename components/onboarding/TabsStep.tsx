@@ -8,6 +8,14 @@ import { TabSections } from "@/components/TabSections";
 import { OWNER_ONLY_TABS } from "@/lib/ownerOnlyTabs";
 import { useIsOwner } from "@/lib/useIsOwner";
 
+const alwaysOnRow = (label: string) => (
+  <div key={label} className="row">
+    <span className="row-label">{label}</span>
+    <span className="row-value">Always on</span>
+    <button type="button" role="switch" className="switch" aria-checked aria-label={`${label} on`} disabled />
+  </div>
+);
+
 /**
  * Turn each tab on or off: the same tabs, in the same accordions, as Settings > Tabs.
  * `saved` is what the store remembers from a last visit, so a return shows the same picks; a
@@ -44,13 +52,11 @@ export function TabsStep({ saved, intents, onDone }: { saved: string[]; intents:
           extra={{
             Health: {
               count: 2,
-              rows: ["Weight", "Nutrition"].map((label) => (
-                <div key={label} className="row">
-                  <span className="row-label">{label}</span>
-                  <span className="row-value">Always on</span>
-                  <button type="button" role="switch" className="switch" aria-checked aria-label={`${label} on`} disabled />
-                </div>
-              )),
+              rows: ["Weight", "Nutrition"].map(alwaysOnRow),
+            },
+            Life: {
+              count: 1,
+              rows: [alwaysOnRow("Long Term")],
             },
           }}
         />

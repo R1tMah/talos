@@ -17,6 +17,7 @@ import { IconPlus } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
 import { SummaryStrip } from "@/components/StatCard";
 import { ScreenHeader, SectionTitle } from "@/components/ui";
+import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { chessProfile, CLASSES, dayBoundsOf, dayRecord, earliestDay, fmtChange, fmtRecord, monthsFor, rangeSummary, shownDay, type ChessGame } from "@/lib/chess";
 import { chessNotesApi, useChess, useChessNotes } from "@/lib/chessData";
 import { addDays, fmtDay, fmtNum, logicalToday, weekStart } from "@/lib/date";
@@ -89,6 +90,7 @@ function Chess() {
             {loading ? "Loading…" : "Refresh"}
           </button>
           {/* Every game in every month, not just the weeks on screen. */}
+          <ArchiveButton tab="chess" />
           <ExportButton tab="chess" />
         </>
       }
@@ -98,6 +100,7 @@ function Chess() {
     return (
       <main className="screen">
         {header}
+        <ArchivedBar tab="chess" />
         {off ? (
           <p className="muted">
             Add your chess.com username in <Link href="/settings">Settings</Link> to see your games here.
@@ -118,6 +121,7 @@ function Chess() {
   return (
     <main className="screen">
       {header}
+      <ArchivedBar tab="chess" />
       <a className="faint chess-user" href={chessProfile(data.username)} target="_blank" rel="noopener noreferrer">
         {data.username} on chess.com
       </a>

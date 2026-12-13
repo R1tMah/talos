@@ -11,6 +11,7 @@ import { ABOUT_TECHNICAL } from "@/lib/aboutTechnical";
 import { IconChevron } from "@/components/Icons";
 import { useAboutEdits } from "@/lib/aboutData";
 import { useArchivedTabs } from "@/lib/archivedTabs";
+import { useIsOwner } from "@/lib/useIsOwner";
 import type { WatchKind } from "@/lib/watch/types";
 import { createClient } from "@/utils/supabase/client";
 
@@ -34,6 +35,9 @@ export default function AboutPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [view, setView] = useState<View>("general");
+  const owner = useIsOwner();
+  const canSeeTechnical = owner === true;
+  const activeView: View = canSeeTechnical ? view : "general";
 
   // Read after mounting: the server render has no localStorage.
   useEffect(() => {
@@ -58,7 +62,7 @@ export default function AboutPage() {
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(view === "technical" ? technicalText(tech) : aboutText(sections));
+      await navigator.clipboard.writeText(activeView === "technical" ? technicalText(tech) : aboutText(sections));
       setCopied("Copied");
     } catch {
       setCopied("Failed");
@@ -109,7 +113,7 @@ export default function AboutPage() {
   return (
     <main className="screen">
       <ScreenHeader title="About" back="/settings" stickyBack right={right} />
-      {!draft && (
+      {!draft && canSeeTechnical && (
         <Segmented options={[{ value: "general", label: "General" }, { value: "technical", label: "Technical" }]} value={view} onChange={pickView} />
       )}
       {error && <p role="alert" className="about-error">{error}</p>}
@@ -117,17 +121,17 @@ export default function AboutPage() {
       {loading ? (
         <p className="muted">Loading…</p>
       ) : draft ? (
-        <AboutEditor view={view} draft={draft} setDraft={setDraft} defaults={defaults} />
+        <AboutEditor view={activeView} draft={draft} setDraft={setDraft} defaults={defaults} />
       ) : (
         <>
           {edits === null && <p className="muted">Couldn&apos;t load your edits, so this is the built-in text.</p>}
-          {view === "general" && !archived && <p className="muted">Couldn&apos;t load which tabs are archived, so every tab is listed.</p>}
-          {view === "technical" && tech.map((s) => (
+          {activeView === "general" && !archived && <p className="muted">Couldn&apos;t load which tabs are archived, so every tab is listed.</p>}
+          {activeView === "technical" && tech.map((s) => (
             <AboutAccordion key={s.key} title={s.title} edited={s.edited}>
               <TechBody text={s.text} />
             </AboutAccordion>
           ))}
-          {view === "general" && sections.map((s) =>
+          {activeView === "general" && sections.map((s) =>
             s.title === "General" ? (
               <section key={s.title} className="card pad about-section">
                 <span className="label">

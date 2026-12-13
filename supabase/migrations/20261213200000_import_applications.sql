@@ -16,6 +16,13 @@ alter table public.applications
   add column source text check (source = 'import'),
   add column import_id uuid;
 
+-- undo_action refuses when the row no longer equals the action's after, and a row read now has
+-- the two new keys, which actions logged before this migration don't. Without this, Undo of any
+-- earlier applications write would say it changed since. Null is what those rows hold.
+update public.actions
+set after = after || '{"source": null, "import_id": null}'::jsonb
+where table_name = 'applications' and after is not null and not after ? 'source';
+
 -- A status as the user's live status of that name (any case), or p_default when blank.
 -- import_applications has already refused a name that isn't one.
 create function public.import_status(p_status text, p_default text)

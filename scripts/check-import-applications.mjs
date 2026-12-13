@@ -2,9 +2,10 @@
 //
 //   PGLITE_DIR=/path/outside/repo node scripts/check-import-applications.mjs
 //
-// An import inserts and logs each row, one undo_actions over its ids takes it all back, a
-// replace and its undo restore the row, a bad row refuses the whole call, a user's import never
-// touches another user's rows, and how long undo_actions takes over 5,000 ids. Exits 1 if any
+// Undo of an applications write logged before the migration still works; an import inserts and
+// logs each row, and one undo_actions over its ids takes it all back; a replace and its undo
+// restore the row; a bad row refuses the whole call; a user's import never touches another
+// user's rows; and how long 5,000 rows take to import and undo. Exits 1 if any
 // check fails. tests/db/import_applications.sql checks the same once the migration is applied.
 
 import { applyMigrations, openLocalDb } from "./db-local/localDb.mjs";
@@ -14,10 +15,6 @@ const OWNER = "440421a2-aa8b-4990-875e-f1433dd8be01";
 const FRIEND = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
 
 const db = await openLocalDb();
-await applyMigrations(db, { to: MIGRATION });
-await db.query("insert into auth.users (id, email) values ($1, 'friend@example.com')", [FRIEND]);
-await applyMigrations(db, { from: MIGRATION });
-
 async function as(sub, sql, params = []) {
   return db.transaction(async (tx) => {
     await tx.query("set local role authenticated");
@@ -25,6 +22,11 @@ async function as(sub, sql, params = []) {
     return (await tx.query(sql, params)).rows;
   });
 }
+await applyMigrations(db, { to: MIGRATION });
+await db.query("insert into auth.users (id, email) values ($1, 'friend@example.com')", [FRIEND]);
+const earlier = await as(FRIEND, "select public.add_job('Earlier Co', 'Eng', '', null, '2026-01-01', true) as r");
+await applyMigrations(db, { from: MIGRATION });
+
 const one = async (sub, sql, params) => (await as(sub, sql, params))[0];
 const importRows = async (sub, rows, dup = "skip") =>
   (await one(sub, "select public.import_applications($1::jsonb, $2) as r", [JSON.stringify(rows), dup])).r;
@@ -42,6 +44,11 @@ async function check(id, fn) {
     results.push({ id, ok: false, detail: `threw ${e.code ?? ""} ${e.message}` });
   }
 }
+
+await check("Undo of an applications write logged before the migration still works", async () => {
+  const r = await one(FRIEND, "select public.undo_action($1) as u", [earlier[0].r.action_id]);
+  return [r.u.status === "done", r.u.status];
+});
 
 let first;
 await check("an import inserts each row, marked as imported, with one action each", async () => {

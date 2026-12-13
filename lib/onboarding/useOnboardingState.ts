@@ -32,5 +32,14 @@ export function useOnboardingState(enabled = true) {
     return s;
   }, []);
 
+  useEffect(() => {
+    if (!enabled) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [enabled, refresh]);
+
   return { state, refresh };
 }

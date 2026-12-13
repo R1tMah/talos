@@ -15,7 +15,12 @@ import type { ChecklistItem, DeviceKind } from "./types";
  * computer's checklist shows them ticked. A failed read counts as not done: an item left
  * unticked is the safe mistake.
  */
-export function useChecklistFacts(kind: DeviceKind | null, saved: readonly ChecklistItem[] | undefined, enabled = true): ChecklistFacts | null {
+export function useChecklistFacts(
+  kind: DeviceKind | null,
+  saved: readonly ChecklistItem[] | undefined,
+  enabled = true,
+  onTicked?: () => void,
+): ChecklistFacts | null {
   const [seen, setSeen] = useState<Omit<ChecklistFacts, "saved"> | null>(null);
 
   useEffect(() => {
@@ -36,11 +41,13 @@ export function useChecklistFacts(kind: DeviceKind | null, saved: readonly Check
 
   const savedKey = (saved ?? []).join();
   useEffect(() => {
-    if (!seen || saved === undefined) return;
+    if (!enabled || !seen || saved === undefined) return;
     const fresh = freshTicks(seen, saved);
-    if (fresh.length) onboardingStore.tickChecklist(fresh).catch(() => {});
+    if (fresh.length) {
+      onboardingStore.tickChecklist(fresh).then(() => onTicked?.(), () => {});
+    }
     // savedKey stands in for `saved`, whose identity changes on every state read.
-  }, [seen, savedKey]);
+  }, [enabled, seen, savedKey, onTicked]);
 
   return seen && saved !== undefined ? { ...seen, saved } : null;
 }

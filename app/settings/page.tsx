@@ -10,6 +10,7 @@ import { FeedbackRows } from "@/components/FeedbackRows";
 import { FormSheet, Sheet } from "@/components/FormSheet";
 import { IconChevron } from "@/components/Icons";
 import { MockModelSettings } from "@/components/MockModelSettings";
+import { DesktopSetupSuggestion } from "@/components/onboarding/DesktopSetupSuggestion";
 import { PageSkeleton } from "@/components/Skeleton";
 import { TargetsCalculatorSheet } from "@/components/TargetsCalculatorSheet";
 import { ScreenHeader, Segmented } from "@/components/ui";
@@ -160,6 +161,8 @@ export default function SettingsPage() {
   return (
     <main className="screen">
       <ScreenHeader title="SETTINGS" brand />
+
+      <DesktopSetupSuggestion />
 
       {notice && (
         <p role={notice.ok ? "status" : "alert"} style={{ color: notice.ok ? "var(--text-2)" : "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>

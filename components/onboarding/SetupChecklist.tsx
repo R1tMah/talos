@@ -25,7 +25,7 @@ export function SetupChecklist() {
   const aiOff = useAiOff() === true;
   const [kind, setKind] = useState<DeviceKind | null>(null);
   useEffect(() => setKind(deviceKind(navigator)), []);
-  const facts = useChecklistFacts(kind, state?.checklistDone);
+  const facts = useChecklistFacts(kind, state?.checklistDone, true, refresh);
 
   if (!state || !kind) return <PageSkeleton />;
   const applicationsOn = archived !== null && !archived.has("applications");
@@ -49,7 +49,7 @@ export function SetupChecklist() {
       ))}
       {state.checklistDismissed && (
         <button type="button" className="ob-link" onClick={() => onboardingStore.dismissChecklist(false).then(refresh, () => {})}>
-          Show the checklist on the home screen again
+          Show setup suggestions again
         </button>
       )}
     </main>

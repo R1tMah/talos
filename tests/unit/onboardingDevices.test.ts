@@ -130,9 +130,14 @@ describe("freshTicks", () => {
     expect(freshTicks({ standalone: true, pushOn: true }, ["home_screen"])).toEqual(["notifications"]);
     expect(freshTicks({ standalone: true, pushOn: true }, ["home_screen", "notifications"])).toEqual([]);
   });
+  it("saves live extension tokens and connector writes on a computer, once", () => {
+    expect(freshTicks({ standalone: null, pushOn: null, extensionToken: true, connectorUsed: true }, [])).toEqual(["extension", "connector"]);
+    expect(freshTicks({ standalone: null, pushOn: null, extensionToken: true, connectorUsed: true }, ["extension"])).toEqual(["connector"]);
+    expect(freshTicks({ standalone: null, pushOn: null, extensionToken: true, connectorUsed: true }, ["extension", "connector"])).toEqual([]);
+  });
   it("saves nothing a computer reports (null) or that isn't done", () => {
     expect(freshTicks({ standalone: null, pushOn: null }, [])).toEqual([]);
-    expect(freshTicks({ standalone: false, pushOn: false }, [])).toEqual([]);
+    expect(freshTicks({ standalone: false, pushOn: false, extensionToken: false, connectorUsed: false }, [])).toEqual([]);
   });
 });
 

@@ -6,7 +6,10 @@ import { createClient } from "@/utils/supabase/client";
 import { connectExtension, type ConnectResult } from "@/lib/extension/connectExtension";
 import { pingExtension } from "@/lib/extension/pingExtension";
 import { sendToExtension } from "@/lib/extension/sendToExtension";
+import { FLAGS } from "@/lib/flags";
 import { detectDevice } from "@/lib/onboarding/detectDevice";
+import { onboardingStore } from "@/lib/onboarding/onboardingStore";
+import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
 
 type TokenRow = { id: string; created_at: string; last_used_at: string | null; revoked_at: string | null };
 
@@ -49,6 +52,12 @@ export default function ExtensionSettingsPage() {
   const [installed, setInstalled] = useState<string | null | undefined>(undefined);
   // Phones and tablets can't run Chrome extensions, so there's nothing to connect there.
   const [phone, setPhone] = useState<boolean | null>(null);
+  const { state: onboarding, refresh: refreshOnboarding } = useOnboardingState(FLAGS.onboarding);
+
+  const markExtensionDone = useCallback(async () => {
+    if (!FLAGS.onboarding) return;
+    await onboardingStore.tickChecklist(["extension"]).then(refreshOnboarding, () => {});
+  }, [refreshOnboarding]);
 
   const load = useCallback(async () => {
     setFailed(false);
@@ -59,6 +68,11 @@ export default function ExtensionSettingsPage() {
     if (error) setFailed(true);
     else setRows(data ?? []);
   }, []);
+
+  useEffect(() => {
+    if (!FLAGS.onboarding || !rows || !onboarding || onboarding.checklistDone.includes("extension")) return;
+    if (rows.some((r) => !r.revoked_at)) markExtensionDone();
+  }, [rows, onboarding, markExtensionDone]);
 
   const ping = useCallback(async () => {
     setInstalled(undefined);
@@ -91,6 +105,7 @@ export default function ExtensionSettingsPage() {
       base: window.location.origin,
     });
     setNotice(connectNotice(result));
+    if (result.status === "connected") await markExtensionDone();
     if (result.status === "not_installed") setInstalled(null);
     setBusy(false);
     await load();
@@ -103,7 +118,10 @@ export default function ExtensionSettingsPage() {
     const { data, error } = await rpc("create_extension_token", {});
     const out = data as { status?: string; token?: string } | null;
     if (error || out?.status !== "saved" || !out.token) setNotice({ text: "Failed to create a token.", ok: false });
-    else setFresh(out.token);
+    else {
+      setFresh(out.token);
+      await markExtensionDone();
+    }
     setBusy(false);
     await load();
   };

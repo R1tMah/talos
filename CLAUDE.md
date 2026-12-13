@@ -33,10 +33,10 @@ Next code.
   extension expects. Each worktree gets its own port from 3001 up, remembered in
   `~/.talos/ports.json`, so several dev servers can run at once.
   `npm run dev -- --print-port` prints the port without starting the server.
-- **Builders are background Claude sessions, one per change.** Write a brief, then run
-  `npm run builder -- start <name> <brief.md>`. Each builder gets its own worktree in
+- **Builders are background Claude sessions (or Antigravity subagents), one per change.** Write a brief, then run
+  `npm run builder -- start <name> <brief.md>` (or, inside Antigravity / when `claude` quota is unavailable, launch a `talos-builder` subagent per `.agents/skills/talos-builder/SKILL.md` in `.claude/worktrees/<name>`). Each builder gets its own worktree in
   `.claude/worktrees/<name>`, on branch `<name>`, with the env files copied and packages
-  installed. Check on builders with `npm run builder -- status`, and read one's work with
+  installed. Check on CLI builders with `npm run builder -- status`, and read one's work with
   `npm run builder -- log <name>`. After a stop, or to answer a question it left in
   `.builder/progress.md`, run `npm run builder -- resume <name> [message]`.
   A builder commits but never pushes or merges. `claude` may not be on PATH (the VS Code

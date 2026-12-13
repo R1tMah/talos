@@ -1,0 +1,62 @@
+---
+name: talos-builder
+description: >-
+  Run, coordinate, and review TALOS builders across git worktrees in Antigravity
+  (or via scripts/builder.mjs when Claude Code CLI is available). Use when
+  implementing parallel features in .claude/worktrees/*, managing worktree dev
+  ports, verifying local PGlite migrations, or cleaning up landed branches.
+---
+
+# TALOS Builder Workflow (Antigravity + Claude Code)
+
+TALOS develops each change on its own branch inside `.claude/worktrees/<name>`,
+keeping the main checkout on `main` clean.
+
+## 1. Two Ways to Run Builders
+
+1. **Antigravity Subagent Builders (preferred inside Antigravity, or when Claude Code is unavailable/rate-limited):**
+   - Define a builder subagent (`define_subagent` with `EnableWriteTools: true`) enforcing the builder rules below.
+   - Invoke one `self`/builder subagent per feature (`invoke_subagent`), passing the exact worktree path (`.claude/worktrees/<name>`) and its `.builder/brief.md`.
+   - Each subagent runs commands directly inside `.claude/worktrees/<name>` (note: prepend `PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"` if `node`/`npm` are not on default sandbox `PATH`).
+   - Do **not** use `Workspace: "branch"` when an existing `.claude/worktrees/<name>` worktree already holds the branch and `.builder/` folder; work in that worktree path so `npm run cleanup` and `scripts/dev.mjs` track it cleanly.
+
+2. **Claude Code CLI Builders (`scripts/builder.mjs`):**
+   - `npm run builder -- start <name> <brief.md> [--from <branch>] [--model <model>] [--wait]`
+   - `npm run builder -- status | log <name> [--all] | resume <name> [msg] | stop <name>`
+   - Uses `CLAUDE_BIN` (defaults to `claude`) and writes `.builder/{brief.md,pid,log.jsonl,progress.md}`.
+
+## 2. Mandatory Builder Rules
+
+Every builder (Antigravity subagent or Claude Code session) MUST follow these rules:
+
+- **Read first:** `CLAUDE.md` and `AGENTS.md` (and `node_modules/next/dist/docs/` before writing Next.js 16 code).
+- **Stay in your worktree:** Only read/edit/commit inside `.claude/worktrees/<name>` on branch `<name>`. Never switch branches in the main checkout.
+- **Stage by name:** Check `git status` and stage files explicitly by name (avoid `git add -A`, which sweeps in generated `AGENTS.md` edits).
+- **Verify before every commit:**
+  - `npx tsc --noEmit`
+  - `npm run test:unit`
+  - Prove tests are load-bearing: break the implementation on purpose, confirm the new test fails, then restore.
+- **Database & migrations:**
+  - Never push (`supabase db push`) or write to production.
+  - Check `ls -1 supabase/migrations | tail -n 10` before naming any new migration—the timestamp **must** be later than the newest migration on `main` (and coordinated across parallel builders so timestamps do not collide).
+  - Never edit an already-applied migration; fix forward.
+  - Copy the latest `public.undoable_table()` / `public.provision_user()` definitions from `supabase/migrations/` rather than rewriting from memory.
+  - `npm run test:db` runs against production in a rolled-back transaction, so tests depending on unapplied migrations belong in `tests/db/*.sql` (documented as passing after migration push) and should be verified locally with `scripts/check-*.mjs` when `PGLITE_DIR` is available.
+- **Progress & handoff:** Keep `.builder/progress.md` updated with what is done, decisions made, checks run, and any blockers. Commit in small steps on `<name>`, never push or merge into `main`.
+
+## 3. Worktree Scripts (`.mjs` Reference)
+
+- `scripts/dev.mjs` (`npm run dev`): Port `3000` on main checkout; `3001–3099` per worktree via `~/.talos/ports.json`.
+- `scripts/builder.mjs` (`npm run builder`): Manages Claude Code CLI worktree sessions.
+- `scripts/cleanup.mjs` (`npm run cleanup [-- --remove [--delete-branches]]`): Lists/removes worktrees safely landed in `main` (merge, rebase/cherry-pick, or squash).
+- `scripts/db-local/localDb.mjs` + `scripts/check-*.mjs`: Replays migrations in PGlite (`PGLITE_DIR=/path/with/pglite node scripts/check-*.mjs`).
+- `scripts/demo-seed.mjs` (`npm run demo-seed`): Seeds deterministic 90-day demo data under RLS.
+- `scripts/check-signing-key.mjs`, `scripts/cm-widths.mjs`, `scripts/vapid-keys.mjs`: Signing key check, Computer Modern bullet-fit metrics generator, VAPID key generator.
+
+## 4. Coordinator Review & Landing
+
+When builders finish:
+1. Inspect each worktree's `.builder/progress.md`, `git log main..<name>`, and `git diff main..<name>`.
+2. Re-run `npx tsc --noEmit` and `npm run test:unit` in the worktree (and after merging into `main`).
+3. Merge branches into `main` in dependency/migration order, checking that migration timestamps are strictly increasing.
+4. Run `npm run cleanup` (ask the owner before passing `--remove` / `--delete-branches`).

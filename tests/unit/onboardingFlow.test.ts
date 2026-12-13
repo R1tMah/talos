@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const signOut = vi.hoisted(() => vi.fn(async (_: unknown) => ({ error: null })));
 vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({ auth: { signOut }, rpc: () => new Promise(() => {}) }) }));
-const state = vi.hoisted(() => ({ current: { step: "season", path: null, firstLogAt: null, tabs: [], banner: "unseen" } as Record<string, unknown> }));
+const state = vi.hoisted(() => ({ current: { step: "season", path: null, firstLogAt: null, tabs: [], banner: "unseen", intents: [] } as Record<string, unknown> }));
 vi.mock("@/lib/onboarding/useOnboardingState", () => ({ useOnboardingState: () => ({ state: state.current, refresh: async () => state.current }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
 // The steps themselves read data on mount; only the frame around them matters here.
@@ -19,9 +19,9 @@ import { signOutHere } from "@/lib/account/signOutHere";
 
 beforeEach(() => signOut.mockClear());
 
-const render = async (step: string, kind: "phone" | "computer", firstLogAt: string | null = null) => {
+const render = async (step: string, kind: "phone" | "computer", firstLogAt: string | null = null, intents: string[] = []) => {
   const { OnboardingFlow } = await import("@/components/onboarding/OnboardingFlow");
-  state.current = { ...state.current, step, firstLogAt };
+  state.current = { ...state.current, step, firstLogAt, intents };
   return renderToStaticMarkup(createElement(OnboardingFlow, { initialKind: kind }));
 };
 

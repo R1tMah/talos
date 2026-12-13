@@ -6,15 +6,18 @@ import { describe, expect, it } from "vitest";
 import { ChatStepBar } from "@/components/onboarding/ChatStepBar";
 import { stepLabel } from "@/lib/onboarding/stepLabel";
 
+// "Get in shape", so the targets screen is in the order.
+const SHAPE = ["shape" as const];
+
 const bar = (kind: "phone" | "computer", logged: boolean) =>
-  renderToStaticMarkup(createElement(ChatStepBar, { kind, logged, onNext() {}, onBack() {}, onConnector() {} }));
+  renderToStaticMarkup(createElement(ChatStepBar, { kind, intents: SHAPE, logged, onNext() {}, onBack() {}, onConnector() {} }));
 
 describe("stepLabel", () => {
   it("numbers first log 6 of 7 on a phone (after notifications) and 5 of 6 on a computer", () => {
-    expect(stepLabel("first_log", "phone")).toBe("Step 6 of 7");
-    expect(stepLabel("notifications", "phone")).toBe("Step 5 of 7");
-    expect(stepLabel("first_log", "computer")).toBe("Step 5 of 6");
-    expect(stepLabel("phone", "computer")).toBe("Step 6 of 6");
+    expect(stepLabel("first_log", "phone", SHAPE)).toBe("Step 6 of 7");
+    expect(stepLabel("notifications", "phone", SHAPE)).toBe("Step 5 of 7");
+    expect(stepLabel("first_log", "computer", SHAPE)).toBe("Step 5 of 6");
+    expect(stepLabel("phone", "computer", SHAPE)).toBe("Step 6 of 6");
   });
 });
 

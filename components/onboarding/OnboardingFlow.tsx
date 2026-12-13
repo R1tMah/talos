@@ -130,7 +130,7 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
       )}
       {screen === "notifications" && <NotificationsStep onDone={advance} />}
       {screen === "laptop" && <FinishOnLaptopStep state={state} onDone={advance} />}
-      {screen === "phone" && <PhoneStep onDone={advance} />}
+      {screen === "phone" && <PhoneStep onDone={advance} onPhone={() => setKind("phone")} />}
     </main>
   );
 }

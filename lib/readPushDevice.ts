@@ -1,8 +1,9 @@
 import { deviceState, type DeviceState } from "@/lib/push/deviceState";
+import { isIos } from "@/lib/onboarding/isIos";
 
 /** Whether this device can take push and is subscribed, with its subscription. Browser only. */
 export async function readPushDevice(): Promise<{ state: DeviceState; sub: PushSubscription | null }> {
-  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const ios = isIos(navigator);
   const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   let sub: PushSubscription | null = null;

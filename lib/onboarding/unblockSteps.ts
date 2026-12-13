@@ -1,3 +1,5 @@
+import { isIos } from "./isIos";
+
 /**
  * How to unblock notifications for Talos, for the device and browser in `userAgent`. Only an
  * iPhone opened from the Home Screen can be blocked on iOS (Safari there has no push at all),
@@ -5,7 +7,7 @@
  */
 export function unblockSteps(d: { userAgent: string; platform: string; maxTouchPoints: number }): string[] {
   const ua = d.userAgent;
-  if (/iPad|iPhone|iPod/.test(ua) || (d.platform === "MacIntel" && d.maxTouchPoints > 1)) {
+  if (isIos(d)) {
     return ["Open the Settings app.", "Tap Notifications, then Talos.", "Turn on Allow Notifications, then come back here."];
   }
   if (/Android/.test(ua)) {

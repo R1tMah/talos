@@ -1,6 +1,6 @@
 import type { Feature } from "./features/Feature";
 
-// The tabs that can be archived, named once. Weight and Nutrition are always on.
+// The tabs that can be archived, named once. Weight, Nutrition and Long Term are always on.
 // The database accepts exactly these keys (settings.archived_tabs check).
 export const ARCHIVABLE = [
   { key: "leetcode", label: "LeetCode", href: "/tabs/interviews?tab=leetcode" },
@@ -15,7 +15,7 @@ export const ARCHIVABLE = [
   { key: "talos", label: "Talos Improvements", href: "/settings/talos" }, // lives in Settings, not on Tabs
   { key: "sysdesign", label: "System Design Mocks", href: "/tabs/interviews?tab=system-design" },
   { key: "aiassisted", label: "AI-Assisted Mocks", href: "/tabs/interviews?tab=ai-assisted" },
-  { key: "longterm", label: "Long Term", href: "/tabs/long-term" }, // under "Once in a while" on Tabs for the owner
+  { key: "chess", label: "Chess", href: "/tabs/chess" },
   { key: "learning", label: "Learning", href: "/tabs/learning" },
   { key: "behavioral", label: "Behavioral Mocks", href: "/tabs/interviews?tab=behavioral" },
   { key: "experiences", label: "Recommendations", href: "/tabs/experiences" },
@@ -33,8 +33,8 @@ export const CHAT_TABS = [
   { key: "weight", label: "Weight" },
   { key: "nutrition", label: "Nutrition" },
   // System Design and AI-Assisted Mocks stay out of chat: their entries are long summaries pasted into the tab.
-  // Long Term stays out too: no chat tool writes seasons yet. Learning too: curriculums start from its form for now.
-  ...ARCHIVABLE.filter((t) => t.key !== "sysdesign" && t.key !== "aiassisted" && t.key !== "longterm" && t.key !== "learning" && t.key !== "behavioral").map(({ key, label }) => ({ key, label })),
+  // Chess is read-only from chess.com (notes go through the connector). Learning: curriculums start from its form for now.
+  ...ARCHIVABLE.filter((t) => t.key !== "sysdesign" && t.key !== "aiassisted" && t.key !== "chess" && t.key !== "learning" && t.key !== "behavioral").map(({ key, label }) => ({ key, label })),
   { key: "subscriptions", label: "Subscriptions" },
   { key: "spending", label: "Spending" },
 ] as const;

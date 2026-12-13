@@ -6,7 +6,6 @@ import { FormSheet, Sheet } from "./FormSheet";
 import { IconChevron, IconPlus } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader } from "@/components/ui";
-import { ArchiveButton, ArchivedBar } from "./TabArchive";
 import { ExportButton } from "./ExportButton";
 import { logicalToday } from "@/lib/date";
 import { dateOrNull, seasonProblem, seasonRange } from "@/lib/seasons";
@@ -145,10 +144,9 @@ export function LongTermScreen({ title = "Long Term", switcher, back = "/tabs" }
       <ScreenHeader
         title={title}
         back={back}
-        right={<><ArchiveButton tab="longterm" /><ExportButton tab="longterm" /></>}
+        right={<ExportButton tab="longterm" />}
       />
       {switcher}
-      <ArchivedBar tab="longterm" />
       {!current ? (
         <div className="card">
           <div className="empty">

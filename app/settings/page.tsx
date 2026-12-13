@@ -20,12 +20,11 @@ import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
 import { useFeatures } from "@/lib/features/useFeatures";
 import { useAiOff } from "@/lib/ai/useAiOff";
 import { FLAGS } from "@/lib/flags";
-import { OWNER_ONLY_TABS } from "@/lib/ownerOnlyTabs";
 import { buildReviewPacket } from "@/lib/reviewPacket";
 import { settingsApi, useSettings, type SettingsResult } from "@/lib/settingsData";
-import { ARCHIVABLE } from "@/lib/tabs";
 import { targetsProblem } from "@/lib/targetsProblem";
 import { useIsOwner } from "@/lib/useIsOwner";
+import { visibleTabSections } from "@/lib/visibleTabSections";
 import { createClient } from "@/utils/supabase/client";
 
 type Edit = "targets" | "calculator" | "rest" | "context" | "confidence" | "timezone" | "plans" | "chess" | null;
@@ -81,18 +80,19 @@ export default function SettingsPage() {
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const [copy, setCopy] = useState<"" | "Copying…" | "Copied" | "Failed">("");
   const [importing, setImporting] = useState(false);
-  const [theme, setTheme] = useState<Theme>("system");
+  const [theme, setTheme] = useState<Theme>("dark");
   const { archived, failed: archivedFailed } = useArchivedTabs();
   const weeklyOn = useWeeklyEmailOn();
   const features = useFeatures();
   const owner = useIsOwner();
   const aiOff = useAiOff() === true;
   // The tabs Settings > Tabs lists for this user: not the owner's own, which are always archived for anyone else.
-  const pickable = ARCHIVABLE.filter((t) => owner || !OWNER_ONLY_TABS.includes(t.key));
+  const pickable = visibleTabSections(owner).flatMap((s) => s.keys);
 
   useEffect(() => {
     try {
-      setTheme((localStorage.getItem("talos.theme") as Theme) || "system");
+      const saved = localStorage.getItem("talos.theme");
+      setTheme(saved === "light" || saved === "dark" || saved === "system" ? saved : "dark");
     } catch {}
   }, []);
 
@@ -102,9 +102,13 @@ export default function SettingsPage() {
     const root = document.documentElement;
     if (t === "system") delete root.dataset.theme;
     else root.dataset.theme = t;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      const light = t === "light" || (t === "system" && window.matchMedia?.("(prefers-color-scheme: light)").matches);
+      meta.setAttribute("content", light ? "#f5f6f8" : "#3d1a78");
+    }
     try {
-      if (t === "system") localStorage.removeItem("talos.theme");
-      else localStorage.setItem("talos.theme", t);
+      localStorage.setItem("talos.theme", t);
     } catch {}
   };
 
@@ -187,15 +191,8 @@ export default function SettingsPage() {
 
       <span className="label group-title">Tabs</span>
       <div className="card list">
-        <Row label="Shown and archived" value={archived ? `${pickable.filter((t) => !archived.has(t.key)).length} shown · ${pickable.filter((t) => archived.has(t.key)).length} archived` : archivedFailed ? "Failed" : undefined} href="/settings/tabs" />
+        <Row label="Shown and archived" value={archived ? `${pickable.filter((k) => !archived.has(k)).length} shown · ${pickable.filter((k) => archived.has(k)).length} archived` : archivedFailed ? "Failed" : undefined} href="/settings/tabs" />
       </div>
-
-      <Group title="Chat">
-        <Row label="Auto-save confidence" value={data.confidence.toFixed(2)} onClick={() => setEdit("confidence")} />
-        <Row label="Timezone" value={data.timezone} onClick={() => setEdit("timezone")} />
-        <Row label="Chat history" href="/settings/chat-history" />
-        <Row label="API usage" href="/settings/api-usage" />
-      </Group>
 
       <span className="label group-title">Features</span>
       <div className="card list">
@@ -206,7 +203,7 @@ export default function SettingsPage() {
       <span className="label group-title">Talos</span>
       <div className="card list">
         {FLAGS.onboarding && <Row label="Setup checklist" href="/settings/setup" />}
-        <Row label="About Talos" href="/settings/about" />
+        {owner && <Row label="About Talos" href="/settings/about" />}
         <Row label="Home cards" href="/settings/cards" />
         {owner && <Row label="Talos Improvements" href="/settings/talos" />}
         {shownUnlessOff(features, "custom_tools") && <Row label="Custom tools" href="/settings/custom-tools" />}
@@ -223,7 +220,7 @@ export default function SettingsPage() {
 
       <span className="label group-title">Applications</span>
       <div className="card list">
-        {!aiOff && <Row label="Inbox updates" href="/settings/inbox" />}
+        {!aiOff && shownUnlessOff(features, "google") && <Row label="Inbox updates" href="/settings/inbox" />}
         <Row label="Resumes" href="/settings/resumes" />
         <Row label="Extension" href="/settings/extension" />
       </div>
@@ -235,18 +232,22 @@ export default function SettingsPage() {
         <Row label="Push notifications" href="/settings/notifications" />
       </div>
 
-      <span className="label group-title">Weekly email</span>
-      <div className="card list">
-        <Row label="Weekly digest" value={weeklyOn ?? undefined} href="/settings/weekly-email" />
-      </div>
+      {shownUnlessOff(features, "google") && (
+        <>
+          <span className="label group-title">Weekly email</span>
+          <div className="card list">
+            <Row label="Weekly digest" value={weeklyOn ?? undefined} href="/settings/weekly-email" />
+          </div>
+        </>
+      )}
 
       <span className="label group-title">Appearance</span>
       <div className="card pad" style={{ padding: "var(--s-2)" }}>
         <Segmented
           options={[
-            { value: "system", label: "System" },
             { value: "dark", label: "Dark" },
             { value: "light", label: "Light" },
+            { value: "system", label: "System" },
           ]}
           value={theme}
           onChange={applyTheme}
@@ -268,6 +269,14 @@ export default function SettingsPage() {
         </button>
       </Group>
       {importing && <ApplicationsImport onClose={() => setImporting(false)} />}
+
+      <Group title="Advanced">
+        <Row label="Auto-save confidence" value={data.confidence.toFixed(2)} onClick={() => setEdit("confidence")} />
+        <Row label="Timezone" value={data.timezone} onClick={() => setEdit("timezone")} />
+        <Row label="Chat history" href="/settings/chat-history" />
+        <Row label="API usage" href="/settings/api-usage" />
+        {!owner && <Row label="About Talos" href="/settings/about" />}
+      </Group>
 
       <AccountSection />
 

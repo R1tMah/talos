@@ -18,17 +18,21 @@ select pg_temp.ok('the owner keeps Google on and can toggle it',
   and public.feature_on('google'));
 
 select pg_temp.ok('nobody has longterm archived',
-  not ('longterm' = any ((select archived_tabs from public.settings))));
+  (select not ('longterm' = any (archived_tabs)) from public.settings));
 
 select pg_temp.ok('set_tab_archived refuses longterm as invalid for the owner too',
   (public.set_tab_archived('longterm', true)->>'status') = 'invalid'
-  and not ('longterm' = any ((select archived_tabs from public.settings))));
+  and (select not ('longterm' = any (archived_tabs)) from public.settings));
 
+select pg_temp.put('oc1', public.set_tab_archived('chess', true)::text);
+select pg_temp.put('oa1', (select archived_tabs::text from public.settings));
+select pg_temp.put('oc2', public.set_tab_archived('chess', false)::text);
+select pg_temp.put('oa2', (select archived_tabs::text from public.settings));
 select pg_temp.ok('the owner can archive and unarchive chess',
-  (public.set_tab_archived('chess', true)->>'status') in ('saved', 'unchanged')
-  and ('chess' = any ((select archived_tabs from public.settings)))
-  and (public.set_tab_archived('chess', false)->>'status') = 'saved'
-  and not ('chess' = any ((select archived_tabs from public.settings))));
+  pg_temp.get('oc1')::jsonb->>'status' in ('saved', 'unchanged')
+  and 'chess' = any (pg_temp.get('oa1')::text[])
+  and pg_temp.get('oc2')::jsonb->>'status' = 'saved'
+  and not ('chess' = any (pg_temp.get('oa2')::text[])));
 
 -- ---- A new user ---------------------------------------------------------------------------
 
@@ -52,11 +56,15 @@ select pg_temp.ok('a new user starts with chess and the owner-only tabs archived
   (select archived_tabs @> array['chess', 'talos', 'learning', 'behavioral'] from public.settings),
   (select archived_tabs::text from public.settings));
 
+select pg_temp.put('uc1', public.set_tab_archived('chess', false)::text);
+select pg_temp.put('ua1', (select archived_tabs::text from public.settings));
+select pg_temp.put('uc2', public.set_tab_archived('chess', true)::text);
+select pg_temp.put('ua2', (select archived_tabs::text from public.settings));
 select pg_temp.ok('a new user can unarchive chess and archive it again',
-  (public.set_tab_archived('chess', false)->>'status') = 'saved'
-  and not ('chess' = any ((select archived_tabs from public.settings)))
-  and (public.set_tab_archived('chess', true)->>'status') = 'saved'
-  and ('chess' = any ((select archived_tabs from public.settings))));
+  pg_temp.get('uc1')::jsonb->>'status' = 'saved'
+  and not ('chess' = any (pg_temp.get('ua1')::text[]))
+  and pg_temp.get('uc2')::jsonb->>'status' = 'saved'
+  and 'chess' = any (pg_temp.get('ua2')::text[]));
 
 select pg_temp.ok('a new user can''t archive longterm (via RPC or direct update)',
   (public.set_tab_archived('longterm', true)->>'status') = 'invalid'

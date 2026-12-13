@@ -33,7 +33,9 @@ export function describeRow(table: string, r: Row | null): string {
     case "callback_updates":
       return r.parent_id ? "callback reply" : "callback update";
     case "notes":
-      return { journal: "work journal entry", personal: "personal journal entry", talos: "Talos improvement", sysdesign: "system design mock summary", aiassisted: "AI-assisted mock summary", weight: "weight note" }[str(r.kind)] ?? "content idea";
+      return { journal: "work journal entry", personal: "personal journal entry", talos: "Talos improvement", sysdesign: "system design mock summary", aiassisted: "AI-assisted mock summary", weight: "weight note", custom: "custom journal entry" }[str(r.kind)] ?? "content idea";
+    case "journals":
+      return `journal "${str(r.name)}"`;
     case "breaks":
       return `break "${str(r.label)}"`;
     case "applications":

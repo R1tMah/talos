@@ -43,6 +43,25 @@ describe("phone or computer, across real user agents", () => {
   });
 });
 
+describe("reading a real navigator", () => {
+  // A browser's navigator keeps userAgent, platform and maxTouchPoints as getters on its
+  // prototype, not as own properties, so code that spreads it reads nothing.
+  class FakeNavigator {
+    constructor(private ua: string, private plat: string, private touch: number) {}
+    get userAgent() { return this.ua; }
+    get platform() { return this.plat; }
+    get maxTouchPoints() { return this.touch; }
+  }
+
+  it.each(PHONES)("%s is a phone", (_, userAgent, platform, maxTouchPoints) => {
+    expect(deviceKind(new FakeNavigator(userAgent, platform, maxTouchPoints))).toBe("phone");
+  });
+
+  it.each(COMPUTERS)("%s is a computer", (_, userAgent, platform, maxTouchPoints) => {
+    expect(deviceKind(new FakeNavigator(userAgent, platform, maxTouchPoints))).toBe("computer");
+  });
+});
+
 describe("a phone never reaches the QR screen", () => {
   it("from any stored step, logged or not, on targets or not", () => {
     for (const step of STEPS)

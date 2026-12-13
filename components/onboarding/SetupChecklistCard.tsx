@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { IconX } from "@/components/Icons";
 import { useAiOff } from "@/lib/ai/useAiOff";
 import { useArchivedTabs } from "@/lib/archivedTabs";
@@ -19,15 +19,13 @@ import { ChecklistRows } from "./ChecklistRows";
 export function SetupChecklistCard({ state, kind, onChange }: { state: OnboardingState; kind: DeviceKind; onChange: () => void }) {
   const { archived } = useArchivedTabs();
   const aiOff = useAiOff() === true;
-  const facts = useChecklistFacts(kind, state.checklistDone);
+  const facts = useChecklistFacts(kind, state.checklistDone, true, onChange);
   const [closed, setClosed] = useState(false);
   const items = checklistItems(kind, archived !== null && !archived.has("applications"), aiOff);
 
+  // Returning null when allDone hides the phone card without setting checklist_dismissed_at,
+  // which is shared with the desktop Settings suggestion card.
   const allDone = !!facts && items.every((i) => checklistDone(i, facts));
-  // Nothing left: put away for good, which also lets the day-2/3 offer have its turn.
-  useEffect(() => {
-    if (allDone) onboardingStore.dismissChecklist(true).catch(() => {});
-  }, [allDone]);
 
   if (closed || !facts || allDone) return null;
 

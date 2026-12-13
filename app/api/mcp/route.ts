@@ -2,6 +2,7 @@ import { connectorUser } from "@/lib/connector/connectorUser";
 import { handleMcp } from "@/lib/connector/mcp";
 import { toolsFor } from "@/lib/connector/toolsFor";
 import { oauthUrls } from "@/lib/oauth/oauthUrls";
+import { tickConnector } from "@/lib/onboarding/tickConnector";
 import { userClient } from "@/utils/supabase/userClient";
 import { logCaught } from "@/lib/errors/logCaught";
 
@@ -26,6 +27,8 @@ const unauthorized = (req: Request) =>
     },
   );
 
+const tickedUsers = new Set<string>();
+
 export async function POST(req: Request) {
   const userId = await connectorUser(req);
   if (!userId) return unauthorized(req);
@@ -38,7 +41,11 @@ export async function POST(req: Request) {
     await logCaught(req, e, { userId });
     return Response.json({ jsonrpc: "2.0", error: { code: -32603, message: "TALOS can't act for this user: SUPABASE_JWT_SIGNING_KEY is not set" }, id: null }, { status: 500 });
   }
-  return handleMcp(req, db, tools);
+  const res = await handleMcp(req, db, tools);
+  if (res.ok && !tickedUsers.has(userId)) {
+    if (await tickConnector(db)) tickedUsers.add(userId);
+  }
+  return res;
 }
 
 // No server-to-client stream and no sessions in stateless mode.

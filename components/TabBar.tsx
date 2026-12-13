@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { fmtClock } from "@/lib/date";
 import { FLAGS } from "@/lib/flags";
 import { rememberPage } from "@/lib/lastPage";
+import { useDesktopSetup } from "@/lib/onboarding/useDesktopSetup";
 import { useWorkoutClock } from "@/lib/workoutClock";
 import { useNavItems } from "./useNavItems";
 import { IconDumbbell, IconEye, IconGrid, IconSliders, IconTalos, IconWallet } from "./Icons";
@@ -37,25 +38,28 @@ export function TabBar() {
   const path = usePathname();
   const elapsed = useElapsed(useWorkoutClock().startedAt ?? undefined);
   const items = useNavItems();
+  const hidden = path === "/login" || path === "/privacy" || path === "/terms" || path === "/onboarding";
+  const { active: settingsDot } = useDesktopSetup(!hidden && !path.startsWith("/oauth"));
   useEffect(() => rememberPage(path), [path]);
 
-  if (path === "/login" || path === "/privacy" || path === "/terms" || path === "/onboarding") return null;
+  if (hidden) return null;
 
   return (
     <nav className="tabbar" aria-label="Main">
       {items.map(({ href, label, Icon, match, primary }) => {
         const live = href === "/workout" && elapsed != null;
+        const dot = live || (href === "/settings" && settingsDot);
         return (
           <Link
             key={href}
             href={href}
             className={`${primary ? "primary" : ""}${live ? " live" : ""}${href === "/finances" ? " tab-finances" : ""}`}
             aria-current={match(path) ? "page" : undefined}
-            aria-label={live ? `Workout in progress, ${elapsed}` : undefined}
+            aria-label={live ? `Workout in progress, ${elapsed}` : dot ? "Settings, setup suggestions" : undefined}
           >
             <span className="tab-icon">
               <Icon size={22} />
-              {live && <span className="tab-dot" />}
+              {dot && <span className="tab-dot" aria-hidden />}
             </span>
             <span className={`tab-label${live ? " num" : ""}`}>{live ? elapsed : label}</span>
           </Link>

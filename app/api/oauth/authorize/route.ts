@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { tickConnector } from "@/lib/onboarding/tickConnector";
 import { authorizeRequest } from "@/lib/oauth/authorizeRequest";
 import { backToClient } from "@/lib/oauth/backToClient";
 import { clientRef } from "@/lib/oauth/clientRef";
@@ -5,6 +7,7 @@ import { oauthPage } from "@/lib/oauth/oauthPage";
 import { connectSession } from "@/lib/oauth/connectSession";
 import { seal } from "@/lib/oauth/seal";
 import { unseal } from "@/lib/oauth/unseal";
+import { createClient } from "@/utils/supabase/server";
 
 const DISABLED = () => oauthPage("Can't connect", "This TALOS account is paused.", 403);
 const AI_OFF = () => oauthPage("Can't connect", "Connecting an AI app is off for this TALOS account.", 403);
@@ -60,5 +63,6 @@ export async function POST(req: Request) {
   if (form.get("decision") !== "allow") return redirect(backToClient(ru, { error: "access_denied", error_description: "The user declined." }, state, req.url));
   const code = await seal("code", { cid: clientRef(consent.cid as string), ru, cc: consent.cc, sc: consent.sc ?? undefined, uid: consent.uid }, 5 * 60);
   if (!code) return oauthPage("Can't connect", "OAuth isn't configured on this server.", 503);
+  await tickConnector(createClient(await cookies()));
   return redirect(backToClient(ru, { code }, state, req.url));
 }

@@ -57,8 +57,8 @@ export function OnboardingGate() {
   useEffect(() => {
     // Until whether AI is on is known: the connector may not be offered.
     if (!enabled || !state || !kind || aiOff === null || offered.current || path !== "/") return;
-    // One card at a time: the offer waits until the setup checklist is done or dismissed.
-    if (checklistCardShown(state, kind)) return;
+    // One card at a time: on a phone, wait until the home setup checklist is done or dismissed.
+    if (kind === "phone" && checklistCardShown(state, kind)) return;
     const o = secondPathOffer(state, new Date(), aiOff);
     if (!o) return;
     offered.current = true;
@@ -83,11 +83,6 @@ export function OnboardingGate() {
         logged={logged}
         onNext={toSetup}
         onBack={toSetup}
-        onConnector={async () => {
-          // The first-log screen asks again if the path didn't save.
-          await onboardingStore.setPath("connector").catch(() => {});
-          await toSetup();
-        }}
       />
     );
   }
@@ -103,7 +98,8 @@ export function OnboardingGate() {
     );
   }
 
-  const checklist = path === "/" && kind && checklistCardShown(state, kind) && (
+  // Computer setup lives in Settings (DesktopSetupSuggestion + Settings tab dot), never floating over Chat.
+  const checklist = path === "/" && kind === "phone" && checklistCardShown(state, kind) && (
     <SetupChecklistCard state={state} kind={kind} onChange={refresh} />
   );
 

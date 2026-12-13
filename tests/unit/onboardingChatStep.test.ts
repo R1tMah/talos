@@ -10,7 +10,7 @@ import { stepLabel } from "@/lib/onboarding/stepLabel";
 const SHAPE = ["shape" as const];
 
 const bar = (kind: "phone" | "computer", logged: boolean) =>
-  renderToStaticMarkup(createElement(ChatStepBar, { kind, intents: SHAPE, logged, onNext() {}, onBack() {}, onConnector() {} }));
+  renderToStaticMarkup(createElement(ChatStepBar, { kind, intents: SHAPE, logged, onNext() {}, onBack() {} }));
 
 describe("stepLabel", () => {
   it("numbers first log 6 of 7 on a phone (after notifications) and 5 of 6 on a computer", () => {
@@ -31,8 +31,8 @@ describe("ChatStepBar", () => {
     expect(phone).toContain("<b>Step 6 of 7</b> · log anything below");
     expect(phone.match(/<span data-on="">/g)?.length).toBe(6);
   });
-  it("keeps the connector path one tap away", () => {
-    expect(bar("phone", false)).toContain("Use Claude or Gemini");
+  it("is Chat-only without a connector branch", () => {
+    expect(bar("phone", false)).not.toContain("Use Claude or Gemini");
   });
   it("once logged, says it's moving on, with Next to go at once", () => {
     const html = bar("phone", true);

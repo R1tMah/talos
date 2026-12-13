@@ -126,7 +126,7 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
       {screen === "tabs" && <TabsStep saved={state.tabs} intents={state.intents} onDone={advance} />}
       {screen === "targets" && <TargetsStep onDone={advance} />}
       {screen === "first_log" && (
-        <FirstLogStep tabs={state.tabs} intents={state.intents} path={state.path} loggedAt={state.firstLogAt} onLogged={refresh} onContinue={advance} />
+        <FirstLogStep tabs={state.tabs} intents={state.intents} loggedAt={state.firstLogAt} onContinue={advance} />
       )}
       {screen === "notifications" && <NotificationsStep onDone={advance} />}
       {screen === "laptop" && <FinishOnLaptopStep state={state} onDone={advance} />}

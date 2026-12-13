@@ -12,13 +12,12 @@ import type { DeviceKind, Intent } from "@/lib/onboarding/types";
  * is seen (`logged`) it moves on by itself after a moment, long enough to see the reply card;
  * Next goes at once.
  */
-export function ChatStepBar({ kind, intents, logged, onNext, onBack, onConnector }: {
+export function ChatStepBar({ kind, intents, logged, onNext, onBack }: {
   kind: DeviceKind;
   intents: readonly Intent[];
   logged: boolean;
   onNext: () => void;
   onBack: () => void;
-  onConnector: () => void;
 }) {
   const next = useRef(onNext);
   useEffect(() => {
@@ -59,9 +58,6 @@ export function ChatStepBar({ kind, intents, logged, onNext, onBack, onConnector
           <span>
             <b>{stepLabel("first_log", kind, intents)}</b> · log anything below
           </span>
-          <button type="button" className="ob-link" onClick={onConnector}>
-            Use Claude or Gemini
-          </button>
         </div>
       )}
     </div>

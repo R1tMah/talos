@@ -8,7 +8,7 @@ import { useIsOwner } from "@/lib/useIsOwner";
 import { createClient } from "@/utils/supabase/client";
 
 const LABELS: Record<Feature, string> = {
-  google: "Google (Inbox scan, Calendar, emails)",
+  google: "Google (Inbox scan, Calendar)",
   plaid: "Plaid (Finances)",
   portfolio: "Portfolio",
   custom_tools: "Custom tools",

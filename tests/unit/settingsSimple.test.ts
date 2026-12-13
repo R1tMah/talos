@@ -129,31 +129,41 @@ describe("3. Google is owner-only and degrades cleanly", () => {
     expect([...OWNER_ONLY_FEATURES].sort()).toEqual([...FEATURES].sort());
   });
 
-  it("hides Google switches, Inbox updates and Weekly email from non-owners in Settings", () => {
+  it("hides Google switches and Inbox updates from non-owners in Settings, while keeping Weekly email for everyone", () => {
     state.owner = false;
     state.features = new Set();
     const html = render(createElement(SettingsPage));
     expect(html).not.toContain("Google (Inbox scan");
     expect(html).not.toContain("/settings/inbox");
-    expect(html).not.toContain("/settings/weekly-email");
+    expect(html).toContain("/settings/weekly-email");
 
     state.owner = true;
     state.features = new Set(["google"]);
     const ownerHtml = render(createElement(SettingsPage));
-    expect(ownerHtml).toContain("Google (Inbox scan");
+    expect(ownerHtml).toContain("Google (Inbox scan, Calendar)");
+    expect(ownerHtml).not.toContain("Google (Inbox scan, Calendar, emails)");
     expect(ownerHtml).toContain("/settings/inbox");
     expect(ownerHtml).toContain("/settings/weekly-email");
   });
 
-  it("degrades Inbox and Weekly email settings pages cleanly when google is off", () => {
+  it("degrades Inbox settings cleanly when google is off, while Weekly email stays open", () => {
     state.features = new Set();
     expect(render(createElement(InboxSettingsPage))).not.toContain("INBOX-SETTINGS");
-    expect(render(createElement(WeeklyEmailPage))).not.toContain("WEEKLY-SETTINGS");
+    expect(render(createElement(WeeklyEmailPage))).toContain("WEEKLY-SETTINGS");
     expect(render(createElement(InboxBanner))).toBe("");
 
     state.features = new Set(["google"]);
     expect(render(createElement(InboxSettingsPage))).toContain("INBOX-SETTINGS");
     expect(render(createElement(WeeklyEmailPage))).toContain("WEEKLY-SETTINGS");
+  });
+
+  it("Weekly email settings no longer gates on Google or mentions Gmail", () => {
+    const src = read("components/WeeklyEmailSettings.tsx");
+    expect(src).not.toContain("googleApi");
+    expect(src).not.toContain("Connect Google");
+    expect(src).not.toContain("Reconnect Google");
+    expect(src).not.toContain("your Gmail");
+    expect(src).toContain("auth.getClaims");
   });
 });
 

@@ -35,7 +35,18 @@ const ON = "11111111-1111-4111-8111-111111111111";
 const OFF = "22222222-2222-4222-8222-222222222222";
 
 let tables: Record<string, Row[]>;
-const fakeDb = () => ({ from: (t: string) => table((tables[t] ??= [])) });
+const authEmails: Record<string, string> = { [ON]: "on@example.com", [OFF]: "off@example.com" };
+const fakeDb = () => ({
+  from: (t: string) => table((tables[t] ??= [])),
+  auth: {
+    admin: {
+      getUserById: async (id: string) => ({
+        data: { user: authEmails[id] ? { id, email: authEmails[id] } : null },
+        error: null,
+      }),
+    },
+  },
+});
 
 let signedIn: string | null;
 vi.mock("@/lib/agent/server", () => ({
@@ -58,8 +69,8 @@ vi.mock("@/lib/portfolio/client", () => ({
   PortfolioValidationError: class extends Error {},
 }));
 
-const sendToSelf = vi.fn(async (..._a: unknown[]) => {});
-vi.mock("@/lib/google/gmail", () => ({ sendToSelf: (...a: unknown[]) => sendToSelf(...a), NeedsMailAccess: class extends Error {} }));
+const sendEmail = vi.fn(async (..._a: unknown[]) => {});
+vi.mock("@/lib/email/send", () => ({ sendEmail: (...a: unknown[]) => sendEmail(...a) }));
 vi.mock("@/lib/letterPictures", () => ({
   letterEmailPictures: async () => ({ cids: new Map(), inline: [] }),
   sweepDeletedLetterPictures: async () => [],
@@ -150,15 +161,15 @@ describe("crons skip users whose switch is off", () => {
     expect(syncAll.mock.calls[0][3]).toEqual([ON]);
   });
 
-  it("the weekly email looks only at users with Google on", async () => {
+  it("the weekly email runs for enabled users even with Google off", async () => {
     tables.user_features = switches("google");
-    tables.weekly_email = [{ id: 1, enabled: false }];
+    tables.weekly_email = [{ id: 1, user_id: ON, enabled: true }, { id: 1, user_id: OFF, enabled: true }];
     tables.settings = [{ id: 1, timezone: "UTC" }];
     const res = await weekly(asCron("http://x/api/email/weekly"));
-    expect(((await res.json()) as { users: { userId: string }[] }).users.map((u) => u.userId)).toEqual([ON]);
+    expect(((await res.json()) as { users: { userId: string }[] }).users.map((u) => u.userId)).toEqual([ON, OFF]);
   });
 
-  it("letters are emailed only for users with Google on", async () => {
+  it("letters are emailed for active writers even with Google off", async () => {
     tables.user_features = switches("google");
     tables.future_letters = [
       { id: "a", user_id: ON, body: "", written_at: "", opened_at: "2026-01-01", emailed_at: null },
@@ -166,9 +177,9 @@ describe("crons skip users whose switch is off", () => {
     ];
     tables.settings = [{ user_id: ON, timezone: "UTC" }, { user_id: OFF, timezone: "UTC" }];
     const res = await deliver(asCron("http://x/api/letters/deliver"));
-    expect(await res.json()).toMatchObject({ sent: 1, failed: 0 });
-    expect(sendToSelf.mock.calls.map((c) => (c[0] as { userId: string }).userId)).toEqual([ON]);
-    expect(tables.future_letters.find((l) => l.id === "b")?.emailed_at).toBeNull();
+    expect(await res.json()).toMatchObject({ sent: 2, failed: 0 });
+    expect(sendEmail.mock.calls.map((c) => (c[0] as { to: string }).to)).toEqual(["on@example.com", "off@example.com"]);
+    expect(tables.future_letters.every((l) => l.emailed_at != null)).toBe(true);
   });
 });
 
@@ -185,6 +196,22 @@ describe("crons skip disabled accounts (Settings > Users)", () => {
     expect(scanInbox.mock.calls.map((c) => c[0])).toEqual([ON]);
     expect((await plaidSync(asCron("http://x/api/plaid/sync"))).status).toBe(200);
     expect(syncAll.mock.calls[0][3]).toEqual([ON]);
+  });
+
+  it("weekly email and future letters skip disabled accounts too", async () => {
+    tables.weekly_email = [{ id: 1, user_id: ON, enabled: true }, { id: 1, user_id: OFF, enabled: true }];
+    tables.future_letters = [
+      { id: "a", user_id: ON, body: "", written_at: "", opened_at: "2026-01-01", emailed_at: null },
+      { id: "b", user_id: OFF, body: "", written_at: "", opened_at: "2026-01-01", emailed_at: null },
+    ];
+    tables.settings = [{ id: 1, user_id: ON, timezone: "UTC" }, { id: 1, user_id: OFF, timezone: "UTC" }];
+    tables.account_access = [{ user_id: OFF, disabled_at: "2026-12-11T00:00:00Z", tokens_revoked_at: null }];
+    const wRes = await weekly(asCron("http://x/api/email/weekly"));
+    expect(((await wRes.json()) as { users: { userId: string }[] }).users.map((u) => u.userId)).toEqual([ON]);
+    const dRes = await deliver(asCron("http://x/api/letters/deliver"));
+    expect(await dRes.json()).toMatchObject({ sent: 1, failed: 0 });
+    expect(sendEmail.mock.calls.map((c) => (c[0] as { to: string }).to)).toEqual(["on@example.com"]);
+    expect(tables.future_letters.find((l) => l.id === "b")?.emailed_at).toBeNull();
   });
 
   it("revoked tokens alone don't stop a cron", async () => {

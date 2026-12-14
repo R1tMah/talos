@@ -58,7 +58,6 @@ import { POST as mcpPost } from "@/app/api/mcp/route";
 import { GET as authorizeGet, POST as authorizePost } from "@/app/api/oauth/authorize/route";
 import { POST as register } from "@/app/api/oauth/register/route";
 import { DesktopSetupSuggestion } from "@/components/onboarding/DesktopSetupSuggestion";
-import { FirstLogStep } from "@/components/onboarding/FirstLogStep";
 import { TabBar } from "@/components/TabBar";
 import { seal } from "@/lib/oauth/seal";
 
@@ -115,33 +114,6 @@ describe("desktopSetupItems visibility matrix", () => {
     expect(desktopSetupItems({ ...base, facts: { ...none, saved: ["extension"] } })).toEqual(["connector"]);
     expect(desktopSetupItems({ ...base, facts: { ...none, saved: ["connector", "extension"] } })).toEqual([]);
     expect(desktopSetupItems({ ...base, facts: { ...none, connectorUsed: true, extensionToken: true } })).toEqual([]);
-  });
-});
-
-describe("FirstLogStep (Chat-only)", () => {
-  beforeEach(() => {
-    mocks.aiOff = false;
-  });
-
-  it("renders Chat-only setup without any MCP connector branch", () => {
-    const html = renderToStaticMarkup(
-      createElement(FirstLogStep, { tabs: ["weight"], intents: ["shape"], loggedAt: null, onContinue() {} }),
-    );
-    expect(html).toContain("Log your first entry");
-    expect(html).toContain("Log here");
-    expect(html).not.toContain("Already use Claude or Gemini");
-    expect(html).not.toContain("Log from Claude or Gemini");
-  });
-
-  it("still supports No-AI Quick log and already-logged Continue", () => {
-    mocks.aiOff = true;
-    const quick = renderToStaticMarkup(createElement(FirstLogStep, { tabs: [], loggedAt: null, onContinue() {} }));
-    expect(quick).toContain("Quick log");
-    expect(quick).not.toContain("Claude or Gemini");
-
-    const done = renderToStaticMarkup(createElement(FirstLogStep, { tabs: [], loggedAt: "2026-12-13T10:00:00Z", onContinue() {} }));
-    expect(done).toContain("First entry logged");
-    expect(done).toContain("Continue");
   });
 });
 

@@ -9,14 +9,11 @@ import { useAiOff } from "@/lib/ai/useAiOff";
 import { FLAGS } from "@/lib/flags";
 import { checklistCardShown } from "@/lib/onboarding/checklistCardShown";
 import { deviceKind } from "@/lib/onboarding/deviceKind";
-import { markArrival } from "@/lib/onboarding/markArrival";
 import { onboardingRedirect } from "@/lib/onboarding/onboardingRedirect";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
 import { secondPathOffer } from "@/lib/onboarding/secondPathOffer";
 import type { DeviceKind, LogPath } from "@/lib/onboarding/types";
-import { useFirstEntryPoll } from "@/lib/onboarding/useFirstEntryPoll";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
-import { ChatStepBar } from "./ChatStepBar";
 import { SetupChecklistCard } from "./SetupChecklistCard";
 
 // Signed-out pages: no user, so nothing to look up.
@@ -24,9 +21,9 @@ const SIGNED_OUT = ["/login", "/privacy", "/terms"];
 
 /**
  * Onboarding's hold on the rest of the app, mounted once in the root layout. Renders nothing
- * unless the onboarding flag is on. It sends a reopened app to the current step, watches Chat
- * for the first entry, points back to setup from other screens, on day 2 or 3 offers the
- * other logging path once, and on the device that didn't run setup, lists what's left there.
+ * unless the onboarding flag is on. It sends a reopened app to the current step, points back
+ * to setup from other screens while incomplete, on day 2 or 3 offers the other logging path
+ * once, and on the device that didn't run setup, lists what's left there.
  */
 export function OnboardingGate() {
   const path = usePathname();
@@ -34,7 +31,6 @@ export function OnboardingGate() {
   const enabled = FLAGS.onboarding && !SIGNED_OUT.includes(path) && !path.startsWith("/oauth");
   const { state, refresh } = useOnboardingState(enabled);
   const aiOff = useAiOff();
-  const [logged, setLogged] = useState(false);
   const [offer, setOffer] = useState<LogPath | null>(null);
   const offered = useRef(false);
   const [kind, setKind] = useState<DeviceKind | null>(null);
@@ -44,15 +40,6 @@ export function OnboardingGate() {
   useEffect(() => {
     if (target) router.replace(target);
   }, [target, router]);
-
-  const inChat = enabled && path === "/" && state?.step === "first_log" && state.path === "chat";
-  useFirstEntryPoll(inChat && !logged, async () => {
-    // The step moves on now, but the state isn't reread until "Next": rereading would send Chat
-    // straight to /onboarding before the receipt could be seen.
-    await onboardingStore.recordFirstLog("chat");
-    await onboardingStore.logEvent("first_log", { path: "chat" });
-    setLogged(true);
-  });
 
   // The banner's once: marked shown the moment it first appears, and kept up for this visit.
   useEffect(() => {
@@ -71,29 +58,7 @@ export function OnboardingGate() {
 
   if (!enabled || !state || target) return null;
 
-  if (inChat) {
-    if (!kind) return null; // a moment, on the first render: never the "partway through" pill
-    const toSetup = async () => {
-      await refresh();
-      router.push("/onboarding");
-    };
-    const finishFromChat = async () => {
-      markArrival(sessionStorage);
-      await refresh();
-      router.replace("/tabs");
-    };
-    return (
-      <ChatStepBar
-        kind={kind}
-        intents={state.intents}
-        logged={logged}
-        onNext={finishFromChat}
-        onBack={toSetup}
-      />
-    );
-  }
-
-  if (state.step !== "done" && state.step !== "install" && state.step !== "signup" && !path.startsWith("/onboarding")) {
+  if (state.step !== "done" && state.step !== "first_log" && state.step !== "install" && state.step !== "signup" && !path.startsWith("/onboarding")) {
     return (
       <div className="card ob-pill">
         <span>You&rsquo;re partway through setting up Talos.</span>

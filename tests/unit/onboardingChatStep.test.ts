@@ -1,44 +1,57 @@
-// The first log in Chat reads as a step of setup: the step number for this device, the
-// setup's dots, and once the entry is seen, a move on by itself.
+// Onboarding ends directly on "You're all set!" -> Chat (/), with no Chat setup banner.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { ChatStepBar } from "@/components/onboarding/ChatStepBar";
+import { describe, expect, it, vi } from "vitest";
 import { stepLabel } from "@/lib/onboarding/stepLabel";
+
+const state = vi.hoisted(() => ({
+  current: {
+    step: "first_log",
+    path: "chat",
+    firstLogAt: null,
+    tabs: [],
+    banner: "unseen",
+    intents: ["shape"],
+    intentOther: null,
+    startedOn: "phone",
+    checklistDone: [],
+    checklistDismissed: false,
+    seasonBannerDismissed: false,
+  },
+}));
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+}));
+vi.mock("@/lib/flags", () => ({ FLAGS: { onboarding: true } }));
+vi.mock("@/lib/ai/useAiOff", () => ({ useAiOff: () => false }));
+vi.mock("@/lib/onboarding/useOnboardingState", () => ({
+  useOnboardingState: () => ({ state: state.current, refresh: async () => state.current }),
+}));
+vi.mock("@/components/onboarding/SetupChecklistCard", () => ({ SetupChecklistCard: () => null }));
+
+import { OnboardingGate } from "@/components/onboarding/OnboardingGate";
 
 // "Get in shape", so the targets screen is in the order.
 const SHAPE = ["shape" as const];
 
-const bar = (kind: "phone" | "computer", logged: boolean) =>
-  renderToStaticMarkup(createElement(ChatStepBar, { kind, intents: SHAPE, logged, onNext() {}, onBack() {} }));
-
 describe("stepLabel", () => {
-  it("numbers first log last: 6 of 6 on a phone and 5 of 5 on a computer", () => {
-    expect(stepLabel("first_log", "phone", SHAPE)).toBe("Step 6 of 6");
-    expect(stepLabel("notifications", "phone", SHAPE)).toBe("Step 4 of 6");
-    expect(stepLabel("laptop", "phone", SHAPE)).toBe("Step 5 of 6");
-    expect(stepLabel("phone", "computer", SHAPE)).toBe("Step 4 of 5");
-    expect(stepLabel("first_log", "computer", SHAPE)).toBe("Step 5 of 5");
+  it("ends setup on the 'You\\'re all set!' screen: 5 of 5 on a phone and 4 of 4 on a computer", () => {
+    expect(stepLabel("notifications", "phone", SHAPE)).toBe("Step 4 of 5");
+    expect(stepLabel("laptop", "phone", SHAPE)).toBe("Step 5 of 5");
+    expect(stepLabel("phone", "computer", SHAPE)).toBe("Step 4 of 4");
   });
 });
 
-describe("ChatStepBar", () => {
-  it("says which setup step this is, with the setup's dots up to it", () => {
-    const html = bar("computer", false);
-    expect(html).toContain("<b>Step 5 of 5</b> · log anything below");
-    expect(html.match(/<span data-on="">/g)?.length).toBe(5);
-    expect(html.match(/<span><\/span>/g)).toBeNull();
-    const phone = bar("phone", false);
-    expect(phone).toContain("<b>Step 6 of 6</b> · log anything below");
-    expect(phone.match(/<span data-on="">/g)?.length).toBe(6);
-  });
-  it("is Chat-only without a connector branch", () => {
-    expect(bar("phone", false)).not.toContain("Use Claude or Gemini");
-  });
-  it("once logged, celebrates finishing with Done to go straight in", () => {
-    const html = bar("phone", true);
-    expect(html).toContain("You’re all set!");
-    expect(html).toContain(">Done</button>");
-    expect(html).not.toContain("log anything below");
+describe("OnboardingGate on Chat", () => {
+  it("shows no setup progress bar or partway banner over Chat", () => {
+    for (const step of ["first_log", "done"] as const) {
+      state.current = { ...state.current, step };
+      const html = renderToStaticMarkup(createElement(OnboardingGate));
+      expect(html).not.toContain("ob-chat-step");
+      expect(html).not.toContain("log anything below");
+      expect(html).not.toContain("partway through setting up Talos");
+    }
   });
 });

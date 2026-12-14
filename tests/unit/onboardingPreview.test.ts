@@ -28,7 +28,7 @@ vi.mock("@/lib/useIsOwner", () => ({ useIsOwner: () => owner.current }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
 const state = vi.hoisted(() => ({ current: {} as unknown }));
 vi.mock("@/lib/onboarding/useOnboardingState", () => ({ useOnboardingState: () => ({ state: state.current, refresh: async () => state.current }) }));
-for (const step of ["IntentStep", "TabsStep", "TargetsStep", "FirstLogStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
+for (const step of ["IntentStep", "TabsStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
   vi.doMock(`@/components/onboarding/${step}`, () => ({ [step]: () => createElement("i", null, step) }));
 }
 
@@ -84,7 +84,7 @@ describe("Start at lands on the chosen screen", () => {
   };
   const STEP: Record<string, string> = {
     intent: "IntentStep", tabs: "TabsStep", targets: "TargetsStep", notifications: "NotificationsStep",
-    first_log: "FirstLogStep", laptop: "FinishOnLaptopStep", phone: "PhoneStep",
+    laptop: "FinishOnLaptopStep", phone: "PhoneStep",
   };
   for (const kind of ["phone", "computer"] as const) {
     it(`every ${kind} screen opens as itself`, async () => {
@@ -132,10 +132,6 @@ describe("a full preview run writes nothing", () => {
           expect(await actions.readPushDevice()).toBe("on"); // the fake Allow
           await store.saveNudge(21);
         }
-        if (screen === "first_log") {
-          await actions.openChat("182.4", () => calls.list.push("pushed"));
-          expect((await store.getState()).firstLogAt).not.toBeNull();
-        }
         if (screen === "laptop") expect(await actions.emailLink()).toEqual({ ok: true });
         await actions.setTimezone("America/Chicago");
         const next = nextScreen(screen, kind, (await store.getState()).intents, (await store.getState()).firstLogAt);
@@ -173,7 +169,7 @@ describe("a full preview run writes nothing", () => {
 
   it("no screen reaches a write except through the actions", () => {
     const files = [
-      "IntentStep", "TabsStep", "TargetsStep", "FirstLogStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep", "OnboardingFlow",
+      "IntentStep", "TabsStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep", "OnboardingFlow",
     ].map((f) => `components/onboarding/${f}.tsx`);
     for (const f of files) {
       const src = readFileSync(f, "utf8");

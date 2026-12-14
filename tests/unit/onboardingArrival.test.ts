@@ -19,7 +19,7 @@ vi.mock("@/components/onboarding/PhoneStep", () => ({
     return createElement("i", null, "PhoneStep");
   },
 }));
-for (const step of ["IntentStep", "SeasonStep", "TabsStep", "TargetsStep", "FirstLogStep", "NotificationsStep", "FinishOnLaptopStep"]) {
+for (const step of ["IntentStep", "SeasonStep", "TabsStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep"]) {
   vi.doMock(`@/components/onboarding/${step}`, () => ({ [step]: () => createElement("i", null, step) }));
 }
 
@@ -65,13 +65,13 @@ describe("Start using Talos", () => {
     return storage;
   };
 
-  it("saves done, then goes to TALOS with the entrance asked for", async () => {
+  it("saves done and opens Chat directly (no second screen or /tabs redirect)", async () => {
     const storage = await press();
     expect(setStep).toHaveBeenCalledWith("done");
-    expect(replace).toHaveBeenCalledWith("/tabs");
-    expect(takeArrival(storage)).toBe(true);
+    expect(replace).toHaveBeenCalledWith("/");
+    expect(takeArrival(storage)).toBe(false);
   });
-  it("asks for no entrance and goes nowhere when saving done fails", async () => {
+  it("goes nowhere when saving done fails", async () => {
     setStep.mockRejectedValueOnce(new Error("offline"));
     const storage = await press();
     expect(replace).not.toHaveBeenCalled();

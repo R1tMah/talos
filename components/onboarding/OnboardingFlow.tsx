@@ -23,6 +23,8 @@ import { PhoneStep } from "./PhoneStep";
 import { SignOutLink } from "./SignOutLink";
 import { TabsStep } from "./TabsStep";
 import { TargetsStep } from "./TargetsStep";
+import { TextSizeStep } from "./TextSizeStep";
+import type { TextSizeChoice } from "@/lib/settingsTextSize";
 
 /**
  * /onboarding: the signed-in steps, resumed wherever the store says this user is. The screens
@@ -31,16 +33,19 @@ import { TargetsStep } from "./TargetsStep";
  * `initialKind` skips reading the device (tests and previews). Finishing goes straight to Chat
  * (`/`); in the owner's preview it calls `onExit` instead.
  */
-export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
+export function OnboardingFlow({ initialKind = null, initialScreen, previewTextSize, onPreviewTextSize, onExit }: {
   initialKind?: DeviceKind | null;
   initialScreen?: OnboardingScreen;
+  previewTextSize?: TextSizeChoice;
+  onPreviewTextSize?: (s: TextSizeChoice) => void;
   onExit?: () => void;
 }) {
   const router = useRouter();
   const { preview, store, setTimezone } = useOnboardingActions();
   const { state, refresh } = useOnboardingState();
   const [kind, setKind] = useState<DeviceKind | null>(initialKind);
-  // The targets screen, within the stored "tabs" step.
+  // Sub-screens within the stored "intent" / "tabs" steps during this visit.
+  const [textSizeStep, setTextSizeStep] = useState(initialScreen === "text_size");
   const [targets, setTargets] = useState(initialScreen === "targets");
   // A step change that didn't save, to retry from the error.
   const [failed, setFailed] = useState<(() => void) | null>(null);
@@ -76,7 +81,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
       });
   }, [unsaved, kind, store, setTimezone]);
 
-  const screen = state && kind ? flowScreen(state.step, kind, targets, state.firstLogAt) : undefined;
+  const screen = state && kind ? flowScreen(state.step, kind, targets, state.firstLogAt, textSizeStep) : undefined;
 
   // A row from the old order can be at a step this device shows as another screen (a computer
   // at "notifications"). Saving the screen's own step lets Chat and a reopen agree with it.
@@ -102,6 +107,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
       }
     }
     if (target === "done") return finish();
+    setTextSizeStep(target === "text_size");
     setTargets(target === "targets");
     await refresh();
     window.scrollTo({ top: 0 });
@@ -146,6 +152,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
         </p>
       )}
       {screen === "intent" && <IntentStep saved={state.intents} savedOther={state.intentOther} onDone={advance} />}
+      {screen === "text_size" && <TextSizeStep previewTextSize={previewTextSize} onPreviewTextSize={onPreviewTextSize} onDone={advance} />}
       {screen === "tabs" && <TabsStep saved={state.tabs} intents={state.intents} onDone={advance} />}
       {screen === "targets" && <TargetsStep onDone={advance} />}
       {screen === "notifications" && <NotificationsStep onDone={advance} />}

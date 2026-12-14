@@ -75,11 +75,12 @@ describe("seasonBannerShown", () => {
 });
 
 describe("season removed from blocking onboarding", () => {
-  it("runs intent directly into tabs, and Back from tabs returns to intent", () => {
+  it("runs intent → text_size → tabs, and Back from tabs returns to text_size", () => {
     for (const kind of ["phone", "computer"] as const) {
       expect(onboardingScreens(kind, ["shape"])).not.toContain("season");
-      expect(nextScreen("intent", kind, ["shape"], null)).toBe("tabs");
-      expect(previousScreen("tabs", kind, ["shape"])).toBe("intent");
+      expect(nextScreen("intent", kind, ["shape"], null)).toBe("text_size");
+      expect(nextScreen("text_size", kind, ["shape"], null)).toBe("tabs");
+      expect(previousScreen("tabs", kind, ["shape"])).toBe("text_size");
     }
   });
 

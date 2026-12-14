@@ -26,16 +26,18 @@ beforeEach(() => {
 });
 
 describe("previousScreen", () => {
-  it("goes back one screen at a time on a phone: intent ← tabs ← targets ← notifications ← laptop", () => {
+  it("goes back one screen at a time on a phone: intent ← text_size ← tabs ← targets ← notifications ← laptop", () => {
     expect(previousScreen("intent", "phone", SHAPE)).toBeNull();
-    expect(previousScreen("tabs", "phone", SHAPE)).toBe("intent");
+    expect(previousScreen("text_size", "phone", SHAPE)).toBe("intent");
+    expect(previousScreen("tabs", "phone", SHAPE)).toBe("text_size");
     expect(previousScreen("targets", "phone", SHAPE)).toBe("tabs");
     expect(previousScreen("notifications", "phone", SHAPE)).toBe("targets");
     expect(previousScreen("laptop", "phone", SHAPE)).toBe("notifications");
   });
-  it("goes from tabs back to What brings you here? on a computer too", () => {
+  it("goes from tabs back through Text size to What brings you here? on a computer too", () => {
     expect(previousScreen("intent", "computer", SHAPE)).toBeNull();
-    expect(previousScreen("tabs", "computer", SHAPE)).toBe("intent");
+    expect(previousScreen("text_size", "computer", SHAPE)).toBe("intent");
+    expect(previousScreen("tabs", "computer", SHAPE)).toBe("text_size");
   });
   it("goes from computer setup straight back to targets on a computer, which has no notifications", () => {
     expect(previousScreen("phone", "computer", SHAPE)).toBe("targets");

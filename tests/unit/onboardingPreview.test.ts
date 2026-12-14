@@ -28,7 +28,7 @@ vi.mock("@/lib/useIsOwner", () => ({ useIsOwner: () => owner.current }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
 const state = vi.hoisted(() => ({ current: {} as unknown }));
 vi.mock("@/lib/onboarding/useOnboardingState", () => ({ useOnboardingState: () => ({ state: state.current, refresh: async () => state.current }) }));
-for (const step of ["IntentStep", "TabsStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
+for (const step of ["IntentStep", "TextSizeStep", "TabsStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
   vi.doMock(`@/components/onboarding/${step}`, () => ({ [step]: () => createElement("i", null, step) }));
 }
 
@@ -54,6 +54,9 @@ describe("the preview route is the owner's", () => {
     state.current = previewStartState("intent", "phone");
     const html = renderToStaticMarkup(createElement(OnboardingPreview));
     expect(html).toContain("Preview — nothing is saved");
+    expect(html).toContain("Normal");
+    expect(html).toContain("Large");
+    expect(html).toContain("Extra Large");
     expect(html).toContain("Start at");
     expect(html).toContain("Restart");
   });
@@ -83,7 +86,7 @@ describe("Start at lands on the chosen screen", () => {
     );
   };
   const STEP: Record<string, string> = {
-    intent: "IntentStep", tabs: "TabsStep", targets: "TargetsStep", notifications: "NotificationsStep",
+    intent: "IntentStep", text_size: "TextSizeStep", tabs: "TabsStep", targets: "TargetsStep", notifications: "NotificationsStep",
     laptop: "FinishOnLaptopStep", phone: "PhoneStep",
   };
   for (const kind of ["phone", "computer"] as const) {

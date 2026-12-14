@@ -35,11 +35,11 @@ describe("deviceKind", () => {
 });
 
 describe("onboardingScreens", () => {
-  it("starts with What brings you here? and ends on You're all set! + laptop extras on a phone", () => {
-    expect(onboardingScreens("phone", SHAPE)).toEqual(["intent", "tabs", "targets", "notifications", "laptop"]);
+  it("starts with What brings you here? + Text size and ends on You're all set! + laptop extras on a phone", () => {
+    expect(onboardingScreens("phone", SHAPE)).toEqual(["intent", "text_size", "tabs", "targets", "notifications", "laptop"]);
   });
-  it("starts a computer with What brings you here? too, with no notifications, ending on You're all set! + computer setup", () => {
-    expect(onboardingScreens("computer", SHAPE)).toEqual(["intent", "tabs", "targets", "phone"]);
+  it("starts a computer with What brings you here? + Text size too, with no notifications, ending on You're all set! + computer setup", () => {
+    expect(onboardingScreens("computer", SHAPE)).toEqual(["intent", "text_size", "tabs", "targets", "phone"]);
   });
 });
 
@@ -57,7 +57,8 @@ describe("flowScreen", () => {
     expect(flowScreen("notifications", "computer", false, null)).toBe("phone");
     expect(flowScreen("notifications", "computer", false, LOGGED)).toBe("phone");
   });
-  it("keeps targets inside the tabs step, and has no screen for first_log or done", () => {
+  it("keeps text_size inside intent, targets inside tabs, and has no screen for first_log or done", () => {
+    expect(flowScreen("intent", "phone", false, null, true)).toBe("text_size");
     expect(flowScreen("tabs", "phone", true, null)).toBe("targets");
     expect(flowScreen("tabs", "computer", false, null)).toBe("tabs");
     expect(flowScreen("first_log", "phone", false, null)).toBeUndefined();

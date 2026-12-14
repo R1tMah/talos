@@ -24,10 +24,13 @@ export const settingsTextSize = {
       return "normal";
     }
   },
-  apply(s: TextSizeChoice) {
+  setDom(s: TextSizeChoice) {
     const root = document.documentElement;
     if (s === "normal") delete root.dataset.textSize;
     else root.dataset.textSize = s;
+  },
+  apply(s: TextSizeChoice) {
+    this.setDom(s);
     try {
       localStorage.setItem("talos.textSize", s);
     } catch {}

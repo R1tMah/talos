@@ -6,6 +6,12 @@ import { tabLabel, type TabKey } from "@/lib/tabs";
 import type { Db } from "./tools";
 
 const TOOL_TAB: Record<string, TabKey> = {
+  log_weight: "weight",
+  log_food: "nutrition",
+  log_food_estimate: "nutrition",
+  log_saved_meal: "nutrition",
+  save_meal: "nutrition",
+  save_food: "nutrition",
   log_leetcode: "leetcode",
   log_run: "runs",
   add_application: "applications",
@@ -18,7 +24,7 @@ const TOOL_TAB: Record<string, TabKey> = {
 /** The archivable tab a tool call (or stored proposal) writes to, if any. */
 export function tabOf(tool: string, args: Record<string, unknown>): TabKey | null {
   if (tool === "add_note") {
-    if (args.kind === "journal" || args.kind === "personal" || args.kind === "talos" || args.kind === "content") return args.kind;
+    if (args.kind === "personal" || args.kind === "talos") return args.kind;
     return null;
   }
   return TOOL_TAB[tool] ?? null;

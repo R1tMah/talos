@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// Now a tab of Journals; old links land there.
+// Retired built-in tab; old links land on Journals.
 export default function Page() {
-  redirect("/tabs/journals?tab=content");
+  redirect("/tabs/journals");
 }

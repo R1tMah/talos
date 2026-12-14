@@ -27,6 +27,18 @@ exports[`output snapshot > applications > csv 1`] = `
 2026-03-20,Acme,SWE Intern,Interview,base"
 `;
 
+exports[`output snapshot > beta_candidates > copy 1`] = `
+"# Beta candidates, 1 entries
+
+### Mar 22 · Alex Chen · Candidate · alex@example.com
+Consistent tracker"
+`;
+
+exports[`output snapshot > beta_candidates > csv 1`] = `
+"Added,Name,Status,Contact,Why beta
+2026-03-22,Alex Chen,Candidate,alex@example.com,Consistent tracker"
+`;
+
 exports[`output snapshot > callbacks > copy 1`] = `
 "# Callbacks, 1 entries
 
@@ -278,10 +290,10 @@ exports[`output snapshot > talos > csv 1`] = `
 
 exports[`output snapshot > the Settings document > every option on 1`] = `
 {
-  "entries": 23,
-  "sections": 15,
+  "entries": 24,
+  "sections": 16,
   "status": "ready",
-  "text": "TALOS export, 2026-12-08, 16 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications with job descriptions, Callbacks, LeetCode, System Design Mocks, AI-Assisted Mocks, Personal Journal, Work Journal, Content, Long Term, Chess with PGN, Talos Improvements
+  "text": "TALOS export, 2026-12-08, 17 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications with job descriptions, Callbacks, LeetCode, System Design Mocks, AI-Assisted Mocks, Personal Journal, Work Journal, Content, Long Term, Chess with PGN, Talos Improvements, Beta candidates
 
 ---
 
@@ -459,16 +471,25 @@ _Talos Improvements, newest first._
 
 ### Mar 22
 Combined export
+
+---
+
+_Beta candidates, newest first._
+
+# Beta candidates, 1 entries
+
+### Mar 22 · Alex Chen · Candidate · alex@example.com
+Consistent tracker
 ",
 }
 `;
 
 exports[`output snapshot > the Settings document > options off 1`] = `
 {
-  "entries": 23,
-  "sections": 15,
+  "entries": 24,
+  "sections": 16,
   "status": "ready",
-  "text": "TALOS export, 2026-12-08, 16 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications, Callbacks, LeetCode, System Design Mocks, AI-Assisted Mocks, Personal Journal, Work Journal, Content, Long Term, Chess, Talos Improvements
+  "text": "TALOS export, 2026-12-08, 17 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications, Callbacks, LeetCode, System Design Mocks, AI-Assisted Mocks, Personal Journal, Work Journal, Content, Long Term, Chess, Talos Improvements, Beta candidates
 
 ---
 
@@ -642,6 +663,15 @@ _Talos Improvements, newest first._
 
 ### Mar 22
 Combined export
+
+---
+
+_Beta candidates, newest first._
+
+# Beta candidates, 1 entries
+
+### Mar 22 · Alex Chen · Candidate · alex@example.com
+Consistent tracker
 ",
 }
 `;

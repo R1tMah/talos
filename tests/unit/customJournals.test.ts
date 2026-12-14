@@ -202,13 +202,13 @@ describe("chat prefix routing, no-AI mode, and model add_note", () => {
     });
   });
 
-  it("does not treat custom journals as archived content tab", async () => {
+  it("does not treat custom journals as archived personal tab", async () => {
     const f = fakeDb();
     expect(tabOf("add_note", { kind: "Gratitude" })).toBeNull();
     expect(tabOf("add_note", { kind: "custom" })).toBeNull();
-    expect(tabOf("add_note", { kind: "content" })).toBe("content");
+    expect(tabOf("add_note", { kind: "personal" })).toBe("personal");
     const res = await run(
-      ctxFor("gratitude: sunny walk", f.db, { customJournals: CUSTOMS, archived: new Set(["content"]) }),
+      ctxFor("gratitude: sunny walk", f.db, { customJournals: CUSTOMS, archived: new Set(["personal"]) }),
       0.85,
       proposals().propose,
     );

@@ -110,7 +110,8 @@ export function NotepadScreen({
   // Open entries first, then done; newest first within each (the stable sort keeps the query's order).
   const shown = checkable ? [...rows].sort((a, b) => Number(a.done) - Number(b.done)) : rows;
 
-  const builtInTab = kind === "custom" ? null : kind;
+  const builtInTab =
+    kind === "personal" || kind === "talos" || kind === "sysdesign" || kind === "aiassisted" ? kind : null;
 
   return (
     <main className="screen">

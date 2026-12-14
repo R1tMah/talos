@@ -18,7 +18,7 @@ type Modal =
   | { kind: "rename"; journal: CustomJournal }
   | { kind: "delete"; journal: CustomJournal };
 
-/** Personal, Work, Content and any user-created custom journals on one page, switched at the top. */
+/** Personal journal and any user-created custom journals on one page, switched at the top. */
 export function Journals({ initial, initialRaw = null }: { initial: GroupTabName<"journals"> | null; initialRaw?: string | null }) {
   const { current, options, pick } = useGroupTab("journals", initial);
   const { archived } = useArchivedTabs();
@@ -49,7 +49,7 @@ export function Journals({ initial, initialRaw = null }: { initial: GroupTabName
     pick(value);
   };
 
-  const kind: NoteKind = activeCustom ? "custom" : (current.key as "personal" | "journal" | "content");
+  const kind: NoteKind = activeCustom ? "custom" : (current.key as "personal");
 
   const switcher = (
     <div className="journals-nav">

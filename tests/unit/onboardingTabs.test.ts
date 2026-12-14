@@ -39,10 +39,10 @@ describe("saveStartingTabs", () => {
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
-  it("remembers the picks first, then Weight and Nutrition", async () => {
+  it("remembers the exact picked tabs", async () => {
     await saveStartingTabs(["runs", "personal"]);
     const saved = rpcs.find((r) => r.fn === "update_onboarding");
-    expect(saved?.args.p_changes).toEqual({ tabs: ["runs", "personal", "weight", "nutrition"] });
+    expect(saved?.args.p_changes).toEqual({ tabs: ["runs", "personal"] });
   });
 
   it("says so, and remembers nothing, when a tab didn't save", async () => {
@@ -56,7 +56,7 @@ describe("startingPicks", () => {
   it("starts a first visit with no optional picks when no answers exist (Long Term is always on)", () => {
     expect(startingPicks([])).toEqual([]);
   });
-  it("brings back the last picks, without the always-on tabs", () => {
-    expect(startingPicks(["runs", "personal", "weight", "nutrition"]).sort()).toEqual(["personal", "runs"]);
+  it("brings back the last picks, including Weight and Nutrition when picked", () => {
+    expect(startingPicks(["runs", "personal", "weight", "nutrition"]).sort()).toEqual(["nutrition", "personal", "runs", "weight"]);
   });
 });

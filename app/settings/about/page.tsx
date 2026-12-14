@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ScreenHeader, Segmented } from "@/components/ui";
 import {
   ABOUT_GENERAL, ABOUT_TABS, EDITS_MAX_BYTES, GENERAL_KEY, WATCH_KINDS,
-  aboutDefaults, aboutSections, aboutText, cleanEdits, editsBytes, maxFor, technicalSections, technicalText, watchKey,
+  aboutAllText, aboutDefaults, aboutSections, aboutText, cleanEdits, editsBytes, maxFor, technicalSections, technicalText, watchKey,
   type AboutEdits, type AboutWatchTab,
 } from "@/lib/about";
 import { ABOUT_TECHNICAL } from "@/lib/aboutTechnical";
@@ -30,6 +30,7 @@ export default function AboutPage() {
   const { edits, save } = useAboutEdits();
   const [watch, setWatch] = useState<AboutWatchTab[] | null | undefined>(undefined);
   const [copied, setCopied] = useState<"" | "Copied" | "Failed">("");
+  const [copiedAll, setCopiedAll] = useState<"" | "Copied" | "Failed">("");
   // Every editable key → its text in the boxes, while editing.
   const [draft, setDraft] = useState<AboutEdits | null>(null);
   const [saving, setSaving] = useState(false);
@@ -68,6 +69,16 @@ export default function AboutPage() {
       setCopied("Failed");
     }
     setTimeout(() => setCopied(""), 2000);
+  };
+
+  const copyAll = async () => {
+    try {
+      await navigator.clipboard.writeText(aboutAllText(sections, tech));
+      setCopiedAll("Copied");
+    } catch {
+      setCopiedAll("Failed");
+    }
+    setTimeout(() => setCopiedAll(""), 2000);
   };
 
   const startEditing = () => {
@@ -114,7 +125,17 @@ export default function AboutPage() {
     <main className="screen">
       <ScreenHeader title="About" back="/settings" stickyBack right={right} />
       {!draft && canSeeTechnical && (
-        <Segmented options={[{ value: "general", label: "General" }, { value: "technical", label: "Technical" }]} value={view} onChange={pickView} />
+        <>
+          <Segmented options={[{ value: "general", label: "General" }, { value: "technical", label: "Technical" }]} value={view} onChange={pickView} />
+          <div className="card list">
+            <button type="button" className="row" onClick={copyAll} disabled={loading}>
+              <span className="row-label">Copy full context</span>
+              <span className="row-value" style={{ color: copiedAll === "Failed" ? "var(--danger)" : copiedAll ? "var(--accent)" : undefined }}>
+                {copiedAll || "General + Technical"}
+              </span>
+            </button>
+          </div>
+        </>
       )}
       {error && <p role="alert" className="about-error">{error}</p>}
       {tooBig && <p role="alert" className="about-error">All your edits together are too long to save: shorten some.</p>}

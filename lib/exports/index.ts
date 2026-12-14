@@ -4,6 +4,7 @@
 
 import { aiassisted } from "./aiassisted";
 import { applications } from "./applications";
+import { beta_candidates } from "./beta_candidates";
 import { callbacks } from "./callbacks";
 import { chess } from "./chess";
 import { content } from "./content";
@@ -21,7 +22,7 @@ import { weight } from "./weight";
 
 export const EXPORTS = [
   weight, lifts, nutrition, runs, finances, applications, callbacks,
-  leetcode, sysdesign, aiassisted, personal, journal, content, longterm, chess, talos,
+  leetcode, sysdesign, aiassisted, personal, journal, content, longterm, chess, talos, beta_candidates,
 ] as const;
 
 export type ExportKey = (typeof EXPORTS)[number]["key"];

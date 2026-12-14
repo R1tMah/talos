@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   ABOUT_GENERAL, ABOUT_MAX, ABOUT_TABS, EDITS_MAX_BYTES, TECH_MAX, WATCH_KINDS,
-  aboutDefaults, aboutSections, aboutText, cleanEdits, editsBytes, maxFor, parseEdits, technicalSections, technicalText, watchKey,
+  aboutAllText, aboutDefaults, aboutSections, aboutText, cleanEdits, editsBytes, maxFor, parseEdits, technicalSections, technicalText, watchKey,
 } from "@/lib/about";
 import { ABOUT_TECHNICAL } from "@/lib/aboutTechnical";
 import { MODEL } from "@/lib/agent/run";
@@ -200,5 +200,14 @@ describe("about, technical view", () => {
 
   it("saves a Technical edit up to its own cap", () => {
     expect(cleanEdits({ "tech:undo": "x".repeat(TECH_MAX + 50) })["tech:undo"]).toHaveLength(TECH_MAX);
+  });
+
+  it("combines General and Technical into one full context document", () => {
+    const sections = aboutSections(new Set(["runs"]), []);
+    const tech = technicalSections({ "tech:undo": "Mine." });
+    const full = aboutAllText(sections, tech);
+    expect(full).toContain(aboutText(sections));
+    expect(full).toContain(technicalText(tech));
+    expect(full.indexOf("General:")).toBeLessThan(full.indexOf("# TALOS: how it works"));
   });
 });

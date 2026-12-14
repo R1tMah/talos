@@ -10,6 +10,8 @@ import { OWNER_ONLY_TABS } from "./ownerOnlyTabs";
  */
 export function shownExports(features: ReadonlySet<Feature> | null, owner: boolean | null): (typeof EXPORTS)[number][] {
   return EXPORTS.filter(
-    (e: ExportDef) => (!e.feature || shownUnlessOff(features, e.feature)) && (owner || !(e.archive && OWNER_ONLY_TABS.includes(e.archive))),
+    (e: ExportDef) =>
+      (!e.feature || shownUnlessOff(features, e.feature)) &&
+      (owner || (!e.ownerOnly && !(e.archive && OWNER_ONLY_TABS.includes(e.archive)))),
   );
 }

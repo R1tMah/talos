@@ -30,7 +30,7 @@ export default function TabsSettingsPage() {
         onToggle={(key, on) => setArchiving({ tab: key, label: tabLabel(key), archive: on })}
       />
       <p className="faint" style={{ fontSize: "var(--t-xs)", margin: "calc(-1 * var(--s-2)) var(--s-4) 0" }}>
-        Archived tabs move to the bottom of Tabs and chat won&rsquo;t log to them. Weight, Nutrition and Long Term always stay.
+        Archived tabs move to the bottom of Tabs and chat won&rsquo;t log to them. Long Term always stays.
       </p>
 
       {archiving && (

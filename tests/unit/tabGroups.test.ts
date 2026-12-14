@@ -23,14 +23,15 @@ async function lands(page: string, query: Record<string, string> = {}) {
 }
 
 describe("tab groups", () => {
-  it("Journals is Personal, Work, Content (Long Term is its own page); Recruiting is Applications, Callbacks", () => {
-    expect(GROUPS.journals.map((t) => t.tab)).toEqual(["personal", "work", "content"]);
+  it("Journals is Personal only (beside custom journals; Long Term is its own page); Recruiting is Applications, Callbacks", () => {
+    expect(GROUPS.journals.map((t) => t.tab)).toEqual(["personal"]);
     expect(GROUPS.recruiting.map((t) => t.tab)).toEqual(["applications", "callbacks"]);
     expect(GROUPS.interviews.map((t) => t.tab)).toEqual(["leetcode", "system-design", "ai-assisted", "behavioral"]);
   });
 
   it("reads only the group's own tab names from the URL", () => {
-    expect(groupTab("journals", "work")).toBe("work");
+    expect(groupTab("journals", "personal")).toBe("personal");
+    expect(groupTab("journals", "work")).toBeNull();
     expect(groupTab("journals", "journal")).toBeNull(); // the tab key isn't the URL name
     expect(groupTab("recruiting", "callbacks")).toBe("callbacks");
     expect(groupTab("recruiting", "work")).toBeNull();
@@ -46,8 +47,8 @@ describe("tab groups", () => {
 
 describe("old addresses redirect", () => {
   it("each moved notepad and page lands on its tab", async () => {
-    expect(await lands("@/app/tabs/content/page")).toBe("/tabs/journals?tab=content");
-    expect(await lands("@/app/tabs/journal/page")).toBe("/tabs/journals?tab=work");
+    expect(await lands("@/app/tabs/content/page")).toBe("/tabs/journals");
+    expect(await lands("@/app/tabs/journal/page")).toBe("/tabs/journals");
     expect(await lands("@/app/tabs/personal/page")).toBe("/tabs/journals?tab=personal");
     expect(await lands("@/app/tabs/callbacks/page")).toBe("/tabs/recruiting?tab=callbacks");
     expect(await lands("@/app/tabs/talos/page")).toBe("/settings/talos");

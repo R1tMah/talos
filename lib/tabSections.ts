@@ -5,10 +5,10 @@ import type { TabKey } from "./tabs";
  * accordions. Every key in ARCHIVABLE sits in exactly one section (tests/unit/tabSections.test.ts).
  */
 export const TAB_SECTIONS: { title: string; keys: TabKey[] }[] = [
-  { title: "Health", keys: ["runs"] },
+  { title: "Health", keys: ["weight", "nutrition", "runs"] },
   { title: "Recruiting", keys: ["applications", "callbacks"] },
   { title: "Interview prep", keys: ["leetcode", "sysdesign", "aiassisted", "behavioral"] },
-  { title: "Journals", keys: ["personal", "journal", "content"] },
+  { title: "Journals", keys: ["personal"] },
   { title: "Life", keys: ["chess", "learning", "experiences"] },
   { title: "TALOS", keys: ["talos"] },
 ];

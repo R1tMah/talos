@@ -16,8 +16,6 @@ export interface GroupTab {
 export const GROUPS = {
   journals: [
     { tab: "personal", key: "personal", label: "Personal" },
-    { tab: "work", key: "journal", label: "Work" },
-    { tab: "content", key: "content", label: "Content" },
   ],
   recruiting: [
     { tab: "applications", key: "applications", label: "Applications" },

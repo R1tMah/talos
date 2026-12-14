@@ -8,7 +8,7 @@ import { targetsProblem } from "@/lib/targetsProblem";
 
 /**
  * Nutrition's daily targets, filled from the maintenance calculator and editable, and a word
- * on Weight's unit. Both tabs are always on. Only the targets are saved.
+ * on Weight's unit. Only the targets are saved.
  */
 export function TargetsStep({ onDone }: { onDone: () => void }) {
   const { setTargets } = useOnboardingActions();

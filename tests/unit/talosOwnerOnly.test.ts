@@ -75,7 +75,7 @@ describe("Talos Improvements, the owner's alone", () => {
     expect(keys(false)).not.toContain("talos");
     expect(keys(null)).not.toContain("talos");
     expect(keys(true)).toContain("talos");
-    expect(keys(false).length).toBe(keys(true).length - 1);
+    expect(keys(true).filter((k) => !keys(false).includes(k))).toEqual(["journal", "content", "talos", "beta_candidates"]);
   });
 
   it("an archived owner-only tab tells anyone else where ideas go; the owner is told to unarchive", () => {

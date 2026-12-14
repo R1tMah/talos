@@ -105,8 +105,19 @@ describe("SeasonBanner and SeasonStep UI", () => {
       createElement(SeasonStep, { intents: ["job"], submitLabel: "Create season", onCancel: () => {}, onDone: () => {} }),
     );
     expect(html).toContain("Start a season");
+    expect(html).toContain(">Goals</button>");
+    expect(html).toContain(">Free text</button>");
     expect(html).toContain(">Create season</button>");
     expect(html).toContain(">Cancel</button>");
+  });
+
+  it("renders a single free-text Plan box when Free text mode is selected", () => {
+    const html = renderToStaticMarkup(
+      createElement(SeasonStep, { intents: ["job"], initialMode: "free", onDone: () => {} }),
+    );
+    expect(html).toContain(">Plan</span>");
+    expect(html).not.toContain(">Goals</span>");
+    expect(html).not.toContain("+ Add goal");
   });
 
   it("places SeasonBanner directly under Reminders and above the tab cards on /tabs", () => {

@@ -110,16 +110,20 @@ describe("1 & 2. Settings Advanced accordion and About Talos", () => {
     expect(ownerHtml.slice(0, ownerHtml.indexOf(">Advanced<"))).toContain("/settings/about");
   });
 
-  it("hides the Technical view toggle on About Talos from non-owners, and keeps it for the owner", () => {
+  it("hides the Technical view toggle and full context copy on About Talos from non-owners, and keeps them for the owner", () => {
     for (const owner of [false, null]) {
       state.owner = owner;
       const html = render(createElement(AboutPage));
       expect(html).not.toContain(">Technical<");
+      expect(html).not.toContain("Copy full context");
+      expect(render(createElement(SettingsPage))).not.toContain("Copy app context");
     }
     state.owner = true;
     const ownerHtml = render(createElement(AboutPage));
     expect(ownerHtml).toContain(">General<");
     expect(ownerHtml).toContain(">Technical<");
+    expect(ownerHtml).toContain("Copy full context");
+    expect(render(createElement(SettingsPage))).toContain("Copy app context");
   });
 });
 
@@ -246,5 +250,24 @@ describe("5, 6, 7. Honest Tabs list, Long Term always on, Chess archivable & sta
     expect(migration).toContain("insert into public.settings (user_id, archived_tabs) values (p_user, array['chess']) on conflict do nothing;");
     expect(migration).toContain("'google', 'plaid', 'portfolio', 'custom_tools'");
     expect(migration).toContain("array_remove(archived_tabs, 'longterm')");
+  });
+
+  it("Weight and Nutrition are archivable, Long Term stays always on, and Journals lists Personal only", () => {
+    expect(ARCHIVABLE.some((t) => t.key === "weight")).toBe(true);
+    expect(ARCHIVABLE.some((t) => t.key === "nutrition")).toBe(true);
+    expect(TAB_SECTIONS.find((s) => s.title === "Journals")?.keys).toEqual(["personal"]);
+
+    const tabsHtml = render(createElement(TabsSettingsPage));
+    expect(tabsHtml).toContain('aria-label="Weight on"');
+    expect(tabsHtml).toContain('aria-label="Nutrition on"');
+    expect(tabsHtml).toContain('aria-label="Personal Journal on"');
+    expect(tabsHtml).not.toContain("Work Journal");
+    expect(tabsHtml).not.toContain(">Content<");
+
+    const obTabsHtml = render(createElement(TabsStep, { saved: [], intents: [], onDone: () => {} }));
+    expect(obTabsHtml).toContain('aria-label="Weight on"');
+    expect(obTabsHtml).toContain('aria-label="Nutrition on"');
+    expect(obTabsHtml.match(/Always on/g)).toHaveLength(1);
+    expect(obTabsHtml).not.toContain("Work Journal");
   });
 });

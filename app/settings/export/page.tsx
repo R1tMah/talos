@@ -30,8 +30,8 @@ export default function ExportAllPage() {
     const base: ExportDef[] = [...shownExports(features, owner)];
     const customDefs = (customJournalRows ?? []).map(customJournalExport);
     if (!customDefs.length) return base;
-    const afterContent = base.findIndex((e) => e.key === "content");
-    const insertAt = afterContent >= 0 ? afterContent + 1 : base.length;
+    const afterJournals = base.findLastIndex((e) => e.group === "Journals");
+    const insertAt = afterJournals >= 0 ? afterJournals + 1 : base.length;
     base.splice(insertAt, 0, ...customDefs);
     return base;
   }, [features, owner, customJournalRows]);

@@ -232,3 +232,8 @@ export function technicalSections(edits: AboutEdits = {}): TechItem[] {
 export function technicalText(sections: TechItem[]) {
   return ["# TALOS: how it works", ...sections.map((s) => `## ${s.title}\n\n${s.text}`)].join("\n\n");
 }
+
+/** Both General and Technical context combined, for copying the full app context at once. */
+export function aboutAllText(sections: AboutSection[], tech: TechItem[]) {
+  return `${aboutText(sections)}\n\n---\n\n${technicalText(tech)}`;
+}

@@ -21,7 +21,9 @@ import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
 import { useFeatures } from "@/lib/features/useFeatures";
 import { useAiOff } from "@/lib/ai/useAiOff";
 import { FLAGS } from "@/lib/flags";
+import { buildAppContext } from "@/lib/buildAppContext";
 import { buildReviewPacket } from "@/lib/reviewPacket";
+import { copyPromise } from "@/lib/copyPromise";
 import { settingsApi, useSettings, type SettingsResult } from "@/lib/settingsData";
 import { targetsProblem } from "@/lib/targetsProblem";
 import { useIsOwner } from "@/lib/useIsOwner";
@@ -80,6 +82,7 @@ export default function SettingsPage() {
   const [edit, setEdit] = useState<Edit>(null);
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const [copy, setCopy] = useState<"" | "Copying…" | "Copied" | "Failed">("");
+  const [contextCopy, setContextCopy] = useState<"" | "Copying…" | "Copied" | "Failed">("");
   const [importing, setImporting] = useState(false);
   const [theme, setTheme] = useState<Theme>("dark");
   const { archived, failed: archivedFailed } = useArchivedTabs();
@@ -124,23 +127,22 @@ export default function SettingsPage() {
     await reload();
   };
 
-  // Both read Supabase when tapped. Safari only lets the clipboard be written during
-  // the tap, so the copy hands it a promise (ClipboardItem) instead of awaiting first.
-  const exportPacket = async () => {
-    setCopy("Copying…");
+  const runCopy = async (
+    build: () => Promise<string>,
+    set: (v: "" | "Copying…" | "Copied" | "Failed") => void,
+  ) => {
+    set("Copying…");
     try {
-      const text = buildReviewPacket();
-      if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
-        await navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then((t) => new Blob([t], { type: "text/plain" })) })]);
-      } else {
-        await navigator.clipboard.writeText(await text);
-      }
-      setCopy("Copied");
+      await copyPromise(build());
+      set("Copied");
     } catch {
-      setCopy("Failed");
+      set("Failed");
     }
-    setTimeout(() => setCopy(""), 2000);
+    setTimeout(() => set(""), 2000);
   };
+
+  const exportPacket = () => runCopy(buildReviewPacket, setCopy);
+  const copyAppContext = () => runCopy(buildAppContext, setContextCopy);
 
   if (!data) {
     return failed ? (
@@ -207,11 +209,20 @@ export default function SettingsPage() {
       <div className="card list">
         {FLAGS.onboarding && <Row label="Setup checklist" href="/settings/setup" />}
         {owner && <Row label="About Talos" href="/settings/about" />}
+        {owner && (
+          <button type="button" className="row" onClick={copyAppContext}>
+            <span className="row-label">Copy app context</span>
+            <span className="row-value" style={{ color: contextCopy === "Failed" ? "var(--danger)" : contextCopy ? "var(--accent)" : undefined }}>
+              {contextCopy || "General + Technical"}
+            </span>
+          </button>
+        )}
         <Row label="Home cards" href="/settings/cards" />
         {owner && <Row label="Talos Improvements" href="/settings/talos" />}
         {shownUnlessOff(features, "custom_tools") && <Row label="Custom tools" href="/settings/custom-tools" />}
         {owner && <Row label="Errors" href="/settings/errors" />}
         {owner && <Row label="Users" href="/settings/users" />}
+        {owner && <Row label="Beta candidates" href="/settings/beta-candidates" />}
         {FLAGS.onboarding && owner && <Row label="Invites" href="/settings/invites" />}
         {FLAGS.onboarding && owner && <Row label="Preview onboarding" href="/onboarding/preview" />}
       </div>

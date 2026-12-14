@@ -10,7 +10,7 @@ const EXAMPLES: Record<string, string> = {
   applications: "applied to Stripe, new grad SWE",
   callbacks: "got an OA from Datadog",
   journal: "work: shipped the login fix",
-  personal: "journal: good day, long walk after dinner",
+  personal: "personal: good day, long walk after dinner",
   content: "content idea: what I learned from 100 days of logging",
   spending: "spent $14 on lunch",
   subscriptions: "Spotify $11.99 a month",

@@ -105,3 +105,41 @@ Next code.
   `rg -l "function public.undoable_table" supabase/migrations`, and adds to it. Never
   rewrite it from memory.
 - **Soft delete only.** Rows get `deleted_at`. They're never removed.
+
+## Staging
+
+- **Two halves, neither a copy of prod.** The staging app (`https://talos-staging.vercel.app`,
+  Vercel deploys branch `staging`, behind Vercel Authentication) runs on prod's env vars and
+  **prod's database** on purpose: only the owner signs in there, so a code bug reaches only them.
+  It shows a STAGING strip because `NEXT_PUBLIC_ENV=staging` is set for that branch only. The
+  staging Supabase project (ref `hbniqpobabqmvfatavjf`; prod is `qneiloaifvvepvvyvvft`) has no app
+  on it: it exists to rehearse migrations. Its secrets are in the main checkout's gitignored
+  `.env.staging.local`, which isn't copied to worktrees. Never print or commit it.
+- **The flow, per change:**
+  1. Build on a branch.
+  2. If it has a migration, `npm run db:push:staging` (pushes to staging only, from a throwaway
+     workdir, so the repo stays linked to prod), then the relevant `scripts/check-*.mjs`. Those
+     that read Supabase env take `node --env-file=.env.staging.local`.
+  3. The owner pushes it to prod with `npx supabase db push`.
+  4. Merge the branch into `staging`, push, test on talos-staging.
+  5. Merge `staging` into `main`, push: that's prod.
+  Since the staging app shares prod's database, a migration is live for beta users from step 3,
+  under prod's current code.
+- **Before writing a migration, say in your progress notes which of these it does.** Each is live
+  for every user the moment it reaches prod:
+  1. rewrites a shared function (log, undo or settings writes: one definition serves all users);
+  2. changes RLS policies (one user could see another's journals, spending or bank data);
+  3. changes a pg_cron tick function (weekly email, push tick, letters, inbox scan, Plaid sync:
+     real emails and pushes within minutes);
+  4. backfills or updates existing rows (bypasses the actions log, so Undo can't reverse it);
+  5. changes sign-up provisioning (`provision_user`, the `auth.users` triggers: breaks every
+     invite);
+  6. adds constraints, drops or renames (breaks prod's current code, which is still running);
+  7. changes owner-only gates (`is_owner`, `*_owner_only`).
+  New tables, and nullable columns only new code uses, are safe.
+- **Keep prod's current code working.** Expand first, contract in a later release. Ship 2–4 in a
+  migration of their own, never bundled into a feature's.
+- **`npm run test:db` still targets prod** (the linked project). That's unchanged.
+- **Rebuilding staging from scratch needs `scripts/db-local/base.sql` first** (the tables made in
+  the dashboard). It also inserts a bare `auth.users` owner row that GoTrue can't see: the real
+  staging project had that row patched by hand.

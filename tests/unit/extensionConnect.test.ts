@@ -12,7 +12,9 @@ import { pingExtension } from "@/lib/extension/pingExtension";
 const dir = new URL("../../extension/", import.meta.url).pathname;
 const manifest = JSON.parse(readFileSync(`${dir}manifest.json`, "utf8"));
 const TOKEN = `talos_ext_${"ab".repeat(32)}`;
-const PROD = "https://talos-ap6p.vercel.app";
+const PROD = "https://t4l0s.vercel.app";
+const OLD_PROD = "https://talos-ap6p.vercel.app";
+const STAGING = "https://talos-staging.vercel.app";
 const LOCAL = "http://localhost:3000";
 
 describe("manifest", () => {
@@ -23,8 +25,8 @@ describe("manifest", () => {
     const hex = createHash("sha256").update(Buffer.from(manifest.key, "base64")).digest("hex").slice(0, 32);
     expect([...hex].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join("")).toBe(EXTENSION_ID);
   });
-  it("only production and the main checkout's dev server can message the extension", () => {
-    expect(manifest.externally_connectable).toEqual({ matches: [`${PROD}/*`, `${LOCAL}/*`] });
+  it("only production (and its old address), staging and the main checkout's dev server can message the extension", () => {
+    expect(manifest.externally_connectable).toEqual({ matches: [`${PROD}/*`, `${OLD_PROD}/*`, `${STAGING}/*`, `${LOCAL}/*`] });
   });
 });
 
@@ -32,7 +34,7 @@ describe("extension: onMessageExternal", () => {
   const storage = () => ({ set: vi.fn(async () => {}) });
 
   it("stores a valid token and the sender's origin, and replies ok", async () => {
-    for (const origin of [PROD, LOCAL]) {
+    for (const origin of [PROD, OLD_PROD, STAGING, LOCAL]) {
       const s = storage();
       expect(await handleExternal({ type: "connect", token: TOKEN, base: origin }, { origin }, s, "0.3.0")).toEqual({ ok: true, version: "0.3.0" });
       expect(s.set).toHaveBeenCalledWith({ base: origin, token: TOKEN });

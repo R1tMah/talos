@@ -4,7 +4,8 @@
       "Bash(git push *)",
       "Bash(git -C * push *)",
       "Bash(npm run ship*)",
-      "Bash(node scripts/ship.mjs*)"
+      "Bash(node scripts/ship.mjs*)",
+      "Bash(npx supabase db push*)"
     ]
   }
 }

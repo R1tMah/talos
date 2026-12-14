@@ -6,7 +6,7 @@
 //
 // The repo's own supabase/ stays linked to prod, and other sessions share it, so this links a
 // throwaway workdir instead: config.toml copied, migrations symlinked. There is deliberately no
-// prod twin: the owner pushes prod by hand.
+// prod twin: prod's migrations go through `npm run ship`.
 
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";

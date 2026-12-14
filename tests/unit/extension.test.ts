@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { decodeEntities, extractJob, fromJsonLd, fromTitle, isLinkedIn, isReadablePage, MAX_DESCRIPTION } from "../../extension/extract.js";
-import { DEFAULT_BASE, normalizeBase, validToken } from "../../extension/settings.js";
+import { ALLOWED_BASES, DEFAULT_BASE, normalizeBase, validToken } from "../../extension/settings.js";
 
 const dir = new URL("../../extension/", import.meta.url).pathname;
 const read = (f: string) => readFileSync(`${dir}${f}`, "utf8");
@@ -111,7 +111,9 @@ describe("LinkedIn (spec 12)", () => {
 describe("extension settings", () => {
   it("defaults to production, allows https anywhere and http only on localhost", () => {
     expect(normalizeBase("")).toBe(DEFAULT_BASE);
-    expect(DEFAULT_BASE).toBe("https://talos-ap6p.vercel.app");
+    expect(DEFAULT_BASE).toBe("https://t4l0s.vercel.app");
+    expect(normalizeBase("https://talos-staging.vercel.app/")).toBe("https://talos-staging.vercel.app");
+    expect(normalizeBase("https://talos-staging2.vercel.app")).toBeNull();
     expect(normalizeBase("http://localhost:3000/settings")).toBe("http://localhost:3000");
     expect(normalizeBase("https://talos.example.com/")).toBeNull();
     expect(normalizeBase("https://talos-ap6p.vercel.app/x?y")).toBe("https://talos-ap6p.vercel.app");
@@ -136,9 +138,9 @@ describe("manifest and permissions (spec 6)", () => {
     expect(manifest.optional_host_permissions).toBeUndefined();
     expect(manifest.description.length).toBeLessThanOrEqual(132);
   });
-  it("has no host permission beyond TALOS (production, and localhost for development) and Overleaf", () => {
+  it("has no host permission beyond TALOS (production, its old address, staging, and localhost for development) and Overleaf", () => {
     expect(manifest.host_permissions).toEqual([
-      "https://talos-ap6p.vercel.app/*", "http://localhost:3000/*", "https://*.overleaf.com/*", "https://*.overleafusercontent.com/*",
+      "https://t4l0s.vercel.app/*", "https://talos-ap6p.vercel.app/*", "https://talos-staging.vercel.app/*", "http://localhost:3000/*", "https://*.overleaf.com/*", "https://*.overleafusercontent.com/*",
     ]);
   });
   it("its one background worker is background.js; no content scripts, nothing web-accessible, no remote code", () => {
@@ -186,7 +188,7 @@ describe("privacy (spec 13, 14)", () => {
   });
   it("no analytics or third-party addresses", () => {
     for (const [f, src] of js) {
-      const urls = [...src.matchAll(/https?:\/\/[^\s"'`)]+/g)].map((m) => m[0]).filter((u) => !u.startsWith("https://talos-ap6p.vercel.app") && !u.startsWith("http://localhost"));
+      const urls = [...src.matchAll(/https?:\/\/[^\s"'`)]+/g)].map((m) => m[0]).filter((u) => !ALLOWED_BASES.some((b) => u.startsWith(b)));
       expect(urls, f).toEqual([]);
     }
   });

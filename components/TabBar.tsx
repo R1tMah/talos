@@ -9,7 +9,7 @@ import { rememberPage } from "@/lib/lastPage";
 import { useDesktopSetup } from "@/lib/onboarding/useDesktopSetup";
 import { useWorkoutClock } from "@/lib/workoutClock";
 import { useNavItems } from "./useNavItems";
-import { IconDumbbell, IconEye, IconGrid, IconSliders, IconTalos, IconUser, IconWallet } from "./Icons";
+import { IconDumbbell, IconEye, IconGrid, IconSliders, IconTalos, IconWallet } from "./Icons";
 
 /** Main tabs in bar order; SwipeNav moves between neighbours. useNavItems drops the ones switched off. */
 export const NAV_ITEMS = [
@@ -20,7 +20,6 @@ export const NAV_ITEMS = [
   { href: "/tabs", label: "TALOS", Icon: IconGrid, match: (p: string) => p.startsWith("/tabs") },
   { href: "/finances", label: "Finances", Icon: IconWallet, match: (p: string) => p.startsWith("/finances") },
   { href: "/settings", label: "Settings", Icon: IconSliders, match: (p: string) => p.startsWith("/settings") },
-  { href: "/account", label: "Account", Icon: IconUser, match: (p: string) => p.startsWith("/account") },
 ].filter((i) => i.href !== "/workout" || FLAGS.workout);
 
 /** Elapsed time from the stored start timestamp; the interval only triggers re-renders. */

@@ -183,10 +183,3 @@ export const IconPaperclip = (p: P) => (
     <path d="M20 11.5 12.6 18.9a5 5 0 0 1-7.1-7.1l7.8-7.8a3.3 3.3 0 0 1 4.7 4.7l-7.8 7.8a1.7 1.7 0 0 1-2.4-2.4l7.1-7.1" />
   </Base>
 );
-
-export const IconUser = (p: P) => (
-  <Base {...p}>
-    <circle cx="12" cy="8.5" r="3.5" />
-    <path d="M5.5 19.5c1.2-3 3.6-4.5 6.5-4.5s5.3 1.5 6.5 4.5" />
-  </Base>
-);

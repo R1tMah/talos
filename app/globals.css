@@ -651,7 +651,7 @@ html.kb-open .tabbar {
 
 .tab-icon {
   position: relative;
-  width: min(52px, 100%);
+  width: 52px;
   height: 28px;
   display: grid;
   place-items: center;

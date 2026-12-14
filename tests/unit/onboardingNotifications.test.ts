@@ -1,5 +1,5 @@
-// The notifications step: "Notifications on?" radio buttons, the nudge hour when Yes is
-// chosen, and a way forward (never an hour picker) where push can't work.
+// The notifications step: a "Notifications on" switch, the nudge hour when on, and a way
+// forward (never an hour picker) where push can't work.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -10,11 +10,12 @@ import { InstallScreen } from "@/components/onboarding/InstallScreen";
 import { NotificationsStep } from "@/components/onboarding/NotificationsStep";
 import { checklistText } from "@/lib/onboarding/checklistText";
 import { notificationsView } from "@/lib/onboarding/notificationsView";
+import { showInstallScreen } from "@/lib/onboarding/showInstallScreen";
 import { unblockSteps } from "@/lib/onboarding/unblockSteps";
 import { deviceState, type DeviceState } from "@/lib/push/deviceState";
 
-const show = (d: DeviceState | null, initialChoice?: "yes" | "no" | null) =>
-  renderToStaticMarkup(createElement(NotificationsStep, { onDone: () => {}, initialDevice: d, initialChoice }));
+const show = (d: DeviceState | null, initialOn?: boolean) =>
+  renderToStaticMarkup(createElement(NotificationsStep, { onDone: () => {}, initialDevice: d, initialOn }));
 const HOUR_PICKER = "<select";
 
 describe("notificationsView", () => {
@@ -29,45 +30,36 @@ describe("notificationsView", () => {
 });
 
 describe("NotificationsStep", () => {
-  it("shows a Notifications on? radio button with no hour picker until Yes is chosen", () => {
+  it("shows a Notifications on switch starting off, with no hour picker until turned on", () => {
     const html = show("off");
-    expect(html).toContain("Notifications on?");
-    expect(html).toMatch(/type="radio"[^>]*value="yes"/);
-    expect(html).toMatch(/type="radio"[^>]*value="no"/);
-    expect(html).not.toContain("checked");
+    expect(html).toContain("Notifications on");
+    expect(html).toMatch(/role="switch"[^>]*aria-checked="false"/);
     expect(html).not.toContain(HOUR_PICKER);
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>Continue/);
+    expect(html).toMatch(/<button type="button" class="btn btn-primary btn-block">Continue<\/button>/);
   });
 
-  it("lets them choose the time once Yes is selected", () => {
-    const html = show("off", "yes");
-    expect(html).toMatch(/<input[^>]*checked=""[^>]*value="yes"/);
+  it("lets them choose the time when the switch is on", () => {
+    const html = show("off", true);
+    expect(html).toMatch(/role="switch"[^>]*aria-checked="true"/);
     expect(html).toContain(HOUR_PICKER);
     expect(html).toContain("Nudge at");
     expect(html).toContain("9 PM");
     expect(html).toMatch(/<button type="button" class="btn btn-primary btn-block">Continue<\/button>/);
   });
 
-  it("hides the time picker and enables Continue when No is selected", () => {
-    const html = show("off", "no");
-    expect(html).toMatch(/<input[^>]*checked=""[^>]*value="no"/);
-    expect(html).not.toContain(HOUR_PICKER);
-    expect(html).toMatch(/<button type="button" class="btn btn-primary btn-block">Continue<\/button>/);
-  });
-
-  it("defaults Yes and shows the time picker when notifications are already on", () => {
+  it("defaults the switch on and shows the time picker when notifications are already on", () => {
     const html = show("on");
-    expect(html).toMatch(/<input[^>]*checked=""[^>]*value="yes"/);
+    expect(html).toMatch(/role="switch"[^>]*aria-checked="true"/);
     expect(html).toContain(HOUR_PICKER);
     expect(html).toContain("Nudge at");
     expect(html).toMatch(/<button type="button" class="btn btn-primary btn-block">Continue<\/button>/);
   });
 
-  it("never shows the hour picker or radio where notifications can't work, and always has a way on", () => {
+  it("never shows the hour picker or switch where notifications can't work, and always has a way on", () => {
     for (const d of ["blocked", "install", "unsupported"] as const) {
       const html = show(d);
       expect(html, d).not.toContain(HOUR_PICKER);
-      expect(html, d).not.toContain("Notifications on?");
+      expect(html, d).not.toContain('role="switch"');
       expect(html, d).toMatch(/Not now|Finish setup now|Continue/);
     }
   });
@@ -78,14 +70,14 @@ describe("NotificationsStep", () => {
     expect(html).toContain("Finish setup now");
   });
 
-  it("gives iPhone Safari the Home Screen steps, and the installed app shows the radio", () => {
+  it("gives iPhone Safari the Home Screen steps, and the installed app shows the switch", () => {
     const iphone = { ios: true, supported: true, permission: "default" as const, subscribed: false };
     const steps = ["In Safari, tap the 3 lines.", "Tap Share, then Add to Home Screen.", "Open Talos from your Home Screen."];
     const safari = show(deviceState({ ...iphone, standalone: false }));
     expect(safari).toContain("Notifications need the Home Screen app");
     for (const s of steps) expect(safari).toContain(`<li>${s}</li>`);
     const installed = show(deviceState({ ...iphone, standalone: true }));
-    expect(installed).toContain("Notifications on?");
+    expect(installed).toContain('role="switch"');
     expect(installed).not.toContain("Home Screen");
   });
 
@@ -93,8 +85,10 @@ describe("NotificationsStep", () => {
     expect(show("blocked")).toContain("Check again");
   });
 
-  it("disables Continue until the device has been read", () => {
-    expect(show(null)).toMatch(/<button[^>]*disabled[^>]*>Continue/);
+  it("disables the switch and Continue until the device has been read", () => {
+    const html = show(null);
+    expect(html).toMatch(/role="switch"[^>]*disabled/);
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Continue/);
   });
 });
 
@@ -108,6 +102,37 @@ describe("InstallScreen and checklist Home Screen steps", () => {
 
   it("uses the same 3-lines steps in the Home Screen checklist hint", () => {
     expect(checklistText.home_screen.hint).toContain("in Safari, tap the 3 lines, then Share, then Add to Home Screen");
+  });
+
+  it("shows a small Continue in the browser instead bypass at the bottom on phone browsers", () => {
+    for (const device of ["ios-safari", "ios-other", "android"] as const) {
+      const html = renderToStaticMarkup(createElement(InstallScreen, { device, onContinue: () => {} }));
+      expect(html, device).toContain('class="ob-link ob-bypass"');
+      expect(html, device).toContain("Continue in the browser instead");
+    }
+    const desktop = renderToStaticMarkup(createElement(InstallScreen, { device: "desktop", onContinue: () => {} }));
+    expect(desktop).not.toContain("ob-bypass");
+  });
+});
+
+describe("showInstallScreen", () => {
+  const base = { invite: false, hasOAuthReturn: false, next: "/" };
+
+  it("shows install instructions first on any phone browser, even without ?invite", () => {
+    for (const device of ["ios-safari", "ios-other", "android"] as const) {
+      expect(showInstallScreen({ ...base, device }), device).toBe(true);
+    }
+  });
+
+  it("skips install when already running installed, or on desktop without ?invite", () => {
+    expect(showInstallScreen({ ...base, device: "installed", invite: true })).toBe(false);
+    expect(showInstallScreen({ ...base, device: "desktop" })).toBe(false);
+    expect(showInstallScreen({ ...base, device: "desktop", invite: true })).toBe(true);
+  });
+
+  it("skips install for OAuth returns and connector OAuth consent", () => {
+    expect(showInstallScreen({ ...base, device: "ios-safari", hasOAuthReturn: true })).toBe(false);
+    expect(showInstallScreen({ ...base, device: "ios-safari", next: "/api/oauth/authorize?client_id=x" })).toBe(false);
   });
 });
 

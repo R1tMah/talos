@@ -94,7 +94,7 @@ export function InstallScreen({ device, onContinue }: { device: Exclude<Device, 
         <p>
           {device === "desktop"
             ? "Talos is built for your phone. On a computer, installing is optional."
-            : "Add Talos to your home screen, then open it from there."}
+            : "Add Talos to your home screen first, then open it from there so you only sign in once."}
         </p>
       </div>
 
@@ -156,9 +156,8 @@ export function InstallScreen({ device, onContinue }: { device: Exclude<Device, 
         </section>
       )}
 
-      {/* iPhone signup has to happen in the installed app: its storage is separate from Safari's. */}
-      {(device === "android" || installed) && (
-        <button type="button" className="ob-link" onClick={onContinue}>
+      {(device !== "desktop" || installed) && (
+        <button type="button" className="ob-link ob-bypass" onClick={onContinue}>
           Continue in the browser instead
         </button>
       )}

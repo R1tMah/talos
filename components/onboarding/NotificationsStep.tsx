@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { hourLabel } from "@/lib/onboarding/hourLabel";
 import { notificationsView } from "@/lib/onboarding/notificationsView";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
@@ -9,24 +9,24 @@ import type { DeviceState } from "@/lib/push/deviceState";
 import { homeScreenSteps } from "@/lib/push/homeScreenSteps";
 
 /**
- * Notifications on this device: asks "Notifications on?" via radio buttons and, when Yes is
- * picked, lets them choose the nudge hour; permission is requested on Continue when push isn't
- * on yet. Where push can't work yet it says how to fix that and asks no hour.
+ * Notifications on this device: a "Notifications on" switch and, when on, the nudge hour;
+ * permission is requested on Continue when push isn't on yet. Where push can't work yet it
+ * says how to fix that and asks no hour.
  */
 export function NotificationsStep({
   onDone,
   initialDevice = null,
-  initialChoice,
+  initialOn,
 }: {
   onDone: () => void;
   initialDevice?: DeviceState | null;
-  initialChoice?: "yes" | "no" | null;
+  initialOn?: boolean;
 }) {
   const { store, enablePush, readPushDevice } = useOnboardingActions();
-  const radioLabelId = useId();
   const [hour, setHour] = useState(21);
   const [device, setDevice] = useState<DeviceState | null>(initialDevice);
-  const [choice, setChoice] = useState<"yes" | "no" | null>(() => initialChoice ?? (initialDevice === "on" ? "yes" : null));
+  const [on, setOn] = useState(() => initialOn ?? initialDevice === "on");
+  const touched = useRef(initialOn !== undefined);
   const [steps, setSteps] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +35,7 @@ export function NotificationsStep({
     readPushDevice().then(
       (next) => {
         setDevice(next);
-        if (next === "on") setChoice((c) => c ?? "yes");
+        if (next === "on" && !touched.current) setOn(true);
         return next;
       },
       () => {
@@ -64,8 +64,7 @@ export function NotificationsStep({
 
   // Straight from the tap: iOS only shows the permission prompt for a user gesture.
   const submit = async () => {
-    if (choice === null) return;
-    if (choice === "no") return finish(null, device);
+    if (!on) return finish(null, device);
     setBusy(true);
     setError(null);
     let current = device;
@@ -148,35 +147,23 @@ export function NotificationsStep({
     <section className="card ob-card">
       <h2>Notifications</h2>
       <p className="ob-note">Talos can send you one nudge on days you haven&rsquo;t logged anything by your chosen time.</p>
-      <div className="ob-field" role="radiogroup" aria-labelledby={radioLabelId}>
-        <span id={radioLabelId} className="label">Notifications on?</span>
-        <div className="list ob-tabs">
-          <label className="row ob-radio">
-            <input
-              type="radio"
-              name="notifications-on"
-              value="yes"
-              checked={choice === "yes"}
-              onChange={() => setChoice("yes")}
-              disabled={busy}
-            />
-            <span className="row-label">Yes</span>
-          </label>
-          <label className="row ob-radio">
-            <input
-              type="radio"
-              name="notifications-on"
-              value="no"
-              checked={choice === "no"}
-              onChange={() => setChoice("no")}
-              disabled={busy}
-            />
-            <span className="row-label">No</span>
-          </label>
+      <div className="list ob-tabs">
+        <div className="row">
+          <span className="row-label">Notifications on</span>
+          <button
+            type="button"
+            role="switch"
+            className="switch"
+            aria-checked={on}
+            aria-label="Notifications on"
+            disabled={busy || view === "loading"}
+            onClick={() => {
+              touched.current = true;
+              setOn((v) => !v);
+            }}
+          />
         </div>
-      </div>
-      {choice === "yes" && (
-        <div className="list ob-tabs">
+        {on && (
           <label className="row">
             <span className="row-label">Nudge at</span>
             <select className="row-select" value={hour} onChange={(e) => setHour(Number(e.target.value))} disabled={busy}>
@@ -187,17 +174,17 @@ export function NotificationsStep({
               ))}
             </select>
           </label>
-        </div>
-      )}
+        )}
+      </div>
       {errorLine}
       <div className="ob-actions">
         <button
           type="button"
           className="btn btn-primary btn-block"
           onClick={submit}
-          disabled={busy || view === "loading" || choice === null}
+          disabled={busy || view === "loading"}
         >
-          {busy ? (choice === "yes" && device !== "on" ? "Asking…" : "Saving…") : "Continue"}
+          {busy ? (on && device !== "on" ? "Asking…" : "Saving…") : "Continue"}
         </button>
       </div>
     </section>

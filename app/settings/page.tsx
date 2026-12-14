@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { BackupRow } from "@/components/BackupRow";
-import { AccountSection } from "@/components/AccountSection";
 import { ApplicationsImport } from "@/components/ApplicationsImport";
 import { FeatureSwitches } from "@/components/FeatureSwitches";
 import { FeedbackRows } from "@/components/FeedbackRows";
@@ -288,8 +287,6 @@ export default function SettingsPage() {
         <Row label="API usage" href="/settings/api-usage" />
         {!owner && <Row label="About Talos" href="/settings/about" />}
       </Group>
-
-      <AccountSection />
 
       {edit === "targets" && (
         <FormSheet

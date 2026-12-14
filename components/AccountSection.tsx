@@ -9,11 +9,11 @@ import { clearUserStorage } from "@/lib/account/clearUserStorage";
 import { createClient } from "@/utils/supabase/client";
 
 /**
- * Settings > Account: Sign out, for everyone, and Delete account. Delete is hidden from the owner
+ * Account actions: Sign out, for everyone, and Delete account. Delete is hidden from the owner
  * (the server refuses the owner too) and while it's unknown whether this is the owner. The user
  * types DELETE; a failure says what's still there and the same button tries again.
  */
-export function AccountSection() {
+export function AccountSection({ heading = "Account" }: { heading?: string | null } = {}) {
   const [owner, setOwner] = useState<boolean | null>(null);
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -59,7 +59,7 @@ export function AccountSection() {
 
   return (
     <>
-      <span className="label group-title">Account</span>
+      {heading && <span className="label group-title">{heading}</span>}
       <div className="card list">
         <button type="button" className="row" onClick={signOut} disabled={signingOut}>
           <span className="row-label">{signingOut ? "Signing out…" : "Sign out"}</span>

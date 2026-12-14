@@ -53,6 +53,10 @@ vi.mock("@/components/WeeklyEmailSettings", () => ({ WeeklyEmailSettings: () => 
 vi.mock("@/components/ExportButton", () => ({ ExportButton: () => null }));
 
 const { default: SettingsPage } = await import("@/app/settings/page");
+const { default: AdvancedSettingsPage } = await import("@/app/settings/advanced/page");
+const { default: ApplicationsSettingsPage } = await import("@/app/settings/applications/page");
+const { default: FeaturesSettingsPage } = await import("@/app/settings/features/page");
+const { default: TalosAppPage } = await import("@/app/settings/app/page");
 const { default: AboutPage } = await import("@/app/settings/about/page");
 const { default: TabsSettingsPage } = await import("@/app/settings/tabs/page");
 const { default: InboxSettingsPage } = await import("@/app/settings/inbox/page");
@@ -81,33 +85,37 @@ beforeEach(() => {
   state.archived = new Set(["chess", "talos", "learning", "behavioral"]);
 });
 
-describe("1 & 2. Settings Advanced accordion and About Talos", () => {
-  it("moves Chat rows into an Advanced accordion near the bottom for everyone", () => {
+describe("1 & 2. Settings multi-page sections, Advanced, and About Talos", () => {
+  it("groups Settings into clickable section headers linking to dedicated pages, with Chat rows in Advanced", () => {
+    const html = render(createElement(SettingsPage));
+    for (const href of [
+      "/settings/account", "/settings/targets", "/settings/logging", "/settings/tabs",
+      "/settings/eod", "/settings/appearance", "/settings/notifications", "/settings/weekly-email",
+      "/settings/features", "/settings/applications", "/settings/app", "/settings/help",
+      "/settings/data", "/settings/advanced",
+    ]) {
+      expect(html).toContain(`href="${href}"`);
+    }
+    expect(html.indexOf(">Advanced<")).toBeGreaterThan(html.indexOf(">Data<"));
+
     for (const owner of [false, true]) {
       state.owner = owner;
-      const html = render(createElement(SettingsPage));
-      expect(html).not.toContain(">Chat<");
-      const advIdx = html.indexOf(">Advanced<");
-      expect(advIdx).toBeGreaterThan(html.indexOf(">Data<"));
-      const advSlice = html.slice(advIdx);
+      const adv = render(createElement(AdvancedSettingsPage));
+      expect(adv).not.toContain(">Chat<");
       for (const label of ["Auto-save confidence", "Timezone", "/settings/chat-history", "/settings/api-usage"]) {
-        expect(advSlice).toContain(label);
+        expect(adv).toContain(label);
       }
     }
   });
 
   it("puts About Talos inside Advanced for non-owners, and keeps it in Talos for the owner", () => {
     state.owner = false;
-    const userHtml = render(createElement(SettingsPage));
-    const userAdv = userHtml.slice(userHtml.indexOf(">Advanced<"));
-    expect(userAdv).toContain("/settings/about");
-    expect(userHtml.slice(0, userHtml.indexOf(">Advanced<"))).not.toContain("/settings/about");
+    expect(render(createElement(AdvancedSettingsPage))).toContain("/settings/about");
+    expect(render(createElement(TalosAppPage))).not.toContain("/settings/about");
 
     state.owner = true;
-    const ownerHtml = render(createElement(SettingsPage));
-    const ownerAdv = ownerHtml.slice(ownerHtml.indexOf(">Advanced<"));
-    expect(ownerAdv).not.toContain("/settings/about");
-    expect(ownerHtml.slice(0, ownerHtml.indexOf(">Advanced<"))).toContain("/settings/about");
+    expect(render(createElement(AdvancedSettingsPage))).not.toContain("/settings/about");
+    expect(render(createElement(TalosAppPage))).toContain("/settings/about");
   });
 
   it("hides the Technical view toggle and full context copy on About Talos from non-owners, and keeps them for the owner", () => {
@@ -116,14 +124,14 @@ describe("1 & 2. Settings Advanced accordion and About Talos", () => {
       const html = render(createElement(AboutPage));
       expect(html).not.toContain(">Technical<");
       expect(html).not.toContain("Copy full context");
-      expect(render(createElement(SettingsPage))).not.toContain("Copy app context");
+      expect(render(createElement(TalosAppPage))).not.toContain("Copy app context");
     }
     state.owner = true;
     const ownerHtml = render(createElement(AboutPage));
     expect(ownerHtml).toContain(">General<");
     expect(ownerHtml).toContain(">Technical<");
     expect(ownerHtml).toContain("Copy full context");
-    expect(render(createElement(SettingsPage))).toContain("Copy app context");
+    expect(render(createElement(TalosAppPage))).toContain("Copy app context");
   });
 });
 
@@ -136,18 +144,17 @@ describe("3. Google is owner-only and degrades cleanly", () => {
   it("hides Google switches and Inbox updates from non-owners in Settings, while keeping Weekly email for everyone", () => {
     state.owner = false;
     state.features = new Set();
-    const html = render(createElement(SettingsPage));
-    expect(html).not.toContain("Google (Inbox scan");
-    expect(html).not.toContain("/settings/inbox");
-    expect(html).toContain("/settings/weekly-email");
+    expect(render(createElement(FeaturesSettingsPage))).not.toContain("Google (Inbox scan");
+    expect(render(createElement(ApplicationsSettingsPage))).not.toContain("/settings/inbox");
+    expect(render(createElement(SettingsPage))).toContain("/settings/weekly-email");
 
     state.owner = true;
     state.features = new Set(["google"]);
-    const ownerHtml = render(createElement(SettingsPage));
-    expect(ownerHtml).toContain("Google (Inbox scan, Calendar)");
-    expect(ownerHtml).not.toContain("Google (Inbox scan, Calendar, emails)");
-    expect(ownerHtml).toContain("/settings/inbox");
-    expect(ownerHtml).toContain("/settings/weekly-email");
+    const featHtml = render(createElement(FeaturesSettingsPage));
+    expect(featHtml).toContain("Google (Inbox scan, Calendar)");
+    expect(featHtml).not.toContain("Google (Inbox scan, Calendar, emails)");
+    expect(render(createElement(ApplicationsSettingsPage))).toContain("/settings/inbox");
+    expect(render(createElement(SettingsPage))).toContain("/settings/weekly-email");
   });
 
   it("degrades Inbox settings cleanly when google is off, while Weekly email stays open", () => {

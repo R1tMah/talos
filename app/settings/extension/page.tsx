@@ -122,7 +122,7 @@ export default function ExtensionSettingsPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Extension" back="/settings" />
+      <ScreenHeader title="Extension" back="/settings/applications" />
 
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: "0 var(--s-4)" }}>
         The &ldquo;Send this job to TALOS&rdquo; Chrome extension saves a job posting&rsquo;s link, company, role and description

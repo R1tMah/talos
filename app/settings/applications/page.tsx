@@ -1,0 +1,24 @@
+"use client";
+
+import { SettingsRow } from "@/components/SettingsRow";
+import { ScreenHeader } from "@/components/ui";
+import { useAiOff } from "@/lib/ai/useAiOff";
+import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
+import { useFeatures } from "@/lib/features/useFeatures";
+
+/** Settings > Applications: inbox updates (owner with Google + AI), resumes, and Chrome extension. */
+export default function ApplicationsSettingsPage() {
+  const features = useFeatures();
+  const aiOff = useAiOff() === true;
+
+  return (
+    <main className="screen">
+      <ScreenHeader title="Applications" back="/settings" />
+      <div className="card list">
+        {!aiOff && shownUnlessOff(features, "google") && <SettingsRow label="Inbox updates" href="/settings/inbox" />}
+        <SettingsRow label="Resumes" href="/settings/resumes" />
+        <SettingsRow label="Extension" href="/settings/extension" />
+      </div>
+    </main>
+  );
+}

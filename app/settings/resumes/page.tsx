@@ -10,7 +10,7 @@ import { resumeHref } from "@/lib/resumeTab";
 export default function ResumeSettingsPage() {
   return (
     <main className="screen">
-      <ScreenHeader title="Resumes" back="/settings" />
+      <ScreenHeader title="Resumes" back="/settings/applications" />
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
         Your base resumes, the bullet bank, templates, the Copy as prompt wording and resume files are all in Recruiting › Resume.
       </p>

@@ -65,7 +65,7 @@ export default function CustomToolsPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Custom tools" back="/settings" />
+      <ScreenHeader title="Custom tools" back="/settings/app" />
 
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: "0 var(--s-4)" }}>
         Tools Claude wrote for the TALOS connector when you asked for something it couldn&rsquo;t do. A new tool or version does

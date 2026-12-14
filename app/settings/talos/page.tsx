@@ -12,10 +12,10 @@ export default function Page() {
   if (!owner) {
     return (
       <main className="screen">
-        <ScreenHeader title="Talos Improvements" back="/settings" />
+        <ScreenHeader title="Talos Improvements" back="/settings/app" />
         <EmptyState text="Send ideas for TALOS from Settings > Help > Send feedback." />
       </main>
     );
   }
-  return <NotepadScreen kind="talos" title="Talos Improvements" checkable back="/settings" />;
+  return <NotepadScreen kind="talos" title="Talos Improvements" checkable back="/settings/app" />;
 }

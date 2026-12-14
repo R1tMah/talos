@@ -68,9 +68,9 @@ describe("old addresses redirect", () => {
     expect(debrief).toContain('const LIST = "/tabs/recruiting?tab=callbacks"');
   });
 
-  it("Talos Improvements lives in Settings", () => {
+  it("Talos Improvements lives in Settings > Talos", () => {
     expect(ARCHIVABLE.find((t) => t.key === "talos")?.href).toBe("/settings/talos");
-    expect(readFileSync("app/settings/page.tsx", "utf8")).toContain('href="/settings/talos"');
+    expect(readFileSync("app/settings/app/page.tsx", "utf8")).toContain('href="/settings/talos"');
   });
 });
 

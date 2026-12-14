@@ -34,6 +34,7 @@ vi.mock("@/components/MockModelSettings", () => ({ MockModelSettings: () => "MOC
 vi.mock("@/lib/agent/server", () => ({ sessionUser: async () => state.session, userDb: async () => null }));
 
 const { default: SettingsPage } = await import("@/app/settings/page");
+const { default: BehavioralMocksSettingsPage } = await import("@/app/settings/behavioral-mocks/page");
 const { default: HomeCardsPage } = await import("@/app/settings/cards/page");
 const { TabSections } = await import("@/components/TabSections");
 const { InterviewsHub } = await import("@/app/tabs/interviews/InterviewsHub");
@@ -107,9 +108,12 @@ describe("Learning and Behavioral Mocks, the owner's alone", () => {
   });
 
   it("Settings hides the mock model picker and the Learning home card from anyone else", () => {
-    expect(as(false, createElement(SettingsPage))).not.toContain("MOCK-MODEL-SETTINGS");
-    expect(as(null, createElement(SettingsPage))).not.toContain("MOCK-MODEL-SETTINGS");
-    expect(as(true, createElement(SettingsPage))).toContain("MOCK-MODEL-SETTINGS");
+    expect(as(false, createElement(SettingsPage))).not.toContain("/settings/behavioral-mocks");
+    expect(as(null, createElement(SettingsPage))).not.toContain("/settings/behavioral-mocks");
+    expect(as(true, createElement(SettingsPage))).toContain("/settings/behavioral-mocks");
+    expect(as(false, createElement(BehavioralMocksSettingsPage))).not.toContain("MOCK-MODEL-SETTINGS");
+    expect(as(null, createElement(BehavioralMocksSettingsPage))).not.toContain("MOCK-MODEL-SETTINGS");
+    expect(as(true, createElement(BehavioralMocksSettingsPage))).toContain("MOCK-MODEL-SETTINGS");
     expect(visibleHomeCards(false).map((c) => c.key)).not.toContain("learning");
     expect(as(false, createElement(HomeCardsPage))).not.toContain("/settings/cards/learning");
     expect(as(true, createElement(HomeCardsPage))).toContain("/settings/cards/learning");

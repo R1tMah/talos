@@ -29,7 +29,7 @@ export default function ApiUsagePage() {
   if (!rows) {
     return failed ? (
       <main className="screen">
-        <ScreenHeader title="API usage" back="/settings" />
+        <ScreenHeader title="API usage" back="/settings/advanced" />
         <p role="alert" className="muted">
           Failed.{" "}
           <button type="button" className="btn btn-sm" onClick={reload}>

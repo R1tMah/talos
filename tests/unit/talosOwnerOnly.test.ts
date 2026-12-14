@@ -30,6 +30,7 @@ vi.mock("@/components/FeedbackRows", () => ({ FeedbackRows: () => null }));
 vi.mock("@/components/MockModelSettings", () => ({ MockModelSettings: () => null }));
 
 const { default: SettingsPage } = await import("@/app/settings/page");
+const { default: TalosAppPage } = await import("@/app/settings/app/page");
 const { TabSections } = await import("@/components/TabSections");
 const { shownExports } = await import("@/lib/shownExports");
 const { archivedMessage } = await import("@/lib/agent/archive");
@@ -45,12 +46,11 @@ const as = (owner: boolean | null, el: Parameters<typeof renderToStaticMarkup>[0
 const sections = () => createElement(TabSections, { isOn: () => true, onToggle: () => {} });
 
 describe("Talos Improvements, the owner's alone", () => {
-  it("Settings shows its row to the owner only, and counts only the tabs a user can see", () => {
-    expect(as(false, createElement(SettingsPage))).not.toContain("/settings/talos");
-    expect(as(null, createElement(SettingsPage))).not.toContain("/settings/talos");
-    const owner = as(true, createElement(SettingsPage));
-    expect(owner).toContain("/settings/talos");
-    expect(owner).toContain(`${ARCHIVABLE.length - 1} shown · 1 archived`);
+  it("Settings > Talos shows its row to the owner only, and Settings counts only the tabs a user can see", () => {
+    expect(as(false, createElement(TalosAppPage))).not.toContain("/settings/talos");
+    expect(as(null, createElement(TalosAppPage))).not.toContain("/settings/talos");
+    expect(as(true, createElement(TalosAppPage))).toContain("/settings/talos");
+    expect(as(true, createElement(SettingsPage))).toContain(`${ARCHIVABLE.length - 1} shown · 1 archived`);
     expect(as(false, createElement(SettingsPage))).toContain(`${OTHERS} shown · 0 archived`);
   });
 

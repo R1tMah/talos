@@ -28,7 +28,7 @@ vi.mock("@/components/FeedbackRows", () => ({ FeedbackRows: () => null }));
 vi.mock("@/components/MockModelSettings", () => ({ MockModelSettings: () => null }));
 
 const { default: BetaCandidatesPage } = await import("@/app/settings/beta-candidates/page");
-const { default: SettingsPage } = await import("@/app/settings/page");
+const { default: TalosAppPage } = await import("@/app/settings/app/page");
 const { betaCandidatesExport } = await import("@/lib/betaCandidatesExport");
 const { toCsv, toMarkdown } = await import("@/lib/exportTab");
 const { shownExports } = await import("@/lib/shownExports");
@@ -39,10 +39,10 @@ const as = (owner: boolean | null, el: Parameters<typeof renderToStaticMarkup>[0
 };
 
 describe("Beta candidates, owner-only", () => {
-  it("Settings shows its row to the owner only", () => {
-    expect(as(false, createElement(SettingsPage))).not.toContain("/settings/beta-candidates");
-    expect(as(null, createElement(SettingsPage))).not.toContain("/settings/beta-candidates");
-    expect(as(true, createElement(SettingsPage))).toContain("/settings/beta-candidates");
+  it("Settings > Talos shows its row to the owner only", () => {
+    expect(as(false, createElement(TalosAppPage))).not.toContain("/settings/beta-candidates");
+    expect(as(null, createElement(TalosAppPage))).not.toContain("/settings/beta-candidates");
+    expect(as(true, createElement(TalosAppPage))).toContain("/settings/beta-candidates");
   });
 
   it("the page shows an empty refusal to non-owners, a skeleton while loading, and the form + Export to the owner", () => {

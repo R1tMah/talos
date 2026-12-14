@@ -11,11 +11,11 @@ const ROLES = [
   { key: "grader", label: "Grader", hint: "Grades each answer" },
 ] as const;
 
-export function MockModelSettings() {
+export function MockModelSettings({ heading = "Behavioral mocks" }: { heading?: string | null } = {}) {
   const { models, failed, save } = useMockModels();
   return (
     <>
-      <span className="label group-title">Behavioral mocks</span>
+      {heading && <span className="label group-title">{heading}</span>}
       <div className="card list">
         {ROLES.map((r) => (
           <label key={r.key} className="row">

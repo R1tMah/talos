@@ -26,26 +26,24 @@ const render = async (step: string, kind: "phone" | "computer", firstLogAt: stri
 };
 
 describe("which screen each device gets", () => {
-  it("a phone turns on notifications at step 4, before the first log at 5", async () => {
+  it("a phone turns on notifications at step 4, sees laptop extras at 5, and logs last at step 6", async () => {
     const n = await render("notifications", "phone");
     expect(n).toContain("<i>NotificationsStep</i>");
     expect(n).toContain('aria-label="Step 4 of 6"');
+    const l = await render("finish", "phone");
+    expect(l).toContain("<i>FinishOnLaptopStep</i>");
+    expect(l).toContain('aria-label="Step 5 of 6"');
     const f = await render("first_log", "phone");
     expect(f).toContain("<i>FirstLogStep</i>");
-    expect(f).toContain('aria-label="Step 5 of 6"');
+    expect(f).toContain('aria-label="Step 6 of 6"');
   });
-  it("a computer logs first at step 4 of 5", async () => {
+  it("a computer sets up laptop tools at step 4 of 5 and logs last at step 5 of 5", async () => {
+    const p = await render("finish", "computer");
+    expect(p).toContain("<i>PhoneStep</i>");
+    expect(p).toContain('aria-label="Step 4 of 5"');
     const html = await render("first_log", "computer");
     expect(html).toContain("<i>FirstLogStep</i>");
-    expect(html).toContain('aria-label="Step 4 of 5"');
-  });
-  it("ends with Finish on your laptop on a phone, and the QR screen on a computer", async () => {
-    const p = await render("finish", "phone", "2026-12-13T10:00:00Z");
-    expect(p).toContain("<i>FinishOnLaptopStep</i>");
-    expect(p).toContain('aria-label="Step 6 of 6"');
-    const c = await render("finish", "computer", "2026-12-13T10:00:00Z");
-    expect(c).toContain("<i>PhoneStep</i>");
-    expect(c).toContain('aria-label="Step 5 of 5"');
+    expect(html).toContain('aria-label="Step 5 of 5"');
   });
   it("opens on What brings you here? for a new user, with no Back, on both kinds of device", async () => {
     for (const kind of ["phone", "computer"] as const) {
@@ -61,10 +59,9 @@ describe("which screen each device gets", () => {
     expect(html).not.toContain("SeasonStep");
     expect(html).toContain("ob-back");
   });
-  it("sends an old-order computer row at notifications that hasn't logged to the first log", async () => {
+  it("sends an old-order computer row at notifications to the computer setup screen", async () => {
     const html = await render("notifications", "computer");
-    expect(html).toContain("<i>FirstLogStep</i>");
-    expect(html).not.toContain("PhoneStep");
+    expect(html).toContain("<i>PhoneStep</i>");
   });
 });
 

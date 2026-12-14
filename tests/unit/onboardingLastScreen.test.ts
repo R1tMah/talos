@@ -18,9 +18,9 @@ import { checklistText } from "@/lib/onboarding/checklistText";
 import { laptopExtras } from "@/lib/onboarding/laptopExtras";
 import type { OnboardingState } from "@/lib/onboarding/types";
 
-const phone = (off: boolean) => {
+const phone = (off: boolean, firstLogAt: string | null = null) => {
   aiOff.current = off;
-  return renderToStaticMarkup(createElement(FinishOnLaptopStep, { state: { checklistDone: [] } as unknown as OnboardingState, onDone() {} }));
+  return renderToStaticMarkup(createElement(FinishOnLaptopStep, { state: { checklistDone: [], firstLogAt } as unknown as OnboardingState, onDone() {} }));
 };
 
 describe("laptopExtras", () => {
@@ -30,11 +30,11 @@ describe("laptopExtras", () => {
   });
 });
 
-describe("the phone's last screen", () => {
-  it("reads as optional and lists both, with Applications off", () => {
+describe("the phone's wrap-up screen", () => {
+  it("leads with bigger You're all set! first, then optional later-on-laptop features", () => {
     const html = phone(false);
-    expect(html).toContain("Also on a laptop (optional)");
-    expect(html).toContain("You’re all set. On a computer you can also:");
+    expect(html).toContain('<h1 class="ob-all-set">You’re all set!</h1>');
+    expect(html).toContain("If you want, later on a laptop you can also add these features:");
     expect(html).toContain(checklistText.connector.label);
     expect(html).toContain(checklistText.extension.label);
     expect(html).toContain("Copy link");
@@ -45,18 +45,29 @@ describe("the phone's last screen", () => {
     expect(html).not.toContain(checklistText.connector.label);
     expect(html).toContain(checklistText.extension.label);
   });
-  it("ends on a large Start using Talos", () => {
-    expect(phone(false)).toMatch(/class="[^"]*btn-primary[^"]*ob-start[^"]*"[^>]*>Start using Talos</);
+  it("ends on a large Log your first item button (or Start using Talos if already logged)", () => {
+    expect(phone(false)).toMatch(/class="[^"]*btn-primary[^"]*ob-start[^"]*"[^>]*>Log your first item</);
+    expect(phone(false, "2026-12-13T10:00:00Z")).toMatch(/class="[^"]*btn-primary[^"]*ob-start[^"]*"[^>]*>Start using Talos</);
     expect(phone(false)).not.toContain(">Done<");
   });
 });
 
-describe("the computer's last screen", () => {
-  it("reads as optional, keeps I'm on my phone, and ends on a large Start using Talos", () => {
+describe("the computer's setup screen", () => {
+  it("leads with You're all set!, offers MCP and Chrome extension setup inline, keeps I'm on my phone, and ends on Log your first item", () => {
+    aiOff.current = false;
     const html = renderToStaticMarkup(createElement(PhoneStep, { onDone() {}, onPhone() {} }));
+    expect(html).toContain('<h1 class="ob-all-set">You’re all set!</h1>');
+    expect(html).toContain("Claude or Gemini (MCP)");
+    expect(html).toContain("Chrome extension");
+    expect(html).toContain("Connect extension");
     expect(html).toContain("Also on your phone (optional)");
     expect(html).toContain("I’m on my phone");
-    expect(html).toMatch(/class="[^"]*ob-start[^"]*"[^>]*>Start using Talos</);
-    expect(html).not.toContain(">Done<");
+    expect(html).toMatch(/class="[^"]*ob-start[^"]*"[^>]*>Log your first item</);
+  });
+  it("hides MCP setup while AI is off, keeping Chrome extension setup", () => {
+    aiOff.current = true;
+    const html = renderToStaticMarkup(createElement(PhoneStep, { onDone() {}, onPhone() {} }));
+    expect(html).not.toContain("Claude or Gemini (MCP)");
+    expect(html).toContain("Chrome extension");
   });
 });

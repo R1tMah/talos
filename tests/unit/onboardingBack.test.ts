@@ -26,23 +26,23 @@ beforeEach(() => {
 });
 
 describe("previousScreen", () => {
-  it("goes back one screen at a time on a phone: intent ← tabs ← targets ← notifications ← first log ← finish on laptop", () => {
+  it("goes back one screen at a time on a phone: intent ← tabs ← targets ← notifications ← laptop ← first log", () => {
     expect(previousScreen("intent", "phone", SHAPE)).toBeNull();
     expect(previousScreen("tabs", "phone", SHAPE)).toBe("intent");
     expect(previousScreen("targets", "phone", SHAPE)).toBe("tabs");
     expect(previousScreen("notifications", "phone", SHAPE)).toBe("targets");
-    expect(previousScreen("first_log", "phone", SHAPE)).toBe("notifications");
-    expect(previousScreen("laptop", "phone", SHAPE)).toBe("first_log");
+    expect(previousScreen("laptop", "phone", SHAPE)).toBe("notifications");
+    expect(previousScreen("first_log", "phone", SHAPE)).toBe("laptop");
   });
   it("goes from tabs back to What brings you here? on a computer too", () => {
     expect(previousScreen("intent", "computer", SHAPE)).toBeNull();
     expect(previousScreen("tabs", "computer", SHAPE)).toBe("intent");
   });
-  it("goes from first log straight back to targets on a computer, which has no notifications", () => {
-    expect(previousScreen("first_log", "computer", SHAPE)).toBe("targets");
+  it("goes from computer setup straight back to targets on a computer, which has no notifications", () => {
+    expect(previousScreen("phone", "computer", SHAPE)).toBe("targets");
   });
-  it("goes from the phone QR screen back to first log on a computer", () => {
-    expect(previousScreen("phone", "computer", SHAPE)).toBe("first_log");
+  it("goes from first log back to computer setup on a computer", () => {
+    expect(previousScreen("first_log", "computer", SHAPE)).toBe("phone");
   });
   it("undoes what Continue does, for every screen after the first", () => {
     for (const kind of ["phone", "computer"] as const) {
@@ -50,9 +50,9 @@ describe("previousScreen", () => {
       for (const [i, s] of screens.entries()) expect(previousScreen(s, kind, SHAPE)).toBe(screens[i - 1] ?? null);
     }
   });
-  it("lists the screens in the stored steps' order, notifications before the first log", () => {
-    expect([...new Set(onboardingScreens("phone", SHAPE).map(screenStep))]).toEqual(["intent", "tabs", "notifications", "first_log", "finish"]);
-    expect([...new Set(onboardingScreens("computer", SHAPE).map(screenStep))]).toEqual(["intent", "tabs", "first_log", "finish"]);
+  it("lists the screens in the stored steps' order, finishing with first_log", () => {
+    expect([...new Set(onboardingScreens("phone", SHAPE).map(screenStep))]).toEqual(["intent", "tabs", "notifications", "finish", "first_log"]);
+    expect([...new Set(onboardingScreens("computer", SHAPE).map(screenStep))]).toEqual(["intent", "tabs", "finish", "first_log"]);
   });
 });
 

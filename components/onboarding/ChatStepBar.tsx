@@ -47,10 +47,10 @@ export function ChatStepBar({ kind, intents, logged, onNext, onBack }: {
       {logged ? (
         <div className="ob-chat-step-row">
           <span>
-            <b>Saved.</b> On to the next step…
+            <b>Saved.</b> You&rsquo;re all set!
           </span>
           <button type="button" className="btn btn-primary btn-sm" onClick={onNext}>
-            Next
+            Done
           </button>
         </div>
       ) : (

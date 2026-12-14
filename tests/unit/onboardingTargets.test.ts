@@ -38,24 +38,24 @@ const dots = (html: string) => html.match(/<div class="ob-progress".*?<\/div>/)!
 
 describe("the targets screen in the order", () => {
   it("is there for Get in shape, alone or with other answers", () => {
-    expect(onboardingScreens("phone", ["shape"])).toEqual(["intent", "tabs", "targets", "notifications", "first_log", "laptop"]);
-    expect(onboardingScreens("computer", ["job", "shape"])).toEqual(["intent", "tabs", "targets", "first_log", "phone"]);
+    expect(onboardingScreens("phone", ["shape"])).toEqual(["intent", "tabs", "targets", "notifications", "laptop", "first_log"]);
+    expect(onboardingScreens("computer", ["job", "shape"])).toEqual(["intent", "tabs", "targets", "phone", "first_log"]);
     expect(nextScreen("tabs", "phone", ["shape"], null)).toBe("targets");
   });
   it("is left out without it: the tab picker goes on to the next screen, and Back comes back to it", () => {
-    expect(onboardingScreens("phone", ["job"])).toEqual(["intent", "tabs", "notifications", "first_log", "laptop"]);
-    expect(onboardingScreens("computer", ["journal", "habits"])).toEqual(["intent", "tabs", "first_log", "phone"]);
+    expect(onboardingScreens("phone", ["job"])).toEqual(["intent", "tabs", "notifications", "laptop", "first_log"]);
+    expect(onboardingScreens("computer", ["journal", "habits"])).toEqual(["intent", "tabs", "phone", "first_log"]);
     expect(nextScreen("tabs", "phone", ["job"], null)).toBe("notifications");
-    expect(nextScreen("tabs", "computer", ["job"], null)).toBe("first_log");
+    expect(nextScreen("tabs", "computer", ["job"], null)).toBe("phone");
     expect(previousScreen("notifications", "phone", ["job"])).toBe("tabs");
-    expect(previousScreen("first_log", "computer", ["job"])).toBe("tabs");
-    expect(stepLabel("first_log", "phone", ["job"])).toBe("Step 4 of 5");
-    expect(stepLabel("phone", "computer", ["other"])).toBe("Step 4 of 4");
+    expect(previousScreen("phone", "computer", ["job"])).toBe("tabs");
+    expect(stepLabel("first_log", "phone", ["job"])).toBe("Step 5 of 5");
+    expect(stepLabel("phone", "computer", ["other"])).toBe("Step 3 of 4");
   });
   it("stays for a user with no answers saved, who got past the intent step before it existed", () => {
     expect(onboardingScreens("phone", [])).toContain("targets");
     expect(nextScreen("tabs", "computer", [], null)).toBe("targets");
-    expect(previousScreen("first_log", "computer", [])).toBe("targets");
+    expect(previousScreen("phone", "computer", [])).toBe("targets");
   });
 });
 
@@ -73,7 +73,7 @@ describe("OnboardingFlow", () => {
     await render("tabs", "computer", ["job"]);
     setStep.mockClear();
     await tabsDone.current!();
-    expect(setStep).toHaveBeenCalledWith("first_log");
+    expect(setStep).toHaveBeenCalledWith("finish");
 
     await render("tabs", "computer", ["shape"]);
     setStep.mockClear();

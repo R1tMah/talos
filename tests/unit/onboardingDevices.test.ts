@@ -35,17 +35,17 @@ describe("deviceKind", () => {
 });
 
 describe("onboardingScreens", () => {
-  it("starts with What brings you here? and gives a phone notifications before the first log, then Finish on your laptop", () => {
-    expect(onboardingScreens("phone", SHAPE)).toEqual(["intent", "tabs", "targets", "notifications", "first_log", "laptop"]);
+  it("starts with What brings you here? and puts laptop extras before the final first log on a phone", () => {
+    expect(onboardingScreens("phone", SHAPE)).toEqual(["intent", "tabs", "targets", "notifications", "laptop", "first_log"]);
   });
-  it("starts a computer with What brings you here? too, with no notifications, and the phone QR screen instead", () => {
-    expect(onboardingScreens("computer", SHAPE)).toEqual(["intent", "tabs", "targets", "first_log", "phone"]);
+  it("starts a computer with What brings you here? too, with no notifications, and computer setup before the final first log", () => {
+    expect(onboardingScreens("computer", SHAPE)).toEqual(["intent", "tabs", "targets", "phone", "first_log"]);
   });
 });
 
 describe("flowScreen", () => {
   const LOGGED = "2026-12-13T10:00:00Z";
-  it("shows the finish step as the laptop card on a phone and the QR screen on a computer", () => {
+  it("shows the finish step as the laptop card on a phone and the computer setup / QR screen on a computer", () => {
     expect(flowScreen("finish", "phone", false, LOGGED)).toBe("laptop");
     expect(flowScreen("finish", "computer", false, LOGGED)).toBe("phone");
   });
@@ -53,8 +53,8 @@ describe("flowScreen", () => {
     expect(flowScreen("notifications", "phone", false, null)).toBe("notifications");
     expect(flowScreen("notifications", "phone", false, LOGGED)).toBe("notifications");
   });
-  it("never skips the first log for an old-order row at notifications on a computer", () => {
-    expect(flowScreen("notifications", "computer", false, null)).toBe("first_log");
+  it("sends an old-order row at notifications on a computer to the computer setup screen", () => {
+    expect(flowScreen("notifications", "computer", false, null)).toBe("phone");
     expect(flowScreen("notifications", "computer", false, LOGGED)).toBe("phone");
   });
   it("keeps targets inside the tabs step, and has no screen for done", () => {
@@ -66,20 +66,20 @@ describe("flowScreen", () => {
 });
 
 describe("nextScreen", () => {
-  it("goes targets → notifications → first log → laptop → done on a phone", () => {
+  it("goes targets → notifications → laptop → first_log → done on a phone", () => {
     expect(nextScreen("targets", "phone", SHAPE, null)).toBe("notifications");
-    expect(nextScreen("notifications", "phone", SHAPE, null)).toBe("first_log");
-    expect(nextScreen("first_log", "phone", SHAPE, "2026-12-13T10:00:00Z")).toBe("laptop");
-    expect(nextScreen("laptop", "phone", SHAPE, null)).toBe("done");
+    expect(nextScreen("notifications", "phone", SHAPE, null)).toBe("laptop");
+    expect(nextScreen("laptop", "phone", SHAPE, null)).toBe("first_log");
+    expect(nextScreen("first_log", "phone", SHAPE, "2026-12-13T10:00:00Z")).toBe("done");
   });
-  it("goes targets → first log → QR → done on a computer", () => {
-    expect(nextScreen("targets", "computer", SHAPE, null)).toBe("first_log");
-    expect(nextScreen("first_log", "computer", SHAPE, null)).toBe("phone");
-    expect(nextScreen("phone", "computer", SHAPE, null)).toBe("done");
+  it("goes targets → phone → first_log → done on a computer", () => {
+    expect(nextScreen("targets", "computer", SHAPE, null)).toBe("phone");
+    expect(nextScreen("phone", "computer", SHAPE, null)).toBe("first_log");
+    expect(nextScreen("first_log", "computer", SHAPE, null)).toBe("done");
   });
   it("passes over the first log only once there is one", () => {
-    expect(nextScreen("notifications", "phone", SHAPE, "2026-12-13T10:00:00Z")).toBe("laptop");
-    expect(nextScreen("targets", "computer", SHAPE, "2026-12-13T10:00:00Z")).toBe("phone");
+    expect(nextScreen("laptop", "phone", SHAPE, "2026-12-13T10:00:00Z")).toBe("done");
+    expect(nextScreen("phone", "computer", SHAPE, "2026-12-13T10:00:00Z")).toBe("done");
   });
 });
 

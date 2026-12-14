@@ -13,31 +13,32 @@ const bar = (kind: "phone" | "computer", logged: boolean) =>
   renderToStaticMarkup(createElement(ChatStepBar, { kind, intents: SHAPE, logged, onNext() {}, onBack() {} }));
 
 describe("stepLabel", () => {
-  it("numbers first log 5 of 6 on a phone (after notifications) and 4 of 5 on a computer", () => {
-    expect(stepLabel("first_log", "phone", SHAPE)).toBe("Step 5 of 6");
+  it("numbers first log last: 6 of 6 on a phone and 5 of 5 on a computer", () => {
+    expect(stepLabel("first_log", "phone", SHAPE)).toBe("Step 6 of 6");
     expect(stepLabel("notifications", "phone", SHAPE)).toBe("Step 4 of 6");
-    expect(stepLabel("first_log", "computer", SHAPE)).toBe("Step 4 of 5");
-    expect(stepLabel("phone", "computer", SHAPE)).toBe("Step 5 of 5");
+    expect(stepLabel("laptop", "phone", SHAPE)).toBe("Step 5 of 6");
+    expect(stepLabel("phone", "computer", SHAPE)).toBe("Step 4 of 5");
+    expect(stepLabel("first_log", "computer", SHAPE)).toBe("Step 5 of 5");
   });
 });
 
 describe("ChatStepBar", () => {
   it("says which setup step this is, with the setup's dots up to it", () => {
     const html = bar("computer", false);
-    expect(html).toContain("<b>Step 4 of 5</b> · log anything below");
-    expect(html.match(/<span data-on="">/g)?.length).toBe(4);
-    expect(html.match(/<span><\/span>/g)?.length).toBe(1);
+    expect(html).toContain("<b>Step 5 of 5</b> · log anything below");
+    expect(html.match(/<span data-on="">/g)?.length).toBe(5);
+    expect(html.match(/<span><\/span>/g)).toBeNull();
     const phone = bar("phone", false);
-    expect(phone).toContain("<b>Step 5 of 6</b> · log anything below");
-    expect(phone.match(/<span data-on="">/g)?.length).toBe(5);
+    expect(phone).toContain("<b>Step 6 of 6</b> · log anything below");
+    expect(phone.match(/<span data-on="">/g)?.length).toBe(6);
   });
   it("is Chat-only without a connector branch", () => {
     expect(bar("phone", false)).not.toContain("Use Claude or Gemini");
   });
-  it("once logged, says it's moving on, with Next to go at once", () => {
+  it("once logged, celebrates finishing with Done to go straight in", () => {
     const html = bar("phone", true);
-    expect(html).toContain("On to the next step");
-    expect(html).toContain(">Next</button>");
+    expect(html).toContain("You’re all set!");
+    expect(html).toContain(">Done</button>");
     expect(html).not.toContain("log anything below");
   });
 });

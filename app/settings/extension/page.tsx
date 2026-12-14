@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ScreenHeader } from "@/components/ui";
 import { createClient } from "@/utils/supabase/client";
-import { connectExtension, type ConnectResult } from "@/lib/extension/connectExtension";
+import { connectNotice, connectWithSession } from "@/lib/extension/connectWithSession";
 import { pingExtension } from "@/lib/extension/pingExtension";
 import { sendToExtension } from "@/lib/extension/sendToExtension";
 import { FLAGS } from "@/lib/flags";
@@ -15,21 +15,6 @@ type TokenRow = { id: string; created_at: string; last_used_at: string | null; r
 
 const rpc = (f: string, a: object) =>
   (createClient().rpc as unknown as (f: string, a: object) => Promise<{ data: unknown; error: unknown }>)(f, a);
-
-const connectNotice = (r: ConnectResult): { text: string; ok: boolean } => {
-  switch (r.status) {
-    case "connected":
-      return { text: "Connected. The extension is signed in to this TALOS.", ok: true };
-    case "not_installed":
-      return { text: "The extension didn't answer. Check it's installed and turned on in this browser, then try again.", ok: false };
-    case "create_failed":
-      return { text: "Failed to create a token, so nothing was sent to the extension.", ok: false };
-    case "send_failed":
-      return r.revoked
-        ? { text: "The extension didn't take the token. That token was revoked; try again.", ok: false }
-        : { text: "The extension didn't take the token, and revoking it failed. Revoke the newest active token below, then try again.", ok: false };
-  }
-};
 
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "Never";
@@ -91,19 +76,7 @@ export default function ExtensionSettingsPage() {
     setBusy(true);
     setNotice(null);
     setFresh(null);
-    const result = await connectExtension({
-      send: sendToExtension,
-      createToken: async () => {
-        const { data, error } = await rpc("create_extension_token", {});
-        const out = data as { status?: string; token?: string; row?: { id?: string } } | null;
-        return error || out?.status !== "saved" || !out.token || !out.row?.id ? null : { id: out.row.id, token: out.token };
-      },
-      revokeToken: async (id) => {
-        const { data, error } = await rpc("revoke_extension_token", { p_id: id });
-        return !error && (data as { status?: string } | null)?.status === "saved";
-      },
-      base: window.location.origin,
-    });
+    const result = await connectWithSession(window.location.origin);
     setNotice(connectNotice(result));
     if (result.status === "connected") await markExtensionDone();
     if (result.status === "not_installed") setInstalled(null);

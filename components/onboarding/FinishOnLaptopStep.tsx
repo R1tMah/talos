@@ -51,8 +51,8 @@ export function FinishOnLaptopStep({ state, onDone }: { state: OnboardingState; 
 
   return (
     <section className="card ob-card">
-      <h2>Also on a laptop (optional)</h2>
-      <p className="ob-note">You&rsquo;re all set. On a computer you can also:</p>
+      <h1 className="ob-all-set">You&rsquo;re all set!</h1>
+      <p className="ob-note">If you want, later on a laptop you can also add these features:</p>
       <ChecklistRows items={items} facts={facts} links={false} />
       <div className="ob-actions">
         <button type="button" className="btn btn-block" onClick={copy}>
@@ -71,7 +71,7 @@ export function FinishOnLaptopStep({ state, onDone }: { state: OnboardingState; 
       )}
       <p className="ob-note">They&rsquo;re also in Settings → Setup checklist.</p>
       <button type="button" className="btn btn-primary btn-block ob-start" onClick={onDone}>
-        Start using Talos
+        {state.firstLogAt ? "Start using Talos" : "Log your first item"}
       </button>
     </section>
   );

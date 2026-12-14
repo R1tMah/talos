@@ -13,6 +13,7 @@ const nextConfig: NextConfig = {
   env: {
     // Stamped into Download backup's file, so it says which schema its rows came from.
     TALOS_LATEST_MIGRATION: readdirSync(`${process.cwd()}/supabase/migrations`).filter((f) => f.endsWith(".sql")).sort().at(-1)?.replace(/\.sql$/, "") ?? "",
+    NEXT_PUBLIC_COMMIT_SHA: process.env.VERCEL_GIT_COMMIT_SHA ?? "",
   },
 };
 

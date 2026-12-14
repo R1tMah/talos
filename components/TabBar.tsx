@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fmtClock } from "@/lib/date";
 import { FLAGS } from "@/lib/flags";
+import { isDoubleTap } from "@/lib/isDoubleTap";
 import { rememberPage } from "@/lib/lastPage";
 import { useDesktopSetup } from "@/lib/onboarding/useDesktopSetup";
 import { useWorkoutClock } from "@/lib/workoutClock";
@@ -40,13 +41,18 @@ export function TabBar() {
   const items = useNavItems();
   const hidden = path === "/login" || path === "/privacy" || path === "/terms" || path === "/onboarding";
   const { active: settingsDot } = useDesktopSetup(!hidden && !path.startsWith("/oauth"));
+  const lastTap = useRef<{ href: string; at: number } | null>(null);
   useEffect(() => rememberPage(path), [path]);
+  useEffect(() => {
+    lastTap.current = null;
+  }, [path]);
 
   if (hidden) return null;
 
   return (
     <nav className="tabbar" aria-label="Main">
       {items.map(({ href, label, Icon, match, primary }) => {
+        const active = match(path);
         const live = href === "/workout" && elapsed != null;
         const dot = live || (href === "/settings" && settingsDot);
         return (
@@ -54,8 +60,18 @@ export function TabBar() {
             key={href}
             href={href}
             className={`${primary ? "primary" : ""}${live ? " live" : ""}${href === "/finances" ? " tab-finances" : ""}`}
-            aria-current={match(path) ? "page" : undefined}
+            aria-current={active ? "page" : undefined}
             aria-label={live ? `Workout in progress, ${elapsed}` : dot ? "Settings, setup suggestions" : undefined}
+            onClick={(e) => {
+              const now = Date.now();
+              if (isDoubleTap(lastTap.current, href, active, now)) {
+                lastTap.current = null;
+                e.preventDefault();
+                window.location.reload();
+                return;
+              }
+              lastTap.current = active ? { href, at: now } : null;
+            }}
           >
             <span className="tab-icon">
               <Icon size={22} />

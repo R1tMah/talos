@@ -1,7 +1,9 @@
-import { type NextRequest } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/utils/supabase/middleware";
 
 export async function proxy(request: NextRequest) {
+  // Public build SHA check for PWA update detection; avoids racing session refresh on resume.
+  if (request.nextUrl.pathname === "/api/version") return NextResponse.next();
   return updateSession(request);
 }
 

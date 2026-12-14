@@ -218,7 +218,7 @@ describe("5, 6, 7. Honest Tabs list, Long Term always on, Chess archivable & sta
 
     const tabsHtml = render(createElement(TabsSettingsPage));
     expect(tabsHtml.match(/role="switch"/g)).toHaveLength(visible.length);
-    expect(tabsHtml).not.toContain('aria-label="Long Term on"');
+    expect(tabsHtml).not.toContain('aria-label="Seasons on"');
     expect(tabsHtml).not.toContain("Talos Improvements");
     expect(tabsHtml).not.toContain("Learning");
     expect(tabsHtml).not.toContain("Behavioral Mocks");
@@ -232,10 +232,10 @@ describe("5, 6, 7. Honest Tabs list, Long Term always on, Chess archivable & sta
     expect(longtermExport.archive).toBeUndefined();
 
     const longTermHtml = render(createElement(LongTermScreen));
-    expect(longTermHtml).not.toContain("Archive Long Term");
+    expect(longTermHtml).not.toContain("Archive Seasons");
 
     const obTabsHtml = render(createElement(TabsStep, { saved: [], intents: [], onDone: () => {} }));
-    expect(obTabsHtml).toContain("Long Term");
+    expect(obTabsHtml).toContain("Seasons");
     expect(obTabsHtml).toContain("Always on");
   });
 

@@ -52,7 +52,7 @@ export function TabsStep({ saved, intents, onDone }: { saved: string[]; intents:
           extra={{
             Life: {
               count: 1,
-              rows: [alwaysOnRow("Long Term")],
+              rows: [alwaysOnRow("Seasons")],
             },
           }}
         />

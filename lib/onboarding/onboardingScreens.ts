@@ -3,10 +3,9 @@ import type { DeviceKind, Intent } from "./types";
 
 /**
  * The signed-in screens, in order, for the progress dots and Back. Notifications come before
- * the first log, on phones only, and the last screen is what this device can set up for the
- * other one:
- * - a phone gets "Also on a laptop (optional)" (laptop);
- * - a computer gets a QR code for the phone (phone).
+ * device handoff/setup, on phones only, and logging the first item is always last:
+ * - a phone gets "You're all set" / later on a laptop (laptop), then first_log;
+ * - a computer gets "You're all set" / laptop setup + phone QR (phone), then first_log.
  * Targets has no stored step of its own (screenStep), so a reopen there lands on the tab picker,
  * and it's left out unless the answers ask for it (targetsShown).
  */
@@ -15,7 +14,7 @@ export function onboardingScreens(kind: DeviceKind, intents: readonly Intent[]):
   return targetsShown(intents) ? screens : screens.filter((s) => s !== "targets");
 }
 
-const PHONE = ["intent", "tabs", "targets", "notifications", "first_log", "laptop"] as const;
-const COMPUTER = ["intent", "tabs", "targets", "first_log", "phone"] as const;
+const PHONE = ["intent", "tabs", "targets", "notifications", "laptop", "first_log"] as const;
+const COMPUTER = ["intent", "tabs", "targets", "phone", "first_log"] as const;
 
 export type OnboardingScreen = (typeof PHONE)[number] | (typeof COMPUTER)[number];

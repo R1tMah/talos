@@ -1,3 +1,4 @@
+import { connectWithSession } from "@/lib/extension/connectWithSession";
 import { readPushDevice } from "@/lib/readPushDevice";
 import { settingsApi } from "@/lib/settingsData";
 import { subscribePush } from "@/lib/subscribePush";
@@ -17,6 +18,11 @@ export const realOnboardingActions: OnboardingActions = {
     const res = await fetch("/api/onboarding/email-link", { method: "POST" }).catch(() => null);
     const out = ((await res?.json().catch(() => null)) ?? {}) as { error?: string };
     return { ok: !!res?.ok, error: out.error };
+  },
+  async connectExtension() {
+    const result = await connectWithSession(window.location.origin);
+    if (result.status === "connected") await onboardingStore.tickChecklist(["extension"]).catch(() => {});
+    return result;
   },
   async openChat(say, push) {
     push(say ? `/?say=${encodeURIComponent(say)}` : "/");

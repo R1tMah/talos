@@ -1,3 +1,4 @@
+import type { ConnectResult } from "@/lib/extension/connectExtension";
 import type { SettingsResult } from "@/lib/settingsData";
 import type { DeviceState } from "@/lib/push/deviceState";
 import type { OnboardingStore } from "./types";
@@ -21,6 +22,8 @@ export interface OnboardingActions {
   readPushDevice(): Promise<DeviceState>;
   /** Emails the user the laptop link; false when it didn't send. */
   emailLink(): Promise<{ ok: boolean; error?: string }>;
+  /** Signs the Chrome extension in to this account (it mints a token), ticking it on the checklist once connected. */
+  connectExtension(): Promise<ConnectResult>;
   /** Goes to Chat to log the first entry, `say` filling its box. `push` is the router's. */
   openChat(say: string | undefined, push: (url: string) => void): Promise<void>;
 }

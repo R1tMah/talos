@@ -96,6 +96,41 @@
   font-weight: 600;
 }
 
+.ob-all-set {
+  margin: 0;
+  font-size: var(--t-2xl);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ob-setup-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.ob-setup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.ob-setup-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.ob-setup-title b {
+  font-size: var(--t-md);
+}
+
 .ob-note {
   margin: 0;
   font-size: var(--t-sm);
@@ -367,6 +402,7 @@
 }
 
 .ob-tick {
+  flex-shrink: 0;
   width: 22px;
   height: 22px;
   border-radius: 50%;
@@ -376,7 +412,8 @@
   justify-content: center;
 }
 
-.ob-checklist li[data-done] .ob-tick {
+.ob-checklist li[data-done] .ob-tick,
+.ob-tick[data-done] {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--bg);

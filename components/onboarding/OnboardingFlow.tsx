@@ -28,11 +28,11 @@ import { TargetsStep } from "./TargetsStep";
 
 /**
  * /onboarding: the signed-in steps, resumed wherever the store says this user is. The screens
- * depend on the device (onboardingScreens): a phone turns on notifications before the first
- * log and ends with Also on a laptop; a computer ends with Also on your phone, a QR code.
- * `initialKind` skips reading the device (tests and previews). In the owner's preview (the actions
- * say so) it starts on `initialScreen`, saves nothing, and finishing calls `onExit` instead of
- * going to TALOS.
+ * depend on the device (onboardingScreens): a phone turns on notifications, then sees laptop
+ * extras before the final first_log step; a computer sets up MCP/extension + phone QR before
+ * the final first_log step. `initialKind` skips reading the device (tests and previews). In the
+ * owner's preview (the actions say so) it starts on `initialScreen`, saves nothing, and
+ * finishing calls `onExit` instead of going to TALOS.
  */
 export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
   initialKind?: DeviceKind | null;
@@ -160,7 +160,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
       )}
       {screen === "notifications" && <NotificationsStep onDone={advance} />}
       {screen === "laptop" && <FinishOnLaptopStep state={state} onDone={advance} />}
-      {screen === "phone" && <PhoneStep onDone={advance} onPhone={() => setKind("phone")} />}
+      {screen === "phone" && <PhoneStep state={state} onDone={advance} onPhone={() => setKind("phone")} onRefresh={refresh} />}
     </main>
   );
 }

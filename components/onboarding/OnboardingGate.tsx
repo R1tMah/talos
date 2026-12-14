@@ -9,6 +9,7 @@ import { useAiOff } from "@/lib/ai/useAiOff";
 import { FLAGS } from "@/lib/flags";
 import { checklistCardShown } from "@/lib/onboarding/checklistCardShown";
 import { deviceKind } from "@/lib/onboarding/deviceKind";
+import { markArrival } from "@/lib/onboarding/markArrival";
 import { onboardingRedirect } from "@/lib/onboarding/onboardingRedirect";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
 import { secondPathOffer } from "@/lib/onboarding/secondPathOffer";
@@ -76,12 +77,17 @@ export function OnboardingGate() {
       await refresh();
       router.push("/onboarding");
     };
+    const finishFromChat = async () => {
+      markArrival(sessionStorage);
+      await refresh();
+      router.replace("/tabs");
+    };
     return (
       <ChatStepBar
         kind={kind}
         intents={state.intents}
         logged={logged}
-        onNext={toSetup}
+        onNext={finishFromChat}
         onBack={toSetup}
       />
     );

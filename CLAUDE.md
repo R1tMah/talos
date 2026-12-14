@@ -19,8 +19,9 @@ Next code.
 
 ## Git
 
-- **Never `git checkout` another branch in the main checkout.** Other Claude sessions may
-  share it. Inspect with `git show <branch>:<path>`, `git log` and `git diff a..b`, and do
+- **Never `git checkout` another branch in the main checkout, and never edit files there.** It
+  is only ever on `main` and clean. Other Claude sessions share it, and each works in its own
+  worktree. Inspect with `git show <branch>:<path>`, `git log` and `git diff a..b`, and do
   branch work in a worktree.
 - **Stage files by name, and check `git status` before committing.** `git add -A` sweeps
   in stray files, such as an `AGENTS.md` that `next dev` rewrote.
@@ -32,8 +33,8 @@ Next code.
   `staging`, never straight into `main`. `staging` reaches `main` only after the owner has
   checked talos-staging and says it's good, through `npm run ship` (see Staging). Merge in a
   temporary worktree (see above), and ask the owner before each merge and each push.
-- **`.claude/settings.json` makes `git push` and `npm run ship` ask the owner first** (permission
-  `ask` rules), in every Claude session. Don't route around them.
+- **`.claude/settings.json` makes `git push`, `npm run ship` and `npx supabase db push` ask the
+  owner first** (permission `ask` rules), in every Claude session. Don't route around them.
 
 ## Tools (scripts/)
 
@@ -87,8 +88,10 @@ Next code.
   but it reads live data. Don't write tests that depend on what's currently in the
   owner's data. For quick SQL checks, use a throwaway local Postgres instead.
   `DB_FILES=extension,weights npm run test:db` runs only those files (`-t` doesn't save time).
-- **Never write to the production database without the owner.** Migrations go up with
-  `npx supabase db push`, and the owner runs it.
+- **Never write to the production database without the owner.** Migrations reach prod only
+  through `npm run ship`, which the owner approves. Never a manual `npx supabase db push` from
+  the main checkout: it lacks staging's migration files and can hold other sessions'
+  uncommitted ones, which then land on prod.
 - **Never edit a migration that's already applied.** Fix forward in a new migration.
 - **A new migration's timestamp must be later than the last applied one.** `db push`
   refuses a pending migration dated before an applied one. Check the newest file in
@@ -139,15 +142,19 @@ Next code.
      so the repo stays linked to prod).
   3. Merge into `staging` and push (ask first). The owner tests new code and new schema
      together on talos-staging. Prod is untouched.
-  4. When the owner says it's good: the owner runs `npx supabase db push` (prod), then
-     `npm run ship`.
+  4. When the owner says it's good: `npm run ship`. It applies staging's migrations to prod,
+     then pushes `main`.
   A migration reaches beta users only after the owner has used it on staging, and just before
-  the code that needs it. Git pushes never apply migrations: only `db push` does.
+  the code that needs it. Git pushes never apply migrations: only `db push` does, and for prod
+  only ship runs it.
 - **`npm run ship` promotes `origin/staging` to `main`**, by fast-forward, only when local
-  `staging` is pushed, everything on `main` is already in `staging`, every migration new on
-  `staging` is applied to prod and prod has none `staging` lacks, and `tsc` plus the unit tests
-  pass on staging's tree (in a temporary worktree). `--dry-run` runs every check and stops before
-  the push. Claude runs it only when the owner says to ship. It never runs `db push`.
+  `staging` is pushed, everything on `main` is already in `staging`, prod has no migration
+  `staging` lacks (drift), and `tsc` plus the unit tests pass on staging's tree (in a temporary
+  worktree). Then, after one y/N, it runs `supabase db push` from that worktree (the exact sha
+  being shipped, linked to prod), confirms prod's migration list, and only then pushes `main`. If
+  it fails in between, it says what prod's database now has, and re-running continues.
+  `--dry-run` runs every check, lists what it would apply, and changes nothing. Claude runs it
+  only when the owner says to ship.
 - **CI** (`.github/workflows/ci.yml`, on push to `main` and `staging`, and on PRs): `tsc`, unit
   tests, every migration replayed into PGlite (`npm run db:replay`), and the local-DB checks
   (`npm run db:checks`). No secrets.
@@ -167,8 +174,8 @@ Next code.
   6. adds constraints, drops or renames (breaks prod's current code, which is still running);
   7. changes owner-only gates (`is_owner`, `*_owner_only`).
   New tables, and nullable columns only new code uses, are safe.
-- **Keep prod's current code working.** The owner's `db push` lands before `ship`, so prod's
-  old code runs on the new schema for a while. Expand first, contract in a later release. Ship
+- **Keep prod's current code working.** Ship applies migrations before it pushes `main`, so
+  prod's old code runs on the new schema for a while (longer if ship stops in between). Expand first, contract in a later release. Ship
   2–4 in a migration of their own, never bundled into a feature's.
 - **`npm run test:db` still targets prod** (the linked project).
 - **Rebuilding staging from scratch needs `scripts/db-local/base.sql` first** (the tables made in

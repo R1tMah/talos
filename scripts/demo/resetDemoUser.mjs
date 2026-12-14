@@ -1,3 +1,4 @@
+import { isStagingUrl } from "../lib/staging.mjs";
 import { OWNED_TABLES } from "./ownedTables.mjs";
 
 const OWNER_ID = "440421a2-aa8b-4990-875e-f1433dd8be01";
@@ -11,16 +12,23 @@ const LATER = new Set(["23503", "23514"]);
 const NO_SERVICE_KEY = new Set(["custom_tools", "extension_capture_actions", "extension_tokens"]);
 
 /**
- * Deletes every row the demo user owns, in every user-owned table, and nothing else: the
- * only filter ever passed is { user_id: demoId }. Refuses the owner's id, or no id at all,
- * before touching anything. `db.deleteRows(table, filter)` returns how many rows went.
+ * Deletes every row the demo user owns, in every user-owned table (or just `tables`), and
+ * nothing else: the only filter ever passed is { user_id: demoId }. Refuses no id at all, and
+ * the owner's id unless `ownerOn` is the staging project's URL (the owner's staging account,
+ * seeded with --staging --owner), before touching anything. `db.deleteRows(table, filter)`
+ * returns how many rows went.
+ * @param {{ deleteRows: (table: string, filter: { user_id: string }) => Promise<number> }} db
+ * @param {string | undefined} demoId
+ * @param {{ tables?: string[], ownerOn?: string }} [options]
  */
-export async function resetDemoUser(db, demoId) {
+export async function resetDemoUser(db, demoId, { tables = OWNED_TABLES, ownerOn } = {}) {
   if (typeof demoId !== "string" || !UUID.test(demoId)) throw new Error("Refusing to reset: no demo user id.");
-  if (demoId.toLowerCase() === OWNER_ID) throw new Error("Refusing to reset: that id is the owner's.");
+  if (demoId.toLowerCase() === OWNER_ID && !isStagingUrl(ownerOn)) throw new Error("Refusing to reset: that id is the owner's, and the target isn't staging.");
+  const unknown = tables.filter((t) => !OWNED_TABLES.includes(t));
+  if (unknown.length) throw new Error(`Refusing to reset: ${unknown.join(", ")} isn't a user-owned table.`);
 
   const deleted = {};
-  let left = OWNED_TABLES.filter((t) => !NO_SERVICE_KEY.has(t));
+  let left = tables.filter((t) => !NO_SERVICE_KEY.has(t));
   while (left.length) {
     const retry = [];
     let lastError = null;

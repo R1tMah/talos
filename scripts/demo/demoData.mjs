@@ -6,6 +6,7 @@
 // The person: Jordan Ellis, a new-grad software engineer job hunting in Chicago, finishing
 // a cut and moving to maintenance. Companies are invented.
 
+import { createHash } from "node:crypto";
 import { rng } from "./rng.mjs";
 
 export const DEMO_DAYS = 90;
@@ -160,7 +161,15 @@ const REMINDERS = [
 export function buildDemoData({ userId, today, seed = 20261210 }) {
   if (!userId) throw new Error("buildDemoData needs a userId");
   const rand = rng(seed);
-  const id = rand.uuid;
+  // Drawn from the same stream as the values, so those stay the same for every user, but
+  // mixed with the user id: two accounts seeded into one project can't collide on a key.
+  const id = () => {
+    const h = createHash("sha256").update(`${userId}:${rand.uuid()}`).digest("hex").slice(0, 32).split("");
+    h[12] = "4";
+    h[16] = ((parseInt(h[16], 16) & 0x3) | 0x8).toString(16);
+    const x = h.join("");
+    return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
+  };
   const start = addDays(today, -(DEMO_DAYS - 1));
   const days = Array.from({ length: DEMO_DAYS }, (_, i) => addDays(start, i));
   const maintainFrom = addDays(today, -27);

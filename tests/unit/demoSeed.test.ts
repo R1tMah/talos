@@ -19,6 +19,15 @@ describe("demo data", () => {
     expect(buildDemoData({ userId: DEMO, today: TODAY })).toEqual(data);
   });
 
+  it("gives another user the same values under different keys, so both fit in one project", () => {
+    const other = buildDemoData({ userId: OWNER, today: TODAY });
+    const ids = (d: typeof data) => d.tables.flatMap(([, rs]: [string, Row[]]) => rs.map((r) => r.id).filter((i): i is string => typeof i === "string"));
+    const mine = new Set(ids(data));
+    expect(ids(other).filter((i) => mine.has(i))).toEqual([]);
+    const weights = (d: typeof data) => (d.tables.find(([t]: [string, Row[]]) => t === "weights")?.[1] as Row[]).map((r) => r.weight_lb);
+    expect(weights(other)).toEqual(weights(data));
+  });
+
   it("gives every row the demo user's id", () => {
     const missing = data.tables.flatMap(([t, rs]: [string, Row[]]) => rs.filter((r) => r.user_id !== DEMO).map(() => t));
     expect(missing).toEqual([]);
@@ -102,6 +111,27 @@ describe("reset", () => {
   it.each([OWNER, OWNER.toUpperCase(), undefined, "", "not-a-uuid"])("refuses %s before touching anything", async (id) => {
     const db = recorder();
     await expect(resetDemoUser(db, id)).rejects.toThrow(/Refusing/);
+    expect(db.calls).toEqual([]);
+  });
+
+  it.each(["https://qneiloaifvvepvvyvvft.supabase.co", "https://hbniqpobabqmvfatavjf.supabase.co.example.com", "http://hbniqpobabqmvfatavjf.supabase.co", "", undefined])(
+    "refuses the owner when the target is %s",
+    async (ownerOn) => {
+      const db = recorder();
+      await expect(resetDemoUser(db, OWNER, { tables: ["food_log"], ownerOn })).rejects.toThrow(/owner's/);
+      expect(db.calls).toEqual([]);
+    },
+  );
+
+  it("resets the owner on staging, only in the tables given", async () => {
+    const db = recorder();
+    await resetDemoUser(db, OWNER, { tables: ["settings", "food_log"], ownerOn: "https://hbniqpobabqmvfatavjf.supabase.co" });
+    expect(db.calls).toEqual([{ table: "settings", filter: { user_id: OWNER } }, { table: "food_log", filter: { user_id: OWNER } }]);
+  });
+
+  it("refuses a table that isn't user-owned", async () => {
+    const db = recorder();
+    await expect(resetDemoUser(db, DEMO, { tables: ["food_log", "lc_catalog"] })).rejects.toThrow(/lc_catalog/);
     expect(db.calls).toEqual([]);
   });
 

@@ -12,7 +12,7 @@ export default function InboxSettingsPage() {
   const googleOff = !shownUnlessOff(useFeatures(), "google");
   return (
     <main className="screen">
-      <ScreenHeader title="Inbox updates" back="/settings" />
+      <ScreenHeader title="Inbox updates" back="/settings/applications" />
       {aiOff || googleOff ? <p className="muted" style={{ margin: "0 var(--s-4)" }}>Inbox updates are off for this account.</p> : <InboxSettings />}
     </main>
   );

@@ -65,7 +65,7 @@ export default function InvitesPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Invites" back="/settings" />
+      <ScreenHeader title="Invites" back="/settings/app" />
 
       <form className="card list" onSubmit={add}>
         <label className="row">

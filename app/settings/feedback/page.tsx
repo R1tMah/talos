@@ -50,7 +50,7 @@ export default function FeedbackPage() {
   if (!items) {
     return failed || notOwner ? (
       <main className="screen">
-        <ScreenHeader title="Feedback" back="/settings" />
+        <ScreenHeader title="Feedback" back="/settings/help" />
         {notOwner ? <p className="muted">Only the owner reads feedback here.</p> : <LoadFailed onRetry={load} />}
       </main>
     ) : (
@@ -63,7 +63,7 @@ export default function FeedbackPage() {
     <main className="screen">
       <ScreenHeader
         title="Feedback"
-        back="/settings"
+        back="/settings/help"
         right={unread.length > 0 ? <button type="button" className="btn btn-sm" onClick={() => markRead(unread)}>Mark all read</button> : undefined}
       />
       {markFailed && <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>Couldn't mark it read.</p>}

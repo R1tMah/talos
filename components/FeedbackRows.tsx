@@ -8,7 +8,7 @@ import { FeedbackSheet } from "./FeedbackSheet";
 import { IconChevron } from "./Icons";
 
 /** Settings' Help section: Send feedback, the owner's number if set, and (owner only) the feedback inbox. */
-export function FeedbackRows() {
+export function FeedbackRows({ heading = "Help" }: { heading?: string | null } = {}) {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
   const phone = supportPhone();
@@ -16,7 +16,7 @@ export function FeedbackRows() {
 
   return (
     <>
-      <span className="label group-title">Help</span>
+      {heading && <span className="label group-title">{heading}</span>}
       <div className="card list">
         <button type="button" className="row" onClick={() => (setSent(false), setOpen(true))}>
           <span className="row-label">Send feedback</span>

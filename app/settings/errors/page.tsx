@@ -53,7 +53,7 @@ export default function ErrorsPage() {
   if (!groups) {
     return failed ? (
       <main className="screen">
-        <ScreenHeader title="Errors" back="/settings" />
+        <ScreenHeader title="Errors" back="/settings/app" />
         <p role="alert" className="muted">
           Failed.{" "}
           <button type="button" className="btn btn-sm" onClick={reload}>
@@ -67,7 +67,7 @@ export default function ErrorsPage() {
   }
   return (
     <main className="screen">
-      <ScreenHeader title="Errors" back="/settings" />
+      <ScreenHeader title="Errors" back="/settings/app" />
       <p className="muted" style={{ margin: 0, fontSize: "var(--t-sm)" }}>
         Server errors, cron failures and crashes in the app, everyone&apos;s, for 30 days. A new kind pushes to your devices, at most once an hour.
       </p>

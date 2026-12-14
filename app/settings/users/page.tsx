@@ -137,7 +137,7 @@ export default function UsersPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Users" back="/settings" />
+      <ScreenHeader title="Users" back="/settings/app" />
 
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: "0 var(--s-4)" }}>
         Everyone with a TALOS account. Claude API cost is the last {DAYS} days, rough. Each user but you has a daily and a

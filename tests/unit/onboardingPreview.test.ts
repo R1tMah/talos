@@ -66,9 +66,9 @@ describe("the preview route is the owner's", () => {
       expect(html).not.toContain("Restart");
     }
   });
-  it("is a Settings row only for the owner", () => {
-    const src = readFileSync("app/settings/page.tsx", "utf8");
-    expect(src).toMatch(/FLAGS\.onboarding && owner && <Row label="Preview onboarding" href="\/onboarding\/preview" \/>/);
+  it("is a Settings > Talos row only for the owner", () => {
+    const src = readFileSync("app/settings/app/page.tsx", "utf8");
+    expect(src).toMatch(/FLAGS\.onboarding && owner && <SettingsRow label="Preview onboarding" href="\/onboarding\/preview" \/>/);
   });
 });
 

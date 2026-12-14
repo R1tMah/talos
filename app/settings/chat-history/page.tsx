@@ -31,10 +31,10 @@ function Failed({ title, back, retry }: { title: string; back: string; retry: ()
 /** Every day with chat, newest first. */
 function Days() {
   const { days, failed, reload } = useChatDays();
-  if (!days) return failed ? <Failed title="Chat history" back="/settings" retry={reload} /> : <PageSkeleton />;
+  if (!days) return failed ? <Failed title="Chat history" back="/settings/advanced" retry={reload} /> : <PageSkeleton />;
   return (
     <main className="screen">
-      <ScreenHeader title="Chat history" back="/settings" />
+      <ScreenHeader title="Chat history" back="/settings/advanced" />
       {days.length === 0 ? (
         <div className="card">
           <EmptyState text="No chats yet." />

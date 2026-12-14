@@ -47,7 +47,7 @@ export default function BetaCandidatesPage() {
   if (!owner) {
     return (
       <main className="screen">
-        <ScreenHeader title="Beta candidates" back="/settings" />
+        <ScreenHeader title="Beta candidates" back="/settings/app" />
         <EmptyState text="This page is only for the owner." />
       </main>
     );
@@ -83,7 +83,7 @@ export default function BetaCandidatesPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Beta candidates" back="/settings" right={<ExportButton tab="beta_candidates" />} />
+      <ScreenHeader title="Beta candidates" back="/settings/app" right={<ExportButton tab="beta_candidates" />} />
 
       <form className="card pad form" onSubmit={add}>
         <label className="field">

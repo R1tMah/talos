@@ -130,7 +130,7 @@ export default function ExportAllPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Export" back="/settings" />
+      <ScreenHeader title="Export" back="/settings/data" />
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
         Pick tabs to copy as one markdown document. Each tab reads the same as its own Export.
       </p>

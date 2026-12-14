@@ -35,7 +35,7 @@ export function SetupChecklist() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Setup checklist" back="/settings" />
+      <ScreenHeader title="Setup checklist" back="/settings/app" />
       {[kind, other].map((k) => (
         <div key={k}>
           <span className="label group-title">

@@ -14,7 +14,7 @@ export default function HomeCardsPage() {
   const owner = useIsOwner();
   return (
     <main className="screen">
-      <ScreenHeader title="Home cards" back="/settings" />
+      <ScreenHeader title="Home cards" back="/settings/app" />
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
         Pick what each card on TALOS shows under its big number.
       </p>

@@ -37,9 +37,9 @@ describe("maintenanceCalories", () => {
 });
 
 describe("suggestedProtein", () => {
-  it("is 0.9 g per pound, rounded", () => {
-    expect(suggestedProtein(180)).toBe(162);
-    expect(suggestedProtein(155)).toBe(140);
+  it("is 0.7 g per pound, rounded", () => {
+    expect(suggestedProtein(180)).toBe(126);
+    expect(suggestedProtein(155)).toBe(109);
   });
 });
 

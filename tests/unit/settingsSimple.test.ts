@@ -209,6 +209,35 @@ describe("4. Dark mode default with explicit System choice", () => {
     expect(layout).toContain('data-theme="dark"');
     expect(layout).toContain('themeColor: "#3d1a78"');
   });
+
+  it("pre-paint script applies lg/xl data-text-size and omits normal/invalid values", async () => {
+    const runTextSize = (saved: string | null) => {
+      const dataset: Record<string, string> = { textSize: "xl" };
+      const doc = { documentElement: { dataset }, querySelector: () => null };
+      const localStorage = { getItem: (k: string) => (k === "talos.textSize" ? saved : null) };
+      new Function("document", "localStorage", "matchMedia", themeScript)(doc, localStorage, () => ({ matches: false }));
+      return dataset.textSize;
+    };
+    expect(runTextSize("lg")).toBe("lg");
+    expect(runTextSize("xl")).toBe("xl");
+    expect(runTextSize("normal")).toBeUndefined();
+    expect(runTextSize("bogus")).toBeUndefined();
+    expect(runTextSize(null)).toBeUndefined();
+
+    const { default: AppearancePage } = await import("@/app/settings/appearance/page");
+    const html = render(createElement(AppearancePage));
+    expect(html).toContain("Normal");
+    expect(html).toContain("Large");
+    expect(html).toContain("Extra Large");
+
+    const css = read("app/globals.css");
+    expect(css).toContain('html[data-text-size="lg"]');
+    expect(css).toContain("112.5%");
+    expect(css).toContain('html[data-text-size="xl"]');
+    expect(css).toContain("125%");
+    expect(css).toContain("--t-md: 1rem;");
+    expect(css).toMatch(/\.tab-label\s*\{[^}]*font-size:\s*11px/);
+  });
 });
 
 describe("5, 6, 7. Honest Tabs list, Long Term always on, Chess archivable & starts archived", () => {

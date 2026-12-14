@@ -56,16 +56,16 @@
   --s-8: 32px;
   --s-10: 40px;
 
-  /* Type scale */
-  --t-2xs: 11px;
-  --t-xs: 12px;
-  --t-sm: 13px;
-  --t-md: 15px;
-  --t-lg: 17px;
-  --t-xl: 22px;
-  --t-2xl: 28px;
-  --t-3xl: 36px;
-  --t-display: 64px;
+  /* Type scale (rem so html[data-text-size] scales everything uniformly; body/md defaults to 16px) */
+  --t-2xs: 0.6875rem;
+  --t-xs: 0.75rem;
+  --t-sm: 0.8125rem;
+  --t-md: 1rem;
+  --t-lg: 1.0625rem;
+  --t-xl: 1.375rem;
+  --t-2xl: 1.75rem;
+  --t-3xl: 2.25rem;
+  --t-display: 4rem;
 
   /* Radii */
   --r-sm: 8px;
@@ -189,6 +189,14 @@ body::before {
 html {
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
+}
+
+html[data-text-size="lg"] {
+  font-size: 112.5%;
+}
+
+html[data-text-size="xl"] {
+  font-size: 125%;
 }
 
 body {
@@ -555,7 +563,7 @@ html[data-swipe] .screen:has(.header-sticky-back) {
 }
 .about-field textarea.input {
   min-height: 0;
-  font-size: 16px;
+  font-size: 1rem;
 }
 .about-section ul {
   margin: 0;
@@ -659,8 +667,9 @@ html.kb-open .tabbar {
   transition: background var(--dur) var(--ease);
 }
 
+/* Explicit px so the fixed bottom nav bar stays anchored while page content scales. */
 .tab-label {
-  font-size: var(--t-2xs);
+  font-size: 11px;
   font-weight: 550;
   line-height: 1;
   white-space: nowrap;
@@ -1520,7 +1529,7 @@ html.kb-open .sheet {
   border-radius: var(--r-md);
   border: 1px solid var(--border);
   background: var(--surface-2);
-  font-size: 16px; /* prevents iOS zoom on focus */
+  font-size: 1rem; /* >= 16px at Normal prevents iOS zoom on focus, scales with text size */
   outline: none;
   transition: border-color var(--dur) var(--ease);
   -webkit-appearance: none;
@@ -1974,7 +1983,7 @@ html.kb-open .chat {
   border-radius: 18px;
   background: var(--surface-2);
   color: var(--text);
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -2119,7 +2128,7 @@ html.kb-open .composer {
   outline: none;
   background: transparent;
   resize: none;
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 22px;
   display: block;
 }
@@ -2779,7 +2788,7 @@ html.kb-open .composer {
   resize: none;
   background: transparent;
   padding: var(--s-4) var(--gutter) calc(var(--safe-b) + var(--s-6));
-  font-size: 17px;
+  font-size: 1.0625rem;
   line-height: 1.6;
 }
 
@@ -4023,7 +4032,7 @@ button.cal-day:active {
 .talos-row .rc-text,
 .talos-row .rc-title {
   font-family: var(--font-reply), Georgia, "Times New Roman", serif;
-  font-size: 17px;
+  font-size: 1.0625rem;
   line-height: 1.55;
   color: var(--text);
 }

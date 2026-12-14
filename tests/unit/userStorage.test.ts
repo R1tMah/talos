@@ -23,13 +23,13 @@ beforeEach(() => {
   store = fakeStorage();
   vi.stubGlobal("localStorage", store);
   vi.stubGlobal("document", { documentElement: { classList: { remove: () => {} } } });
-  for (const k of ["talos.chat.v3", "talos.resumeDraft:abc", "talos.archivedTabs", "talos.theme", "other.app"]) store.setItem(k, "x");
+  for (const k of ["talos.chat.v3", "talos.resumeDraft:abc", "talos.archivedTabs", "talos.theme", "talos.textSize", "other.app"]) store.setItem(k, "x");
 });
 
 describe("clearUserStorage", () => {
-  it("removes every talos.* key but the theme, and leaves other apps' keys", () => {
+  it("removes every talos.* key except device settings (theme and textSize), and leaves other apps' keys", () => {
     clearUserStorage();
-    expect(store.keys()).toEqual(["other.app", "talos.theme"]);
+    expect(store.keys()).toEqual(["other.app", "talos.textSize", "talos.theme"]);
   });
 });
 

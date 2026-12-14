@@ -5,7 +5,7 @@ export function StagingBanner() {
   if (!IS_STAGING) return null;
   return (
     <div className="staging-banner" role="note">
-      STAGING · prod data
+      STAGING
     </div>
   );
 }

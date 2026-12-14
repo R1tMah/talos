@@ -14,7 +14,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("StagingBanner", () => {
   it("shows only when NEXT_PUBLIC_ENV is staging", async () => {
-    expect(await render("staging")).toMatch(/class="staging-banner"[^>]*>STAGING/);
+    expect(await render("staging")).toMatch(/class="staging-banner"[^>]*>STAGING<\/div>/);
     expect(await render(" Staging ")).toMatch(/staging-banner/);
     for (const env of [undefined, "", "production", "preview"]) expect(await render(env)).toBe("");
   });

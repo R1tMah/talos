@@ -9,7 +9,8 @@ import { QuickLogSheet } from "@/components/QuickLogSheet";
 import { useAiOff } from "@/lib/ai/useAiOff";
 import { chatTabHref } from "@/lib/chatTabHref";
 import { useFeatures } from "@/lib/features/useFeatures";
-import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
+import { useIsOwner } from "@/lib/useIsOwner";
+import { visibleChatTabs } from "@/lib/visibleChatTabs";
 import { useRouter } from "next/navigation";
 import { ResultCard, type CardHandlers } from "@/components/ResultCard";
 import { TalosAvatar } from "@/components/TalosAvatar";
@@ -48,24 +49,23 @@ export default function ChatPage() {
   const composerRef = useRef<HTMLDivElement>(null);
   const dictation = useDictation(setText, (message) => showToast({ text: message, tone: "error" }));
 
-  // Tab chips: every tab chat can log to, minus archived ones.
+  // Tab chips: only the tabs this user actually has (unarchived, enabled, non-retired).
   const archived = useArchivedTabs().archived as ReadonlySet<string> | null;
-  const chips = CHAT_TABS.filter((t) => !archived?.has(t.key));
+  const owner = useIsOwner();
+  const features = useFeatures();
+  const chips = visibleChatTabs({ archived, features, owner });
   // The three you're likeliest to use at this time of day go first (lib/chipRank.ts).
   const top = useTopChips(chips.map((c) => c.key));
   const { first, rest } = orderChips(chips, top);
   // AI switched off by the owner: chat is Quick log, its rules only, and the + sheet logs the rest.
   const aiOff = useAiOff() === true;
   const router = useRouter();
-  const features = useFeatures();
   const [plusOpen, setPlusOpen] = useState(false);
-  // Spending and Subscriptions have a screen only in Finances.
-  const plusTabs = chips.filter((c) => (c.key !== "spending" && c.key !== "subscriptions") || shownUnlessOff(features, "plaid"));
-  const openPlus = (tab?: ChatTab) => (tab && plusTabs.some((c) => c.key === tab) ? router.push(chatTabHref(tab)) : setPlusOpen(true));
+  const openPlus = (tab?: ChatTab) => (tab && chips.some((c) => c.key === tab) ? router.push(chatTabHref(tab)) : setPlusOpen(true));
   const [chosen, setChosen] = useState<ChatTab | null>(null);
   useEffect(() => {
-    if (chosen && archived?.has(chosen)) setChosen(null);
-  }, [archived, chosen]);
+    if (chosen && !chips.some((c) => c.key === chosen)) setChosen(null);
+  }, [archived, features, owner, chosen]);
 
   // Onboarding's first-log examples open Chat with ?say=<text>: fill the box, then drop it from the URL.
   useEffect(() => {
@@ -275,7 +275,7 @@ export default function ChatPage() {
       retry: p
         ? () => {
             setText(p.text);
-            setChosen(p.tab && !archived?.has(p.tab) ? p.tab : null);
+            setChosen(p.tab && chips.some((c) => c.key === p.tab) ? p.tab : null);
             taRef.current?.focus();
           }
         : undefined,
@@ -468,7 +468,7 @@ export default function ChatPage() {
         </form>
       </div>
 
-      {plusOpen && <QuickLogSheet tabs={plusTabs} onClose={() => setPlusOpen(false)} />}
+      {plusOpen && <QuickLogSheet tabs={chips} onClose={() => setPlusOpen(false)} />}
       {fillCard && fillFor && (
         <FormSheet
           title={fillCard.title}

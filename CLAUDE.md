@@ -29,9 +29,9 @@ Next code.
 - **`main` is prod. Work reaches it only through `staging`.** A push to `main` deploys to
   `t4l0s.vercel.app`, which beta users use. A push to `staging` deploys to
   `talos-staging.vercel.app`, which only the owner uses. So a finished branch merges into
-  `staging`, never straight into `main`. `staging` merges into `main` only after the owner has
-  checked talos-staging and says it's good. Merge in a temporary worktree (see above), and ask
-  the owner before each merge and each push.
+  `staging`, never straight into `main`. `staging` reaches `main` only after the owner has
+  checked talos-staging and says it's good, through `npm run ship` (see Staging). Merge in a
+  temporary worktree (see above), and ask the owner before each merge and each push.
 
 ## Tools (scripts/)
 
@@ -62,8 +62,8 @@ Next code.
 - **Reviews are done by builders.** The owner doesn't use Codex. When a change needs another
   review round, brief a builder to do it.
 - **After a builder finishes**, review its branch: its log, `.builder/progress.md`, `git log`,
-  and `npx tsc --noEmit` plus `npm run test:unit` re-run in its worktree. Then merge it into
-  `main` yourself, and run `npm run cleanup`. Cleanup lists each worktree and whether it can go: no uncommitted
+  and `npx tsc --noEmit` plus `npm run test:unit` re-run in its worktree. Then, with the owner's
+  go-ahead, merge it into `staging`, and run `npm run cleanup`. Cleanup lists each worktree and whether it can go: no uncommitted
   changes, no builder running, and all its work in main, whether merged, rebased or
   squashed. `npm run cleanup -- --remove` removes those worktrees, and adding
   `--delete-branches` deletes their branches too. Ask the owner before removing anything.
@@ -114,23 +114,45 @@ Next code.
 
 ## Staging
 
-- **Two halves, neither a copy of prod.** The staging app (`https://talos-staging.vercel.app`,
-  Vercel deploys branch `staging`, behind Vercel Authentication) runs on prod's env vars and
-  **prod's database** on purpose: only the owner signs in there, so a code bug reaches only them.
-  It shows a STAGING strip because `NEXT_PUBLIC_ENV=staging` is set for that branch only. The
-  staging Supabase project (ref `hbniqpobabqmvfatavjf`; prod is `qneiloaifvvepvvyvvft`) has no app
-  on it: it exists to rehearse migrations. Its secrets are in the main checkout's gitignored
-  `.env.staging.local`, which isn't copied to worktrees. Never print or commit it.
+- **Two apps, two databases.** Prod: branch `main` → `https://t4l0s.vercel.app`, Supabase
+  `qneiloaifvvepvvyvvft`, which the main checkout is `supabase link`ed to. Staging: branch
+  `staging` → `https://talos-staging.vercel.app` (behind Vercel Authentication), Supabase
+  `hbniqpobabqmvfatavjf`. Only the owner uses staging. Their staging account has prod's owner
+  id, so `is_owner()` works there. `npm run demo-seed -- --staging [--owner]` gives it data.
+- **Vercel Preview vars scoped to branch `staging`** point it at the staging project (the four
+  Supabase vars, `WATCH_CRON_SECRET`, `TALOS_MCP_TOKEN`, the VAPID pair, `PLAID_ENV=sandbox`,
+  `NEXT_PUBLIC_ENV=staging`). Everything else is shared with prod, and previews of other
+  branches still get prod's values. `NEXT_PUBLIC_ENV=staging` shows the STAGING strip.
+- **Vercel env vars are Sensitive and can't be read back** (the team forces it). A prod value
+  that isn't in `.env.local` exists only in Vercel: never delete or overwrite one without the
+  owner.
+- **Staging's Vault `watch_refresh_url` carries `?x-vercel-protection-bypass=`,** so pg_cron
+  gets past Vercel Authentication.
+- **`.env.staging.local` holds staging's keys** (plus `STAGING_OWNER_PASSWORD` and
+  `VERCEL_AUTOMATION_BYPASS_SECRET`). It's gitignored, and builders get a copy in their worktree
+  like every `.env*` file. Never print or commit it.
 - **The flow, per change:**
   1. Build on a branch.
-  2. If it has a migration, `npm run db:push:staging` (pushes to staging only, from a throwaway
-     workdir, so the repo stays linked to prod), then the relevant `scripts/check-*.mjs`. Those
-     that read Supabase env take `node --env-file=.env.staging.local`.
-  3. The owner pushes it to prod with `npx supabase db push`.
-  4. Merge the branch into `staging`, push, and the owner tests it on talos-staging.
-  5. Only when the owner says it's good: merge `staging` into `main` and push. That's prod.
-  Since the staging app shares prod's database, a migration is live for beta users from step 3,
-  under prod's current code. Git pushes never apply migrations: only `db push` does.
+  2. If it has a migration: `npm run db:push:staging` (staging only, from a throwaway workdir,
+     so the repo stays linked to prod).
+  3. Merge into `staging` and push (ask first). The owner tests new code and new schema
+     together on talos-staging. Prod is untouched.
+  4. When the owner says it's good: the owner runs `npx supabase db push` (prod), then
+     `npm run ship`.
+  A migration reaches beta users only after the owner has used it on staging, and just before
+  the code that needs it. Git pushes never apply migrations: only `db push` does.
+- **`npm run ship` promotes `origin/staging` to `main`**, by fast-forward, only when local
+  `staging` is pushed, everything on `main` is already in `staging`, every migration new on
+  `staging` is applied to prod and prod has none `staging` lacks, and `tsc` plus the unit tests
+  pass on staging's tree (in a temporary worktree). `--dry-run` runs every check and stops before
+  the push. Claude runs it only when the owner says to ship. It never runs `db push`.
+- **CI** (`.github/workflows/ci.yml`, on push to `main` and `staging`, and on PRs): `tsc`, unit
+  tests, every migration replayed into PGlite (`npm run db:replay`), and the local-DB checks
+  (`npm run db:checks`). No secrets.
+- **Most `scripts/check-*.mjs` run on a local PGlite copy** of the schema, not on staging or
+  prod: `PGLITE_DIR=<dir with @electric-sql/pglite installed, outside the repo> node
+  scripts/check-<name>.mjs`. Write one per risky migration. `check-signing-key.mjs` is the one
+  that reads a real project: `node --env-file=.env.staging.local` for staging.
 - **Before writing a migration, say in your progress notes which of these it does.** Each is live
   for every user the moment it reaches prod:
   1. rewrites a shared function (log, undo or settings writes: one definition serves all users);
@@ -143,9 +165,10 @@ Next code.
   6. adds constraints, drops or renames (breaks prod's current code, which is still running);
   7. changes owner-only gates (`is_owner`, `*_owner_only`).
   New tables, and nullable columns only new code uses, are safe.
-- **Keep prod's current code working.** Expand first, contract in a later release. Ship 2–4 in a
-  migration of their own, never bundled into a feature's.
-- **`npm run test:db` still targets prod** (the linked project). That's unchanged.
+- **Keep prod's current code working.** The owner's `db push` lands before `ship`, so prod's
+  old code runs on the new schema for a while. Expand first, contract in a later release. Ship
+  2–4 in a migration of their own, never bundled into a feature's.
+- **`npm run test:db` still targets prod** (the linked project).
 - **Rebuilding staging from scratch needs `scripts/db-local/base.sql` first** (the tables made in
   the dashboard). It also inserts a bare `auth.users` owner row that GoTrue can't see: the real
   staging project had that row patched by hand.

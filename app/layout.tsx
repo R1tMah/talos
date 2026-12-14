@@ -13,6 +13,7 @@ import { UndoToast } from "@/components/UndoToast";
 import { InboxBanner } from "@/components/InboxBanner";
 import { OnboardingGate } from "@/components/onboarding/OnboardingGate";
 import { StagingBanner } from "@/components/StagingBanner";
+import { VersionCheck } from "@/components/VersionCheck";
 import { IS_STAGING } from "@/lib/isStaging";
 import { Ready, StoreProvider } from "@/lib/store";
 import { featuresScript } from "@/lib/features/featuresScript";
@@ -51,6 +52,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ErrorReporter />
         <StorageOwnerGuard />
         <KeyboardInset />
+        <VersionCheck />
         <StoreProvider>
           <Ready>{children}</Ready>
           <TabBar />

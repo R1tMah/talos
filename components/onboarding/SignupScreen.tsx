@@ -17,7 +17,7 @@ const CODE_DIGITS = 8;
  * The code comes first on iPhone, where it fills from Mail above the keyboard; Google comes
  * first elsewhere (`googleFirst`). `next` is where to go once signed in.
  */
-export function SignupScreen({ googleFirst, next, initialError, onPassword }: { googleFirst: boolean; next: string; initialError: string | null; onPassword: () => void }) {
+export function SignupScreen({ googleFirst, next, initialError, onPassword, onInstall }: { googleFirst: boolean; next: string; initialError: string | null; onPassword: () => void; onInstall?: () => void }) {
   const [email, setEmail] = useState("");
   const [invite, setInvite] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -146,6 +146,11 @@ export function SignupScreen({ googleFirst, next, initialError, onPassword }: { 
             >
               Use a different email
             </button>
+            {onInstall && (
+              <button type="button" className="ob-link" onClick={onInstall}>
+                Add to your home screen
+              </button>
+            )}
           </div>
         </form>
       </main>
@@ -204,9 +209,16 @@ export function SignupScreen({ googleFirst, next, initialError, onPassword }: { 
           </>
         )}
       </section>
-      <button type="button" className="ob-link" onClick={onPassword}>
-        Sign in with a password
-      </button>
+      <div className="ob-actions">
+        {onInstall && (
+          <button type="button" className="ob-link" onClick={onInstall}>
+            Add to your home screen
+          </button>
+        )}
+        <button type="button" className="ob-link" onClick={onPassword}>
+          Sign in with a password
+        </button>
+      </div>
     </main>
   );
 }

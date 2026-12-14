@@ -8,6 +8,7 @@ vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({}) }));
 
 import { InstallScreen } from "@/components/onboarding/InstallScreen";
 import { NotificationsStep } from "@/components/onboarding/NotificationsStep";
+import { SignupScreen } from "@/components/onboarding/SignupScreen";
 import { checklistText } from "@/lib/onboarding/checklistText";
 import { notificationsView } from "@/lib/onboarding/notificationsView";
 import { showInstallScreen } from "@/lib/onboarding/showInstallScreen";
@@ -112,6 +113,18 @@ describe("InstallScreen and checklist Home Screen steps", () => {
     }
     const desktop = renderToStaticMarkup(createElement(InstallScreen, { device: "desktop", onContinue: () => {} }));
     expect(desktop).not.toContain("ob-bypass");
+  });
+
+  it("shows Add to your home screen on SignupScreen when onInstall is provided (phone browsers) and hides it otherwise", () => {
+    const withBack = renderToStaticMarkup(
+      createElement(SignupScreen, { googleFirst: false, next: "/", initialError: null, onPassword: () => {}, onInstall: () => {} }),
+    );
+    expect(withBack).toContain("Sign up for Talos");
+    expect(withBack).toContain("Add to your home screen");
+    const withoutBack = renderToStaticMarkup(
+      createElement(SignupScreen, { googleFirst: false, next: "/", initialError: null, onPassword: () => {} }),
+    );
+    expect(withoutBack).not.toContain("Add to your home screen");
   });
 });
 

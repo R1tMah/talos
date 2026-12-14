@@ -1,36 +1,48 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { onboardingStore } from "./onboardingStore";
-import type { OnboardingState } from "./types";
+import type { OnboardingState, OnboardingStore } from "./types";
+import { useOnboardingActions } from "./useOnboardingActions";
 
 // One read per page load, shared by the gate and the onboarding screens; refresh() rereads it
-// for everyone after a write.
-let current: Promise<OnboardingState> | null = null;
-const listeners = new Set<(s: OnboardingState) => void>();
+// for everyone after a write. Kept per store, so the owner's preview (its own in-memory store)
+// never shares or replaces the real state.
+interface Hub {
+  current: Promise<OnboardingState> | null;
+  listeners: Set<(s: OnboardingState) => void>;
+}
+const hubs = new WeakMap<OnboardingStore, Hub>();
+const hubOf = (store: OnboardingStore) => {
+  let hub = hubs.get(store);
+  if (!hub) hubs.set(store, (hub = { current: null, listeners: new Set() }));
+  return hub;
+};
 
 /** This user's onboarding state (null until read), and refresh() to reread it after a change. */
 export function useOnboardingState(enabled = true) {
+  const { store } = useOnboardingActions();
   const [state, setState] = useState<OnboardingState | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
+    const hub = hubOf(store);
     let live = true;
     const set = (s: OnboardingState) => live && setState(s);
-    listeners.add(set);
-    (current ??= onboardingStore.getState()).then(set, () => {});
+    hub.listeners.add(set);
+    (hub.current ??= store.getState()).then(set, () => {});
     return () => {
       live = false;
-      listeners.delete(set);
+      hub.listeners.delete(set);
     };
-  }, [enabled]);
+  }, [enabled, store]);
 
   const refresh = useCallback(async () => {
-    current = onboardingStore.getState();
-    const s = await current;
-    listeners.forEach((l) => l(s));
+    const hub = hubOf(store);
+    hub.current = store.getState();
+    const s = await hub.current;
+    hub.listeners.forEach((l) => l(s));
     return s;
-  }, []);
+  }, [store]);
 
   useEffect(() => {
     if (!enabled) return;

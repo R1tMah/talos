@@ -536,3 +536,15 @@
   flex-direction: column;
   gap: 2px;
 }
+
+/* The owner's onboarding preview bar (OnboardingPreview). */
+.ob-preview-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  width: min(560px, calc(100vw - 2 * var(--gutter)));
+  margin: calc(var(--safe-t) + var(--s-2)) auto 0;
+  padding: var(--s-2) var(--s-3);
+  border-color: var(--accent-line);
+  font-size: var(--t-sm);
+}

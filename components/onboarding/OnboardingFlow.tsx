@@ -10,14 +10,13 @@ import { flowScreen } from "@/lib/onboarding/flowScreen";
 import { markArrival } from "@/lib/onboarding/markArrival";
 import { nextScreen } from "@/lib/onboarding/nextScreen";
 import { onboardingScreens, type OnboardingScreen } from "@/lib/onboarding/onboardingScreens";
-import { onboardingStore } from "@/lib/onboarding/onboardingStore";
 import { previousScreen } from "@/lib/onboarding/previousScreen";
 import { recordStart } from "@/lib/onboarding/recordStart";
 import { screenStep } from "@/lib/onboarding/screenStep";
 import { stepLabel } from "@/lib/onboarding/stepLabel";
 import type { DeviceKind } from "@/lib/onboarding/types";
+import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
-import { settingsApi } from "@/lib/settingsData";
 import { FinishOnLaptopStep } from "./FinishOnLaptopStep";
 import { FirstLogStep } from "./FirstLogStep";
 import { IntentStep } from "./IntentStep";
@@ -31,14 +30,21 @@ import { TargetsStep } from "./TargetsStep";
  * /onboarding: the signed-in steps, resumed wherever the store says this user is. The screens
  * depend on the device (onboardingScreens): a phone turns on notifications before the first
  * log and ends with Also on a laptop; a computer ends with Also on your phone, a QR code.
- * `initialKind` skips reading the device (tests and previews).
+ * `initialKind` skips reading the device (tests and previews). In the owner's preview (the actions
+ * say so) it starts on `initialScreen`, saves nothing, and finishing calls `onExit` instead of
+ * going to TALOS.
  */
-export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKind | null }) {
+export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
+  initialKind?: DeviceKind | null;
+  initialScreen?: OnboardingScreen;
+  onExit?: () => void;
+}) {
   const router = useRouter();
+  const { preview, store, setTimezone } = useOnboardingActions();
   const { state, refresh } = useOnboardingState();
   const [kind, setKind] = useState<DeviceKind | null>(initialKind);
   // The targets screen, within the stored "tabs" step.
-  const [targets, setTargets] = useState(false);
+  const [targets, setTargets] = useState(initialScreen === "targets");
   // A step change that didn't save, to retry from the error.
   const [failed, setFailed] = useState<(() => void) | null>(null);
 
@@ -51,8 +57,8 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
   const finished = useRef(false);
 
   useEffect(() => {
-    if (state?.step === "done") router.replace("/");
-  }, [state?.step, router]);
+    if (state?.step === "done" && !preview) router.replace("/");
+  }, [state?.step, router, preview]);
 
   // Finishing goes to TALOS, and only rereads the state once this page is gone: rereading on
   // /onboarding would have the gate send a done user to Chat first.
@@ -67,11 +73,11 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
   useEffect(() => {
     if (unsaved && kind)
       recordStart(kind, {
-        setStartedOn: onboardingStore.setStartedOn,
-        setTimezone: (timezone) => settingsApi.update({ timezone }),
+        setStartedOn: store.setStartedOn,
+        setTimezone,
         timezone: deviceTimezone(),
       });
-  }, [unsaved, kind]);
+  }, [unsaved, kind, store, setTimezone]);
 
   const screen = state && kind ? flowScreen(state.step, kind, targets, state.firstLogAt) : undefined;
 
@@ -79,8 +85,8 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
   // at "notifications"). Saving the screen's own step lets Chat and a reopen agree with it.
   const healed = screen && state && screenStep(screen) !== state.step ? screenStep(screen) : null;
   useEffect(() => {
-    if (healed) onboardingStore.setStep(healed).then(refresh, () => {});
-  }, [healed, refresh]);
+    if (healed) store.setStep(healed).then(refresh, () => {});
+  }, [healed, refresh, store]);
 
   if (!state || !kind || !screen) return <PageSkeleton />;
   const screens = onboardingScreens(kind, state.intents);
@@ -93,7 +99,7 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
     const step = target === "done" ? "done" : screenStep(target);
     if (step !== state.step) {
       try {
-        await onboardingStore.setStep(step);
+        await store.setStep(step);
       } catch {
         return setFailed(() => () => go(target));
       }
@@ -105,13 +111,17 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
   };
   // Only once done is saved, so a failed save shows the retry and nothing moves.
   const finish = async () => {
-    finished.current = true;
-    markArrival(sessionStorage);
+    // A preview marks nothing for the TALOS page: it only plays the card leaving.
+    if (!preview) {
+      finished.current = true;
+      markArrival(sessionStorage);
+    }
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setLeaving(true);
       await new Promise((r) => setTimeout(r, 240));
     }
-    router.replace("/tabs");
+    if (preview) onExit?.();
+    else router.replace("/tabs");
   };
   const advance = () => go(nextScreen(screen, kind, state.intents, state.firstLogAt));
   const prev = previousScreen(screen, kind, state.intents);
@@ -131,7 +141,7 @@ export function OnboardingFlow({ initialKind = null }: { initialKind?: DeviceKin
               <span key={s} data-on={i <= at ? "" : undefined} />
             ))}
           </div>
-          <SignOutLink />
+          {!preview && <SignOutLink />}
         </div>
       </div>
       {failed && (

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useAiOff } from "@/lib/ai/useAiOff";
 import { useFeatures } from "@/lib/features/useFeatures";
 import { laptopExtras } from "@/lib/onboarding/laptopExtras";
+import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { laptopLink } from "@/lib/onboarding/laptopLink";
 import type { OnboardingState } from "@/lib/onboarding/types";
 import { useChecklistFacts } from "@/lib/onboarding/useChecklistFacts";
@@ -15,6 +16,7 @@ import { ChecklistRows } from "./ChecklistRows";
  * with Google on and allowed to send, by email to themselves.
  */
 export function FinishOnLaptopStep({ state, onDone }: { state: OnboardingState; onDone: () => void }) {
+  const { emailLink } = useOnboardingActions();
   const aiOff = useAiOff() === true;
   const features = useFeatures();
   const facts = useChecklistFacts("computer", state.checklistDone);
@@ -43,10 +45,9 @@ export function FinishOnLaptopStep({ state, onDone }: { state: OnboardingState; 
   const email = async () => {
     setSending(true);
     setNote(null);
-    const res = await fetch("/api/onboarding/email-link", { method: "POST" }).catch(() => null);
-    const out = ((await res?.json().catch(() => null)) ?? {}) as { error?: string };
+    const res = await emailLink();
     setSending(false);
-    setNote(res?.ok ? { text: "Sent. Open the email on your laptop.", ok: true } : { text: out.error ?? "Couldn't send. Copy the link instead.", ok: false });
+    setNote(res.ok ? { text: "Sent. Open the email on your laptop.", ok: true } : { text: res.error ?? "Couldn't send. Copy the link instead.", ok: false });
   };
 
   return (

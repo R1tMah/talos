@@ -3,12 +3,10 @@
 import { useEffect, useState } from "react";
 import { hourLabel } from "@/lib/onboarding/hourLabel";
 import { notificationsView } from "@/lib/onboarding/notificationsView";
-import { onboardingStore } from "@/lib/onboarding/onboardingStore";
+import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { unblockSteps } from "@/lib/onboarding/unblockSteps";
 import type { DeviceState } from "@/lib/push/deviceState";
 import { homeScreenSteps } from "@/lib/push/homeScreenSteps";
-import { readPushDevice } from "@/lib/readPushDevice";
-import { subscribePush } from "@/lib/subscribePush";
 
 /**
  * Notifications on this device first, through the same enable flow as Settings >
@@ -17,6 +15,7 @@ import { subscribePush } from "@/lib/subscribePush";
  * (tests and previews); the real screen reads the device on mount.
  */
 export function NotificationsStep({ onDone, initialDevice = null }: { onDone: () => void; initialDevice?: DeviceState | null }) {
+  const { store, enablePush, readPushDevice } = useOnboardingActions();
   const [hour, setHour] = useState(21);
   const [device, setDevice] = useState<DeviceState | null>(initialDevice);
   const [steps, setSteps] = useState<string[]>([]);
@@ -25,7 +24,7 @@ export function NotificationsStep({ onDone, initialDevice = null }: { onDone: ()
 
   const read = () =>
     readPushDevice().then(
-      (d) => setDevice(d.state),
+      setDevice,
       () => setDevice("unsupported"),
     );
 
@@ -38,8 +37,8 @@ export function NotificationsStep({ onDone, initialDevice = null }: { onDone: ()
     setBusy(true);
     setError(null);
     try {
-      await onboardingStore.saveNudge(nudge);
-      await onboardingStore.logEvent("notifications", { on: device === "on", hour: nudge, device });
+      await store.saveNudge(nudge);
+      await store.logEvent("notifications", { on: device === "on", hour: nudge, device });
       onDone();
     } catch {
       setBusy(false);
@@ -53,7 +52,7 @@ export function NotificationsStep({ onDone, initialDevice = null }: { onDone: ()
     setError(null);
     try {
       // A denial that blocks shows the unblock steps; a dismissed prompt can just be tried again.
-      if ((await subscribePush()) === "denied") setError("Notifications weren't allowed.");
+      if ((await enablePush()) === "denied") setError("Notifications weren't allowed.");
       await read();
     } catch (e) {
       setError(`Couldn't turn them on: ${(e as Error).message ?? e}`);

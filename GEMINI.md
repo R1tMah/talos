@@ -32,6 +32,8 @@ Next code.
   `staging`, never straight into `main`. `staging` reaches `main` only after the owner has
   checked talos-staging and says it's good, through `npm run ship` (see Staging). Merge in a
   temporary worktree (see above), and ask the owner before each merge and each push.
+- **`.claude/settings.json` makes `git push` and `npm run ship` ask the owner first** (permission
+  `ask` rules), in every Claude session. Don't route around them.
 
 ## Tools (scripts/)
 

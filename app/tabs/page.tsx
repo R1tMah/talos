@@ -181,6 +181,7 @@ export default function TabsPage() {
       {showSeasonBanner && <SeasonBanner onDismissed={refreshOnboarding} />}
       {shown("applications") && <ApplyReminders variant="banner" />}
       <div className="grid-2">
+        {shown("weight") && (
         <StatCard
           title="Weight"
           href="/tabs/weight"
@@ -194,6 +195,8 @@ export default function TabsPage() {
             { key: "lifts", label: "Workouts this wk", value: liftoff.data ? liftoff.data.week : liftoff.failed ? "Failed" : "–" },
           ])}
         />
+        )}
+        {shown("nutrition") && (
         <StatCard
           title="Nutrition"
           href="/tabs/nutrition"
@@ -204,6 +207,7 @@ export default function TabsPage() {
             { key: "protein", label: "Protein", value: n ? `${Number.isInteger(n.p) ? n.p : n.p.toFixed(1)} / ${n.pTarget} g` : "–" },
           ])}
         />
+        )}
         {/* Interviews (LeetCode, System Design, AI-Assisted, Behavioral) live in Recruiting now, with no card of their own. */}
         {shown("runs") && (
         <StatCard

@@ -1,0 +1,105 @@
+// Owner-only Beta candidates page, Settings row, export format, Settings > Export gating,
+// and database migration RLS/grants.
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({ owner: null as boolean | null }));
+vi.mock("@/lib/useIsOwner", () => ({ useIsOwner: () => state.owner }));
+vi.mock("@/lib/features/useFeatures", () => ({ useFeatures: () => new Set(["google"]) }));
+vi.mock("@/lib/archivedTabs", () => ({ useArchivedTabs: () => ({ archived: new Set(["talos"]), failed: false, reload: () => {} }) }));
+vi.mock("@/lib/settingsData", () => ({
+  settingsApi: {},
+  useSettings: () => ({
+    data: {
+      targets: { calories: 2200, protein: 180 }, restSeconds: 90, plans: [], savedMeals: 0, contextBlurb: "",
+      confidence: 0.9, timezone: "America/New_York", chessUsername: null, eodFromHour: 18,
+    },
+    failed: false,
+    reload: async () => {},
+  }),
+}));
+vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({}) }));
+vi.mock("@/components/AccountSection", () => ({ AccountSection: () => null }));
+vi.mock("@/components/BackupRow", () => ({ BackupRow: () => null }));
+vi.mock("@/components/FeatureSwitches", () => ({ FeatureSwitches: () => null }));
+vi.mock("@/components/FeedbackRows", () => ({ FeedbackRows: () => null }));
+vi.mock("@/components/MockModelSettings", () => ({ MockModelSettings: () => null }));
+
+const { default: BetaCandidatesPage } = await import("@/app/settings/beta-candidates/page");
+const { default: SettingsPage } = await import("@/app/settings/page");
+const { betaCandidatesExport } = await import("@/lib/betaCandidatesExport");
+const { toCsv, toMarkdown } = await import("@/lib/exportTab");
+const { shownExports } = await import("@/lib/shownExports");
+
+const as = (owner: boolean | null, el: Parameters<typeof renderToStaticMarkup>[0]) => {
+  state.owner = owner;
+  return renderToStaticMarkup(el);
+};
+
+describe("Beta candidates, owner-only", () => {
+  it("Settings shows its row to the owner only", () => {
+    expect(as(false, createElement(SettingsPage))).not.toContain("/settings/beta-candidates");
+    expect(as(null, createElement(SettingsPage))).not.toContain("/settings/beta-candidates");
+    expect(as(true, createElement(SettingsPage))).toContain("/settings/beta-candidates");
+  });
+
+  it("the page shows an empty refusal to non-owners, a skeleton while loading, and the form + Export to the owner", () => {
+    expect(as(null, createElement(BetaCandidatesPage))).not.toContain("Add candidate");
+    const nonOwner = as(false, createElement(BetaCandidatesPage));
+    expect(nonOwner).toContain("This page is only for the owner.");
+    expect(nonOwner).not.toContain("Add candidate");
+    const owner = as(true, createElement(BetaCandidatesPage));
+    expect(owner).toContain("Add candidate");
+    expect(owner).toContain("Export Beta candidates");
+  });
+
+  it("Settings > Export lists beta_candidates for the owner only", () => {
+    const keys = (owner: boolean | null) => shownExports(new Set(["google"]), owner).map((e) => e.key as string);
+    expect(keys(false)).not.toContain("beta_candidates");
+    expect(keys(null)).not.toContain("beta_candidates");
+    expect(keys(true)).toContain("beta_candidates");
+  });
+
+  it("formats markdown with notes underneath and CSV with all columns", () => {
+    const table = betaCandidatesExport([
+      {
+        id: "1",
+        name: "Alex Chen",
+        contact: "alex@example.com",
+        notes: "Tracks food daily.\nGives detailed feedback.",
+        status: "candidate",
+        createdAt: "2026-12-14T05:00:00Z",
+        updatedAt: "2026-12-14T05:00:00Z",
+      },
+      {
+        id: "2",
+        name: "Sam Patel",
+        contact: null,
+        notes: "Consistent runner",
+        status: "invited",
+        createdAt: "2026-12-12T05:00:00Z",
+        updatedAt: "2026-12-12T05:00:00Z",
+      },
+    ]);
+    const md = toMarkdown(table);
+    expect(md).toContain("# Beta candidates, 2 entries");
+    expect(md).toContain("### Dec 14 · Alex Chen · Candidate · alex@example.com");
+    expect(md).toContain("Tracks food daily.\nGives detailed feedback.");
+    expect(md).toContain("### Dec 12 · Sam Patel · Invited");
+
+    const csv = toCsv(table);
+    expect(csv).toContain("Added,Name,Status,Contact,Why beta");
+    expect(csv).toContain('2026-12-14,Alex Chen,Candidate,alex@example.com,"Tracks food daily.\nGives detailed feedback."');
+    expect(csv).toContain("2026-12-12,Sam Patel,Invited,,Consistent runner");
+  });
+
+  it("migration enables RLS, restricts policies to is_owner(), and uses soft deletes", () => {
+    const sql = readFileSync("supabase/migrations/20261214210000_beta_candidates.sql", "utf8");
+    expect(sql).toContain("enable row level security");
+    expect(sql).toContain("public.is_owner()");
+    expect(sql).toContain("grant select, insert, update on public.beta_candidates to authenticated");
+    expect(sql).toContain("deleted_at timestamptz");
+  });
+});

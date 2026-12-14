@@ -50,10 +50,6 @@ export function TabsStep({ saved, intents, onDone }: { saved: string[]; intents:
           isOn={(key) => picked.includes(key)}
           onToggle={(key, on) => setPicked((p) => (on ? p.filter((k) => k !== key) : [...p, key]))}
           extra={{
-            Health: {
-              count: 2,
-              rows: ["Weight", "Nutrition"].map(alwaysOnRow),
-            },
             Life: {
               count: 1,
               rows: [alwaysOnRow("Long Term")],

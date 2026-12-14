@@ -23,27 +23,29 @@ describe("intentTabs", () => {
     expect(intentTabs(["other"])).toEqual([]);
   });
   it("uses the screen's order, whatever order the answers come in", () => {
-    expect(intentTabs(["habits", "journal"])).toEqual(["personal", "journal", "reminders"]);
+    expect(intentTabs(["habits", "journal"])).toEqual(["personal", "reminders"]);
   });
-  it("names only real tabs: archivable keys, the always-on ones, Lifts and Reminders", () => {
-    const real = [...ARCHIVABLE.map((t) => t.key as string), "weight", "nutrition", "lifts", "reminders"];
+  it("names only real tabs: archivable keys, Lifts and Reminders", () => {
+    const real = [...ARCHIVABLE.map((t) => t.key as string), "lifts", "reminders"];
     for (const o of INTENT_OPTIONS) for (const t of o.tabs) expect(real, `${o.key}: ${t}`).toContain(t);
   });
 });
 
 describe("startingPicks with answers", () => {
-  it("pre-checks Applications, Callbacks and LeetCode for shape and job (Weight, Nutrition, Lifts and Long Term are always on)", () => {
-    expect(startingPicks([], ["shape", "job"]).map((k) => tabLabel(k as TabKey)).sort()).toEqual(["Applications", "Callbacks", "LeetCode"]);
+  it("pre-checks Weight, Nutrition, Applications, Callbacks and LeetCode for shape and job (Lifts and Long Term are always on)", () => {
+    expect(startingPicks([], ["shape", "job"]).map((k) => tabLabel(k as TabKey)).sort()).toEqual([
+      "Applications", "Callbacks", "LeetCode", "Nutrition", "Weight",
+    ]);
   });
-  it("pre-checks the two journals for journal", () => {
-    expect(startingPicks([], ["journal"]).sort()).toEqual(["journal", "personal"]);
+  it("pre-checks Personal Journal for journal", () => {
+    expect(startingPicks([], ["journal"])).toEqual(["personal"]);
   });
   it("pre-checks nothing for Something else alone (Long Term is always on, so the season banner stays reachable)", () => {
     expect(startingPicks([], ["other"])).toEqual([]);
   });
   it("lets the last visit's picks win over the answers", () => {
-    expect(startingPicks(["runs", "weight", "nutrition"], ["job"])).toEqual(["runs"]);
-    expect(startingPicks(["weight", "nutrition"], ["shape"])).toEqual([]);
+    expect(startingPicks(["runs", "weight", "nutrition"], ["job"]).sort()).toEqual(["nutrition", "runs", "weight"]);
+    expect(startingPicks(["weight", "nutrition"], ["shape"]).sort()).toEqual(["nutrition", "weight"]);
   });
   it("starts someone with no answers (past the step before it existed) with no optional picks (Long Term is always on)", () => {
     expect(startingPicks([], [])).toEqual([]);
@@ -89,7 +91,7 @@ describe("logExamples with answers", () => {
     expect(logExamples([], ["shape"])[0]).toBe("168.4 this morning");
     expect(logExamples([], ["job"])[0]).toBe("applied to Stripe, new grad SWE");
     expect(logExamples(["leetcode", "weight", "nutrition"], ["journal"])).toEqual([
-      "journal: good day, long walk after dinner", "work: shipped the login fix", "did Two Sum, easy, 12 min",
+      "personal: good day, long walk after dinner", "did Two Sum, easy, 12 min", "168.4 this morning",
     ]);
   });
   it("has one for habits", () => {

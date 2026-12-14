@@ -1,16 +1,16 @@
 import type { Feature } from "./features/Feature";
 
-// The tabs that can be archived, named once. Weight, Nutrition and Long Term are always on.
-// The database accepts exactly these keys (settings.archived_tabs check).
+// The tabs that can be archived, named once. Long Term is always on.
+// The database accepts these keys (settings.archived_tabs check).
 export const ARCHIVABLE = [
+  { key: "weight", label: "Weight", href: "/tabs/weight" },
+  { key: "nutrition", label: "Nutrition", href: "/tabs/nutrition" },
   { key: "leetcode", label: "LeetCode", href: "/tabs/interviews?tab=leetcode" },
   { key: "runs", label: "Runs", href: "/tabs/runs" },
   // These two live on the Recruiting page (lib/tabGroups.ts), one tab each.
   { key: "applications", label: "Applications", href: "/tabs/recruiting?tab=applications" },
   { key: "callbacks", label: "Callbacks", href: "/tabs/recruiting?tab=callbacks" },
-  // These three live on the Journals page (lib/journals.ts), one tab each.
-  { key: "content", label: "Content", href: "/tabs/journals?tab=content" },
-  { key: "journal", label: "Work Journal", href: "/tabs/journals?tab=work" },
+  // Personal lives on the Journals page (lib/tabGroups.ts), beside custom journals.
   { key: "personal", label: "Personal Journal", href: "/tabs/journals?tab=personal" },
   { key: "talos", label: "Talos Improvements", href: "/settings/talos" }, // lives in Settings, not on Tabs
   { key: "sysdesign", label: "System Design Mocks", href: "/tabs/interviews?tab=system-design" },
@@ -26,15 +26,17 @@ export type TabKey = (typeof ARCHIVABLE)[number]["key"];
 export const tabLabel = (key: TabKey) => ARCHIVABLE.find((t) => t.key === key)!.label;
 
 /**
- * Every tab chat can log to, in Chat's chip order. Weight, Nutrition and Subscriptions can't be
- * archived. Subscriptions (in Finances) is the one part of Finances chat can reach.
+ * Every tab chat can log to, in Chat's chip order. Subscriptions (in Finances) is the one
+ * part of Finances chat can reach.
  */
 export const CHAT_TABS = [
   { key: "weight", label: "Weight" },
   { key: "nutrition", label: "Nutrition" },
   // System Design and AI-Assisted Mocks stay out of chat: their entries are long summaries pasted into the tab.
   // Chess is read-only from chess.com (notes go through the connector). Learning: curriculums start from its form for now.
-  ...ARCHIVABLE.filter((t) => t.key !== "sysdesign" && t.key !== "aiassisted" && t.key !== "chess" && t.key !== "learning" && t.key !== "behavioral").map(({ key, label }) => ({ key, label })),
+  ...ARCHIVABLE.filter((t) => t.key !== "weight" && t.key !== "nutrition" && t.key !== "sysdesign" && t.key !== "aiassisted" && t.key !== "chess" && t.key !== "learning" && t.key !== "behavioral").map(({ key, label }) => ({ key, label })),
+  { key: "content", label: "Content" },
+  { key: "journal", label: "Work Journal" },
   { key: "subscriptions", label: "Subscriptions" },
   { key: "spending", label: "Spending" },
 ] as const;

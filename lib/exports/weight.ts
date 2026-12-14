@@ -6,7 +6,7 @@ import { lifts } from "./lifts";
 import { must } from "./must";
 
 export const weight = defineExport({
-  key: "weight", label: "Weight", group: "Weight", order: "oldest first", addon: lifts,
+  key: "weight", label: "Weight", group: "Weight", order: "oldest first", addon: lifts, archive: "weight",
   load: async () => {
     const log = weightLogOf(must(await loadWeightData()));
     return { table: weightExport(log), text: weightLogText(log) };

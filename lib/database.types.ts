@@ -2940,6 +2940,35 @@ export type Database = {
         Update: { deleted_at?: string | null }
         Relationships: []
       }
+      beta_candidates: {
+        Row: {
+          contact: string | null
+          created_at: string
+          deleted_at: string | null
+          id: string
+          name: string
+          notes: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          contact?: string | null
+          name: string
+          notes?: string
+          status?: string
+          user_id?: string
+        }
+        Update: {
+          contact?: string | null
+          deleted_at?: string | null
+          name?: string
+          notes?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       weekly_email: {
         Row: {
           enabled: boolean
@@ -3615,6 +3644,9 @@ export type Database = {
       check_invite: { Args: { p_email: string; p_code?: string | null }; Returns: string }
       add_invite: { Args: { p_email: string; p_ai_enabled?: boolean }; Returns: Json }
       remove_invite: { Args: { p_id: string }; Returns: Json }
+      add_beta_candidate: { Args: { p_name: string; p_contact?: string | null; p_notes?: string; p_status?: string }; Returns: Json }
+      update_beta_candidate: { Args: { p_id: string; p_name: string; p_contact?: string | null; p_notes?: string; p_status?: string }; Returns: Json }
+      remove_beta_candidate: { Args: { p_id: string }; Returns: Json }
       set_feature: {
         Args: { p_feature: string; p_on: boolean }
         Returns: Json

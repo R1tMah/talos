@@ -13,7 +13,7 @@ export function previewOnboardingActions(store: OnboardingStore, readDevice: () 
     preview: true,
     store,
     saveTabs: async (picked) => {
-      await store.setTabs([...picked, "weight", "nutrition"]);
+      await store.setTabs([...picked]);
       return true;
     },
     setTargets: async () => ({ status: "saved" }),

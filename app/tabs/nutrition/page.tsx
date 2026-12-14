@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { DataTable } from "@/components/DataTable";
 import { DayPicker } from "@/components/DayPicker";
 import { ExportButton } from "@/components/ExportButton";
+import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { FormSheet, Sheet, type Field } from "@/components/FormSheet";
 import { IconCamera, IconChevron } from "@/components/Icons";
 import { LabelCameraInput } from "@/components/LabelCameraInput";
@@ -281,7 +282,8 @@ function Nutrition({ switcher }: { switcher: ReactNode }) {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Nutrition" back="/tabs" right={<ExportButton tab="nutrition" />} />
+      <ScreenHeader title="Nutrition" back="/tabs" right={<><ExportButton tab="nutrition" /><ArchiveButton tab="nutrition" /></>} />
+      <ArchivedBar tab="nutrition" />
       {switcher}
       <Segmented
         options={[

@@ -29,6 +29,8 @@ export interface ExportDef<K extends string = string> {
   archive?: TabKey;
   /** Left out of Settings > Export while this switch is known to be off. */
   feature?: Feature;
+  /** Left out of Settings > Export for anyone except the owner. */
+  ownerOnly?: boolean;
   /** Why no screen has an Export button for it; the guard test needs one or the other. */
   settingsOnly?: string;
 }

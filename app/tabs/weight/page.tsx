@@ -5,6 +5,7 @@ import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { ChangeList } from "@/components/ChangeList";
 import { DataTable, type DividerRow } from "@/components/DataTable";
 import { ExportButton } from "@/components/ExportButton";
+import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { LiftsScreen } from "@/components/LiftsScreen";
 import { FormSheet, Sheet, type Field } from "@/components/FormSheet";
 import { PhasesSheet } from "@/components/PhasesSheet";
@@ -174,8 +175,9 @@ function WeightScreen({ switcher }: { switcher: ReactNode }) {
       <ScreenHeader
         title="Weight"
         back="/tabs"
-        right={<ExportButton tab="weight" />}
+        right={<><ExportButton tab="weight" /><ArchiveButton tab="weight" /></>}
       />
+      <ArchivedBar tab="weight" />
       {switcher}
 
       <SummaryStrip

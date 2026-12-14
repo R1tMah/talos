@@ -6,7 +6,7 @@ import { rowsOrThrow } from "./rowsOrThrow";
 const s = (v: unknown) => (v == null ? "" : String(v));
 
 export const nutrition = defineExport({
-  key: "nutrition", label: "Nutrition", group: "Nutrition", order: "newest first",
+  key: "nutrition", label: "Nutrition", group: "Nutrition", order: "newest first", archive: "nutrition",
   load: async () => {
     const rows = rowsOrThrow(
       await createClient().from("food_log").select("*").is("deleted_at", null)

@@ -139,7 +139,7 @@ exports[`output snapshot > lifts > csv 1`] = `
 `;
 
 exports[`output snapshot > longterm > copy 1`] = `
-"# Long Term, 1 season
+"# Seasons, 1 season
 
 ## Spring
 
@@ -293,7 +293,7 @@ exports[`output snapshot > the Settings document > every option on 1`] = `
   "entries": 24,
   "sections": 16,
   "status": "ready",
-  "text": "TALOS export, 2026-12-08, 17 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications with job descriptions, Callbacks, LeetCode, System Design Mocks, AI-Assisted Mocks, Personal Journal, Work Journal, Content, Long Term, Chess with PGN, Talos Improvements, Beta candidates
+  "text": "TALOS export, 2026-12-08, 17 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications with job descriptions, Callbacks, LeetCode, System Design Mocks, AI-Assisted Mocks, Personal Journal, Work Journal, Content, Seasons, Chess with PGN, Talos Improvements, Beta candidates
 
 ---
 
@@ -423,9 +423,9 @@ Video idea | with a pipe
 
 ---
 
-_Long Term, oldest season first._
+_Seasons, oldest season first._
 
-# Long Term, 1 season
+# Seasons, 1 season
 
 ## Spring
 
@@ -489,7 +489,7 @@ exports[`output snapshot > the Settings document > options off 1`] = `
   "entries": 24,
   "sections": 16,
   "status": "ready",
-  "text": "TALOS export, 2026-12-08, 17 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications, Callbacks, LeetCode, System Design Mocks, AI-Assisted Mocks, Personal Journal, Work Journal, Content, Long Term, Chess, Talos Improvements, Beta candidates
+  "text": "TALOS export, 2026-12-08, 17 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications, Callbacks, LeetCode, System Design Mocks, AI-Assisted Mocks, Personal Journal, Work Journal, Content, Seasons, Chess, Talos Improvements, Beta candidates
 
 ---
 
@@ -619,9 +619,9 @@ Video idea | with a pipe
 
 ---
 
-_Long Term, oldest season first._
+_Seasons, oldest season first._
 
-# Long Term, 1 season
+# Seasons, 1 season
 
 ## Spring
 

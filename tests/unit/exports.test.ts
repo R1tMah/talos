@@ -275,7 +275,7 @@ describe("Weight export", () => {
   });
 });
 
-describe("Long Term export", () => {
+describe("Seasons export", () => {
   // As the screen has them: newest (highest position) first.
   const seasons = [
     {
@@ -291,7 +291,7 @@ describe("Long Term export", () => {
   it("copies everything, oldest season first, the owner's text untouched", () => {
     expect(longTermText(seasons)).toBe(
       [
-        "# Long Term, 2 seasons",
+        "# Seasons, 2 seasons",
         "## Winter break",
         "### Update\nrested",
         "## Spring 2026",
@@ -301,7 +301,7 @@ describe("Long Term export", () => {
         "### Update 5/17:\nSigned!\n\nStarting June.",
       ].join("\n\n") + "\n",
     );
-    expect(longTermText([])).toBe("# Long Term, 0 seasons\n");
+    expect(longTermText([])).toBe("# Seasons, 0 seasons\n");
   });
 
   it("CSV has a row per plan and update, oldest first, and reads back exactly", () => {

@@ -146,7 +146,7 @@ export default function TabsPage() {
       )}
       <StatCard
         compact={fold === "fold"}
-        title="Long Term"
+        title="Seasons"
         href="/tabs/long-term"
         value={seasons ? seasons.count : seasonsRead === "failed" ? "Failed" : "–"}
         unit={seasons ? (seasons.count === 1 ? "season" : "seasons") : undefined}

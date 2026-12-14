@@ -42,7 +42,7 @@ const DATE_FIELDS = [
  * review of the current season, then asks for the new one's name and optional dates,
  * then opens its plan. Any season's name and dates can be changed, and any season can get updates.
  */
-export function LongTermScreen({ title = "Long Term", switcher, back = "/tabs" }: { title?: string; switcher?: ReactNode; back?: string }) {
+export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: { title?: string; switcher?: ReactNode; back?: string }) {
   const { rows, failed, reload } = useSeasons();
   const [editing, setEditing] = useState<Editing | null>(null);
   const [sheet, setSheet] = useState<SheetState | null>(null);

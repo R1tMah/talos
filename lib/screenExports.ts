@@ -105,7 +105,7 @@ const inOrder = (seasons: Season[]) => [...seasons].sort((a, b) => a.position - 
  * exactly; only the headings are added.
  */
 export function longTermText(seasons: Season[]) {
-  const blocks = [`# Long Term, ${seasons.length} ${seasons.length === 1 ? "season" : "seasons"}`];
+  const blocks = [`# Seasons, ${seasons.length} ${seasons.length === 1 ? "season" : "seasons"}`];
   for (const s of inOrder(seasons)) {
     blocks.push(`## ${s.name}`);
     const range = seasonRange(s.startsOn, s.endsOn);
@@ -129,7 +129,7 @@ export function longTermExport(seasons: Season[]): TabExport {
     for (const n of s.notes) rows.push({ season: s.name, date: n.date ?? "", heading: n.label ?? "", text: n.body });
   }
   return {
-    title: "Long Term",
+    title: "Seasons",
     columns: [{ key: "season", label: "Season" }, { key: "date", label: "Date" }, { key: "heading", label: "Heading" }, { key: "text", label: "Text" }],
     rows,
     body: "text",

@@ -52,7 +52,7 @@ export const HOME_CARDS = [
     { key: "blitz", label: "Blitz rating", on: true },
     { key: "rapidChange", label: "Rapid rating change today", on: true },
   ] },
-  { key: "longterm", title: "Long Term", rows: [{ key: "current", label: "Current season", on: true }] },
+  { key: "longterm", title: "Seasons", rows: [{ key: "current", label: "Current season", on: true }] },
   { key: "reminders", title: "Long-Term Reminders", rows: [{ key: "next", label: "Next one to show up", on: true }] },
   { key: "letters", title: "Future Letters", rows: [{ key: "next", label: "Next to unlock", on: true }] },
 ] as const satisfies readonly CardDef[];

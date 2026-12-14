@@ -1,0 +1,26 @@
+import type { Feature } from "./features/Feature";
+import { OWNER_ONLY_TABS } from "./ownerOnlyTabs";
+import { CHAT_TABS, type TabKey } from "./tabs";
+
+// Retired built-in journals stay in CHAT_TABS for old messages/aliases, with no tab left in the UI.
+const RETIRED_CHAT_TABS: ReadonlySet<string> = new Set(["content", "journal"]);
+const PLAID_CHAT_TABS: ReadonlySet<string> = new Set(["spending", "subscriptions"]);
+
+/**
+ * The tab chips Chat offers this user: only tabs they actually have right now. Waits for
+ * `archived` so unpicked/archived tabs never flash before settings load.
+ */
+export function visibleChatTabs(opts: {
+  archived: ReadonlySet<string> | null;
+  features: ReadonlySet<Feature> | null;
+  owner: boolean | null;
+}) {
+  const { archived, features, owner } = opts;
+  if (archived === null) return [];
+  const hasPlaid = owner === true && Boolean(features?.has("plaid"));
+  return CHAT_TABS.filter((t) => {
+    if (archived.has(t.key) || RETIRED_CHAT_TABS.has(t.key)) return false;
+    if (PLAID_CHAT_TABS.has(t.key)) return hasPlaid;
+    return owner === true || !OWNER_ONLY_TABS.includes(t.key as TabKey);
+  });
+}

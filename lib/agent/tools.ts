@@ -14,7 +14,7 @@ import type { Change } from "@/lib/types";
 import { fmtDuration, parseDuration } from "@/lib/duration";
 import { DEFAULT_CATEGORY_ROWS, liveCategories, liveCategory, type SpendCategoryRow } from "@/lib/spending";
 import { importSummary, parseLiftoff, sessionKey } from "@/lib/liftoff";
-import { foodEstimateError, foodWarnings, leetcodeWarnings, portionWarnings, runWarnings, weightWarnings } from "@/lib/validate";
+import { foodEstimateError, foodWarnings, leetcodeWarnings, LIMITS, portionWarnings, runWarnings, weightWarnings } from "@/lib/validate";
 import { moneyTyped } from "@/lib/moneyTyped";
 import type { MissingField } from "./cards";
 import { closest, nameScore } from "./fuzzy";
@@ -1210,7 +1210,52 @@ const logFoodEstimate: ToolDef = {
     ];
     return { status: "ready", resolved, fields, warnings: [] };
   },
+  fill(r, values) {
+    const cal = Number(values.calories);
+    const prot = Number(values.protein_g);
+    if (values.calories === "" || values.calories == null || !Number.isFinite(cal) || cal < 0) return "Calories must be a number of 0 or more.";
+    if (cal > LIMITS.foodEstimateMaxCalories) return `Calories can't exceed ${LIMITS.foodEstimateMaxCalories} cal.`;
+    if (values.protein_g === "" || values.protein_g == null || !Number.isFinite(prot) || prot < 0) return "Protein must be a number of 0 or more.";
+    if (prot > LIMITS.foodEstimateMaxProtein) return `Protein can't exceed ${LIMITS.foodEstimateMaxProtein} g.`;
+    return { ...r, calories: Math.round(cal), protein_g: Math.round(prot * 10) / 10 };
+  },
   async commit(r, db) {
+    const attachSpending = async (saved: Extract<Commit, { status: "saved" }>, row: Record<string, unknown>) => {
+      if (typeof r.price !== "number" || r.price <= 0) return saved;
+      const catRes = await db.rpc("spend_category_for", { p_key: "food" });
+      const category = !catRes.error && typeof catRes.data === "string" && catRes.data ? catRes.data : "Other";
+      const s = await saveSpending(
+        db,
+        { date: r.date, amount: r.price, what: String(row.description), category, foodLogId: String(row.id) },
+        "log_food_estimate",
+      );
+      if (s?.status === "saved" && s.row) {
+        saved.also = [{
+          label: `Spent $${num(s.row.amount).toFixed(2)}, ${String(s.row.what)} (${String(s.row.category)})`,
+          actionId: s.action_id ?? null,
+        }];
+      } else {
+        saved.also = [{ label: `Spending $${r.price.toFixed(2)} wasn't saved.`, actionId: null }];
+      }
+      return saved;
+    };
+
+    // When the user overrides the estimate in Chat, save exact typed macros instead of an estimate range.
+    if (r.calories != null && r.protein_g != null) {
+      const cal = Number(r.calories), prot = Number(r.protein_g);
+      if (!Number.isFinite(cal) || !Number.isFinite(prot) || cal < 0 || prot < 0 || cal > LIMITS.foodEstimateMaxCalories || prot > LIMITS.foodEstimateMaxProtein) {
+        return { status: "failed", detail: "Invalid calories or protein." };
+      }
+      const out = await saveTypedFood(db, { date: r.date, description: r.description, calories: Math.round(cal), protein_g: prot }, "log_food_estimate");
+      if (out?.status !== "saved" || !out.row) return { status: "failed" };
+      const row = out.row;
+      return attachSpending({
+        status: "saved",
+        label: `${String(row.description)}: ${num(row.calories)} cal, ${g(row.protein_g)} g protein`,
+        actionId: out.action_id ?? null,
+      }, row);
+    }
+
     if (foodEstimateError({
       calories_low: r.calories_low, calories_high: r.calories_high,
       protein_low: r.protein_low, protein_high: r.protein_high,
@@ -1232,29 +1277,11 @@ const logFoodEstimate: ToolDef = {
     const pl = Number(r.protein_low), ph = Number(r.protein_high);
     const cal = row.calories != null ? num(row.calories) : Math.round((cl + ch) / 2);
     const prot = row.protein_g != null ? num(row.protein_g) : Math.round(((pl + ph) / 2) * 10) / 10;
-    const saved: Commit = {
+    return attachSpending({
       status: "saved",
       label: `${String(row.description)} (est.): ${cal} cal (${Math.round(cl)}–${Math.round(ch)}), ${g(prot)} g protein (${g(pl)}–${g(ph)})`,
       actionId: out.action_id ?? null,
-    };
-    if (typeof r.price === "number" && r.price > 0) {
-      const catRes = await db.rpc("spend_category_for", { p_key: "food" });
-      const category = !catRes.error && typeof catRes.data === "string" && catRes.data ? catRes.data : "Other";
-      const s = await saveSpending(
-        db,
-        { date: r.date, amount: r.price, what: String(row.description), category, foodLogId: String(row.id) },
-        "log_food_estimate",
-      );
-      if (s?.status === "saved" && s.row) {
-        saved.also = [{
-          label: `Spent $${num(s.row.amount).toFixed(2)}, ${String(s.row.what)} (${String(s.row.category)})`,
-          actionId: s.action_id ?? null,
-        }];
-      } else {
-        saved.also = [{ label: `Spending $${r.price.toFixed(2)} wasn't saved.`, actionId: null }];
-      }
-    }
-    return saved;
+    }, row);
   },
 };
 

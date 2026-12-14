@@ -168,12 +168,15 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
             Confirming logs the midpoint ({fmtNum(midCal)} cal, {grams(midProtein)} g protein).
           </span>
           {card.resolved ? (
-            <Done>{card.resolved === "confirmed" ? "Confirmed" : "Cancelled"}</Done>
+            <Done>{card.resolved === "cancelled" ? "Cancelled" : card.resolved === "filled" ? "Overridden" : "Confirmed"}</Done>
           ) : (
             on && (
               <div className="rc-actions">
                 <button type="button" className="btn btn-primary" onClick={on.confirm}>
                   Confirm
+                </button>
+                <button type="button" className="btn" onClick={on.fill}>
+                  Edit
                 </button>
                 <button type="button" className="btn" onClick={on.cancel}>
                   Cancel

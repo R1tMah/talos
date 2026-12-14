@@ -292,6 +292,53 @@ describe("confirming persists midpoint, ranges, is_estimate = true, and optional
       { kind: "saved", label: "Spent $14.50, chipotle chicken bowl (Food & drink)", actionId: "act-2" },
     ]);
   });
+  it("persists overridden exact calories & protein via log_food (and still links spending)", async () => {
+    const f = fakeDb();
+    const filled = TOOLS.log_food_estimate.fill!(
+      { date: TODAY, description: "chipotle chicken bowl", calories_low: 600, calories_high: 800, protein_low: 40, protein_high: 52, price: 14.5 },
+      { calories: 745.4, protein_g: 49.25 },
+    );
+    if (typeof filled === "string") throw new Error(filled);
+    const cards = await commitCard("log_food_estimate", filled, { db: f.db, archived: new Set() }, proposals().propose);
+    expect(f.writes()).toEqual([
+      {
+        fn: "log_food",
+        args: {
+          p_date: TODAY,
+          p_description: "chipotle chicken bowl",
+          p_calories: 745,
+          p_protein_g: 49.3,
+          p_carbs_g: null,
+          p_fat_g: null,
+          p_tool: "log_food_estimate",
+        },
+      },
+      {
+        fn: "log_spending",
+        args: {
+          p_date: TODAY,
+          p_amount: 14.5,
+          p_what: "chipotle chicken bowl",
+          p_category: "Food & drink",
+          p_tool: "log_food_estimate",
+          p_food_log_id: "log_food-row",
+        },
+      },
+    ]);
+    expect(cards).toEqual([
+      { kind: "saved", label: "chipotle chicken bowl: 745 cal, 49.3 g protein", actionId: "act-1" },
+      { kind: "saved", label: "Spent $14.50, chipotle chicken bowl (Food & drink)", actionId: "act-2" },
+    ]);
+  });
+
+  it("rejects invalid estimate override values", () => {
+    const base = { date: TODAY, description: "turkey sandwich", calories_low: 420, calories_high: 540, protein_low: 24, protein_high: 32, price: null };
+    expect(TOOLS.log_food_estimate.fill!(base, { calories: "", protein_g: 30 })).toMatch(/Calories/i);
+    expect(TOOLS.log_food_estimate.fill!(base, { calories: -5, protein_g: 30 })).toMatch(/Calories/i);
+    expect(TOOLS.log_food_estimate.fill!(base, { calories: LIMITS.foodEstimateMaxCalories + 1, protein_g: 30 })).toMatch(/exceed/i);
+    expect(TOOLS.log_food_estimate.fill!(base, { calories: 500, protein_g: "abc" })).toMatch(/Protein/i);
+    expect(TOOLS.log_food_estimate.fill!(base, { calories: 500, protein_g: LIMITS.foodEstimateMaxProtein + 1 })).toMatch(/exceed/i);
+  });
 });
 
 describe("estimate confirmation card UI (ResultCard)", () => {
@@ -307,7 +354,7 @@ describe("estimate confirmation card UI (ResultCard)", () => {
     proposalId: "p1",
   };
 
-  it("renders Estimate badge, food name, ranges, midpoint note, and Confirm/Cancel buttons", () => {
+  it("renders Estimate badge, food name, ranges, midpoint note, and Confirm/Edit/Cancel buttons", () => {
     const html = renderToStaticMarkup(createElement(ResultCard, { card, on: handlers }));
     expect(html).toContain("Estimate");
     expect(html).toContain("turkey sandwich");
@@ -316,13 +363,17 @@ describe("estimate confirmation card UI (ResultCard)", () => {
     expect(html).toContain("$9.50");
     expect(html).toContain("Confirming logs the midpoint (480 cal, 28 g protein).");
     expect(html).toContain(">Confirm<");
+    expect(html).toContain(">Edit<");
     expect(html).toContain(">Cancel<");
   });
 
-  it("renders Confirmed or Cancelled status without buttons once resolved", () => {
+  it("renders Confirmed, Overridden, or Cancelled status without buttons once resolved", () => {
     const confirmed = renderToStaticMarkup(createElement(ResultCard, { card: { ...card, resolved: "confirmed" }, on: handlers }));
     expect(confirmed).toContain("Confirmed");
     expect(confirmed).not.toContain(">Confirm<");
+    const overridden = renderToStaticMarkup(createElement(ResultCard, { card: { ...card, resolved: "filled" }, on: handlers }));
+    expect(overridden).toContain("Overridden");
+    expect(overridden).not.toContain(">Edit<");
     const cancelled = renderToStaticMarkup(createElement(ResultCard, { card: { ...card, resolved: "cancelled" }, on: handlers }));
     expect(cancelled).toContain("Cancelled");
     expect(cancelled).not.toContain(">Cancel<");

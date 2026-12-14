@@ -140,6 +140,19 @@ describe("15. /api/confirm", () => {
     ]);
   });
 
+  it("overriding a food estimate through /api/confirm logs exact typed calories and protein once", async () => {
+    const res = await (await confirm(post({ proposalId: "p-est", values: { calories: 610, protein_g: 38.5 } }))).json();
+    expect(res.cards[0].kind).toBe("saved");
+    expect(s.rpcs.map((r) => r.fn)).toEqual(["log_food", "targets_for"]);
+    expect(s.rpcs[0].args).toMatchObject({
+      p_date: "2026-10-11",
+      p_description: "turkey sandwich",
+      p_calories: 610,
+      p_protein_g: 38.5,
+      p_tool: "log_food_estimate",
+    });
+  });
+
   it("confirming a food estimate commits log_food_estimate once with midpoint and ranges", async () => {
     const res = await (await confirm(post({ proposalId: "p-est" }))).json();
     expect(res.cards[0].kind).toBe("saved");

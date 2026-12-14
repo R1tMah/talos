@@ -26,6 +26,12 @@ Next code.
   in stray files, such as an `AGENTS.md` that `next dev` rewrote.
 - **There are no pre-commit hooks, and no eslint.** Before committing a TypeScript change,
   run `npx tsc --noEmit` and `npm run test:unit`.
+- **`main` is prod. Work reaches it only through `staging`.** A push to `main` deploys to
+  `t4l0s.vercel.app`, which beta users use. A push to `staging` deploys to
+  `talos-staging.vercel.app`, which only the owner uses. So a finished branch merges into
+  `staging`, never straight into `main`. `staging` merges into `main` only after the owner has
+  checked talos-staging and says it's good. Merge in a temporary worktree (see above), and ask
+  the owner before each merge and each push.
 
 ## Tools (scripts/)
 
@@ -121,10 +127,10 @@ Next code.
      workdir, so the repo stays linked to prod), then the relevant `scripts/check-*.mjs`. Those
      that read Supabase env take `node --env-file=.env.staging.local`.
   3. The owner pushes it to prod with `npx supabase db push`.
-  4. Merge the branch into `staging`, push, test on talos-staging.
-  5. Merge `staging` into `main`, push: that's prod.
+  4. Merge the branch into `staging`, push, and the owner tests it on talos-staging.
+  5. Only when the owner says it's good: merge `staging` into `main` and push. That's prod.
   Since the staging app shares prod's database, a migration is live for beta users from step 3,
-  under prod's current code.
+  under prod's current code. Git pushes never apply migrations: only `db push` does.
 - **Before writing a migration, say in your progress notes which of these it does.** Each is live
   for every user the moment it reaches prod:
   1. rewrites a shared function (log, undo or settings writes: one definition serves all users);

@@ -14,6 +14,7 @@ import { DAYS, hourLabel } from "@/lib/email/weekly";
 import { useFeedbackUnread } from "@/lib/feedback/useFeedbackUnread";
 import { FLAGS } from "@/lib/flags";
 import { useSettings } from "@/lib/settingsData";
+import { settingsTextSize, type TextSizeChoice } from "@/lib/settingsTextSize";
 import { settingsTheme, type ThemeChoice } from "@/lib/settingsTheme";
 import { useIsOwner } from "@/lib/useIsOwner";
 import { visibleTabSections } from "@/lib/visibleTabSections";
@@ -33,6 +34,7 @@ function useWeeklyEmailOn() {
 export default function SettingsPage() {
   const { data, failed, reload } = useSettings();
   const [theme, setTheme] = useState<ThemeChoice>("dark");
+  const [textSize, setTextSize] = useState<TextSizeChoice>("normal");
   const [account, setAccount] = useState<AccountInfo | null>(null);
   const { archived, failed: archivedFailed } = useArchivedTabs();
   const weeklyOn = useWeeklyEmailOn();
@@ -43,6 +45,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     setTheme(settingsTheme.read());
+    setTextSize(settingsTextSize.read());
     const auth = createClient().auth;
     if (auth?.getClaims) {
       auth.getClaims()
@@ -102,7 +105,11 @@ export default function SettingsPage() {
       </div>
 
       <div className="card list">
-        <SettingsRow label="Appearance" value={settingsTheme.label(theme)} href="/settings/appearance" />
+        <SettingsRow
+          label="Appearance"
+          value={textSize === "normal" ? settingsTheme.label(theme) : `${settingsTheme.label(theme)} · ${settingsTextSize.label(textSize)}`}
+          href="/settings/appearance"
+        />
         <SettingsRow label="Notifications" href="/settings/notifications" />
         <SettingsRow label="Weekly email" value={weeklyOn ?? undefined} href="/settings/weekly-email" />
         <SettingsRow label="Features" value={data.chessUsername || undefined} href="/settings/features" />

@@ -9,6 +9,7 @@ vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({}) }));
 import { InstallScreen } from "@/components/onboarding/InstallScreen";
 import { NotificationsStep } from "@/components/onboarding/NotificationsStep";
 import { SignupScreen } from "@/components/onboarding/SignupScreen";
+import { TextSizeStep } from "@/components/onboarding/TextSizeStep";
 import { checklistText } from "@/lib/onboarding/checklistText";
 import { notificationsView } from "@/lib/onboarding/notificationsView";
 import { showInstallScreen } from "@/lib/onboarding/showInstallScreen";
@@ -125,6 +126,15 @@ describe("InstallScreen and checklist Home Screen steps", () => {
       createElement(SignupScreen, { googleFirst: false, next: "/", initialError: null, onPassword: () => {} }),
     );
     expect(withoutBack).not.toContain("Add to your home screen");
+  });
+
+  it("TextSizeStep renders Normal, Large, Extra Large and a sample preview", () => {
+    const html = renderToStaticMarkup(createElement(TextSizeStep, { onDone: () => {} }));
+    expect(html).toContain("Text size");
+    expect(html).toContain("Normal");
+    expect(html).toContain("Large");
+    expect(html).toContain("Extra Large");
+    expect(html).toContain("Sample");
   });
 });
 

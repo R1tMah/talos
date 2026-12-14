@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
+import { Segmented } from "@/components/ui";
+import { settingsTextSize, type TextSizeChoice } from "@/lib/settingsTextSize";
 import { deviceKind } from "@/lib/onboarding/deviceKind";
 import { memoryOnboardingStore } from "@/lib/onboarding/memoryOnboardingStore";
 import { OnboardingActionsContext } from "@/lib/onboarding/OnboardingActionsContext";
@@ -16,6 +18,7 @@ import { OnboardingFlow } from "./OnboardingFlow";
 
 const LABELS: Record<OnboardingScreen, string> = {
   intent: "Intent",
+  text_size: "Text size",
   tabs: "Tabs",
   targets: "Targets",
   notifications: "Notifications",
@@ -33,9 +36,14 @@ export function OnboardingPreview() {
   const owner = useIsOwner();
   const [kind, setKind] = useState<DeviceKind>("phone");
   const [start, setStart] = useState<OnboardingScreen>("intent");
+  const [textSize, setTextSize] = useState<TextSizeChoice>("normal");
   const [run, setRun] = useState(0);
 
-  useEffect(() => setKind(deviceKind(navigator)), []);
+  useEffect(() => {
+    setKind(deviceKind(navigator));
+    setTextSize(settingsTextSize.read());
+    return () => settingsTextSize.setDom(settingsTextSize.read());
+  }, []);
   useEffect(() => {
     if (owner === false) router.replace("/");
   }, [owner, router]);
@@ -55,6 +63,11 @@ export function OnboardingPreview() {
     if (!onboardingScreens(k, ["shape"]).includes(start)) setStart(start === "laptop" ? "phone" : start === "phone" ? "laptop" : "intent");
   };
 
+  const pickTextSize = (s: TextSizeChoice) => {
+    setTextSize(s);
+    settingsTextSize.setDom(s);
+  };
+
   return (
     <>
       <div className="card ob-preview-bar" role="region" aria-label="Onboarding preview">
@@ -66,6 +79,7 @@ export function OnboardingPreview() {
             </button>
           ))}
         </div>
+        <Segmented options={settingsTextSize.options} value={textSize} onChange={pickTextSize} />
         <label className="row" style={{ padding: 0 }}>
           <span className="row-label">Start at</span>
           <select className="row-select" value={start} onChange={(e) => setStart(e.target.value as OnboardingScreen)}>
@@ -81,7 +95,14 @@ export function OnboardingPreview() {
         </button>
       </div>
       <OnboardingActionsContext.Provider value={actions}>
-        <OnboardingFlow key={`${kind}-${start}-${run}`} initialKind={kind} initialScreen={start} onExit={() => router.replace("/settings")} />
+        <OnboardingFlow
+          key={`${kind}-${start}-${run}`}
+          initialKind={kind}
+          initialScreen={start}
+          previewTextSize={textSize}
+          onPreviewTextSize={setTextSize}
+          onExit={() => router.replace("/settings")}
+        />
       </OnboardingActionsContext.Provider>
     </>
   );

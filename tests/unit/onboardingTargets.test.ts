@@ -38,19 +38,19 @@ const dots = (html: string) => html.match(/<div class="ob-progress".*?<\/div>/)!
 
 describe("the targets screen in the order", () => {
   it("is there for Get in shape, alone or with other answers", () => {
-    expect(onboardingScreens("phone", ["shape"])).toEqual(["intent", "tabs", "targets", "notifications", "laptop"]);
-    expect(onboardingScreens("computer", ["job", "shape"])).toEqual(["intent", "tabs", "targets", "phone"]);
+    expect(onboardingScreens("phone", ["shape"])).toEqual(["intent", "text_size", "tabs", "targets", "notifications", "laptop"]);
+    expect(onboardingScreens("computer", ["job", "shape"])).toEqual(["intent", "text_size", "tabs", "targets", "phone"]);
     expect(nextScreen("tabs", "phone", ["shape"], null)).toBe("targets");
   });
   it("is left out without it: the tab picker goes on to the next screen, and Back comes back to it", () => {
-    expect(onboardingScreens("phone", ["job"])).toEqual(["intent", "tabs", "notifications", "laptop"]);
-    expect(onboardingScreens("computer", ["journal", "habits"])).toEqual(["intent", "tabs", "phone"]);
+    expect(onboardingScreens("phone", ["job"])).toEqual(["intent", "text_size", "tabs", "notifications", "laptop"]);
+    expect(onboardingScreens("computer", ["journal", "habits"])).toEqual(["intent", "text_size", "tabs", "phone"]);
     expect(nextScreen("tabs", "phone", ["job"], null)).toBe("notifications");
     expect(nextScreen("tabs", "computer", ["job"], null)).toBe("phone");
     expect(previousScreen("notifications", "phone", ["job"])).toBe("tabs");
     expect(previousScreen("phone", "computer", ["job"])).toBe("tabs");
-    expect(stepLabel("laptop", "phone", ["job"])).toBe("Step 4 of 4");
-    expect(stepLabel("phone", "computer", ["other"])).toBe("Step 3 of 3");
+    expect(stepLabel("laptop", "phone", ["job"])).toBe("Step 5 of 5");
+    expect(stepLabel("phone", "computer", ["other"])).toBe("Step 4 of 4");
   });
   it("stays for a user with no answers saved, who got past the intent step before it existed", () => {
     expect(onboardingScreens("phone", [])).toContain("targets");
@@ -62,11 +62,11 @@ describe("the targets screen in the order", () => {
 describe("OnboardingFlow", () => {
   it("counts only the screens this user will see in the dots and the step number", async () => {
     const job = await render("notifications", "phone", ["job"]);
-    expect(dots(job)).toBe(4);
-    expect(job).toContain('aria-label="Step 3 of 4"');
+    expect(dots(job)).toBe(5);
+    expect(job).toContain('aria-label="Step 4 of 5"');
     const shape = await render("notifications", "phone", ["shape"]);
-    expect(dots(shape)).toBe(5);
-    expect(shape).toContain('aria-label="Step 4 of 5"');
+    expect(dots(shape)).toBe(6);
+    expect(shape).toContain('aria-label="Step 5 of 6"');
   });
   it("sends the tab picker's Continue past targets without Get in shape, and to it with", async () => {
     vi.stubGlobal("window", { scrollTo() {} });

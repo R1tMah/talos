@@ -213,6 +213,7 @@ export default function SettingsPage() {
         {owner && <Row label="Errors" href="/settings/errors" />}
         {owner && <Row label="Users" href="/settings/users" />}
         {FLAGS.onboarding && owner && <Row label="Invites" href="/settings/invites" />}
+        {FLAGS.onboarding && owner && <Row label="Preview onboarding" href="/onboarding/preview" />}
       </div>
 
       <span className="label group-title">End of day</span>

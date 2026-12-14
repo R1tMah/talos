@@ -5,11 +5,11 @@ import { useEffect, useState } from "react";
 import { IconCheck } from "@/components/Icons";
 import { QrCode } from "@/components/QrCode";
 import { useAiOff } from "@/lib/ai/useAiOff";
-import { connectNotice, connectWithSession } from "@/lib/extension/connectWithSession";
+import { connectNotice } from "@/lib/extension/connectWithSession";
 import { pingExtension } from "@/lib/extension/pingExtension";
 import { sendToExtension } from "@/lib/extension/sendToExtension";
 import { checklistDone } from "@/lib/onboarding/checklistDone";
-import { onboardingStore } from "@/lib/onboarding/onboardingStore";
+import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { phoneLink } from "@/lib/onboarding/phoneLink";
 import type { OnboardingState } from "@/lib/onboarding/types";
 import { useChecklistFacts } from "@/lib/onboarding/useChecklistFacts";
@@ -27,6 +27,7 @@ export function PhoneStep({ state, onDone, onPhone, onRefresh }: {
   onPhone: () => void;
   onRefresh?: () => void;
 }) {
+  const actions = useOnboardingActions();
   const aiOff = useAiOff() === true;
   const facts = useChecklistFacts("computer", state?.checklistDone ?? [], true, onRefresh);
   const [link, setLink] = useState<string | null>(null);
@@ -48,11 +49,9 @@ export function PhoneStep({ state, onDone, onPhone, onRefresh }: {
   const connectExt = async () => {
     setExtBusy(true);
     setExtNote(null);
-    const result = await connectWithSession(window.location.origin);
+    const result = await actions.connectExtension();
     setExtNote(connectNotice(result));
-    if (result.status === "connected") {
-      await onboardingStore.tickChecklist(["extension"]).then(() => onRefresh?.(), () => {});
-    }
+    if (result.status === "connected") onRefresh?.();
     if (result.status === "not_installed") setInstalled(null);
     setExtBusy(false);
   };

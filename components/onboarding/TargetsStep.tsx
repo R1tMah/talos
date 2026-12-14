@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { MaintenanceCalculator } from "@/components/MaintenanceCalculator";
-import { settingsApi, useSettings } from "@/lib/settingsData";
+import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
+import { useSettings } from "@/lib/settingsData";
 import { targetsProblem } from "@/lib/targetsProblem";
 
 /**
@@ -10,6 +11,7 @@ import { targetsProblem } from "@/lib/targetsProblem";
  * on Weight's unit. Both tabs are always on. Only the targets are saved.
  */
 export function TargetsStep({ onDone }: { onDone: () => void }) {
+  const { setTargets } = useOnboardingActions();
   const settings = useSettings().data;
   const [calories, setCalories] = useState("");
   const [protein, setProtein] = useState("");
@@ -30,7 +32,7 @@ export function TargetsStep({ onDone }: { onDone: () => void }) {
     setBusy(true);
     setError(null);
     if (cal !== settings.targets.calories || pro !== settings.targets.protein) {
-      const res = await settingsApi.setTargets(cal, pro);
+      const res = await setTargets(cal, pro);
       if (res.status !== "saved" && res.status !== "unchanged") {
         setBusy(false);
         return setError("Couldn't save the targets. Try again.");

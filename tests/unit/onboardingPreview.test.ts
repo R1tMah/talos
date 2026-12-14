@@ -1,0 +1,184 @@
+// The owner's onboarding preview: owner-only, starts where asked, and writes nothing.
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// Every way a screen could write: the Supabase client (any call, even a read, is recorded so a
+// stray one shows), settings, push, and fetch.
+const calls = vi.hoisted(() => ({ list: [] as string[] }));
+const note = (what: string) => {
+  calls.list.push(what);
+  return Promise.resolve({ data: { status: "saved" }, error: null });
+};
+const chain = (path: string): unknown => new Proxy(() => {}, { get: (_, k) => (k === "then" ? undefined : chain(`${path}.${String(k)}`)), apply: () => note(path) });
+vi.mock("@/utils/supabase/client", () => ({ createClient: () => chain("supabase") }));
+vi.mock("@/lib/settingsData", () => ({
+  settingsApi: { setTargets: (...a: unknown[]) => note(`settings.setTargets(${a})`), update: (...a: unknown[]) => note(`settings.update(${JSON.stringify(a)})`) },
+  useSettings: () => ({ data: null }),
+}));
+vi.mock("@/lib/subscribePush", () => ({ subscribePush: () => note("subscribePush").then(() => "subscribed") }));
+vi.mock("@/lib/readPushDevice", () => ({ readPushDevice: async () => ({ state: "off", sub: null }) }));
+vi.mock("@/lib/undo", () => ({ dataChanged: () => {} }));
+const fetchSpy = vi.fn((url: unknown, init?: { method?: string }) => note(`fetch ${init?.method ?? "GET"} ${url}`).then(() => ({ ok: true, json: async () => ({}) })));
+vi.stubGlobal("fetch", fetchSpy);
+
+const owner = vi.hoisted(() => ({ current: true as boolean | null }));
+vi.mock("@/lib/useIsOwner", () => ({ useIsOwner: () => owner.current }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
+const state = vi.hoisted(() => ({ current: {} as unknown }));
+vi.mock("@/lib/onboarding/useOnboardingState", () => ({ useOnboardingState: () => ({ state: state.current, refresh: async () => state.current }) }));
+for (const step of ["IntentStep", "TabsStep", "TargetsStep", "FirstLogStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
+  vi.doMock(`@/components/onboarding/${step}`, () => ({ [step]: () => createElement("i", null, step) }));
+}
+
+import { memoryOnboardingStore } from "@/lib/onboarding/memoryOnboardingStore";
+import { nextScreen } from "@/lib/onboarding/nextScreen";
+import { OnboardingActionsContext } from "@/lib/onboarding/OnboardingActionsContext";
+import { onboardingScreens } from "@/lib/onboarding/onboardingScreens";
+import { previewOnboardingActions } from "@/lib/onboarding/previewOnboardingActions";
+import { previewStartState } from "@/lib/onboarding/previewStartState";
+import { realOnboardingActions } from "@/lib/onboarding/realOnboardingActions";
+import { saveIntents } from "@/lib/onboarding/saveIntents";
+import { screenStep } from "@/lib/onboarding/screenStep";
+import type { DeviceKind, OnboardingStore } from "@/lib/onboarding/types";
+
+beforeEach(() => {
+  calls.list.length = 0;
+  owner.current = true;
+});
+
+describe("the preview route is the owner's", () => {
+  it("shows the bar and the flow to the owner", async () => {
+    const { OnboardingPreview } = await import("@/components/onboarding/OnboardingPreview");
+    state.current = previewStartState("intent", "phone");
+    const html = renderToStaticMarkup(createElement(OnboardingPreview));
+    expect(html).toContain("Preview — nothing is saved");
+    expect(html).toContain("Start at");
+    expect(html).toContain("Restart");
+  });
+  it("shows anyone else nothing but a skeleton, and not the bar, while it sends them home", async () => {
+    const { OnboardingPreview } = await import("@/components/onboarding/OnboardingPreview");
+    for (const who of [false, null]) {
+      owner.current = who;
+      const html = renderToStaticMarkup(createElement(OnboardingPreview));
+      expect(html).not.toContain("Preview");
+      expect(html).not.toContain("Restart");
+    }
+  });
+  it("is a Settings row only for the owner", () => {
+    const src = readFileSync("app/settings/page.tsx", "utf8");
+    expect(src).toMatch(/FLAGS\.onboarding && owner && <Row label="Preview onboarding" href="\/onboarding\/preview" \/>/);
+  });
+});
+
+describe("Start at lands on the chosen screen", () => {
+  const render = async (screen: string, kind: DeviceKind) => {
+    const { OnboardingFlow } = await import("@/components/onboarding/OnboardingFlow");
+    const s = screen as Parameters<typeof previewStartState>[0];
+    state.current = previewStartState(s, kind);
+    const actions = previewOnboardingActions(memoryOnboardingStore(previewStartState(s, kind)), async () => "off");
+    return renderToStaticMarkup(
+      createElement(OnboardingActionsContext.Provider, { value: actions }, createElement(OnboardingFlow, { initialKind: kind, initialScreen: s })),
+    );
+  };
+  const STEP: Record<string, string> = {
+    intent: "IntentStep", tabs: "TabsStep", targets: "TargetsStep", notifications: "NotificationsStep",
+    first_log: "FirstLogStep", laptop: "FinishOnLaptopStep", phone: "PhoneStep",
+  };
+  for (const kind of ["phone", "computer"] as const) {
+    it(`every ${kind} screen opens as itself`, async () => {
+      for (const screen of onboardingScreens(kind, ["shape"])) {
+        const html = await render(screen, kind);
+        expect(html).toContain(`<i>${STEP[screen]}</i>`);
+        // Nothing here signs the owner out.
+        expect(html).not.toContain("Sign out");
+      }
+    });
+  }
+});
+
+describe("a full preview run writes nothing", () => {
+  // Every store method, so a new one can't slip past.
+  const everyStoreCall = async (store: OnboardingStore) => {
+    await store.getState();
+    await store.setPath("chat");
+    await store.setTabs(["runs"]);
+    await store.logEvent("tabs_set", { tabs: [] });
+    expect(await store.checkInvite("a@b.c")).toBe("invited");
+    await store.saveNudge(21);
+    await store.hasFirstEntry(new Date(0).toISOString());
+    await store.setBanner("shown");
+    await store.setStartedOn("phone");
+    await store.tickChecklist(["home_screen"]);
+    await store.dismissChecklist(true);
+    await store.dismissSeasonBanner(true);
+  };
+
+  for (const kind of ["phone", "computer"] as const) {
+    it(`on a ${kind}, through every screen, touches no database, settings, push or email`, async () => {
+      const store = memoryOnboardingStore(previewStartState("intent", kind));
+      const actions = previewOnboardingActions(store, async () => "off");
+      let screen = onboardingScreens(kind, [])[0];
+      const seen: string[] = [];
+      for (;;) {
+        seen.push(screen);
+        if (screen === "intent") expect(await saveIntents(["shape"], "", store)).toBe("saved");
+        if (screen === "tabs") expect(await actions.saveTabs(["runs", "personal"])).toBe(true);
+        if (screen === "targets") expect(await actions.setTargets(2200, 150)).toEqual({ status: "saved" });
+        if (screen === "notifications") {
+          expect(await actions.readPushDevice()).toBe("off");
+          expect(await actions.enablePush()).toBe("subscribed");
+          expect(await actions.readPushDevice()).toBe("on"); // the fake Allow
+          await store.saveNudge(21);
+        }
+        if (screen === "first_log") {
+          await actions.openChat("182.4", () => calls.list.push("pushed"));
+          expect((await store.getState()).firstLogAt).not.toBeNull();
+        }
+        if (screen === "laptop") expect(await actions.emailLink()).toEqual({ ok: true });
+        await actions.setTimezone("America/Chicago");
+        const next = nextScreen(screen, kind, (await store.getState()).intents, (await store.getState()).firstLogAt);
+        await store.setStep(next === "done" ? "done" : screenStep(next));
+        if (next === "done") break;
+        screen = next;
+      }
+      await everyStoreCall(store);
+      expect(seen).toEqual(onboardingScreens(kind, ["shape"]));
+      expect(calls.list).toEqual([]);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+  }
+
+  it("the spies do catch the real actions (a guard that can't fail proves nothing)", async () => {
+    await realOnboardingActions.setTargets(2200, 150);
+    await realOnboardingActions.setTimezone("America/Chicago");
+    await realOnboardingActions.enablePush();
+    await realOnboardingActions.emailLink();
+    await realOnboardingActions.store.setStep("done");
+    await realOnboardingActions.saveTabs(["runs"]);
+    expect(calls.list.length).toBeGreaterThanOrEqual(6);
+    expect(calls.list.filter((c) => c.startsWith("supabase")).length).toBeGreaterThan(0);
+  });
+
+  it("the preview and real actions have the same methods", () => {
+    const fake = previewOnboardingActions(memoryOnboardingStore(previewStartState("intent", "phone")), async () => "off");
+    expect(Object.keys(fake).sort()).toEqual(Object.keys(realOnboardingActions).sort());
+  });
+
+  it("the preview's memory store has every method of the real one", () => {
+    const real = Object.keys(realOnboardingActions.store).sort();
+    expect(Object.keys(memoryOnboardingStore(previewStartState("intent", "phone"))).sort()).toEqual(real);
+  });
+
+  it("no screen reaches a write except through the actions", () => {
+    const files = [
+      "IntentStep", "TabsStep", "TargetsStep", "FirstLogStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep", "OnboardingFlow",
+    ].map((f) => `components/onboarding/${f}.tsx`);
+    for (const f of files) {
+      const src = readFileSync(f, "utf8");
+      expect(src, f).not.toMatch(/onboardingStore|settingsApi|subscribePush|saveStartingTabs|applyStartingTabs|createClient|method: "(POST|PUT|PATCH|DELETE)"/);
+    }
+    expect(readFileSync("lib/onboarding/useChecklistFacts.ts", "utf8")).not.toMatch(/onboardingStore|\.rpc\(|\.insert\(|\.update\(/);
+  });
+});

@@ -6,7 +6,7 @@ import { createClient } from "@/utils/supabase/client";
 import type { ChecklistFacts } from "./ChecklistFacts";
 import { freshTicks } from "./freshTicks";
 import { isStandalone } from "./isStandalone";
-import { onboardingStore } from "./onboardingStore";
+import { useOnboardingActions } from "./useOnboardingActions";
 import type { ChecklistItem, DeviceKind } from "./types";
 
 /**
@@ -21,6 +21,7 @@ export function useChecklistFacts(
   enabled = true,
   onTicked?: () => void,
 ): ChecklistFacts | null {
+  const { store } = useOnboardingActions();
   const [seen, setSeen] = useState<Omit<ChecklistFacts, "saved"> | null>(null);
 
   useEffect(() => {
@@ -44,10 +45,10 @@ export function useChecklistFacts(
     if (!enabled || !seen || saved === undefined) return;
     const fresh = freshTicks(seen, saved);
     if (fresh.length) {
-      onboardingStore.tickChecklist(fresh).then(() => onTicked?.(), () => {});
+      store.tickChecklist(fresh).then(() => onTicked?.(), () => {});
     }
     // savedKey stands in for `saved`, whose identity changes on every state read.
-  }, [enabled, seen, savedKey, onTicked]);
+  }, [enabled, seen, savedKey, onTicked, store]);
 
   return seen && saved !== undefined ? { ...seen, saved } : null;
 }

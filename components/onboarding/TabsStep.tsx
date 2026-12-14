@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { onboardingStore } from "@/lib/onboarding/onboardingStore";
-import { saveStartingTabs } from "@/lib/onboarding/saveStartingTabs";
+import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { startingPicks } from "@/lib/onboarding/startingPicks";
 import { TabSections } from "@/components/TabSections";
 import { OWNER_ONLY_TABS } from "@/lib/ownerOnlyTabs";
@@ -22,6 +21,7 @@ const alwaysOnRow = (label: string) => (
  * first visit starts from what the answers to "What brings you here?" (`intents`) turn on.
  */
 export function TabsStep({ saved, intents, onDone }: { saved: string[]; intents: string[]; onDone: () => void }) {
+  const { store, saveTabs } = useOnboardingActions();
   const [picked, setPicked] = useState(() => startingPicks(saved, intents));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,11 +32,11 @@ export function TabsStep({ saved, intents, onDone }: { saved: string[]; intents:
     setError(null);
     // A pick saved before a tab became the owner's (a last visit) would be refused, and fail the step.
     const tabs = owner ? picked : picked.filter((k) => !(OWNER_ONLY_TABS as readonly string[]).includes(k));
-    if (!(await saveStartingTabs(tabs))) {
+    if (!(await saveTabs(tabs))) {
       setBusy(false);
       return setError("Couldn't save every tab. Try again.");
     }
-    await onboardingStore.logEvent("tabs_set", { tabs });
+    await store.logEvent("tabs_set", { tabs });
     onDone();
   };
 

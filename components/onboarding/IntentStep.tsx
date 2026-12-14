@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { IconCheck } from "@/components/Icons";
 import { INTENT_OPTIONS } from "@/lib/onboarding/INTENT_OPTIONS";
-import { onboardingStore } from "@/lib/onboarding/onboardingStore";
+import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { saveIntents } from "@/lib/onboarding/saveIntents";
 import type { Intent } from "@/lib/onboarding/types";
 
@@ -12,6 +12,7 @@ import type { Intent } from "@/lib/onboarding/types";
  * and pick the first-log examples. Back from tabs finds them as they were saved.
  */
 export function IntentStep({ saved, savedOther, onDone }: { saved: Intent[]; savedOther: string | null; onDone: () => void }) {
+  const { store } = useOnboardingActions();
   const [picked, setPicked] = useState<Intent[]>(saved);
   const [other, setOther] = useState(savedOther ?? "");
   const [busy, setBusy] = useState(false);
@@ -23,7 +24,7 @@ export function IntentStep({ saved, savedOther, onDone }: { saved: Intent[]; sav
     setBusy(true);
     setError(null);
     try {
-      if ((await saveIntents(picked, other, onboardingStore)) === "none") {
+      if ((await saveIntents(picked, other, store)) === "none") {
         setBusy(false);
         return setError("Pick at least one.");
       }

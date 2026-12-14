@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAiOff } from "@/lib/ai/useAiOff";
 import { logExamples } from "@/lib/onboarding/logExamples";
-import { onboardingStore } from "@/lib/onboarding/onboardingStore";
+import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
 
 // What Quick log settles by its rules alone: a weigh-in, and a saved meal's name once it's saved.
@@ -22,6 +22,7 @@ export function FirstLogStep({ tabs, intents = [], loggedAt, onContinue }: {
   onContinue: () => void;
 }) {
   const router = useRouter();
+  const { preview, store, openChat } = useOnboardingActions();
   const { refresh } = useOnboardingState(false);
   const [error, setError] = useState<string | null>(null);
   const aiOff = useAiOff() === true;
@@ -29,10 +30,11 @@ export function FirstLogStep({ tabs, intents = [], loggedAt, onContinue }: {
   const chat = async (say?: string) => {
     setError(null);
     // Chat is only left open on this step once the path is saved: without it, it'd bounce back here.
-    if (!(await onboardingStore.setPath("chat").then(() => true, () => false))) return setError("Couldn't open Chat. Try again.");
+    if (!(await store.setPath("chat").then(() => true, () => false))) return setError("Couldn't open Chat. Try again.");
     await refresh(); // so the gate lets Chat stay open instead of sending it back here
     // Chat fills its box from ?say= with onboarding on (app/page.tsx).
-    router.push(say ? `/?say=${encodeURIComponent(say)}` : "/");
+    await openChat(say, router.push);
+    if (preview) await refresh(); // it stays here, now logged
   };
 
   if (loggedAt) {

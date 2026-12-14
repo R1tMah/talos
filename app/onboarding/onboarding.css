@@ -371,6 +371,26 @@
   opacity: 0.6;
 }
 
+/* Notifications step: the "Notifications on?" radio rows. */
+.ob-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.ob-radio {
+  cursor: pointer;
+}
+
+.ob-radio input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 /* Connector: a button per app, side by side. */
 .ob-open {
   display: grid;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { hourLabel } from "@/lib/onboarding/hourLabel";
 import { notificationsView } from "@/lib/onboarding/notificationsView";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
@@ -9,23 +9,39 @@ import type { DeviceState } from "@/lib/push/deviceState";
 import { homeScreenSteps } from "@/lib/push/homeScreenSteps";
 
 /**
- * Notifications on this device first, through the same enable flow as Settings >
- * Notifications; only once they're on, the nudge hour. Where they can't work yet it says how
- * to fix that and asks no hour. "Not now" always works. `initialDevice` skips the first read
- * (tests and previews); the real screen reads the device on mount.
+ * Notifications on this device: asks "Notifications on?" via radio buttons and, when Yes is
+ * picked, lets them choose the nudge hour; permission is requested on Continue when push isn't
+ * on yet. Where push can't work yet it says how to fix that and asks no hour.
  */
-export function NotificationsStep({ onDone, initialDevice = null }: { onDone: () => void; initialDevice?: DeviceState | null }) {
+export function NotificationsStep({
+  onDone,
+  initialDevice = null,
+  initialChoice,
+}: {
+  onDone: () => void;
+  initialDevice?: DeviceState | null;
+  initialChoice?: "yes" | "no" | null;
+}) {
   const { store, enablePush, readPushDevice } = useOnboardingActions();
+  const radioLabelId = useId();
   const [hour, setHour] = useState(21);
   const [device, setDevice] = useState<DeviceState | null>(initialDevice);
+  const [choice, setChoice] = useState<"yes" | "no" | null>(() => initialChoice ?? (initialDevice === "on" ? "yes" : null));
   const [steps, setSteps] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const read = () =>
     readPushDevice().then(
-      setDevice,
-      () => setDevice("unsupported"),
+      (next) => {
+        setDevice(next);
+        if (next === "on") setChoice((c) => c ?? "yes");
+        return next;
+      },
+      () => {
+        setDevice("unsupported");
+        return "unsupported" as const;
+      },
     );
 
   useEffect(() => {
@@ -33,12 +49,12 @@ export function NotificationsStep({ onDone, initialDevice = null }: { onDone: ()
     setSteps(unblockSteps(navigator));
   }, [initialDevice]);
 
-  const finish = async (nudge: number | null) => {
+  const finish = async (nudge: number | null, currentDevice: DeviceState | null) => {
     setBusy(true);
     setError(null);
     try {
       await store.saveNudge(nudge);
-      await store.logEvent("notifications", { on: device === "on", hour: nudge, device });
+      await store.logEvent("notifications", { on: currentDevice === "on", hour: nudge, device: currentDevice });
       onDone();
     } catch {
       setBusy(false);
@@ -47,52 +63,37 @@ export function NotificationsStep({ onDone, initialDevice = null }: { onDone: ()
   };
 
   // Straight from the tap: iOS only shows the permission prompt for a user gesture.
-  const allow = async () => {
+  const submit = async () => {
+    if (choice === null) return;
+    if (choice === "no") return finish(null, device);
     setBusy(true);
     setError(null);
-    try {
-      // A denial that blocks shows the unblock steps; a dismissed prompt can just be tried again.
-      if ((await enablePush()) === "denied") setError("Notifications weren't allowed.");
-      await read();
-    } catch (e) {
-      setError(`Couldn't turn them on: ${(e as Error).message ?? e}`);
+    let current = device;
+    if (current !== "on") {
+      try {
+        const res = await enablePush();
+        current = await read();
+        if (res === "denied") {
+          setBusy(false);
+          setError("Notifications weren't allowed.");
+          return;
+        }
+      } catch (e) {
+        setBusy(false);
+        setError(`Couldn't turn them on: ${(e as Error).message ?? e}`);
+        return;
+      }
     }
-    setBusy(false);
+    await finish(hour, current);
   };
 
   const view = notificationsView(device);
   const notNow = (label = "Not now") => (
-    <button type="button" className="btn btn-ghost btn-block" onClick={() => finish(null)} disabled={busy}>
+    <button type="button" className="btn btn-ghost btn-block" onClick={() => finish(null, device)} disabled={busy}>
       {label}
     </button>
   );
   const errorLine = error && <p className="ob-error" role="alert">{error}</p>;
-
-  if (view === "hour") {
-    return (
-      <section className="card ob-card">
-        <h2>Notifications are on</h2>
-        <p className="ob-note">Want a nudge at {hourLabel(hour)} on days you haven&rsquo;t logged anything by then? One notification, only on those days.</p>
-        <label className="row" style={{ padding: 0 }}>
-          <span className="row-label">Nudge at</span>
-          <select className="row-select" value={hour} onChange={(e) => setHour(Number(e.target.value))}>
-            {Array.from({ length: 24 }, (_, h) => (
-              <option key={h} value={h}>
-                {hourLabel(h)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {errorLine}
-        <div className="ob-actions">
-          <button type="button" className="btn btn-primary btn-block" onClick={() => finish(hour)} disabled={busy}>
-            {busy ? "Saving…" : `Nudge me at ${hourLabel(hour)}`}
-          </button>
-          {notNow("No nudge")}
-        </div>
-      </section>
-    );
-  }
 
   if (view === "install") {
     return (
@@ -145,14 +146,59 @@ export function NotificationsStep({ onDone, initialDevice = null }: { onDone: ()
 
   return (
     <section className="card ob-card">
-      <h2>Turn on notifications</h2>
-      <p className="ob-note">Talos can send you one nudge on days you haven&rsquo;t logged anything. You pick the hour next, then log your first entry.</p>
+      <h2>Notifications</h2>
+      <p className="ob-note">Talos can send you one nudge on days you haven&rsquo;t logged anything by your chosen time.</p>
+      <div className="ob-field" role="radiogroup" aria-labelledby={radioLabelId}>
+        <span id={radioLabelId} className="label">Notifications on?</span>
+        <div className="list ob-tabs">
+          <label className="row ob-radio">
+            <input
+              type="radio"
+              name="notifications-on"
+              value="yes"
+              checked={choice === "yes"}
+              onChange={() => setChoice("yes")}
+              disabled={busy}
+            />
+            <span className="row-label">Yes</span>
+          </label>
+          <label className="row ob-radio">
+            <input
+              type="radio"
+              name="notifications-on"
+              value="no"
+              checked={choice === "no"}
+              onChange={() => setChoice("no")}
+              disabled={busy}
+            />
+            <span className="row-label">No</span>
+          </label>
+        </div>
+      </div>
+      {choice === "yes" && (
+        <div className="list ob-tabs">
+          <label className="row">
+            <span className="row-label">Nudge at</span>
+            <select className="row-select" value={hour} onChange={(e) => setHour(Number(e.target.value))} disabled={busy}>
+              {Array.from({ length: 24 }, (_, h) => (
+                <option key={h} value={h}>
+                  {hourLabel(h)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
       {errorLine}
       <div className="ob-actions">
-        <button type="button" className="btn btn-primary btn-block" onClick={allow} disabled={busy || view === "loading"}>
-          {busy ? "Asking…" : "Allow notifications"}
+        <button
+          type="button"
+          className="btn btn-primary btn-block"
+          onClick={submit}
+          disabled={busy || view === "loading" || choice === null}
+        >
+          {busy ? (choice === "yes" && device !== "on" ? "Asking…" : "Saving…") : "Continue"}
         </button>
-        {notNow()}
       </div>
     </section>
   );

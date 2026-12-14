@@ -1,5 +1,5 @@
-// The notifications step: Allow first, the nudge hour only once notifications are on, and a
-// way forward (never an hour picker) where they can't work.
+// The notifications step: "Notifications on?" radio buttons, the nudge hour when Yes is
+// chosen, and a way forward (never an hour picker) where push can't work.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -13,14 +13,15 @@ import { notificationsView } from "@/lib/onboarding/notificationsView";
 import { unblockSteps } from "@/lib/onboarding/unblockSteps";
 import { deviceState, type DeviceState } from "@/lib/push/deviceState";
 
-const show = (d: DeviceState | null) => renderToStaticMarkup(createElement(NotificationsStep, { onDone: () => {}, initialDevice: d }));
+const show = (d: DeviceState | null, initialChoice?: "yes" | "no" | null) =>
+  renderToStaticMarkup(createElement(NotificationsStep, { onDone: () => {}, initialDevice: d, initialChoice }));
 const HOUR_PICKER = "<select";
 
 describe("notificationsView", () => {
   it("maps each device state to what the step shows", () => {
     expect(notificationsView(null)).toBe("loading");
-    expect(notificationsView("off")).toBe("allow");
-    expect(notificationsView("on")).toBe("hour");
+    expect(notificationsView("off")).toBe("choose");
+    expect(notificationsView("on")).toBe("choose");
     expect(notificationsView("blocked")).toBe("blocked");
     expect(notificationsView("install")).toBe("install");
     expect(notificationsView("unsupported")).toBe("unsupported");
@@ -28,25 +29,45 @@ describe("notificationsView", () => {
 });
 
 describe("NotificationsStep", () => {
-  it("asks to allow notifications first, with no hour picker", () => {
+  it("shows a Notifications on? radio button with no hour picker until Yes is chosen", () => {
     const html = show("off");
-    expect(html).toContain("Allow notifications");
+    expect(html).toContain("Notifications on?");
+    expect(html).toMatch(/type="radio"[^>]*value="yes"/);
+    expect(html).toMatch(/type="radio"[^>]*value="no"/);
+    expect(html).not.toContain("checked");
     expect(html).not.toContain(HOUR_PICKER);
-    expect(html).toContain("Not now");
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Continue/);
   });
 
-  it("asks the nudge hour only once they're on", () => {
-    const html = show("on");
+  it("lets them choose the time once Yes is selected", () => {
+    const html = show("off", "yes");
+    expect(html).toMatch(/<input[^>]*checked=""[^>]*value="yes"/);
     expect(html).toContain(HOUR_PICKER);
-    expect(html).toContain("Nudge me at 9 PM");
-    expect(html).not.toContain("Allow notifications");
+    expect(html).toContain("Nudge at");
+    expect(html).toContain("9 PM");
+    expect(html).toMatch(/<button type="button" class="btn btn-primary btn-block">Continue<\/button>/);
   });
 
-  it("never shows the hour picker where notifications can't work, and always has a way on", () => {
+  it("hides the time picker and enables Continue when No is selected", () => {
+    const html = show("off", "no");
+    expect(html).toMatch(/<input[^>]*checked=""[^>]*value="no"/);
+    expect(html).not.toContain(HOUR_PICKER);
+    expect(html).toMatch(/<button type="button" class="btn btn-primary btn-block">Continue<\/button>/);
+  });
+
+  it("defaults Yes and shows the time picker when notifications are already on", () => {
+    const html = show("on");
+    expect(html).toMatch(/<input[^>]*checked=""[^>]*value="yes"/);
+    expect(html).toContain(HOUR_PICKER);
+    expect(html).toContain("Nudge at");
+    expect(html).toMatch(/<button type="button" class="btn btn-primary btn-block">Continue<\/button>/);
+  });
+
+  it("never shows the hour picker or radio where notifications can't work, and always has a way on", () => {
     for (const d of ["blocked", "install", "unsupported"] as const) {
       const html = show(d);
       expect(html, d).not.toContain(HOUR_PICKER);
-      expect(html, d).not.toContain("Allow notifications");
+      expect(html, d).not.toContain("Notifications on?");
       expect(html, d).toMatch(/Not now|Finish setup now|Continue/);
     }
   });
@@ -57,14 +78,14 @@ describe("NotificationsStep", () => {
     expect(html).toContain("Finish setup now");
   });
 
-  it("gives iPhone Safari the Home Screen steps, and the installed app doesn't", () => {
+  it("gives iPhone Safari the Home Screen steps, and the installed app shows the radio", () => {
     const iphone = { ios: true, supported: true, permission: "default" as const, subscribed: false };
     const steps = ["In Safari, tap the 3 lines.", "Tap Share, then Add to Home Screen.", "Open Talos from your Home Screen."];
     const safari = show(deviceState({ ...iphone, standalone: false }));
     expect(safari).toContain("Notifications need the Home Screen app");
     for (const s of steps) expect(safari).toContain(`<li>${s}</li>`);
     const installed = show(deviceState({ ...iphone, standalone: true }));
-    expect(installed).toContain("Allow notifications");
+    expect(installed).toContain("Notifications on?");
     expect(installed).not.toContain("Home Screen");
   });
 
@@ -72,8 +93,8 @@ describe("NotificationsStep", () => {
     expect(show("blocked")).toContain("Check again");
   });
 
-  it("disables Allow until the device has been read", () => {
-    expect(show(null)).toMatch(/<button[^>]*disabled[^>]*>Allow notifications/);
+  it("disables Continue until the device has been read", () => {
+    expect(show(null)).toMatch(/<button[^>]*disabled[^>]*>Continue/);
   });
 });
 

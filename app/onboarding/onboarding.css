@@ -338,6 +338,11 @@
   color: var(--text-3);
 }
 
+.ob-bypass {
+  font-size: var(--t-xs);
+  color: var(--text-3);
+}
+
 /* Season goals: a note that grows, and × beside it. */
 .ob-goal {
   display: flex;
@@ -369,26 +374,6 @@
 
 .ob-tabs .switch:disabled {
   opacity: 0.6;
-}
-
-/* Notifications step: the "Notifications on?" radio rows. */
-.ob-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-}
-
-.ob-radio {
-  cursor: pointer;
-}
-
-.ob-radio input {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--accent);
-  cursor: pointer;
 }
 
 /* Connector: a button per app, side by side. */

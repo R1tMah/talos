@@ -8,6 +8,7 @@ import { afterSignIn } from "@/lib/onboarding/afterSignIn";
 import { detectDevice, type Device } from "@/lib/onboarding/detectDevice";
 import { isStandalone } from "@/lib/onboarding/isStandalone";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
+import { showInstallScreen } from "@/lib/onboarding/showInstallScreen";
 import { safeNext } from "@/lib/safeNext";
 import { createClient } from "@/utils/supabase/client";
 import { InstallScreen } from "./InstallScreen";
@@ -17,8 +18,8 @@ type View = { kind: "loading" } | { kind: "install"; device: Exclude<Device, "in
 
 /**
  * /login with onboarding on. The proxy lets only /login through signed out, so this one page
- * is the invite link's install page (/login?invite), signup, and where Google sends people back
- * (?code=). The owner's password sign-in stays one tap away.
+ * is the install guide (for phone browsers and ?invite links), signup, and where Google sends
+ * people back (?code=). The owner's password sign-in stays one tap away.
  */
 export function OnboardingLogin() {
   const [view, setView] = useState<View>({ kind: "loading" });
@@ -44,7 +45,15 @@ export function OnboardingLogin() {
         const info = { userAgent: navigator.userAgent, platform: navigator.platform, maxTouchPoints: navigator.maxTouchPoints };
         const device = detectDevice({ ...info, standalone: isStandalone() });
         setGoogleFirst(!detectDevice({ ...info, standalone: false }).startsWith("ios"));
-        setView(params.has("invite") && device !== "installed" ? { kind: "install", device } : { kind: "signup" });
+        const install =
+          device !== "installed" &&
+          showInstallScreen({
+            device,
+            invite: params.has("invite"),
+            hasOAuthReturn: params.has("code") || params.has("error") || hash.has("error"),
+            next: to,
+          });
+        setView(install ? { kind: "install", device } : { kind: "signup" });
       });
   }, []);
 

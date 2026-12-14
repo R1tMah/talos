@@ -19,7 +19,6 @@ const LABELS: Record<OnboardingScreen, string> = {
   tabs: "Tabs",
   targets: "Targets",
   notifications: "Notifications",
-  first_log: "First log",
   laptop: "Last screen",
   phone: "Last screen",
 };

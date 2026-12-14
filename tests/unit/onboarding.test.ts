@@ -55,7 +55,7 @@ describe("resumeStep", () => {
     expect(resumeStep("intent", false)).toBe("intent");
     expect(resumeStep("season", false)).toBe("tabs");
     expect(resumeStep("tabs", true)).toBe("tabs");
-    expect(resumeStep("first_log", true)).toBe("first_log");
+    expect(resumeStep("first_log", true)).toBe("done");
     expect(resumeStep("notifications", true)).toBe("notifications");
     expect(resumeStep("done", false)).toBe("done");
   });
@@ -76,10 +76,12 @@ describe("onboardingRedirect", () => {
   it("sends a reopened app (the start screen) to the current step", () => {
     expect(onboardingRedirect(at("season"), "/")).toBe("/onboarding");
     expect(onboardingRedirect(at("notifications"), "/")).toBe("/onboarding");
-    expect(onboardingRedirect(at("first_log", "connector"), "/")).toBe("/onboarding");
+    expect(onboardingRedirect(at("finish"), "/")).toBe("/onboarding");
   });
-  it("leaves Chat alone while the first entry is logged there", () => {
+  it("routes an in-flight first_log row out of /onboarding and leaves Chat alone", () => {
     expect(onboardingRedirect(at("first_log", "chat"), "/")).toBeNull();
+    expect(onboardingRedirect(at("first_log", "connector"), "/")).toBeNull();
+    expect(onboardingRedirect(at("first_log"), "/onboarding")).toBe("/");
   });
   it("leaves other screens alone mid-onboarding", () => {
     expect(onboardingRedirect(at("season"), "/settings/tabs")).toBeNull();

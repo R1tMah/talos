@@ -12,7 +12,7 @@ import type { OnboardingStep } from "./types";
  * nothing is saved for it, so the next open checks again.
  */
 export function resumeStep(saved: OnboardingStep | null, hasEntries: boolean | null): OnboardingStep {
-  if (saved === "done") return "done";
+  if (saved === "done" || saved === "first_log") return "done";
   if (saved === "season") return "tabs";
   if (saved && saved !== "install" && saved !== "signup") return saved;
   if (hasEntries !== false) return "done";

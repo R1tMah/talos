@@ -7,7 +7,6 @@ import { PageSkeleton } from "@/components/Skeleton";
 import { deviceTimezone } from "@/lib/deviceTimezone";
 import { deviceKind } from "@/lib/onboarding/deviceKind";
 import { flowScreen } from "@/lib/onboarding/flowScreen";
-import { markArrival } from "@/lib/onboarding/markArrival";
 import { nextScreen } from "@/lib/onboarding/nextScreen";
 import { onboardingScreens, type OnboardingScreen } from "@/lib/onboarding/onboardingScreens";
 import { previousScreen } from "@/lib/onboarding/previousScreen";
@@ -18,7 +17,6 @@ import type { DeviceKind } from "@/lib/onboarding/types";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
 import { FinishOnLaptopStep } from "./FinishOnLaptopStep";
-import { FirstLogStep } from "./FirstLogStep";
 import { IntentStep } from "./IntentStep";
 import { NotificationsStep } from "./NotificationsStep";
 import { PhoneStep } from "./PhoneStep";
@@ -28,11 +26,10 @@ import { TargetsStep } from "./TargetsStep";
 
 /**
  * /onboarding: the signed-in steps, resumed wherever the store says this user is. The screens
- * depend on the device (onboardingScreens): a phone turns on notifications, then sees laptop
- * extras before the final first_log step; a computer sets up MCP/extension + phone QR before
- * the final first_log step. `initialKind` skips reading the device (tests and previews). In the
- * owner's preview (the actions say so) it starts on `initialScreen`, saves nothing, and
- * finishing calls `onExit` instead of going to TALOS.
+ * depend on the device (onboardingScreens): a phone turns on notifications, then sees "You're
+ * all set!" + laptop extras; a computer sees "You're all set!" + MCP/extension + phone QR.
+ * `initialKind` skips reading the device (tests and previews). Finishing goes straight to Chat
+ * (`/`); in the owner's preview it calls `onExit` instead.
  */
 export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
   initialKind?: DeviceKind | null;
@@ -60,8 +57,8 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
     if (state?.step === "done" && !preview) router.replace("/");
   }, [state?.step, router, preview]);
 
-  // Finishing goes to TALOS, and only rereads the state once this page is gone: rereading on
-  // /onboarding would have the gate send a done user to Chat first.
+  // Finishing goes to Chat (/), and only rereads the state once this page is gone: rereading
+  // on /onboarding would send a done user through the gate redirect at the same time.
   useEffect(() => () => {
     if (finished.current) refresh();
   }, [refresh]);
@@ -111,17 +108,13 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
   };
   // Only once done is saved, so a failed save shows the retry and nothing moves.
   const finish = async () => {
-    // A preview marks nothing for the TALOS page: it only plays the card leaving.
-    if (!preview) {
-      finished.current = true;
-      markArrival(sessionStorage);
-    }
+    if (!preview) finished.current = true;
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setLeaving(true);
       await new Promise((r) => setTimeout(r, 240));
     }
     if (preview) onExit?.();
-    else router.replace("/tabs");
+    else router.replace("/");
   };
   const advance = () => go(nextScreen(screen, kind, state.intents, state.firstLogAt));
   const prev = previousScreen(screen, kind, state.intents);
@@ -155,9 +148,6 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
       {screen === "intent" && <IntentStep saved={state.intents} savedOther={state.intentOther} onDone={advance} />}
       {screen === "tabs" && <TabsStep saved={state.tabs} intents={state.intents} onDone={advance} />}
       {screen === "targets" && <TargetsStep onDone={advance} />}
-      {screen === "first_log" && (
-        <FirstLogStep tabs={state.tabs} intents={state.intents} loggedAt={state.firstLogAt} onContinue={advance} />
-      )}
       {screen === "notifications" && <NotificationsStep onDone={advance} />}
       {screen === "laptop" && <FinishOnLaptopStep state={state} onDone={advance} />}
       {screen === "phone" && <PhoneStep state={state} onDone={advance} onPhone={() => setKind("phone")} onRefresh={refresh} />}

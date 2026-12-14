@@ -12,7 +12,7 @@ export function previewStartState(screen: OnboardingScreen, kind: DeviceKind): O
   return {
     step,
     path: null,
-    firstLogAt: step === "finish" ? new Date().toISOString() : null,
+    firstLogAt: null,
     tabs: [],
     banner: "unseen",
     intents: screen === "intent" ? [] : ["shape"],

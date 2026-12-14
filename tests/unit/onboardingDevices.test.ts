@@ -35,11 +35,11 @@ describe("deviceKind", () => {
 });
 
 describe("onboardingScreens", () => {
-  it("starts with What brings you here? and puts laptop extras before the final first log on a phone", () => {
-    expect(onboardingScreens("phone", SHAPE)).toEqual(["intent", "tabs", "targets", "notifications", "laptop", "first_log"]);
+  it("starts with What brings you here? and ends on You're all set! + laptop extras on a phone", () => {
+    expect(onboardingScreens("phone", SHAPE)).toEqual(["intent", "tabs", "targets", "notifications", "laptop"]);
   });
-  it("starts a computer with What brings you here? too, with no notifications, and computer setup before the final first log", () => {
-    expect(onboardingScreens("computer", SHAPE)).toEqual(["intent", "tabs", "targets", "phone", "first_log"]);
+  it("starts a computer with What brings you here? too, with no notifications, ending on You're all set! + computer setup", () => {
+    expect(onboardingScreens("computer", SHAPE)).toEqual(["intent", "tabs", "targets", "phone"]);
   });
 });
 
@@ -57,29 +57,23 @@ describe("flowScreen", () => {
     expect(flowScreen("notifications", "computer", false, null)).toBe("phone");
     expect(flowScreen("notifications", "computer", false, LOGGED)).toBe("phone");
   });
-  it("keeps targets inside the tabs step, and has no screen for done", () => {
+  it("keeps targets inside the tabs step, and has no screen for first_log or done", () => {
     expect(flowScreen("tabs", "phone", true, null)).toBe("targets");
     expect(flowScreen("tabs", "computer", false, null)).toBe("tabs");
-    expect(flowScreen("first_log", "phone", false, null)).toBe("first_log");
+    expect(flowScreen("first_log", "phone", false, null)).toBeUndefined();
     expect(flowScreen("done", "phone", false, null)).toBeUndefined();
   });
 });
 
 describe("nextScreen", () => {
-  it("goes targets → notifications → laptop → first_log → done on a phone", () => {
+  it("goes targets → notifications → laptop → done on a phone", () => {
     expect(nextScreen("targets", "phone", SHAPE, null)).toBe("notifications");
     expect(nextScreen("notifications", "phone", SHAPE, null)).toBe("laptop");
-    expect(nextScreen("laptop", "phone", SHAPE, null)).toBe("first_log");
-    expect(nextScreen("first_log", "phone", SHAPE, "2026-12-13T10:00:00Z")).toBe("done");
+    expect(nextScreen("laptop", "phone", SHAPE, null)).toBe("done");
   });
-  it("goes targets → phone → first_log → done on a computer", () => {
+  it("goes targets → phone → done on a computer", () => {
     expect(nextScreen("targets", "computer", SHAPE, null)).toBe("phone");
-    expect(nextScreen("phone", "computer", SHAPE, null)).toBe("first_log");
-    expect(nextScreen("first_log", "computer", SHAPE, null)).toBe("done");
-  });
-  it("passes over the first log only once there is one", () => {
-    expect(nextScreen("laptop", "phone", SHAPE, "2026-12-13T10:00:00Z")).toBe("done");
-    expect(nextScreen("phone", "computer", SHAPE, "2026-12-13T10:00:00Z")).toBe("done");
+    expect(nextScreen("phone", "computer", SHAPE, null)).toBe("done");
   });
 });
 

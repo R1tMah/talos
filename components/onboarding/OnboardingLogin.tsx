@@ -14,7 +14,11 @@ import { createClient } from "@/utils/supabase/client";
 import { InstallScreen } from "./InstallScreen";
 import { SignupScreen } from "./SignupScreen";
 
-type View = { kind: "loading" } | { kind: "install"; device: Exclude<Device, "installed"> } | { kind: "signup" } | { kind: "password" };
+type View =
+  | { kind: "loading" }
+  | { kind: "install"; device: Exclude<Device, "installed"> }
+  | { kind: "signup"; installDevice?: Exclude<Device, "installed" | "desktop"> }
+  | { kind: "password" };
 
 /**
  * /login with onboarding on. The proxy lets only /login through signed out, so this one page
@@ -53,12 +57,22 @@ export function OnboardingLogin() {
             hasOAuthReturn: params.has("code") || params.has("error") || hash.has("error"),
             next: to,
           });
-        setView(install ? { kind: "install", device } : { kind: "signup" });
+        const installDevice = device !== "installed" && device !== "desktop" ? device : undefined;
+        setView(install ? { kind: "install", device } : { kind: "signup", installDevice });
       });
   }, []);
 
   if (view.kind === "loading") return <PageSkeleton />;
   if (view.kind === "password") return <PasswordLogin />;
-  if (view.kind === "install") return <InstallScreen device={view.device} onContinue={() => setView({ kind: "signup" })} />;
-  return <SignupScreen googleFirst={googleFirst} next={next} initialError={error} onPassword={() => setView({ kind: "password" })} />;
+  if (view.kind === "install") return <InstallScreen device={view.device} onContinue={() => setView({ kind: "signup", installDevice: view.device !== "desktop" ? view.device : undefined })} />;
+  const installDevice = view.installDevice;
+  return (
+    <SignupScreen
+      googleFirst={googleFirst}
+      next={next}
+      initialError={error}
+      onPassword={() => setView({ kind: "password" })}
+      onInstall={installDevice ? () => setView({ kind: "install", device: installDevice }) : undefined}
+    />
+  );
 }

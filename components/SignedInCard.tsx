@@ -24,7 +24,7 @@ export function SignedInCard({
     <>
       <span className="label group-title">Signed in</span>
       {account === "loading" ? (
-        <div className="card">
+        <div className="card pad">
           <span className="muted">Loading account…</span>
         </div>
       ) : account === "failed" ? (
@@ -39,13 +39,13 @@ export function SignedInCard({
           </div>
         </div>
       ) : !account ? (
-        <div className="card">
+        <div className="card pad">
           <span className="muted">Not signed in.</span>
         </div>
       ) : (
-        <div className="card" style={{ display: "grid", gap: "var(--s-1)" }}>
+        <div className="card pad" style={{ display: "grid", gap: "var(--s-1)", minWidth: 0 }}>
           {account.name && account.name !== account.email && (
-            <span style={{ fontWeight: 600, fontSize: "var(--t-lg)" }}>{account.name}</span>
+            <span style={{ fontWeight: 600, fontSize: "var(--t-lg)", overflowWrap: "anywhere" }}>{account.name}</span>
           )}
           <span
             style={{

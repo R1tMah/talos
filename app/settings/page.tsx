@@ -181,7 +181,7 @@ export default function SettingsPage() {
 
       <span className="label group-title">Account</span>
       <div className="card list">
-        <Link href="/settings/account" className="row">
+        <Link href="/settings/account" className="row" style={{ padding: "var(--s-3) var(--s-4)" }}>
           <span className="row-label" style={{ display: "grid", gap: "2px", minWidth: 0 }}>
             <span>Your account</span>
             {account?.email && (

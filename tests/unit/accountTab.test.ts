@@ -99,6 +99,7 @@ describe("Settings > Your account and SignedInCard", () => {
         onRetry: () => {},
       }),
     );
+    expect(ownerHtml).toContain('class="card pad"');
     expect(ownerHtml).toContain("owner@example.com");
     expect(ownerHtml).toContain("Google · Owner");
 

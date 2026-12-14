@@ -1,11 +1,13 @@
-// Account tab: bottom bar entry, signed-in account summary, and Sign out moved out of Settings.
+// Settings > Your account: removed from the bottom TabBar, linked at the top of Settings,
+// and rendered on /settings/account with the signed-in account summary and Sign out.
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { accountFromClaims } from "@/lib/account/accountFromClaims";
 
 const state = vi.hoisted(() => ({
-  pathname: "/account",
+  pathname: "/settings",
 }));
 
 vi.mock("next/navigation", () => ({
@@ -25,7 +27,7 @@ vi.mock("@/utils/supabase/client", () => ({
   }),
 }));
 
-import AccountPage from "@/app/account/page";
+import SettingsAccountPage from "@/app/settings/account/page";
 import { SignedInCard } from "@/components/SignedInCard";
 import { NAV_ITEMS, TabBar } from "@/components/TabBar";
 
@@ -66,21 +68,29 @@ describe("accountFromClaims", () => {
   });
 });
 
-describe("Account tab in TabBar", () => {
+describe("TabBar", () => {
   beforeEach(() => {
-    state.pathname = "/account";
+    state.pathname = "/settings";
   });
 
-  it("includes Account in NAV_ITEMS and marks it active on /account", () => {
-    expect(NAV_ITEMS.some((i) => i.href === "/account" && i.label === "Account")).toBe(true);
+  it("does not put Account in the bottom TabBar", () => {
+    expect(NAV_ITEMS.some((i) => i.href === "/account")).toBe(false);
     const html = renderToStaticMarkup(createElement(TabBar));
-    expect(html).toContain('href="/account"');
-    expect(html).toContain(">Account<");
-    expect(html).toContain('aria-current="page"');
+    expect(html).not.toContain('href="/account"');
   });
 });
 
-describe("Account page and SignedInCard", () => {
+describe("Settings > Your account and SignedInCard", () => {
+  it("links Your account at the top of Settings to /settings/account", () => {
+    const src = readFileSync(new URL("../../app/settings/page.tsx", import.meta.url), "utf8");
+    const acct = src.indexOf('href="/settings/account"');
+    const help = src.indexOf("<FeedbackRows />");
+    expect(acct).toBeGreaterThan(-1);
+    expect(help).toBeGreaterThan(acct);
+    expect(src).toContain("Your account");
+    expect(src).not.toContain("<AccountSection");
+  });
+
   it("renders signed-in account details and role labels", () => {
     const ownerHtml = renderToStaticMarkup(
       createElement(SignedInCard, {
@@ -108,9 +118,10 @@ describe("Account page and SignedInCard", () => {
     expect(html).toContain("Retry");
   });
 
-  it("renders ACCOUNT header, Signed in section, and Sign out on /account", () => {
-    const html = renderToStaticMarkup(createElement(AccountPage));
-    expect(html).toContain("ACCOUNT");
+  it("renders Account header with back to Settings, Signed in section, and Sign out on /settings/account", () => {
+    const html = renderToStaticMarkup(createElement(SettingsAccountPage));
+    expect(html).toContain("Account");
+    expect(html).toContain('href="/settings"');
     expect(html).toContain("Signed in");
     expect(html).toContain("Sign out");
   });

@@ -8,8 +8,8 @@ import { accountFromClaims } from "@/lib/account/accountFromClaims";
 import { useIsOwner } from "@/lib/useIsOwner";
 import { createClient } from "@/utils/supabase/client";
 
-/** Account tab: shows who is signed in here, plus Sign out (and Delete account for non-owners). */
-export default function AccountPage() {
+/** Settings > Account: shows who is signed in here, plus Sign out (and Delete account for non-owners). */
+export default function SettingsAccountPage() {
   const [account, setAccount] = useState<SignedInCardState>("loading");
   const owner = useIsOwner();
 
@@ -33,7 +33,7 @@ export default function AccountPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="ACCOUNT" brand />
+      <ScreenHeader title="Account" back="/settings" />
       <SignedInCard account={account} owner={owner} onRetry={load} />
       <AccountSection heading="Session" />
     </main>

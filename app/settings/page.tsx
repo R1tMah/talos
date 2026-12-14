@@ -14,6 +14,7 @@ import { PageSkeleton } from "@/components/Skeleton";
 import { TargetsCalculatorSheet } from "@/components/TargetsCalculatorSheet";
 import { ScreenHeader, Segmented } from "@/components/ui";
 import { useArchivedTabs } from "@/lib/archivedTabs";
+import { accountFromClaims, type AccountInfo } from "@/lib/account/accountFromClaims";
 import { fmtNum } from "@/lib/date";
 import { DAYS, hourLabel } from "@/lib/email/weekly";
 import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
@@ -84,6 +85,7 @@ export default function SettingsPage() {
   const [contextCopy, setContextCopy] = useState<"" | "Copying…" | "Copied" | "Failed">("");
   const [importing, setImporting] = useState(false);
   const [theme, setTheme] = useState<Theme>("dark");
+  const [account, setAccount] = useState<AccountInfo | null>(null);
   const { archived, failed: archivedFailed } = useArchivedTabs();
   const weeklyOn = useWeeklyEmailOn();
   const features = useFeatures();
@@ -97,6 +99,12 @@ export default function SettingsPage() {
       const saved = localStorage.getItem("talos.theme");
       setTheme(saved === "light" || saved === "dark" || saved === "system" ? saved : "dark");
     } catch {}
+    const auth = createClient().auth;
+    if (auth?.getClaims) {
+      auth.getClaims()
+        .then(({ data }) => setAccount(accountFromClaims((data?.claims as Record<string, unknown> | undefined) ?? null)))
+        .catch(() => {});
+    }
   }, []);
 
   // Theme is a per-device preference, so it stays in this browser.
@@ -170,6 +178,21 @@ export default function SettingsPage() {
           {notice.text}
         </p>
       )}
+
+      <span className="label group-title">Account</span>
+      <div className="card list">
+        <Link href="/settings/account" className="row">
+          <span className="row-label" style={{ display: "grid", gap: "2px", minWidth: 0 }}>
+            <span>Your account</span>
+            {account?.email && (
+              <span className="cell-sub" style={{ whiteSpace: "normal", overflowWrap: "anywhere" }}>
+                {account.email}
+              </span>
+            )}
+          </span>
+          <IconChevron />
+        </Link>
+      </div>
 
       <FeedbackRows />
 

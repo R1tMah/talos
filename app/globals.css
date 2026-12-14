@@ -5891,3 +5891,31 @@ html.kb-open .letter-pics-note {
   color: var(--danger);
   max-width: 22ch;
 }
+
+/* ============================================================
+   Staging banner
+   ============================================================ */
+/* Every top-anchored element offsets by --safe-t, so raising it makes room for the strip
+   below the iPhone's status bar instead of covering the app's own top bar. */
+html.staging {
+  --staging-h: 16px;
+  --safe-t: calc(env(safe-area-inset-top, 0px) + var(--staging-h));
+}
+
+.staging-banner {
+  position: fixed;
+  top: env(safe-area-inset-top, 0px);
+  left: 0;
+  right: 0;
+  height: var(--staging-h);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #b45309;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  pointer-events: none;
+}

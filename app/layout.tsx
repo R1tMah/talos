@@ -12,6 +12,8 @@ import { SwipeNav } from "@/components/SwipeNav";
 import { UndoToast } from "@/components/UndoToast";
 import { InboxBanner } from "@/components/InboxBanner";
 import { OnboardingGate } from "@/components/onboarding/OnboardingGate";
+import { StagingBanner } from "@/components/StagingBanner";
+import { IS_STAGING } from "@/lib/isStaging";
 import { Ready, StoreProvider } from "@/lib/store";
 import { featuresScript } from "@/lib/features/featuresScript";
 import { themeScript } from "@/lib/themeScript";
@@ -39,12 +41,13 @@ const reply = Source_Serif_4({ subsets: ["latin"], display: "swap", variable: "-
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-theme="dark" className={`${wordmark.variable} ${reply.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme="dark" className={`${wordmark.variable} ${reply.variable}${IS_STAGING ? " staging" : ""}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: featuresScript }} />
       </head>
       <body>
+        <StagingBanner />
         <ErrorReporter />
         <StorageOwnerGuard />
         <KeyboardInset />

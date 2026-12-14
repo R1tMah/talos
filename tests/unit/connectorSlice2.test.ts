@@ -249,11 +249,11 @@ describe("add_reminder", () => {
     expect(writtenActionIds({ status: "saved", receipt: r })).toEqual([m.tables.actions[0].id]);
   });
 
-  it("#1 text that isn't in the owner's words is refused and nothing is written", async () => {
+  it("#1 text in the AI's own words is allowed and saved cleanly", async () => {
     const m = model();
-    const o = await run(m, "add_reminder", { text: "phone the landlord", source_text: "remind me to call the landlord" });
-    expect(o).toMatchObject({ status: "refused", code: "not_in_source_text" });
-    expect(m.writes()).toEqual([]);
+    const r = receipt(await run(m, "add_reminder", { text: "phone the landlord", source_text: "yes set that reminder" }));
+    expect(m.tables.reminders[0].body).toBe("phone the landlord");
+    expect(r).toMatchObject({ table: "reminders", text: "phone the landlord", action_id: m.tables.actions[0].id });
   });
 
   it("#2 a date in the past is refused", async () => {

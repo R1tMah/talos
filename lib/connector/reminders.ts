@@ -48,7 +48,7 @@ const addReminder: ConnectorTool = {
     "show_from is a calendar date (YYYY-MM-DD) you work out from the owner's words ('Friday' is the next Friday, days start at 4am); " +
     "if their words don't name one day ('sometime next week'), pass their words as show_from and the tool asks. " +
     "A reminder to apply to a job (application: the company, plus position) goes on the To apply list instead, which has no date. " +
-    "text, application and position are copied from the owner's words. Only after the owner said yes to a reminder. " +
+    "application and position are copied from the owner's words; text can use the owner's words or your own words. Only after the owner said yes to a reminder. " +
     "The result is saved (repeat its receipt, which says the day it's set for), needs_input (ask its question), or refused (say why).",
   annotations: { readOnlyHint: false, destructiveHint: false },
   inputSchema: {
@@ -56,7 +56,7 @@ const addReminder: ConnectorTool = {
     additionalProperties: false,
     required: ["source_text"],
     properties: {
-      text: { type: "string", description: "What to remember, copied exactly from the owner's words, without 'remind me to' and without the date." },
+      text: { type: "string", description: "What to remember (in the owner's words or your own words), without the date." },
       show_from: { type: "string", description: "The day it should show up, YYYY-MM-DD. Leave out for today." },
       application: { type: "string", description: "Only for a reminder to apply to a job: the company, as the owner wrote it." },
       position: { type: "string", description: "With application: the role, as the owner wrote it." },
@@ -117,11 +117,10 @@ const addReminder: ConnectorTool = {
     }
     if (given("position")) return refused("position goes with application (the company to apply to).", "bad_input");
 
-    // ---- A general reminder.
+    // ---- A general reminder: prefer the owner's exact bytes when matched, else allow the AI's wording.
     const raw = given("text");
     if (!raw) return ask("What should the reminder say?");
-    const body = ownWords(input.text, text);
-    if (!body) return refused("text isn't in the owner's words exactly, so it wasn't saved. Copy it from their message without changes.", "not_in_source_text");
+    const body = ownWords(raw, text) ?? raw;
 
     // A later day is the Long-Term Reminders "show from" day; today is an ordinary reminder.
     const surface = show > today ? show : null;

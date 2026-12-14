@@ -1,0 +1,41 @@
+# No secrets: nothing here talks to Supabase. The database steps run on PGlite, in memory.
+# Same steps locally, in this order:
+#   npm ci && npx tsc --noEmit && npm run test:unit
+#   (cd <dir outside the repo> && npm i @electric-sql/pglite@0.6.3)
+#   PGLITE_DIR=<that dir> npm run db:replay && PGLITE_DIR=<that dir> npm run db:checks
+name: CI
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Outside the checkout. (runner.temp isn't available at job level.)
+      PGLITE_DIR: ${{ github.workspace }}/../pglite
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # As used locally; the check scripts import .ts files, which needs Node's type stripping.
+          node-version: 26
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Unit tests
+        run: npm run test:unit
+      - name: Install PGlite (outside the repo, as scripts/db-local/localDb.mjs expects)
+        run: mkdir -p "$PGLITE_DIR" && cd "$PGLITE_DIR" && npm init -y >/dev/null && npm i --no-audit --no-fund @electric-sql/pglite@0.6.3
+      - name: Migration replay
+        run: npm run db:replay
+      - name: Local database checks
+        run: npm run db:checks

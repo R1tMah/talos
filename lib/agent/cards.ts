@@ -40,7 +40,7 @@ export type ChatCard =
       proteinHigh: number;
       price?: number | null;
       proposalId: string;
-      resolved?: "confirmed" | "cancelled";
+      resolved?: "confirmed" | "cancelled" | "filled";
     }
   | { kind: "missing"; title: string; missing: MissingField[]; proposalId: string; resolved?: "filled" | "cancelled" }
   // `message`: shown as is, in place of "Failed" (the spending cap's "limit reached").

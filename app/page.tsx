@@ -21,6 +21,7 @@ import { useDictation } from "@/lib/useDictation";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { CHAT_TABS, tabFromReply, type ChatTab } from "@/lib/tabs";
 import { eodCommand, isCancel, isEodTime, isSkip, targetTab, type EodAnswer, type EodQuestion } from "@/lib/eod";
+import { LIMITS } from "@/lib/validate";
 import { useEodFromHour } from "@/lib/useEodFromHour";
 import { loadEodQuestions } from "@/lib/eodData";
 import { orderChips } from "@/lib/chipRank";
@@ -326,7 +327,7 @@ export default function ChatPage() {
   };
 
   const fillMsg = msgs.find((m) => m.id === fillFor);
-  const fillCard = fillMsg?.role === "app" && fillMsg.card.kind === "missing" ? fillMsg.card : null;
+  const fillCard = fillMsg?.role === "app" && (fillMsg.card.kind === "missing" || fillMsg.card.kind === "estimate") ? fillMsg.card : null;
 
   return (
     <>
@@ -471,25 +472,47 @@ export default function ChatPage() {
       {plusOpen && <QuickLogSheet tabs={chips} onClose={() => setPlusOpen(false)} />}
       {fillCard && fillFor && (
         <FormSheet
-          title={fillCard.title}
-          fields={fillCard.missing.map((f) => ({
-            name: f.name,
-            label: f.optional ? `${f.label} (optional)` : f.label,
-            type: f.type ?? ("number" as const),
-            options: f.type === "select" ? ["", ...(f.options ?? [])] : undefined,
-            optional: true,
-            full: f.type === "text",
-          }))}
-          initial={{}}
-          validate={(v) =>
-            fillCard.missing.some((f) => {
+          title={fillCard.kind === "estimate" ? fillCard.name : fillCard.title}
+          fields={
+            fillCard.kind === "estimate"
+              ? [
+                  { name: "calories", label: "Calories", type: "number", optional: true },
+                  { name: "protein_g", label: "Protein (g)", type: "number", step: "any", optional: true },
+                ]
+              : fillCard.missing.map((f) => ({
+                  name: f.name,
+                  label: f.optional ? `${f.label} (optional)` : f.label,
+                  type: f.type ?? ("number" as const),
+                  options: f.type === "select" ? ["", ...(f.options ?? [])] : undefined,
+                  optional: true,
+                  full: f.type === "text",
+                }))
+          }
+          initial={
+            fillCard.kind === "estimate"
+              ? {
+                  calories: Math.round((fillCard.caloriesLow + fillCard.caloriesHigh) / 2),
+                  protein_g: Math.round(((fillCard.proteinLow + fillCard.proteinHigh) / 2) * 10) / 10,
+                }
+              : {}
+          }
+          validate={(v) => {
+            if (fillCard.kind === "estimate") {
+              const cal = v.calories, prot = v.protein_g;
+              if (typeof cal !== "number" || !Number.isFinite(cal) || cal < 0) return "Calories must be 0 or more.";
+              if (cal > LIMITS.foodEstimateMaxCalories) return `Calories can't exceed ${LIMITS.foodEstimateMaxCalories} cal.`;
+              if (typeof prot !== "number" || !Number.isFinite(prot) || prot < 0) return "Protein must be 0 or more.";
+              if (prot > LIMITS.foodEstimateMaxProtein) return `Protein can't exceed ${LIMITS.foodEstimateMaxProtein} g.`;
+              return null;
+            }
+            return fillCard.missing.some((f) => {
               if (f.optional) return false;
               const x = v[f.name];
               return (f.type ?? "number") === "number" ? x == null || !Number.isFinite(x) : !String(x ?? "").trim();
             })
               ? "Fill in every required field."
-              : null
-          }
+              : null;
+          }}
           onClose={() => setFillFor(null)}
           onSubmit={(v) => {
             const id = fillFor;

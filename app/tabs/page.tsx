@@ -27,6 +27,7 @@ import { dueToday, useCurriculums } from "@/lib/learning/data";
 import { useExperiences } from "@/lib/experiencesData";
 import { GROUPS } from "@/lib/tabGroups";
 import { onceFold } from "@/lib/onceFold";
+import { OWNER_JOURNALS } from "@/lib/ownerJournals";
 import { OWNER_ONLY_TABS } from "@/lib/ownerOnlyTabs";
 import { ARCHIVABLE, ONCE_IN_A_WHILE, type TabKey } from "@/lib/tabs";
 import { tabShown } from "@/lib/tabShown";
@@ -101,12 +102,14 @@ export default function TabsPage() {
   // Talos Improvements lives in Settings, so it isn't listed here even when archived; nor is another
   // owner-only tab for anyone else, who can't unarchive it.
   const archivedTabs = ARCHIVABLE.filter((t) => archived?.has(t.key) && t.key !== "talos" && (owner || !OWNER_ONLY_TABS.includes(t.key)));
-  // Content, Work, Personal and user-created custom journals share one Journals card; it hides when none is shown.
+  // Personal, the owner's Work & Content journals, and user-created custom journals share one Journals card.
   const { rows: customJournalRows } = useJournals();
   const customJournals = customJournalRows ?? [];
   const journals = GROUPS.journals.filter((j) => shown(j.key));
+  const ownerJournals = owner === true ? OWNER_JOURNALS.filter((j) => !(archived as ReadonlySet<string> | null)?.has(j.key)) : [];
   const journalCount = stats
     ? journals.reduce((a, j) => a + stats.notes[j.key].n, 0)
+      + ownerJournals.reduce((a, j) => a + stats.notes[j.key].n, 0)
       + customJournals.reduce((a, j) => a + (stats.customNotes[j.id]?.n ?? 0), 0)
     : null;
   // Occasional tabs, folded away under "Once in a while" for the owner and in the grid for anyone else (lib/onceFold.ts): Learning and Long Term (unless archived), Long-Term Reminders, Future Letters and the sites.
@@ -247,15 +250,16 @@ export default function TabsPage() {
           ])}
         />
         )}
-        {(journals.length > 0 || customJournals.length > 0) && (
+        {(journals.length > 0 || ownerJournals.length > 0 || customJournals.length > 0) && (
         <StatCard
           title="Journals"
           icon={<IconBook size={22} />}
-          href={`/tabs/journals?tab=${journals[0]?.tab ?? customJournals[0].id}`}
+          href={`/tabs/journals?tab=${journals[0]?.tab ?? ownerJournals[0]?.tab ?? customJournals[0].id}`}
           value={journalCount ?? pending}
           unit={journalCount != null ? (journalCount === 1 ? "entry" : "entries") : undefined}
           rows={pickRows("journals", cards, [
             ...journals.map((j) => ({ key: j.key, label: j.label, value: stats ? stats.notes[j.key].n : "–" })),
+            ...ownerJournals.map((j) => ({ key: j.key, label: j.label, value: stats ? stats.notes[j.key].n : "–", fallback: true })),
             ...customJournals.map((j) => ({ key: `custom:${j.id}`, label: j.name, value: stats ? (stats.customNotes[j.id]?.n ?? 0) : "–", fallback: true })),
           ])}
         />

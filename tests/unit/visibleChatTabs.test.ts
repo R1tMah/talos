@@ -34,22 +34,24 @@ describe("visibleChatTabs", () => {
     expect(keys({ archived, features: null, owner: false })).toEqual(["weight", "nutrition", "personal"]);
   });
 
-  it("shows talos to the owner when unarchived, and Plaid chips only when plaid is on", () => {
+  it("shows talos, Work Journal, and Content to the owner when unarchived, and Plaid chips only when plaid is on", () => {
     const withoutPlaid = keys({ archived: new Set(), features: new Set(["google"]), owner: true });
     expect(withoutPlaid).toContain("talos");
+    expect(withoutPlaid).toContain("content");
+    expect(withoutPlaid).toContain("journal");
     expect(withoutPlaid).not.toContain("spending");
     expect(withoutPlaid).not.toContain("subscriptions");
-    expect(withoutPlaid).not.toContain("content");
-    expect(withoutPlaid).not.toContain("journal");
 
     const withPlaid = keys({ archived: new Set(), features: new Set(["plaid"]), owner: true });
     expect(withPlaid).toContain("talos");
     expect(withPlaid).toContain("spending");
     expect(withPlaid).toContain("subscriptions");
-    expect(withPlaid).not.toContain("content");
-    expect(withPlaid).not.toContain("journal");
+    expect(withPlaid).toContain("content");
+    expect(withPlaid).toContain("journal");
 
-    expect(keys({ archived: new Set(["talos"]), features: new Set(["plaid"]), owner: true })).not.toContain("talos");
+    expect(keys({ archived: new Set(["talos", "content", "journal"]), features: new Set(["plaid"]), owner: true })).not.toContain("talos");
+    expect(keys({ archived: new Set(["content", "journal"]), features: new Set(["plaid"]), owner: true })).not.toContain("content");
+    expect(keys({ archived: new Set(["content", "journal"]), features: new Set(["plaid"]), owner: true })).not.toContain("journal");
   });
 
   it("ChatPage uses visibleChatTabs with useIsOwner", () => {

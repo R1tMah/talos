@@ -2,8 +2,8 @@ import type { Feature } from "./features/Feature";
 import { OWNER_ONLY_TABS } from "./ownerOnlyTabs";
 import { CHAT_TABS, type TabKey } from "./tabs";
 
-// Retired built-in journals stay in CHAT_TABS for old messages/aliases, with no tab left in the UI.
-const RETIRED_CHAT_TABS: ReadonlySet<string> = new Set(["content", "journal"]);
+// Built-in Work & Content stay owner-only in the UI/chips; new users use Personal + custom journals.
+const OWNER_ONLY_CHAT_JOURNALS: ReadonlySet<string> = new Set(["content", "journal"]);
 const PLAID_CHAT_TABS: ReadonlySet<string> = new Set(["spending", "subscriptions"]);
 
 /**
@@ -19,7 +19,8 @@ export function visibleChatTabs(opts: {
   if (archived === null) return [];
   const hasPlaid = owner === true && Boolean(features?.has("plaid"));
   return CHAT_TABS.filter((t) => {
-    if (archived.has(t.key) || RETIRED_CHAT_TABS.has(t.key)) return false;
+    if (archived.has(t.key)) return false;
+    if (OWNER_ONLY_CHAT_JOURNALS.has(t.key)) return owner === true;
     if (PLAID_CHAT_TABS.has(t.key)) return hasPlaid;
     return owner === true || !OWNER_ONLY_TABS.includes(t.key as TabKey);
   });

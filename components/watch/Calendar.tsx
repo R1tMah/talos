@@ -363,7 +363,7 @@ export function CalendarForm({
     const calendars = (status?.calendars ?? []).filter((x) => picked.has(x.id)).map((x) => ({ id: x.id, name: x.name }));
     const problem = calendarProblem(title, calendars);
     if (problem) return setError(problem);
-    onSubmit({ title: title.trim(), enabled, everyMinutes: 15, config: { ...c, calendars } });
+    onSubmit({ title: title.trim(), enabled, everyMinutes: 120, config: { ...c, calendars } });
   };
 
   return (

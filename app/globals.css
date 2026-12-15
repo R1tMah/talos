@@ -271,13 +271,16 @@ a {
 .stat-head > .label {
   font-weight: 650;
   color: var(--stat-ink);
+  min-width: 0;
+  letter-spacing: 0.04em;
+  overflow-wrap: break-word;
 }
 
 .stat-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--s-2);
+  gap: var(--s-1);
 }
 
 .stat-icon {
@@ -992,11 +995,12 @@ html.kb-open .tabbar {
    ============================================================ */
 .grid-2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--s-3);
 }
 
 .stat {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
@@ -1055,12 +1059,19 @@ html.kb-open .tabbar {
   display: flex;
   justify-content: space-between;
   gap: var(--s-2);
+  min-width: 0;
   font-size: var(--t-xs);
   color: var(--stat-sub);
 }
 
+.stat-row span {
+  min-width: 0;
+}
+
 .stat-row span:last-child {
   color: var(--stat-row-val);
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 .strip {

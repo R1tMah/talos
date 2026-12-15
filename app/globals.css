@@ -258,9 +258,26 @@ a {
 }
 
 /* Card titles on the Tabs grid: a step stronger than other labels */
-.stat > .label {
+.stat > .label,
+.stat-head > .label {
   font-weight: 650;
   color: var(--text-2);
+}
+
+.stat-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.stat-icon {
+  flex-shrink: 0;
+  color: var(--text-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: -1px;
 }
 
 /* ============================================================

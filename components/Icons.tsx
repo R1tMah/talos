@@ -183,3 +183,113 @@ export const IconPaperclip = (p: P) => (
     <path d="M20 11.5 12.6 18.9a5 5 0 0 1-7.1-7.1l7.8-7.8a3.3 3.3 0 0 1 4.7 4.7l-7.8 7.8a1.7 1.7 0 0 1-2.4-2.4l7.1-7.1" />
   </Base>
 );
+
+export const IconScale = (p: P) => (
+  <Base {...p}>
+    <rect x="4" y="4" width="16" height="16" rx="3" />
+    <path d="M8.5 10.5a4.5 4.5 0 0 1 7 0" />
+    <path d="M12 11l1.5-2" />
+  </Base>
+);
+
+export const IconUtensils = (p: P) => (
+  <Base {...p}>
+    <path d="M7 4v6.5a2 2 0 0 0 2 2v7.5M11 4v6.5M9 4v4" />
+    <path d="M17 4v16M17 4c2 0 2.5 3.5 2.5 6.5H17" />
+  </Base>
+);
+
+export const IconRun = (p: P) => (
+  <Base {...p}>
+    <circle cx="14.5" cy="5.5" r="1.75" />
+    <path d="M9.5 10.5 12 9l3 2.5 3-.5" />
+    <path d="m12 9-2 5 3.5 2v4M10 14l-3.5 2.5" />
+  </Base>
+);
+
+export const IconBriefcase = (p: P) => (
+  <Base {...p}>
+    <rect x="3.5" y="7.5" width="17" height="12" rx="2" />
+    <path d="M9 7.5V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5v2" />
+    <path d="M3.5 12.5h17" />
+  </Base>
+);
+
+export const IconBook = (p: P) => (
+  <Base {...p}>
+    <path d="M4.5 5.5A2 2 0 0 1 6.5 4H12v16H6.5a2 2 0 0 0-2 2V5.5Z" />
+    <path d="M19.5 5.5A2 2 0 0 0 17.5 4H12v16h5.5a2 2 0 0 1 2 2V5.5Z" />
+  </Base>
+);
+
+export const IconStar = (p: P) => (
+  <Base {...p}>
+    <path d="m12 4 2.35 4.76 5.25.76-3.8 3.7.9 5.23L12 16l-4.7 2.45.9-5.23-3.8-3.7 5.25-.76L12 4Z" />
+  </Base>
+);
+
+export const IconChess = (p: P) => (
+  <Base {...p}>
+    <circle cx="12" cy="7.5" r="2.75" />
+    <path d="M9.5 11h5M10 11l-1.5 6.5h7L14 11" />
+    <path d="M7 20h10l-1-2.5H8L7 20Z" />
+  </Base>
+);
+
+export const IconCap = (p: P) => (
+  <Base {...p}>
+    <path d="m3 9.5 9-4 9 4-9 4-9-4Z" />
+    <path d="M7 11.5v4.5c0 1.7 2.2 3 5 3s5-1.3 5-3v-4.5" />
+    <path d="M21 9.5v5" />
+  </Base>
+);
+
+export const IconCalendar = (p: P) => (
+  <Base {...p}>
+    <rect x="4" y="5.5" width="16" height="14.5" rx="2" />
+    <path d="M8 3.5v4M16 3.5v4M4 10h16" />
+  </Base>
+);
+
+export const IconBell = (p: P) => (
+  <Base {...p}>
+    <path d="M6.5 15.5V10a5.5 5.5 0 0 1 11 0v5.5L19 17.5H5l1.5-2Z" />
+    <path d="M10 17.5a2 2 0 0 0 4 0" />
+  </Base>
+);
+
+export const IconMail = (p: P) => (
+  <Base {...p}>
+    <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+    <path d="m4.5 7 7.5 5.5L19.5 7" />
+  </Base>
+);
+
+export const IconGlobe = (p: P) => (
+  <Base {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M3.5 12h17M12 3.5a12.5 12.5 0 0 1 0 17M12 3.5a12.5 12.5 0 0 0 0 17" />
+  </Base>
+);
+
+export const IconCode = (p: P) => (
+  <Base {...p}>
+    <path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4M13.5 6l-3 12" />
+  </Base>
+);
+
+export const IconNodes = (p: P) => (
+  <Base {...p}>
+    <rect x="9.5" y="4" width="5" height="4" rx="1" />
+    <rect x="4" y="16" width="5" height="4" rx="1" />
+    <rect x="15" y="16" width="5" height="4" rx="1" />
+    <path d="M12 8v4M6.5 16v-2a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v2" />
+  </Base>
+);
+
+export const IconSparkles = (p: P) => (
+  <Base {...p}>
+    <path d="m12 4 1.6 4.4L18 10l-4.4 1.6L12 16l-1.6-4.4L6 10l4.4-1.6L12 4Z" />
+    <path d="m18.5 15 .7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z" />
+  </Base>
+);

@@ -7,9 +7,11 @@ export interface StatRow {
 }
 
 export function StatCard({
-  title, href, value, unit, rows = [], span, accent, compact,
+  title, icon, href, value, unit, rows = [], span, accent, compact,
 }: {
   title: string;
+  /** Optional icon rendered in the card's top-right corner. */
+  icon?: ReactNode;
   /** Omit for a display-only card that doesn't navigate. */
   href?: string;
   value: ReactNode;
@@ -23,7 +25,14 @@ export function StatCard({
   const className = `card stat${span === 2 ? " span-2" : ""}${compact ? " compact" : ""}${href ? "" : " static"}`;
   const body = (
     <>
-      <span className="label">{title}</span>
+      {icon ? (
+        <span className="stat-head">
+          <span className="label">{title}</span>
+          <span className="stat-icon" aria-hidden>{icon}</span>
+        </span>
+      ) : (
+        <span className="label">{title}</span>
+      )}
       <span className={`stat-value num${accent ? " accent" : ""}`}>
         {value}
         {unit && <small>{unit}</small>}

@@ -2945,27 +2945,33 @@ export type Database = {
           contact: string | null
           created_at: string
           deleted_at: string | null
+          feedback: string
           id: string
           name: string
           notes: string
           status: string
           updated_at: string
+          updates: string
           user_id: string
         }
         Insert: {
           contact?: string | null
+          feedback?: string
           name: string
           notes?: string
           status?: string
+          updates?: string
           user_id?: string
         }
         Update: {
           contact?: string | null
           deleted_at?: string | null
+          feedback?: string
           name?: string
           notes?: string
           status?: string
           updated_at?: string
+          updates?: string
         }
         Relationships: []
       }
@@ -3644,8 +3650,8 @@ export type Database = {
       check_invite: { Args: { p_email: string; p_code?: string | null }; Returns: string }
       add_invite: { Args: { p_email: string; p_ai_enabled?: boolean }; Returns: Json }
       remove_invite: { Args: { p_id: string }; Returns: Json }
-      add_beta_candidate: { Args: { p_name: string; p_contact?: string | null; p_notes?: string; p_status?: string }; Returns: Json }
-      update_beta_candidate: { Args: { p_id: string; p_name: string; p_contact?: string | null; p_notes?: string; p_status?: string }; Returns: Json }
+      add_beta_candidate: { Args: { p_name: string; p_contact?: string | null; p_notes?: string; p_status?: string; p_updates?: string; p_feedback?: string }; Returns: Json }
+      update_beta_candidate: { Args: { p_id: string; p_name: string; p_contact?: string | null; p_notes?: string; p_status?: string; p_updates?: string | null; p_feedback?: string | null }; Returns: Json }
       remove_beta_candidate: { Args: { p_id: string }; Returns: Json }
       set_feature: {
         Args: { p_feature: string; p_on: boolean }

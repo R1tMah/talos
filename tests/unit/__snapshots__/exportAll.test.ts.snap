@@ -31,12 +31,18 @@ exports[`output snapshot > beta_candidates > copy 1`] = `
 "# Beta candidates, 1 entries
 
 ### Mar 22 · Alex Chen · Candidate · alex@example.com
-Consistent tracker"
+Consistent tracker
+
+**Updates:**
+Invited via iOS
+
+**Feedback:**
+Loved chat logging"
 `;
 
 exports[`output snapshot > beta_candidates > csv 1`] = `
-"Added,Name,Status,Contact,Why beta
-2026-03-22,Alex Chen,Candidate,alex@example.com,Consistent tracker"
+"Added,Name,Status,Contact,Why beta,Updates,Feedback
+2026-03-22,Alex Chen,Candidate,alex@example.com,Consistent tracker,Invited via iOS,Loved chat logging"
 `;
 
 exports[`output snapshot > callbacks > copy 1`] = `
@@ -480,6 +486,12 @@ _Beta candidates, newest first._
 
 ### Mar 22 · Alex Chen · Candidate · alex@example.com
 Consistent tracker
+
+**Updates:**
+Invited via iOS
+
+**Feedback:**
+Loved chat logging
 ",
 }
 `;
@@ -672,6 +684,12 @@ _Beta candidates, newest first._
 
 ### Mar 22 · Alex Chen · Candidate · alex@example.com
 Consistent tracker
+
+**Updates:**
+Invited via iOS
+
+**Feedback:**
+Loved chat logging
 ",
 }
 `;

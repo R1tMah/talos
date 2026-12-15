@@ -86,7 +86,7 @@ function seed() {
     seasons: [{ id: "s1", position: 1, name: "Spring", plan: "Get strong", starts_on: "2026-03-01", ends_on: null, deleted_at: null }],
     season_notes: [{ id: "sn1", season_id: "s1", noted_on: "2026-03-15", label: null, body: "Halfway", position: 1, deleted_at: null }],
     chess_notes: [{ game_url: "https://www.chess.com/game/live/2", body: "Hung the queen", deleted_at: null }],
-    beta_candidates: [{ id: "bc1", created_at: at("2026-03-22"), updated_at: at("2026-03-22"), name: "Alex Chen", contact: "alex@example.com", notes: "Consistent tracker", status: "candidate", deleted_at: null }],
+    beta_candidates: [{ id: "bc1", created_at: at("2026-03-22"), updated_at: at("2026-03-22"), name: "Alex Chen", contact: "alex@example.com", notes: "Consistent tracker", updates: "Invited via iOS", feedback: "Loved chat logging", status: "candidate", deleted_at: null }],
   };
   // /api/chess/export: January's game and one of December's are on or after
   // CHESS_EXPORT_FROM (2026-12-02); the Dec 1 game and November's are before it. Each

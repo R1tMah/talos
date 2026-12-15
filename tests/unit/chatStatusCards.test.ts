@@ -586,9 +586,11 @@ describe("StatusCard UI and Chat placeholder", () => {
     expect(html.replace(/<[^>]+>/g, " ")).not.toMatch(advice);
   });
 
-  it("sets explicit logging placeholders in app/page.tsx for AI and No-AI modes", () => {
+  it("sets explicit logging placeholders in app/page.tsx and lib/chat/emptyState.ts for AI and No-AI modes", () => {
     const page = readFileSync(`${ROOT}app/page.tsx`, "utf8");
-    expect(page).toContain('"Log weight, food, a job, a note…"');
-    expect(page).toContain('"Quick log weight, saved meal, or journal:…"');
+    const empty = readFileSync(`${ROOT}lib/chat/emptyState.ts`, "utf8");
+    expect(page).toContain("empty.placeholder");
+    expect(empty).toContain('"Log weight, food, or a note..."');
+    expect(empty).toContain('"168.4, a saved meal, or journal: ..."');
   });
 });

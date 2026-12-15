@@ -4135,6 +4135,70 @@ button.cal-day:active {
   font-size: var(--t-sm);
 }
 
+.talos-empty {
+  padding: var(--s-3) 0;
+  text-align: center;
+}
+
+.empty-head {
+  margin: 0;
+  font-size: var(--t-lg);
+  font-weight: 600;
+  color: var(--stat-ink);
+  letter-spacing: -0.01em;
+}
+
+.empty-sub {
+  margin: 0;
+  max-width: 340px;
+  font-size: var(--t-sm);
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.empty-pills {
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin-top: var(--s-1);
+}
+
+.empty-pill {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  text-align: left;
+  transition: border-color var(--dur) var(--ease), transform var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+
+.empty-pill:active {
+  transform: scale(0.985);
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.empty-pill-text {
+  font-size: var(--t-sm);
+  font-weight: 500;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.empty-pill-label {
+  flex-shrink: 0;
+  font-size: var(--t-xs);
+  color: var(--text-3);
+}
+
 /* Newsletter reader */
 .nl-teaser {
   display: flex;

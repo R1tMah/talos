@@ -19,6 +19,9 @@
   --text: #c9cdd6;
   --text-2: #9a96b0;
   --text-3: #726c8f;
+  --stat-ink: #f6f7fa;
+  --stat-sub: rgba(246, 247, 250, 0.78);
+  --stat-row-val: rgba(246, 247, 250, 0.94);
   --metal: linear-gradient(180deg, #eef0f4 0%, #c5c9d2 45%, #9da2ad 100%);
   --accent: #f4a6c8;
   --accent-ink: #2b0f1f;
@@ -103,6 +106,9 @@
     --metal: none;
     --text-2: #59616c;
     --text-3: #8b929c;
+    --stat-ink: #0e1116;
+    --stat-sub: #474f59;
+    --stat-row-val: #1f242c;
     --accent: #c2477f;
     --accent-ink: #ffffff;
     --accent-soft: rgba(194, 71, 127, 0.1);
@@ -142,6 +148,9 @@
   --metal: none;
   --text-2: #59616c;
   --text-3: #8b929c;
+  --stat-ink: #0e1116;
+  --stat-sub: #474f59;
+  --stat-row-val: #1f242c;
   --accent: #c2477f;
   --accent-ink: #ffffff;
   --accent-soft: rgba(194, 71, 127, 0.1);
@@ -257,11 +266,11 @@ a {
   color: var(--text-3);
 }
 
-/* Card titles on the Tabs grid: a step stronger than other labels */
+/* Card titles on the Tabs grid: prominent near-white rather than muted gray */
 .stat > .label,
 .stat-head > .label {
   font-weight: 650;
-  color: var(--text-2);
+  color: var(--stat-ink);
 }
 
 .stat-head {
@@ -273,11 +282,15 @@ a {
 
 .stat-icon {
   flex-shrink: 0;
-  color: var(--text-3);
+  color: var(--stat-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-top: -1px;
+  margin-top: -2px;
+}
+
+.stat-icon svg {
+  stroke-width: 1.9;
 }
 
 /* ============================================================
@@ -1018,12 +1031,13 @@ html.kb-open .tabbar {
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.03em;
+  color: var(--stat-ink);
 }
 
 .stat-value small {
   font-size: var(--t-sm);
   font-weight: 500;
-  color: var(--text-3);
+  color: var(--stat-sub);
   letter-spacing: 0;
 }
 
@@ -1042,11 +1056,11 @@ html.kb-open .tabbar {
   justify-content: space-between;
   gap: var(--s-2);
   font-size: var(--t-xs);
-  color: var(--text-3);
+  color: var(--stat-sub);
 }
 
 .stat-row span:last-child {
-  color: var(--text-2);
+  color: var(--stat-row-val);
 }
 
 .strip {

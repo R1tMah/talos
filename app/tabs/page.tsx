@@ -138,7 +138,7 @@ export default function TabsPage() {
         <StatCard
           compact={fold === "fold"}
           title="Learning"
-          icon={<IconCap size={16} />}
+          icon={<IconCap size={22} />}
           href="/tabs/learning"
           value={learning.rows ? due.length : learning.failed ? "Failed" : "–"}
           unit={learning.rows ? (due.length === 1 ? "lesson today" : "lessons today") : undefined}
@@ -151,7 +151,7 @@ export default function TabsPage() {
       <StatCard
         compact={fold === "fold"}
         title="Seasons"
-        icon={<IconCalendar size={16} />}
+        icon={<IconCalendar size={22} />}
         href="/tabs/long-term"
         value={seasons ? seasons.count : seasonsRead === "failed" ? "Failed" : "–"}
         unit={seasons ? (seasons.count === 1 ? "season" : "seasons") : undefined}
@@ -160,7 +160,7 @@ export default function TabsPage() {
       <StatCard
         compact={fold === "fold"}
         title="Long-Term Reminders"
-        icon={<IconBell size={16} />}
+        icon={<IconBell size={22} />}
         href="/tabs/reminders"
         value={longTerm.rows ? longTerm.rows.length : longTerm.failed ? "Failed" : "–"}
         unit={longTerm.rows ? (longTerm.rows.length === 1 ? "reminder" : "reminders") : undefined}
@@ -169,14 +169,14 @@ export default function TabsPage() {
       <StatCard
         compact={fold === "fold"}
         title="Future Letters"
-        icon={<IconMail size={16} />}
+        icon={<IconMail size={22} />}
         href="/tabs/letters"
         value={letters ? letters.sealed : lettersRead === "failed" ? "Failed" : "–"}
         unit={letters ? "sealed" : undefined}
         rows={pickRows("letters", cards, [{ key: "next", label: "Next unlocks", value: letters?.next ? fmtDay(toISO(new Date(letters.next))) : "–" }])}
       />
       {occasionalSites.map((t) => (
-        <StatCard key={t.key} compact={fold === "fold"} title={t.label} icon={<IconGlobe size={16} />} href={t.href} value="Site" rows={[{ label: t.sub, value: "" }]} />
+        <StatCard key={t.key} compact={fold === "fold"} title={t.label} icon={<IconGlobe size={22} />} href={t.href} value="Site" rows={[{ label: t.sub, value: "" }]} />
       ))}
     </>
   );
@@ -191,7 +191,7 @@ export default function TabsPage() {
         {shown("weight") && (
         <StatCard
           title="Weight"
-          icon={<IconScale size={16} />}
+          icon={<IconScale size={22} />}
           href="/tabs/weight"
           value={w ? (w.latest?.toFixed(1) ?? "–") : pending}
           unit={w?.latest != null ? "lb" : undefined}
@@ -207,7 +207,7 @@ export default function TabsPage() {
         {shown("nutrition") && (
         <StatCard
           title="Nutrition"
-          icon={<IconUtensils size={16} />}
+          icon={<IconUtensils size={22} />}
           href="/tabs/nutrition"
           value={n ? fmtNum(n.cal) : pending}
           unit={n ? "kcal" : undefined}
@@ -221,7 +221,7 @@ export default function TabsPage() {
         {shown("runs") && (
         <StatCard
           title="Runs"
-          icon={<IconRun size={16} />}
+          icon={<IconRun size={22} />}
           href="/tabs/runs"
           value={runs ? runs.miles : pending}
           unit={runs ? "mi this wk" : undefined}
@@ -235,7 +235,7 @@ export default function TabsPage() {
         {(shown("applications") || shown("callbacks")) && (
         <StatCard
           title="Recruiting"
-          icon={<IconBriefcase size={16} />}
+          icon={<IconBriefcase size={22} />}
           href={`/tabs/recruiting?tab=${shown("applications") ? "applications" : "callbacks"}`}
           value={shown("applications") ? (ap ? ap.total : pending) : cbs ? (cbs.Interview ?? 0) : pending}
           unit={shown("applications") ? (ap ? "applications" : undefined) : cbs ? "interviews" : undefined}
@@ -250,7 +250,7 @@ export default function TabsPage() {
         {(journals.length > 0 || customJournals.length > 0) && (
         <StatCard
           title="Journals"
-          icon={<IconBook size={16} />}
+          icon={<IconBook size={22} />}
           href={`/tabs/journals?tab=${journals[0]?.tab ?? customJournals[0].id}`}
           value={journalCount ?? pending}
           unit={journalCount != null ? (journalCount === 1 ? "entry" : "entries") : undefined}
@@ -263,7 +263,7 @@ export default function TabsPage() {
         {shown("experiences") && (
         <StatCard
           title="Recommendations"
-          icon={<IconStar size={16} />}
+          icon={<IconStar size={22} />}
           href="/tabs/experiences"
           value={recs.rows ? recPending : recs.failed ? "Failed" : "–"}
           unit={recs.rows ? "to try" : undefined}
@@ -276,7 +276,7 @@ export default function TabsPage() {
         {shown("chess") && chess.off === false && (
         <StatCard
           title="Chess"
-          icon={<IconChess size={16} />}
+          icon={<IconChess size={22} />}
           href="/tabs/chess"
           value={chessToday ?? (chess.failed ? "Failed" : "–")}
           unit={chessToday != null ? "today" : undefined}

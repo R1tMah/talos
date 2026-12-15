@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { IconCode, IconMic, IconNodes, IconSparkles } from "@/components/Icons";
 import { StatCard } from "@/components/StatCard";
 import { ScreenHeader } from "@/components/ui";
 import { useArchivedTabs } from "@/lib/archivedTabs";
@@ -38,6 +39,7 @@ export function InterviewsHub({ switcher }: { switcher?: ReactNode }) {
       <StatCard
         key="leetcode"
         title="LeetCode"
+        icon={<IconCode size={16} />}
         href={hrefOf("leetcode")}
         value={lc ? lc.week : pending}
         unit={lc ? "this wk" : undefined}
@@ -52,6 +54,7 @@ export function InterviewsHub({ switcher }: { switcher?: ReactNode }) {
       <StatCard
         key="behavioral"
         title="Behavioral"
+        icon={<IconMic size={16} />}
         href={hrefOf("behavioral")}
         value={mocks.rows ? (graded ? graded.avg! : "–") : mocks.failed ? "Failed" : "–"}
         unit={graded ? "/10 last" : undefined}
@@ -65,6 +68,7 @@ export function InterviewsHub({ switcher }: { switcher?: ReactNode }) {
       <StatCard
         key="sysdesign"
         title="System Design"
+        icon={<IconNodes size={16} />}
         href={hrefOf("sysdesign")}
         value={note("sysdesign")?.n ?? pending}
         unit={note("sysdesign") ? (note("sysdesign")!.n === 1 ? "mock" : "mocks") : undefined}
@@ -75,6 +79,7 @@ export function InterviewsHub({ switcher }: { switcher?: ReactNode }) {
       <StatCard
         key="aiassisted"
         title="AI-Assisted"
+        icon={<IconSparkles size={16} />}
         href={hrefOf("aiassisted")}
         value={note("aiassisted")?.n ?? pending}
         unit={note("aiassisted") ? (note("aiassisted")!.n === 1 ? "mock" : "mocks") : undefined}

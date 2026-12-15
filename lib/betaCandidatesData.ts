@@ -23,6 +23,8 @@ export interface BetaCandidate {
   name: string;
   contact: string | null;
   notes: string;
+  updates: string;
+  feedback: string;
   status: BetaCandidateStatus;
   createdAt: string;
   updatedAt: string;
@@ -38,6 +40,8 @@ const toCandidate = (r: Row): BetaCandidate => ({
   name: r.name,
   contact: r.contact,
   notes: r.notes,
+  updates: r.updates ?? "",
+  feedback: r.feedback ?? "",
   status: (CANDIDATE_STATUSES.includes(r.status as BetaCandidateStatus) ? r.status : "candidate") as BetaCandidateStatus,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
@@ -91,6 +95,8 @@ export interface BetaCandidateInput {
   name: string;
   contact: string | null;
   notes: string;
+  updates?: string;
+  feedback?: string;
   status: BetaCandidateStatus;
 }
 
@@ -102,6 +108,8 @@ export const betaCandidatesApi = {
         p_contact: c.contact ?? undefined,
         p_notes: c.notes,
         p_status: c.status,
+        p_updates: c.updates ?? "",
+        p_feedback: c.feedback ?? "",
       }),
     ),
   update: async (id: string, c: BetaCandidateInput) =>
@@ -112,6 +120,8 @@ export const betaCandidatesApi = {
         p_contact: c.contact ?? undefined,
         p_notes: c.notes,
         p_status: c.status,
+        p_updates: c.updates ?? "",
+        p_feedback: c.feedback ?? "",
       }),
     ),
   remove: async (id: string) => parse(await createClient().rpc("remove_beta_candidate", { p_id: id })),

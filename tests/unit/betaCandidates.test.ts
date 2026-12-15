@@ -52,6 +52,8 @@ describe("Beta candidates, owner-only", () => {
     expect(nonOwner).not.toContain("Add candidate");
     const owner = as(true, createElement(BetaCandidatesPage));
     expect(owner).toContain("Add candidate");
+    expect(owner).toContain("Updates (optional)");
+    expect(owner).toContain("Feedback given (optional)");
     expect(owner).toContain("Export Beta candidates");
   });
 
@@ -62,13 +64,15 @@ describe("Beta candidates, owner-only", () => {
     expect(keys(true)).toContain("beta_candidates");
   });
 
-  it("formats markdown with notes underneath and CSV with all columns", () => {
+  it("formats markdown and CSV with notes, updates, and feedback", () => {
     const table = betaCandidatesExport([
       {
         id: "1",
         name: "Alex Chen",
         contact: "alex@example.com",
         notes: "Tracks food daily.\nGives detailed feedback.",
+        updates: "Sent invite, started tracking",
+        feedback: "Wants larger text",
         status: "candidate",
         createdAt: "2026-12-14T05:00:00Z",
         updatedAt: "2026-12-14T05:00:00Z",
@@ -78,6 +82,8 @@ describe("Beta candidates, owner-only", () => {
         name: "Sam Patel",
         contact: null,
         notes: "Consistent runner",
+        updates: "",
+        feedback: "",
         status: "invited",
         createdAt: "2026-12-12T05:00:00Z",
         updatedAt: "2026-12-12T05:00:00Z",
@@ -87,19 +93,27 @@ describe("Beta candidates, owner-only", () => {
     expect(md).toContain("# Beta candidates, 2 entries");
     expect(md).toContain("### Dec 14 · Alex Chen · Candidate · alex@example.com");
     expect(md).toContain("Tracks food daily.\nGives detailed feedback.");
+    expect(md).toContain("**Updates:**\nSent invite, started tracking");
+    expect(md).toContain("**Feedback:**\nWants larger text");
     expect(md).toContain("### Dec 12 · Sam Patel · Invited");
+    expect(md).not.toContain("**Updates:**\n\n### Dec 12");
 
     const csv = toCsv(table);
-    expect(csv).toContain("Added,Name,Status,Contact,Why beta");
-    expect(csv).toContain('2026-12-14,Alex Chen,Candidate,alex@example.com,"Tracks food daily.\nGives detailed feedback."');
-    expect(csv).toContain("2026-12-12,Sam Patel,Invited,,Consistent runner");
+    expect(csv).toContain("Added,Name,Status,Contact,Why beta,Updates,Feedback");
+    expect(csv).toContain('2026-12-14,Alex Chen,Candidate,alex@example.com,"Tracks food daily.\nGives detailed feedback.","Sent invite, started tracking",Wants larger text');
+    expect(csv).toContain("2026-12-12,Sam Patel,Invited,,Consistent runner,,");
   });
 
-  it("migration enables RLS, restricts policies to is_owner(), and uses soft deletes", () => {
+  it("migrations enable RLS, restrict policies to is_owner(), use soft deletes, and add updates/feedback columns", () => {
     const sql = readFileSync("supabase/migrations/20261214210000_beta_candidates.sql", "utf8");
     expect(sql).toContain("enable row level security");
     expect(sql).toContain("public.is_owner()");
     expect(sql).toContain("grant select, insert, update on public.beta_candidates to authenticated");
     expect(sql).toContain("deleted_at timestamptz");
+
+    const sql2 = readFileSync("supabase/migrations/20261215160000_beta_candidate_feedback.sql", "utf8");
+    expect(sql2).toContain("add column updates");
+    expect(sql2).toContain("add column feedback");
+    expect(sql2).toContain("public.is_owner()");
   });
 });

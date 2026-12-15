@@ -37,6 +37,8 @@ export default function BetaCandidatesPage() {
   const [name, setName] = useState("");
   const [contact, setContact] = useState("");
   const [notes, setNotes] = useState("");
+  const [updates, setUpdates] = useState("");
+  const [feedback, setFeedback] = useState("");
   const [status, setStatus] = useState<BetaCandidateStatus>("candidate");
   const [filter, setFilter] = useState<Filter>("all");
   const [editing, setEditing] = useState<BetaCandidate | null>(null);
@@ -63,6 +65,8 @@ export default function BetaCandidatesPage() {
       name: trimmed,
       contact: contact.trim() || null,
       notes: notes.trim(),
+      updates: updates.trim(),
+      feedback: feedback.trim(),
       status,
     });
     setBusy(false);
@@ -70,6 +74,8 @@ export default function BetaCandidatesPage() {
       setName("");
       setContact("");
       setNotes("");
+      setUpdates("");
+      setFeedback("");
       setStatus("candidate");
       setNotice({ text: `Added ${trimmed}.`, ok: true });
       await reload();
@@ -129,6 +135,28 @@ export default function BetaCandidatesPage() {
             onChange={(e) => setNotes(e.target.value)}
           />
         </label>
+        <label className="field">
+          <span className="label">Updates (optional)</span>
+          <textarea
+            className="input"
+            rows={2}
+            maxLength={4000}
+            placeholder="Check-ins, onboarding progress, or version notes"
+            value={updates}
+            onChange={(e) => setUpdates(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          <span className="label">Feedback given (optional)</span>
+          <textarea
+            className="input"
+            rows={2}
+            maxLength={4000}
+            placeholder="Bugs, friction points, or feature requests they shared"
+            value={feedback}
+            onChange={(e) => setFeedback(e.target.value)}
+          />
+        </label>
         <button type="submit" className="btn btn-primary btn-block" disabled={busy || !name.trim()}>
           {busy ? "Saving…" : "Add candidate"}
         </button>
@@ -181,6 +209,22 @@ export default function BetaCandidatesPage() {
                   {c.notes}
                 </span>
               )}
+              {c.updates && (
+                <div style={{ display: "grid", gap: "2px", marginTop: "var(--s-1)" }}>
+                  <span className="label">Updates</span>
+                  <span className="muted" style={{ fontSize: "var(--t-sm)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                    {c.updates}
+                  </span>
+                </div>
+              )}
+              {c.feedback && (
+                <div style={{ display: "grid", gap: "2px", marginTop: "var(--s-1)" }}>
+                  <span className="label">Feedback</span>
+                  <span className="muted" style={{ fontSize: "var(--t-sm)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                    {c.feedback}
+                  </span>
+                </div>
+              )}
             </button>
           ))}
         </div>
@@ -195,18 +239,24 @@ export default function BetaCandidatesPage() {
             { name: "contact", label: "Contact" },
             { name: "status", label: "Status", type: "select", options: STATUS_OPTIONS },
             { name: "notes", label: "Why they'd be good for beta", type: "textarea" },
+            { name: "updates", label: "Updates", type: "textarea", placeholder: "Check-ins, onboarding progress, or version notes" },
+            { name: "feedback", label: "Feedback given", type: "textarea", placeholder: "Bugs, friction points, or feature requests they shared" },
           ]}
           initial={{
             name: editing.name,
             contact: editing.contact ?? "",
             status: CANDIDATE_STATUS_LABELS[editing.status],
             notes: editing.notes,
+            updates: editing.updates,
+            feedback: editing.feedback,
           }}
           validate={(v) => {
             const n = String(v.name ?? "").trim();
             if (!n || n.length > 120) return "Enter a name (1 to 120 characters).";
             if (String(v.contact ?? "").trim().length > 200) return "Contact must be 200 characters or fewer.";
             if (String(v.notes ?? "").trim().length > 4000) return "Notes must be 4,000 characters or fewer.";
+            if (String(v.updates ?? "").trim().length > 4000) return "Updates must be 4,000 characters or fewer.";
+            if (String(v.feedback ?? "").trim().length > 4000) return "Feedback must be 4,000 characters or fewer.";
             return null;
           }}
           onClose={() => setEditing(null)}
@@ -226,6 +276,8 @@ export default function BetaCandidatesPage() {
               name: nextName,
               contact: String(v.contact ?? "").trim() || null,
               notes: String(v.notes ?? "").trim(),
+              updates: String(v.updates ?? "").trim(),
+              feedback: String(v.feedback ?? "").trim(),
               status: STATUS_BY_LABEL[String(v.status)] ?? "candidate",
             });
             setEditing(null);

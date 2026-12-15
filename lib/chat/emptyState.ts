@@ -118,8 +118,8 @@ export function emptyState(input: EmptyStateInput): EmptyStateResult {
   return {
     heading: "Tell TALOS what happened",
     subtext: hasNutrition
-      ? "Not a search bar—type a number, meal, or note. No calories? TALOS will suggest an estimate range."
-      : "Not a search bar—just type what you want to log.",
+      ? "Type a number, meal, or note. No calories? TALOS will suggest an estimate range."
+      : "Just type what you want to log.",
     placeholder,
     pills,
   };

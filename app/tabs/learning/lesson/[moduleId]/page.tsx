@@ -3,7 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Sheet } from "@/components/FormSheet";
-import { IconArrowUp, IconCheck } from "@/components/Icons";
+import { IconCheck, IconSend } from "@/components/Icons";
 import { Diagram } from "@/components/learning/Diagram";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader } from "@/components/ui";
@@ -182,7 +182,7 @@ export default function LessonPage() {
               />
             </div>
             <button type="submit" className="round-btn send" aria-label="Send" disabled={!text.trim() || busy}>
-              <IconArrowUp />
+              <IconSend />
             </button>
           </form>
         </div>

@@ -1,12 +1,15 @@
 "use client";
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChatEmptyState } from "@/components/ChatEmptyState";
 import { FormSheet } from "@/components/FormSheet";
 import { SavedSpendChips } from "@/components/SavedSpends";
 import { FLAGS } from "@/lib/flags";
 import { IconMic, IconPlus, IconSend, IconStop } from "@/components/Icons";
 import { QuickLogSheet } from "@/components/QuickLogSheet";
 import { useAiOff } from "@/lib/ai/useAiOff";
+import { emptyState } from "@/lib/chat/emptyState";
+import { markChatReturning, useChatEmptyData } from "@/lib/chat/useChatEmptyData";
 import { chatTabHref } from "@/lib/chatTabHref";
 import { useFeatures } from "@/lib/features/useFeatures";
 import { useIsOwner } from "@/lib/useIsOwner";
@@ -59,7 +62,33 @@ export default function ChatPage() {
   const top = useTopChips(chips.map((c) => c.key));
   const { first, rest } = orderChips(chips, top);
   // AI switched off by the owner: chat is Quick log, its rules only, and the + sheet logs the rest.
-  const aiOff = useAiOff() === true;
+  const aiOffRaw = useAiOff();
+  const aiOff = aiOffRaw === true;
+  const hasPlaid = owner === true && Boolean(features?.has("plaid"));
+  const emptyData = useChatEmptyData(msgs.length === 0 && !busy && archived !== null, !archived?.has("nutrition"));
+  const emptyReady = archived !== null && aiOffRaw !== null && emptyData.isNewUser !== null;
+  const empty =
+    archived !== null && aiOffRaw !== null
+      ? emptyState({
+          archivedTabs: archived,
+          aiOff,
+          isNewUser: emptyData.isNewUser ?? false,
+          hasPlaid,
+          savedMeals: emptyData.savedMeals,
+          customJournals: emptyData.customJournals,
+        })
+      : null;
+
+  const prefill = (value: string) => {
+    if (dictation.listening) dictation.cancel();
+    setText(value);
+    requestAnimationFrame(() => {
+      const ta = taRef.current;
+      if (!ta) return;
+      ta.focus();
+      ta.setSelectionRange(value.length, value.length);
+    });
+  };
   const router = useRouter();
   const [plusOpen, setPlusOpen] = useState(false);
   const openPlus = (tab?: ChatTab) => (tab && chips.some((c) => c.key === tab) ? router.push(chatTabHref(tab)) : setPlusOpen(true));
@@ -201,6 +230,7 @@ export default function ChatPage() {
   const send = async () => {
     const t = text.trim();
     if (!t || busy) return;
+    markChatReturning();
     dictation.cancel(); // late words must not refill the cleared box
     setText("");
     if (eod) {
@@ -346,10 +376,13 @@ export default function ChatPage() {
       )}
       <main className="chat">
         {msgs.length === 0 && !busy && (
-          <div className="talos-hello">
-            <TalosAvatar size={96} />
-            <span>{aiOff ? "Quick log" : "Log anything."}</span>
-          </div>
+          emptyReady && empty ? (
+            <ChatEmptyState heading={empty.heading} subtext={empty.subtext} pills={empty.pills} onPick={prefill} />
+          ) : (
+            <div className="talos-hello">
+              <TalosAvatar size={80} />
+            </div>
+          )
         )}
         {msgs.map((m, i) => {
           if (m.role === "user") {
@@ -444,9 +477,11 @@ export default function ChatPage() {
                     ? "Answer, or type skip"
                     : chosen
                       ? `Log to ${tabName(chosen)}`
-                      : aiOff
-                        ? "Quick log weight, saved meal, or journal:…"
-                        : "Log weight, food, a job, a note…"
+                      : empty
+                        ? empty.placeholder
+                        : aiOff
+                          ? "168.4, a saved meal, or journal: ..."
+                          : "Log weight, food, or a note..."
               }
               enterKeyHint="send"
               autoCapitalize="sentences"

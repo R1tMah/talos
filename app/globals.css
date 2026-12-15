@@ -273,7 +273,7 @@ a {
   color: var(--stat-ink);
   min-width: 0;
   letter-spacing: 0.04em;
-  overflow-wrap: break-word;
+  overflow-wrap: normal;
 }
 
 .stat-head {

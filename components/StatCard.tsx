@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { fitTitleScale } from "@/lib/fitTitleScale";
 
 export interface StatRow {
   label: string;
@@ -22,16 +25,37 @@ export function StatCard({
   /** Shorter card for secondary screens. */
   compact?: boolean;
 }) {
+  const labelRef = useRef<HTMLSpanElement>(null);
+
+  useLayoutEffect(() => {
+    const el = labelRef.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.fontSize = "";
+      const scale = fitTitleScale(el.clientWidth, el.scrollWidth);
+      if (scale < 1) el.style.fontSize = `calc(var(--t-2xs) * ${scale})`;
+    };
+    fit();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(fit) : null;
+    if (ro && el.parentElement) ro.observe(el.parentElement);
+    const mo = typeof MutationObserver !== "undefined" ? new MutationObserver(fit) : null;
+    if (mo) mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-text-size"] });
+    return () => {
+      ro?.disconnect();
+      mo?.disconnect();
+    };
+  }, [title, icon]);
+
   const className = `card stat${span === 2 ? " span-2" : ""}${compact ? " compact" : ""}${href ? "" : " static"}`;
   const body = (
     <>
       {icon ? (
         <span className="stat-head">
-          <span className="label">{title}</span>
+          <span ref={labelRef} className="label">{title}</span>
           <span className="stat-icon" aria-hidden>{icon}</span>
         </span>
       ) : (
-        <span className="label">{title}</span>
+        <span ref={labelRef} className="label">{title}</span>
       )}
       <span className={`stat-value num${accent ? " accent" : ""}`}>
         {value}

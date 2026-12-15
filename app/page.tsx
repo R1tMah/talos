@@ -4,7 +4,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FormSheet } from "@/components/FormSheet";
 import { SavedSpendChips } from "@/components/SavedSpends";
 import { FLAGS } from "@/lib/flags";
-import { IconArrowUp, IconMic, IconPlus, IconStop } from "@/components/Icons";
+import { IconMic, IconPlus, IconSend, IconStop } from "@/components/Icons";
 import { QuickLogSheet } from "@/components/QuickLogSheet";
 import { useAiOff } from "@/lib/ai/useAiOff";
 import { chatTabHref } from "@/lib/chatTabHref";
@@ -464,7 +464,7 @@ export default function ChatPage() {
             />
           </div>
           <button type="submit" className="round-btn send" aria-label="Send" disabled={!text.trim() || busy}>
-            <IconArrowUp />
+            <IconSend />
           </button>
         </form>
       </div>

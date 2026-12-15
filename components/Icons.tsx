@@ -67,6 +67,13 @@ export const IconArrowUp = (p: P) => (
   </Base>
 );
 
+export const IconSend = (p: P) => (
+  <Base {...p} strokeWidth={1.85}>
+    <path d="M21 3 14 21l-3.5-7.5L3 10 21 3Z" />
+    <path d="M21 3 10.5 13.5" />
+  </Base>
+);
+
 export const IconArrowDown = (p: P) => (
   <Base {...p} strokeWidth={2}>
     <path d="M12 5v14M6 13l6 6 6-6" />

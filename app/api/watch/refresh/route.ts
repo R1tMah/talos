@@ -12,7 +12,7 @@ export const maxDuration = 60;
 /**
  * Refreshes Watch sources. Two callers:
  *   - pg_cron every 15 minutes (Bearer WATCH_CRON_SECRET): whatever is due, every user's.
- *     Its own jobs can name a kind ({ kind: "calendar" }, every 5 minutes): every source of it, now.
+ *     Its own jobs can name a kind ({ kind: "calendar" }, every 2 hours): every source of it, now.
  *   - a user's refresh button ({ id } in the body): that source, now, if it's theirs.
  * The proxy lets this path through without a session; the checks here decide.
  */

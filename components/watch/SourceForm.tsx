@@ -34,7 +34,7 @@ export const DEFAULTS: Partial<Record<WatchKind, { title: string; every: number;
   espn_news: { title: "Sports", every: 60, config: { sport: "", league: "", limit: 15 } satisfies NewsConfig },
   headlines: { title: "Headlines", every: 60, config: { hn: false, feeds: [], limit: 15 } satisfies HeadlinesConfig },
   jobs: { title: "Jobs", every: 240, config: { categories: [], locations: [], exclude: [] } satisfies JobsConfig },
-  calendar: { title: "Calendar", every: 15, config: { calendars: [], timezone: "", days: 7 } satisfies CalendarConfig },
+  calendar: { title: "Calendar", every: 120, config: { calendars: [], timezone: "", days: 7 } satisfies CalendarConfig },
   newsletter: { title: "Newsletter", every: 60, config: { url: "", markets: true } satisfies NewsletterConfig },
   weather: { title: "Weather", every: 30, config: { place: "", timezone: "auto" } satisfies Partial<WeatherConfig> },
   transit: {

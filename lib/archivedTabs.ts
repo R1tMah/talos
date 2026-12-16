@@ -15,14 +15,14 @@ const store = lastKnownSet<TabKey>("talos.archivedTabs");
  */
 export function useArchivedTabs(enabled = true) {
   const archived = useSyncExternalStore(store.subscribe, store.get, () => null);
-  const [chessEnabled, setChessEnabled] = useState<boolean | null>(null);
+  const [chessKey, setChessKey] = useState<string | null>();
   const [failed, setFailed] = useState(false);
 
   const reload = useCallback(async () => {
     if (!enabled) return;
-    const { data, error } = await createClient().from("settings").select("archived_tabs, chess_username").eq("id", 1).single();
+    const { data, error } = await createClient().from("settings").select("archived_tabs, chess_username, user_id").eq("id", 1).single();
     setFailed(!!error);
-    if (!error) setChessEnabled(!!data.chess_username);
+    if (!error) setChessKey(data.chess_username?.trim() ? `${data.user_id}:${data.chess_username.trim().toLowerCase()}` : null);
     if (!error) store.set(new Set(data.archived_tabs as TabKey[]));
   }, [enabled]);
 
@@ -31,7 +31,7 @@ export function useArchivedTabs(enabled = true) {
     if (enabled) reload();
   }, [enabled, reload]);
 
-  return { archived, chessEnabled, failed, reload };
+  return { archived, chessKey, failed, reload };
 }
 
 /** Archives or unarchives a tab. Every open screen reloads so cards and bars update together. */

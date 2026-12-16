@@ -5,68 +5,53 @@
 // (public.chess_notes, keyed by the game's chess.com URL since games aren't stored).
 
 import { FLAGS } from "@/lib/flags";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { MONTHS_DEFAULT, type ChessData } from "./chess";
 import type { Json } from "./database.types";
-import { lastKnownSet } from "./lastKnownSet";
+import { loadChess } from "./loadChess";
 import { announceWrite, useDataChanged } from "./undo";
 
-// Whether this user has no chess.com username, as last answered on this device. Only
-// /api/chess knows (a 403 after a chess.com round trip), so starting from "on" showed the
-// Chess card on every reload for people without chess.
-const offStore = lastKnownSet<"off">("talos.chessOff");
-const readOff = () => {
-  const s = offStore.get();
-  return s === null ? null : s.has("off");
-};
-
-/**
- * Ratings and the games in the last `months` monthly archives. When `months` changes, the
- * data already loaded stays shown (with `loading` on) until the bigger range arrives; only
- * the latest request's answer is kept.
- */
-export function useChess(months = MONTHS_DEFAULT, enabled = true) {
-  const [data, setData] = useState<ChessData | null>(null);
+export function useChess(key: string | null | undefined, months = MONTHS_DEFAULT) {
+  const [answer, setAnswer] = useState<{ key: string; data: ChessData | null }>();
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
-  const off = useSyncExternalStore(offStore.subscribe, readOff, () => null);
   const latest = useRef(0);
 
   const load = useCallback(async (refresh = false) => {
+    if (!key) return;
     const id = ++latest.current;
     setLoading(true);
     try {
-      const q = [months !== MONTHS_DEFAULT ? `months=${months}` : "", refresh ? "refresh" : ""].filter(Boolean).join("&");
-      const res = await fetch(`/api/chess${q ? `?${q}` : ""}`, { cache: "no-store" });
-      if (res.status === 403 && (await res.json().catch(() => null))?.off === "chess") {
-        if (id === latest.current) offStore.set(new Set(["off"]));
-        return;
-      }
-      if (!res.ok) throw new Error(String(res.status));
-      const next = (await res.json()) as ChessData;
+      const data = await loadChess(key, months, refresh);
       if (id !== latest.current) return;
-      offStore.set(new Set());
-      setData(next);
+      setAnswer({ key, data });
       setFailed(false);
     } catch {
       if (id === latest.current) setFailed(true);
     } finally {
       if (id === latest.current) setLoading(false);
     }
-  }, [months]);
+  }, [key, months]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!key) {
+      setAnswer(undefined);
+      setFailed(false);
+      setLoading(false);
+      return;
+    }
     load();
-    if (!FLAGS.automaticRequests) return;
     const onShow = () => document.visibilityState === "visible" && load();
-    document.addEventListener("visibilitychange", onShow);
-    return () => document.removeEventListener("visibilitychange", onShow);
-  }, [load, enabled]);
+    if (FLAGS.automaticRequests) document.addEventListener("visibilitychange", onShow);
+    return () => {
+      latest.current++;
+      document.removeEventListener("visibilitychange", onShow);
+    };
+  }, [key, load]);
 
-  // `off`: this user has no chess.com username in Settings; null until known on this device.
-  return { data, failed, off, loading, reload: () => load(true) };
+  const current = answer?.key === key ? answer : undefined;
+  return { data: current?.data ?? null, failed, off: key === null || current?.data === null, loading, reload: () => load(true) };
 }
 
 /**

@@ -19,6 +19,7 @@ import { SummaryStrip } from "@/components/StatCard";
 import { ScreenHeader, SectionTitle } from "@/components/ui";
 import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { chessProfile, CLASSES, dayBoundsOf, dayRecord, earliestDay, fmtChange, fmtRecord, monthsFor, rangeSummary, shownDay, type ChessGame } from "@/lib/chess";
+import { useArchivedTabs } from "@/lib/archivedTabs";
 import { chessNotesApi, useChess, useChessNotes } from "@/lib/chessData";
 import { addDays, fmtDay, fmtNum, logicalToday, weekStart } from "@/lib/date";
 import { showToast } from "@/lib/undo";
@@ -51,7 +52,8 @@ function Chess() {
   const weekTo = Math.min(dayBoundsOf(addDays(ws, 7)).start, Math.floor(Date.now() / 1000));
   const months = monthsFor(weekFrom);
 
-  const { data, failed, off, loading, reload } = useChess(months);
+  const { chessKey, failed: settingsFailed, reload: retrySettings } = useArchivedTabs();
+  const { data, failed, off, loading, reload } = useChess(chessKey, months);
   const day = useMemo(() => (data ? rangeSummary(data.games, start, end) : null), [data, start, end]);
   const shown = useMemo(() => (data ? data.games.filter((g) => g.end >= start && g.end < end).reverse() : []), [data, start, end]);
   const played = useMemo(() => new Set(data?.games.map((g) => logicalToday(new Date(g.end * 1000)))), [data]);
@@ -86,11 +88,15 @@ function Chess() {
       back="/tabs"
       right={
         <>
-          <button type="button" className="btn btn-sm" onClick={() => (reload(), reloadNotes())} disabled={loading}>
+          <button type="button" className="btn btn-sm" disabled={loading} onClick={() => {
+            if (!chessKey) return void retrySettings();
+            void reload();
+            void reloadNotes();
+          }}>
             {loading ? "Loading…" : "Refresh"}
           </button>
           {/* Every game in every month, not just the weeks on screen. */}
-          <ArchiveButton tab="chess" />
+          <ArchiveButton tab="chess" parentLoadsTabs />
           <ExportButton tab="chess" />
         </>
       }
@@ -100,12 +106,12 @@ function Chess() {
     return (
       <main className="screen">
         {header}
-        <ArchivedBar tab="chess" />
+        <ArchivedBar tab="chess" parentLoadsTabs />
         {off ? (
           <p className="muted">
-            Add your chess.com username in <Link href="/settings">Settings</Link> to see your games here.
+            Add your chess.com username in <Link href="/settings/features">Settings</Link> to see your games here.
           </p>
-        ) : failed ? <p role="alert" className="muted">Couldn&rsquo;t reach chess.com. Try Refresh.</p> : <PageSkeleton />}
+        ) : failed || settingsFailed ? <p role="alert" className="muted">Couldn&rsquo;t reach chess.com. Try Refresh.</p> : <PageSkeleton />}
       </main>
     );
   }
@@ -121,7 +127,7 @@ function Chess() {
   return (
     <main className="screen">
       {header}
-      <ArchivedBar tab="chess" />
+      <ArchivedBar tab="chess" parentLoadsTabs />
       <a className="faint chess-user" href={chessProfile(data.username)} target="_blank" rel="noopener noreferrer">
         {data.username} on chess.com
       </a>

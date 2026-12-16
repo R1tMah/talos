@@ -91,7 +91,7 @@ export function WeatherLocations({ config, snapOf, busy, failed, undo, onChange,
             const f = snapOf(i);
             const w = weatherApi.ready(f);
             const now = w && weatherNow(w, p);
-            const sub = now ? `${sky(now.code)} · H ${deg(w.today.hi)} L ${deg(w.today.lo)}` : f ? "Couldn't load the weather" : "Loading…";
+            const sub = now ? `${sky(now.code)} · H ${deg(w.today.hi)} L ${deg(w.today.lo)}` : f ? "Couldn't load the weather" : f === null ? "Loading…" : "Open to refresh";
             const name = (
               <span className="wx-loc-name">
                 <b>{p.place}</b>

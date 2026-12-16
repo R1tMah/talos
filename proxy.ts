@@ -1,9 +1,19 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { fromCron } from "@/lib/cronAuth";
 import { updateSession } from "@/utils/supabase/middleware";
+
+const cronPaths = new Set([
+  "/api/watch/refresh", "/api/email/weekly", "/api/push/tick",
+  "/api/letters/deliver", "/api/inbox/scan", "/api/plaid/sync",
+]);
 
 export async function proxy(request: NextRequest) {
   // Public build SHA check for PWA update detection; avoids racing session refresh on resume.
   if (request.nextUrl.pathname === "/api/version") return NextResponse.next();
+  // Mixed routes still need session renewal for their browser callers.
+  if (request.method === "POST" && cronPaths.has(request.nextUrl.pathname) && fromCron(request)) {
+    return NextResponse.next();
+  }
   return updateSession(request);
 }
 

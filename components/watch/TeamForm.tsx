@@ -115,7 +115,7 @@ export function TeamForm({
           }}
         />
         <label className="field">
-          <span className="label">Refresh every (min)</span>
+          <span className="label">Saved interval (min, schedule paused)</span>
           <input className="input num" inputMode="numeric" value={every} onChange={(e) => setEvery(e.target.value)} />
         </label>
 

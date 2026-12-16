@@ -223,6 +223,7 @@ export async function callModel(ctx: Ctx, only?: readonly string[]): Promise<Cal
         (only
           ? MODEL_TOOLS.filter((t) => t.name === "no_match" || only.includes(t.name))
           : ctx.tab ? MODEL_TOOLS.filter((t) => t.name === "no_match" || inScope(ctx.tab, t.name)) : MODEL_TOOLS)
+          .filter((t) => ctx.owner || t.name !== "add_long_term_reminder")
           .filter((t) => !TOOL_FEATURE[t.name] || ctx.features?.has(TOOL_FEATURE[t.name])),
         ctx,
       ),
@@ -351,6 +352,10 @@ export async function decide(rawCalls: Call[], ctx: Ctx, threshold: number, prop
   const saved: { name: string; resolved: Resolved }[] = [];
 
   for (const call of writes) {
+    if (call.name === "add_long_term_reminder" && !ctx.owner) {
+      cards.push({ kind: "failed", detail: "Long-term reminders are only available to the owner." });
+      continue;
+    }
     const tool = TOOLS[call.name];
     const tab = tabOf(call.name, call.input);
     if (tab && ctx.archived?.has(tab)) {
@@ -467,6 +472,10 @@ export async function commitCard(
 async function commitCards(name: string, resolved: Resolved, ctx: Pick<Ctx, "db" | "archived" | "owner">, propose: Propose): Promise<ChatCard[]> {
   const tool = TOOLS[name];
   if (!tool) return [{ kind: "failed" }];
+  if (name === "add_long_term_reminder" && !ctx.owner) {
+    const { data, error } = await ctx.db.rpc("is_owner");
+    if (error || data !== true) return [{ kind: "failed", detail: "Long-term reminders are only available to the owner." }];
+  }
   // Every chat write (and every confirm) passes through here: an archived tab is refused
   // even for a proposal made before it was archived.
   const archived = ctx.archived ?? (await loadArchived(ctx.db));

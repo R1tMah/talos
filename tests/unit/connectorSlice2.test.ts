@@ -33,7 +33,7 @@ const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const UNDOABLE = new Set(["spending", "saved_meals", "foods", "notes", "reminders", "application_reminders", "applications"]);
 
-function model(seed: Record<string, Row[]> = {}, today = TODAY) {
+function model(seed: Record<string, Row[]> = {}, today = TODAY, owner = true) {
   const tables: Record<string, Row[]> = {
     settings: [{ id: 1, timezone: TZ, spending_since: "2026-10-25", spending_rolling_days: 30 }], actions: [], reminders: [], application_reminders: [], applications: [],
     notes: [], spending: [], saved_meals: [], foods: [], saved_meal_items: [], spend_categories: spendCategoryRows(), ...seed,
@@ -208,6 +208,7 @@ function model(seed: Record<string, Row[]> = {}, today = TODAY) {
   const db = {
     from,
     rpc: async (fn: string, args: Row = {}) => {
+      if (fn === "is_owner") return { data: owner, error: null };
       rpcs.push({ fn, args });
       const f = fns[fn];
       if (!f) return { data: null, error: { message: `no rpc ${fn}` } };
@@ -239,6 +240,14 @@ const ADVICE = /\b(great|good|bad|well done|nice|should|try to|too much|on track
 // ---- Reminders (spec 5.9) --------------------------------------------------------------
 
 describe("add_reminder", () => {
+  it("refuses future reminders for other users while allowing ordinary ones", async () => {
+    const m = model({}, TODAY, false);
+    const input = { text: "call mom", source_text: "call mom" };
+    expect(await run(m, "add_reminder", { ...input, show_from: "2026-12-04" })).toMatchObject({ status: "refused", code: "owner_only" });
+    expect(m.tables.reminders).toHaveLength(0);
+    expect(await run(m, "add_reminder", input)).toMatchObject({ status: "saved" });
+  });
+
   it("#1 the reminder text is saved verbatim: the owner's bytes, not the text as passed", async () => {
     const m = model();
     const src = "Remind me to Call the LANDLORD re: lease 😅 on friday";

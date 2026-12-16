@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
+import { useIsOwner } from "@/lib/useIsOwner";
 import { fmtDay } from "@/lib/date";
 import { DAYS, GROUPS, HOURS, ITEMS, hourLabel, isItem, type Item } from "@/lib/email/weekly";
 import { Sheet } from "./FormSheet";
@@ -22,6 +23,7 @@ interface Cfg {
 type Editable = Pick<Cfg, "enabled" | "items" | "day" | "hour" | "hideEmpty">;
 
 export function WeeklyEmailSettings() {
+  const owner = useIsOwner();
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [failed, setFailed] = useState(false);
   const [email, setEmail] = useState<string | null>(null);
@@ -121,7 +123,7 @@ export function WeeklyEmailSettings() {
         <section key={g}>
           <span className="label group-title">{g}</span>
           <div className="card list">
-            {ITEMS.filter((i) => i.group === g).map((i) => {
+            {ITEMS.filter((i) => i.group === g && (owner || i.key !== "longterm")).map((i) => {
               const on = cfg.items.includes(i.key);
               return (
                 <div key={i.key} className="row">

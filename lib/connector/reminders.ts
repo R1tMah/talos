@@ -124,6 +124,10 @@ const addReminder: ConnectorTool = {
 
     // A later day is the Long-Term Reminders "show from" day; today is an ordinary reminder.
     const surface = show > today ? show : null;
+    if (surface) {
+      const { data, error } = await db.rpc("is_owner");
+      if (error || data !== true) return refused("Long-term reminders are only available to the account owner.", "owner_only");
+    }
     const out = await saveReminder(db, { body, due: null, date: today, surface }, ADD_REMINDER_TOOL);
     if (out?.status !== "saved" || !out.row) throw new Error("add_reminder failed");
     const row = out.row;

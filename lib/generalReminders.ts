@@ -46,11 +46,12 @@ export interface LongTermReminder extends GeneralReminder {
 }
 
 /** Every open long-term reminder, shown on TALOS yet or not, soonest "show from" first. */
-export function useLongTermReminders() {
+export function useLongTermReminders(enabled = true) {
   const [rows, setRows] = useState<LongTermReminder[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   const reload = useCallback(async () => {
+    if (!enabled) return;
     const res = await createClient().from("open_long_term_reminders").select("*");
     if (res.error) {
       setFailed(true);
@@ -62,7 +63,7 @@ export function useLongTermReminders() {
         id: r.id!, body: r.body!, due: r.due_date, surface: r.surface_date!, surfaced: !!r.surfaced, noted: r.noted_date!, created: r.created_at!,
       })),
     );
-  }, []);
+  }, [enabled]);
 
   useDataChanged(reload);
   useEffect(() => {

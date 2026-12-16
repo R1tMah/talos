@@ -95,10 +95,10 @@ export default function TabsPage() {
     seasonsCount: seasons ? seasons.count : null,
     archived,
   });
-  const longTerm = useLongTermReminders();
+  const owner = useIsOwner();
+  const longTerm = useLongTermReminders(owner === true);
   // The next long-term reminder still waiting to show up on TALOS.
   const nextUp = longTerm.rows?.find((r) => !r.surfaced);
-  const owner = useIsOwner();
   const shown = (k: TabKey) => !!archived && tabShown(k, archived, owner);
   // Talos Improvements lives in Settings, so it isn't listed here even when archived; nor is another
   // owner-only tab for anyone else, who can't unarchive it.
@@ -113,11 +113,11 @@ export default function TabsPage() {
       + ownerJournals.reduce((a, j) => a + stats.notes[j.key].n, 0)
       + customJournals.reduce((a, j) => a + (stats.customNotes[j.id]?.n ?? 0), 0)
     : null;
-  // Occasional tabs, folded away under "Once in a while" for the owner and in the grid for anyone else (lib/onceFold.ts): Learning (unless archived), Long-Term Reminders, Future Letters and the sites.
+  // Occasional tabs, folded away under "Once in a while" for the owner and in the grid for anyone else (lib/onceFold.ts): Learning (unless archived), Future Letters and the sites.
   const features = useFeatures();
   const occasionalSites = ONCE_IN_A_WHILE.filter((t) => shownUnlessOff(features, t.feature));
   const fold = onceFold(owner);
-  const occasional = (shown("learning") ? 1 : 0) + 2 + occasionalSites.length;
+  const occasional = (shown("learning") ? 1 : 0) + 1 + Number(owner === true) + occasionalSites.length;
   const lettersRead = useSealedSummary();
   const letters = lettersRead === "failed" ? null : lettersRead;
   // Learning: lessons due today across curriculums, and the soonest one coming up.
@@ -152,15 +152,17 @@ export default function TabsPage() {
           ])}
         />
       )}
-      <StatCard
-        compact={fold === "fold"}
-        title="Long-Term Reminders"
-        icon={<IconBell size={22} />}
-        href="/tabs/reminders"
-        value={longTerm.rows ? longTerm.rows.length : longTerm.failed ? "Failed" : "–"}
-        unit={longTerm.rows ? (longTerm.rows.length === 1 ? "reminder" : "reminders") : undefined}
-        rows={pickRows("reminders", cards, [{ key: "next", label: "Next shows", value: nextUp ? fmtDay(nextUp.surface) : "–" }])}
-      />
+      {owner && (
+        <StatCard
+          compact={fold === "fold"}
+          title="Long-Term Reminders"
+          icon={<IconBell size={22} />}
+          href="/tabs/reminders"
+          value={longTerm.rows ? longTerm.rows.length : longTerm.failed ? "Failed" : "–"}
+          unit={longTerm.rows ? (longTerm.rows.length === 1 ? "reminder" : "reminders") : undefined}
+          rows={pickRows("reminders", cards, [{ key: "next", label: "Next shows", value: nextUp ? fmtDay(nextUp.surface) : "–" }])}
+        />
+      )}
       <StatCard
         compact={fold === "fold"}
         title="Future Letters"

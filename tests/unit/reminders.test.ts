@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@anthropic-ai/sdk", async () => (await import("../helpers/model")).sdkMock);
 
+import { visibleHomeCards } from "@/lib/visibleHomeCards";
 import { run } from "@/lib/agent/run";
 import { dueFrom } from "@/lib/agent/tools";
 import { ctxFor, fakeDb, proposals } from "../helpers/fakeDb";
@@ -85,10 +86,25 @@ describe("add_long_term_reminder", () => {
   const send = async (text: string, call: { name: string; input: Record<string, unknown> }) => {
     model.toolCalls({ ...call, input: { confidence: 0.95, ...call.input } });
     const f = fakeDb();
-    const r = await run(ctxFor(text, f.db), 0.85, proposals().propose);
+    const r = await run({ ...ctxFor(text, f.db), owner: true }, 0.85, proposals().propose);
     return { ...r, writes: f.writes() };
   };
   const lt = (input: Record<string, unknown>) => ({ name: "add_long_term_reminder", input });
+
+  it("only offers the long-term card to the owner", () => {
+    for (const owner of [false, null, true]) {
+      expect(visibleHomeCards(owner).some((c) => c.key === "reminders")).toBe(owner === true);
+    }
+  });
+
+  it("rejects long-term chat writes for a non-owner even if the model calls the tool", async () => {
+    const f = fakeDb();
+    model.toolCalls(lt({ text: "renew my passport", show_text: "Feb 1 2027", confidence: 0.95 }));
+    const ctx = ctxFor("add a long term reminder to renew my passport, show it Feb 1 2027", f.db);
+    const result = await run({ ...ctx, owner: false }, 0.85, proposals().propose);
+    expect(result.cards).toMatchObject([{ kind: "failed" }]);
+    expect(f.writes()).toHaveLength(0);
+  });
 
   it("saves the owner's words with the show-from and due dates code worked out", async () => {
     const r = await send("add a long term reminder to renew my passport, show it Feb 1 2027, due Mar 15 2027", lt({ text: "renew my passport", show_text: "Feb 1 2027", due_text: "Mar 15 2027" }));

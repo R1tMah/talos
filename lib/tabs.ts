@@ -80,11 +80,7 @@ export function tabFromReply(text: string): ChatTab | null {
   return null;
 }
 
-/**
- * "Once in a while": tabs opened occasionally rather than daily (a set that started with
- * Portfolio). For the owner they sit in their own section at the bottom of the TALOS page;
- * everyone else sees them in the main grid (lib/onceFold.ts).
- */
+// Sites that start in Once in a while.
 export const ONCE_IN_A_WHILE = [
   { key: "portfolio", label: "Portfolio", href: "/tabs/portfolio", sub: "Projects · Timeline · Experience", feature: "portfolio" },
 ] as const satisfies readonly { key: string; label: string; href: string; sub: string; feature: Feature }[];

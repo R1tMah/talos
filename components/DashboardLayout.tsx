@@ -1,11 +1,13 @@
 "use client";
 
-import { isValidElement, useState, type ReactElement, type ReactNode } from "react";
+import { cloneElement, isValidElement, useState, type ReactElement, type ReactNode } from "react";
 import { useDashboardOrder } from "@/lib/useDashboardOrder";
-import { orderedDashboardIds } from "@/lib/orderedDashboardIds";
+import { dashboardSections } from "@/lib/dashboardSections";
 import { reorderDashboardSection } from "@/lib/reorderDashboardSection";
 import { DashboardReorder } from "./DashboardReorder";
 import { IconChevron } from "./Icons";
+
+type CardProps = { title: string; icon: ReactNode; compact?: boolean };
 
 export function DashboardLayout({ daily, occasional, ready }: {
   daily: ReactNode[];
@@ -26,14 +28,25 @@ export function DashboardLayout({ daily, occasional, ready }: {
     setSaving(false);
   }
 
-  function section(cards: ReactNode[], label: string) {
-    const byId = new Map<string, ReactElement<{ title: string; icon: ReactNode }>>();
+  if (!order && !failed) return <div role="status">Loading dashboard…</div>;
+
+  const byId = new Map<string, ReactElement<CardProps>>();
+  function collect(cards: ReactNode[]) {
+    const ids: string[] = [];
     for (const card of cards) {
-      if (isValidElement<{ title: string; icon: ReactNode }>(card) && card.key !== null) byId.set(card.key, card);
+      if (isValidElement<CardProps>(card) && card.key !== null) {
+        byId.set(card.key, card);
+        ids.push(card.key);
+      }
     }
-    const ids = orderedDashboardIds([...byId.keys()], draft ?? order ?? []);
+    return ids;
+  }
+  const { main, once, transfer } = dashboardSections(collect(daily), collect(occasional), draft ?? order ?? []);
+
+  function section(ids: string[], compact: boolean) {
+    const [label, destination] = compact ? ["Once in a while", "Dashboard"] : ["Dashboard", "Once in a while"];
     if (!ids.length) return null;
-    if (!draft) return <div className="grid-2">{ids.map(id => byId.get(id))}</div>;
+    if (!draft) return <div className="grid-2">{ids.map(id => cloneElement(byId.get(id)!, { compact }))}</div>;
     return (
       <DashboardReorder
         items={ids.map(id => {
@@ -41,13 +54,15 @@ export function DashboardLayout({ daily, occasional, ready }: {
           return { id, title, icon };
         })}
         label={label}
+        destination={destination}
+        onTransfer={id => setDraft(transfer(id))}
         disabled={saving}
         onChange={next => setDraft(current => current && reorderDashboardSection(current, next))}
       />
     );
   }
 
-  const folded = section(occasional, "Once in a while");
+  const folded = section(once, true);
   return (
     <>
       {failed ? (
@@ -67,13 +82,14 @@ export function DashboardLayout({ daily, occasional, ready }: {
           setDraft(order);
         }}>Edit dashboard</button>
       )}
-      {section(daily, "Dashboard")}
+      {section(main, false)}
       {folded && (
         <details key={draft ? "editing" : "browsing"} open={!!draft} className="card archived-acc once-acc">
           <summary>
-            <span className="label">Once in a while ({occasional.filter(isValidElement).length})</span>
+            <span className="label">Once in a while ({once.length})</span>
             <IconChevron />
           </summary>
+          <p>These trackers stay active in Chat, manual entry and connected integrations.</p>
           {folded}
         </details>
       )}

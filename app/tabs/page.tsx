@@ -29,7 +29,6 @@ import { useLiftsSummary } from "@/lib/liftoffData";
 import { dueToday, useCurriculums } from "@/lib/learning/data";
 import { useExperiences } from "@/lib/experiencesData";
 import { GROUPS } from "@/lib/tabGroups";
-import { onceFold } from "@/lib/onceFold";
 import { OWNER_JOURNALS } from "@/lib/ownerJournals";
 import { OWNER_ONLY_TABS } from "@/lib/ownerOnlyTabs";
 import { ARCHIVABLE, ONCE_IN_A_WHILE, type TabKey } from "@/lib/tabs";
@@ -114,10 +113,8 @@ export default function TabsPage() {
       + ownerJournals.reduce((a, j) => a + stats.notes[j.key].n, 0)
       + customJournals.reduce((a, j) => a + (stats.customNotes[j.id]?.n ?? 0), 0)
     : null;
-  // Occasional tabs, folded away under "Once in a while" for the owner and in the grid for anyone else (lib/onceFold.ts): Learning (unless archived), Future Letters and the sites.
   const features = useFeatures();
   const occasionalSites = ONCE_IN_A_WHILE.filter((t) => shownUnlessOff(features, t.feature));
-  const fold = onceFold(owner);
   const lettersRead = useSealedSummary();
   const letters = lettersRead === "failed" ? null : lettersRead;
   // Learning: lessons due today across curriculums, and the soonest one coming up.
@@ -134,11 +131,9 @@ export default function TabsPage() {
   const rapidChange = chess.data ? daySummary(chess.data.games, chessDay.start, chessDay.end).rapid.change : null;
   const nextLesson = learning.rows?.filter((r) => r.status === "active" && r.next?.date).sort((a, b) => a.next!.date!.localeCompare(b.next!.date!))[0];
 
-  // Normal-size in the grid; compact inside the owner's fold.
   const occasionalCards = [
     shown("learning") && (
       <StatCard key="learning"
-        compact={fold === "fold"}
         title="Learning"
         icon={<IconCap size={22} />}
         href="/tabs/learning"
@@ -152,7 +147,6 @@ export default function TabsPage() {
     ),
     owner && (
       <StatCard key="reminders"
-        compact={fold === "fold"}
         title="Long-Term Reminders"
         icon={<IconBell size={22} />}
         href="/tabs/reminders"
@@ -162,7 +156,6 @@ export default function TabsPage() {
       />
     ),
     <StatCard key="letters"
-      compact={fold === "fold"}
       title="Future Letters"
       icon={<IconMail size={22} />}
       href="/tabs/letters"
@@ -171,7 +164,7 @@ export default function TabsPage() {
       rows={pickRows("letters", cards, [{ key: "next", label: "Next unlocks", value: letters?.next ? fmtDay(toISO(new Date(letters.next))) : "–" }])}
     />,
     ...occasionalSites.map((t) => (
-      <StatCard key={t.key} compact={fold === "fold"} title={t.label} icon={<IconGlobe size={22} />} href={t.href} value="Site" rows={[{ label: t.sub, value: "" }]} />
+      <StatCard key={t.key} title={t.label} icon={<IconGlobe size={22} />} href={t.href} value="Site" rows={[{ label: t.sub, value: "" }]} />
     )),
   ];
   const dailyCards = [
@@ -297,8 +290,8 @@ export default function TabsPage() {
       {shown("applications") && <ApplyReminders variant="banner" />}
       <DashboardLayout
         ready={!!archived && owner !== null}
-        daily={fold === "grid" ? [...dailyCards, ...occasionalCards] : dailyCards}
-        occasional={fold === "fold" ? occasionalCards : []}
+        daily={dailyCards}
+        occasional={occasionalCards}
       />
 
       {/* A failed archive read says so rather than pass for "none archived". */}
@@ -314,6 +307,7 @@ export default function TabsPage() {
             <span className="label">Hidden trackers ({archivedTabs.length})</span>
             <IconChevron />
           </summary>
+          <p className="muted">These trackers are archived. Your history stays, but Chat won&rsquo;t log new entries here.</p>
           {archivedTabs.map((t) => (
             <Link key={t.key} href={t.href} className="row">
               <span className="row-label">{t.label}</span>

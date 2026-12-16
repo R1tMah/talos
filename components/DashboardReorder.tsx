@@ -7,9 +7,11 @@ interface Props {
   onChange: (ids: string[]) => void;
   disabled: boolean;
   label: string;
+  destination: string;
+  onTransfer: (id: string) => void;
 }
 
-export function DashboardReorder({ items, onChange, disabled, label }: Props) {
+export function DashboardReorder({ items, onChange, disabled, label, destination, onTransfer }: Props) {
   const grid = useRef<HTMLDivElement>(null);
   const [announcement, announce] = useState("");
   const [drag, setDrag] = useState<{ id: string; pointer: number } | null>(null);
@@ -111,6 +113,11 @@ export function DashboardReorder({ items, onChange, disabled, label }: Props) {
                   {step < 0 ? "←" : "→"}
                 </button>
               ))}
+              <button type="button" className="btn" disabled={disabled || !!drag}
+                aria-label={`Move ${title} to ${destination}`}
+                onClick={() => onTransfer(id)}>
+                Move to {destination}
+              </button>
             </div>
           </div>
         ))}

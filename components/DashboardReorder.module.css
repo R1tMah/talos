@@ -48,3 +48,9 @@
   .item { cursor: grab; }
   .item[data-source=true] { cursor: grabbing; }
 }
+.actions button:last-child {
+  flex-basis: 100%;
+  font-size: .875rem;
+  white-space: normal;
+  line-height: 1.2;
+}

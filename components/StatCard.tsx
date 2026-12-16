@@ -1,5 +1,6 @@
 "use client";
 
+import { IconChevron } from "@/components/Icons";
 import Link from "next/link";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { fitTitleScale } from "@/lib/fitTitleScale";
@@ -29,7 +30,7 @@ export function StatCard({
 
   useLayoutEffect(() => {
     const el = labelRef.current;
-    if (!el) return;
+    if (!el || href) return;
     const fit = () => {
       el.style.fontSize = "";
       const scale = fitTitleScale(el.clientWidth, el.scrollWidth);
@@ -44,12 +45,20 @@ export function StatCard({
       ro?.disconnect();
       mo?.disconnect();
     };
-  }, [title, icon]);
+  }, [title, icon, href]);
 
   const className = `card stat${span === 2 ? " span-2" : ""}${compact ? " compact" : ""}${href ? "" : " static"}`;
   const body = (
     <>
-      {icon ? (
+      {href ? (
+        <>
+          <span className="stat-head" aria-hidden>
+            <span className="stat-icon">{icon}</span>
+            <IconChevron />
+          </span>
+          <strong style={{ fontSize: "var(--t-sm)", overflowWrap: "anywhere", color: "var(--stat-ink)" }}>{title}</strong>
+        </>
+      ) : icon ? (
         <span className="stat-head">
           <span ref={labelRef} className="label">{title}</span>
           <span className="stat-icon" aria-hidden>{icon}</span>

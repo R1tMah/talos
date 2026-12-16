@@ -34,8 +34,8 @@ export function SeasonBanner({ onDismissed }: { onDismissed: () => void | Promis
     <section className="card season-banner" aria-label="Create your season">
       <div className="season-banner-top">
         <Link href="/tabs/long-term/new" className="season-banner-copy" onClick={tap}>
-          <span className="season-banner-title">CREATE YOUR SEASON</span>
-          <span className="season-banner-sub">A note to future-you and your goals for this stretch.</span>
+          <span className="season-banner-title">Life happens in seasons.</span>
+          <span className="season-banner-sub">Each chapter of your life has its own priorities. Write down what matters now, then add dated reflections as things unfold. Start with guided goals or write freely.</span>
         </Link>
         <button
           type="button"

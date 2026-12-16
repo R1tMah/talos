@@ -5,9 +5,10 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { ApplyReminders } from "@/components/ApplyReminders";
 import { Reminders } from "@/components/Reminders";
+import { CurrentSeason } from "@/components/CurrentSeason";
 import { SeasonBanner } from "@/components/SeasonBanner";
 import {
-  IconBell, IconBook, IconBriefcase, IconCalendar, IconCap, IconChess, IconChevron,
+  IconBell, IconBook, IconBriefcase, IconChat, IconCap, IconChess, IconChevron,
   IconGlobe, IconMail, IconRun, IconScale, IconStar, IconUtensils,
 } from "@/components/Icons";
 import { LoadFailed } from "@/components/LoadFailed";
@@ -51,12 +52,11 @@ function useSealedSummary() {
   return v;
 }
 
-/** The current season's name and how many seasons there are, for the Long Term card. */
 function useSeasonSummary() {
-  const [v, setV] = useState<{ current: string | null; count: number } | "failed" | null>(null);
+  const [v, setV] = useState<{ current: { name: string; plan: string; starts_on: string | null; ends_on: string | null } | null; count: number } | "failed" | null>(null);
   const reload = useCallback(() => {
-    createClient().from("seasons").select("name, position").is("deleted_at", null).order("position", { ascending: false })
-      .then(({ data, error }) => setV(error ? "failed" : { current: data[0]?.name ?? null, count: data.length }));
+    createClient().from("seasons").select("name, plan, starts_on, ends_on", { count: "exact" }).is("deleted_at", null).order("position", { ascending: false }).limit(1)
+      .then(({ data, count, error }) => setV(error ? "failed" : { current: data[0] ?? null, count: count ?? data.length }));
   }, []);
   useDataChanged(reload);
   useEffect(() => {
@@ -80,7 +80,7 @@ export default function TabsPage() {
   const runs = stats?.runs;
   // Archived tabs drop off the grid and sit in the accordion at the bottom.
   const { archived, failed: archivedFailed, reload: reloadArchived } = useArchivedTabs();
-  // Which rows each card shows (Settings > Home cards); defaults until it loads.
+  // Which rows each card shows (Settings > Dashboard cards); defaults until it loads.
   const { config: cards } = useHomeCards();
   const liftoff = useLiftsSummary(weekStart(logicalToday()));
   const seasonsRead = useSeasonSummary();
@@ -98,7 +98,7 @@ export default function TabsPage() {
   // The next long-term reminder still waiting to show up on TALOS.
   const nextUp = longTerm.rows?.find((r) => !r.surfaced);
   const owner = useIsOwner();
-  const shown = (k: TabKey) => tabShown(k, archived, owner);
+  const shown = (k: TabKey) => !!archived && tabShown(k, archived, owner);
   // Talos Improvements lives in Settings, so it isn't listed here even when archived; nor is another
   // owner-only tab for anyone else, who can't unarchive it.
   const archivedTabs = ARCHIVABLE.filter((t) => archived?.has(t.key) && t.key !== "talos" && (owner || !OWNER_ONLY_TABS.includes(t.key)));
@@ -106,17 +106,17 @@ export default function TabsPage() {
   const { rows: customJournalRows } = useJournals();
   const customJournals = customJournalRows ?? [];
   const journals = GROUPS.journals.filter((j) => shown(j.key));
-  const ownerJournals = owner === true ? OWNER_JOURNALS.filter((j) => !(archived as ReadonlySet<string> | null)?.has(j.key)) : [];
+  const ownerJournals = owner === true && archived ? OWNER_JOURNALS.filter((j) => !(archived as ReadonlySet<string> | null)?.has(j.key)) : [];
   const journalCount = stats
     ? journals.reduce((a, j) => a + stats.notes[j.key].n, 0)
       + ownerJournals.reduce((a, j) => a + stats.notes[j.key].n, 0)
       + customJournals.reduce((a, j) => a + (stats.customNotes[j.id]?.n ?? 0), 0)
     : null;
-  // Occasional tabs, folded away under "Once in a while" for the owner and in the grid for anyone else (lib/onceFold.ts): Learning and Long Term (unless archived), Long-Term Reminders, Future Letters and the sites.
+  // Occasional tabs, folded away under "Once in a while" for the owner and in the grid for anyone else (lib/onceFold.ts): Learning (unless archived), Long-Term Reminders, Future Letters and the sites.
   const features = useFeatures();
   const occasionalSites = ONCE_IN_A_WHILE.filter((t) => shownUnlessOff(features, t.feature));
   const fold = onceFold(owner);
-  const occasional = (shown("learning") ? 1 : 0) + 1 + 2 + occasionalSites.length;
+  const occasional = (shown("learning") ? 1 : 0) + 2 + occasionalSites.length;
   const lettersRead = useSealedSummary();
   const letters = lettersRead === "failed" ? null : lettersRead;
   // Learning: lessons due today across curriculums, and the soonest one coming up.
@@ -153,15 +153,6 @@ export default function TabsPage() {
       )}
       <StatCard
         compact={fold === "fold"}
-        title="Seasons"
-        icon={<IconCalendar size={22} />}
-        href="/tabs/long-term"
-        value={seasons ? seasons.count : seasonsRead === "failed" ? "Failed" : "–"}
-        unit={seasons ? (seasons.count === 1 ? "season" : "seasons") : undefined}
-        rows={pickRows("longterm", cards, [{ key: "current", label: "Current", value: seasons?.current ?? "–" }])}
-      />
-      <StatCard
-        compact={fold === "fold"}
         title="Long-Term Reminders"
         icon={<IconBell size={22} />}
         href="/tabs/reminders"
@@ -186,9 +177,22 @@ export default function TabsPage() {
 
   return (
     <main className={arrived ? "screen arrive" : "screen"}>
-      <ScreenHeader title="TALOS" brand />
-      <Reminders />
+      <ScreenHeader title="Home" brand />
+      {seasons?.current && (
+        <CurrentSeason
+          season={cards ? pickRows("longterm", cards, [{ key: "current", label: "Current", value: seasons.current }])[0]?.value ?? null : null}
+          hasPast={seasons.count > 1}
+        />
+      )}
+      {seasonsRead === "failed" && <Link className="btn" href="/tabs/long-term">Open Seasons <IconChevron /></Link>}
+      {seasons?.count === 0 && onboarding?.seasonBannerDismissed && (
+        <Link className="btn" href="/tabs/long-term/new">Start a season <IconChevron /></Link>
+      )}
       {showSeasonBanner && <SeasonBanner onDismissed={refreshOnboarding} />}
+      <Link className="btn btn-primary btn-block" href="/chat">
+        <IconChat size={20} /> Log with Chat
+      </Link>
+      <Reminders />
       {shown("applications") && <ApplyReminders variant="banner" />}
       <div className="grid-2">
         {shown("weight") && (
@@ -305,17 +309,17 @@ export default function TabsPage() {
       </details>
       )}
 
-      {/* Until archived tabs load, every tab shows; a failed read says so rather than pass for "none archived". */}
+      {/* A failed archive read says so rather than pass for "none archived". */}
       {!archived && archivedFailed && (
-        <section className="card pad" aria-label="Archived">
-          <span className="label">Archived</span>
+        <section className="card pad" aria-label="Hidden trackers">
+          <span className="label">Hidden trackers</span>
           <LoadFailed onRetry={reloadArchived} />
         </section>
       )}
       {archivedTabs.length > 0 && (
         <details className="card archived-acc">
           <summary>
-            <span className="label">Archived ({archivedTabs.length})</span>
+            <span className="label">Hidden trackers ({archivedTabs.length})</span>
             <IconChevron />
           </summary>
           {archivedTabs.map((t) => (

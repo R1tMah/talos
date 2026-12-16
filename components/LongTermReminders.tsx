@@ -93,7 +93,7 @@ export function LongTermRemindersScreen() {
         }
       />
       {now.length > 0 && list("On TALOS now", now, "")}
-      {list("Coming up", later, rows.length ? "Everything here is on TALOS now." : "Nothing long-term yet. Add one and pick the day it should show up on TALOS, or tell chat “add a long term reminder to…”.")}
+      {list("Coming up", later, rows.length ? "Everything here is on Home now." : "Nothing long-term yet. Add one and pick the day it should show up on Home, or tell chat “add a long term reminder to…”.")}
 
       {sheet && <ReminderSheet reminder={sheet === "new" ? null : sheet} longTerm onClose={() => setSheet(null)} />}
     </main>

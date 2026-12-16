@@ -17,8 +17,8 @@
   --border-strong: #3e3570;
   /* Text is metallic gray (silver) rather than white; accents are soft pink. */
   --text: #c9cdd6;
-  --text-2: #9a96b0;
-  --text-3: #726c8f;
+  --text-2: #b4aec9;
+  --text-3: #a49ebb;
   --stat-ink: #f6f7fa;
   --stat-sub: rgba(246, 247, 250, 0.78);
   --stat-row-val: rgba(246, 247, 250, 0.94);
@@ -82,7 +82,7 @@
 
   /* Layout */
   --tap: 44px;
-  --tabbar-h: 56px;
+  --tabbar-h: max(60px, 3.6rem);
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --kb: 0px;
@@ -105,7 +105,7 @@
     --text: #0e1116;
     --metal: none;
     --text-2: #59616c;
-    --text-3: #8b929c;
+    --text-3: #626974;
     --stat-ink: #0e1116;
     --stat-sub: #474f59;
     --stat-row-val: #1f242c;
@@ -147,7 +147,7 @@
   --text: #0e1116;
   --metal: none;
   --text-2: #59616c;
-  --text-3: #8b929c;
+  --text-3: #626974;
   --stat-ink: #0e1116;
   --stat-sub: #474f59;
   --stat-row-val: #1f242c;
@@ -686,7 +686,7 @@ html.kb-open .tabbar {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  color: var(--text-3);
+  color: var(--text-2);
   transition: color var(--dur) var(--ease);
 }
 
@@ -700,9 +700,14 @@ html.kb-open .tabbar {
   transition: background var(--dur) var(--ease);
 }
 
-/* Explicit px so the fixed bottom nav bar stays anchored while page content scales. */
+.tabbar a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--r-md);
+}
+
 .tab-label {
-  font-size: 11px;
+  font-size: clamp(11px, var(--t-xs), 3.35vw);
   font-weight: 550;
   line-height: 1;
   white-space: nowrap;
@@ -1569,7 +1574,7 @@ html.kb-open .sheet {
   min-height: var(--tap);
   padding: 0 var(--s-3);
   border-radius: var(--r-md);
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--text-2) 65%, var(--surface-2));
   background: var(--surface-2);
   font-size: 1rem; /* >= 16px at Normal prevents iOS zoom on focus, scales with text size */
   outline: none;
@@ -1579,7 +1584,7 @@ html.kb-open .sheet {
 }
 
 .input:focus {
-  border-color: var(--accent-line);
+  border-color: var(--accent);
 }
 
 textarea.input {

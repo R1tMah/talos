@@ -49,7 +49,7 @@ describe("about", () => {
     expect(text).toContain(`General:\n${ABOUT_GENERAL}\n\nTabs currently supported:`);
     expect(text.indexOf("Tabs currently supported:")).toBeGreaterThan(0);
     expect(text.indexOf("Watch tabs:")).toBeGreaterThan(text.indexOf("Tabs currently supported:"));
-    expect(text).toContain("- Runs (TALOS, archived):");
+    expect(text).toContain("- Runs (Home, archived):");
     expect(text).toContain(`- Blazers (Team): ${WATCH_KINDS.espn_team.about}`);
     expect(text).toContain("- Commute (Boston MBTA, paused):");
   });
@@ -71,9 +71,9 @@ describe("about edits", () => {
     const text = aboutText(sections);
     expect(text).toContain("General:\nMine.\n\nTwo paragraphs.\n\nTabs currently supported:");
     // The label and marks still come from the app.
-    expect(text).toContain("- Runs (TALOS, archived): Just my runs.");
+    expect(text).toContain("- Runs (Home, archived): Just my runs.");
     const weight = ABOUT_TABS.find((t) => t.key === "weight")!;
-    expect(text).toContain(`- Weight (TALOS): ${weight.about}`);
+    expect(text).toContain(`- Weight (Home): ${weight.about}`);
     const tabs = sections[1].items;
     expect(tabs.find((i) => i.key === "runs")!.edited).toBe(true);
     expect(tabs.find((i) => i.key === "weight")!.edited).toBe(false);

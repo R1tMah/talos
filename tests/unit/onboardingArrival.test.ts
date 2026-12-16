@@ -1,4 +1,4 @@
-// Start using Talos saves done, then the TALOS page plays its entrance once: the flag is set
+// Go to Home saves done, then the TALOS page plays its entrance once: the flag is set
 // only after the save, read once, and absent on an ordinary visit. A failed save sets nothing.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -11,7 +11,7 @@ const state = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 vi.mock("@/lib/onboarding/useOnboardingState", () => ({ useOnboardingState: () => ({ state: state.current, refresh: async () => state.current }) }));
 const replace = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, push() {} }) }));
-// The QR screen hands its onDone out, so the test can press Start using Talos.
+// The QR screen hands its onDone out, so the test can press Go to Home.
 const phoneDone = vi.hoisted(() => ({ current: null as null | (() => Promise<void>) }));
 vi.mock("@/components/onboarding/PhoneStep", () => ({
   PhoneStep: ({ onDone }: { onDone: () => Promise<void> }) => {
@@ -48,7 +48,7 @@ describe("the arrival flag", () => {
   });
 });
 
-describe("Start using Talos", () => {
+describe("Go to Home", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const press = async () => {
@@ -65,10 +65,10 @@ describe("Start using Talos", () => {
     return storage;
   };
 
-  it("saves done and opens Chat directly (no second screen or /tabs redirect)", async () => {
+  it("saves done and opens Home directly", async () => {
     const storage = await press();
     expect(setStep).toHaveBeenCalledWith("done");
-    expect(replace).toHaveBeenCalledWith("/");
+    expect(replace).toHaveBeenCalledWith("/tabs");
     expect(takeArrival(storage)).toBe(false);
   });
   it("goes nowhere when saving done fails", async () => {

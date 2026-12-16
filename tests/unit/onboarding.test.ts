@@ -75,6 +75,8 @@ describe("onboardingRedirect", () => {
   const at = (step: OnboardingState["step"], path: OnboardingState["path"] = null) => ({ step, path });
   it("sends a reopened app (the start screen) to the current step", () => {
     expect(onboardingRedirect(at("season"), "/")).toBe("/onboarding");
+    expect(onboardingRedirect(at("season"), "/tabs")).toBe("/onboarding");
+    expect(onboardingRedirect(at("season"), "/tabs/weight")).toBeNull();
     expect(onboardingRedirect(at("notifications"), "/")).toBe("/onboarding");
     expect(onboardingRedirect(at("finish"), "/")).toBe("/onboarding");
   });

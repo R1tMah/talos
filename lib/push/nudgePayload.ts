@@ -5,5 +5,5 @@ export const nudgePayload = (): PushPayload => ({
   title: "Nothing logged yet today",
   body: "One thing is enough: a meal, your weight, a problem you solved.",
   tag: "nudge",
-  url: "/",
+  url: "/chat",
 });

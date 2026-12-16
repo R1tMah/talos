@@ -10,7 +10,7 @@ import { useFeatures } from "@/lib/features/useFeatures";
 import { FLAGS } from "@/lib/flags";
 import { useIsOwner } from "@/lib/useIsOwner";
 
-/** Settings > Talos: app setup, Home cards, custom tools, and owner administration links. */
+/** Settings > Talos: app setup, Dashboard cards, custom tools, and owner administration links. */
 export default function TalosAppSettingsPage() {
   const owner = useIsOwner();
   const features = useFeatures();
@@ -41,7 +41,7 @@ export default function TalosAppSettingsPage() {
             </span>
           </button>
         )}
-        <SettingsRow label="Home cards" href="/settings/cards" />
+        <SettingsRow label="Dashboard cards" href="/settings/cards" />
         {owner && <SettingsRow label="Talos Improvements" href="/settings/talos" />}
         {shownUnlessOff(features, "custom_tools") && <SettingsRow label="Custom tools" href="/settings/custom-tools" />}
         {owner && <SettingsRow label="Errors" href="/settings/errors" />}

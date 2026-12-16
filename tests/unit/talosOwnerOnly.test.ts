@@ -50,8 +50,8 @@ describe("Talos Improvements, the owner's alone", () => {
     expect(as(false, createElement(TalosAppPage))).not.toContain("/settings/talos");
     expect(as(null, createElement(TalosAppPage))).not.toContain("/settings/talos");
     expect(as(true, createElement(TalosAppPage))).toContain("/settings/talos");
-    expect(as(true, createElement(SettingsPage))).toContain(`${ARCHIVABLE.length - 1} shown · 1 archived`);
-    expect(as(false, createElement(SettingsPage))).toContain(`${OTHERS} shown · 0 archived`);
+    expect(as(true, createElement(SettingsPage))).toContain(`${ARCHIVABLE.length - 1} shown · 1 hidden`);
+    expect(as(false, createElement(SettingsPage))).toContain(`${OTHERS} shown · 0 hidden`);
   });
 
   it("the tab pickers have no TALOS section for anyone else, or before is_owner() answers", () => {

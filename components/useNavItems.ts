@@ -14,5 +14,5 @@ export function useNavItems() {
   const aiOff = useAiOff() === true;
   const finances = shownUnlessOff(features, "plaid");
   const items = finances ? NAV_ITEMS : NAV_ITEMS.filter((i) => i.href !== "/finances");
-  return aiOff ? items.map((i) => (i.href === "/" ? { ...i, label: "Quick log" } : i)) : items;
+  return aiOff ? items.map((i) => (i.href === "/chat" ? { ...i, label: "Quick log" } : i)) : items;
 }

@@ -132,12 +132,12 @@ export default function ExportAllPage() {
     <main className="screen">
       <ScreenHeader title="Export" back="/settings/data" />
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
-        Pick tabs to copy as one markdown document. Each tab reads the same as its own Export.
+        Pick trackers to copy as one markdown document. Each tracker reads the same as its own Export.
       </p>
 
       <div className="card list">
         <div className="row">
-          <span className="row-label">{plural(live.size, "tab", "tabs")} picked</span>
+          <span className="row-label">{plural(live.size, "tracker", "trackers")} picked</span>
           <button type="button" className="btn btn-sm" disabled={!archived} onClick={() => pick(new Set(available.map((e) => e.key)))}>
             Select all
           </button>
@@ -203,7 +203,7 @@ export default function ExportAllPage() {
       </div>
       <div className="faint num" role="status" style={{ fontSize: "var(--t-xs)", margin: "calc(-1 * var(--s-2)) var(--s-1) 0" }}>
         {!archived || !jobs.length ? (
-          archived ? "Pick at least one tab." : "Loading…"
+          archived ? "Pick at least one tracker." : "Loading…"
         ) : doc.status === "loading" ? (
           `Loading ${doc.done + 1} of ${doc.total}…`
         ) : doc.status === "failed" ? (

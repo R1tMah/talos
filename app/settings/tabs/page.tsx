@@ -16,7 +16,7 @@ export default function TabsSettingsPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Tabs" back="/settings" />
+      <ScreenHeader title="Trackers" back="/settings" />
       {notice && (
         <p role="status" style={{ color: notice.ok ? "var(--accent)" : "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>
           {notice.text}
@@ -26,19 +26,19 @@ export default function TabsSettingsPage() {
       <TabSections
         isOn={(key) => !!archived && !archived.has(key)}
         disabled={!archived}
-        value={(on) => (!archived ? "" : on ? "Shown" : "Archived")}
+        value={(on) => (!archived ? "" : on ? "Shown" : "Hidden")}
         onToggle={(key, on) => setArchiving({ tab: key, label: tabLabel(key), archive: on })}
       />
       <p className="faint" style={{ fontSize: "var(--t-xs)", margin: "calc(-1 * var(--s-2)) var(--s-4) 0" }}>
-        Archived tabs move to the bottom of Tabs and chat won&rsquo;t log to them. Seasons always stays.
+        Hidden trackers keep their history. Chat won&rsquo;t log to them. Seasons always stays visible.
       </p>
 
       {archiving && (
-        <Sheet title={`${archiving.archive ? "Archive" : "Unarchive"} ${archiving.label}?`} onClose={() => setArchiving(null)}>
+        <Sheet title={`${archiving.archive ? "Hide" : "Show"} ${archiving.label}?`} onClose={() => setArchiving(null)}>
           <p className="muted" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
             {archiving.archive
-              ? "It moves to Archived at the bottom of Tabs and chat won't log to it. Your data stays."
-              : "It goes back on Tabs and chat logs to it again."}
+              ? "It moves to Hidden trackers on Home and Chat won't log to it. Your data stays."
+              : "It returns to Home and Chat logs to it again."}
           </p>
           <div className="sheet-actions">
             <button type="button" className="btn" onClick={() => setArchiving(null)}>
@@ -51,10 +51,10 @@ export default function TabsSettingsPage() {
                 const a = archiving;
                 setArchiving(null);
                 const ok = await setTabArchived(a.tab, a.archive);
-                setNotice(ok ? { text: `${a.label} ${a.archive ? "archived" : "unarchived"}.`, ok: true } : { text: "Failed", ok: false });
+                setNotice(ok ? { text: `${a.label} ${a.archive ? "hidden" : "shown"}.`, ok: true } : { text: "Failed", ok: false });
               }}
             >
-              {archiving.archive ? "Archive" : "Unarchive"}
+              {archiving.archive ? "Hide" : "Show"}
             </button>
           </div>
         </Sheet>

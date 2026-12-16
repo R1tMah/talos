@@ -16,13 +16,13 @@ export function ArchiveButton({ tab }: { tab: TabKey }) {
 
   return (
     <>
-      <button type="button" className="icon-btn" aria-label={`Archive ${label}`} onClick={() => setAsking(true)}>
+      <button type="button" className="icon-btn" aria-label={`Hide ${label}`} onClick={() => setAsking(true)}>
         <IconArchive />
       </button>
       {asking && (
-        <Sheet title={`Archive ${label}?`} onClose={() => setAsking(false)}>
+        <Sheet title={`Hide ${label}?`} onClose={() => setAsking(false)}>
           <p className="muted" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
-            It moves to Archived at the bottom of Tabs and chat won&rsquo;t log to it. Your data stays.
+            It moves to Hidden trackers on Home and Chat won&rsquo;t log to it. Your data stays.
           </p>
           <div className="sheet-actions">
             <button type="button" className="btn" onClick={() => setAsking(false)}>
@@ -36,7 +36,7 @@ export function ArchiveButton({ tab }: { tab: TabKey }) {
                 if (!(await setTabArchived(tab, true))) showToast({ text: "Failed", tone: "error" });
               }}
             >
-              Archive
+              Hide
             </button>
           </div>
         </Sheet>
@@ -51,7 +51,7 @@ export function ArchivedBar({ tab }: { tab: TabKey }) {
   if (!archived?.has(tab)) return null;
   return (
     <div className="card archived-bar" role="status">
-      <span className="muted">Archived</span>
+      <span className="muted">Hidden</span>
       <button
         type="button"
         className="btn btn-sm"
@@ -59,7 +59,7 @@ export function ArchivedBar({ tab }: { tab: TabKey }) {
           if (!(await setTabArchived(tab, false))) showToast({ text: "Failed", tone: "error" });
         }}
       >
-        Unarchive
+        Show tracker
       </button>
     </div>
   );

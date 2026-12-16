@@ -55,7 +55,7 @@ describe("visibleChatTabs", () => {
   });
 
   it("ChatPage uses visibleChatTabs with useIsOwner", () => {
-    const src = readFileSync("app/page.tsx", "utf8");
+    const src = readFileSync("app/chat/page.tsx", "utf8");
     expect(src).toContain("visibleChatTabs({ archived, features, owner })");
     expect(src).toContain("useIsOwner()");
   });

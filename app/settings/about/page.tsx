@@ -146,7 +146,7 @@ export default function AboutPage() {
       ) : (
         <>
           {edits === null && <p className="muted">Couldn&apos;t load your edits, so this is the built-in text.</p>}
-          {activeView === "general" && !archived && <p className="muted">Couldn&apos;t load which tabs are archived, so every tab is listed.</p>}
+          {activeView === "general" && !archived && <p className="muted">Couldn&apos;t load which trackers are hidden, so every tracker is listed.</p>}
           {activeView === "technical" && tech.map((s) => (
             <AboutAccordion key={s.key} title={s.title} edited={s.edited}>
               <TechBody text={s.text} />
@@ -283,7 +283,7 @@ function AboutEditor({
         {box(GENERAL_KEY, "General", Math.min(16, Math.max(6, Math.ceil((draft[GENERAL_KEY] ?? ABOUT_GENERAL).length / 45))))}
       </section>
       <section className="card pad about-section">
-        <span className="label">Tabs currently supported</span>
+        <span className="label">Supported trackers</span>
         {ABOUT_TABS.map((t) => box(t.key, t.label, rowsFor(draft[t.key] ?? t.about)))}
       </section>
       <section className="card pad about-section">

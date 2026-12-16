@@ -8,15 +8,15 @@ import { useHomeCards } from "@/lib/homeCardsData";
 import { useIsOwner } from "@/lib/useIsOwner";
 import { visibleHomeCards } from "@/lib/visibleHomeCards";
 
-/** Settings > Home cards: every TALOS card, with how many of its rows are showing; tap one to pick. */
+/** Settings > Dashboard cards: every TALOS card, with how many of its rows are showing; tap one to pick. */
 export default function HomeCardsPage() {
   const { config, failed } = useHomeCards();
   const owner = useIsOwner();
   return (
     <main className="screen">
-      <ScreenHeader title="Home cards" back="/settings/app" />
+      <ScreenHeader title="Dashboard cards" back="/settings/app" />
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
-        Pick what each card on TALOS shows under its big number.
+        Pick what each card on Home shows under its big number.
       </p>
       <div className="card list">
         {visibleHomeCards(owner).map((c) => {

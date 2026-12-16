@@ -1,5 +1,5 @@
 // The last onboarding screen on each device: setup is finished, the other device is optional,
-// and it ends on Start using Talos. A phone lists what a computer adds: both the connector and
+// and it ends on Go to Home. A phone lists what a computer adds: both the connector and
 // the extension, the extension even with Applications off, the connector not while AI is off.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -45,15 +45,15 @@ describe("the phone's wrap-up screen", () => {
     expect(html).not.toContain(checklistText.connector.label);
     expect(html).toContain(checklistText.extension.label);
   });
-  it("ends on a large Log your first item button (or Start using Talos if already logged)", () => {
-    expect(phone(false)).toMatch(/class="[^"]*btn-primary[^"]*ob-start[^"]*"[^>]*>Log your first item</);
-    expect(phone(false, "2026-12-13T10:00:00Z")).toMatch(/class="[^"]*btn-primary[^"]*ob-start[^"]*"[^>]*>Start using Talos</);
+  it("ends on a large Go to Home button", () => {
+    expect(phone(false)).toMatch(/class="[^"]*btn-primary[^"]*ob-start[^"]*"[^>]*>Go to Home</);
+    expect(phone(false, "2026-12-13T10:00:00Z")).toMatch(/class="[^"]*btn-primary[^"]*ob-start[^"]*"[^>]*>Go to Home</);
     expect(phone(false)).not.toContain(">Done<");
   });
 });
 
 describe("the computer's setup screen", () => {
-  it("leads with You're all set!, offers MCP and Chrome extension setup inline, keeps I'm on my phone, and ends on Log your first item", () => {
+  it("leads with You're all set!, offers MCP and Chrome extension setup inline, keeps I'm on my phone, and ends on Go to Home", () => {
     aiOff.current = false;
     const html = renderToStaticMarkup(createElement(PhoneStep, { onDone() {}, onPhone() {} }));
     expect(html).toContain('<h1 class="ob-all-set">You’re all set!</h1>');
@@ -62,7 +62,7 @@ describe("the computer's setup screen", () => {
     expect(html).toContain("Connect extension");
     expect(html).toContain("Also on your phone (optional)");
     expect(html).toContain("I’m on my phone");
-    expect(html).toMatch(/class="[^"]*ob-start[^"]*"[^>]*>Log your first item</);
+    expect(html).toMatch(/class="[^"]*ob-start[^"]*"[^>]*>Go to Home</);
   });
   it("hides MCP setup while AI is off, keeping Chrome extension setup", () => {
     aiOff.current = true;

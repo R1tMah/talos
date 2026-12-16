@@ -77,7 +77,7 @@ export function Reminders() {
 }
 
 /**
- * Add or edit one reminder. `longTerm` adds the required "Show on TALOS from" date: the
+ * Add or edit one reminder. `longTerm` adds the required "Show on Home from" date: the
  * reminder stays on its own tab until then, then joins the banner. Editing keeps a
  * long-term reminder long-term.
  */
@@ -93,12 +93,12 @@ export function ReminderSheet({ reminder, longTerm, onClose }: { reminder: Gener
       confirm={!isNew}
       fields={[
         { name: "body", label: "Remind me to", type: "textarea", trim: false, full: true },
-        ...(longTerm ? [{ name: "surface", label: "Show on TALOS from", type: "date" as const }] : []),
+        ...(longTerm ? [{ name: "surface", label: "Show on Home from", type: "date" as const }] : []),
         { name: "due", label: "Due (optional)", type: "date" },
       ]}
       validate={(v) => {
         if (!String(v.body ?? "").trim()) return "Write the reminder first.";
-        if (longTerm && !v.surface) return "Pick the day it should show up on TALOS.";
+        if (longTerm && !v.surface) return "Pick the day it should show up on Home.";
         if (longTerm && v.due && String(v.surface) > String(v.due)) return "It should show up on or before the due date.";
         return null;
       }}

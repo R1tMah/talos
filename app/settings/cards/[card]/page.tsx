@@ -9,7 +9,7 @@ import { useIsOwner } from "@/lib/useIsOwner";
 import { visibleHomeCards } from "@/lib/visibleHomeCards";
 
 /**
- * Settings > Home cards > one card: a switch per row it can show, a preview of the card
+ * Settings > Dashboard cards > one card: a switch per row it can show, a preview of the card
  * with the rows' names, and Reset to go back to the defaults. Saves on every switch.
  */
 export default function HomeCardPage() {
@@ -20,7 +20,7 @@ export default function HomeCardPage() {
   if (!def) {
     return (
       <main className="screen">
-        <ScreenHeader title="Home cards" back="/settings/cards" />
+        <ScreenHeader title="Dashboard cards" back="/settings/cards" />
         <p className="muted">There&rsquo;s no card called that.</p>
       </main>
     );
@@ -59,7 +59,7 @@ export default function HomeCardPage() {
         ))}
       </div>
       <p className="faint" style={{ fontSize: "var(--t-xs)", margin: "calc(-1 * var(--s-2)) var(--s-4) 0" }}>
-        Rows from an archived tab stay hidden on TALOS even when they&rsquo;re on here.
+        Rows from hidden trackers stay off Home even when they&rsquo;re on here.
       </p>
 
       {customized && (

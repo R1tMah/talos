@@ -2430,6 +2430,26 @@ html.kb-open .composer {
   padding: 0 var(--s-4) var(--s-3);
 }
 
+.hidden-tracker-link {
+  display: grid;
+  place-items: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  margin-inline-end: calc(-1 * var(--s-3));
+}
+
+.hidden-trackers-acc .row {
+  gap: var(--s-2);
+}
+
+.hidden-trackers-acc .row-label {
+  overflow-wrap: anywhere;
+}
+
+.hidden-trackers-acc .row .btn {
+  flex-shrink: 0;
+}
+
 .archived-acc .row {
   border-top: 1px solid var(--border);
 }

@@ -19,7 +19,7 @@ import { ScreenHeader } from "@/components/ui";
 import { fmtDay, fmtNum, logicalToday, toISO, weekStart } from "@/lib/date";
 import { shownStatuses } from "@/lib/applicationStatuses";
 import { useOwnerList } from "@/lib/useOwnerList";
-import { useArchivedTabs } from "@/lib/archivedTabs";
+import { setTabArchived, useArchivedTabs } from "@/lib/archivedTabs";
 import { useLongTermReminders } from "@/lib/generalReminders";
 import { useHomeStats } from "@/lib/homeStats";
 import { useJournals } from "@/lib/journalsData";
@@ -28,7 +28,7 @@ import { useHomeCards } from "@/lib/homeCardsData";
 import { useLiftsSummary } from "@/lib/liftoffData";
 import { dueToday, useCurriculums } from "@/lib/learning/data";
 import { useExperiences } from "@/lib/experiencesData";
-import { GROUPS } from "@/lib/tabGroups";
+import { GROUPS, groupHref } from "@/lib/tabGroups";
 import { OWNER_JOURNALS } from "@/lib/ownerJournals";
 import { OWNER_ONLY_TABS } from "@/lib/ownerOnlyTabs";
 import { ARCHIVABLE, ONCE_IN_A_WHILE, type TabKey } from "@/lib/tabs";
@@ -102,6 +102,28 @@ export default function TabsPage() {
   const shown = (k: TabKey) => !!archived && tabShown(k, archived, owner);
   // Talos Improvements lives in Settings, so it isn't listed here even when archived; nor is another
   // owner-only tab for anyone else, who can't unarchive it.
+  const [restoring, setRestoring] = useState<TabKey | null>(null);
+  const [restoreFailed, setRestoreFailed] = useState<TabKey | null>(null);
+
+  async function restoreTracker(key: TabKey, placeOnDashboard: (id: string, defaultsToOnce: boolean) => Promise<boolean>) {
+    setRestoring(key);
+    setRestoreFailed(null);
+    const cardId = GROUPS.interviews.some(tab => tab.key === key) ? "interviews"
+      : key === "applications" || key === "callbacks" ? "recruiting"
+      : key === "personal" ? "journals" : key;
+    try {
+      if (!await placeOnDashboard(cardId, key === "learning") || !await setTabArchived(key, false)) {
+        setRestoreFailed(key);
+      } else {
+        await reloadArchived();
+      }
+    } catch {
+      setRestoreFailed(key);
+    } finally {
+      setRestoring(null);
+    }
+  }
+
   const archivedTabs = ARCHIVABLE.filter((t) => archived?.has(t.key) && t.key !== "talos" && (owner || !OWNER_ONLY_TABS.includes(t.key)));
   // Personal, the owner's Work & Content journals, and user-created custom journals share one Journals card.
   const { rows: customJournalRows } = useJournals();
@@ -167,7 +189,18 @@ export default function TabsPage() {
       <StatCard key={t.key} title={t.label} icon={<IconGlobe size={22} />} href={t.href} value="Site" rows={[{ label: t.sub, value: "" }]} />
     )),
   ];
+  const interviews = GROUPS.interviews.filter(tab => shown(tab.key));
   const dailyCards = [
+    interviews.length > 0 && (
+      <StatCard key="interviews"
+        title="Interviews"
+        icon={<IconBriefcase size={22} />}
+        href={groupHref("interviews", interviews[0].key)}
+        value={interviews.length}
+        unit={interviews.length === 1 ? "tracker" : "trackers"}
+        rows={interviews.map(tab => ({ label: tab.label, value: "" }))}
+      />
+    ),
     shown("weight") && (
       <StatCard key="weight"
         title="Weight"
@@ -270,6 +303,41 @@ export default function TabsPage() {
     ),
   ];
 
+  function renderHiddenTrackers(placeOnDashboard: (id: string, defaultsToOnce: boolean) => Promise<boolean>, editing: boolean) {
+    return (
+      <>
+        {/* A failed archive read says so rather than pass for "none archived". */}
+        {!archived && archivedFailed && (
+          <section className="card pad" aria-label="Hidden trackers">
+            <span className="label">Hidden trackers</span>
+            <LoadFailed onRetry={reloadArchived} />
+          </section>
+        )}
+        {archivedTabs.length > 0 && (
+          <details className="card archived-acc hidden-trackers-acc">
+            <summary>
+              <span className="label">Hidden trackers ({archivedTabs.length})</span>
+              <IconChevron />
+            </summary>
+            <p className="muted">These trackers are archived. Your history stays, but Chat won&rsquo;t log new entries here.</p>
+            {archivedTabs.map((t) => (
+              <div key={t.key} className="row">
+                <span className="row-label">{t.label}</span>
+                <button type="button" className="btn" aria-label={`Move ${t.label} to Dashboard`}
+                  disabled={editing || restoring !== null}
+                  onClick={() => void restoreTracker(t.key, placeOnDashboard)}>
+                  {restoring === t.key ? "Moving…" : "Move to Dashboard"}
+                </button>
+                <Link href={t.href} className="hidden-tracker-link" aria-label={`Open ${t.label}`}><IconChevron /></Link>
+              </div>
+            ))}
+            {restoreFailed && <p role="alert">Couldn’t move this tracker. Try again.</p>}
+          </details>
+        )}
+      </>
+    );
+  }
+
   return (
     <main className={arrived ? "screen arrive" : "screen"}>
       <ScreenHeader title="HOME" brand />
@@ -292,30 +360,9 @@ export default function TabsPage() {
         ready={!!archived && owner !== null}
         daily={dailyCards}
         occasional={occasionalCards}
+        restoring={restoring !== null}
+        renderHidden={renderHiddenTrackers}
       />
-
-      {/* A failed archive read says so rather than pass for "none archived". */}
-      {!archived && archivedFailed && (
-        <section className="card pad" aria-label="Hidden trackers">
-          <span className="label">Hidden trackers</span>
-          <LoadFailed onRetry={reloadArchived} />
-        </section>
-      )}
-      {archivedTabs.length > 0 && (
-        <details className="card archived-acc hidden-trackers-acc">
-          <summary>
-            <span className="label">Hidden trackers ({archivedTabs.length})</span>
-            <IconChevron />
-          </summary>
-          <p className="muted">These trackers are archived. Your history stays, but Chat won&rsquo;t log new entries here.</p>
-          {archivedTabs.map((t) => (
-            <Link key={t.key} href={t.href} className="row">
-              <span className="row-label">{t.label}</span>
-              <IconChevron />
-            </Link>
-          ))}
-        </details>
-      )}
     </main>
   );
 }

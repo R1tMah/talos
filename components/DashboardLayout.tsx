@@ -9,10 +9,12 @@ import { IconChevron } from "./Icons";
 
 type CardProps = { title: string; icon: ReactNode; compact?: boolean };
 
-export function DashboardLayout({ daily, occasional, ready }: {
+export function DashboardLayout({ daily, occasional, ready, restoring, renderHidden }: {
   daily: ReactNode[];
   occasional: ReactNode[];
   ready: boolean;
+  restoring: boolean;
+  renderHidden: (placeOnDashboard: (id: string, defaultsToOnce: boolean) => Promise<boolean>, disabled: boolean) => ReactNode;
 }) {
   const { order, failed, save } = useDashboardOrder();
   const [draft, setDraft] = useState<string[] | null>(null);
@@ -77,7 +79,7 @@ export function DashboardLayout({ daily, occasional, ready }: {
           {saveFailed && <div role="alert">Couldn’t save your dashboard. Select Save to retry.</div>}
         </>
       ) : (
-        <button className="btn" disabled={!ready || !order} onClick={() => {
+        <button className="btn" disabled={!ready || !order || restoring} onClick={() => {
           setSaveFailed(false);
           setDraft(order);
         }}>Edit dashboard</button>
@@ -93,6 +95,11 @@ export function DashboardLayout({ daily, occasional, ready }: {
           {folded}
         </details>
       )}
+      {renderHidden(async (id, defaultsToOnce) => {
+        if (!order || draft || restoring) return false;
+        const placement = dashboardSections(defaultsToOnce ? [] : [id], defaultsToOnce ? [id] : [], order);
+        return placement.main.includes(id) || await save(placement.transfer(id));
+      }, !!draft || !order)}
     </>
   );
 }

@@ -2573,6 +2573,12 @@ export type Database = {
         }
         Relationships: []
       }
+      dashboard_order: {
+        Row: { card_ids: string[]; user_id: string }
+        Insert: { card_ids: string[]; user_id?: string }
+        Update: { card_ids?: string[]; user_id?: string }
+        Relationships: []
+      }
       home_cards: {
         Row: {
           id: number

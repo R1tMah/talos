@@ -6,7 +6,7 @@ import type { Database } from "./database.types";
  * BACKUP_EXCLUDED with its reason; tests/unit/backup.test.ts fails on one that's in neither.
  */
 export const BACKUP_TABLES = [
-  "settings", "home_cards", "about_edits", "api_usage",
+  "settings", "home_cards", "dashboard_order", "about_edits", "api_usage",
   "weights", "phases", "breaks", "daily_targets",
   "food_log", "foods", "saved_meals", "saved_meal_items",
   "leetcode_log", "prep_completions",

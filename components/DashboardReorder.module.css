@@ -1,4 +1,7 @@
 .item {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   display: flex;
   flex-direction: column;
   padding: var(--s-2);
@@ -22,9 +25,6 @@
   font-size: 1.5rem;
   cursor: grab;
   touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }
 .handle:active { cursor: grabbing; }
 .actions { margin-top: auto; gap: var(--s-1); }
@@ -43,4 +43,8 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+@media (pointer: fine) {
+  .item { cursor: grab; }
+  .item[data-source=true] { cursor: grabbing; }
 }

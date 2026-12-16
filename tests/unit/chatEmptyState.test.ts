@@ -13,10 +13,10 @@ describe("emptyState", () => {
       savedMeals: [],
       customJournals: [],
     });
-    expect(res.heading).toBe("Tell TALOS what happened");
-    expect(res.subtext).toContain("Not a search bar");
-    expect(res.subtext).toContain("estimate range");
-    expect(res.placeholder).toBe("Log weight, food, or a note...");
+    expect(res.heading).toBe("Less time tracking. More time living.");
+    expect(res.subtext).toContain("matching tracker");
+    expect(res.subtext).toContain("confirm");
+    expect(res.placeholder).toBe("Log an entry or check today’s totals");
     expect(res.pills).toEqual([
       { text: "168.4", label: "Weigh-in" },
       { text: "chipotle chicken bowl", label: "Estimate" },
@@ -34,9 +34,9 @@ describe("emptyState", () => {
       savedMeals: [{ name: "Chipotle" }],
       customJournals: [],
     });
-    expect(res.heading).toBe("Tell TALOS what happened");
-    expect(res.subtext).toBe("Not a search bar—just type what you want to log.");
-    expect(res.placeholder).toBe("Log weight, an application, or a note...");
+    expect(res.heading).toBe("Less time tracking. More time living.");
+    expect(res.subtext).toBe("Chat saves entries to the matching tracker. You can also add entries directly in each tracker.");
+    expect(res.placeholder).toBe("Log an entry or check today’s totals");
     expect(res.pills.map((p) => p.label)).toEqual(["Weigh-in", "Application", "LeetCode", "Today's totals"]);
     expect(res.pills.some((p) => p.label === "Estimate" || p.label === "Exact food" || p.label === "Saved meal")).toBe(false);
   });
@@ -50,8 +50,8 @@ describe("emptyState", () => {
       savedMeals: [],
       customJournals: [],
     });
-    expect(res.subtext).toBe("Not a search bar—just type what you want to log.");
-    expect(res.placeholder).toBe("Log weight, a reminder, or a note...");
+    expect(res.subtext).toBe("Chat saves entries to the matching tracker. You can also add entries directly in each tracker.");
+    expect(res.placeholder).toBe("Log an entry or check today’s totals");
     expect(res.pills).toEqual([
       { text: "168.4", label: "Weigh-in" },
       { text: "journal: ", label: "Journal" },
@@ -60,7 +60,7 @@ describe("emptyState", () => {
     ]);
   });
 
-  it("returning user with Saved Meals: drops tutorial copy and puts up to 2 Saved Meals + today first", () => {
+  it("returning user with Saved Meals: keeps manual entry guidance and puts up to 2 Saved Meals + today first", () => {
     const res = emptyState({
       archivedTabs: new Set(["applications", "leetcode", "experiences"]),
       aiOff: false,
@@ -70,7 +70,7 @@ describe("emptyState", () => {
       customJournals: [],
     });
     expect(res.heading).toBeUndefined();
-    expect(res.subtext).toBeUndefined();
+    expect(res.subtext).toContain("directly in each tracker");
     expect(res.pills).toEqual([
       { text: "Protein Oats", label: "Saved meal" },
       { text: "Chicken Bowl", label: "Saved meal" },
@@ -89,8 +89,8 @@ describe("emptyState", () => {
       customJournals: [],
     });
     expect(resNew.heading).toBe("Quick log");
-    expect(resNew.subtext).toContain("Use + in any tab");
-    expect(resNew.placeholder).toBe("168.4, a saved meal, or journal: ...");
+    expect(resNew.subtext).toContain("without AI");
+    expect(resNew.placeholder).toBe("Log an entry or check today’s totals");
     expect(resNew.pills).toEqual([
       { text: "168.4", label: "Weight" },
       { text: "Morning Shake", label: "Saved meal" },
@@ -107,7 +107,7 @@ describe("emptyState", () => {
       customJournals: [],
     });
     expect(resReturning.heading).toBeUndefined();
-    expect(resReturning.subtext).toBeUndefined();
+    expect(resReturning.subtext).toContain("without AI");
     expect(resReturning.pills).toEqual(resNew.pills);
   });
 

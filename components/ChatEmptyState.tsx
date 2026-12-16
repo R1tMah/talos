@@ -1,6 +1,6 @@
 "use client";
 
-import { TalosAvatar } from "@/components/TalosAvatar";
+import styles from "./ChatEmptyState.module.css";
 import type { EmptyStatePill } from "@/lib/chat/emptyState";
 
 /**
@@ -20,15 +20,15 @@ export function ChatEmptyState({
 }) {
   return (
     <div className="talos-hello talos-empty">
-      <TalosAvatar size={heading ? 72 : 80} />
       {heading && <h2 className="empty-head">{heading}</h2>}
       {subtext && <p className="empty-sub">{subtext}</p>}
       {pills.length > 0 && (
         <div className="empty-pills" role="group" aria-label="Example messages">
+          <p className={styles.caption}>Example messages · Select one to edit before sending</p>
           {pills.map((p) => (
-            <button key={`${p.label}:${p.text}`} type="button" className="empty-pill" onClick={() => onPick(p.text)}>
+            <button key={`${p.label}:${p.text}`} type="button" className={`empty-pill ${styles.example}`} onClick={() => onPick(p.text)}>
               <span className="empty-pill-text">{p.text}</span>
-              <span className="empty-pill-label">{p.label}</span>
+              <span className={styles.label}>{p.label}</span>
             </button>
           ))}
         </div>

@@ -302,7 +302,7 @@ export default function TabsPage() {
         </section>
       )}
       {archivedTabs.length > 0 && (
-        <details className="card archived-acc">
+        <details className="card archived-acc hidden-trackers-acc">
           <summary>
             <span className="label">Hidden trackers ({archivedTabs.length})</span>
             <IconChevron />

@@ -49,6 +49,9 @@ export function emptyState(input: EmptyStateInput): EmptyStateResult {
       ? { text: `${customJournals[0].name.trim()}: `, label: customJournals[0].name.trim() }
       : null;
 
+  const placeholder = "Log an entry or check today’s totals";
+  const subtext = "Chat saves entries to the matching tracker. You can also add entries directly in each tracker.";
+
   if (aiOff) {
     const pills: EmptyStatePill[] = [];
     if (hasWeight) pushUnique(pills, { text: "168.4", label: "Weight" });
@@ -62,17 +65,11 @@ export function emptyState(input: EmptyStateInput): EmptyStateResult {
 
     return {
       heading: isNewUser ? "Quick log" : undefined,
-      subtext: isNewUser ? "Type a weigh-in, a saved meal name, or a prefixed note. Use + in any tab for everything else." : undefined,
-      placeholder: "168.4, a saved meal, or journal: ...",
+      subtext: "Quick log saves supported entries to the matching tracker without AI. You can also add entries directly in each tracker.",
+      placeholder,
       pills,
     };
   }
-
-  const placeholder = hasNutrition
-    ? "Log weight, food, or a note..."
-    : hasApps || hasCallbacks
-      ? "Log weight, an application, or a note..."
-      : "Log weight, a reminder, or a note...";
 
   const nonFoodTabPills: EmptyStatePill[] = [];
   if (hasWeight) nonFoodTabPills.push({ text: "168.4", label: "Weigh-in" });
@@ -98,7 +95,7 @@ export function emptyState(input: EmptyStateInput): EmptyStateResult {
       pushUnique(pills, { text: "chipotle chicken bowl", label: "Estimate" });
     }
     pushUnique(pills, { text: "remind me to call dentist tomorrow", label: "Reminder" });
-    return { placeholder, pills };
+    return { subtext, placeholder, pills };
   }
 
   // New user (AI on): pick at most 1 pill per active tab first (putting Nutrition right after Weight).
@@ -116,10 +113,8 @@ export function emptyState(input: EmptyStateInput): EmptyStateResult {
   pushUnique(pills, { text: "remind me to call dentist tomorrow", label: "Reminder" });
 
   return {
-    heading: "Tell TALOS what happened",
-    subtext: hasNutrition
-      ? "Not a search bar—type a number, meal, or note. No calories? TALOS will suggest an estimate range."
-      : "Not a search bar—just type what you want to log.",
+    heading: "Less time tracking. More time living.",
+    subtext: hasNutrition ? `${subtext} You can review and confirm food estimates before saving.` : subtext,
     placeholder,
     pills,
   };

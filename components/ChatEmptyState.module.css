@@ -1,0 +1,24 @@
+.caption {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--text);
+  text-wrap: balance;
+}
+
+.label {
+  max-width: 45%;
+  overflow-wrap: anywhere;
+  font-size: var(--t-sm);
+  color: var(--text-2);
+  text-align: right;
+}
+
+.example {
+  cursor: pointer;
+}
+
+.example:hover,
+.example:focus-visible {
+  border-color: var(--text-2);
+  background: var(--surface-2);
+}

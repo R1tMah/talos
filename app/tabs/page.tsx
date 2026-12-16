@@ -1,5 +1,6 @@
 "use client";
 
+import { FLAGS } from "@/lib/flags";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
@@ -79,7 +80,7 @@ export default function TabsPage() {
   const cbs = stats?.callbacks;
   const runs = stats?.runs;
   // Archived tabs drop off the grid and sit in the accordion at the bottom.
-  const { archived, failed: archivedFailed, reload: reloadArchived } = useArchivedTabs();
+  const { archived, chessEnabled, failed: archivedFailed, reload: reloadArchived } = useArchivedTabs();
   // Which rows each card shows (Settings > Dashboard cards); defaults until it loads.
   const { config: cards } = useHomeCards();
   const liftoff = useLiftsSummary(weekStart(logicalToday()));
@@ -127,7 +128,7 @@ export default function TabsPage() {
   const recPending = recs.rows ? recs.rows.filter((r) => r.status === "pending").length : 0;
   const recLatest = recs.rows?.find((r) => r.status === "completed");
   // Chess: today's W-L record (4 AM day), rapid and blitz ratings, and rapid's change today, live from chess.com.
-  const chess = useChess();
+  const chess = useChess(undefined, FLAGS.automaticRequests && !!chessEnabled && shown("chess"));
   const chessDay = dayBounds();
   const chessToday = chess.data ? fmtRecord(dayRecord(chess.data.games, chessDay.start, chessDay.end)) : null;
   const rapidChange = chess.data ? daySummary(chess.data.games, chessDay.start, chessDay.end).rapid.change : null;
@@ -281,7 +282,7 @@ export default function TabsPage() {
           ])}
         />
         )}
-        {shown("chess") && chess.off === false && (
+        {shown("chess") && chessEnabled && (
         <StatCard
           title="Chess"
           icon={<IconChess size={22} />}

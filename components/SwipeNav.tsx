@@ -1,5 +1,6 @@
 "use client";
 
+import { FLAGS } from "@/lib/flags";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useNavItems } from "./useNavItems";
@@ -41,8 +42,10 @@ export function SwipeNav() {
     if (idx < 0) return;
     const prev = items[idx - 1]?.href;
     const next = items[idx + 1]?.href;
-    if (prev) router.prefetch(prev);
-    if (next) router.prefetch(next);
+    if (FLAGS.automaticRequests) {
+      if (prev) router.prefetch(prev);
+      if (next) router.prefetch(next);
+    }
 
     let s: { x: number; y: number; t: number; target: Element; axis?: "x" | "y"; main: HTMLElement | null } | null = null;
     let dx = 0;

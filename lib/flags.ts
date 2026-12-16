@@ -5,6 +5,9 @@ const flag = (v: string | undefined, fallback: boolean) =>
   v == null || v.trim() === "" ? fallback : ["on", "true", "1"].includes(v.trim().toLowerCase());
 
 export const FLAGS = {
+  get automaticRequests() {
+    return flag(process.env.NEXT_PUBLIC_FLAG_AUTOMATIC_REQUESTS, process.env.NEXT_PUBLIC_ENV !== "staging");
+  },
   /** Workout tab, Lifts progress page, Lifts card on Tabs, workout settings. Off for now. */
   workout: flag(process.env.NEXT_PUBLIC_FLAG_WORKOUT, false),
   /** Vanguard inside Finances (itself behind the Plaid switch): the total, holdings and its Plaid connection. Off for now. */

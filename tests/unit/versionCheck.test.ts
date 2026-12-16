@@ -194,6 +194,17 @@ describe("VersionCheck component", () => {
     vi.unstubAllEnvs();
   });
 
+  it("does not call Vercel on staging resume when automatic requests are off", async () => {
+    vi.stubEnv("NEXT_PUBLIC_ENV", "staging");
+    vi.stubEnv("NEXT_PUBLIC_FLAG_AUTOMATIC_REQUESTS", undefined);
+    vi.stubEnv("NEXT_PUBLIC_COMMIT_SHA", "sha-v1");
+    await renderVersionCheck();
+    visibility = "visible";
+    docTarget.dispatchEvent(new Event("visibilitychange"));
+    winTarget.dispatchEvent(new Event("pageshow"));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("is a complete no-op when NEXT_PUBLIC_COMMIT_SHA is empty", async () => {
     vi.stubEnv("NEXT_PUBLIC_COMMIT_SHA", "");
     const tree = await renderVersionCheck();

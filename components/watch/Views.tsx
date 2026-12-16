@@ -3,6 +3,7 @@
 // One compact card (Watch screen) and one full view (the source's own page) per kind.
 // Everything shown is copied from the stored snapshot; nothing is rewritten here.
 
+import { FLAGS } from "@/lib/flags";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Tag } from "@/components/ui";
@@ -80,6 +81,7 @@ export function TransitCard({ s, full }: { s: WatchSource; full?: boolean }) {
   }, [s.id, flip]);
 
   useEffect(() => {
+    if (!FLAGS.automaticRequests) return;
     load();
     const every = Math.max(10, c.cache_seconds || 20) * 1000;
     const poll = setInterval(() => document.visibilityState === "visible" && load(), every);
@@ -103,11 +105,12 @@ export function TransitCard({ s, full }: { s: WatchSource; full?: boolean }) {
         full={full}
         right={(
           <span className="watch-line-end">
+            {!FLAGS.automaticRequests && <button type="button" className="btn btn-sm" onClick={load}>Refresh</button>}
             <button type="button" className="btn btn-sm" aria-pressed={planning} onClick={() => setPlanning(!planning)}>
               Leave at…
             </button>
             {c.manual_flip_toggle && (
-              <button type="button" className="btn btn-sm" aria-pressed={flip} onClick={() => setFlip(!flip)}>
+              <button type="button" className="btn btn-sm" aria-pressed={flip} onClick={() => { setSnap(null); setFlip(!flip); }}>
                 ⇄ {flip ? "Back" : "Flip"}
               </button>
             )}
@@ -133,7 +136,7 @@ export function TransitCard({ s, full }: { s: WatchSource; full?: boolean }) {
         ) : (
           <p className="muted watch-empty">No departures predicted right now.</p>
         )
-      ) : !error && <p className="faint watch-empty">Loading…</p>}
+      ) : !error && <p className="faint watch-empty">{FLAGS.automaticRequests ? "Loading…" : "Tap Refresh for departures."}</p>}
       {snap?.alerts.map((a) => (
         <p key={a.header} className={`transit-alert${a.severity >= 7 ? " severe" : ""}`}>{a.header}</p>
       ))}

@@ -4,6 +4,7 @@
 // (games played on chess.com show up without a reload), plus the owner's notes on games
 // (public.chess_notes, keyed by the game's chess.com URL since games aren't stored).
 
+import { FLAGS } from "@/lib/flags";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { MONTHS_DEFAULT, type ChessData } from "./chess";
@@ -25,7 +26,7 @@ const readOff = () => {
  * data already loaded stays shown (with `loading` on) until the bigger range arrives; only
  * the latest request's answer is kept.
  */
-export function useChess(months = MONTHS_DEFAULT) {
+export function useChess(months = MONTHS_DEFAULT, enabled = true) {
   const [data, setData] = useState<ChessData | null>(null);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -56,11 +57,13 @@ export function useChess(months = MONTHS_DEFAULT) {
   }, [months]);
 
   useEffect(() => {
+    if (!enabled) return;
     load();
+    if (!FLAGS.automaticRequests) return;
     const onShow = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", onShow);
     return () => document.removeEventListener("visibilitychange", onShow);
-  }, [load]);
+  }, [load, enabled]);
 
   // `off`: this user has no chess.com username in Settings; null until known on this device.
   return { data, failed, off, loading, reload: () => load(true) };

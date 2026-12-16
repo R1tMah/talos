@@ -1,5 +1,6 @@
 "use client";
 
+import { FLAGS } from "@/lib/flags";
 import { useEffect, useRef, useState } from "react";
 import { isUpdateAvailable } from "@/lib/isUpdateAvailable";
 import { shouldCheckVersion } from "@/lib/shouldCheckVersion";
@@ -18,7 +19,7 @@ export function VersionCheck() {
   const found = useRef(false);
 
   useEffect(() => {
-    if (!commitSha) return;
+    if (!FLAGS.automaticRequests || !commitSha) return;
     let cancelled = false;
     const check = async () => {
       if (cancelled || found.current || inFlight.current) return;

@@ -4,6 +4,7 @@
 // and asking the server to refresh a source now. Snapshots are only written by the
 // server's refresh job.
 
+import { FLAGS } from "@/lib/flags";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Database, Json } from "@/lib/database.types";
@@ -60,7 +61,7 @@ export function useFreshCalendars(sources: WatchSource[] | null, reload: () => P
   const loaded = sources != null;
 
   useEffect(() => {
-    if (!loaded) return;
+    if (!FLAGS.automaticRequests || !loaded) return;
     const check = async () => {
       if (document.visibilityState !== "visible" || running.current) return;
       const stale = (latest.current ?? []).filter(

@@ -178,7 +178,7 @@ export default function TabsPage() {
 
   return (
     <main className={arrived ? "screen arrive" : "screen"}>
-      <ScreenHeader title="Home" brand />
+      <ScreenHeader title="HOME" brand />
       {seasons?.current && (
         <CurrentSeason
           season={cards ? pickRows("longterm", cards, [{ key: "current", label: "Current", value: seasons.current }])[0]?.value ?? null : null}

@@ -54,9 +54,9 @@ function useSealedSummary() {
 }
 
 function useSeasonSummary() {
-  const [v, setV] = useState<{ current: { name: string; plan: string; starts_on: string | null; ends_on: string | null } | null; count: number } | "failed" | null>(null);
+  const [v, setV] = useState<{ current: { name: string; starts_on: string | null; ends_on: string | null } | null; count: number } | "failed" | null>(null);
   const reload = useCallback(() => {
-    createClient().from("seasons").select("name, plan, starts_on, ends_on", { count: "exact" }).is("deleted_at", null).order("position", { ascending: false }).limit(1)
+    createClient().from("seasons").select("name, starts_on, ends_on", { count: "exact" }).is("deleted_at", null).order("position", { ascending: false }).limit(1)
       .then(({ data, count, error }) => setV(error ? "failed" : { current: data[0] ?? null, count: count ?? data.length }));
   }, []);
   useDataChanged(reload);
@@ -182,7 +182,6 @@ export default function TabsPage() {
       {seasons?.current && (
         <CurrentSeason
           season={cards ? pickRows("longterm", cards, [{ key: "current", label: "Current", value: seasons.current }])[0]?.value ?? null : null}
-          hasPast={seasons.count > 1}
         />
       )}
       {seasonsRead === "failed" && <Link className="btn" href="/tabs/long-term">Open Seasons <IconChevron /></Link>}

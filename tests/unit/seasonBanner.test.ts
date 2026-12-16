@@ -134,7 +134,7 @@ describe("SeasonBanner and SeasonStep UI", () => {
     const rem = src.indexOf("<Reminders />");
     const banner = src.indexOf("<SeasonBanner");
     const apply = src.indexOf("<ApplyReminders");
-    const grid = src.indexOf('<div className="grid-2">');
+    const grid = src.indexOf('<DashboardLayout');
     expect(rem).toBeGreaterThan(-1);
     expect(banner).toBeGreaterThan(-1);
     expect(rem).toBeGreaterThan(banner);

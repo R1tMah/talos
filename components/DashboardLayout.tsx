@@ -58,7 +58,7 @@ export function DashboardLayout({ daily, occasional, ready, restoring, renderHid
         label={label}
         destination={destination}
         onTransfer={id => setDraft(transfer(id))}
-        disabled={saving}
+        disabled={saving || restoring}
         onChange={next => setDraft(current => current && reorderDashboardSection(current, next))}
       />
     );
@@ -72,9 +72,9 @@ export function DashboardLayout({ daily, occasional, ready, restoring, renderHid
       ) : draft ? (
         <>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-            <button className="btn btn-primary" disabled={saving} onClick={submit}>{saving ? "Saving…" : "Save"}</button>
-            <button className="btn" disabled={saving} onClick={() => setDraft(null)}>Cancel</button>
-            <button className="btn" disabled={saving} onClick={() => setDraft([])}>Restore defaults</button>
+            <button className="btn btn-primary" disabled={saving || restoring} onClick={submit}>{saving ? "Saving…" : "Save"}</button>
+            <button className="btn" disabled={saving || restoring} onClick={() => setDraft(null)}>Cancel</button>
+            <button className="btn" disabled={saving || restoring} onClick={() => setDraft([])}>Restore defaults</button>
           </div>
           {saveFailed && <div role="alert">Couldn’t save your dashboard. Select Save to retry.</div>}
         </>
@@ -96,10 +96,16 @@ export function DashboardLayout({ daily, occasional, ready, restoring, renderHid
         </details>
       )}
       {renderHidden(async (id, defaultsToOnce) => {
-        if (!order || draft || restoring) return false;
-        const placement = dashboardSections(defaultsToOnce ? [] : [id], defaultsToOnce ? [id] : [], order);
-        return placement.main.includes(id) || await save(placement.transfer(id));
-      }, !!draft || !order)}
+        if (!order || saving || restoring) return false;
+        function moveToMain(ids: string[]) {
+          const placement = dashboardSections(defaultsToOnce ? [] : [id], defaultsToOnce ? [id] : [], ids);
+          return placement.main.includes(id) ? ids : placement.transfer(id);
+        }
+        const next = moveToMain(order);
+        if (next !== order && !await save(next)) return false;
+        setDraft(current => current && moveToMain(current));
+        return true;
+      }, saving || !order)}
     </>
   );
 }

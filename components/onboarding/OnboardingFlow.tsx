@@ -30,8 +30,8 @@ import type { TextSizeChoice } from "@/lib/settingsTextSize";
  * /onboarding: the signed-in steps, resumed wherever the store says this user is. The screens
  * depend on the device (onboardingScreens): a phone turns on notifications, then sees "You're
  * all set!" + laptop extras; a computer sees "You're all set!" + MCP/extension + phone QR.
- * `initialKind` skips reading the device (tests and previews). Finishing goes straight to Chat
- * (`/`); in the owner's preview it calls `onExit` instead.
+ * `initialKind` skips reading the device (tests and previews). Finishing goes straight to Home
+ * (`/tabs`); in the owner's preview it calls `onExit` instead.
  */
 export function OnboardingFlow({ initialKind = null, initialScreen, previewTextSize, onPreviewTextSize, onExit }: {
   initialKind?: DeviceKind | null;
@@ -54,15 +54,15 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
     if (!initialKind) setKind(deviceKind(navigator));
   }, [initialKind]);
 
-  // The card fading out after Start using Talos, before the TALOS page's entrance.
+  // The card fading out after Go to Home, before Home's entrance.
   const [leaving, setLeaving] = useState(false);
   const finished = useRef(false);
 
   useEffect(() => {
-    if (state?.step === "done" && !preview) router.replace("/");
+    if (state?.step === "done" && !preview) router.replace("/tabs");
   }, [state?.step, router, preview]);
 
-  // Finishing goes to Chat (/), and only rereads the state once this page is gone: rereading
+  // Finishing goes to Home (/tabs), and only rereads the state once this page is gone: rereading
   // on /onboarding would send a done user through the gate redirect at the same time.
   useEffect(() => () => {
     if (finished.current) refresh();
@@ -120,7 +120,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
       await new Promise((r) => setTimeout(r, 240));
     }
     if (preview) onExit?.();
-    else router.replace("/");
+    else router.replace("/tabs");
   };
   const advance = () => go(nextScreen(screen, kind, state.intents, state.firstLogAt));
   const prev = previousScreen(screen, kind, state.intents);

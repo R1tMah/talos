@@ -71,7 +71,7 @@ export default function SettingsPage() {
   }
 
   const tabsValue = archived
-    ? `${pickable.filter((k) => !archived.has(k)).length} shown · ${pickable.filter((k) => archived.has(k)).length} archived`
+    ? `${pickable.filter((k) => !archived.has(k)).length} shown · ${pickable.filter((k) => archived.has(k)).length} hidden`
     : archivedFailed
       ? "Failed"
       : undefined;
@@ -100,7 +100,7 @@ export default function SettingsPage() {
         <SettingsRow label="Targets" value={`${fmtNum(data.targets.calories)} kcal · ${data.targets.protein} g`} href="/settings/targets" />
         {FLAGS.workout && <SettingsRow label="Workout" value={`${data.restSeconds} s`} href="/settings/workout" />}
         <SettingsRow label="Logging" value={`${data.savedMeals} meals`} href="/settings/logging" />
-        <SettingsRow label="Tabs" value={tabsValue} href="/settings/tabs" />
+        <SettingsRow label="Trackers" value={tabsValue} href="/settings/tabs" />
         <SettingsRow label="End of day" value={hourLabel(data.eodFromHour)} href="/settings/eod" />
       </div>
 

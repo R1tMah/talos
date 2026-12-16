@@ -72,7 +72,7 @@ export function FinishOnLaptopStep({ state, onDone }: { state: OnboardingState; 
       )}
       <p className="ob-note">They&rsquo;re also in Settings → Setup checklist.</p>
       <button type="button" className="btn btn-primary btn-block ob-start" onClick={onDone}>
-        {state.firstLogAt ? "Start using Talos" : "Log your first item"}
+        Go to Home
       </button>
     </section>
   );

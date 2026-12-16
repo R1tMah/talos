@@ -18,7 +18,7 @@ import { ConnectorSteps } from "./ConnectorSteps";
 /**
  * The computer's setup wrap-up before the final first-log step: celebrates being set up, lets a
  * laptop-first user connect MCP and the Chrome extension right here, shows the optional phone QR
- * code, and ends on a big "Log your first item" CTA. `onPhone` switches a misread phone to
+ * code, and ends on a big "Go to Home" CTA. `onPhone` switches a misread phone to
  * phone setup.
  */
 export function PhoneStep({ state, onDone, onPhone, onRefresh }: {
@@ -122,7 +122,7 @@ export function PhoneStep({ state, onDone, onPhone, onRefresh }: {
       <div className="ob-qr">{link && <QrCode text={link} label="QR code that opens Talos on your phone" />}</div>
 
       <button type="button" className="btn btn-primary btn-block ob-start" onClick={onDone}>
-        {state?.firstLogAt ? "Start using Talos" : "Log your first item"}
+        Go to Home
       </button>
 
       <div className="ob-actions">

@@ -236,12 +236,12 @@ describe("4. Dark mode default with explicit System choice", () => {
     expect(css).toContain('html[data-text-size="xl"]');
     expect(css).toContain("125%");
     expect(css).toContain("--t-md: 1rem;");
-    expect(css).toMatch(/\.tab-label\s*\{[^}]*font-size:\s*11px/);
+    expect(css).toMatch(/\.tab-label\s*\{[^}]*font-size:\s*clamp\(11px, var\(--t-xs\)/);
   });
 });
 
 describe("5, 6, 7. Honest Tabs list, Long Term always on, Chess archivable & starts archived", () => {
-  it("Settings > Tabs and its 'N shown · N archived' count list only tabs a non-owner can actually have", () => {
+  it("Settings > Tabs and its 'N shown · N hidden' count list only tabs a non-owner can actually have", () => {
     state.owner = false;
     state.archived = new Set(["chess", "talos", "learning", "behavioral"]);
     const visible = visibleTabSections(false).flatMap((s) => s.keys);
@@ -250,7 +250,7 @@ describe("5, 6, 7. Honest Tabs list, Long Term always on, Chess archivable & sta
     expect(visible).toContain("chess");
 
     const settingsHtml = render(createElement(SettingsPage));
-    expect(settingsHtml).toContain(`${visible.length - 1} shown · 1 archived`);
+    expect(settingsHtml).toContain(`${visible.length - 1} shown · 1 hidden`);
 
     const tabsHtml = render(createElement(TabsSettingsPage));
     expect(tabsHtml.match(/role="switch"/g)).toHaveLength(visible.length);

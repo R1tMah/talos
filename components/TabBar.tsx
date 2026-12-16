@@ -10,15 +10,14 @@ import { rememberPage } from "@/lib/lastPage";
 import { useDesktopSetup } from "@/lib/onboarding/useDesktopSetup";
 import { useWorkoutClock } from "@/lib/workoutClock";
 import { useNavItems } from "./useNavItems";
-import { IconDumbbell, IconEye, IconGrid, IconSliders, IconTalos, IconWallet } from "./Icons";
+import { IconDumbbell, IconEye, IconHome, IconSliders, IconChat, IconWallet } from "./Icons";
 
 /** Main tabs in bar order; SwipeNav moves between neighbours. useNavItems drops the ones switched off. */
 export const NAV_ITEMS = [
-  { href: "/", label: "Chat", Icon: IconTalos, match: (p: string) => p === "/", primary: true },
+  { href: "/tabs", label: "Home", Icon: IconHome, match: (p: string) => p.startsWith("/tabs"), primary: true },
+  { href: "/chat", label: "Chat", Icon: IconChat, match: (p: string) => p === "/chat" },
   { href: "/workout", label: "Workout", Icon: IconDumbbell, match: (p: string) => p.startsWith("/workout") },
-  
   { href: "/watch", label: "Watch", Icon: IconEye, match: (p: string) => p.startsWith("/watch") },
-  { href: "/tabs", label: "TALOS", Icon: IconGrid, match: (p: string) => p.startsWith("/tabs") },
   { href: "/finances", label: "Finances", Icon: IconWallet, match: (p: string) => p.startsWith("/finances") },
   { href: "/settings", label: "Settings", Icon: IconSliders, match: (p: string) => p.startsWith("/settings") },
 ].filter((i) => i.href !== "/workout" || FLAGS.workout);

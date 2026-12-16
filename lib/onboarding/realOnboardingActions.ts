@@ -25,6 +25,6 @@ export const realOnboardingActions: OnboardingActions = {
     return result;
   },
   async openChat(say, push) {
-    push(say ? `/?say=${encodeURIComponent(say)}` : "/");
+    push(say ? `/chat?say=${encodeURIComponent(say)}` : "/chat");
   },
 };

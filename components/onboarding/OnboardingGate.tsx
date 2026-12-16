@@ -44,7 +44,7 @@ export function OnboardingGate() {
   // The banner's once: marked shown the moment it first appears, and kept up for this visit.
   useEffect(() => {
     // Until whether AI is on is known: the connector may not be offered.
-    if (!enabled || !state || !kind || aiOff === null || offered.current || path !== "/") return;
+    if (!enabled || !state || !kind || aiOff === null || offered.current || path !== "/tabs") return;
     // One card at a time: on a phone, wait until the home setup checklist is done or dismissed.
     if (kind === "phone" && checklistCardShown(state, kind)) return;
     const o = secondPathOffer(state, new Date(), aiOff);
@@ -70,11 +70,11 @@ export function OnboardingGate() {
   }
 
   // Computer setup lives in Settings (DesktopSetupSuggestion + Settings tab dot), never floating over Chat.
-  const checklist = path === "/" && kind === "phone" && checklistCardShown(state, kind) && (
+  const checklist = path === "/tabs" && kind === "phone" && checklistCardShown(state, kind) && (
     <SetupChecklistCard state={state} kind={kind} onChange={refresh} />
   );
 
-  if (offer && path === "/") {
+  if (offer && path === "/tabs") {
     const close = (action: "dismissed" | "tapped") => {
       setOffer(null);
       onboardingStore.setBanner("dismissed").catch(() => {});
@@ -84,10 +84,14 @@ export function OnboardingGate() {
       <>
         {checklist}
         <div className="card ob-pill" role="status">
-          <span>{offer === "connector" ? "You can also log from Claude or Gemini." : "You can also log right here: just type it below."}</span>
-          {offer === "connector" && (
+          <span>{offer === "connector" ? "You can also log from Claude or Gemini." : "You can also log directly in the app."}</span>
+          {offer === "connector" ? (
             <Link href="/onboarding/connector" className="ob-link" onClick={() => close("tapped")}>
               Set it up
+            </Link>
+          ) : (
+            <Link href="/chat" className="ob-link" onClick={() => close("tapped")}>
+              Open {aiOff ? "Quick log" : "Chat"}
             </Link>
           )}
           <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => close("dismissed")}>

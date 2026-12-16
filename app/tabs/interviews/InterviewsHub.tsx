@@ -19,7 +19,7 @@ const hrefOf = (key: TabKey) => `/tabs/interviews?tab=${GROUPS.interviews.find((
 /**
  * The Interviews hub, shown as the Interviews tab of Recruiting (`switcher` is that page's
  * Applications | Callbacks | Interviews control): one roomy card per kind of practice, each opening its own screen.
- * Archived ones drop off (they're still in the Archived list on TALOS), and Behavioral is the owner's alone.
+ * Archived ones drop off (they're still in the Archived list on Home), and Behavioral is the owner's alone.
  */
 export function InterviewsHub({ switcher }: { switcher?: ReactNode }) {
   const { data: stats, failed } = useHomeStats();
@@ -95,7 +95,7 @@ export function InterviewsHub({ switcher }: { switcher?: ReactNode }) {
       {cards.length ? (
         <div className="grid-2">{cards}</div>
       ) : (
-        <p className="muted">Every Interviews tab is archived. Unarchive one from the Archived list on TALOS.</p>
+        <p className="muted">All interview trackers are hidden. Show one in Settings &gt; Trackers.</p>
       )}
     </main>
   );

@@ -21,6 +21,12 @@ function Base({ size = 20, children, ...rest }: P) {
   );
 }
 
+export const IconHome = (p: P) => (
+  <Base {...p}>
+    <path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1Z" />
+  </Base>
+);
+
 export const IconChat = (p: P) => (
   <Base {...p}>
     <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v10a1.5 1.5 0 0 1-1.5 1.5H9l-5 4V5.5Z" />

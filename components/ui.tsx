@@ -19,7 +19,7 @@ export function ScreenHeader({
   return (
     <header className={back && stickyBack ? "header header-sticky-back" : "header"}>
       {back && (
-        <Link href={back} className="back" aria-label="Back">
+        <Link href={back} className="back" aria-label={back === "/tabs" ? "Back to Home" : "Back"}>
           <IconBack />
         </Link>
       )}

@@ -28,7 +28,7 @@ export default function DataSettingsPage() {
     <main className="screen">
       <ScreenHeader title="Data" back="/settings" />
       <div className="card list">
-        <SettingsRow label="Export tabs" value="Markdown" href="/settings/export" />
+        <SettingsRow label="Export trackers" value="Markdown" href="/settings/export" />
         <button type="button" className="row" onClick={exportPacket}>
           <span className="row-label">Export review packet</span>
           <span className="row-value" style={{ color: copy === "Failed" ? "var(--danger)" : copy ? "var(--accent)" : undefined }}>

@@ -34,7 +34,7 @@ export function TabsStep({ saved, intents, onDone }: { saved: string[]; intents:
     const tabs = owner ? picked : picked.filter((k) => !(OWNER_ONLY_TABS as readonly string[]).includes(k));
     if (!(await saveTabs(tabs))) {
       setBusy(false);
-      return setError("Couldn't save every tab. Try again.");
+      return setError("Couldn't save every tracker. Try again.");
     }
     await store.logEvent("tabs_set", { tabs });
     onDone();
@@ -42,8 +42,8 @@ export function TabsStep({ saved, intents, onDone }: { saved: string[]; intents:
 
   return (
     <section className="card ob-card">
-      <h2>Pick your tabs</h2>
-      <p className="ob-note">What do you want to track? You can change these any time in Settings &gt; Tabs.</p>
+      <h2>Choose what to track</h2>
+      <p className="ob-note">You can change these any time in Settings &gt; Trackers.</p>
       <div className="ob-tab-sections">
         <TabSections
           className="list ob-tabs archived-acc"

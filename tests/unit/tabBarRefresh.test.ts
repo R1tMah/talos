@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isDoubleTap } from "@/lib/isDoubleTap";
 
 const hooks = vi.hoisted(() => ({
-  pathname: "/",
+  pathname: "/chat",
   refs: [] as { current: unknown }[],
   refIdx: 0,
   effects: [] as (() => void)[],
@@ -40,21 +40,21 @@ vi.mock("@/lib/onboarding/useDesktopSetup", () => ({ useDesktopSetup: () => ({ a
 
 describe("isDoubleTap", () => {
   it("triggers when the same active tab is tapped twice within 400ms", () => {
-    expect(isDoubleTap({ href: "/", at: 1000 }, "/", true, 1000)).toBe(true);
-    expect(isDoubleTap({ href: "/", at: 1000 }, "/", true, 1250)).toBe(true);
-    expect(isDoubleTap({ href: "/", at: 1000 }, "/", true, 1400)).toBe(true);
+    expect(isDoubleTap({ href: "/chat", at: 1000 }, "/chat", true, 1000)).toBe(true);
+    expect(isDoubleTap({ href: "/chat", at: 1000 }, "/chat", true, 1250)).toBe(true);
+    expect(isDoubleTap({ href: "/chat", at: 1000 }, "/chat", true, 1400)).toBe(true);
   });
 
   it("does not trigger after 400ms", () => {
-    expect(isDoubleTap({ href: "/", at: 1000 }, "/", true, 1401)).toBe(false);
-    expect(isDoubleTap({ href: "/", at: 1000 }, "/", true, 2000)).toBe(false);
+    expect(isDoubleTap({ href: "/chat", at: 1000 }, "/chat", true, 1401)).toBe(false);
+    expect(isDoubleTap({ href: "/chat", at: 1000 }, "/chat", true, 2000)).toBe(false);
   });
 
   it("does not trigger when inactive, missing previous tap, or on a different tab", () => {
-    expect(isDoubleTap(null, "/", true, 1200)).toBe(false);
-    expect(isDoubleTap({ href: "/", at: 1000 }, "/", false, 1200)).toBe(false);
-    expect(isDoubleTap({ href: "/", at: 1000 }, "/watch", true, 1200)).toBe(false);
-    expect(isDoubleTap({ href: "/", at: 1000 }, "/watch", false, 1200)).toBe(false);
+    expect(isDoubleTap(null, "/chat", true, 1200)).toBe(false);
+    expect(isDoubleTap({ href: "/chat", at: 1000 }, "/chat", false, 1200)).toBe(false);
+    expect(isDoubleTap({ href: "/chat", at: 1000 }, "/watch", true, 1200)).toBe(false);
+    expect(isDoubleTap({ href: "/chat", at: 1000 }, "/watch", false, 1200)).toBe(false);
   });
 });
 
@@ -77,8 +77,8 @@ describe("TabBar double-tap active tab refresh", () => {
   };
 
   beforeEach(() => {
-    hooks.pathname = "/";
-    prevPath = "/";
+    hooks.pathname = "/chat";
+    prevPath = "/chat";
     hooks.refs = [];
     hooks.refIdx = 0;
     hooks.effects = [];
@@ -94,9 +94,16 @@ describe("TabBar double-tap active tab refresh", () => {
     vi.unstubAllGlobals();
   });
 
+  it("puts Home first, highlights it on tracker pages and keeps Chat next", async () => {
+    hooks.pathname = "/tabs/weight";
+    const links = await renderTabBar();
+    expect(links[0].props).toMatchObject({ href: "/tabs", "aria-current": "page" });
+    expect(links[1].props.href).toBe("/chat");
+  });
+
   it("reloads on double-tap of the currently active tab within 400ms and preserves single-tap behavior", async () => {
     const links = await renderTabBar();
-    const chat = links.find((l) => l.props.href === "/")!;
+    const chat = links.find((l) => l.props.href === "/chat")!;
 
     const e1 = { preventDefault: vi.fn() };
     chat.props.onClick(e1);
@@ -112,7 +119,7 @@ describe("TabBar double-tap active tab refresh", () => {
 
   it("does not reload when two taps on the active tab are more than 400ms apart", async () => {
     const links = await renderTabBar();
-    const chat = links.find((l) => l.props.href === "/")!;
+    const chat = links.find((l) => l.props.href === "/chat")!;
 
     chat.props.onClick({ preventDefault: vi.fn() });
     now += 450;
@@ -129,7 +136,7 @@ describe("TabBar double-tap active tab refresh", () => {
 
   it("resets the tap timer when switching to a different tab and never reloads", async () => {
     let links = await renderTabBar();
-    const chat = links.find((l) => l.props.href === "/")!;
+    const chat = links.find((l) => l.props.href === "/chat")!;
     const watch = links.find((l) => l.props.href === "/watch")!;
 
     // First tap on active Chat, then switch to Watch within 400ms.

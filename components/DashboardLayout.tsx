@@ -14,7 +14,7 @@ export function DashboardLayout({ daily, occasional, ready, restoring, renderHid
   occasional: ReactNode[];
   ready: boolean;
   restoring: boolean;
-  renderHidden: (placeOnDashboard: (id: string, defaultsToOnce: boolean) => Promise<boolean>, disabled: boolean) => ReactNode;
+  renderHidden: (placeOnDashboard: (id: string, defaultsToOnce: boolean) => Promise<boolean>, disabled: boolean, editing: boolean) => ReactNode;
 }) {
   const { order, failed, save } = useDashboardOrder();
   const [draft, setDraft] = useState<string[] | null>(null);
@@ -96,7 +96,7 @@ export function DashboardLayout({ daily, occasional, ready, restoring, renderHid
         </details>
       )}
       {renderHidden(async (id, defaultsToOnce) => {
-        if (!order || saving || restoring) return false;
+        if (!order || !draft || saving || restoring) return false;
         function moveToMain(ids: string[]) {
           const placement = dashboardSections(defaultsToOnce ? [] : [id], defaultsToOnce ? [id] : [], ids);
           return placement.main.includes(id) ? ids : placement.transfer(id);
@@ -105,7 +105,7 @@ export function DashboardLayout({ daily, occasional, ready, restoring, renderHid
         if (next !== order && !await save(next)) return false;
         setDraft(current => current && moveToMain(current));
         return true;
-      }, saving || !order)}
+      }, saving || !order, !!draft)}
     </>
   );
 }

@@ -303,7 +303,7 @@ export default function TabsPage() {
     ),
   ];
 
-  function renderHiddenTrackers(placeOnDashboard: (id: string, defaultsToOnce: boolean) => Promise<boolean>, blocked: boolean) {
+  function renderHiddenTrackers(placeOnDashboard: (id: string, defaultsToOnce: boolean) => Promise<boolean>, blocked: boolean, editing: boolean) {
     return (
       <>
         {/* A failed archive read says so rather than pass for "none archived". */}
@@ -323,11 +323,13 @@ export default function TabsPage() {
             {archivedTabs.map((t) => (
               <div key={t.key} className="row">
                 <span className="row-label">{t.label}</span>
-                <button type="button" className="btn" aria-label={`Move ${t.label} to Dashboard`}
-                  disabled={blocked || restoring !== null}
-                  onClick={() => void restoreTracker(t.key, placeOnDashboard)}>
-                  {restoring === t.key ? "Moving…" : "Move to Dashboard"}
-                </button>
+                {editing && (
+                  <button type="button" className="btn" aria-label={`Move ${t.label} to Dashboard`}
+                    disabled={blocked || restoring !== null}
+                    onClick={() => void restoreTracker(t.key, placeOnDashboard)}>
+                    {restoring === t.key ? "Moving…" : "Move to Dashboard"}
+                  </button>
+                )}
                 <Link href={t.href} className="hidden-tracker-link" aria-label={`Open ${t.label}`}><IconChevron /></Link>
               </div>
             ))}

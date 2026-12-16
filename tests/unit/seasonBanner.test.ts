@@ -1,4 +1,4 @@
-// The post-first-log CREATE YOUR SEASON banner: visibility rules, no-flash guards,
+// The post-first-log Life happens in seasons. banner: visibility rules, no-flash guards,
 // onboarding flow skipping season while routing in-flight season rows to tabs, and the
 // banner + SeasonStep cancel UI.
 
@@ -17,6 +17,7 @@ vi.mock("@/utils/supabase/client", () => ({
   }),
 }));
 
+import { CurrentSeason } from "@/components/CurrentSeason";
 import { SeasonBanner } from "@/components/SeasonBanner";
 import { SeasonStep } from "@/components/onboarding/SeasonStep";
 import { flowScreen } from "@/lib/onboarding/flowScreen";
@@ -92,9 +93,19 @@ describe("season removed from blocking onboarding", () => {
 });
 
 describe("SeasonBanner and SeasonStep UI", () => {
-  it("renders a prominent CREATE YOUR SEASON banner linking to the season form with a Later dismiss button", () => {
+  it("links the original plan, optional dates and past seasons without rewriting the plan", () => {
+    const season = { name: "Winter", plan: "Read slowly.\nKeep a margin.", starts_on: "2026-12-16", ends_on: null };
+    const html = renderToStaticMarkup(createElement(CurrentSeason, { season, hasPast: true }));
+    expect(html).toContain('href="/tabs/long-term"');
+    expect(html).toContain(season.name);
+    expect(html).toContain(season.plan);
+    expect(html).toContain("From Dec 16, 2026");
+    expect(html).toContain("dated updates and past seasons");
+  });
+
+  it("renders a prominent Life happens in seasons. banner linking to the season form with a Later dismiss button", () => {
     const html = renderToStaticMarkup(createElement(SeasonBanner, { onDismissed: () => {} }));
-    expect(html).toContain("CREATE YOUR SEASON");
+    expect(html).toContain("Life happens in seasons.");
     expect(html).toContain('href="/tabs/long-term/new"');
     expect(html).toContain("Start a season");
     expect(html).toContain("Dismiss season banner");
@@ -121,14 +132,19 @@ describe("SeasonBanner and SeasonStep UI", () => {
     expect(html).not.toContain("+ Add goal");
   });
 
-  it("places SeasonBanner directly under Reminders and above the tab cards on /tabs", () => {
+  it("places SeasonBanner above Reminders and above the tab cards on /tabs", () => {
     const src = readFileSync(new URL("../../app/tabs/page.tsx", import.meta.url), "utf8");
     const rem = src.indexOf("<Reminders />");
     const banner = src.indexOf("<SeasonBanner");
     const apply = src.indexOf("<ApplyReminders");
     const grid = src.indexOf('<div className="grid-2">');
     expect(rem).toBeGreaterThan(-1);
-    expect(banner).toBeGreaterThan(rem);
+    expect(banner).toBeGreaterThan(-1);
+    expect(rem).toBeGreaterThan(banner);
+    expect(src.indexOf("<CurrentSeason")).toBeGreaterThan(-1);
+    expect(src.indexOf("<CurrentSeason")).toBeLessThan(rem);
+    expect(src).toContain('href="/chat"');
+    expect(src).not.toContain('title="Seasons"');
     expect(apply).toBeGreaterThan(banner);
     expect(grid).toBeGreaterThan(apply);
   });

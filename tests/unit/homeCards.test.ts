@@ -1,6 +1,7 @@
 // Home cards: which rows each TALOS card shows, from the owner's picks or the defaults.
 
 import { readFileSync } from "node:fs";
+import { ONCE_IN_A_WHILE } from "@/lib/tabs";
 import { describe, expect, it } from "vitest";
 import { cardDef, cleanPick, HOME_CARDS, pickRows, shownRows } from "@/lib/homeCards";
 
@@ -69,4 +70,15 @@ describe("the registry matches the home page", () => {
       for (const [, key] of body.matchAll(/key: "([A-Za-z]+)"/g)) expect(def!.rows.some((r) => r.key === key), `${card}.${key}`).toBe(true);
     }
   });
+});
+
+it("passes both default sections to the dashboard for every account with distinct card IDs", () => {
+  const src = readFileSync(new URL("../../app/tabs/page.tsx", import.meta.url), "utf8");
+  const layout = src.match(/<DashboardLayout[^>]*\/>/)?.[0];
+  expect(layout).toContain("daily={dailyCards}");
+  expect(layout).toContain("occasional={occasionalCards}");
+  const ids = [...src.matchAll(/<StatCard\s+key="([^"]+)"/g)].map((match) => match[1]);
+  ids.push(...ONCE_IN_A_WHILE.map((site) => site.key));
+  expect(ids).toEqual(expect.arrayContaining(["recruiting", "journals", "letters"]));
+  expect(new Set(ids).size).toBe(ids.length);
 });

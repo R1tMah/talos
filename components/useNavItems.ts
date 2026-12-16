@@ -1,5 +1,7 @@
 "use client";
 
+import { FLAGS } from "@/lib/flags";
+import { useIsOwner } from "@/lib/useIsOwner";
 import { useAiOff } from "@/lib/ai/useAiOff";
 import { useFeatures } from "@/lib/features/useFeatures";
 import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
@@ -13,6 +15,7 @@ export function useNavItems() {
   const features = useFeatures();
   const aiOff = useAiOff() === true;
   const finances = shownUnlessOff(features, "plaid");
-  const items = finances ? NAV_ITEMS : NAV_ITEMS.filter((i) => i.href !== "/finances");
+  const watch = useIsOwner() === true || FLAGS.betaWatch;
+  const items = NAV_ITEMS.filter(i => (watch || i.href !== "/watch") && (finances || i.href !== "/finances"));
   return aiOff ? items.map((i) => (i.href === "/chat" ? { ...i, label: "Quick log" } : i)) : items;
 }

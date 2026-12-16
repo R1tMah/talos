@@ -5,6 +5,7 @@ const flag = (v: string | undefined, fallback: boolean) =>
   v == null || v.trim() === "" ? fallback : ["on", "true", "1"].includes(v.trim().toLowerCase());
 
 export const FLAGS = {
+  betaWatch: flag(process.env.NEXT_PUBLIC_FLAG_BETA_WATCH, false),
   get automaticRequests() {
     return flag(process.env.NEXT_PUBLIC_FLAG_AUTOMATIC_REQUESTS, process.env.NEXT_PUBLIC_ENV !== "staging");
   },

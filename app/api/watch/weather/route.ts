@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { userDb } from "@/lib/agent/server";
+import { watchSession } from "@/lib/watch/watchSession";
 import { fetchWeather, searchPlaces } from "@/lib/watch/adapters";
 
 /**
@@ -8,8 +8,9 @@ import { fetchWeather, searchPlaces } from "@/lib/watch/adapters";
  *   GET ?lat=&lon=&place=<name>      that place's forecast, in its own timezone
  */
 export async function GET(req: Request) {
-  const db = await userDb();
-  if (!db) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const session = await watchSession();
+  if (session instanceof NextResponse) return session;
+  const { db } = session;
   const url = new URL(req.url);
   try {
     const lat = Number(url.searchParams.get("lat")), lon = Number(url.searchParams.get("lon"));

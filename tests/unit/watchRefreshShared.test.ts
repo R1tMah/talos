@@ -147,3 +147,6 @@ describe("Watch refresh: the fetch key", () => {
     expect(fetchKey("calendar", { calendars: [], timezone: "UTC", days: 7 })).toBeNull();
   });
 });
+
+// Exercise shared refresh behavior with beta Watch explicitly enabled.
+vi.mock("@/lib/flags", () => ({ FLAGS: { betaWatch: true } }));

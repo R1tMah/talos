@@ -39,3 +39,6 @@ describe("Watch refresh and disabled accounts", () => {
     expect(fetched).toEqual(["u-live"]);
   });
 });
+
+// Exercise shared refresh behavior with beta Watch explicitly enabled.
+vi.mock("@/lib/flags", () => ({ FLAGS: { betaWatch: true } }));

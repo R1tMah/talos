@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { userDb } from "@/lib/agent/server";
+import { watchSession } from "@/lib/watch/watchSession";
 import { fetchTransit } from "@/lib/watch/adapters";
 import type { TransitConfig } from "@/lib/watch/types";
 
@@ -9,8 +9,9 @@ import type { TransitConfig } from "@/lib/watch/types";
  * seconds stays well inside the API's rate limit.
  */
 export async function GET(req: Request) {
-  const db = await userDb();
-  if (!db) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const session = await watchSession();
+  if (session instanceof NextResponse) return session;
+  const { db } = session;
   const url = new URL(req.url);
   const id = url.searchParams.get("id");
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { userDb } from "@/lib/agent/server";
+import { watchSession } from "@/lib/watch/watchSession";
 import { fetchLeavePlan } from "@/lib/watch/adapters";
 import type { TransitConfig } from "@/lib/watch/types";
 
@@ -8,8 +8,9 @@ import type { TransitConfig } from "@/lib/watch/types";
  * Not stored. Timetables change rarely, so the MBTA answer is cached a few minutes.
  */
 export async function GET(req: Request) {
-  const db = await userDb();
-  if (!db) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const session = await watchSession();
+  if (session instanceof NextResponse) return session;
+  const { db } = session;
   const url = new URL(req.url);
   const id = url.searchParams.get("id");
   const at = url.searchParams.get("at") ?? "";

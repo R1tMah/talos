@@ -67,3 +67,6 @@ describe("Google Calendar 2-hour cadence + immediate Talos refresh", () => {
     expect(sql).toContain("watch_tick_kind");
   });
 });
+
+// Exercise shared refresh behavior with beta Watch explicitly enabled.
+vi.mock("@/lib/flags", () => ({ FLAGS: { betaWatch: true } }));

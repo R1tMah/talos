@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isDoubleTap } from "@/lib/isDoubleTap";
 
 const hooks = vi.hoisted(() => ({
+  owner: true as boolean | null,
   pathname: "/chat",
   refs: [] as { current: unknown }[],
   refIdx: 0,
@@ -33,6 +34,7 @@ vi.mock("next/link", () => ({
   default: (props: Record<string, unknown>) => createElement("a", props, props.children as ReactNode),
 }));
 
+vi.mock("@/lib/useIsOwner", () => ({ useIsOwner: () => hooks.owner }));
 vi.mock("@/lib/ai/useAiOff", () => ({ useAiOff: () => false }));
 vi.mock("@/lib/features/useFeatures", () => ({ useFeatures: () => new Set<string>() }));
 vi.mock("@/lib/workoutClock", () => ({ useWorkoutClock: () => ({ startedAt: null }) }));
@@ -77,6 +79,7 @@ describe("TabBar double-tap active tab refresh", () => {
   };
 
   beforeEach(() => {
+    hooks.owner = true;
     hooks.pathname = "/chat";
     prevPath = "/chat";
     hooks.refs = [];
@@ -92,6 +95,11 @@ describe("TabBar double-tap active tab refresh", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it.each([false, null])("hides Watch when owner is %s", async (owner) => {
+    hooks.owner = owner;
+    expect((await renderTabBar()).map(link => link.props.href)).not.toContain("/watch");
   });
 
   it("puts Home first, highlights it on tracker pages and keeps Chat next", async () => {

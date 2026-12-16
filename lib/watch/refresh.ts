@@ -4,6 +4,8 @@
 // A failed fetch keeps the last good snapshot and records the error, so the tab shows
 // stale data with a link to the original instead of going blank.
 
+import { FLAGS } from "@/lib/flags";
+import { OWNER_ID } from "@/lib/ownerId";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/database.types";
 import { fetchCalendar } from "@/lib/google/calendar";
@@ -34,9 +36,11 @@ export const isScheduled = (kind: unknown): kind is WatchKind => typeof kind ===
  * broken source never holds up another's. A disabled account's sources are skipped.
  */
 export async function refreshWatch(db: Admin, opts: { ids?: string[]; kind?: WatchKind; force?: boolean; userId?: string } = {}): Promise<RefreshResult[]> {
+  if (!FLAGS.betaWatch && opts.userId !== undefined && opts.userId !== OWNER_ID) return [];
+  const scope = FLAGS.betaWatch ? opts.userId : OWNER_ID;
   let q = db.from("watch_sources").select("*");
   q = opts.ids ? q.in("id", opts.ids) : q.eq("enabled", true);
-  if (opts.userId) q = q.eq("user_id", opts.userId);
+  if (scope) q = q.eq("user_id", scope);
   if (opts.kind) q = q.eq("kind", opts.kind);
   const { data: sources, error } = await q;
   if (error) throw error;

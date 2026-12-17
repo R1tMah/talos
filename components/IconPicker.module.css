@@ -1,0 +1,55 @@
+.picker {
+  display: grid;
+  gap: var(--s-1);
+}
+
+.box {
+  position: relative;
+}
+
+.box :global(.input) {
+  padding-left: calc(var(--s-3) * 2 + 20px);
+}
+
+.current {
+  position: absolute;
+  left: var(--s-3);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  pointer-events: none;
+}
+
+/* In the flow rather than floating, so a sheet's scroll area never clips it. */
+.list {
+  margin: 0;
+  padding: var(--s-1);
+  list-style: none;
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--tap);
+  padding: 0 var(--s-2);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+.option[data-active="true"] {
+  background: var(--accent-soft);
+}
+
+.option[aria-selected="true"] {
+  font-weight: 600;
+}
+
+.empty {
+  padding: var(--s-2);
+}

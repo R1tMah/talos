@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import { Sheet } from "@/components/FormSheet";
-import { GroupIcon } from "@/components/GroupIcon";
+import { IconPicker } from "@/components/IconPicker";
 import { defaultGroupName } from "@/lib/defaultGroupName";
-import { GROUP_ICON_NAMES } from "@/lib/groupIconNames";
 import { groupRowOptions } from "@/lib/groupRowOptions";
 import { moveDashboardCard } from "@/lib/moveDashboardCard";
 import type { GroupValues } from "@/lib/useGroupActions";
@@ -69,13 +68,7 @@ export function GroupSheet({ titleOf, initial, available, onSave, onUngroup, onC
 
         <div className="field">
           <span className="label" id="group-icon-label">Icon</span>
-          <div role="group" aria-labelledby="group-icon-label" style={{ display: "flex", flexWrap: "wrap", gap: "var(--s-1)" }}>
-            {GROUP_ICON_NAMES.map((n) => (
-              <button key={n} type="button" className="chip" aria-pressed={icon === n} aria-label={n} title={n} onClick={() => setIcon(n)}>
-                <GroupIcon name={n} size={20} />
-              </button>
-            ))}
-          </div>
+          <IconPicker value={icon} onChange={setIcon} labelId="group-icon-label" />
         </div>
 
         <div className="field">

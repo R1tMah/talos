@@ -1,4 +1,5 @@
 import type { DashboardDraft } from "./dashboardDraft";
+import { keepMemberRows } from "./keepMemberRows";
 import { groupCardId } from "./groupCardId";
 import { removeFromOrder } from "./removeFromOrder";
 
@@ -17,7 +18,7 @@ export function takeFromGroups(draft: DashboardDraft, cards: readonly string[], 
       emptied.push(groupCardId(g.id));
       return [];
     }
-    return [{ ...g, memberIds, rows: Object.fromEntries(Object.entries(g.rows).filter(([card]) => !taken.has(card))) }];
+    return [{ ...g, memberIds, rows: keepMemberRows(g.rows, memberIds) }];
   });
   return { ...draft, groups, order: removeFromOrder(draft.order, emptied) };
 }

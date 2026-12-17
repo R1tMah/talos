@@ -1,4 +1,5 @@
 import type { DashboardDraft } from "./dashboardDraft";
+import { keepMemberRows } from "./keepMemberRows";
 import { draftSectionOf } from "./draftSectionOf";
 import { groupCardId } from "./groupCardId";
 import { groupIdOf } from "./groupIdOf";
@@ -27,7 +28,7 @@ export function editDraftGroup(draft: DashboardDraft, groupId: string, values: G
     ...taken,
     order: removeFromOrder(taken.order, added),
     groups: taken.groups.map((g) => (g.id === groupId
-      ? { ...g, name: values.name, icon: values.icon, memberIds, rows: Object.fromEntries(Object.entries(values.rows).filter(([c]) => memberIds.includes(c))) }
+      ? { ...g, name: values.name, icon: values.icon, memberIds, rows: keepMemberRows(values.rows, memberIds) }
       : g)),
   };
   if (!removed.length) return edited;

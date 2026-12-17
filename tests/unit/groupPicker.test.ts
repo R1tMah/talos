@@ -61,3 +61,20 @@ describe("the group page's Edit group", () => {
     expect(oneShotGroupChange(layout.order, layout.groups, (d) => d)).toBeNull();
   });
 });
+
+describe("a group's stats, as the sheet saves them, through the draft", () => {
+  const stats = { stats: [{ card: "runs", key: "miles" }, { card: "weight", key: "thisWeek" }, { card: "lifts", key: "week" }] };
+
+  it("are kept in order when a group is made or edited, less a member's that left", () => {
+    const made = createDraftGroup(blank, group(A, "Fitness", ["weight", "runs", "lifts"], stats));
+    expect(made.groups[0].rows).toEqual(stats);
+    const edited = editDraftGroup(made, A, { name: "Fitness", icon: "grid", memberIds: ["runs", "weight"], rows: stats });
+    expect(edited.groups[0].rows).toEqual({ stats: stats.stats.slice(0, 2) });
+  });
+
+  it("lose only the stats of a member another group takes", () => {
+    const made = createDraftGroup(blank, group(A, "Fitness", ["weight", "runs", "lifts"], stats));
+    const taken = createDraftGroup(made, group(B, "Gym", ["lifts", "chess"]));
+    expect(taken.groups[0].rows).toEqual({ stats: stats.stats.slice(0, 2) });
+  });
+});

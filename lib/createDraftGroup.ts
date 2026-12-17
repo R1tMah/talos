@@ -1,5 +1,6 @@
 import { cardHome } from "./cardHome";
 import type { DashboardDraft } from "./dashboardDraft";
+import { keepMemberRows } from "./keepMemberRows";
 import { draftSectionOf } from "./draftSectionOf";
 import { groupCardId } from "./groupCardId";
 import { groupIdOf } from "./groupIdOf";
@@ -30,6 +31,6 @@ export function createDraftGroup(draft: DashboardDraft, group: TrackerGroup, cus
   return {
     ...taken,
     order: place.section === cardHome(card) ? order : [...order, `@swap/${card}`],
-    groups: [...taken.groups, { ...group, memberIds, rows: Object.fromEntries(Object.entries(group.rows).filter(([c]) => memberIds.includes(c))) }],
+    groups: [...taken.groups, { ...group, memberIds, rows: keepMemberRows(group.rows, memberIds) }],
   };
 }

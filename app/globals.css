@@ -6157,3 +6157,12 @@ html.staging {
 
 /* A member screen inside a group's page keeps its own actions (export, archive) but not its header. */
 .group-member-actions { display: flex; justify-content: flex-end; align-items: center; gap: var(--s-2); }
+
+/* While editing the dashboard, a hidden tracker goes back to either section. */
+.hidden-tracker-restore {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s-2);
+  padding-block: var(--s-1);
+}

@@ -8,17 +8,24 @@ import { useSeedGroups } from "@/lib/useSeedGroups";
 import { groupIdOf } from "@/lib/groupIdOf";
 import type { TrackerGroup } from "@/lib/trackerGroup";
 import type { DashboardDraftState } from "@/lib/DashboardDraftState";
-import { DashboardReorder } from "./DashboardReorder";
+import { cardDef, inheritLegacyPicks } from "@/lib/homeCards";
+import type { CardMenuItem } from "@/lib/CardMenuItem";
+import { dashboardCardMenu, type DashboardCardAction } from "@/lib/dashboardCardMenu";
+import { CardStatsSheet } from "./CardStatsSheet";
+import { DashboardEditBar } from "./DashboardEditBar";
+import { DashboardEditGrid } from "./DashboardEditGrid";
 import { GroupSheet } from "./GroupSheet";
 import { IconChevron } from "./Icons";
 
 type CardProps = { title: string; icon: ReactNode; compact?: boolean };
 
-type Sheet = { members: string[] } | { group: TrackerGroup };
+/** The group sheet (a new group, or one to edit, with its members as the sheet starts), or a single card's stats. */
+type Sheet = { group?: TrackerGroup; members: string[] } | { stats: string };
 
 /**
- * Home's cards in their two sections, and the edit mode that rearranges them. Every change while
- * editing goes to the draft (lib/useDashboardDraft.ts): Save writes all of it at once, Cancel drops it.
+ * Home's cards in their two sections, and the edit mode that rearranges them. While editing, the
+ * cards look as they do on Home, each with a drag handle and a ⋯ menu (components/DashboardEditGrid.tsx).
+ * Every change goes to the draft (lib/useDashboardDraft.ts): Done writes all of it at once, Cancel drops it.
  */
 export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed, reloadGroups, customJournalIds, seed, ready, titleOf, archiveTabOf, renderHidden }: {
   dash: DashboardDraftState;
@@ -34,9 +41,10 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
   seed: { ready: boolean; canHave: (card: string) => boolean };
   ready: boolean;
   titleOf: (card: string) => string;
-  /** The tracker a card's Archive button archives, or null for a card that can't be archived. */
+  /** The tracker a card's Archive action archives, or null for a card that can't be archived. */
   archiveTabOf: (card: string) => { tab: string; label: string } | null;
-  renderHidden: (restore: (tab: string) => void, editing: boolean) => ReactNode;
+  /** Archived trackers; while editing, each can go back to either section. */
+  renderHidden: (restore: (tab: string, to: "main" | "once") => void, editing: boolean) => ReactNode;
 }) {
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const seeding = useSeedGroups({ ready: seed.ready, order: dash.order, groups, customJournalIds, canHave: seed.canHave, replaceOrder: dash.replaceOrder, reloadGroups });
@@ -62,65 +70,73 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
   const groupable = (id: string) => !!groupableCard(id) || !!customJournalOf(id);
   const free = [...byId.keys()].filter(groupable);
   const membersOf = (except?: string) => shownGroups.filter(g => g.id !== except).flatMap(g => g.memberIds);
+  const picks = inheritLegacyPicks(draft?.homeCards ?? null);
 
-  function joinGroup(from: string, onto: string) {
-    const fromGroup = shownGroups.find(g => g.id === groupIdOf(from));
-    const ontoGroup = shownGroups.find(g => g.id === groupIdOf(onto));
-    const group = fromGroup ?? ontoGroup;
-    const card = fromGroup ? onto : from;
-    if (!group) return setSheet({ members: [onto, from] });
-    dash.editGroup(group.id, { name: group.name, icon: group.icon, rows: group.rows, memberIds: [...group.memberIds, card] });
+  function menu(id: string, compact: boolean, index: number, count: number, move: (to: number) => void): CardMenuItem[] {
+    const group = shownGroups.find(g => g.id === groupIdOf(id));
+    const archive = archiveTabOf(id);
+    const actions = dashboardCardMenu({
+      section: compact ? "once" : "main",
+      index,
+      count,
+      isGroup: !!group,
+      canGroup: groupable(id) && (shownGroups.length > 0 || free.some(other => other !== id)),
+      customizable: !!group || (!!cardDef(id) && !!draft?.homeCards),
+      archivable: !!archive,
+    });
+    const newGroup = () => setSheet({ members: [id] });
+    const items: Record<DashboardCardAction, () => CardMenuItem> = {
+      editGroup: () => ({ key: "editGroup", label: "Edit group", hint: "Name, icon and which trackers are in it", onSelect: () => group && setSheet({ group, members: group.memberIds }) }),
+      addToGroup: () => shownGroups.length
+        ? { key: "addToGroup", label: "Add to group…", items: [
+          ...shownGroups.map(g => ({ key: g.id, label: g.name, onSelect: () => setSheet({ group: g, members: [...g.memberIds, id] }) })),
+          { key: "new", label: "New group…", onSelect: newGroup },
+        ] }
+        : { key: "addToGroup", label: "Add to a new group…", onSelect: newGroup },
+      customize: () => ({ key: "customize", label: "Customize displayed statistics", onSelect: () => setSheet(group ? { group, members: group.memberIds } : { stats: id }) }),
+      earlier: () => ({ key: "earlier", label: "Move earlier", onSelect: () => move(index - 1) }),
+      later: () => ({ key: "later", label: "Move later", onSelect: () => move(index + 1) }),
+      moveToOnce: () => ({ key: "moveToOnce", label: "Move to Once in a while", hint: "Still logs from Chat and by hand", onSelect: () => dash.moveTo(id, "once") }),
+      moveToDashboard: () => ({ key: "moveToDashboard", label: "Move to Dashboard", onSelect: () => dash.moveTo(id, "main") }),
+      archive: () => ({
+        key: "archive",
+        label: archive && archive.label !== byId.get(id)?.props.title ? `Archive ${archive.label}` : "Archive",
+        hint: "Chat stops logging here. Your history is kept.",
+        danger: true,
+        onSelect: () => archive && dash.setArchived(archive.tab, true),
+      }),
+      ungroup: () => ({ key: "ungroup", label: "Ungroup", hint: "Its trackers go back on the dashboard as cards", danger: true, onSelect: () => group && dash.ungroup(group.id) }),
+    };
+    return actions.map(action => items[action]());
   }
 
   function section(ids: string[], compact: boolean) {
-    const [label, destination] = compact ? ["Once in a while", "Dashboard"] : ["Dashboard", "Once in a while"];
     if (!ids.length) return null;
     if (!draft) return <div className="grid-2">{ids.map(id => cloneElement(byId.get(id)!, { compact }))}</div>;
     return (
-      <DashboardReorder
-        items={ids.map(id => {
-          const { title, icon } = byId.get(id)!.props;
-          const isGroup = groupIdOf(id) !== null;
-          return { id, title, icon, isGroup, groupable: isGroup || groupable(id), archive: archiveTabOf(id)?.label };
-        })}
-        onGroup={joinGroup}
-        onEditGroup={id => {
-          const group = shownGroups.find(g => g.id === groupIdOf(id));
-          if (group) setSheet({ group });
-        }}
-        label={label}
-        destination={destination}
-        onTransfer={id => dash.moveTo(id, compact ? "main" : "once")}
-        onArchive={id => {
-          const tab = archiveTabOf(id)?.tab;
-          if (tab) dash.setArchived(tab, true);
-        }}
+      <DashboardEditGrid
+        label={compact ? "Once in a while" : "Dashboard"}
+        cards={ids.map(id => ({ id, title: byId.get(id)!.props.title, node: cloneElement(byId.get(id)!, { compact }) }))}
+        menu={(id, index, move) => menu(id, compact, index, ids.length, move)}
         disabled={dash.saving}
-        onChange={dash.reorder}
+        onReorder={dash.reorder}
       />
     );
   }
 
-  const folded = section(once, true);
+  const folded = section(once, true) ?? (draft && <p className="faint">Nothing here. A card&rsquo;s ⋯ menu can move it here.</p>);
   return (
     <>
       {groupsFailed && !dash.orderFailed && <div role="alert">Couldn’t load your groups, so grouped cards show on their own. <button className="btn" onClick={() => window.location.reload()}>Retry</button></div>}
       {dash.orderFailed ? (
         <div role="alert">Couldn’t load your dashboard order. <button className="btn" onClick={() => window.location.reload()}>Retry</button></div>
       ) : draft ? (
-        <>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-            <button className="btn btn-primary" disabled={dash.saving} onClick={() => void dash.done()}>{dash.saving ? "Saving…" : "Save"}</button>
-            <button className="btn" disabled={dash.saving} onClick={dash.cancel}>Cancel</button>
-            <button className="btn" disabled={dash.saving} onClick={dash.restoreDefaults}>Restore defaults</button>
-            <button className="btn" disabled={dash.saving} onClick={() => setSheet({ members: [] })}>Create group</button>
-          </div>
-          {dash.error && <div role="alert">Couldn’t save your dashboard. Select Save to retry, or Cancel to go back.</div>}
-        </>
+        <DashboardEditBar dash={dash} onCreateGroup={() => setSheet({ members: [] })} />
       ) : (
         <button className="btn" disabled={!ready || !dash.saved} onClick={dash.edit}>Edit dashboard</button>
       )}
-      {section(main, false)}
+      {draft && <span className="label">Dashboard</span>}
+      {section(main, false) ?? (draft && <p className="faint">Nothing on your dashboard. Move cards here from Once in a while.</p>)}
       {folded && (
         <details key={draft ? "editing" : "browsing"} open={!!draft} className="card archived-acc once-acc">
           <summary>
@@ -131,19 +147,32 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
           {folded}
         </details>
       )}
-      {renderHidden(tab => dash.setArchived(tab, false), !!draft)}
-      {sheet && (
+      {renderHidden((tab, to) => {
+        dash.setArchived(tab, false);
+        if (to === "once") dash.moveTo(tab, "once");
+      }, !!draft)}
+      {sheet && "stats" in sheet && (
+        <CardStatsSheet
+          card={sheet.stats}
+          title={titleOf(sheet.stats)}
+          preview={byId.get(sheet.stats) ?? null}
+          picked={picks?.[sheet.stats]}
+          onChange={keys => dash.setCardRows(sheet.stats, keys)}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet && !("stats" in sheet) && (
         <GroupSheet
           titleOf={titleOf}
-          initial={"group" in sheet ? { group: sheet.group, members: sheet.group.memberIds } : sheet}
-          available={"group" in sheet ? [...sheet.group.memberIds, ...free, ...membersOf(sheet.group.id)] : [...free, ...membersOf()]}
+          initial={sheet}
+          available={[...new Set([...(sheet.group?.memberIds ?? []), ...free, ...membersOf(sheet.group?.id)])]}
           onSave={async values => {
-            if ("group" in sheet) dash.editGroup(sheet.group.id, values);
+            if (sheet.group) dash.editGroup(sheet.group.id, values);
             else dash.createGroup(values);
             return true;
           }}
-          onUngroup={"group" in sheet ? async () => {
-            dash.ungroup(sheet.group.id);
+          onUngroup={sheet.group ? async () => {
+            dash.ungroup(sheet.group!.id);
             return true;
           } : undefined}
           onClose={() => setSheet(null)}

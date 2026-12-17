@@ -7,6 +7,7 @@ export function CurrentSeason({ season }: {
   const dates = season && seasonRange(season.starts_on, season.ends_on);
   return (
     <Link
+      prefetch={false}
       href="/tabs/long-term"
       className="card season-banner"
       style={{ paddingBlock: "var(--s-3)", gap: "var(--s-1)", overflowWrap: "anywhere" }}

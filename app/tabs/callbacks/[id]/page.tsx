@@ -13,7 +13,7 @@ import {
 } from "@/lib/callbacksData";
 import { CALLBACK_FIELDS, callbackOf, validateCallback } from "../fields";
 
-const LIST = "/tabs/recruiting?tab=callbacks";
+const LIST = "/tabs/callbacks";
 
 /** "Nov 3, 14:05" */
 const stamp = (iso: string) => {

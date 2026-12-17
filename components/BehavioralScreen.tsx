@@ -33,7 +33,7 @@ type Stage =
 const dateOf = (s: MockSession) => fmtDay(s.created.slice(0, 10));
 const overallOf = (s: MockSession) => overall(s.questions.map(lastAnswer).filter((a) => a != null).map((a) => a!.final));
 
-export function BehavioralScreen({ back = "/tabs/recruiting?tab=interviews" }: { back?: string }) {
+export function BehavioralScreen({ back = "/tabs" }: { back?: string }) {
   const history = useMockHistory();
   const [stage, setStage] = useState<Stage>({ kind: "setup" });
   const [busy, setBusy] = useState<string | null>(null);

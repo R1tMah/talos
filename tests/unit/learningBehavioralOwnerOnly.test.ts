@@ -37,8 +37,9 @@ const { default: SettingsPage } = await import("@/app/settings/page");
 const { default: BehavioralMocksSettingsPage } = await import("@/app/settings/behavioral-mocks/page");
 const { default: HomeCardsPage } = await import("@/app/settings/cards/page");
 const { TabSections } = await import("@/components/TabSections");
-const { InterviewsHub } = await import("@/app/tabs/interviews/InterviewsHub");
-const { Interviews } = await import("@/app/tabs/interviews/Interviews");
+const { default: BehavioralPage } = await import("@/app/tabs/behavioral/page");
+const { groupCardShown } = await import("@/lib/groupCardShown");
+const { cardAvailable } = await import("@/lib/cardAvailable");
 const { OwnerOnly } = await import("@/components/OwnerOnly");
 const { visibleTabSections } = await import("@/lib/visibleTabSections");
 const { visibleHomeCards } = await import("@/lib/visibleHomeCards");
@@ -90,10 +91,15 @@ describe("Learning and Behavioral Mocks, the owner's alone", () => {
     expect(tabShown("runs", new Set(), false)).toBe(true);
   });
 
-  it("the Interviews hub has no Behavioral card for anyone else", () => {
-    expect(as(false, createElement(InterviewsHub))).not.toContain("Behavioral");
-    expect(as(null, createElement(InterviewsHub))).not.toContain("Behavioral");
-    expect(as(true, createElement(InterviewsHub))).toContain("Behavioral");
+  it("Home and a group show no Behavioral or Learning card to anyone else", () => {
+    for (const card of TABS) {
+      for (const owner of [false, null]) {
+        expect(groupCardShown(card, new Set(), owner), `${card} ${owner}`).toBe(false);
+        expect(cardAvailable(card, owner, null), `${card} ${owner}`).toBe(false);
+      }
+      expect(groupCardShown(card, new Set(), true)).toBe(true);
+      expect(groupCardShown(card, new Set([card]), true)).toBe(false);
+    }
   });
 
   it("typing the address shows anyone else a plain notice instead of the screen", () => {
@@ -102,7 +108,7 @@ describe("Learning and Behavioral Mocks, the owner's alone", () => {
     expect(as(false, screen)).toContain("Learning isn&#x27;t part of the beta yet.");
     expect(as(null, screen)).not.toContain("THE-SCREEN");
     expect(as(true, screen)).toContain("THE-SCREEN");
-    const behavioral = as(false, createElement(Interviews, { initial: "behavioral" }));
+    const behavioral = as(false, createElement(BehavioralPage));
     expect(behavioral).toContain("Behavioral Mocks isn&#x27;t part of the beta yet.");
     expect(behavioral).not.toContain("New behavioral mock");
   });

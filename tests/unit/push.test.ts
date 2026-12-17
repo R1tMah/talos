@@ -146,7 +146,7 @@ describe("payloads", () => {
   it("the digest lists company and role, and is nothing when the list is empty", () => {
     expect(digestPayload([])).toBeNull();
     expect(digestPayload([{ company: "Stripe", position: "SWE Intern" }])).toEqual({
-      title: "1 job to apply to", body: "Stripe · SWE Intern", tag: "digest", url: "/tabs/recruiting?tab=applications",
+      title: "1 job to apply to", body: "Stripe · SWE Intern", tag: "digest", url: "/tabs/applications",
     });
     const many = digestPayload(Array.from({ length: 9 }, (_, i) => ({ company: `Co${i}`, position: "SWE" })))!;
     expect(many.title).toBe("9 jobs to apply to");

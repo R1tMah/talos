@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
+import { useInGroup } from "@/lib/useInGroup";
 import { IconBack, IconPlus } from "./Icons";
 import { TalosAvatar } from "./TalosAvatar";
 
@@ -16,6 +17,9 @@ export function ScreenHeader({
   /** The hologram lockup: Talos beside the title in the shimmering wordmark, instead of metal. */
   brand?: boolean;
 }) {
+  // A group's page has its own header; a member screen only keeps its actions (export, archive…).
+  const inGroup = useInGroup();
+  if (inGroup) return right ? <div className="group-member-actions">{right}</div> : null;
   return (
     <header className={back && stickyBack ? "header header-sticky-back" : "header"}>
       {back && (

@@ -44,11 +44,13 @@ const asRubric = (v: unknown): Rubric => {
 };
 
 /** Every mock, newest first, with its questions in order and their graded answers (each try, oldest first). */
-export function useMockHistory() {
+/** The mocks, newest first. `enabled` false skips the read (a Home card the account doesn't have). */
+export function useMockHistory(enabled = true) {
   const [rows, setRows] = useState<MockSession[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   const reload = useCallback(async () => {
+    if (!enabled) return;
     const res = await createClient().from("mock_sessions")
       .select("id, created_at, company, role, include_fit, pdf_name, mock_questions(id, position, area, question, rubric, target_time_seconds, mock_answers(*))")
       .is("deleted_at", null).order("created_at", { ascending: false });
@@ -68,7 +70,7 @@ export function useMockHistory() {
         }),
       })),
     })));
-  }, []);
+  }, [enabled]);
 
   useDataChanged(reload);
   useEffect(() => {

@@ -5,42 +5,45 @@ import { describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ owner: false as boolean | null }));
 
 vi.mock("@/lib/useIsOwner", () => ({ useIsOwner: () => state.owner }));
-vi.mock("@/lib/archivedTabs", () => ({ useArchivedTabs: () => ({ archived: new Set<string>(), failed: false, reload: () => {} }) }));
-vi.mock("@/lib/journalsData", () => ({ useJournals: () => ({ rows: [], failed: false, reload: () => {} }) }));
-vi.mock("@/lib/useGroupTab", () => ({
-  useGroupTab: () => ({
-    current: { tab: "personal", key: "personal", label: "Personal" },
-    options: [{ value: "personal", label: "Personal" }],
-    pick: () => {},
-  }),
-}));
+vi.mock("@/lib/journalsData", () => ({ useJournals: () => ({ rows: [{ id: "j1", name: "Gratitude" }], failed: false, reload: () => {} }) }));
+vi.mock("@/components/JournalActions", () => ({ JournalActions: () => null }));
 vi.mock("@/components/Notepad", () => ({
-  NotepadScreen: ({ kind, switcher }: { kind: string; switcher?: ReactNode }) =>
-    createElement("div", { "data-kind": kind }, switcher),
+  NotepadScreen: ({ kind, title, switcher }: { kind: string; title: string; switcher?: ReactNode }) =>
+    createElement("div", { "data-kind": kind }, title, switcher),
 }));
 
-const { Journals } = await import("@/app/tabs/journals/Journals");
+const { JournalScreen } = await import("@/components/JournalScreen");
+const render = (journal: Parameters<typeof JournalScreen>[0]["journal"]) => renderToStaticMarkup(createElement(JournalScreen, { journal }));
 
-describe("Journals visibility for owner vs beta users", () => {
-  it("hides Work and Content for beta users (and while owner status is unresolved)", () => {
+describe("Journal visibility for owner vs beta users", () => {
+  it("hides Work and Content from beta users (and while owner status is unresolved)", () => {
     for (const owner of [false, null]) {
       state.owner = owner;
-      const html = renderToStaticMarkup(createElement(Journals, { initial: null, initialRaw: "work" }));
-      expect(html).not.toContain(">Work<");
-      expect(html).not.toContain(">Content<");
-      expect(html).toContain('data-kind="personal"');
+      for (const journal of ["journal", "content"] as const) expect(render(journal)).not.toContain(`data-kind="${journal}"`);
+      expect(render("journal")).not.toContain(">Work<");
+    }
+    state.owner = false;
+    expect(render("journal")).toContain("isn’t part of the beta yet");
+  });
+
+  it("always shows Personal and custom journals", () => {
+    for (const owner of [false, null, true]) {
+      state.owner = owner;
+      expect(render("personal")).toContain('data-kind="personal"');
+      expect(render({ id: "j1" })).toContain('data-kind="custom"');
+      expect(render({ id: "j1" })).toContain("Gratitude");
     }
   });
 
-  it("shows Personal, Work, and Content to the owner and opens Work or Content from ?tab=", () => {
+  it("shows Work and Content to the owner", () => {
     state.owner = true;
-    const workHtml = renderToStaticMarkup(createElement(Journals, { initial: null, initialRaw: "work" }));
-    expect(workHtml).toContain(">Personal<");
-    expect(workHtml).toContain(">Work<");
-    expect(workHtml).toContain(">Content<");
-    expect(workHtml).toContain('data-kind="journal"');
+    expect(render("journal")).toContain('data-kind="journal"');
+    expect(render("journal")).toContain(">Work<");
+    expect(render("content")).toContain('data-kind="content"');
+  });
 
-    const contentHtml = renderToStaticMarkup(createElement(Journals, { initial: null, initialRaw: "content" }));
-    expect(contentHtml).toContain('data-kind="content"');
+  it("a custom journal that doesn't exist says so", () => {
+    state.owner = true;
+    expect(render({ id: "nope" })).toContain("doesn’t exist any more");
   });
 });

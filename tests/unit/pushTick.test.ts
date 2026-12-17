@@ -246,7 +246,7 @@ describe("digest", () => {
     at("2026-12-10T23:00:00Z"); // 6 PM
     await tick();
     expect(state.sent[0].payload).toEqual({
-      title: "2 jobs to apply to", body: "Stripe · SWE Intern\nFigma · PM", tag: "digest", url: "/tabs/recruiting?tab=applications",
+      title: "2 jobs to apply to", body: "Stripe · SWE Intern\nFigma · PM", tag: "digest", url: "/tabs/applications",
     });
     expect(logged("digest").map((l) => l.item_key)).toEqual(["2026-12-10"]);
     state.sent = [];

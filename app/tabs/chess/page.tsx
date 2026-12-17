@@ -70,7 +70,11 @@ function Chess() {
     // Not on the day yet: wait while a longer range of months is still loading.
     if (!g && (loading || data.months < months)) return;
     linked.current.url = null;
-    window.history.replaceState(null, "", "/tabs/chess");
+    // Only the link's own parameters go; inside a group's page the URL stays that page's.
+    const q = new URLSearchParams(window.location.search);
+    q.delete("game");
+    q.delete("end");
+    window.history.replaceState(null, "", `${window.location.pathname}${q.size ? `?${q}` : ""}`);
     if (g) setSheet({ g });
   }, [data, notesLoaded, shown, loading, months]);
 

@@ -4,20 +4,18 @@ import { useState } from "react";
 import { Sheet } from "@/components/FormSheet";
 import { GroupIcon } from "@/components/GroupIcon";
 import { defaultGroupName } from "@/lib/defaultGroupName";
-import { groupableCard } from "@/lib/groupableCards";
 import { GROUP_ICON_NAMES } from "@/lib/groupIconNames";
 import { groupRowOptions } from "@/lib/groupRowOptions";
 import { moveDashboardCard } from "@/lib/moveDashboardCard";
 import type { GroupValues } from "@/lib/useGroupActions";
-
-const titleOf = (id: string) => groupableCard(id)?.title ?? id;
 
 /**
  * Creates a group, or edits one: name, icon, which cards are in it and in what order, and which
  * of each card's rows show on the group's Home card. `available` is every card that could be in
  * it (cards already in another group are left out by the caller).
  */
-export function GroupSheet({ initial, available, onSave, onUngroup, onClose }: {
+export function GroupSheet({ titleOf, initial, available, onSave, onUngroup, onClose }: {
+  titleOf: (card: string) => string;
   /** Omit the group to create one; `members` then starts the checklist. */
   initial: { group?: { name: string; icon: string; rows: GroupValues["rows"] }; members: string[] };
   available: string[];

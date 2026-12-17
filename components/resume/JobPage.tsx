@@ -19,7 +19,7 @@ import { JobDetailsSheet } from "./JobDetailsSheet";
 import { ResumeFilesSection } from "./ResumeFiles";
 import s from "./resume.module.css";
 
-const LIST = "/tabs/recruiting?tab=applications";
+const LIST = "/tabs/applications";
 
 /**
  * One application or "to apply" item: its details (Edit changes any of them), Tailor resume,

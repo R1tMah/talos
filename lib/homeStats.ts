@@ -7,7 +7,7 @@ import { countBy } from "./stats";
 import { useDataChanged } from "./undo";
 
 /**
- * Numbers for the Weight, Nutrition, LeetCode, Applications and Callbacks stat cards on the Tabs page.
+ * Numbers for the Weight, Food log, Saved meals, Foods, LeetCode, Applications, Callbacks and journal stat cards on the Tabs page.
  * Same sources as those tabs (latest weigh-in, weekly_weights, daily_totals,
  * targets_for, leetcode_counts, redo_queue) so the cards always match the tabs.
  */
@@ -17,7 +17,7 @@ export interface HomeStats {
     thisWeek: { avg: number; n: number } | null;
     lastWeek: { avg: number; n: number } | null;
   };
-  nutrition: { cal: number; p: number; calTarget: number; pTarget: number };
+  nutrition: { cal: number; p: number; calTarget: number; pTarget: number; meals: number; foods: number };
   /** Distinct problems this week and all time, days practiced this week, redo queue size. */
   leetcode: { week: number; days: number; redo: number; total: number };
   /** Live applications: total and count per status. */
@@ -64,9 +64,11 @@ export function useHomeStats() {
         .order("logical_date", { ascending: false }).order("started_at", { ascending: false }).limit(30),
       db.from("runs").select("logical_date, distance_mi, duration_sec").is("deleted_at", null)
         .order("logical_date", { ascending: false }).order("created_at", { ascending: false }).limit(30),
-    ]).then(([w, wk, day, targets, lcWeek, lcAll, redo, apps, cbs, notes, lifts, runs]) => {
+      db.from("saved_meals").select("id", { count: "exact", head: true }).is("deleted_at", null),
+      db.from("foods").select("id", { count: "exact", head: true }).is("deleted_at", null),
+    ]).then(([w, wk, day, targets, lcWeek, lcAll, redo, apps, cbs, notes, lifts, runs, meals, foods]) => {
       if (!live) return;
-      if (w.error || wk.error || day.error || targets.error || lcWeek.error || lcAll.error || redo.error || apps.error || cbs.error || notes.error || lifts.error || runs.error) {
+      if (w.error || wk.error || day.error || targets.error || lcWeek.error || lcAll.error || redo.error || apps.error || cbs.error || notes.error || lifts.error || runs.error || meals.error || foods.error) {
         setFailed(true);
         return;
       }
@@ -99,6 +101,8 @@ export function useHomeStats() {
           p: Number(day.data?.protein_g ?? 0),
           calTarget: targets.data.calorie_target,
           pTarget: targets.data.protein_target_g,
+          meals: meals.count ?? 0,
+          foods: foods.count ?? 0,
         },
         leetcode: {
           week: count(lcWeek.data, "problems"),

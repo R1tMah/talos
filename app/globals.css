@@ -6154,3 +6154,6 @@ html.staging {
 }
 .group-strip-head { display: flex; align-items: center; gap: var(--s-2); }
 .group-strip-title { flex: 1; margin: 0; font-size: var(--t-md, 1.1rem); overflow-wrap: anywhere; }
+
+/* A member screen inside a group's page keeps its own actions (export, archive) but not its header. */
+.group-member-actions { display: flex; justify-content: flex-end; align-items: center; gap: var(--s-2); }

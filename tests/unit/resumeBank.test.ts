@@ -359,10 +359,10 @@ describe("Slice 2 privacy and security (X59-X64)", () => {
     for (const t of ["resume_entries", "resume_bullets", "resume_skill_lines", "resume_templates"]) expect(backup).toContain(`"${t}"`);
   });
 
-  it("the old bank route (a static segment beside /tabs/applications/[id]) redirects to Recruiting › Resume's Bank, and Settings links there", () => {
+  it("the old bank route (a static segment beside /tabs/applications/[id]) redirects to the Bullet Bank, and Settings links there", () => {
     expect(read("app/tabs/applications/resume-bank/page.tsx")).toContain('redirect(resumeHref("bank"))');
     expect(read("app/settings/resumes/page.tsx")).toContain('href={resumeHref("bank")}');
-    expect(read("app/tabs/resume/ResumeTab.tsx")).toContain('<ResumeBank part="bank" />');
+    expect(read("components/resume/ResumeTab.tsx")).toContain('<ResumeBank part="bank" />');
   });
 
   it("#K56 the bank screen adds bullets through Save to bank (insert only), never a direct table write", () => {

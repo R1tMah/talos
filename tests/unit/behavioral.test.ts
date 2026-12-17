@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { areasFor, BUCKETS, mockName, clampTarget, externalPrompt, finalScore, FIT_AREA, fmtClock, mockScorecard, overall, scorecard, yapPenalty, type Graded } from "@/lib/mock/score";
 import { CHAT_TABS, ARCHIVABLE } from "@/lib/tabs";
-import { GROUPS, groupTab } from "@/lib/tabGroups";
+import { groupableCard } from "@/lib/groupableCards";
 
 describe("the Yap Penalty (from the timer, never the model)", () => {
   it.each([
@@ -131,9 +131,8 @@ describe("the second-opinion prompt", () => {
 });
 
 describe("the tab", () => {
-  it("is the fourth Interviews tab, archivable, and kept out of chat", () => {
-    expect(GROUPS.interviews.map((t) => t.key)).toEqual(["leetcode", "sysdesign", "aiassisted", "behavioral"]);
-    expect(groupTab("interviews", "behavioral")).toBe("behavioral");
+  it("is its own tracker, archivable, the owner's, and kept out of chat", () => {
+    expect(groupableCard("behavioral")).toMatchObject({ tab: "behavioral", ownerOnly: true, href: "/tabs/behavioral" });
     expect(ARCHIVABLE.some((t) => t.key === "behavioral")).toBe(true);
     expect(CHAT_TABS.some((t) => (t.key as string) === "behavioral")).toBe(false);
   });

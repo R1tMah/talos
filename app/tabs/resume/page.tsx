@@ -1,11 +1,10 @@
 import { redirect } from "next/navigation";
-import { resumeHref, resumeSection } from "@/lib/resumeTab";
+import { ResumeTab } from "@/components/resume/ResumeTab";
+import { legacyHref } from "@/lib/legacyHref";
 
-/**
- * Resume moved into Recruiting (/tabs/recruiting?tab=resume&section=…). The old address
- * (/tabs/resume?tab=base|bank|templates|files&template=<id>) still lands on the same section.
- */
+// The old ?tab=bank|templates|files (and ?section=) addresses land on those screens.
 export default async function Page({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
-  const { tab, template } = await searchParams;
-  redirect(resumeHref(resumeSection(tab), typeof template === "string" ? template : null));
+  const query = await searchParams;
+  if (query.tab || query.section) redirect(legacyHref("resume", query));
+  return <ResumeTab section="base" />;
 }

@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
+import { SystemDesignScreen } from "@/components/SystemDesignScreen";
 
-// Now the System Design tab of Interviews; old links land there.
 export default function Page() {
-  redirect("/tabs/interviews?tab=system-design");
+  return <SystemDesignScreen />;
 }

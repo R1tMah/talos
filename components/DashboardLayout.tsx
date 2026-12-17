@@ -137,6 +137,7 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
           titleOf={titleOf}
           initial={"group" in sheet ? { group: sheet.group, members: sheet.group.memberIds } : sheet}
           available={"group" in sheet ? [...sheet.group.memberIds, ...free, ...membersOf(sheet.group.id)] : [...free, ...membersOf()]}
+          layout={{ order: dash.view?.order ?? dash.order ?? [], groups: shownGroups, customJournalIds }}
           onSave={async values => {
             if ("group" in sheet) dash.editGroup(sheet.group.id, values);
             else dash.createGroup(values);

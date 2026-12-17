@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Suspense, useCallback, useState } from "react";
+import { Suspense, useState } from "react";
 import { GroupIcon } from "@/components/GroupIcon";
+import { GroupCardDataSource } from "@/components/GroupCardDataSource";
 import { GroupSheet } from "@/components/GroupSheet";
 import { IconBack } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
@@ -14,8 +15,8 @@ import { GroupHostContext } from "@/lib/GroupHostContext";
 import { useFeatures } from "@/lib/features/useFeatures";
 import { useCardTitles } from "@/lib/useCardTitles";
 import { useDashboardOrder } from "@/lib/useDashboardOrder";
-import { useGroupActions } from "@/lib/useGroupActions";
 import { useIsOwner } from "@/lib/useIsOwner";
+import { useOneShotGroupSave } from "@/lib/useOneShotGroupSave";
 import { useTrackerGroupList } from "@/lib/useTrackerGroupList";
 import { GroupMember } from "./GroupMember";
 
@@ -30,8 +31,7 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
   const { allCards, titleOf, customJournalIds } = useCardTitles();
   const [picked, setPicked] = useState(initial);
   const [editing, setEditing] = useState(false);
-  const commitOrder = useCallback((next: string[]) => replace(next), [replace]);
-  const actions = useGroupActions({ order, groups, customJournalIds, reload, commitOrder });
+  const actions = useOneShotGroupSave({ order, groups, customJournalIds, reload, replaceOrder: replace });
 
   const group = groups?.find((g) => g.id === id);
   if (!group) {
@@ -47,8 +47,6 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
   // An archived tracker drops out of the switch until it's restored; it stays in the group.
   const shown = group.memberIds.filter((m) => titleOf(m) && groupCardShown(m, archived, owner, features));
   const current = picked && shown.includes(picked) ? picked : shown[0];
-  const inOthers = new Set(groups!.filter((g) => g.id !== id).flatMap((g) => g.memberIds));
-  const others = allCards.filter((c) => !inOthers.has(c) && !group.memberIds.includes(c) && groupCardShown(c, archived, owner, features));
 
   function pick(card: string) {
     setPicked(card);
@@ -80,18 +78,21 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
         <main className="screen"><EmptyState text="Every tracker in this group is archived. Restore one from Hidden trackers on Home." /></main>
       )}
       {editing && (
-        <GroupSheet
-          titleOf={(id) => titleOf(id) ?? id}
-          initial={{ group, members: group.memberIds }}
-          available={[...group.memberIds, ...others]}
-          onSave={(values) => actions.update(group, values)}
-          onUngroup={async () => {
-            if (!await actions.ungroup(group)) return false;
-            router.replace("/tabs");
-            return true;
-          }}
-          onClose={() => setEditing(false)}
-        />
+        <GroupCardDataSource>
+          <GroupSheet
+            titleOf={(id) => titleOf(id) ?? id}
+            initial={{ group, members: group.memberIds }}
+            available={allCards}
+            layout={{ order: order ?? [], groups: groups!, customJournalIds }}
+            onSave={(values) => actions.edit(group.id, values)}
+            onUngroup={async () => {
+              if (!await actions.ungroup(group.id)) return false;
+              router.replace("/tabs");
+              return true;
+            }}
+            onClose={() => setEditing(false)}
+          />
+        </GroupCardDataSource>
       )}
     </>
   );

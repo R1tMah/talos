@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
-import type { Json } from "./database.types";
+import { runSeed } from "./runSeed";
 import { SEED_MARKER, seedPlan } from "./seedGroups";
 import type { TrackerGroup } from "./trackerGroup";
 
@@ -31,26 +31,10 @@ export function useSeedGroups({ ready, order, groups, customJournalIds, canHave,
   useEffect(() => {
     if (!ready || !order || !groups || !needed || started.current) return;
     started.current = true;
-    const supabase = createClient();
     void (async () => {
-      try {
-        const plan = seedPlan({ order, groups, customJournalIds, canHave, newId: () => crypto.randomUUID() });
-        for (const { id, values, order: next } of plan.steps) {
-          const { error } = await supabase.rpc("save_tracker_group", {
-            p_id: id, p_name: values.name, p_icon: values.icon, p_member_ids: values.memberIds, p_rows: values.rows as Json, p_card_ids: next,
-          });
-          if (error) throw error;
-        }
-        if (!plan.steps.length) {
-          const { error } = await supabase.from("dashboard_order").upsert({ card_ids: plan.order }).select("card_ids").single();
-          if (error) throw error;
-        }
-        replaceOrder(plan.order);
-      } catch {
-        // Another device may have seeded already; show whatever is saved now.
-        const { data } = await supabase.from("dashboard_order").select("card_ids").maybeSingle().then((r) => r, () => ({ data: null }));
-        if (data) replaceOrder(data.card_ids);
-      }
+      const plan = seedPlan({ order, groups, customJournalIds, canHave, newId: () => crypto.randomUUID() });
+      const saved = await runSeed(createClient(), plan);
+      if (saved) replaceOrder(saved);
       await reloadGroups().catch(() => false);
       setFinished(true);
     })();

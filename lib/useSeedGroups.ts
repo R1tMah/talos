@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { runSeed } from "./runSeed";
+import { seedAndReload } from "./seedAndReload";
 import { seedPlan } from "./seedGroups";
 import { seedNeeded } from "./seedNeeded";
 import type { TrackerGroup } from "./trackerGroup";
@@ -36,9 +37,7 @@ export function useSeedGroups({ ready, off, order, groups, customJournalIds, can
     started.current = true;
     void (async () => {
       const plan = seedPlan({ order, groups, customJournalIds, canHave, newId: () => crypto.randomUUID() });
-      const saved = await runSeed(createClient(), plan);
-      if (saved) replaceOrder(saved);
-      await reloadGroups().catch(() => false);
+      await seedAndReload({ run: () => runSeed(createClient(), plan), reloadGroups, replaceOrder });
       setFinished(true);
     })();
   }, [ready, order, groups, needed, customJournalIds, canHave, replaceOrder, reloadGroups]);

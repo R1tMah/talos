@@ -9,6 +9,8 @@ export interface ReorderItem {
   /** Can join a custom group (and be dropped onto one). */
   groupable: boolean;
   isGroup: boolean;
+  /** The tracker archiving this card archives (its label), when it can be archived. */
+  archive?: string;
 }
 
 type Over = { index: number; intent: "group" | "reorder" } | null;
@@ -23,9 +25,10 @@ interface Props {
   /** A card dropped on the middle of another: `from` joins `onto` (or they start a group). */
   onGroup: (from: string, onto: string) => void;
   onEditGroup: (id: string) => void;
+  onArchive: (id: string) => void;
 }
 
-export function DashboardReorder({ items, onChange, disabled, label, destination, onTransfer, onGroup, onEditGroup }: Props) {
+export function DashboardReorder({ items, onChange, disabled, label, destination, onTransfer, onGroup, onEditGroup, onArchive }: Props) {
   const grid = useRef<HTMLDivElement>(null);
   const [announcement, announce] = useState("");
   const [drag, setDrag] = useState<{ id: string; pointer: number } | null>(null);
@@ -93,7 +96,7 @@ export function DashboardReorder({ items, onChange, disabled, label, destination
   return (
     <>
       <div className="grid-2" role="list" aria-label={label} ref={grid}>
-        {items.map(({ id, title, icon, isGroup }, index) => (
+        {items.map(({ id, title, icon, isGroup, archive }, index) => (
           <div key={id} className={`card ${css.item}`} role="listitem" data-position={index}
             data-source={drag?.id === id}
             data-target={drag && over?.index === index && over.intent !== "reorder" ? "group" : drag && over?.index === index && drag.id !== id ? "reorder" : undefined}
@@ -153,6 +156,12 @@ export function DashboardReorder({ items, onChange, disabled, label, destination
                 onClick={() => onTransfer(id)}>
                 Move to {destination}
               </button>
+              {archive && (
+                <button type="button" className="btn" disabled={disabled || !!drag}
+                  aria-label={`Archive ${archive}`} onClick={() => onArchive(id)}>
+                  Archive
+                </button>
+              )}
             </div>
           </div>
         ))}

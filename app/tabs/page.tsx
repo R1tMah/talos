@@ -16,12 +16,13 @@ import { ScreenHeader } from "@/components/ui";
 import { fmtDay, fmtNum, logicalToday, toISO, weekStart } from "@/lib/date";
 import { shownStatuses } from "@/lib/applicationStatuses";
 import { useOwnerList } from "@/lib/useOwnerList";
-import { setTabArchived, useArchivedTabs } from "@/lib/archivedTabs";
+import { useArchivedTabs } from "@/lib/archivedTabs";
 import { useLongTermReminders } from "@/lib/generalReminders";
 import { useHomeStats } from "@/lib/homeStats";
 import { useJournals } from "@/lib/journalsData";
 import { cardDef, inheritLegacyPicks, pickKeyedRows, pickRows, type KeyedRow } from "@/lib/homeCards";
 import { useHomeCards } from "@/lib/homeCardsData";
+import { useDashboardDraft } from "@/lib/useDashboardDraft";
 import { useLiftsSummary } from "@/lib/liftoffData";
 import { dueToday, useCurriculums } from "@/lib/learning/data";
 import { useExperiences } from "@/lib/experiencesData";
@@ -97,8 +98,7 @@ export default function TabsPage() {
   // Archived tabs drop off the grid and sit in the accordion at the bottom.
   const { archived, chessKey, failed: archivedFailed, reload: reloadArchived } = useArchivedTabs();
   // Which rows each card shows (Settings > Dashboard cards); defaults until it loads. Picks made on the old Recruiting card carry over.
-  const { config: savedCards } = useHomeCards();
-  const cards = useMemo(() => inheritLegacyPicks(savedCards), [savedCards]);
+  const { config: savedCards, replace: replaceCards } = useHomeCards();
   const { groups, failed: groupsFailed, reload: reloadGroups } = useTrackerGroupList();
   const liftoff = useLiftsSummary(weekStart(logicalToday()));
   const seasonsRead = useSeasonSummary();
@@ -118,33 +118,22 @@ export default function TabsPage() {
   const nextUp = longTerm.rows?.find((r) => !r.surfaced);
   const features = useFeatures();
   const shown = (k: TabKey) => !!archived && tabShown(k, archived, owner);
-  // Whether a card is on Home: the account has it and its tracker isn't archived.
-  const cardShown = (id: string) => !!archived && groupCardShown(id, archived, owner, features);
-  const [restoring, setRestoring] = useState<TabKey | null>(null);
-  const [restoreFailed, setRestoreFailed] = useState<TabKey | null>(null);
 
-  async function restoreTracker(key: TabKey, placeOnDashboard: (id: string, defaultsToOnce: boolean) => Promise<boolean>) {
-    setRestoring(key);
-    setRestoreFailed(null);
-    try {
-      if (!await placeOnDashboard(key, key === "learning") || !await setTabArchived(key, false)) {
-        setRestoreFailed(key);
-      } else {
-        await reloadArchived();
-      }
-    } catch {
-      setRestoreFailed(key);
-    } finally {
-      setRestoring(null);
-    }
-  }
-
-  // Talos Improvements lives in Settings, so it isn't listed here even when archived; nor is another
-  // owner-only tab for anyone else, who can't unarchive it.
-  const archivedTabs = ARCHIVABLE.filter((t) => archived?.has(t.key) && t.key !== "talos" && (owner || !OWNER_ONLY_TABS.includes(t.key)));
   const { rows: customJournalRows, failed: journalsFailed } = useJournals();
   const customJournals = customJournalRows ?? [];
   const customJournalIds = useMemo(() => (customJournalRows ?? []).map((j) => j.id), [customJournalRows]);
+  // While editing, Home shows the edit's draft: its groups, archive and stat picks, not the saved ones.
+  const dash = useDashboardDraft({ groups, reloadGroups, archived, reloadArchived, homeCards: savedCards, replaceHomeCards: replaceCards, customJournalIds });
+  const viewArchived = useMemo(() => (dash.view ? new Set(dash.view.archived) : archived), [dash.view, archived]);
+  const viewHomeCards = dash.view?.homeCards ?? savedCards;
+  const cards = useMemo(() => inheritLegacyPicks(viewHomeCards), [viewHomeCards]);
+  const viewGroups = dash.view?.groups ?? groups;
+  // Whether a card is on Home: the account has it and its tracker isn't archived.
+  const cardShown = (id: string) => !!viewArchived && groupCardShown(id, viewArchived, owner, features);
+  // Talos Improvements lives in Settings, so it isn't listed here even when archived; nor is another
+  // owner-only tab for anyone else, who can't unarchive it.
+  const archivableTab = (key: string) => (key !== "talos" && (owner || !OWNER_ONLY_TABS.includes(key as TabKey)) ? ARCHIVABLE.find((t) => t.key === key) : undefined);
+  const archivedTabs = ARCHIVABLE.filter((t) => viewArchived?.has(t.key) && archivableTab(t.key));
   const lettersRead = useLettersSummary();
   const letters = lettersRead === "failed" ? null : lettersRead;
   // Learning: lessons due today across curriculums, and the soonest one coming up.
@@ -313,8 +302,8 @@ export default function TabsPage() {
   }
   // A card inside a custom group isn't a card of its own; the group's card shows the rows picked from its members.
   // A member with nothing picked shows its first row, even when its own card shows none.
-  const grouped = new Set(groups?.flatMap(g => g.memberIds));
-  const groupCards = (groups ?? []).flatMap(g => {
+  const grouped = new Set(viewGroups?.flatMap(g => g.memberIds));
+  const groupCards = (viewGroups ?? []).flatMap(g => {
     // An archived tracker drops out of its group, and a group with nothing left isn't shown.
     const members = g.memberIds.filter(id => cardTitles.has(id));
     if (!members.length) return [];
@@ -339,7 +328,7 @@ export default function TabsPage() {
   // Whether this account has a card at all, for the first-load grouping (archived cards still go in their group).
   const canHave = useCallback((id: string) => cardAvailable(id, owner, features), [owner, features]);
 
-  function renderHiddenTrackers(placeOnDashboard: (id: string, defaultsToOnce: boolean) => Promise<boolean>, blocked: boolean, editing: boolean) {
+  function renderHiddenTrackers(restore: (tab: string) => void, editing: boolean) {
     return (
       <>
         {/* A failed archive read says so rather than pass for "none archived". */}
@@ -361,15 +350,14 @@ export default function TabsPage() {
                 <span className="row-label">{t.label}</span>
                 {editing && (
                   <button type="button" className="btn" aria-label={`Move ${t.label} to Dashboard`}
-                    disabled={blocked || restoring !== null}
-                    onClick={() => void restoreTracker(t.key, placeOnDashboard)}>
-                    {restoring === t.key ? "Moving…" : "Move to Dashboard"}
+                    disabled={dash.saving}
+                    onClick={() => restore(t.key)}>
+                    Move to Dashboard
                   </button>
                 )}
                 <Link href={t.href} className="hidden-tracker-link" aria-label={`Open ${t.label}`}><IconChevron /></Link>
               </div>
             ))}
-            {restoreFailed && <p role="alert">Couldn’t move this tracker. Try again.</p>}
           </details>
         )}
       </>
@@ -395,6 +383,7 @@ export default function TabsPage() {
       <Reminders />
       {shown("applications") && <ApplyReminders variant="banner" />}
       <DashboardLayout
+        dash={dash}
         ready={!!archived && owner !== null}
         daily={[...groupCards, ...dailyCards.filter(notGrouped)]}
         occasional={occasionalCards.filter(notGrouped)}
@@ -403,7 +392,11 @@ export default function TabsPage() {
         reloadGroups={reloadGroups}
         customJournalIds={customJournalIds}
         seed={{ ready: owner !== null && (customJournalRows !== null || journalsFailed), canHave }}
-        restoring={restoring !== null}
+        titleOf={(id) => cardTitles.get(id) ?? groupableCard(id)?.title ?? customJournals.find((j) => customJournalCard(j.id) === id)?.name ?? id}
+        archiveTabOf={(id) => {
+          const t = archivableTab(groupableCard(id)?.tab ?? "");
+          return t ? { tab: t.key, label: t.label } : null;
+        }}
         renderHidden={renderHiddenTrackers}
       />
     </main>

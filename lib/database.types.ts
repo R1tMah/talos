@@ -4042,6 +4042,10 @@ export type Database = {
         Args: { p_date: string; p_id: string; p_tool?: string }
         Returns: Json
       }
+      save_dashboard_layout: {
+        Args: { p_archive: string[]; p_card_ids: string[]; p_groups: Json; p_home_cards: Json; p_removed_group_ids: string[]; p_unarchive: string[] }
+        Returns: undefined
+      }
       save_tracker_group: {
         Args: { p_card_ids: string[]; p_icon: string; p_id: string; p_member_ids: string[]; p_name: string; p_rows: Json }
         Returns: string

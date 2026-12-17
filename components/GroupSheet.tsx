@@ -11,7 +11,7 @@ import type { GroupValues } from "@/lib/useGroupActions";
 /**
  * Creates a group, or edits one: name, icon, which cards are in it and in what order, and which
  * of each card's rows show on the group's Home card. `available` is every card that could be in
- * it (cards already in another group are left out by the caller).
+ * it, including cards in another group: picking one moves it here.
  */
 export function GroupSheet({ titleOf, initial, available, onSave, onUngroup, onClose }: {
   titleOf: (card: string) => string;

@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { runSeed } from "./runSeed";
-import { SEED_MARKER, seedPlan } from "./seedGroups";
+import { seedAndReload } from "./seedAndReload";
+import { seedPlan } from "./seedGroups";
+import { seedNeeded } from "./seedNeeded";
 import type { TrackerGroup } from "./trackerGroup";
 
 /**
@@ -13,10 +15,12 @@ import type { TrackerGroup } from "./trackerGroup";
  * because another device got there first (a card can only be in one group), nothing is shown: the
  * order and groups are read again, and whatever state they're in is what Home shows. Only a
  * finished run saves the marker, so a run that stopped halfway continues on the next load.
- * `pending` is true until it's done, so Home doesn't flash the unseeded cards first.
+ * `pending` is true until it's done, so Home doesn't flash the unseeded cards first. `off` never
+ * runs it (the onboarding preview, which writes nothing).
  */
-export function useSeedGroups({ ready, order, groups, customJournalIds, canHave, replaceOrder, reloadGroups }: {
+export function useSeedGroups({ ready, off, order, groups, customJournalIds, canHave, replaceOrder, reloadGroups }: {
   ready: boolean;
+  off?: boolean;
   order: string[] | null;
   groups: TrackerGroup[] | null;
   customJournalIds: string[];
@@ -26,16 +30,14 @@ export function useSeedGroups({ ready, order, groups, customJournalIds, canHave,
 }) {
   const [finished, setFinished] = useState(false);
   const started = useRef(false);
-  const needed = !!order && !order.includes(SEED_MARKER);
+  const needed = seedNeeded(order, off);
 
   useEffect(() => {
     if (!ready || !order || !groups || !needed || started.current) return;
     started.current = true;
     void (async () => {
       const plan = seedPlan({ order, groups, customJournalIds, canHave, newId: () => crypto.randomUUID() });
-      const saved = await runSeed(createClient(), plan);
-      if (saved) replaceOrder(saved);
-      await reloadGroups().catch(() => false);
+      await seedAndReload({ run: () => runSeed(createClient(), plan), reloadGroups, replaceOrder });
       setFinished(true);
     })();
   }, [ready, order, groups, needed, customJournalIds, canHave, replaceOrder, reloadGroups]);

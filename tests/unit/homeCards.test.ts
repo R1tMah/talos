@@ -100,8 +100,8 @@ describe("the registry matches the rows Home builds", () => {
 });
 
 it("passes both default sections to the dashboard, with groups' cards joining the daily one", () => {
-  const src = readFileSync(new URL("../../app/tabs/page.tsx", import.meta.url), "utf8");
-  const layout = src.match(/<DashboardLayout[\s\S]*?\/>/)?.[0];
+  const src = readFileSync(new URL("../../lib/useDashboardCards.tsx", import.meta.url), "utf8");
+  const layout = src.slice(src.indexOf("layout: {"));
   // Grouped cards are taken out of the lists, and each group's own card joins the daily one.
   expect(layout).toContain("dailyCards.filter(notGrouped)");
   expect(layout).toContain("occasionalCards.filter(notGrouped)");

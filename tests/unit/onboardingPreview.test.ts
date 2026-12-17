@@ -28,7 +28,7 @@ vi.mock("@/lib/useIsOwner", () => ({ useIsOwner: () => owner.current }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
 const state = vi.hoisted(() => ({ current: {} as unknown }));
 vi.mock("@/lib/onboarding/useOnboardingState", () => ({ useOnboardingState: () => ({ state: state.current, refresh: async () => state.current }) }));
-for (const step of ["IntentStep", "TextSizeStep", "TabsStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
+for (const step of ["IntentStep", "TextSizeStep", "TabsStep", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
   vi.doMock(`@/components/onboarding/${step}`, () => ({ [step]: () => createElement("i", null, step) }));
 }
 
@@ -86,7 +86,7 @@ describe("Start at lands on the chosen screen", () => {
     );
   };
   const STEP: Record<string, string> = {
-    intent: "IntentStep", text_size: "TextSizeStep", tabs: "TabsStep", targets: "TargetsStep", notifications: "NotificationsStep",
+    intent: "IntentStep", text_size: "TextSizeStep", tabs: "TabsStep", dashboard: "DashboardStep", targets: "TargetsStep", notifications: "NotificationsStep",
     laptop: "FinishOnLaptopStep", phone: "PhoneStep",
   };
   for (const kind of ["phone", "computer"] as const) {
@@ -128,6 +128,13 @@ describe("a full preview run writes nothing", () => {
         seen.push(screen);
         if (screen === "intent") expect(await saveIntents(["shape"], "", store)).toBe("saved");
         if (screen === "tabs") expect(await actions.saveTabs(["runs", "personal"])).toBe(true);
+        if (screen === "dashboard") {
+          // The editor's Done would write save_dashboard_layout; the preview drops the draft instead.
+          const dash = { done: vi.fn(async () => true), cancel: vi.fn() };
+          expect(await actions.saveDashboard(dash as never)).toBe(true);
+          expect(dash.done).not.toHaveBeenCalled();
+          expect(dash.cancel).toHaveBeenCalled();
+        }
         if (screen === "targets") expect(await actions.setTargets(2200, 150)).toEqual({ status: "saved" });
         if (screen === "notifications") {
           expect(await actions.readPushDevice()).toBe("off");
@@ -160,6 +167,13 @@ describe("a full preview run writes nothing", () => {
     expect(calls.list.filter((c) => c.startsWith("supabase")).length).toBeGreaterThan(0);
   });
 
+  it("the real dashboard save is the editor's Done", async () => {
+    const dash = { done: vi.fn(async () => true), cancel: vi.fn() };
+    expect(await realOnboardingActions.saveDashboard(dash as never)).toBe(true);
+    expect(dash.done).toHaveBeenCalled();
+    expect(dash.cancel).not.toHaveBeenCalled();
+  });
+
   it("the preview and real actions have the same methods", () => {
     const fake = previewOnboardingActions(memoryOnboardingStore(previewStartState("intent", "phone")), async () => "off");
     expect(Object.keys(fake).sort()).toEqual(Object.keys(realOnboardingActions).sort());
@@ -172,7 +186,7 @@ describe("a full preview run writes nothing", () => {
 
   it("no screen reaches a write except through the actions", () => {
     const files = [
-      "IntentStep", "TabsStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep", "OnboardingFlow",
+      "IntentStep", "TabsStep", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep", "OnboardingFlow",
     ].map((f) => `components/onboarding/${f}.tsx`);
     for (const f of files) {
       const src = readFileSync(f, "utf8");

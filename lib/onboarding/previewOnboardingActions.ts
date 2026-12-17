@@ -16,6 +16,10 @@ export function previewOnboardingActions(store: OnboardingStore, readDevice: () 
       await store.setTabs([...picked]);
       return true;
     },
+    saveDashboard: async (dash) => {
+      dash.cancel();
+      return true;
+    },
     setTargets: async () => ({ status: "saved" }),
     setTimezone: async () => {},
     enablePush: async () => {

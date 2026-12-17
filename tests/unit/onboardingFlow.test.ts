@@ -11,7 +11,7 @@ vi.mock("@/lib/onboarding/useOnboardingState", () => ({ useOnboardingState: () =
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
 // The steps themselves read data on mount; only the frame around them matters here.
 // Each stands in as its own name, so the render shows which screen came up.
-for (const step of ["IntentStep", "TextSizeStep", "SeasonStep", "TabsStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
+for (const step of ["IntentStep", "TextSizeStep", "SeasonStep", "TabsStep", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
   vi.doMock(`@/components/onboarding/${step}`, () => ({ [step]: () => createElement("i", null, step) }));
 }
 
@@ -26,24 +26,24 @@ const render = async (step: string, kind: "phone" | "computer", firstLogAt: stri
 };
 
 describe("which screen each device gets", () => {
-  it("a phone turns on notifications at step 5 and finishes on laptop extras at step 6", async () => {
+  it("a phone turns on notifications at step 6 and finishes on laptop extras at step 7", async () => {
     const n = await render("notifications", "phone");
     expect(n).toContain("<i>NotificationsStep</i>");
-    expect(n).toContain('aria-label="Step 5 of 6"');
+    expect(n).toContain('aria-label="Step 6 of 7"');
     const l = await render("finish", "phone");
     expect(l).toContain("<i>FinishOnLaptopStep</i>");
-    expect(l).toContain('aria-label="Step 6 of 6"');
+    expect(l).toContain('aria-label="Step 7 of 7"');
   });
-  it("a computer finishes on laptop tools at step 5 of 5", async () => {
+  it("a computer finishes on laptop tools at step 6 of 6", async () => {
     const p = await render("finish", "computer");
     expect(p).toContain("<i>PhoneStep</i>");
-    expect(p).toContain('aria-label="Step 5 of 5"');
+    expect(p).toContain('aria-label="Step 6 of 6"');
   });
   it("opens on What brings you here? for a new user, with no Back, on both kinds of device", async () => {
     for (const kind of ["phone", "computer"] as const) {
       const html = await render("intent", kind);
       expect(html).toContain("<i>IntentStep</i>");
-      expect(html).toContain(`aria-label="Step 1 of ${kind === "phone" ? 6 : 5}"`);
+      expect(html).toContain(`aria-label="Step 1 of ${kind === "phone" ? 7 : 6}"`);
       expect(html).not.toContain("ob-back");
     }
   });

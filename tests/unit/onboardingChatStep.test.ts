@@ -37,10 +37,10 @@ import { OnboardingGate } from "@/components/onboarding/OnboardingGate";
 const SHAPE = ["shape" as const];
 
 describe("stepLabel", () => {
-  it("ends setup on the 'You\\'re all set!' screen: 6 of 6 on a phone and 5 of 5 on a computer", () => {
-    expect(stepLabel("notifications", "phone", SHAPE)).toBe("Step 5 of 6");
-    expect(stepLabel("laptop", "phone", SHAPE)).toBe("Step 6 of 6");
-    expect(stepLabel("phone", "computer", SHAPE)).toBe("Step 5 of 5");
+  it("ends setup on the 'You\\'re all set!' screen: 7 of 7 on a phone and 6 of 6 on a computer", () => {
+    expect(stepLabel("notifications", "phone", SHAPE)).toBe("Step 6 of 7");
+    expect(stepLabel("laptop", "phone", SHAPE)).toBe("Step 7 of 7");
+    expect(stepLabel("phone", "computer", SHAPE)).toBe("Step 6 of 6");
   });
 });
 

@@ -16,6 +16,7 @@ import { stepLabel } from "@/lib/onboarding/stepLabel";
 import type { DeviceKind } from "@/lib/onboarding/types";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
+import { DashboardStep } from "./DashboardStep";
 import { FinishOnLaptopStep } from "./FinishOnLaptopStep";
 import { IntentStep } from "./IntentStep";
 import { NotificationsStep } from "./NotificationsStep";
@@ -47,6 +48,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
   // Sub-screens within the stored "intent" / "tabs" steps during this visit.
   const [textSizeStep, setTextSizeStep] = useState(initialScreen === "text_size");
   const [targets, setTargets] = useState(initialScreen === "targets");
+  const [dashboard, setDashboard] = useState(initialScreen === "dashboard");
   // A step change that didn't save, to retry from the error.
   const [failed, setFailed] = useState<(() => void) | null>(null);
 
@@ -81,7 +83,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
       });
   }, [unsaved, kind, store, setTimezone]);
 
-  const screen = state && kind ? flowScreen(state.step, kind, targets, state.firstLogAt, textSizeStep) : undefined;
+  const screen = state && kind ? flowScreen(state.step, kind, targets, state.firstLogAt, textSizeStep, dashboard) : undefined;
 
   // A row from the old order can be at a step this device shows as another screen (a computer
   // at "notifications"). Saving the screen's own step lets Chat and a reopen agree with it.
@@ -109,6 +111,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
     if (target === "done") return finish();
     setTextSizeStep(target === "text_size");
     setTargets(target === "targets");
+    setDashboard(target === "dashboard");
     await refresh();
     window.scrollTo({ top: 0 });
   };
@@ -154,6 +157,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
       {screen === "intent" && <IntentStep saved={state.intents} savedOther={state.intentOther} onDone={advance} />}
       {screen === "text_size" && <TextSizeStep previewTextSize={previewTextSize} onPreviewTextSize={onPreviewTextSize} onDone={advance} />}
       {screen === "tabs" && <TabsStep saved={state.tabs} intents={state.intents} onDone={advance} />}
+      {screen === "dashboard" && <DashboardStep onDone={advance} />}
       {screen === "targets" && <TargetsStep onDone={advance} />}
       {screen === "notifications" && <NotificationsStep onDone={advance} />}
       {screen === "laptop" && <FinishOnLaptopStep state={state} onDone={advance} />}

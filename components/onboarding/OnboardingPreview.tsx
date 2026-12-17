@@ -20,6 +20,7 @@ const LABELS: Record<OnboardingScreen, string> = {
   intent: "Intent",
   text_size: "Text size",
   tabs: "Trackers",
+  dashboard: "Your dashboard",
   targets: "Targets",
   notifications: "Notifications",
   laptop: "Last screen",

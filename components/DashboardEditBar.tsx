@@ -7,14 +7,15 @@ import css from "./DashboardEdit.module.css";
 /**
  * Done and Cancel while editing the dashboard, pinned to the top as the page scrolls. Done saves
  * the whole edit; Cancel drops it, asking first when something changed. Create group and Restore
- * defaults sit under it, out of the way.
+ * defaults sit under it, out of the way. `hostActions` leaves Done and Cancel to the screen around
+ * it (onboarding's Continue and Back).
  */
-export function DashboardEditBar({ dash, onCreateGroup }: { dash: DashboardDraftState; onCreateGroup: () => void }) {
+export function DashboardEditBar({ dash, onCreateGroup, hostActions = false }: { dash: DashboardDraftState; onCreateGroup: () => void; hostActions?: boolean }) {
   const [asking, setAsking] = useState(false);
   const busy = dash.saving;
   return (
     <>
-      <div className={css.bar} role="toolbar" aria-label="Editing dashboard">
+      {!hostActions && <div className={css.bar} role="toolbar" aria-label="Editing dashboard">
         {asking ? (
           <>
             <span className={css.barText} role="alert">Discard your changes?</span>
@@ -28,8 +29,8 @@ export function DashboardEditBar({ dash, onCreateGroup }: { dash: DashboardDraft
             <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void dash.done()}>{busy ? "Saving…" : "Done"}</button>
           </>
         )}
-      </div>
-      {dash.error && <div role="alert">Couldn’t save your dashboard. Select Done to retry, or Cancel to go back.</div>}
+      </div>}
+      {dash.error && <div role="alert">{hostActions ? "Couldn’t save your dashboard. Select Continue to try again." : "Couldn’t save your dashboard. Select Done to retry, or Cancel to go back."}</div>}
       <div className={css.secondary}>
         <button type="button" className="btn btn-sm" disabled={busy} onClick={onCreateGroup}>Create group</button>
         <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={dash.restoreDefaults}>Restore default order</button>

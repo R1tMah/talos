@@ -590,3 +590,17 @@
   border-color: var(--accent-line);
   font-size: var(--t-sm);
 }
+
+/* The dashboard step's Continue stays in reach below a long list of cards. */
+.ob-continue-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  padding: var(--s-3) 0 calc(var(--safe-b) + var(--s-3));
+  background: linear-gradient(to bottom, transparent, var(--bg) 35%);
+}
+/* The owner's preview keeps the tab bar, which the real onboarding hides. */
+body:has(.ob-preview-bar) .ob-continue-bar {
+  bottom: calc(var(--tabbar-h) + var(--safe-b));
+  padding-bottom: var(--s-3);
+}

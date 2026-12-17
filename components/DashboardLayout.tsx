@@ -1,6 +1,6 @@
 "use client";
 
-import { cloneElement, isValidElement, useState, type ReactElement, type ReactNode } from "react";
+import { cloneElement, isValidElement, useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { dashboardSections } from "@/lib/dashboardSections";
 import { customJournalOf } from "@/lib/customJournalCard";
 import { groupableCard } from "@/lib/groupableCards";
@@ -8,6 +8,8 @@ import { useSeedGroups } from "@/lib/useSeedGroups";
 import { groupIdOf } from "@/lib/groupIdOf";
 import type { TrackerGroup } from "@/lib/trackerGroup";
 import type { DashboardDraftState } from "@/lib/DashboardDraftState";
+import type { GroupCardData } from "@/lib/GroupCardData";
+import { GroupCardDataContext } from "@/lib/GroupCardDataContext";
 import { cardDef, inheritLegacyPicks } from "@/lib/homeCards";
 import type { CardMenuItem } from "@/lib/CardMenuItem";
 import { dashboardCardMenu, type DashboardCardAction } from "@/lib/dashboardCardMenu";
@@ -26,8 +28,10 @@ type Sheet = { group?: TrackerGroup; members: string[] } | { stats: string };
  * Home's cards in their two sections, and the edit mode that rearranges them. While editing, the
  * cards look as they do on Home, each with a drag handle and a ⋯ menu (components/DashboardEditGrid.tsx).
  * Every change goes to the draft (lib/useDashboardDraft.ts): Done writes all of it at once, Cancel drops it.
+ * Its props come from lib/useDashboardCards.tsx. `editOnly` is onboarding's dashboard step: it opens
+ * straight into editing, and the screen's own Continue and Back stand in for Done and Cancel.
  */
-export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed, reloadGroups, customJournalIds, seed, ready, titleOf, archiveTabOf, renderHidden }: {
+export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed, reloadGroups, customJournalIds, groupCardData, seed, ready, titleOf, archiveTabOf, renderHidden, editOnly = false }: {
   dash: DashboardDraftState;
   daily: ReactNode[];
   occasional: ReactNode[];
@@ -37,19 +41,28 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
   reloadGroups: () => Promise<boolean>;
   /** Ids of the custom journals, each a card of its own. */
   customJournalIds: string[];
-  /** What the first-load grouping waits for and uses (lib/seedGroups.ts). */
-  seed: { ready: boolean; canHave: (card: string) => boolean };
+  /** What group cards (and the group sheet's preview) read their members' stats from. */
+  groupCardData: GroupCardData;
+  /** What the first-load grouping waits for and uses (lib/seedGroups.ts); `off` never runs it. */
+  seed: { ready: boolean; canHave: (card: string) => boolean; off?: boolean };
   ready: boolean;
   titleOf: (card: string) => string;
   /** The tracker a card's Archive action archives, or null for a card that can't be archived. */
   archiveTabOf: (card: string) => { tab: string; label: string } | null;
   /** Archived trackers; while editing, each can go back to either section. */
   renderHidden: (restore: (tab: string, to: "main" | "once") => void, editing: boolean) => ReactNode;
+  editOnly?: boolean;
 }) {
   const [sheet, setSheet] = useState<Sheet | null>(null);
-  const seeding = useSeedGroups({ ready: seed.ready, order: dash.order, groups, customJournalIds, canHave: seed.canHave, replaceOrder: dash.replaceOrder, reloadGroups });
+  const seeding = useSeedGroups({ ready: seed.ready, off: seed.off, order: dash.order, groups, customJournalIds, canHave: seed.canHave, replaceOrder: dash.replaceOrder, reloadGroups });
   const draft = dash.draft;
   const shownGroups = dash.view?.groups ?? groups ?? [];
+  // Only once the first-load grouping is done, so the draft starts from the grouped layout.
+  const canEdit = !!dash.saved && !seeding.pending;
+  const { editing, edit } = dash;
+  useEffect(() => {
+    if (editOnly && canEdit && !editing) edit();
+  }, [editOnly, canEdit, editing, edit]);
 
   if ((!dash.order && !dash.orderFailed) || (!groups && !groupsFailed) || (!dash.orderFailed && !groupsFailed && seeding.pending)) return <div role="status">Loading dashboard…</div>;
 
@@ -126,13 +139,13 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
 
   const folded = section(once, true) ?? (draft && <p className="faint">Nothing here. A card&rsquo;s ⋯ menu can move it here.</p>);
   return (
-    <>
+    <GroupCardDataContext.Provider value={groupCardData}>
       {groupsFailed && !dash.orderFailed && <div role="alert">Couldn’t load your groups, so grouped cards show on their own. <button className="btn" onClick={() => window.location.reload()}>Retry</button></div>}
       {dash.orderFailed ? (
         <div role="alert">Couldn’t load your dashboard order. <button className="btn" onClick={() => window.location.reload()}>Retry</button></div>
       ) : draft ? (
-        <DashboardEditBar dash={dash} onCreateGroup={() => setSheet({ members: [] })} />
-      ) : (
+        <DashboardEditBar dash={dash} onCreateGroup={() => setSheet({ members: [] })} hostActions={editOnly} />
+      ) : editOnly ? null : (
         <button className="btn" disabled={!ready || !dash.saved} onClick={dash.edit}>Edit dashboard</button>
       )}
       {draft && <span className="label">Dashboard</span>}
@@ -179,6 +192,6 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
           onClose={() => setSheet(null)}
         />
       )}
-    </>
+    </GroupCardDataContext.Provider>
   );
 }

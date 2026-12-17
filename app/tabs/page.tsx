@@ -20,14 +20,15 @@ import { setTabArchived, useArchivedTabs } from "@/lib/archivedTabs";
 import { useLongTermReminders } from "@/lib/generalReminders";
 import { useHomeStats } from "@/lib/homeStats";
 import { useJournals } from "@/lib/journalsData";
-import { cardDef, inheritLegacyPicks, pickKeyedRows, pickRows, type KeyedRow } from "@/lib/homeCards";
+import { cardDef, inheritLegacyPicks, pickKeyedRows, pickRows, rowValue, type KeyedRow } from "@/lib/homeCards";
 import { useHomeCards } from "@/lib/homeCardsData";
 import { useLiftsSummary } from "@/lib/liftoffData";
 import { dueToday, useCurriculums } from "@/lib/learning/data";
 import { useExperiences } from "@/lib/experiencesData";
 import { GroupIcon } from "@/components/GroupIcon";
 import { groupCardId } from "@/lib/groupCardId";
-import { pickGroupRows } from "@/lib/pickGroupRows";
+import { groupStats } from "@/lib/groupStats";
+import { JOURNAL_ROWS } from "@/lib/journalRows";
 import { useTrackerGroupList } from "@/lib/useTrackerGroupList";
 import { customJournalCard } from "@/lib/customJournalCard";
 import { groupableCard, type TrackerCard } from "@/lib/groupableCards";
@@ -168,53 +169,90 @@ export default function TabsPage() {
 
   const lastDay = (d: string | null | undefined) => (d ? fmtDay(d) : "–");
   const learningRows: KeyedRow<ReactNode>[] = [
+          { key: "today", label: "Today", value: learning.rows ? due.length : learning.failed ? "Failed" : "–", unit: learning.rows ? plural(due.length, "lesson", "lessons") : undefined },
           { key: "next", label: "Next", value: nextLesson ? nextLesson.next!.title : "–" },
           { key: "active", label: "Active", value: learning.rows ? learning.rows.filter((r) => r.status === "active").length : "–" },
         ];
-  const remindersRows: KeyedRow<ReactNode>[] = [{ key: "next", label: "Next shows", value: nextUp ? fmtDay(nextUp.surface) : "–" }];
-  const lettersRows: KeyedRow<ReactNode>[] = [{ key: "next", label: "Next unlocks", value: letters?.next ? fmtDay(toISO(new Date(letters.next))) : "–" }];
-  const lettersOpenedRows: KeyedRow<ReactNode>[] = [{ key: "last", label: "Last opened", value: letters?.lastOpened ? fmtDay(toISO(new Date(letters.lastOpened))) : "–" }];
+  const remindersRows: KeyedRow<ReactNode>[] = [
+          { key: "count", label: "Reminders", value: longTerm.rows ? longTerm.rows.length : longTerm.failed ? "Failed" : "–" },
+          { key: "next", label: "Next shows", value: nextUp ? fmtDay(nextUp.surface) : "–" },
+        ];
+  const lettersRows: KeyedRow<ReactNode>[] = [
+          { key: "sealed", label: "Sealed", value: letters ? letters.sealed : lettersRead === "failed" ? "Failed" : "–" },
+          { key: "next", label: "Next unlocks", value: letters?.next ? fmtDay(toISO(new Date(letters.next))) : "–" },
+        ];
+  const lettersOpenedRows: KeyedRow<ReactNode>[] = [
+          { key: "opened", label: "Opened", value: letters ? letters.opened : lettersRead === "failed" ? "Failed" : "–" },
+          { key: "last", label: "Last opened", value: letters?.lastOpened ? fmtDay(toISO(new Date(letters.lastOpened))) : "–" },
+        ];
   const weightRows: KeyedRow<ReactNode>[] = [
+          { key: "latest", label: "Latest", value: w ? (w.latest?.toFixed(1) ?? "–") : pending, unit: w?.latest != null ? "lb" : undefined },
           { key: "thisWeek", label: `This wk${w?.thisWeek ? `, ${w.thisWeek.n}d` : ""}`, value: w?.thisWeek?.avg.toFixed(1) ?? "–" },
           { key: "lastWeek", label: "Last wk", value: w?.lastWeek?.avg.toFixed(1) ?? "–" },
         ];
   const liftsRows: KeyedRow<ReactNode>[] = [
+          { key: "week", label: "This wk", value: liftoff.data ? liftoff.data.week : liftoff.failed ? "Failed" : "–", unit: liftoff.data ? plural(liftoff.data.week, "workout", "workouts") : undefined },
           { key: "last", label: "Last", value: liftoff.data?.last ? fmtDay(liftoff.data.last.date) : "–" },
         ];
   const nutritionRows: KeyedRow<ReactNode>[] = [
-          { key: "target", label: "Target", value: n ? fmtNum(n.calTarget) : "–" },
+          { key: "calories", label: "Today", value: n ? fmtNum(n.cal) : pending, unit: n ? "kcal" : undefined },
           { key: "protein", label: "Protein", value: n ? `${Number.isInteger(n.p) ? n.p : n.p.toFixed(1)} / ${n.pTarget} g` : "–" },
+          { key: "target", label: "Target", value: n ? fmtNum(n.calTarget) : "–" },
         ];
   const mealsRows: KeyedRow<ReactNode>[] = [{ key: "count", label: "Saved meals", value: n ? n.meals : "–" }];
   const foodsRows: KeyedRow<ReactNode>[] = [{ key: "count", label: "Foods", value: n ? n.foods : "–" }];
   const runsRows: KeyedRow<ReactNode>[] = [
+          { key: "miles", label: "This wk", value: runs ? runs.miles : pending, unit: runs ? "mi" : undefined },
           { key: "count", label: "Runs this wk", value: runs ? runs.week : "–" },
           { key: "last", label: "Last", value: runs?.last ? `${runs.last.miles} mi, ${fmtDay(runs.last.date)}` : "–" },
         ];
-  const applicationsRows: KeyedRow<ReactNode>[] = ap ? apStatuses.map((st) => ({ key: "statuses", label: st, value: ap.byStatus[st] })) : [];
+  const applicationsRows: KeyedRow<ReactNode>[] = [
+          { key: "total", label: "Applications", value: ap ? ap.total : pending },
+          ...(ap ? apStatuses.map((st) => ({ key: "statuses", label: st, value: ap.byStatus[st] })) : []),
+        ];
   const callbacksRows: KeyedRow<ReactNode>[] = [
+          { key: "interviews", label: "Interviews", value: cbs ? (cbs.Interview ?? 0) : pending },
           { key: "oas", label: "OAs", value: cbs ? (cbs.OA ?? 0) : "–" },
           { key: "recruiter", label: "Recruiter", value: cbs ? (cbs.Recruiter ?? 0) : "–" },
         ];
   const leetcodeRows: KeyedRow<ReactNode>[] = [
+          { key: "week", label: "This wk", value: stats ? stats.leetcode.week : pending, unit: stats ? plural(stats.leetcode.week, "problem", "problems") : undefined },
           { key: "days", label: "Days this wk", value: stats ? stats.leetcode.days : "–" },
           { key: "redo", label: "Redo queue", value: stats ? stats.leetcode.redo : "–" },
         ];
-  const sysdesignRows: KeyedRow<ReactNode>[] = [{ key: "last", label: "Last", value: lastDay(stats?.notes.sysdesign.last) }];
-  const aiassistedRows: KeyedRow<ReactNode>[] = [{ key: "last", label: "Last", value: lastDay(stats?.notes.aiassisted.last) }];
+  const sysdesignRows: KeyedRow<ReactNode>[] = [
+          { key: "mocks", label: "Mocks", value: stats ? stats.notes.sysdesign.n : pending },
+          { key: "last", label: "Last", value: lastDay(stats?.notes.sysdesign.last) },
+        ];
+  const aiassistedRows: KeyedRow<ReactNode>[] = [
+          { key: "mocks", label: "Mocks", value: stats ? stats.notes.aiassisted.n : pending },
+          { key: "last", label: "Last", value: lastDay(stats?.notes.aiassisted.last) },
+        ];
   const behavioralRows: KeyedRow<ReactNode>[] = [
+          { key: "score", label: "Last score", value: mocks.rows ? (graded ? graded.avg! : "–") : mocks.failed ? "Failed" : "–", unit: graded ? "/10" : undefined },
           { key: "mocks", label: "Mocks", value: mocks.rows ? mocks.rows.length : "–" },
           { key: "last", label: "Last", value: mocks.rows?.[0] ? fmtDay(mocks.rows[0].created.slice(0, 10)) : "–" },
         ];
-  const personalRows: KeyedRow<ReactNode>[] = [{ key: "last", label: "Last entry", value: lastDay(stats?.notes.personal.last) }];
-  const journalRows: KeyedRow<ReactNode>[] = [{ key: "last", label: "Last entry", value: lastDay(stats?.notes.journal.last) }];
-  const contentRows: KeyedRow<ReactNode>[] = [{ key: "last", label: "Last entry", value: lastDay(stats?.notes.content.last) }];
+  /** A journal's rows (Personal, Work, Content, custom ones): lib/journalRows.ts. */
+  const journalStatRows = (s: { n: number; week: number; last: string | null } | undefined): KeyedRow<ReactNode>[] => [
+          { key: "count", label: "Entries", value: stats ? (s?.n ?? 0) : pending },
+          { key: "week", label: "This wk", value: stats ? (s?.week ?? 0) : "–" },
+          { key: "last", label: "Last entry", value: lastDay(s?.last) },
+        ];
+  const personalRows = journalStatRows(stats?.notes.personal);
+  const journalRows = journalStatRows(stats?.notes.journal);
+  const contentRows = journalStatRows(stats?.notes.content);
   const experiencesRows: KeyedRow<ReactNode>[] = [
+          { key: "pending", label: "To try", value: recs.rows ? recPending : recs.failed ? "Failed" : "–" },
           { key: "latest", label: "Latest", value: recLatest?.title ?? "–" },
           { key: "done", label: "Done", value: recDone ?? "–" },
         ];
-  const experiencesDoneRows: KeyedRow<ReactNode>[] = [{ key: "latest", label: "Latest", value: recLatest?.title ?? "–" }];
+  const experiencesDoneRows: KeyedRow<ReactNode>[] = [
+          { key: "done", label: "Done", value: recDone ?? (recs.failed ? "Failed" : "–") },
+          { key: "latest", label: "Latest", value: recLatest?.title ?? "–" },
+        ];
   const chessRows: KeyedRow<ReactNode>[] = [
+          { key: "today", label: "Today", value: chessToday ?? (chess.failed ? "Failed" : "–") },
           { key: "rapid", label: "Rapid", value: chess.data?.stats.rapid.rating ?? "–" },
           { key: "blitz", label: "Blitz", value: chess.data?.stats.blitz.rating ?? "–" },
           { key: "rapidChange", label: "Rapid today", value: rapidChange != null ? fmtChange(rapidChange) : "–" },
@@ -238,7 +276,7 @@ export default function TabsPage() {
     "portfolio-experience": portfolioExperienceRows,
   };
   for (const j of customJournals) {
-    rowsByCard[customJournalCard(j.id)] = [{ key: "last", label: "Last entry", value: lastDay(stats?.customNotes[j.id]?.last) }];
+    rowsByCard[customJournalCard(j.id)] = journalStatRows(stats?.customNotes[j.id]);
   }
 
   /** One card of the fixed list: its title, icon and address come from lib/groupableCards.ts, the rest from this screen's numbers. */
@@ -252,7 +290,7 @@ export default function TabsPage() {
         value={value}
         unit={extra.unit}
         accent={extra.accent}
-        rows={cardDef(id) ? pickRows(id, cards, rowsByCard[id]) : rowsByCard[id].map(({ label, value }) => ({ label, value }))}
+        rows={cardDef(id) ? pickRows(id, cards, rowsByCard[id]) : rowsByCard[id].map((r) => ({ label: r.label, value: rowValue(r) }))}
       />
     );
   };
@@ -280,7 +318,7 @@ export default function TabsPage() {
         href={`/tabs/journals/${j.id}`}
         value={count}
         unit={noteUnit(count)}
-        rows={rowsByCard[customJournalCard(j.id)].map(({ label, value }) => ({ label, value }))}
+        rows={rowsByCard[customJournalCard(j.id)].filter((r) => JOURNAL_ROWS.some((d) => d.key === r.key && d.on)).map((r) => ({ label: r.label, value: rowValue(r) }))}
       />
     );
   });
@@ -311,27 +349,31 @@ export default function TabsPage() {
   for (const c of [...dailyCards, ...occasionalCards]) {
     if (isValidElement<{ title: string }>(c) && c.key !== null) cardTitles.set(String(c.key), c.props.title);
   }
-  // A card inside a custom group isn't a card of its own; the group's card shows the rows picked from its members.
-  // A member with nothing picked shows its first row, even when its own card shows none.
+  // A card inside a custom group isn't a card of its own; the group's card shows stats from its
+  // members (lib/groupStats.ts): the first is its big number, the rest its rows.
   const grouped = new Set(groups?.flatMap(g => g.memberIds));
+  // The rows a member's own card shows; a card showing none falls back to all of them.
+  const ownRows = (id: string) => {
+    const own = cardDef(id) ? pickKeyedRows(id, cards, rowsByCard[id] ?? []) : rowsByCard[id] ?? [];
+    return own.length || cards?.[id] ? own : (rowsByCard[id] ?? []);
+  };
   const groupCards = (groups ?? []).flatMap(g => {
     // An archived tracker drops out of its group, and a group with nothing left isn't shown.
     const members = g.memberIds.filter(id => cardTitles.has(id));
     if (!members.length) return [];
-    const rows = pickGroupRows(members, g.rows,
-      id => {
-        const own = cardDef(id) ? pickKeyedRows(id, cards, rowsByCard[id] ?? []) : rowsByCard[id] ?? [];
-        return own.length || cards?.[id] ? own : (rowsByCard[id] ?? []);
-      },
-      id => rowsByCard[id] ?? []);
+    const shownStats = groupStats(members, g.rows, id => [...new Set(ownRows(id).map(r => r.key))]).stats
+      .flatMap(({ card, key }) => (rowsByCard[card] ?? []).filter(r => r.key === key).map(row => ({ card, row })));
+    // A card that only opens a screen has no number to lead with.
+    const head = shownStats[0]?.row.key === "about" ? null : shownStats[0]?.row;
+    const rows = head ? shownStats.slice(1) : shownStats;
     return [
       <StatCard key={groupCardId(g.id)}
         title={g.name}
         icon={<GroupIcon name={g.icon} />}
         href={`/tabs/group/${g.id}?tab=${encodeURIComponent(members[0])}`}
-        value={members.length}
-        unit={members.length === 1 ? "tracker" : "trackers"}
-        rows={rows.map(({ card, row }) => ({ label: `${cardTitles.get(card)}: ${row.label}`, value: row.value }))}
+        value={head ? head.value : "Open"}
+        unit={head ? [head.unit, head.label.toLowerCase()].filter(Boolean).join(" ") : undefined}
+        rows={rows.map(({ card, row }) => ({ label: `${cardTitles.get(card)}: ${row.label}`, value: rowValue(row) }))}
       />,
     ];
   });
@@ -381,7 +423,7 @@ export default function TabsPage() {
       <ScreenHeader title="HOME" brand />
       {seasons?.current && (
         <CurrentSeason
-          season={cards ? pickRows("longterm", cards, [{ key: "current", label: "Current", value: seasons.current }])[0]?.value ?? null : null}
+          season={cards ? pickKeyedRows("longterm", cards, [{ key: "current", label: "Current", value: seasons.current }])[0]?.value ?? null : null}
         />
       )}
       {seasonsRead === "failed" && <Link className="btn" href="/tabs/long-term">Open Seasons <IconChevron /></Link>}

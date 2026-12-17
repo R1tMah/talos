@@ -1,5 +1,6 @@
 import { customJournalCard } from "./customJournalCard";
 import { groupCardsIntoOrder } from "./groupCardsIntoOrder";
+import { keepMemberRows } from "./keepMemberRows";
 import { expandLegacyIds, expandLegacyOrder } from "./legacyCards";
 import { removeFromOrder } from "./removeFromOrder";
 import { sectionsWith } from "./sectionsWith";
@@ -61,7 +62,7 @@ export function seedPlan({ order, groups, customJournalIds, canHave, newId }: {
     if (expanded.length === g.memberIds.length && expanded.every((m, i) => m === g.memberIds[i])) continue;
     const taken = new Set(all.filter((o) => o.id !== g.id).flatMap((o) => o.memberIds));
     const memberIds = expanded.filter((m) => !taken.has(m));
-    const rows = Object.fromEntries(Object.entries(g.rows).filter(([card]) => memberIds.includes(card)));
+    const rows = keepMemberRows(g.rows, memberIds);
     current = removeFromOrder(current, memberIds.filter((m) => !g.memberIds.includes(m)));
     all = all.map((o) => (o.id === g.id ? { ...o, memberIds, rows } : o));
     steps.push({ id: g.id, values: { name: g.name, icon: g.icon, memberIds, rows }, order: current });

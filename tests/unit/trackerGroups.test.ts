@@ -4,7 +4,6 @@ import { defaultGroupName } from "../../lib/defaultGroupName";
 import { groupCardId } from "../../lib/groupCardId";
 import { groupCardsIntoOrder } from "../../lib/groupCardsIntoOrder";
 import { groupIdOf } from "../../lib/groupIdOf";
-import { pickGroupRows } from "../../lib/pickGroupRows";
 import { releaseGroupMembers } from "../../lib/releaseGroupMembers";
 import { removeFromOrder } from "../../lib/removeFromOrder";
 
@@ -75,14 +74,6 @@ it("removing one member puts it right after its group", () => {
 
 it("removeFromOrder drops cards and their markers", () => {
   expect(removeFromOrder(["a", "@swap/b", "b", "c"], ["b"])).toEqual(["a", "c"]);
-});
-
-it("picks the first row by default and the chosen rows otherwise", () => {
-  const rows = (card: string) => [{ key: "a", label: `${card}A`, value: 1 }, { key: "b", label: `${card}B`, value: 2 }];
-  const shown = (card: string) => rows(card).slice(1);
-  expect(pickGroupRows(["w", "r"], {}, rows, rows).map(r => r.row.label)).toEqual(["wA", "rA"]);
-  expect(pickGroupRows(["w", "r"], {}, shown, rows).map(r => r.row.label)).toEqual(["wB", "rB"]);
-  expect(pickGroupRows(["w", "r"], { w: ["a", "b"], r: [] }, shown, rows).map(r => r.row.label)).toEqual(["wA", "wB"]);
 });
 
 it("names a group after its members", () => {

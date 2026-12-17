@@ -18,11 +18,17 @@ export function GroupMemberOrder({ members, titleOf, onChange, labelId }: {
   const [drag, setDrag] = useState<{ from: number; to: number; pointer: number } | null>(null);
   const [announcement, announce] = useState("");
 
-  function move(from: number, to: number) {
+  function move(from: number, to: number, step?: number) {
     const next = moveDashboardCard(members, from, to);
     if (next === members) return;
     onChange(next);
     announce(`${titleOf(members[from])} moved to position ${to + 1} of ${members.length}.`);
+    // Focus follows the tracker to its new row; at the end its button disables, so the other one takes it.
+    if (step) requestAnimationFrame(() => {
+      const buttons = list.current?.children[to]?.querySelectorAll<HTMLButtonElement>("button");
+      const same = buttons?.[step < 0 ? 0 : 1];
+      (same && !same.disabled ? same : buttons?.[step < 0 ? 1 : 0])?.focus();
+    });
   }
 
   function indexAt(y: number) {
@@ -70,7 +76,7 @@ export function GroupMemberOrder({ members, titleOf, onChange, labelId }: {
               <button key={step} type="button" className="btn btn-sm"
                 aria-label={`Move ${titleOf(id)} ${step < 0 ? "earlier" : "later"}`}
                 disabled={!members[i + step]}
-                onClick={() => move(i, i + step)}>
+                onClick={() => move(i, i + step, step)}>
                 {step < 0 ? "↑" : "↓"}
               </button>
             ))}

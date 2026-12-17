@@ -14,7 +14,12 @@ export function PickedTrackers({ members, titleOf, fromOf, onRemove }: {
     <ul className={css.picks} aria-label="In the group">
       {members.map((id) => (
         <li key={id}>
-          <button type="button" className={css.pickChip} aria-label={`Remove ${titleOf(id)} from the group`} onClick={() => onRemove(id)}>
+          <button type="button" className={css.pickChip} aria-label={`Remove ${titleOf(id)} from the group`} onClick={(e) => {
+            // Its row goes, so focus stays in the list on the next one rather than falling to the page.
+            const row = e.currentTarget.parentElement;
+            (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector("button")?.focus();
+            onRemove(id);
+          }}>
             <span className={css.pickName}>
               {titleOf(id)}
               {fromOf(id) && <span className="cell-sub">from {fromOf(id)}</span>}

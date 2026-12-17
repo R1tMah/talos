@@ -59,10 +59,13 @@ export function TrackerTree({ sections, picked, onToggle, startOpen = false }: {
     focusNext.current = null;
   });
 
-  function focus(item: Item | undefined) {
+  function focus(item: Item | { id: string } | undefined) {
     if (!item) return;
     setActive(item.id);
-    focusNext.current = item.id;
+    // An item that isn't rendered yet (its tree or section is opening) takes focus after the render.
+    const el = document.getElementById(domId(item.id));
+    if (el) el.focus();
+    else focusNext.current = item.id;
   }
 
   function setSection(key: string, on: boolean) {
@@ -158,11 +161,7 @@ export function TrackerTree({ sections, picked, onToggle, startOpen = false }: {
           if (e.key === "ArrowDown") {
             e.preventDefault();
             setBrowsing(true);
-            const first = `s:${shown[0]?.section.key}`;
-            if (shown[0]) {
-              setActive(first);
-              focusNext.current = first;
-            }
+            if (shown[0]) focus({ id: `s:${shown[0].section.key}` });
           } else if (e.key === "Enter") {
             // Enter picks the best match; it must never submit the sheet.
             e.preventDefault();
@@ -191,7 +190,7 @@ export function TrackerTree({ sections, picked, onToggle, startOpen = false }: {
             const id = `s:${section.key}`;
             return (
               <li key={section.key} id={domId(id)} role="treeitem" aria-level={1} aria-setsize={shown.length} aria-posinset={si + 1}
-                aria-expanded={expanded} aria-label={`${section.label}, ${hit.trackers.length} trackers${pickedHere ? `, ${pickedHere} picked` : ""}`}
+                aria-expanded={expanded} aria-label={`${section.label}, ${hit.trackers.length} tracker${hit.trackers.length === 1 ? "" : "s"}${pickedHere ? `, ${pickedHere} picked` : ""}`}
                 tabIndex={current?.id === id ? 0 : -1} className={css.section} onFocus={(e) => { if (e.target === e.currentTarget) setActive(id); }}>
                 <div className={css.row} onMouseDown={(e) => { if (document.activeElement === input.current) e.preventDefault(); }} onClick={() => { setActive(id); setSection(section.key, !expanded); }}>
                   <span className={css.chevron} aria-hidden="true">›</span>
@@ -213,7 +212,7 @@ export function TrackerTree({ sections, picked, onToggle, startOpen = false }: {
                           onClick={() => { setActive(tid); pick(t); }}>
                           <span className={css.check} aria-hidden="true">{on ? "✓" : ""}</span>
                           <span className={css.title}>
-                            <MarkedText text={t.tracker.title} marks={t.marks} className={css.mark} />
+                            <span><MarkedText text={t.tracker.title} marks={t.marks} className={css.mark} /></span>
                             {on && t.tracker.from && <span className="cell-sub">Moves here from {t.tracker.from}</span>}
                             {!on && section.own && <span className="cell-sub">Goes back on your dashboard</span>}
                           </span>

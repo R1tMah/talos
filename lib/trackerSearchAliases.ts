@@ -3,12 +3,12 @@
  * when that isn't in its title. They match at the start of a word, after title matches.
  */
 export const TRACKER_SEARCH_ALIASES: Readonly<Record<string, readonly string[]>> = {
-  weight: ["scale", "body", "bodyweight"],
-  lifts: ["gym", "workout", "strength"],
-  nutrition: ["nutrition", "calories", "kcal", "protein", "macros", "meals", "diet"],
+  weight: ["scale", "body", "bodyweight", "fitness", "health"],
+  lifts: ["gym", "workout", "strength", "fitness", "health"],
+  nutrition: ["nutrition", "calories", "kcal", "protein", "macros", "meals", "diet", "health"],
   meals: ["food", "nutrition", "recipes"],
   foods: ["nutrition", "ingredients"],
-  runs: ["running", "cardio", "miles"],
+  runs: ["running", "cardio", "miles", "fitness", "health"],
   applications: ["jobs", "recruiting", "apply"],
   callbacks: ["interviews", "recruiting", "jobs"],
   leetcode: ["lc", "coding", "algorithms", "dsa", "problems"],

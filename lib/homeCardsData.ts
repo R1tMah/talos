@@ -34,5 +34,6 @@ export function useHomeCards() {
     }
   }, [config]);
 
-  return { config, failed, save };
+  // For a write that already saved the picks (a dashboard edit): show them without saving again.
+  return { config, failed, save, replace: setConfig };
 }

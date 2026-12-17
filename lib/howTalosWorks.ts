@@ -38,9 +38,10 @@ export const HOW_TALOS_WORKS: HowSection[] = [
     title: "Home and your trackers",
     body: [
       "Home has a card for each tracker. Tap a card to open it and see your history, charts and the form to add entries by hand.",
-      "Weight keeps daily weigh-ins and a weekly average chart. Lifts is inside Weight (switch Weight | Lifts): paste a Liftoff export into Chat to save your workouts. Nutrition tracks calories and protein against the targets in Settings > Targets, and Runs tracks distance and pace.",
-      "Recruiting holds Applications (jobs you applied to, and ones to apply to) and Callbacks (calls, assessments, interviews); Resume, with your base resume, is in there too. Interviews holds LeetCode, System Design and AI-Assisted mock rounds.",
-      "Journals holds your Personal Journal, and + New journal makes more. Recommendations is a checklist of things people told you to try. Seasons is the plan for a stretch of time such as a semester, shown at the top of Home. Future Letters, in Once in a while, are letters to yourself that unlock on a date you pick. Chess shows your chess.com games once you enter your username in Settings > Features (and show it in Settings > Trackers if it's hidden).",
+      "Weight keeps daily weigh-ins and a weekly average chart. Lifts has its own card: paste a Liftoff export into Chat to save your workouts. Nutrition tracks calories and protein against the targets in Settings > Targets (Food log), with Saved meals and Foods as their own cards, and Runs tracks distance and pace.",
+      "Applications (jobs you applied to, and ones to apply to) and Callbacks (calls, assessments, interviews) are two cards, and so are the practice trackers: LeetCode, System Design and AI-Assisted mock rounds. Resume has four: your base resume, a bank of bullets, templates, and your files and prompt.",
+      "Your Personal Journal is a card, and + New journal on any journal makes more, each with a card. Recommendations is a checklist of things people told you to try, and Experiences is where the ones you did end up. Seasons is the plan for a stretch of time such as a semester, shown at the top of Home. Future Letters, in Once in a while, are letters to yourself that unlock on a date you pick: Sealed letters and Opened letters are separate cards. Chess shows your chess.com games once you enter your username in Settings > Features (and show it in Settings > Trackers if it's hidden).",
+      "Cards that belong together start in groups, such as Weight (with Lifts), Recruiting and Nutrition. A group is one card on Home that opens one page with a switch across the top. See Editing your dashboard to make, change or break up groups.",
       "Reminders sit at the top of Home: tap Add, or just tell Chat.",
     ],
   },
@@ -50,6 +51,7 @@ export const HOW_TALOS_WORKS: HowSection[] = [
     body: [
       "On Home, tap Edit dashboard. Drag a card, or use its arrows, to reorder. Move a card to Once in a while to fold away something you check only now and then. It keeps working in Chat and by hand. Tap Save to keep your changes, Cancel to drop them, or Restore defaults to start over.",
       "To hide a tracker you don't use, go to Settings > Trackers and switch it to Hidden. It leaves your dashboard, Chat stops logging to it, and your history stays. Hidden trackers wait in the Hidden trackers list at the bottom of Home: while editing the dashboard, tap Move to Dashboard to bring one back, or switch it to Shown in Settings > Trackers.",
+      "To group trackers, tap Edit dashboard, then Create group (or drag one card onto another), pick the trackers, name it and choose an icon. Open a group and tap Edit group to rename it, change its icon, add or remove trackers, put them in the order you want, or choose which rows show on its Home card. Ungroup puts every tracker back on Home as its own card, and it stays that way. A tracker can be in one group at a time.",
       "Settings > Talos > Dashboard cards picks which rows each card shows.",
     ],
   },

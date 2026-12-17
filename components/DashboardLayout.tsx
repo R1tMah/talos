@@ -89,7 +89,7 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
       editGroup: () => ({ key: "editGroup", label: "Edit group", hint: "Name, icon and which trackers are in it", onSelect: () => group && setSheet({ group, members: group.memberIds }) }),
       addToGroup: () => shownGroups.length
         ? { key: "addToGroup", label: "Add to group…", items: [
-          ...shownGroups.map(g => ({ key: g.id, label: g.name, onSelect: () => setSheet({ group: g, members: [...g.memberIds, id] }) })),
+          ...[...shownGroups].sort((x, y) => x.name.localeCompare(y.name)).map(g => ({ key: g.id, label: g.name, onSelect: () => setSheet({ group: g, members: [...g.memberIds, id] }) })),
           { key: "new", label: "New group…", onSelect: newGroup },
         ] }
         : { key: "addToGroup", label: "Add to a new group…", onSelect: newGroup },

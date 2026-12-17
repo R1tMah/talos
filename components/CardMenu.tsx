@@ -88,7 +88,7 @@ export function CardMenu({ title, items, disabled }: { title: string; items: Car
       </button>
       {open && (
         <div ref={menu} id={id} role="menu" aria-label={sub ? sub.label : `Options for ${title}`} className={css.menu} data-no-swipe=""
-          style={{ width: Math.min(WIDTH, innerWidth - 16), visibility: place ? undefined : "hidden", ...place }}
+          style={{ width: Math.min(WIDTH, innerWidth - 16), opacity: place ? undefined : 0, ...place }}
           onKeyDown={keys}>
           {shown.map(item => (
             <button key={item.key} type="button" role="menuitem" tabIndex={-1}

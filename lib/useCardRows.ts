@@ -160,10 +160,6 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
           { key: "blitz", label: "Blitz", value: chess.data?.stats.blitz.rating ?? "–" },
           { key: "rapidChange", label: "Rapid today", value: rapidChange != null ? fmtChange(rapidChange) : "–" },
         ];
-  const resumeBaseRows = about("Your base resume");
-  const resumeBankRows = about("Entries and bullets");
-  const resumeTemplatesRows = about("LaTeX templates");
-  const resumeFilesRows = about("Prompt wording and files");
   const portfolioRows = about("Projects on your site");
   const portfolioTimelineRows = about("Your timeline");
   const portfolioExperienceRows = about("Experience cards");
@@ -172,8 +168,8 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
   const rowsByCard: Record<string, KeyedRow<ReactNode>[]> = {
     weight: weightRows, lifts: liftsRows, nutrition: nutritionRows, meals: mealsRows, foods: foodsRows, runs: runsRows,
     applications: applicationsRows, callbacks: callbacksRows, leetcode: leetcodeRows, sysdesign: sysdesignRows, aiassisted: aiassistedRows,
-    behavioral: behavioralRows, "resume-base": resumeBaseRows, "resume-bank": resumeBankRows, "resume-templates": resumeTemplatesRows,
-    "resume-files": resumeFilesRows, personal: personalRows, journal: journalRows, content: contentRows,
+    behavioral: behavioralRows, "resume-base": [], "resume-bank": [], "resume-templates": [],
+    "resume-files": [], personal: personalRows, journal: journalRows, content: contentRows,
     experiences: experiencesRows, "experiences-done": experiencesDoneRows, chess: chessRows, learning: learningRows, reminders: remindersRows,
     letters: lettersRows, "letters-opened": lettersOpenedRows, portfolio: portfolioRows, "portfolio-timeline": portfolioTimelineRows,
     "portfolio-experience": portfolioExperienceRows,

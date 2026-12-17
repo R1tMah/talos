@@ -377,7 +377,7 @@ export default function TabsPage() {
   // Whether this account has a card at all, for the first-load grouping (archived cards still go in their group).
   const canHave = useCallback((id: string) => cardAvailable(id, owner, features), [owner, features]);
 
-  function renderHiddenTrackers(restore: (tab: string) => void, editing: boolean) {
+  function renderHiddenTrackers(restore: (tab: string, to: "main" | "once") => void, editing: boolean) {
     return (
       <>
         {/* A failed archive read says so rather than pass for "none archived". */}
@@ -388,23 +388,31 @@ export default function TabsPage() {
           </section>
         )}
         {archivedTabs.length > 0 && (
-          <details className="card archived-acc hidden-trackers-acc">
+          <details key={editing ? "editing" : "browsing"} open={editing} className="card archived-acc hidden-trackers-acc">
             <summary>
               <span className="label">Hidden trackers ({archivedTabs.length})</span>
               <IconChevron />
             </summary>
-            <p className="muted">These trackers are archived. Your history stays, but Chat won&rsquo;t log new entries here.</p>
+            <p className="muted">These trackers are archived. Your history stays, but Chat won&rsquo;t log new entries here.{editing && " Bring one back to either section."}</p>
             {archivedTabs.map((t) => (
               <div key={t.key} className="row">
                 <span className="row-label">{t.label}</span>
-                {editing && (
-                  <button type="button" className="btn" aria-label={`Move ${t.label} to Dashboard`}
-                    disabled={dash.saving}
-                    onClick={() => restore(t.key)}>
-                    Move to Dashboard
-                  </button>
+                {editing ? (
+                  <span className="hidden-tracker-restore">
+                    <button type="button" className="btn btn-sm" aria-label={`Move ${t.label} to Dashboard`}
+                      disabled={dash.saving}
+                      onClick={() => restore(t.key, "main")}>
+                      Dashboard
+                    </button>
+                    <button type="button" className="btn btn-sm" aria-label={`Move ${t.label} to Once in a while`}
+                      disabled={dash.saving}
+                      onClick={() => restore(t.key, "once")}>
+                      Once in a while
+                    </button>
+                  </span>
+                ) : (
+                  <Link href={t.href} className="hidden-tracker-link" aria-label={`Open ${t.label}`}><IconChevron /></Link>
                 )}
-                <Link href={t.href} className="hidden-tracker-link" aria-label={`Open ${t.label}`}><IconChevron /></Link>
               </div>
             ))}
           </details>

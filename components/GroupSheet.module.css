@@ -33,14 +33,68 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.section { border: 0; margin: 0; padding: 0; display: grid; }
-.section + .section { margin-top: var(--s-2); }
-.pick {
+
+.form { display: grid; gap: var(--s-3); }
+
+.top { display: flex; gap: var(--s-2); }
+.iconButton {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-md);
+  border: 1px solid color-mix(in srgb, var(--text-2) 65%, var(--surface-2));
+  background: var(--surface-2);
+}
+.iconButton[aria-expanded="true"] { border-color: var(--accent); }
+
+/* The preview beside what's picked, so neither takes the sheet's full width. */
+.glance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s-2);
+  align-items: start;
+}
+.preview :global(.stat) { padding: var(--s-3); }
+.pickedCol { display: grid; gap: var(--s-1); }
+.picks { list-style: none; margin: 0; padding: 0; display: grid; }
+.pickChip {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--s-2);
-  min-height: 44px;
-  overflow-wrap: anywhere;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--s-1) 0 var(--s-2);
+  border-radius: var(--r-sm);
+  text-align: left;
+  font-size: var(--t-sm);
 }
-.pick input { width: 20px; height: 20px; flex: none; }
-.pick > span { display: grid; min-width: 0; }
+.pickChip:active, .pickChip:hover { background: var(--accent-soft); }
+.pickName { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.pickX { color: var(--text-3); font-size: 1.25rem; line-height: 1; }
+
+.more > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  cursor: pointer;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  list-style: none;
+}
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::before {
+  content: "›";
+  display: inline-block;
+  width: 1em;
+  margin-right: var(--s-2);
+  color: var(--text-3);
+  font-size: 1.15em;
+  text-align: center;
+  transition: transform var(--dur) var(--ease);
+}
+.more[open] > summary::before { transform: rotate(90deg); }
+
+.actions { margin-top: 0; }

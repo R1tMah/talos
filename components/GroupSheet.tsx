@@ -1,22 +1,26 @@
 "use client";
 
-import { useContext, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Sheet } from "@/components/FormSheet";
 import { GroupCard } from "@/components/GroupCard";
 import { GroupIcon } from "@/components/GroupIcon";
 import { GroupMemberOrder } from "@/components/GroupMemberOrder";
 import { IconPicker } from "@/components/IconPicker";
+import { PickedTrackers } from "@/components/PickedTrackers";
 import { StatsPicker } from "@/components/StatsPicker";
-import { TrackerPicker } from "@/components/TrackerPicker";
+import { TrackerTree } from "@/components/TrackerTree";
 import { cardStats } from "@/lib/cardStats";
 import { defaultGroupName } from "@/lib/defaultGroupName";
 import { defaultGroupStats } from "@/lib/defaultGroupStats";
 import { GroupCardDataContext } from "@/lib/GroupCardDataContext";
+import { GROUP_ICON_OPTIONS } from "@/lib/groupIconOptions";
+import type { GroupIconName } from "@/lib/groupIconNames";
 import { groupStats } from "@/lib/groupStats";
 import { keepMemberRows } from "@/lib/keepMemberRows";
 import { trackerPickerSections } from "@/lib/trackerPickerSections";
 import type { TrackerGroup } from "@/lib/trackerGroup";
 import type { GroupValues } from "@/lib/useGroupActions";
+import css from "./GroupSheet.module.css";
 
 /**
  * Creates a group, or edits one: its name and icon, which trackers are in it (picked from every
@@ -49,6 +53,13 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [confirmUngroup, setConfirmUngroup] = useState(false);
+  const [iconOpen, setIconOpen] = useState(false);
+  const iconButton = useRef<HTMLButtonElement>(null);
+  const iconPanel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (iconOpen) iconPanel.current?.querySelector("input")?.focus();
+  }, [iconOpen]);
 
   // A new group is named after its cards until the user types a name.
   const shownName = name ?? defaultGroupName(members.map(titleOf));
@@ -76,65 +87,86 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
   const shownStats = groupStats(members, rows, shownKeys);
   const statOptions = members.map((card) => ({ card, title: titleOf(card), stats: cardStats(card) })).filter((o) => o.stats.length);
 
+  const iconLabel = GROUP_ICON_OPTIONS[icon as GroupIconName]?.label ?? GROUP_ICON_OPTIONS.grid.label;
+  const fromOf = (card: string) => sections.flatMap((s) => s.trackers).find((t) => t.id === card)?.from ?? null;
+  const toggle = (card: string, on: boolean) => setMembers(on ? [...members.filter((m) => m !== card), card] : members.filter((m) => m !== card));
+
+  function closeIcons() {
+    setIconOpen(false);
+    iconButton.current?.focus();
+  }
+
   return (
     <Sheet title={editing ? "Edit group" : "New group"} onClose={onClose}>
-      <form onSubmit={(e) => {
+      <form className={css.form} onSubmit={(e) => {
         e.preventDefault();
         if (valid) void run(() => onSave({ name: shownName.trim(), icon, memberIds, rows: keepMemberRows(rows, memberIds) }));
       }}>
-        <div className="field">
-          <label className="label" htmlFor="group-name">Name</label>
-          <input id="group-name" className="input" maxLength={40} value={shownName} onChange={(e) => setName(e.target.value)} />
+        <div className={css.top}>
+          <button ref={iconButton} type="button" className={css.iconButton} aria-label={`Icon: ${iconLabel}. Change`}
+            aria-expanded={iconOpen} onClick={() => (iconOpen ? closeIcons() : setIconOpen(true))}>
+            <GroupIcon name={icon} size={22} />
+          </button>
+          <label className="visually-hidden" htmlFor="group-name">Name</label>
+          <input id="group-name" className="input" maxLength={40} placeholder="Group name" value={shownName} onChange={(e) => setName(e.target.value)} />
         </div>
 
-        <div className="field">
-          <span className="label" id="group-icon-label">Icon</span>
-          <IconPicker value={icon} onChange={setIcon} labelId="group-icon-label" />
-        </div>
-
-        {data && members.length > 0 && (
-          <div className="field">
-            <span className="label">On Home</span>
-            {/* A picture of the card: it isn't a link while it's only a preview. */}
-            <div className="grid-2" inert>
-              <GroupCard group={{ id: initial.group?.id ?? "new", memberIds, rows: keepMemberRows(rows, memberIds) }}
-                data={data} title={shownName.trim() || "Group"} icon={<GroupIcon name={icon} />} />
-            </div>
+        {iconOpen && (
+          // The picker's own Escape closes its list; one more puts it away.
+          <div ref={iconPanel}
+            onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeIcons(); } }}
+            onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIconOpen(false); }}>
+            <span className="visually-hidden" id="group-icon-label">Icon</span>
+            <IconPicker value={icon} onChange={(next) => { setIcon(next); closeIcons(); }} labelId="group-icon-label" />
           </div>
         )}
 
-        <div className="field">
-          <span className="label">Trackers</span>
-          {sections.length === 0 && <span className="faint">No trackers to group.</span>}
-          <TrackerPicker sections={sections} picked={new Set(members)}
-            onToggle={(card, on) => setMembers(on ? [...members.filter((m) => m !== card), card] : members.filter((m) => m !== card))} />
-          {!editing && members.length < 2 && <span className="faint">Pick at least two.</span>}
-        </div>
-
-        {members.length > 0 && (
-          <div className="field">
-            <span className="label" id="group-order-label">Order in the group</span>
-            <GroupMemberOrder members={members} titleOf={titleOf} onChange={setMembers} labelId="group-order-label" />
+        {members.length > 0 ? (
+          <div className={css.glance}>
+            {data && (
+              // A picture of the card: it isn't a link while it's only a preview.
+              <div className={css.preview} inert aria-hidden="true">
+                <GroupCard group={{ id: initial.group?.id ?? "new", memberIds, rows: keepMemberRows(rows, memberIds) }}
+                  data={data} title={shownName.trim() || "Group"} icon={<GroupIcon name={icon} />} compact />
+              </div>
+            )}
+            <div className={css.pickedCol}>
+              <PickedTrackers members={members} titleOf={titleOf} fromOf={fromOf} onRemove={(card) => toggle(card, false)} />
+              {!editing && members.length === 1 && <span className="faint" style={{ fontSize: "var(--t-xs)" }}>Pick one more.</span>}
+            </div>
           </div>
+        ) : (
+          <p className="faint" style={{ margin: 0, fontSize: "var(--t-sm)" }}>
+            {sections.length ? (editing ? "Pick at least one tracker." : "Pick at least two trackers.") : "No trackers to group."}
+          </p>
+        )}
+
+        {sections.length > 0 && <TrackerTree sections={sections} picked={new Set(members)} onToggle={toggle} startOpen={!editing && members.length < 2} />}
+
+        {members.length > 1 && (
+          <details className={css.more}>
+            <summary id="group-order-label">Order in the group</summary>
+            <GroupMemberOrder members={members} titleOf={titleOf} onChange={setMembers} labelId="group-order-label" />
+          </details>
         )}
 
         {statOptions.length > 0 && (
-          <div className="field">
-            <span className="label">Stats on the Home card</span>
+          <details className={css.more}>
+            <summary>Stats on the Home card</summary>
             <StatsPicker options={statOptions}
               value={shownStats.customized ? shownStats.stats : null}
               defaults={defaultGroupStats(members)}
               onChange={(next) => setRows(next ? { stats: next } : {})}
               lead="The card's big number" />
-          </div>
+          </details>
         )}
 
         <p className="faint" style={{ fontSize: "var(--t-xs)", margin: 0 }}>
           Grouping only changes where trackers are shown. Nothing is moved or deleted.
         </p>
-        {error && <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)" }}>Couldn’t save. Try again.</p>}
+        {error && <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>Couldn’t save. Try again.</p>}
 
-        <div className="sheet-actions">
+        <div className={`sheet-actions ${css.actions}`}>
           {onUngroup && (confirmUngroup ? (
             <button type="button" className="btn" disabled={busy} onClick={() => void run(onUngroup)}>Confirm: ungroup</button>
           ) : (

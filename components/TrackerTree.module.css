@@ -1,0 +1,83 @@
+.picker { display: grid; gap: var(--s-1); }
+.picker :global(.input)::-webkit-search-cancel-button { cursor: pointer; }
+
+.tree, .tree ul { list-style: none; margin: 0; padding: 0; }
+.tree {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+.section + .section { border-top: 1px solid var(--border); }
+.section, .tracker { outline: none; }
+
+/* Rows stay a full tap tall, with tight type so a closed tree is short. */
+.row, .tracker {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--tap);
+  padding: 0 var(--s-3);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.section:focus-visible > .row, .tracker:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.row { font-size: var(--t-sm); font-weight: 600; }
+.row:active, .tracker:active { background: var(--accent-soft); }
+
+.chevron {
+  display: inline-block;
+  width: 1em;
+  color: var(--text-3);
+  font-size: 1.15em;
+  line-height: 1;
+  text-align: center;
+  transition: transform var(--dur) var(--ease);
+}
+.section[aria-expanded="true"] > .row .chevron { transform: rotate(90deg); }
+.sectionName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.count { color: var(--text-3); font-weight: 400; }
+.picked {
+  margin-left: auto;
+  flex: none;
+  padding: 2px var(--s-2);
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--t-xs);
+  font-weight: 500;
+}
+
+.tracker { padding-left: calc(var(--s-3) + 1em + var(--s-2)); }
+.check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--text-3);
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.tracker[aria-checked="true"] .check { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.title { display: grid; min-width: 0; }
+
+.mark { background: none; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.empty { margin: 0; padding: var(--s-2) var(--s-1); font-size: var(--t-sm); }
+
+.box { position: relative; }
+.box :global(.input) { padding-right: var(--tap); }
+.toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: 100%;
+  color: var(--text-3);
+  font-size: 1.3rem;
+}
+.toggle > span { display: inline-block; transform: rotate(90deg); transition: transform var(--dur) var(--ease); }
+.toggle[aria-expanded="true"] > span { transform: rotate(-90deg); }

@@ -49,9 +49,9 @@ export const HOW_TALOS_WORKS: HowSection[] = [
     id: "dashboard",
     title: "Editing your dashboard",
     body: [
-      "On Home, tap Edit dashboard. Drag a card, or use its arrows, to reorder. Move a card to Once in a while to fold away something you check only now and then. It keeps working in Chat and by hand. Tap Save to keep your changes, Cancel to drop them, or Restore defaults to start over.",
+      "On Home, tap Edit dashboard. Your cards keep their stats while you edit. Drag a card by its handle to reorder it, or open its ⋯ menu to move it earlier or later, pick which stats it shows, or move it to Once in a while to fold away something you check only now and then. It keeps working in Chat and by hand. Tap Done to keep your changes, or Cancel to drop all of them.",
       "To hide a tracker you don't use, go to Settings > Trackers and switch it to Hidden. It leaves your dashboard, Chat stops logging to it, and your history stays. Hidden trackers wait in the Hidden trackers list at the bottom of Home: while editing the dashboard, tap Dashboard or Once in a while to bring one back, or switch it to Shown in Settings > Trackers.",
-      "To group trackers, tap Edit dashboard, then Create group (or drag one card onto another), pick the trackers, name it and choose an icon. Open a group and tap Edit group to rename it, change its icon, add or remove trackers, put them in the order you want, or choose which rows show on its Home card. Ungroup puts every tracker back on Home as its own card, and it stays that way. A tracker can be in one group at a time.",
+      "To group trackers, tap Edit dashboard, then Create group (or Add to group in a card's ⋯ menu), tick the trackers, name it and choose an icon. A tracker that's already in another group moves to the new one. Use Edit group, in the ⋯ menu or on the group's page, to rename it, change its icon, add or remove trackers, drag them into the order you want, or choose which stats show on its Home card. Ungroup puts every tracker back on Home as its own card, and it stays that way. A tracker can be in one group at a time.",
       "Settings > Talos > Dashboard cards picks which rows each card shows.",
     ],
   },

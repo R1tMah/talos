@@ -56,6 +56,7 @@ export function TabBar() {
         const dot = live || (href === "/settings" && settingsDot);
         return (
           <Link
+            prefetch={false}
             key={href}
             href={href}
             className={`${primary ? "primary" : ""}${live ? " live" : ""}${href === "/finances" ? " tab-finances" : ""}`}

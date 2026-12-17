@@ -105,6 +105,7 @@ describe("TabBar double-tap active tab refresh", () => {
   it("puts Home first, highlights it on tracker pages and keeps Chat next", async () => {
     hooks.pathname = "/tabs/weight";
     const links = await renderTabBar();
+    for (const link of links) expect(link.props).toMatchObject({ prefetch: false });
     expect(links[0].props).toMatchObject({ href: "/tabs", "aria-current": "page" });
     expect(links[1].props.href).toBe("/chat");
   });

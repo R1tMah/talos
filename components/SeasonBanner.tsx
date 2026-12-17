@@ -33,7 +33,7 @@ export function SeasonBanner({ onDismissed }: { onDismissed: () => void | Promis
   return (
     <section className="card season-banner" aria-label="Create your season">
       <div className="season-banner-top">
-        <Link href="/tabs/long-term/new" className="season-banner-copy" onClick={tap}>
+        <Link prefetch={false} href="/tabs/long-term/new" className="season-banner-copy" onClick={tap}>
           <span className="season-banner-title">Life happens in seasons.</span>
           <span className="season-banner-sub">Each chapter of your life has its own priorities. Write down what matters now, then add dated reflections as things unfold. Start with guided goals or write freely.</span>
         </Link>
@@ -48,7 +48,7 @@ export function SeasonBanner({ onDismissed }: { onDismissed: () => void | Promis
           <IconX size={16} />
         </button>
       </div>
-      <Link href="/tabs/long-term/new" className="btn btn-primary btn-block season-banner-cta" onClick={tap}>
+      <Link prefetch={false} href="/tabs/long-term/new" className="btn btn-primary btn-block season-banner-cta" onClick={tap}>
         Start a season
       </Link>
     </section>

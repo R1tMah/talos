@@ -221,7 +221,7 @@ export default function TabsPage() {
                     </button>
                   </span>
                 ) : (
-                  <Link href={t.href} className="hidden-tracker-link" aria-label={`Open ${t.label}`}><IconChevron /></Link>
+                  <Link prefetch={false} href={t.href} className="hidden-tracker-link" aria-label={`Open ${t.label}`}><IconChevron /></Link>
                 )}
               </div>
             ))}
@@ -239,12 +239,12 @@ export default function TabsPage() {
           season={cards ? pickKeyedRows("longterm", cards, [{ key: "current", label: "Current", value: seasons.current }])[0]?.value ?? null : null}
         />
       )}
-      {seasonsRead === "failed" && <Link className="btn" href="/tabs/long-term">Open Seasons <IconChevron /></Link>}
+      {seasonsRead === "failed" && <Link prefetch={false} className="btn" href="/tabs/long-term">Open Seasons <IconChevron /></Link>}
       {seasons?.count === 0 && onboarding?.seasonBannerDismissed && (
-        <Link className="btn" href="/tabs/long-term/new">Start a season <IconChevron /></Link>
+        <Link prefetch={false} className="btn" href="/tabs/long-term/new">Start a season <IconChevron /></Link>
       )}
       {showSeasonBanner && <SeasonBanner onDismissed={refreshOnboarding} />}
-      <Link className="btn btn-primary btn-block" href="/chat">
+      <Link prefetch={false} className="btn btn-primary btn-block" href="/chat">
         <IconChat size={20} /> Log with Chat
       </Link>
       <Reminders />

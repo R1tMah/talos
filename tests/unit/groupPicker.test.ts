@@ -33,7 +33,7 @@ describe("the group sheet's list of trackers", () => {
     expect(fresh[0].trackers[0]).toEqual({ id: "weight", title: "Weight", from: "Fitness" });
     expect(fresh[2].trackers[0].from).toBeNull();
     const editingGym = sections(B);
-    expect(editingGym[0]).toEqual({ key: `group:${B}`, label: "In this group", own: true, trackers: [{ id: "lifts", title: "Lifts", from: null }] });
+    expect(editingGym[0]).toEqual({ key: `group:${B}`, label: "In this group", name: "Gym", own: true, trackers: [{ id: "lifts", title: "Lifts", from: null }] });
     expect(editingGym[1].trackers[0].from).toBe("Fitness");
   });
 

@@ -12,6 +12,8 @@ export interface PickerTracker {
 export interface PickerSection {
   key: string;
   label: string;
+  /** What search matches the section by, when not its label: a group's own name. */
+  name?: string;
   /** The group being edited: a tracker unpicked here goes back to the dashboard as its own card. */
   own?: boolean;
   trackers: PickerTracker[];
@@ -35,8 +37,8 @@ export function trackerPickerSections({ offered, groups, order, customJournalIds
   const take = (ids: readonly string[], from: string | null) => ids.filter((id) => left.delete(id)).map((id) => ({ id, title: titleOf(id), from }));
   const own = groups.filter((g) => g.id === editing);
   const sections: PickerSection[] = [
-    ...own.map((g) => ({ key: `group:${g.id}`, label: "In this group", own: true, trackers: take(g.memberIds, null) })),
-    ...groups.filter((g) => g.id !== editing).map((g) => ({ key: `group:${g.id}`, label: `In ${g.name}`, trackers: take(g.memberIds, g.name) })),
+    ...own.map((g) => ({ key: `group:${g.id}`, label: "In this group", name: g.name, own: true, trackers: take(g.memberIds, null) })),
+    ...groups.filter((g) => g.id !== editing).map((g) => ({ key: `group:${g.id}`, label: `In ${g.name}`, name: g.name, trackers: take(g.memberIds, g.name) })),
   ];
   const { main, once } = sectionsWith(order, [...groups], customJournalIds);
   const dashboard = take(main, null);

@@ -1,0 +1,35 @@
+/**
+ * Other words a tracker is found by in the group sheet's search, by card id: what people call it
+ * when that isn't in its title. They match at the start of a word, after title matches.
+ */
+export const TRACKER_SEARCH_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  weight: ["scale", "body", "bodyweight"],
+  lifts: ["gym", "workout", "strength"],
+  nutrition: ["nutrition", "calories", "kcal", "protein", "macros", "meals", "diet"],
+  meals: ["food", "nutrition", "recipes"],
+  foods: ["nutrition", "ingredients"],
+  runs: ["running", "cardio", "miles"],
+  applications: ["jobs", "recruiting", "apply"],
+  callbacks: ["interviews", "recruiting", "jobs"],
+  leetcode: ["lc", "coding", "algorithms", "dsa", "problems"],
+  sysdesign: ["sd", "architecture", "interviews"],
+  aiassisted: ["ai"],
+  behavioral: ["interviews", "stories", "star"],
+  "resume-base": ["cv"],
+  "resume-bank": ["resume", "cv", "bullets"],
+  "resume-templates": ["resume", "cv"],
+  "resume-files": ["resume", "cv"],
+  personal: ["journal", "diary"],
+  journal: ["journal", "diary"],
+  content: ["journal", "writing", "posts"],
+  experiences: ["experiences", "ideas"],
+  "experiences-done": ["recommendations", "memories"],
+  chess: ["games", "rating"],
+  learning: ["study", "courses"],
+  reminders: ["remind"],
+  letters: ["future", "time capsule"],
+  "letters-opened": ["letters", "time capsule"],
+  portfolio: ["portfolio", "projects"],
+  "portfolio-timeline": ["portfolio"],
+  "portfolio-experience": ["portfolio", "work"],
+};

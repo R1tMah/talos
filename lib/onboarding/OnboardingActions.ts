@@ -1,3 +1,4 @@
+import type { DashboardDraftState } from "@/lib/DashboardDraftState";
 import type { ConnectResult } from "@/lib/extension/connectExtension";
 import type { SettingsResult } from "@/lib/settingsData";
 import type { DeviceState } from "@/lib/push/deviceState";
@@ -14,6 +15,11 @@ export interface OnboardingActions {
   store: OnboardingStore;
   /** The tab picker's save; false when a tab didn't save. */
   saveTabs(picked: readonly string[]): Promise<boolean>;
+  /**
+   * The dashboard step's Continue: saves the edit (the editor's Done), or in the preview drops it,
+   * so nothing reaches the owner's real dashboard. False when it didn't save.
+   */
+  saveDashboard(dash: DashboardDraftState): Promise<boolean>;
   setTargets(calories: number, protein: number): Promise<SettingsResult>;
   setTimezone(timezone: string): Promise<unknown>;
   /** Asks for permission and subscribes this device. */

@@ -10,6 +10,7 @@ export const realOnboardingActions: OnboardingActions = {
   preview: false,
   store: onboardingStore,
   saveTabs: (picked) => saveStartingTabs(picked),
+  saveDashboard: (dash) => dash.done(),
   setTargets: (calories, protein) => settingsApi.setTargets(calories, protein),
   setTimezone: (timezone) => settingsApi.update({ timezone }),
   enablePush: () => subscribePush(),

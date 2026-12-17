@@ -26,11 +26,12 @@ beforeEach(() => {
 });
 
 describe("previousScreen", () => {
-  it("goes back one screen at a time on a phone: intent ← text_size ← tabs ← targets ← notifications ← laptop", () => {
+  it("goes back one screen at a time on a phone: intent ← text_size ← tabs ← dashboard ← targets ← notifications ← laptop", () => {
     expect(previousScreen("intent", "phone", SHAPE)).toBeNull();
     expect(previousScreen("text_size", "phone", SHAPE)).toBe("intent");
     expect(previousScreen("tabs", "phone", SHAPE)).toBe("text_size");
-    expect(previousScreen("targets", "phone", SHAPE)).toBe("tabs");
+    expect(previousScreen("dashboard", "phone", SHAPE)).toBe("tabs");
+    expect(previousScreen("targets", "phone", SHAPE)).toBe("dashboard");
     expect(previousScreen("notifications", "phone", SHAPE)).toBe("targets");
     expect(previousScreen("laptop", "phone", SHAPE)).toBe("notifications");
   });

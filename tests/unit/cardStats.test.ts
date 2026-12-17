@@ -102,8 +102,7 @@ describe("a group's card", () => {
   });
 
   it("on Home leads with a stat, not the number of trackers", () => {
-    const src = readFileSync(new URL("../../app/tabs/page.tsx", import.meta.url), "utf8");
-    const block = src.slice(src.indexOf("const groupCards"), src.indexOf("const notGrouped"));
+    const block = readFileSync(new URL("../../components/GroupCard.tsx", import.meta.url), "utf8");
     expect(block).toContain("groupStats(");
     expect(block).not.toMatch(/members\.length === 1 \? "tracker"/);
     expect(block).not.toMatch(/value=\{members\.length\}/);

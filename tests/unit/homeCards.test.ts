@@ -70,7 +70,7 @@ describe("picks made on the old Recruiting card", () => {
   });
 });
 
-describe("the registry matches the home page", () => {
+describe("the registry matches the rows Home builds", () => {
   it("card and row keys are unique", () => {
     const cards = HOME_CARDS.map((c) => c.key);
     expect(new Set(cards).size).toBe(cards.length);
@@ -78,9 +78,9 @@ describe("the registry matches the home page", () => {
   });
 
   it("every card has rows built on the page, with keys its entry names", () => {
-    const src = readFileSync(new URL("../../app/tabs/page.tsx", import.meta.url), "utf8");
+    const src = readFileSync(new URL("../../lib/useCardRows.ts", import.meta.url), "utf8");
     for (const def of HOME_CARDS) {
-      // The rows sit in a `const <card>Rows` above the cards (a hyphen becomes camelCase); Seasons' are inline.
+      // The rows sit in a `const <card>Rows` in lib/useCardRows.ts (a hyphen becomes camelCase); Seasons' are inline.
       const name = def.key.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
       const start = src.indexOf(`const ${name}Rows`);
       expect(start >= 0 || def.key === "longterm", def.key).toBe(true);
@@ -91,7 +91,7 @@ describe("the registry matches the home page", () => {
   });
 
   it("every card on Home has its rows in rowsByCard, and every card with picks is a card", () => {
-    const src = readFileSync(new URL("../../app/tabs/page.tsx", import.meta.url), "utf8");
+    const src = readFileSync(new URL("../../lib/useCardRows.ts", import.meta.url), "utf8");
     const byCard = src.slice(src.indexOf("const rowsByCard"), src.indexOf("for (const j of customJournals)"));
     for (const c of GROUPABLE_CARDS) expect(byCard, c.id).toContain(c.id.includes("-") ? `"${c.id}":` : `${c.id}:`);
     const ids = new Set<string>(GROUPABLE_CARDS.map((c) => c.id));

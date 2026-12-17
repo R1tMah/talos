@@ -1,33 +1,48 @@
 "use client";
 
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Sheet } from "@/components/FormSheet";
+import { GroupCard } from "@/components/GroupCard";
+import { GroupIcon } from "@/components/GroupIcon";
+import { GroupMemberOrder } from "@/components/GroupMemberOrder";
 import { IconPicker } from "@/components/IconPicker";
-import { defaultGroupName } from "@/lib/defaultGroupName";
 import { StatsPicker } from "@/components/StatsPicker";
+import { TrackerPicker } from "@/components/TrackerPicker";
 import { cardStats } from "@/lib/cardStats";
+import { defaultGroupName } from "@/lib/defaultGroupName";
 import { defaultGroupStats } from "@/lib/defaultGroupStats";
+import { GroupCardDataContext } from "@/lib/GroupCardDataContext";
 import { groupStats } from "@/lib/groupStats";
 import { keepMemberRows } from "@/lib/keepMemberRows";
-import { moveDashboardCard } from "@/lib/moveDashboardCard";
+import { trackerPickerSections } from "@/lib/trackerPickerSections";
+import type { TrackerGroup } from "@/lib/trackerGroup";
 import type { GroupValues } from "@/lib/useGroupActions";
 
 /**
- * Creates a group, or edits one: name, icon, which cards are in it and in what order, and which
- * of its members' stats its Home card shows, in what order. `available` is every card that could be in
- * it, including cards in another group: picking one moves it here.
+ * Creates a group, or edits one: its name and icon, which trackers are in it (picked from every
+ * tracker, by where each is now: picking one from another group moves it), their switch order,
+ * and which of their stats its Home card shows. A live preview shows that card as Home will.
+ *
+ * `available` is every card that could be in it besides its members, including cards in other
+ * groups. `layout` (the order and groups as they stand) sorts them by where they are; without it
+ * they're one list. The preview and the "not on Home" filter need `GroupCardDataContext`: a card
+ * with no title there (archived) isn't offered, and an archived member stays in the group unseen.
  */
-export function GroupSheet({ titleOf, initial, available, onSave, onUngroup, onClose }: {
+export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngroup, onClose }: {
   titleOf: (card: string) => string;
   /** Omit the group to create one; `members` then starts the checklist. */
-  initial: { group?: { name: string; icon: string; rows: GroupValues["rows"] }; members: string[] };
+  initial: { group?: { id?: string; name: string; icon: string; rows: GroupValues["rows"] }; members: string[] };
   available: string[];
+  layout?: { order: string[]; groups: TrackerGroup[]; customJournalIds?: readonly string[] };
   onSave: (v: GroupValues) => Promise<boolean>;
   onUngroup?: () => Promise<boolean>;
   onClose: () => void;
 }) {
+  const data = useContext(GroupCardDataContext);
+  const onHome = (card: string) => !data || data.titleOf(card) !== undefined;
   const editing = !!initial.group;
-  const [members, setMembers] = useState(initial.members);
+  const [kept] = useState(() => initial.members.filter((m) => !onHome(m)));
+  const [members, setMembers] = useState(() => initial.members.filter(onHome));
   const [name, setName] = useState<string | null>(initial.group?.name ?? null);
   const [icon, setIcon] = useState(initial.group?.icon ?? "grid");
   const [rows, setRows] = useState<GroupValues["rows"]>(initial.group?.rows ?? {});
@@ -37,8 +52,12 @@ export function GroupSheet({ titleOf, initial, available, onSave, onUngroup, onC
 
   // A new group is named after its cards until the user types a name.
   const shownName = name ?? defaultGroupName(members.map(titleOf));
-  const valid = members.length >= 2 && shownName.trim().length > 0;
-  const addable = available.filter((id) => !members.includes(id));
+  const valid = members.length >= (editing ? 1 : 2) && shownName.trim().length > 0;
+  const memberIds = [...members, ...kept];
+  const offered = [...new Set([...initial.members, ...available])].filter(onHome);
+  const sections = layout
+    ? trackerPickerSections({ offered, groups: layout.groups, order: layout.order, customJournalIds: layout.customJournalIds, editing: initial.group?.id, titleOf })
+    : [{ key: "all", label: "Trackers", trackers: offered.map((id) => ({ id, title: titleOf(id), from: null })) }];
 
   async function run(action: () => Promise<boolean>) {
     if (busy) return;
@@ -51,16 +70,17 @@ export function GroupSheet({ titleOf, initial, available, onSave, onUngroup, onC
     }
   }
 
-  // Without Home's own-card picks at hand, a member of an older group with nothing picked is
-  // taken to show its first default row, as it does unless Settings changed that card.
-  const shownStats = groupStats(members, rows, (card) => cardStats(card).filter((r) => r.on).map((r) => r.key));
+  // Without Home's card data, a member of an older group with nothing picked is taken to show its
+  // first default row, as it does unless Settings changed that card.
+  const shownKeys = data?.ownKeys ?? ((card: string) => cardStats(card).filter((r) => r.on).map((r) => r.key));
+  const shownStats = groupStats(members, rows, shownKeys);
   const statOptions = members.map((card) => ({ card, title: titleOf(card), stats: cardStats(card) })).filter((o) => o.stats.length);
 
   return (
     <Sheet title={editing ? "Edit group" : "New group"} onClose={onClose}>
       <form onSubmit={(e) => {
         e.preventDefault();
-        if (valid) void run(() => onSave({ name: shownName.trim(), icon, memberIds: members, rows: keepMemberRows(rows, members) }));
+        if (valid) void run(() => onSave({ name: shownName.trim(), icon, memberIds, rows: keepMemberRows(rows, memberIds) }));
       }}>
         <div className="field">
           <label className="label" htmlFor="group-name">Name</label>
@@ -72,31 +92,29 @@ export function GroupSheet({ titleOf, initial, available, onSave, onUngroup, onC
           <IconPicker value={icon} onChange={setIcon} labelId="group-icon-label" />
         </div>
 
-        <div className="field">
-          <span className="label">In this group (switch order)</span>
-          {members.length === 0 && <span className="faint">Pick at least two cards.</span>}
-          {members.map((id, i) => (
-            <div key={id} style={{ display: "flex", alignItems: "center", gap: "var(--s-1)" }}>
-              <strong style={{ flex: 1 }}>{titleOf(id)}</strong>
-              <button type="button" className="btn btn-sm" aria-label={`Move ${titleOf(id)} earlier`} disabled={i === 0}
-                onClick={() => setMembers(moveDashboardCard(members, i, i - 1))}>↑</button>
-              <button type="button" className="btn btn-sm" aria-label={`Move ${titleOf(id)} later`} disabled={i === members.length - 1}
-                onClick={() => setMembers(moveDashboardCard(members, i, i + 1))}>↓</button>
-              <button type="button" className="btn btn-sm" aria-label={`Remove ${titleOf(id)} from the group`}
-                onClick={() => setMembers(members.filter((m) => m !== id))}>Remove</button>
+        {data && members.length > 0 && (
+          <div className="field">
+            <span className="label">On Home</span>
+            {/* A picture of the card: it isn't a link while it's only a preview. */}
+            <div className="grid-2" inert>
+              <GroupCard group={{ id: initial.group?.id ?? "new", memberIds, rows: keepMemberRows(rows, memberIds) }}
+                data={data} title={shownName.trim() || "Group"} icon={<GroupIcon name={icon} />} />
             </div>
-          ))}
+          </div>
+        )}
+
+        <div className="field">
+          <span className="label">Trackers</span>
+          {sections.length === 0 && <span className="faint">No trackers to group.</span>}
+          <TrackerPicker sections={sections} picked={new Set(members)}
+            onToggle={(card, on) => setMembers(on ? [...members.filter((m) => m !== card), card] : members.filter((m) => m !== card))} />
+          {!editing && members.length < 2 && <span className="faint">Pick at least two.</span>}
         </div>
 
-        {addable.length > 0 && (
+        {members.length > 0 && (
           <div className="field">
-            <span className="label">Add a card</span>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--s-1)" }}>
-              {addable.map((id) => (
-                <button key={id} type="button" className="chip" aria-label={`Add ${titleOf(id)} to the group`}
-                  onClick={() => setMembers([...members, id])}>+ {titleOf(id)}</button>
-              ))}
-            </div>
+            <span className="label" id="group-order-label">Order in the group</span>
+            <GroupMemberOrder members={members} titleOf={titleOf} onChange={setMembers} labelId="group-order-label" />
           </div>
         )}
 

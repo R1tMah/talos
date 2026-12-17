@@ -67,6 +67,7 @@ describe("a group's card", () => {
     expect(customized).toBe(false);
     expect(refs(defaultGroupStats(["weight", "nutrition"]))).toEqual(["weight.latest", "nutrition.calories", "weight.thisWeek", "nutrition.protein"]);
     expect(defaultGroupStats(["weight", "lifts", "nutrition", "runs", "chess"])).toHaveLength(4);
+    expect(refs(defaultGroupStats(["applications", "callbacks"]))).toEqual(["applications.total", "callbacks.interviews", "callbacks.oas"]);
   });
 
   it("falls back to each member's first row when none has stats (cards that only open a screen)", () => {

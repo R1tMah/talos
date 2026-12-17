@@ -9,7 +9,7 @@ import type { StatRef } from "./statRef";
 export function defaultGroupStats(members: string[]): StatRef[] {
   const queues = members.map((card) => {
     const rows = cardStats(card);
-    const keys = [...rows.filter((r) => r.headline), ...rows.filter((r) => r.on && !r.headline)].map((r) => r.key);
+    const keys = [...rows.filter((r) => r.headline), ...rows.filter((r) => r.on && !r.headline && !r.notInGroups)].map((r) => r.key);
     return keys.map((key) => ({ card, key }));
   });
   const out: StatRef[] = [];

@@ -11,6 +11,8 @@ export interface CardRowDef {
   on: boolean; // shown by default
   /** The card's big number. Off under it on its own card, it's what the card gives a group first. */
   headline?: true;
+  /** Shown on the card itself but left out of a group's defaults: too long for a shared card. */
+  notInGroups?: true;
 }
 
 export interface CardDef {
@@ -43,12 +45,12 @@ export const HOME_CARDS = [
   ] },
   { key: "applications", title: "Applications", rows: [
     { key: "total", label: "Applications", on: false, headline: true },
-    { key: "statuses", label: "Applications by status", on: true },
+    { key: "statuses", label: "Applications by status", on: true, notInGroups: true },
   ] },
   { key: "callbacks", title: "Callbacks", rows: [
     { key: "interviews", label: "Interviews", on: false, headline: true },
     { key: "oas", label: "Online assessments", on: true },
-    { key: "recruiter", label: "Recruiter calls", on: true },
+    { key: "recruiter", label: "Recruiter calls", on: true, notInGroups: true },
   ] },
   { key: "leetcode", title: "LeetCode", rows: [
     { key: "week", label: "Problems this week", on: false, headline: true },

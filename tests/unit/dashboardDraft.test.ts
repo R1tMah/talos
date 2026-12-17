@@ -123,9 +123,9 @@ it("archives a tracker, and restoring it puts its card on the Dashboard unless i
   expect(grouped.groups).toEqual(start.groups);
 });
 
-it("sets one card's stat picks, and back to defaults", () => {
+it("sets one card's stat picks in the order given, and back to defaults", () => {
   const next = setDraftCardRows({ ...start, homeCards: { lifts: ["last"] } }, "weight", ["lastWeek", "nope", "thisWeek"]);
-  expect(next.homeCards).toEqual({ lifts: ["last"], weight: ["thisWeek", "lastWeek"] });
+  expect(next.homeCards).toEqual({ lifts: ["last"], weight: ["lastWeek", "thisWeek"] });
   expect(setDraftCardRows(next, "weight", null).homeCards).toEqual({ lifts: ["last"] });
   const unread = { ...start, homeCards: null };
   expect(setDraftCardRows(unread, "weight", ["thisWeek"])).toBe(unread);

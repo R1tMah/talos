@@ -15,7 +15,6 @@ import { CONNECTOR_TOOLS } from "@/lib/connector/registry";
 import { ARCHITECT_MODEL } from "@/lib/learning/architect";
 import { TUTOR_MODEL } from "@/lib/learning/tutor";
 import { DEFAULT_MODELS } from "@/lib/mock/score";
-import { GROUPS } from "@/lib/tabGroups";
 import { ARCHIVABLE, CHAT_TABS, ONCE_IN_A_WHILE } from "@/lib/tabs";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
@@ -24,12 +23,11 @@ const read = (p: string) => readFileSync(`${ROOT}${p}`, "utf8");
 describe("about", () => {
   const keys = new Set(ABOUT_TABS.map((t) => t.key));
 
-  it("describes every tab in lib/tabs.ts and lib/tabGroups.ts (add new tabs to lib/about.ts)", () => {
+  it("describes every tab in lib/tabs.ts (add new tabs to lib/about.ts)", () => {
     const known = [
       ...ARCHIVABLE.map((t) => t.key),
       ...CHAT_TABS.map((t) => t.key),
       ...ONCE_IN_A_WHILE.map((t) => t.key),
-      ...Object.values(GROUPS).flatMap((g) => g.map((t) => t.key)),
     ];
     expect(known.filter((k) => !keys.has(k))).toEqual([]);
   });

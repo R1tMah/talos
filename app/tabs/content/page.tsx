@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
+import { JournalScreen } from "@/components/JournalScreen";
 
-// Retired built-in tab; old links land on Journals.
 export default function Page() {
-  redirect("/tabs/journals");
+  return <JournalScreen journal="content" />;
 }

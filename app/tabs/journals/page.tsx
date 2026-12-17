@@ -1,7 +1,7 @@
-import { groupTab } from "@/lib/tabGroups";
-import { Journals } from "./Journals";
+import { redirect } from "next/navigation";
+import { legacyHref } from "@/lib/legacyHref";
 
+// Journals was one screen with a switch (?tab=personal|work|content|<custom id>); each is a page now.
 export default async function Page({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
-  const tab = (await searchParams).tab;
-  return <Journals initial={groupTab("journals", tab)} initialRaw={typeof tab === "string" ? tab : null} />;
+  redirect(legacyHref("journals", await searchParams));
 }

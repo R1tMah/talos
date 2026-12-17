@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
+import { JournalScreen } from "@/components/JournalScreen";
 
-// Now a tab of Journals; old links land there.
 export default function Page() {
-  redirect("/tabs/journals?tab=personal");
+  return <JournalScreen journal="personal" />;
 }

@@ -5,19 +5,17 @@ import type { Feature } from "./features/Feature";
 export const ARCHIVABLE = [
   { key: "weight", label: "Weight", href: "/tabs/weight" },
   { key: "nutrition", label: "Nutrition", href: "/tabs/nutrition" },
-  { key: "leetcode", label: "LeetCode", href: "/tabs/interviews?tab=leetcode" },
+  { key: "leetcode", label: "LeetCode", href: "/tabs/leetcode" },
   { key: "runs", label: "Runs", href: "/tabs/runs" },
-  // These two live on the Recruiting page (lib/tabGroups.ts), one tab each.
-  { key: "applications", label: "Applications", href: "/tabs/recruiting?tab=applications" },
-  { key: "callbacks", label: "Callbacks", href: "/tabs/recruiting?tab=callbacks" },
-  // Personal lives on the Journals page (lib/tabGroups.ts), beside custom journals.
-  { key: "personal", label: "Personal Journal", href: "/tabs/journals?tab=personal" },
+  { key: "applications", label: "Applications", href: "/tabs/applications" },
+  { key: "callbacks", label: "Callbacks", href: "/tabs/callbacks" },
+  { key: "personal", label: "Personal Journal", href: "/tabs/personal" },
   { key: "talos", label: "Talos Improvements", href: "/settings/talos" }, // lives in Settings, not on Tabs
-  { key: "sysdesign", label: "System Design Mocks", href: "/tabs/interviews?tab=system-design" },
-  { key: "aiassisted", label: "AI-Assisted Mocks", href: "/tabs/interviews?tab=ai-assisted" },
+  { key: "sysdesign", label: "System Design Mocks", href: "/tabs/sysdesign" },
+  { key: "aiassisted", label: "AI-Assisted Mocks", href: "/tabs/aiassisted" },
   { key: "chess", label: "Chess", href: "/tabs/chess" },
   { key: "learning", label: "Learning", href: "/tabs/learning" },
-  { key: "behavioral", label: "Behavioral Mocks", href: "/tabs/interviews?tab=behavioral" },
+  { key: "behavioral", label: "Behavioral Mocks", href: "/tabs/behavioral" },
   { key: "experiences", label: "Recommendations", href: "/tabs/experiences" },
 ] as const;
 

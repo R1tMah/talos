@@ -12,7 +12,7 @@ import type { JobTarget } from "@/lib/resumeData";
 import { showToast } from "@/lib/undo";
 import { useOwnerList } from "@/lib/useOwnerList";
 
-const LIST = "/tabs/recruiting?tab=applications";
+const LIST = "/tabs/applications";
 
 /**
  * Everything about a job but its job description, from its page: company, position, date,

@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
+import { LiftsScreen } from "@/components/LiftsScreen";
 
-// Lifts lives in Weight (Weight | Lifts); old links land there.
 export default function Page() {
-  redirect("/tabs/weight?tab=lifts");
+  return <LiftsScreen />;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { DataTable } from "@/components/DataTable";
 import { IconChevron } from "@/components/Icons";
 import { LiftChart, type LiftPoint } from "@/components/LiftChart";
@@ -42,11 +42,11 @@ function choices(sets: LiftSet[]): Choice[] {
 }
 
 /**
- * Lifts, the second half of the Nutrition page (Nutrition | Lifts), from Liftoff exports (Import here, or paste into Chat). Search or pick an exercise to
+ * Lifts, from Liftoff exports (Import here, or paste into Chat). Search or pick an exercise to
  * see its estimated 1RM over time (weight × (1 + reps ÷ 30), each session's best set), or most
  * reps for bodyweight work; then every session, week by week.
  */
-export function LiftsScreen({ switcher }: { switcher?: ReactNode }) {
+export function LiftsScreen() {
   const { sets, failed, reload } = useWorkoutLog();
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
@@ -72,8 +72,7 @@ export function LiftsScreen({ switcher }: { switcher?: ReactNode }) {
   if (!sets) {
     return failed ? (
       <main className="screen">
-        <ScreenHeader title="Nutrition" back="/tabs" />
-        {switcher}
+        <ScreenHeader title="Lifts" back="/tabs" />
         <p role="alert" className="muted">
           Failed.{" "}
           <button type="button" className="btn btn-sm" onClick={reload}>
@@ -89,8 +88,7 @@ export function LiftsScreen({ switcher }: { switcher?: ReactNode }) {
   if (!sets.length) {
     return (
       <main className="screen">
-        <ScreenHeader title="Nutrition" back="/tabs" right={importButton} />
-      {switcher}
+        <ScreenHeader title="Lifts" back="/tabs" right={importButton} />
         <div className="card pad">
           <p style={{ margin: 0 }}>No lifts yet.</p>
           <p className="faint" style={{ fontSize: "var(--t-sm)", margin: "6px 0 var(--s-3)" }}>
@@ -115,8 +113,7 @@ export function LiftsScreen({ switcher }: { switcher?: ReactNode }) {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Nutrition" back="/tabs" right={importButton} />
-      {switcher}
+      <ScreenHeader title="Lifts" back="/tabs" right={importButton} />
       {notice && (
         <p role="status" className="muted" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
           {notice}

@@ -44,7 +44,6 @@ type ExportKey = import("@/lib/exports").ExportKey;
 const { copyText, toCsv, toMarkdown } = await import("@/lib/exportTab");
 const { FEATURES } = await import("@/lib/features/Feature");
 const { tabLabel } = await import("@/lib/tabs");
-const { GROUPS } = await import("@/lib/tabGroups");
 
 
 const at = (d: string) => `${d}T14:30:00Z`;
@@ -124,10 +123,10 @@ const sheetCopy = async (k: ExportKey, option?: boolean) => {
 function buttons() {
   const src = execSync("grep -rhoE '<ExportButton tab=[^ ]+' app components").toString();
   const tabs = new Set([...src.matchAll(/tab="(\w+)"/g)].map((m) => m[1]));
-  // Notepad's button is tab={kind}: each NotepadScreen names its kind, and Journals' comes from its group.
+  // Notepad's button is tab={kind}: each NotepadScreen names its kind, and JournalScreen's is its journal.
   const kinds = execSync(`grep -rhoE 'NotepadScreen kind="[a-z]+"' app components`).toString();
   for (const m of kinds.matchAll(/kind="(\w+)"/g)) tabs.add(m[1]);
-  for (const t of GROUPS.journals) if (readFileSync("app/tabs/journals/Journals.tsx", "utf8").includes("kind={kind}")) tabs.add(t.key);
+  if (readFileSync("components/JournalScreen.tsx", "utf8").includes("kind={journal}")) tabs.add("personal");
   return tabs;
 }
 

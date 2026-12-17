@@ -14,7 +14,7 @@ import s from "./bank.module.css";
 
 export const fieldsLabel = (f: EntryFieldsTex) => entryLabel({ kind: f.kind, title: f.title ?? null, org: f.org ?? null });
 
-/** Recruiting › Resume's Base section, open on one template. */
+/** The Resume Base tracker, open on one template. */
 export const baseHref = (templateId: string) => resumeHref("base", templateId);
 
 type Proposal = ReturnType<typeof baseFromDraft> & { template: TemplateRow; draft: Draft; blockers: CopyBlocker[]; bank: Bank };

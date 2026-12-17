@@ -298,7 +298,7 @@ describe("week status card", () => {
         weight: { avgLb: 171.2, entries: 4 },
         nutrition: { daysLogged: 5, avgCalories: 2050, avgProtein: 158.4, calTarget: 2200, proteinTarget: 160 },
         gym: { workouts: 3, daysTrained: 3 },
-        recruiting: { applications: 2, callbacks: 1, href: "/tabs/recruiting?tab=applications" },
+        recruiting: { applications: 2, callbacks: 1, href: "/tabs/applications" },
         leetcode: { attempts: 4, problems: 3 },
         spending: { total: 48.75, entries: 3 },
       },
@@ -313,7 +313,7 @@ describe("week status card", () => {
     const card = filtered.cards[0] as Extract<ChatCard, { kind: "week_status" }>;
     expect(card.leetcode).toBeUndefined();
     expect(card.spending).toBeUndefined();
-    expect(card.recruiting).toEqual({ applications: 2, href: "/tabs/recruiting?tab=applications" });
+    expect(card.recruiting).toEqual({ applications: 2, href: "/tabs/applications" });
 
     // Both applications and callbacks archived omits recruiting altogether.
     const bothArchived = await run(
@@ -335,7 +335,7 @@ describe("week status card", () => {
       weight: null,
       nutrition: null,
       gym: null,
-      recruiting: { href: "/tabs/recruiting?tab=applications" },
+      recruiting: { href: "/tabs/applications" },
       leetcode: null,
       spending: null,
     });
@@ -569,7 +569,7 @@ describe("StatusCard UI and Chat placeholder", () => {
           weight: { avgLb: 171.2, entries: 4 },
           nutrition: { daysLogged: 5, avgCalories: 2050, avgProtein: 158.4, calTarget: 2200, proteinTarget: 160 },
           gym: { workouts: 3, daysTrained: 3 },
-          recruiting: { applications: 2, callbacks: 1, href: "/tabs/recruiting?tab=applications" },
+          recruiting: { applications: 2, callbacks: 1, href: "/tabs/applications" },
           leetcode: undefined,
           spending: undefined,
         },
@@ -580,7 +580,7 @@ describe("StatusCard UI and Chat placeholder", () => {
     expect(html).toContain("3 workouts · 3 of 7 days");
     expect(html).toContain("2 applications · 1 callback");
     expect(html).toContain('href="/tabs/lifts"');
-    expect(html).toContain('href="/tabs/recruiting?tab=applications"');
+    expect(html).toContain('href="/tabs/applications"');
     expect(html).not.toContain("LeetCode");
     expect(html).not.toContain("Spending");
     expect(html.replace(/<[^>]+>/g, " ")).not.toMatch(advice);

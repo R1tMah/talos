@@ -15,7 +15,7 @@ export default function LoggingSettingsPage() {
       {({ data, run }) => (
         <>
           <div className="card list">
-            <SettingsRow label="Saved meals" value={String(data.savedMeals)} href="/tabs/nutrition?view=meals" />
+            <SettingsRow label="Saved meals" value={String(data.savedMeals)} href="/tabs/nutrition/meals" />
             <SettingsRow label="Context blurb" value={data.contextBlurb ? `${data.contextBlurb.length} chars` : "Empty"} onClick={() => setEditing(true)} />
           </div>
 

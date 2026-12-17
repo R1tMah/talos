@@ -1,7 +1,7 @@
 "use client";
 
 import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DataTable } from "@/components/DataTable";
 import { ApplicationsImport } from "@/components/ApplicationsImport";
 import { ApplyReminders } from "@/components/ApplyReminders";
@@ -25,8 +25,7 @@ import { countBy } from "@/lib/stats";
 import { statusColor } from "@/lib/statusColor";
 import { useOwnerList } from "@/lib/useOwnerList";
 
-/** The Applications tab of Recruiting. `switcher` is the Applications | Callbacks control. */
-export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
+export function ApplicationsScreen() {
   const { data, failed, reload } = useApplicationsData();
   // The paperclip on rows with attachments; read again whenever the list reloads.
   const attachments = useAttachmentCounts(data);
@@ -41,7 +40,7 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
     if (q.get("add") !== "1") return;
     setPrefill({ company: q.get("company") ?? undefined, position: q.get("position") ?? undefined });
     setAdding(true);
-    // Drop the prefill from the URL (so a refresh doesn't reopen the form); keep ?tab.
+    // Drop the prefill from the URL, so a refresh doesn't reopen the form.
     for (const k of ["add", "company", "position"]) q.delete(k);
     window.history.replaceState(null, "", `${window.location.pathname}${q.size ? `?${q}` : ""}`);
   }, []);
@@ -76,8 +75,7 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
   if (!data) {
     return failed ? (
       <main className="screen">
-        <ScreenHeader title="Recruiting" back="/tabs" />
-        {switcher}
+        <ScreenHeader title="Applications" back="/tabs" />
         <p role="alert" className="muted">
           Failed.{" "}
           <button type="button" className="btn btn-sm" onClick={reload}>
@@ -92,8 +90,7 @@ export function ApplicationsScreen({ switcher }: { switcher?: ReactNode }) {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Recruiting" back="/tabs" right={<><ArchiveButton tab="applications" /><ExportButton tab="applications" /></>} />
-      {switcher}
+      <ScreenHeader title="Applications" back="/tabs" right={<><ArchiveButton tab="applications" /><ExportButton tab="applications" /></>} />
       <ArchivedBar tab="applications" />
       <ApplyReminders variant="list" />
       <JdSearch refresh={data} />

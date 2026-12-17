@@ -2,7 +2,7 @@
 
 import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { DataTable } from "@/components/DataTable";
 import { ExportButton } from "@/components/ExportButton";
 import { FormSheet } from "@/components/FormSheet";
@@ -12,10 +12,9 @@ import { IconChat } from "@/components/Icons";
 import { Fab, ScreenHeader, StatusPill } from "@/components/ui";
 import { fmtDay, logicalToday } from "@/lib/date";
 import { callbacksApi, useCallbacks } from "@/lib/callbacksData";
-import { CALLBACK_FIELDS, callbackOf, validateCallback } from "../callbacks/fields";
+import { CALLBACK_FIELDS, callbackOf, validateCallback } from "@/app/tabs/callbacks/fields";
 
-/** The Callbacks tab of Recruiting. `switcher` is the Applications | Callbacks control. */
-export function CallbacksScreen({ switcher }: { switcher?: ReactNode }) {
+export function CallbacksScreen() {
   const router = useRouter();
   const { data, failed, reload } = useCallbacks();
   const [adding, setAdding] = useState(false);
@@ -24,8 +23,7 @@ export function CallbacksScreen({ switcher }: { switcher?: ReactNode }) {
   if (!data) {
     return failed ? (
       <main className="screen">
-        <ScreenHeader title="Recruiting" back="/tabs" />
-        {switcher}
+        <ScreenHeader title="Callbacks" back="/tabs" />
         <p role="alert" className="muted">
           Failed.{" "}
           <button type="button" className="btn btn-sm" onClick={reload}>
@@ -48,8 +46,7 @@ export function CallbacksScreen({ switcher }: { switcher?: ReactNode }) {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Recruiting" back="/tabs" right={<><ArchiveButton tab="callbacks" /><ExportButton tab="callbacks" /></>} />
-      {switcher}
+      <ScreenHeader title="Callbacks" back="/tabs" right={<><ArchiveButton tab="callbacks" /><ExportButton tab="callbacks" /></>} />
       <ArchivedBar tab="callbacks" />
       <SummaryStrip
         items={[

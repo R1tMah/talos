@@ -78,7 +78,7 @@ export async function readWeekStatus(ctx: Pick<Ctx, "db" | "today" | "archived" 
     if (showApps || showCbs) {
       const applications = showApps ? (num(tw.applications_sent_count) ?? 0) : undefined;
       const callbacks = showCbs ? list(tw.callbacks).length : undefined;
-      const href = showApps ? "/tabs/recruiting?tab=applications" : "/tabs/recruiting?tab=callbacks";
+      const href = showApps ? "/tabs/applications" : "/tabs/callbacks";
       card.recruiting = (applications ?? 0) > 0 || (callbacks ?? 0) > 0
         ? {
             href,

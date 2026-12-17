@@ -605,7 +605,7 @@ function BankSearch({ refresh }: { refresh: unknown }) {
 // ---- Page -----------------------------------------------------------------------------------
 
 /**
- * A part of Recruiting › Resume (app/tabs/resume/ResumeTab.tsx), inside its screen: "bank" is the entries, bullets,
+ * A part of the Resume trackers (components/resume/ResumeTab.tsx), inside its screen: "bank" is the entries, bullets,
  * skill lines and search; "templates" is each template's preamble, header, skills opening and
  * section order, plus Add template.
  */

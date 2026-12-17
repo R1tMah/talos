@@ -89,8 +89,8 @@ function CountLine({ label, counts, order }: { label: string; counts?: Record<st
   );
 }
 
-/** LeetCode, one of the Interviews screens (opened from the Interviews hub; back goes there). */
-export function LeetCodeScreen({ back = "/tabs/recruiting?tab=interviews" }: { back?: string }) {
+
+export function LeetCodeScreen({ back = "/tabs" }: { back?: string }) {
   const { data, failed, reload } = useLeetcodeData();
   const [sheet, setSheet] = useState<Attempt | "new" | null>(null);
   const [range, setRange] = useState<"week" | "all">("week");

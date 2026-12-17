@@ -12,6 +12,6 @@ export function digestPayload(rows: { company: string; position: string }[]): Pu
     title: rows.length === 1 ? "1 job to apply to" : `${rows.length} jobs to apply to`,
     body: lines.join("\n"),
     tag: "digest",
-    url: "/tabs/recruiting?tab=applications",
+    url: "/tabs/applications",
   };
 }

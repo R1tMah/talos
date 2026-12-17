@@ -102,14 +102,14 @@ export function StatusCard({ card }: { card: Extract<ChatCard, { kind: "today_st
         {card.recruiting !== undefined && (
           <StatusRow
             label="Recruiting"
-            href={card.recruiting ? card.recruiting.href : "/tabs/recruiting?tab=applications"}
+            href={card.recruiting ? card.recruiting.href : "/tabs/applications"}
             value={recruitingParts.length ? recruitingParts.join(" · ") : "no entries"}
           />
         )}
         {card.leetcode !== undefined && (
           <StatusRow
             label="LeetCode"
-            href="/tabs/interviews?tab=leetcode"
+            href="/tabs/leetcode"
             value={card.leetcode ? `${plural(card.leetcode.problems, "problem")} · ${plural(card.leetcode.attempts, "attempt")}` : "no entries"}
           />
         )}

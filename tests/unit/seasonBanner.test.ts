@@ -93,11 +93,11 @@ describe("season removed from blocking onboarding", () => {
 });
 
 describe("SeasonBanner and SeasonStep UI", () => {
-  it("shows only the season name and optional dates in the link", () => {
+  it("shows the current season label, name and optional dates in the link", () => {
     const season = { name: "Winter", plan: "Read slowly.\nKeep a margin.", starts_on: "2026-12-16", ends_on: null };
     const html = renderToStaticMarkup(createElement(CurrentSeason, { season }));
     expect(html).toContain('href="/tabs/long-term"');
-    expect(html.replace(/<[^>]+>/g, "")).toBe("WinterFrom Dec 16, 2026");
+    expect(html.replace(/<[^>]+>/g, "")).toBe("WinterCurrent seasonFrom Dec 16, 2026");
   });
 
   it("renders a prominent Life happens in seasons. banner linking to the season form with a Later dismiss button", () => {

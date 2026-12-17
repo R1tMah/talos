@@ -11,7 +11,10 @@ export function CurrentSeason({ season }: {
       className="card season-banner"
       style={{ paddingBlock: "var(--s-3)", gap: "var(--s-1)", overflowWrap: "anywhere" }}
     >
-      <h2 style={{ fontSize: "var(--t-xl)" }}>{season?.name ?? "Seasons"}</h2>
+      <div className="current-season-heading">
+        <h2>{season?.name ?? "Seasons"}</h2>
+        {season && <span className="label">Current season</span>}
+      </div>
       {dates && <span className="season-banner-sub">{dates}</span>}
     </Link>
   );

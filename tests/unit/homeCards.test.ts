@@ -64,9 +64,13 @@ describe("the registry matches the home page", () => {
     const src = readFileSync(new URL("../../app/tabs/page.tsx", import.meta.url), "utf8");
     const calls = [...src.matchAll(/pickRows\("([a-z]+)", cards, ([\s\S]*?)\)\}/g)];
     expect(calls.length).toBeGreaterThanOrEqual(11);
-    for (const [, card, body] of calls) {
+    for (const [, card, call] of calls) {
       const def = cardDef(card);
       expect(def, card).toBeDefined();
+      // The rows sit in a `const <card>Rows` above the cards; Seasons' are inline.
+      const start = src.indexOf(`const ${card}Rows`);
+      const body = start < 0 ? call : src.slice(start, src.indexOf("\n  const ", start + 1));
+      expect(start >= 0 || card === "longterm", card).toBe(true);
       for (const [, key] of body.matchAll(/key: "([A-Za-z]+)"/g)) expect(def!.rows.some((r) => r.key === key), `${card}.${key}`).toBe(true);
     }
   });
@@ -74,9 +78,10 @@ describe("the registry matches the home page", () => {
 
 it("passes both default sections to the dashboard for every account with distinct card IDs", () => {
   const src = readFileSync(new URL("../../app/tabs/page.tsx", import.meta.url), "utf8");
-  const layout = src.match(/<DashboardLayout[^>]*\/>/)?.[0];
-  expect(layout).toContain("daily={dailyCards}");
-  expect(layout).toContain("occasional={occasionalCards}");
+  const layout = src.match(/<DashboardLayout[\s\S]*?\/>/)?.[0];
+  // Grouped cards are taken out of the lists, and each group's own card joins the daily one.
+  expect(layout).toContain("dailyCards.filter(notGrouped)");
+  expect(layout).toContain("occasionalCards.filter(notGrouped)");
   const ids = [...src.matchAll(/<StatCard\s+key="([^"]+)"/g)].map((match) => match[1]);
   ids.push(...ONCE_IN_A_WHILE.map((site) => site.key));
   expect(ids).toEqual(expect.arrayContaining(["recruiting", "journals", "letters"]));

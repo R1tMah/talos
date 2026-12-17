@@ -10,7 +10,21 @@
   min-width: 0;
 }
 .item[data-source=true] { background: var(--accent-soft); }
-.item[data-target=true] { outline: 2px solid var(--accent); }
+.item { position: relative; }
+.item[data-target=group] { outline: 3px dashed var(--accent); outline-offset: -3px; background: var(--accent-soft); }
+.item[data-target=group]::after {
+  content: "Drop to group";
+  position: absolute;
+  inset: auto var(--s-2) var(--s-2) auto;
+  padding: 2px var(--s-2);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg, #000);
+  font-size: var(--t-xs);
+  pointer-events: none;
+}
+.item[data-target=reorder][data-side=before] { box-shadow: inset 6px 0 0 var(--accent); }
+.item[data-target=reorder][data-side=after] { box-shadow: inset -6px 0 0 var(--accent); }
 .heading, .actions {
   display: flex;
   align-items: center;
@@ -48,7 +62,7 @@
   .item { cursor: grab; }
   .item[data-source=true] { cursor: grabbing; }
 }
-.actions button:last-child {
+.actions button:last-child, .actions button:nth-child(n+3) {
   flex-basis: 100%;
   font-size: .875rem;
   white-space: normal;

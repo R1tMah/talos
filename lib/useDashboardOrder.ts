@@ -35,5 +35,6 @@ export function useDashboardOrder() {
     }
   }, []);
 
-  return { order, failed, save };
+  // For a write that already saved the order (a group change): show it without saving again.
+  return { order, failed, save, replace: setOrder };
 }

@@ -2,27 +2,49 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { moveDashboardCard } from "@/lib/moveDashboardCard";
 import css from "./DashboardReorder.module.css";
 
+export interface ReorderItem {
+  id: string;
+  title: string;
+  icon: React.ReactNode;
+  /** Can join a custom group (and be dropped onto one). */
+  groupable: boolean;
+  isGroup: boolean;
+}
+
+type Over = { index: number; intent: "group" | "reorder" } | null;
+
 interface Props {
-  items: { id: string; title: string; icon: React.ReactNode }[];
+  items: ReorderItem[];
   onChange: (ids: string[]) => void;
   disabled: boolean;
   label: string;
   destination: string;
   onTransfer: (id: string) => void;
+  /** A card dropped on the middle of another: `from` joins `onto` (or they start a group). */
+  onGroup: (from: string, onto: string) => void;
+  onEditGroup: (id: string) => void;
 }
 
-export function DashboardReorder({ items, onChange, disabled, label, destination, onTransfer }: Props) {
+export function DashboardReorder({ items, onChange, disabled, label, destination, onTransfer, onGroup, onEditGroup }: Props) {
   const grid = useRef<HTMLDivElement>(null);
   const [announcement, announce] = useState("");
   const [drag, setDrag] = useState<{ id: string; pointer: number } | null>(null);
   const point = useRef({ x: 0, y: 0 });
   const moved = useRef(false);
-  const [over, setOver] = useState(-1);
+  const [over, setOver] = useState<Over>(null);
   const locked = disabled || items.length < 2;
 
-  function target(x: number, y: number) {
+  // The middle of a card groups, its edges reorder: two groups never nest, so they only reorder.
+  function target(x: number, y: number, from: string | undefined): Over {
     const card = document.elementFromPoint(x, y)?.closest("[data-position]");
-    return card && card.parentElement === grid.current ? Number(card.getAttribute("data-position")) : -1;
+    if (!card || card.parentElement !== grid.current) return null;
+    const index = Number(card.getAttribute("data-position"));
+    const box = card.getBoundingClientRect();
+    const source = items.find(item => item.id === from);
+    const onto = items[index];
+    const middle = Math.abs(x - (box.left + box.width / 2)) < box.width / 4 && Math.abs(y - (box.top + box.height / 2)) < box.height / 4;
+    const joins = !!source && source.groupable && onto.groupable && source.id !== onto.id && !(source.isGroup && onto.isGroup);
+    return { index, intent: middle && joins ? "group" : "reorder" };
   }
 
   useEffect(() => {
@@ -33,7 +55,8 @@ export function DashboardReorder({ items, onChange, disabled, label, destination
       const edge = Math.min(36, innerHeight / 10);
       const delta = y < edge ? y - edge : Math.max(0, y - innerHeight + edge);
       if (moved.current && delta) window.scrollBy(0, Math.sign(delta) * Math.min(14, Math.ceil(Math.abs(delta) / 6)));
-      setOver(target(x, y));
+      const next = target(x, y, drag!.id);
+      setOver(prev => prev?.index === next?.index && prev?.intent === next?.intent ? prev : next);
       frame = requestAnimationFrame(tick);
     }
     function cancel() { setDrag(null); }
@@ -63,16 +86,18 @@ export function DashboardReorder({ items, onChange, disabled, label, destination
     moved.current = false;
     event.currentTarget.setPointerCapture(event.pointerId);
     point.current = { x: event.clientX, y: event.clientY };
-    setOver(-1);
+    setOver(null);
     setDrag({ id, pointer: event.pointerId });
   }
 
   return (
     <>
       <div className="grid-2" role="list" aria-label={label} ref={grid}>
-        {items.map(({ id, title, icon }, index) => (
+        {items.map(({ id, title, icon, isGroup }, index) => (
           <div key={id} className={`card ${css.item}`} role="listitem" data-position={index}
-            data-source={drag?.id === id} data-target={!!drag && over === index}
+            data-source={drag?.id === id}
+            data-target={drag && over?.index === index && over.intent !== "reorder" ? "group" : drag && over?.index === index && drag.id !== id ? "reorder" : undefined}
+            data-side={drag && over?.index === index ? (index < items.findIndex(item => item.id === drag.id) ? "before" : "after") : undefined}
             onPointerDown={event => {
               const element = event.target as Element;
               if (element.closest("button")) return;
@@ -88,7 +113,10 @@ export function DashboardReorder({ items, onChange, disabled, label, destination
             onPointerUp={event => {
               if (drag?.pointer !== event.pointerId) return;
               setDrag(null);
-              move(index, target(event.clientX, event.clientY));
+              const drop = target(event.clientX, event.clientY, id);
+              if (!drop) return;
+              if (drop.intent === "group") onGroup(id, items[drop.index].id);
+              else move(index, drop.index);
             }}
             onLostPointerCapture={event => {
               if (drag?.pointer === event.pointerId) setDrag(null);
@@ -103,6 +131,7 @@ export function DashboardReorder({ items, onChange, disabled, label, destination
               </span>
             </div>
             <strong>{title}</strong>
+            {isGroup && <span className="faint" style={{ fontSize: "var(--t-xs)" }}>Group</span>}
             <div className={css.actions}>
               {[-1, 1].map(step => (
                 <button type="button" key={step} className="btn"
@@ -113,6 +142,12 @@ export function DashboardReorder({ items, onChange, disabled, label, destination
                   {step < 0 ? "←" : "→"}
                 </button>
               ))}
+              {isGroup && (
+                <button type="button" className="btn" disabled={disabled || !!drag}
+                  aria-label={`Edit group ${title}`} onClick={() => onEditGroup(id)}>
+                  Edit group
+                </button>
+              )}
               <button type="button" className="btn" disabled={disabled || !!drag}
                 aria-label={`Move ${title} to ${destination}`}
                 onClick={() => onTransfer(id)}>

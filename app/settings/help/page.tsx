@@ -1,5 +1,6 @@
 "use client";
 
+import { SettingsRow } from "@/components/SettingsRow";
 import { FeedbackRows } from "@/components/FeedbackRows";
 import { ScreenHeader } from "@/components/ui";
 
@@ -8,6 +9,9 @@ export default function HelpSettingsPage() {
   return (
     <main className="screen">
       <ScreenHeader title="Help" back="/settings" />
+      <div className="card list">
+        <SettingsRow label="How Talos works" href="/settings/help/how-talos-works" />
+      </div>
       <FeedbackRows heading={null} />
     </main>
   );

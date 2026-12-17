@@ -1,0 +1,107 @@
+// The plain-language "How Talos works" page (Settings > Help). Pure data for a brand-new user:
+// no jargon, and each section names the exact button or Settings path. Keep it in step with
+// lib/about.ts: tests/unit/howTalosWorks.test.ts fails when a tab a regular user has isn't
+// mentioned here (tabs marked ownerOnly in ABOUT_TABS are exempt).
+
+export interface HowSection {
+  id: string;
+  title: string;
+  /** Short paragraphs. */
+  body: string[];
+  /** Example messages to type in Chat, shown as a list. */
+  examples?: string[];
+  /** "owner": the owner only. "watch": the owner, and everyone once Watch opens to beta users. */
+  gate?: "owner" | "watch";
+}
+
+export const HOW_TALOS_WORKS: HowSection[] = [
+  {
+    id: "what",
+    title: "What Talos is",
+    body: [
+      "Talos is your personal log for the things you track: weight, food, runs, job applications, journals and more. Everything lives on Home, and everything is yours alone.",
+      "The fastest way in is Chat: type a short message and Talos files it in the right place. Add Talos to your phone's home screen to use it like an app. Text size and theme are in Settings > Appearance.",
+    ],
+  },
+  {
+    id: "chat",
+    title: "Logging with Chat",
+    body: [
+      "Tap Chat in the bottom bar (or Log with Chat at the top of Home), type what happened, and send. Talos picks the tracker and fills in the details. If it isn't sure, it asks you to confirm or pick first. Nothing saves silently wrong.",
+      "The empty Chat shows example messages for the trackers you use. Tap one to edit it before sending. The chips above the box aim a message at one tracker.",
+      "Every save has Undo in the bar that appears right after. Typing today, totals or week shows a summary straight from your data. If Chat is called Quick log, AI is switched off for your account: it saves weigh-ins, saved meals and journal: notes, and the + button opens Log by hand.",
+    ],
+    examples: ["168.4", "chipotle chicken bowl", "ran 3 mi in 27:30", "applied to Stripe", "remind me to call dentist tomorrow"],
+  },
+  {
+    id: "home",
+    title: "Home and your trackers",
+    body: [
+      "Home has a card for each tracker. Tap a card to open it and see your history, charts and the form to add entries by hand.",
+      "Weight keeps daily weigh-ins and a weekly average chart. Lifts is inside Weight (switch Weight | Lifts): paste a Liftoff export into Chat to save your workouts. Nutrition tracks calories and protein against the targets in Settings > Targets, and Runs tracks distance and pace.",
+      "Recruiting holds Applications (jobs you applied to, and ones to apply to) and Callbacks (calls, assessments, interviews); Resume, with your base resume, is in there too. Interviews holds LeetCode, System Design and AI-Assisted mock rounds.",
+      "Journals holds your Personal Journal, and + New journal makes more. Recommendations is a checklist of things people told you to try. Seasons is the plan for a stretch of time such as a semester, shown at the top of Home. Future Letters, in Once in a while, are letters to yourself that unlock on a date you pick. Chess shows your chess.com games once you enter your username in Settings > Features (and show it in Settings > Trackers if it's hidden).",
+      "Reminders sit at the top of Home: tap Add, or just tell Chat.",
+    ],
+  },
+  {
+    id: "dashboard",
+    title: "Editing your dashboard",
+    body: [
+      "On Home, tap Edit dashboard. Drag a card, or use its arrows, to reorder. Move a card to Once in a while to fold away something you check only now and then. It keeps working in Chat and by hand. Tap Save to keep your changes, Cancel to drop them, or Restore defaults to start over.",
+      "To hide a tracker you don't use, go to Settings > Trackers and switch it to Hidden. It leaves your dashboard, Chat stops logging to it, and your history stays. Hidden trackers wait in the Hidden trackers list at the bottom of Home: while editing the dashboard, tap Move to Dashboard to bring one back, or switch it to Shown in Settings > Trackers.",
+      "Settings > Talos > Dashboard cards picks which rows each card shows.",
+    ],
+  },
+  {
+    id: "by-hand",
+    title: "Logging by hand",
+    body: [
+      "Every tracker works without Chat. Open its card from Home and tap the + (or the add button) to fill in a form. Tap an entry to edit or delete it. Saved meals, with their calories and protein, live under Settings > Logging.",
+      "Settings > Notifications turns on reminders and a daily nudge on this device, and Settings > Weekly email sends a summary of your week to your account email.",
+      "Settings > End of day sets the questions that Chat's EOD message asks you each evening.",
+    ],
+  },
+  {
+    id: "watch",
+    title: "Watch",
+    gate: "watch",
+    body: [
+      "Watch is a read-only page of outside information: team scores, headlines, job postings, weather, trains and newsletters. Tap + to add a source, open one and tap Refresh for the latest. It doesn't update by itself. Hide or delete a source from its settings.",
+    ],
+  },
+  {
+    id: "connect",
+    title: "Connecting Claude and the Chrome extension",
+    body: [
+      "The Claude connector lets Claude log to and read from your own Talos. In Claude, add a custom connector with your Talos web address followed by /api/mcp, sign in, and approve. Then you can tell Claude \"log 168 lb\" or ask what you ate today.",
+      "The Chrome extension, on a laptop or desktop, saves a job posting to Applications with one click. Open Settings > Applications > Extension and tap Connect extension to sign it in. On a phone that page asks you to connect from a computer.",
+    ],
+  },
+  {
+    id: "data",
+    title: "Your data",
+    body: [
+      "Your data is private to you. Other people with accounts can't see it, and the owner has promised not to look unless you ask (see the privacy page).",
+      "It's yours to take: Settings > Data > Export trackers copies your history as text, Export review packet copies a summary, and the JSON backup downloads everything. The same Data page imports applications from a CSV file.",
+      "Hiding a tracker (Settings > Trackers) keeps all its history. Deleting an entry removes it from the app, and Undo brings it back right away. Deleting your whole account is the only thing that erases data for good: Settings > Your account > Delete account asks you to type DELETE first.",
+    ],
+  },
+  {
+    id: "help",
+    title: "Getting help",
+    body: [
+      "Settings > Help > Send feedback sends a message straight to the owner. If something is broken, use Something broken? Text me when it's there.",
+      "Settings > Advanced > About Talos describes every tracker in more detail, and API usage shows how much Claude you've used.",
+    ],
+  },
+  {
+    id: "owner",
+    title: "Just for the owner",
+    gate: "owner",
+    body: [
+      "Finances in the bottom bar covers checking, spending and subscriptions. Inbox updates, in Settings > Applications, proposes application statuses from Gmail. Work Journal and Content sit beside Personal in Journals. Learning, Behavioral Mocks and Long-Term Reminders are owner-only for now.",
+      "Users, Errors, Invites, Beta candidates and Custom tools are in Settings > Talos, and the technical write-up is in About Talos.",
+    ],
+  },
+];

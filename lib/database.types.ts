@@ -2573,6 +2573,12 @@ export type Database = {
         }
         Relationships: []
       }
+      tracker_groups: {
+        Row: { created_at: string; deleted_at: string | null; icon: string; id: string; member_ids: string[]; name: string; rows: Json; user_id: string }
+        Insert: { created_at?: string; deleted_at?: string | null; icon?: string; id?: string; member_ids: string[]; name: string; rows?: Json; user_id?: string }
+        Update: { created_at?: string; deleted_at?: string | null; icon?: string; id?: string; member_ids?: string[]; name?: string; rows?: Json; user_id?: string }
+        Relationships: []
+      }
       dashboard_order: {
         Row: { card_ids: string[]; user_id: string }
         Insert: { card_ids: string[]; user_id?: string }
@@ -4035,6 +4041,14 @@ export type Database = {
       set_subscription_cancelled: {
         Args: { p_date: string; p_id: string; p_tool?: string }
         Returns: Json
+      }
+      save_tracker_group: {
+        Args: { p_card_ids: string[]; p_icon: string; p_id: string; p_member_ids: string[]; p_name: string; p_rows: Json }
+        Returns: string
+      }
+      ungroup_tracker_group: {
+        Args: { p_card_ids: string[]; p_id: string }
+        Returns: undefined
       }
       set_tab_archived: {
         Args: { p_archived: boolean; p_tab: string; p_tool?: string }

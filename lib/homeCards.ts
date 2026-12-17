@@ -80,11 +80,16 @@ export interface KeyedRow<V> {
   fallback?: boolean;
 }
 
-/** The rows of `card` to show, in the order given. Customized cards show exactly what was picked. */
-export function pickRows<V>(card: string, config: CardConfig | null, rows: KeyedRow<V>[]): { label: string; value: V }[] {
+/** The rows of `card` to show, with their keys. Customized cards show exactly what was picked. */
+export function pickKeyedRows<V>(card: string, config: CardConfig | null, rows: KeyedRow<V>[]): KeyedRow<V>[] {
   const customized = !!config?.[card];
   const on = shownRows(card, config);
-  return rows.filter((r) => on.has(r.key) || (!customized && r.fallback)).map(({ label, value }) => ({ label, value }));
+  return rows.filter((r) => on.has(r.key) || (!customized && r.fallback));
+}
+
+/** The rows of `card` to show, in the order given. Customized cards show exactly what was picked. */
+export function pickRows<V>(card: string, config: CardConfig | null, rows: KeyedRow<V>[]): { label: string; value: V }[] {
+  return pickKeyedRows(card, config, rows).map(({ label, value }) => ({ label, value }));
 }
 
 /** Only known rows, once each, in the registry's order: what gets saved. */

@@ -366,14 +366,21 @@ export default function TabsPage() {
     // A card that only opens a screen has no number to lead with.
     const head = shownStats[0]?.row.key === "about" ? null : shownStats[0]?.row;
     const rows = head ? shownStats.slice(1) : shownStats;
+    // "Saved meals: Saved meals" says it once.
+    const named = (card: string, label: string) => {
+      const title = cardTitles.get(card) ?? card;
+      return title.toLowerCase() === label.toLowerCase() ? title : `${title}: ${label}`;
+    };
+    // The big number says what it counts and, when that isn't the tracker's own name, whose it is.
+    const headUnit = head && [head.unit, named(shownStats[0].card, head.label).toLowerCase() === head.label.toLowerCase() ? head.label.toLowerCase() : `${head.label.toLowerCase()} · ${cardTitles.get(shownStats[0].card)}`].filter(Boolean).join(" ");
     return [
       <StatCard key={groupCardId(g.id)}
         title={g.name}
         icon={<GroupIcon name={g.icon} />}
         href={`/tabs/group/${g.id}?tab=${encodeURIComponent(members[0])}`}
         value={head ? head.value : "Open"}
-        unit={head ? [head.unit, head.label.toLowerCase()].filter(Boolean).join(" ") : undefined}
-        rows={rows.map(({ card, row }) => ({ label: `${cardTitles.get(card)}: ${row.label}`, value: rowValue(row) }))}
+        unit={headUnit || undefined}
+        rows={rows.map(({ card, row }) => ({ label: named(card, row.label), value: rowValue(row) }))}
       />,
     ];
   });

@@ -37,7 +37,7 @@ export function StatsPicker({ options, value, defaults, onChange, lead, disabled
   const labelOf = (s: StatRef) => {
     const o = options.find((x) => x.card === s.card);
     const stat = o?.stats.find((x) => x.key === s.key)?.label ?? s.key;
-    return several && o ? `${o.title}: ${stat}` : stat;
+    return several && o && o.title.toLowerCase() !== stat.toLowerCase() ? `${o.title}: ${stat}` : stat;
   };
   const known = (s: StatRef) => options.some((o) => o.card === s.card && o.stats.some((x) => x.key === s.key));
   const shown = (value ?? defaults).filter(known);

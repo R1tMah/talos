@@ -14,9 +14,11 @@ const api = (over: Partial<ApiGame> = {}): ApiGame => ({
 });
 
 describe("Chess: time controls", () => {
-  it("lists Rapid, Blitz, Bullet in that order, on the tab; Home shows Rapid, Blitz and Rapid.s change today", () => {
+  it("lists Rapid, Blitz, Bullet in that order, on the tab; Home shows Rapid, Blitz and Rapid.s change today under today's record", () => {
     expect(CLASSES.map((c) => c.label)).toEqual(["Rapid", "Blitz", "Bullet"]);
-    expect(HOME_CARDS.find((c) => c.key === "chess")!.rows.map((r) => r.key)).toEqual(["rapid", "blitz", "rapidChange"]);
+    const rows = HOME_CARDS.find((c) => c.key === "chess")!.rows;
+    expect(rows.filter((r) => r.on).map((r) => r.key)).toEqual(["rapid", "blitz", "rapidChange"]);
+    expect(rows.find((r) => "headline" in r)?.key).toBe("today");
   });
 });
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
+import { readGroupRows } from "./readGroupRows";
 import type { TrackerGroup } from "./trackerGroup";
 import { useDataChanged } from "./undo";
 
@@ -15,7 +16,7 @@ export function useTrackerGroupList() {
       .select("id, name, icon, member_ids, rows").is("deleted_at", null).order("created_at");
     setFailed(!!error);
     if (error) return false;
-    setGroups(data.map((g) => ({ id: g.id, name: g.name, icon: g.icon, memberIds: g.member_ids, rows: (g.rows ?? {}) as TrackerGroup["rows"] })));
+    setGroups(data.map((g) => ({ id: g.id, name: g.name, icon: g.icon, memberIds: g.member_ids, rows: readGroupRows(g.rows) })));
     return true;
   }, []);
 

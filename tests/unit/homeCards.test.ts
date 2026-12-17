@@ -44,8 +44,8 @@ describe("which rows a card shows", () => {
 });
 
 describe("what gets saved", () => {
-  it("only known rows, once each, in the card's own order", () => {
-    expect(cleanPick("callbacks", ["recruiter", "nope", "oas", "oas"])).toEqual(["oas", "recruiter"]);
+  it("only known rows, once each, in the order picked", () => {
+    expect(cleanPick("callbacks", ["recruiter", "nope", "oas", "oas"])).toEqual(["recruiter", "oas"]);
     expect(cleanPick("not-a-card", ["x"])).toEqual([]);
   });
 

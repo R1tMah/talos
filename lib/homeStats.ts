@@ -24,10 +24,10 @@ export interface HomeStats {
   applications: { total: number; byStatus: Record<string, number> };
   /** Live callbacks per kind, from the callback_counts view: { OA: 3, Interview: 1 }. */
   callbacks: Record<string, number>;
-  /** Live notepad entries per kind: count and latest logical date. Talos counts only entries not checked off. */
-  notes: Record<"personal" | "content" | "journal" | "talos" | "sysdesign" | "aiassisted", { n: number; last: string | null }>;
-  /** Live custom journal entries keyed by journal_id: count and latest logical date. */
-  customNotes: Record<string, { n: number; last: string | null }>;
+  /** Live notepad entries per kind: count, count this logical week and latest logical date. Talos counts only entries not checked off. */
+  notes: Record<"personal" | "content" | "journal" | "talos" | "sysdesign" | "aiassisted", { n: number; week: number; last: string | null }>;
+  /** Live custom journal entries keyed by journal_id: count, count this logical week and latest logical date. */
+  customNotes: Record<string, { n: number; week: number; last: string | null }>;
   /** Finished workouts this logical week, and the latest one. */
   lifts: { week: number; last: { plan: string; date: string } | null };
   /** Runs this logical week: count and miles; plus the latest run. */
@@ -76,18 +76,19 @@ export function useHomeStats() {
         const r = wk.data.find((x) => x.week_start === start);
         return r ? { avg: Number(r.avg_lb), n: Number(r.n) } : null;
       };
+      const thisWeekOn = (d: string) => d >= thisWeek && d <= today;
       const count = (rows: { dimension: string; n: number }[], dim: string) => rows.find((r) => r.dimension === dim)?.n ?? 0;
       const pad = (rows: { kind: string; journal_id: string | null; logical_date: string; done_at: string | null }[], kind: string, openOnly = false) => {
         const mine = rows.filter((r) => r.kind === kind);
         const dates = mine.map((r) => r.logical_date).sort();
-        return { n: openOnly ? mine.filter((r) => r.done_at == null).length : dates.length, last: dates.at(-1) ?? null };
+        return { n: openOnly ? mine.filter((r) => r.done_at == null).length : dates.length, week: dates.filter(thisWeekOn).length, last: dates.at(-1) ?? null };
       };
-      const customNotes: Record<string, { n: number; last: string | null }> = {};
+      const customNotes: Record<string, { n: number; week: number; last: string | null }> = {};
       for (const r of notes.data) {
         if (r.kind !== "custom" || !r.journal_id) continue;
         const cur = customNotes[r.journal_id];
         const last = !cur?.last || r.logical_date > cur.last ? r.logical_date : cur.last;
-        customNotes[r.journal_id] = { n: (cur?.n ?? 0) + 1, last };
+        customNotes[r.journal_id] = { n: (cur?.n ?? 0) + 1, week: (cur?.week ?? 0) + (thisWeekOn(r.logical_date) ? 1 : 0), last };
       }
       setFailed(false);
       setData({

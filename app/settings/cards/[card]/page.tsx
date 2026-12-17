@@ -2,6 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { StatCard } from "@/components/StatCard";
+import { StatsPicker } from "@/components/StatsPicker";
 import { ScreenHeader } from "@/components/ui";
 import { shownRows } from "@/lib/homeCards";
 import { useHomeCards } from "@/lib/homeCardsData";
@@ -9,8 +10,8 @@ import { useIsOwner } from "@/lib/useIsOwner";
 import { visibleHomeCards } from "@/lib/visibleHomeCards";
 
 /**
- * Settings > Dashboard cards > one card: a switch per row it can show, a preview of the card
- * with the rows' names, and Reset to go back to the defaults. Saves on every switch.
+ * Settings > Dashboard cards > one card: which rows it shows under its big number and in what
+ * order (components/StatsPicker.tsx), with a preview of the card. Saves on every change.
  */
 export default function HomeCardPage() {
   const { card } = useParams<{ card: string }>();
@@ -26,9 +27,8 @@ export default function HomeCardPage() {
     );
   }
 
-  const on = shownRows(def.key, config);
-  const customized = !!config?.[def.key];
-  const toggle = (key: string) => save(def.key, on.has(key) ? [...on].filter((k) => k !== key) : [...on, key]);
+  const on = [...shownRows(def.key, config)];
+  const picked = config?.[def.key];
 
   return (
     <main className="screen">
@@ -39,34 +39,23 @@ export default function HomeCardPage() {
         <StatCard
           title={def.title}
           value="–"
-          rows={def.rows.filter((r) => on.has(r.key)).map((r) => ({ label: r.label, value: "" }))}
+          rows={on.flatMap((k) => def.rows.filter((r) => r.key === k)).map((r) => ({ label: r.label, value: "" }))}
         />
       </div>
 
       <span className="label group-title">Rows</span>
-      <div className="card list">
-        {def.rows.map((r) => (
-          <div key={r.key} className="row">
-            <span className="row-label">
-              {r.label}
-              {r.on && <span className="cell-sub">On by default</span>}
-            </span>
-            <button
-              type="button" role="switch" className="switch" aria-checked={on.has(r.key)} aria-label={`Show ${r.label}`} disabled={!config}
-              onClick={() => toggle(r.key)}
-            />
-          </div>
-        ))}
+      <div className="card pad">
+        <StatsPicker
+          options={[{ card: def.key, title: def.title, stats: def.rows }]}
+          value={picked ? picked.map((key) => ({ card: def.key, key })) : null}
+          defaults={def.rows.filter((r) => r.on).map((r) => ({ card: def.key, key: r.key }))}
+          onChange={(next) => void save(def.key, next ? next.map((s) => s.key) : null)}
+          disabled={!config} />
       </div>
       <p className="faint" style={{ fontSize: "var(--t-xs)", margin: "calc(-1 * var(--s-2)) var(--s-4) 0" }}>
         Rows from hidden trackers stay off Home even when they&rsquo;re on here.
       </p>
 
-      {customized && (
-        <button type="button" className="btn" onClick={() => save(def.key, null)}>
-          Reset to default
-        </button>
-      )}
       {failed && <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>Couldn&rsquo;t save that. Try again.</p>}
     </main>
   );

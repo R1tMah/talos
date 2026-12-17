@@ -62,7 +62,7 @@ export function GroupSheet({ initial, available, onSave, onUngroup, onClose }: {
     <Sheet title={editing ? "Edit group" : "New group"} onClose={onClose}>
       <form onSubmit={(e) => {
         e.preventDefault();
-        if (valid) void run(() => onSave({ name: shownName.trim(), icon, memberIds: members, rows }));
+        if (valid) void run(() => onSave({ name: shownName.trim(), icon, memberIds: members, rows: Object.fromEntries(Object.entries(rows).filter(([card]) => members.includes(card))) }));
       }}>
         <div className="field">
           <label className="label" htmlFor="group-name">Name</label>

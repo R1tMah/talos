@@ -23,7 +23,7 @@ describe("the group sheet's list of trackers", () => {
 
   it("lists each tracker once, by where it is now: each group by name, then the dashboard, then Once in a while", () => {
     const got = sections();
-    expect(got.map((s) => s.label)).toEqual(["Fitness", "Gym", "On your dashboard", "Once in a while"]);
+    expect(got.map((s) => s.label)).toEqual(["In Fitness", "In Gym", "On your dashboard", "Once in a while"]);
     expect(got.map((s) => s.trackers.map((t) => t.id))).toEqual([["weight", "runs"], ["lifts"], ["meals", "learning"], ["nutrition", "letters"]]);
     expect(got.flatMap((s) => s.trackers.map((t) => t.id)).sort()).toEqual([...offered].sort());
   });
@@ -33,13 +33,13 @@ describe("the group sheet's list of trackers", () => {
     expect(fresh[0].trackers[0]).toEqual({ id: "weight", title: "Weight", from: "Fitness" });
     expect(fresh[2].trackers[0].from).toBeNull();
     const editingGym = sections(B);
-    expect(editingGym[0]).toEqual({ key: `group:${B}`, label: "Gym", trackers: [{ id: "lifts", title: "Lifts", from: null }] });
+    expect(editingGym[0]).toEqual({ key: `group:${B}`, label: "In this group", own: true, trackers: [{ id: "lifts", title: "Lifts", from: null }] });
     expect(editingGym[1].trackers[0].from).toBe("Fitness");
   });
 
   it("never offers a group's card, a card not offered (archived), or an empty section", () => {
     const got = trackerPickerSections({ offered: ["weight", "meals", `group:${B}`], groups: layout.groups, order, titleOf });
-    expect(got.map((s) => [s.label, s.trackers.map((t) => t.id)])).toEqual([["Fitness", ["weight"]], ["On your dashboard", ["meals"]]]);
+    expect(got.map((s) => [s.label, s.trackers.map((t) => t.id)])).toEqual([["In Fitness", ["weight"]], ["On your dashboard", ["meals"]]]);
   });
 });
 

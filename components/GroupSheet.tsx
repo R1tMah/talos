@@ -17,7 +17,6 @@ import { keepMemberRows } from "@/lib/keepMemberRows";
 import { trackerPickerSections } from "@/lib/trackerPickerSections";
 import type { TrackerGroup } from "@/lib/trackerGroup";
 import type { GroupValues } from "@/lib/useGroupActions";
-import css from "./GroupSheet.module.css";
 
 /**
  * Creates a group, or edits one: its name and icon, which trackers are in it (picked from every
@@ -97,7 +96,7 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
           <div className="field">
             <span className="label">On Home</span>
             {/* A picture of the card: it isn't a link while it's only a preview. */}
-            <div className={`grid-2 ${css.preview}`} inert>
+            <div className="grid-2" inert>
               <GroupCard group={{ id: initial.group?.id ?? "new", memberIds, rows: keepMemberRows(rows, memberIds) }}
                 data={data} title={shownName.trim() || "Group"} icon={<GroupIcon name={icon} />} />
             </div>

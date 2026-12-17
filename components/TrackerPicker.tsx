@@ -3,7 +3,10 @@
 import type { PickerSection } from "@/lib/trackerPickerSections";
 import css from "./GroupSheet.module.css";
 
-/** Every tracker the user has, by where it is now, with a checkbox each: checked ones are in the group. */
+/**
+ * Every tracker the user has, by where it is now, with a checkbox each: checked ones are in the
+ * group. A picked tracker from another group says it moves; one unpicked from this group says where it goes.
+ */
 export function TrackerPicker({ sections, picked, onToggle }: {
   sections: PickerSection[];
   picked: ReadonlySet<string>;
@@ -21,7 +24,8 @@ export function TrackerPicker({ sections, picked, onToggle }: {
                 <input type="checkbox" checked={on} onChange={(e) => onToggle(t.id, e.target.checked)} />
                 <span>
                   {t.title}
-                  {t.from && <span className="cell-sub">{on ? `Moves here from ${t.from}` : `In ${t.from}`}</span>}
+                  {on && t.from && <span className="cell-sub">Moves here from {t.from}</span>}
+                  {!on && s.own && <span className="cell-sub">Goes back on your dashboard</span>}
                 </span>
               </label>
             );

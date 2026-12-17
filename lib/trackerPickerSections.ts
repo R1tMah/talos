@@ -12,12 +12,14 @@ export interface PickerTracker {
 export interface PickerSection {
   key: string;
   label: string;
+  /** The group being edited: a tracker unpicked here goes back to the dashboard as its own card. */
+  own?: boolean;
   trackers: PickerTracker[];
 }
 
 /**
- * The group sheet's list of trackers, by where each is now: a section per group (the one being
- * edited first), then "On your dashboard", then "Once in a while", each in its dashboard order.
+ * The group sheet's list of trackers, by where each is now: a section per group ("In Fitness"; the
+ * one being edited first, "In this group"), then "On your dashboard", then "Once in a while".
  * Only `offered` cards are listed (never a group's card), each once; empty sections are left out.
  */
 export function trackerPickerSections({ offered, groups, order, customJournalIds = [], editing, titleOf }: {
@@ -32,9 +34,10 @@ export function trackerPickerSections({ offered, groups, order, customJournalIds
   const left = new Set(offered.filter((id) => !groupIdOf(id)));
   const take = (ids: readonly string[], from: string | null) => ids.filter((id) => left.delete(id)).map((id) => ({ id, title: titleOf(id), from }));
   const own = groups.filter((g) => g.id === editing);
-  const sections: PickerSection[] = [...own, ...groups.filter((g) => g.id !== editing)].map((g) => ({
-    key: `group:${g.id}`, label: g.name, trackers: take(g.memberIds, g.id === editing ? null : g.name),
-  }));
+  const sections: PickerSection[] = [
+    ...own.map((g) => ({ key: `group:${g.id}`, label: "In this group", own: true, trackers: take(g.memberIds, null) })),
+    ...groups.filter((g) => g.id !== editing).map((g) => ({ key: `group:${g.id}`, label: `In ${g.name}`, trackers: take(g.memberIds, g.name) })),
+  ];
   const { main, once } = sectionsWith(order, [...groups], customJournalIds);
   const dashboard = take(main, null);
   const occasional = take(once, null);

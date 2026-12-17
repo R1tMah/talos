@@ -44,4 +44,3 @@
 }
 .pick input { width: 20px; height: 20px; flex: none; }
 .pick > span { display: grid; min-width: 0; }
-.preview { max-width: 280px; }

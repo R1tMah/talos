@@ -19,7 +19,7 @@ import { useIsOwner } from "@/lib/useIsOwner";
 import { useTrackerGroupList } from "@/lib/useTrackerGroupList";
 import { GroupMember } from "./GroupMember";
 
-/** A custom group's page: its members' own screens behind one switch, like Recruiting's. */
+/** A custom group's page: its members' own screens behind one switch. */
 export function GroupPage({ id, initial }: { id: string; initial: string | null }) {
   const router = useRouter();
   const { groups, failed, reload } = useTrackerGroupList();

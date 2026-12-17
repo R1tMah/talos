@@ -4,7 +4,7 @@ import { ScreenHeader } from "@/components/ui";
 import { resumeHref } from "@/lib/resumeTab";
 
 /**
- * Settings > Resumes: everything about resumes lives in Recruiting's Resume tab now (the base
+ * Settings > Resumes: everything about resumes lives in the four Resume trackers now (the base
  * resume, the bank, templates, the prompt wording and the files). This only points there.
  */
 export default function ResumeSettingsPage() {
@@ -12,7 +12,7 @@ export default function ResumeSettingsPage() {
     <main className="screen">
       <ScreenHeader title="Resumes" back="/settings/applications" />
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
-        Your base resumes, the bullet bank, templates, the Copy as prompt wording and resume files are all in Recruiting › Resume.
+        Your base resumes, the bullet bank, templates, the Copy as prompt wording and resume files are all in the Resume trackers on Home.
       </p>
       <div className="card list">
         <Link className="row" href={resumeHref("base")}>

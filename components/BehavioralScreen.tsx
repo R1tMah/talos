@@ -1,6 +1,6 @@
 "use client";
 
-// Behavioral, one of the Interviews screens: a full mock behavioral round.
+// Behavioral: a full mock behavioral round.
 //   1. Setup: company, role, the job description (PDF and/or pasted), and whether to end
 //      with "Why this company?".
 //   2. The Architect writes the whole round at once: one tailored question for each of the

@@ -68,7 +68,7 @@ import { resumeHref } from "@/lib/resumeTab";
 import k from "./bank.module.css";
 import r from "./resume.module.css";
 
-/** Recruiting › Resume's sections. */
+/** The Resume trackers' pages. */
 const BANK_HREF = resumeHref("bank");
 const TEMPLATES_HREF = resumeHref("templates");
 

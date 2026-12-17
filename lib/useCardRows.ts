@@ -60,7 +60,7 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
   const recDone = recs.rows ? recs.rows.length - recPending : null;
   const recLatest = recs.rows?.find((r) => r.status === "completed");
   // Chess: today's W-L record (4 AM day), rapid and blitz ratings, and rapid's change today, live from chess.com.
-  const chess = useChess(FLAGS.automaticRequests && shown("chess") ? chessKey : undefined);
+  const chess = useChess(FLAGS.automaticRequests && shown("chess") ? chessKey : undefined, undefined, "home");
   const chessDay = dayBounds();
   const chessToday = chess.data ? fmtRecord(dayRecord(chess.data.games, chessDay.start, chessDay.end)) : null;
   const rapidChange = chess.data ? daySummary(chess.data.games, chessDay.start, chessDay.end).rapid.change : null;

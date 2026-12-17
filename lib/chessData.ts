@@ -12,18 +12,21 @@ import type { Json } from "./database.types";
 import { loadChess } from "./loadChess";
 import { announceWrite, useDataChanged } from "./undo";
 
-export function useChess(key: string | null | undefined, months = MONTHS_DEFAULT) {
+export function useChess(key: string | null | undefined, months = MONTHS_DEFAULT, mode: "home" | "chess" | "push" = "chess") {
   const [answer, setAnswer] = useState<{ key: string; data: ChessData | null }>();
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const latest = useRef(0);
+  const pendingLink = useRef(mode === "push");
 
   const load = useCallback(async (refresh = false) => {
     if (!key) return;
     const id = ++latest.current;
     setLoading(true);
     try {
-      const data = await loadChess(key, months, refresh);
+      const reason = refresh ? "refresh" : pendingLink.current ? "push" : mode === "home" ? "home" : "chess";
+      pendingLink.current = false;
+      const data = await loadChess(key, months, reason);
       if (id !== latest.current) return;
       setAnswer({ key, data });
       setFailed(false);
@@ -32,7 +35,7 @@ export function useChess(key: string | null | undefined, months = MONTHS_DEFAULT
     } finally {
       if (id === latest.current) setLoading(false);
     }
-  }, [key, months]);
+  }, [key, months, mode]);
 
   useEffect(() => {
     if (!key) {

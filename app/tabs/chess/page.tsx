@@ -53,7 +53,7 @@ function Chess() {
   const months = monthsFor(weekFrom);
 
   const { chessKey, failed: settingsFailed, reload: retrySettings } = useArchivedTabs();
-  const { data, failed, off, loading, reload } = useChess(chessKey, months);
+  const { data, failed, off, loading, reload } = useChess(chessKey, months, linked.current.url && linked.current.end > 0 ? "push" : "chess");
   const day = useMemo(() => (data ? rangeSummary(data.games, start, end) : null), [data, start, end]);
   const shown = useMemo(() => (data ? data.games.filter((g) => g.end >= start && g.end < end).reverse() : []), [data, start, end]);
   const played = useMemo(() => new Set(data?.games.map((g) => logicalToday(new Date(g.end * 1000)))), [data]);

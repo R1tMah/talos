@@ -11,7 +11,7 @@ import { userClient } from "@/utils/supabase/userClient";
 import { logCaught } from "@/lib/errors/logCaught";
 
 /**
- * pg_cron's push tick, every 5 minutes (Bearer WATCH_CRON_SECRET): sends whatever push
+ * pg_cron's push tick, every 15 minutes (Bearer WATCH_CRON_SECRET): sends whatever push
  * notifications are due (lib/push/runTick.ts), for each user with a device, one at a time.
  * A user with a chess.com username runs device or not, so their chess mark is cleared, and
  * only they get chess notifications, for their own games. The proxy lets this path through

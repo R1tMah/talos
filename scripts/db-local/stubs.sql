@@ -45,7 +45,11 @@ create table vault.decrypted_secrets (name text primary key, decrypted_secret te
 -- pg_cron and pg_net aren't in PGlite: their `create extension` lines are skipped by the
 -- loader, and these stand in for the functions and table the migrations call.
 create schema cron;
-create table cron.job (jobid bigserial primary key, jobname text unique, schedule text, command text);
+create table cron.job (jobid bigserial primary key, jobname text unique, schedule text, command text, active boolean default true);
+create function cron.alter_job(id bigint, schedule text default null, active boolean default null)
+returns void language sql as $$
+  update cron.job j set schedule=coalesce($2,j.schedule), active=coalesce($3,j.active) where jobid=$1
+$$;
 create function cron.schedule(p_name text, p_schedule text, p_command text) returns bigint
 language sql as $$
   insert into cron.job (jobname, schedule, command) values (p_name, p_schedule, p_command)

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { FLAGS } from "@/lib/flags";
 import { IconList, IconX } from "@/components/Icons";
 import { Tag } from "@/components/ui";
 import { showToast } from "@/lib/undo";
@@ -55,12 +56,16 @@ export function WeatherCard({ s, full, onChanged, list }: {
 
   // Live forecasts for every place the stored snapshot isn't for.
   const liveKey = places.filter((_, i) => i > 0 || !storedIsHome).map(weatherPlaces.key).join("|");
+  const loadForecast = (p: WeatherPlace) => {
+    const k = weatherPlaces.key(p);
+    setForecasts((f) => ({ ...f, [k]: null }));
+    weatherApi.forecast(p).then((r) => setForecasts((f) => ({ ...f, [k]: r })));
+  };
   useEffect(() => {
+    if (!FLAGS.watchPolling) return;
     places.forEach((p, i) => {
-      const k = weatherPlaces.key(p);
-      if ((i === 0 && storedIsHome) || k in forecasts) return;
-      setForecasts((f) => ({ ...f, [k]: null }));
-      weatherApi.forecast(p).then((r) => setForecasts((f) => ({ ...f, [k]: r })));
+      if ((i === 0 && storedIsHome) || weatherPlaces.key(p) in forecasts) return;
+      loadForecast(p);
     });
     // liveKey stands in for `places`, a new array each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -172,6 +177,9 @@ export function WeatherCard({ s, full, onChanged, list }: {
                 )}
               </div>
               {i === 0 && <Fallback s={s} />}
+              {!FLAGS.watchPolling && (i > 0 || !storedIsHome) && f !== null && (
+                <button type="button" className="btn btn-sm" onClick={() => loadForecast(p)}>Refresh forecast</button>
+              )}
               {w ? (
                 <PlaceForecast w={w} place={p} full={full} view={view} />
               ) : f && "error" in f ? (

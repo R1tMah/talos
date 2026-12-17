@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { FLAGS } from "@/lib/flags";
 import { useEffect, useState } from "react";
 import { Sheet } from "@/components/FormSheet";
 import { IconChevron, IconList } from "@/components/Icons";
@@ -113,6 +114,9 @@ export default function WatchPage() {
           </button>
         )}
       />
+      {!FLAGS.watchPolling && data.length > 0 && (
+        <p className="muted">Manual updates. Open a source and tap Refresh for the latest data.</p>
+      )}
       <Fab onClick={() => setAdding("pick")} label="Add source" />
       {block && (
         <p className="faint watch-block">

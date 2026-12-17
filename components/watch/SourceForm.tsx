@@ -53,7 +53,7 @@ const str = (v: unknown) => String(v ?? "").trim();
 
 function fieldsFor(kind: WatchKind): Field[] {
   const common: Field[] = [{ name: "title", label: "Name" }];
-  const every: Field = { name: "every", label: "Refresh every (min)", type: "number" };
+  const every: Field = { name: "every", label: "Saved interval (min, schedule paused)", type: "number" };
   const show: Field = { name: "enabled", label: "Show on Watch", type: "toggle" };
   switch (kind) {
     case "espn_news":

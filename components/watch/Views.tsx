@@ -62,7 +62,7 @@ export function SourceFooter({ s }: { s: WatchSource }) {
 
 // ---- Transit (live) --------------------------------------------------------------------------
 
-/** Next departures for the commute leg that applies now. Polls while the card is on screen. */
+/** Next departures for the commute leg that applies now. Polling is opt-in. */
 export function TransitCard({ s, full }: { s: WatchSource; full?: boolean }) {
   const c = s.config as unknown as TransitConfig;
   const [flip, setFlip] = useState(false);
@@ -81,19 +81,24 @@ export function TransitCard({ s, full }: { s: WatchSource; full?: boolean }) {
   }, [s.id, flip]);
 
   useEffect(() => {
-    if (!FLAGS.automaticRequests) return;
+    if (!FLAGS.watchPolling) return;
     load();
     const every = Math.max(10, c.cache_seconds || 20) * 1000;
     const poll = setInterval(() => document.visibilityState === "visible" && load(), every);
-    const clockTick = setInterval(() => tick((n) => n + 1), 15_000); // keep "in N min" honest between polls
     const onShow = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", onShow);
     return () => {
       clearInterval(poll);
-      clearInterval(clockTick);
       document.removeEventListener("visibilitychange", onShow);
     };
   }, [load, c.cache_seconds]);
+
+  // Departure countdowns must keep moving even when network polling is off.
+  useEffect(() => {
+    if (!snap) return;
+    const clockTick = setInterval(() => tick(n => n + 1), 15_000);
+    return () => clearInterval(clockTick);
+  }, [snap]);
 
   const mins = (at: string) => Math.max(0, Math.round((Date.parse(at) - Date.now()) / 60_000));
   const deps = snap?.departures.filter((d) => Date.parse(d.at) > Date.now() - 30_000) ?? [];
@@ -105,7 +110,7 @@ export function TransitCard({ s, full }: { s: WatchSource; full?: boolean }) {
         full={full}
         right={(
           <span className="watch-line-end">
-            {!FLAGS.automaticRequests && <button type="button" className="btn btn-sm" onClick={load}>Refresh</button>}
+            {!FLAGS.watchPolling && <button type="button" className="btn btn-sm" onClick={load}>Refresh</button>}
             <button type="button" className="btn btn-sm" aria-pressed={planning} onClick={() => setPlanning(!planning)}>
               Leave at…
             </button>
@@ -136,7 +141,7 @@ export function TransitCard({ s, full }: { s: WatchSource; full?: boolean }) {
         ) : (
           <p className="muted watch-empty">No departures predicted right now.</p>
         )
-      ) : !error && <p className="faint watch-empty">{FLAGS.automaticRequests ? "Loading…" : "Tap Refresh for departures."}</p>}
+      ) : !error && <p className="faint watch-empty">{FLAGS.watchPolling ? "Loading…" : "Tap Refresh for departures."}</p>}
       {snap?.alerts.map((a) => (
         <p key={a.header} className={`transit-alert${a.severity >= 7 ? " severe" : ""}`}>{a.header}</p>
       ))}

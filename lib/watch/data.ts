@@ -49,11 +49,6 @@ export const isStale = (s: WatchSource) =>
 
 const CALENDAR_FRESH_MS = 60_000;
 
-/**
- * Opening Watch, or coming back to it, refetches any calendar not tried in the last
- * minute, so an event added or deleted in Google shows right away instead of at the
- * next job (every 5 minutes).
- */
 export function useFreshCalendars(sources: WatchSource[] | null, reload: () => Promise<void>) {
   const latest = useRef(sources);
   latest.current = sources;
@@ -61,7 +56,7 @@ export function useFreshCalendars(sources: WatchSource[] | null, reload: () => P
   const loaded = sources != null;
 
   useEffect(() => {
-    if (!FLAGS.automaticRequests || !loaded) return;
+    if (!FLAGS.watchPolling || !loaded) return;
     const check = async () => {
       if (document.visibilityState !== "visible" || running.current) return;
       const stale = (latest.current ?? []).filter(

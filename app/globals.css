@@ -2522,6 +2522,25 @@ html.kb-open .composer {
   background: linear-gradient(155deg, var(--accent-soft) 0%, var(--surface) 70%);
 }
 
+.current-season-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.current-season-heading > h2 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-xl);
+}
+
+.current-season-heading > .label {
+  flex-shrink: 0;
+}
+
 .season-banner-top {
   display: flex;
   align-items: flex-start;

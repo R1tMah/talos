@@ -5,7 +5,7 @@ import type { PickerSection } from "../../lib/trackerPickerSections";
 
 const t = (id: string, title: string, from: string | null = null) => ({ id, title, from });
 const sections: PickerSection[] = [
-  { key: "group:a", label: "In this group", name: "Health", own: true, trackers: [t("nutrition", "Food log"), t("meals", "Saved meals")] },
+  { key: "group:a", label: "In this group", name: "Kitchen", own: true, trackers: [t("nutrition", "Food log"), t("meals", "Saved meals")] },
   { key: "group:b", label: "In Fitness", name: "Fitness", trackers: [t("weight", "Weight", "Fitness"), t("lifts", "Lifts", "Fitness")] },
   { key: "group:c", label: "In Café Club", name: "Café Club", trackers: [t("chess", "Chess", "Café Club")] },
   { key: "main", label: "On your dashboard", trackers: [t("blog", "Blogging"), t("leetcode", "LeetCode"), t("letters", "Sealed letters")] },
@@ -31,8 +31,8 @@ describe("the group sheet's tracker search", () => {
     expect(ids("fitness")).toEqual([["group:b", ["weight", "lifts"]]]);
     expect(search("fit")![0].marks).toEqual([[3, 6]]);
     // The group being edited is "In this group", still found by its name.
-    expect(ids("health")).toEqual([["group:a", ["nutrition", "meals"]]]);
-    expect(search("health")![0].marks).toEqual([]);
+    expect(ids("kitchen")).toEqual([["group:a", ["nutrition", "meals"]]]);
+    expect(search("kitchen")![0].marks).toEqual([]);
   });
 
   it("ignores case, accents, extra spaces and punctuation", () => {

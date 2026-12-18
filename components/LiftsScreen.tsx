@@ -92,7 +92,7 @@ export function LiftsScreen() {
         <div className="card pad">
           <p style={{ margin: 0 }}>No lifts yet.</p>
           <p className="faint" style={{ fontSize: "var(--t-sm)", margin: "6px 0 var(--s-3)" }}>
-            In Liftoff, export your workouts as CSV, then import it here (or paste it into Quick log). Importing the same workouts again replaces them, so overlapping exports are fine.
+            In Liftoff, export your workouts as CSV, then import it here (or paste it into Chat). Importing the same workouts again replaces them, so overlapping exports are fine.
           </p>
           <button type="button" className="btn btn-primary" onClick={() => setImporting(true)}>
             Import from Liftoff

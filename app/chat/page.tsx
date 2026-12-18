@@ -475,7 +475,7 @@ export default function ChatPage() {
           {/* A tap anywhere on the field (not just the text) focuses it: on iOS the hit area can sit a little off the drawn box. */}
           <div className={`composer-field ${styles.field}`} onClick={(e) => e.target !== taRef.current && taRef.current?.focus()}>
             <textarea
-              aria-label="Quick log message"
+              aria-label="Chat message"
               ref={taRef}
               rows={1}
               value={text}

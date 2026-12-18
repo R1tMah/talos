@@ -33,6 +33,12 @@ Next code.
   `staging`, never straight into `main`. `staging` reaches `main` only after the owner has
   checked talos-staging and says it's good, through `npm run ship` (see Staging). Merge in a
   temporary worktree (see above), and ask the owner before each merge and each push.
+- **After pushing `staging` from a temporary worktree, fast-forward local `staging`.** Local
+  `staging` is usually checked out in another worktree, so the push leaves it behind, and
+  `npm run ship` stops while it is. Find it with `git worktree list`. If that worktree is clean
+  (no changes but untracked `node_modules`), nothing is running in it, and `staging` has no
+  commits of its own, run `git merge --ff-only origin/staging` there. Otherwise leave it and tell
+  the owner.
 - **`.claude/settings.json` makes `git push`, `npm run ship` and `npx supabase db push` ask the
   owner first** (permission `ask` rules), in every Claude session. Don't route around them.
 

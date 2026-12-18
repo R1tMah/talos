@@ -178,12 +178,12 @@ export interface TabEntry {
 /** What one checked call adds to the card: an entry, an estimate to confirm separately, or a line saying why it can't be saved yet. */
 export function fromCheck(target: EodTarget, tool: string, check: Check): { entry?: TabEntry; estimate?: Resolved; unclear?: string } {
   const label = targetLabel(target);
-  const retry = "Try adding the entry in Quick log.";
+  const inChat = "Try adding the entry in Chat.";
   if (check.status === "invalid") return { unclear: `${label}: ${check.detail}` };
-  if (check.status === "missing") return { unclear: `${label}: ${check.title} needs ${check.missing.map((m) => m.label.toLowerCase()).join(", ")}. ${retry}` };
+  if (check.status === "missing") return { unclear: `${label}: ${check.title} needs ${check.missing.map((m) => m.label.toLowerCase()).join(", ")}. ${inChat}` };
   if (check.status === "ambiguous") {
     const q = check.title?.trim() || "Couldn't tell which one you meant.";
-    return { unclear: `${label}: ${/[.?!]$/.test(q) ? q : `${q}.`} ${retry}` };
+    return { unclear: `${label}: ${/[.?!]$/.test(q) ? q : `${q}.`} ${inChat}` };
   }
   // Estimates never ride along inside Save EOD; they always get their own confirmation card.
   if (tool === "log_food_estimate") return { estimate: check.resolved };
@@ -209,7 +209,7 @@ export async function readTabAnswers(answers: EodAnswer[], ctxFor: (text: string
     const calls = ctx ? await callModel({ ...ctx, tab: a.target === "reminders" ? undefined : (a.target as ChatTab) }, allowed) : null;
     const usable = settleApplications(calls ?? [], text).filter((c) => c.name !== "no_match" && TOOLS[c.name]?.check);
     if (!ctx || !usable.length) {
-      unclear.push(`${label}: couldn't read "${text}". Try adding the entry in Quick log.`);
+      unclear.push(`${label}: couldn't read "${text}". Try adding the entry in Chat.`);
       continue;
     }
     for (const c of usable) {

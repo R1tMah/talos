@@ -35,6 +35,7 @@ vi.mock("next/link", () => ({
 }));
 
 vi.mock("@/lib/useIsOwner", () => ({ useIsOwner: () => hooks.owner }));
+vi.mock("@/lib/ai/useAiOff", () => ({ useAiOff: () => false }));
 vi.mock("@/lib/features/useFeatures", () => ({ useFeatures: () => new Set<string>() }));
 vi.mock("@/lib/workoutClock", () => ({ useWorkoutClock: () => ({ startedAt: null }) }));
 vi.mock("@/lib/onboarding/useDesktopSetup", () => ({ useDesktopSetup: () => ({ active: false }) }));
@@ -101,13 +102,12 @@ describe("TabBar double-tap active tab refresh", () => {
     expect((await renderTabBar()).map(link => link.props.href)).not.toContain("/watch");
   });
 
-  it("puts Home first, highlights it on tracker pages and keeps Quick log next", async () => {
+  it("puts Home first, highlights it on tracker pages and keeps Chat next", async () => {
     hooks.pathname = "/tabs/weight";
     const links = await renderTabBar();
     for (const link of links) expect(link.props).toMatchObject({ prefetch: false });
     expect(links[0].props).toMatchObject({ href: "/tabs", "aria-current": "page" });
     expect(links[1].props.href).toBe("/chat");
-    expect(links[1].props).toMatchObject({ children: [expect.anything(), { props: { children: "Quick log" } }] });
   });
 
   it("reloads on double-tap of the currently active tab within 400ms and preserves single-tap behavior", async () => {

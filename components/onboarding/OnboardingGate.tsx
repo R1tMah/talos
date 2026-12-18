@@ -91,7 +91,7 @@ export function OnboardingGate() {
             </Link>
           ) : (
             <Link href="/chat" className="ob-link" onClick={() => close("tapped")}>
-              Open Quick log
+              Open {aiOff ? "Quick log" : "Chat"}
             </Link>
           )}
           <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => close("dismissed")}>

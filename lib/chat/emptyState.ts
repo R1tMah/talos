@@ -49,7 +49,7 @@ export function emptyState(input: EmptyStateInput): EmptyStateResult {
       : null;
 
   const placeholder = "Type an entry…";
-  const subtext = "Quick log entries appear in the matching tracker. You can also add an entry manually in each tracker.";
+  const subtext = "Chat entries appear in the matching tracker. You can also add an entry manually in each tracker.";
 
   if (aiOff) {
     const pills: EmptyStatePill[] = [];
@@ -108,7 +108,7 @@ export function emptyState(input: EmptyStateInput): EmptyStateResult {
   pushUnique(pills, totalsPill);
 
   return {
-    heading: "Quick log",
+    heading: "Log an entry with Chat",
     subtext: hasNutrition ? `${subtext} You can review and confirm food estimates before saving.` : subtext,
     placeholder,
     pills,

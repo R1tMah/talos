@@ -1,5 +1,6 @@
 "use client";
 
+import styles from "./ChatComposer.module.css";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChatEmptyState } from "@/components/ChatEmptyState";
 import { FormSheet } from "@/components/FormSheet";
@@ -64,16 +65,14 @@ export default function ChatPage() {
   // AI switched off by the owner: chat is Quick log, its rules only, and the + sheet logs the rest.
   const aiOffRaw = useAiOff();
   const aiOff = aiOffRaw === true;
-  const hasPlaid = owner === true && Boolean(features?.has("plaid"));
-  const emptyData = useChatEmptyData(msgs.length === 0 && !busy && archived !== null, !archived?.has("nutrition"));
+  const emptyData = useChatEmptyData(msgs.length === 0 && !busy && archived !== null, chips.some((c) => c.key === "nutrition"));
   const emptyReady = archived !== null && aiOffRaw !== null && emptyData.isNewUser !== null;
   const empty =
     archived !== null && aiOffRaw !== null
       ? emptyState({
-          archivedTabs: archived,
+          enabledTrackers: new Set(chips.map((c) => c.key)),
           aiOff,
           isNewUser: emptyData.isNewUser ?? false,
-          hasPlaid,
           savedMeals: emptyData.savedMeals,
           customJournals: emptyData.customJournals,
         })
@@ -81,6 +80,7 @@ export default function ChatPage() {
 
   const prefill = (value: string) => {
     if (dictation.listening) dictation.cancel();
+    setChosen(null);
     setText(value);
     requestAnimationFrame(() => {
       const ta = taRef.current;
@@ -127,7 +127,7 @@ export default function ChatPage() {
   }, [day]);
 
   useEffect(() => {
-    window.scrollTo({ top: document.documentElement.scrollHeight });
+    window.scrollTo({ top: msgs.length > 0 ? document.documentElement.scrollHeight : 0 });
   }, [msgs.length]);
 
   // Auto-grow the input and publish the composer height for list padding.
@@ -425,24 +425,31 @@ export default function ChatPage() {
       <div className="composer" ref={composerRef}>
         {/* Spending picked: saved spendings as one-tap logs for today (Finances > Spending has the full list). */}
         {chosen === "spending" && !eod && !archived?.has("spending") && <SavedSpendChips />}
-        <div className="tab-chips" role="group" aria-label="Log to a tracker">
-          {[...first, ...rest].map((c, i) => (
-            <Fragment key={c.key}>
-              {i === first.length && i > 0 && <span className="tab-chips-sep" aria-hidden />}
-              <button
-                type="button"
-                className="tab-chip"
-                aria-pressed={chosen === c.key}
-                disabled={!!eod} // answers go where their question says
-                onClick={() => setChosen((cur) => (cur === c.key ? null : c.key))}
-              >
-                {c.label}
-              </button>
-            </Fragment>
-          ))}
-        </div>
+        {chips.length > 0 && (
+          <>
+            <p id="chat-tracker-hint" className={styles.trackerHint}>
+              {eod ? "Trackers are set by each question." : "Tracker for your next message (optional)"}
+            </p>
+            <div className="tab-chips" role="group" aria-labelledby="chat-tracker-hint">
+              {[...first, ...rest].map((c, i) => (
+                <Fragment key={c.key}>
+                  {i === first.length && i > 0 && <span className="tab-chips-sep" aria-hidden />}
+                  <button
+                    type="button"
+                    className="tab-chip"
+                    aria-pressed={chosen === c.key}
+                    disabled={!!eod} // answers go where their question says
+                    onClick={() => setChosen((cur) => (cur === c.key ? null : c.key))}
+                  >
+                    {c.label}
+                  </button>
+                </Fragment>
+              ))}
+            </div>
+          </>
+        )}
         <form
-          className="composer-inner"
+          className={`composer-inner ${styles.composer}`}
           onSubmit={(e) => {
             e.preventDefault();
             send();
@@ -465,7 +472,7 @@ export default function ChatPage() {
             </button>
           )}
           {/* A tap anywhere on the field (not just the text) focuses it: on iOS the hit area can sit a little off the drawn box. */}
-          <div className="composer-field" onClick={(e) => e.target !== taRef.current && taRef.current?.focus()}>
+          <div className={`composer-field ${styles.field}`} onClick={(e) => e.target !== taRef.current && taRef.current?.focus()}>
             <textarea
               aria-label="Chat message"
               ref={taRef}
@@ -480,7 +487,7 @@ export default function ChatPage() {
                       ? `Log to ${tabName(chosen)}`
                       : empty
                         ? empty.placeholder
-                        : "Log an entry or check today’s totals"
+                        : "Type an entry…"
               }
               enterKeyHint="send"
               autoCapitalize="sentences"

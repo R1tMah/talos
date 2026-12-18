@@ -596,6 +596,6 @@ describe("StatusCard UI and Chat placeholder", () => {
     const page = readFileSync(`${ROOT}app/chat/page.tsx`, "utf8");
     const empty = readFileSync(`${ROOT}lib/chat/emptyState.ts`, "utf8");
     expect(page).toContain("empty.placeholder");
-    expect(empty).toContain("Log an entry or check today’s totals");
+    expect(empty).toContain("Type an entry…");
   });
 });

@@ -24,6 +24,7 @@ import { OWNER_ONLY_TABS } from "./ownerOnlyTabs";
 import { ARCHIVABLE, type TabKey } from "./tabs";
 import { tabShown } from "./tabShown";
 import { useCardRows } from "./useCardRows";
+import { useCardExamples } from "./examples/useCardExamples";
 import { useDashboardDraft } from "./useDashboardDraft";
 import { useIsOwner } from "./useIsOwner";
 import { useTrackerGroupList } from "./useTrackerGroupList";
@@ -44,10 +45,14 @@ export function useDashboardCards() {
   const owner = useIsOwner();
   const features = useFeatures();
   const shown = (k: TabKey) => !!archived && tabShown(k, archived, owner);
+  const reads = useCardRows({ owner, shown, chessKey });
   const {
-    rowsByCard, stats, pending, liftoff, longTerm, letters, lettersRead, learning, due,
+    rowsByCard: ownRows, stats, pending, liftoff, longTerm, letters, lettersRead, learning, due,
     recs, recPending, recDone, chess, chessToday, mocks, graded, customJournals, customJournalRows, journalsFailed,
-  } = useCardRows({ owner, shown, chessKey });
+  } = reads;
+  // Onboarding's examples stand in for an empty card's numbers, for display only (lib/examples).
+  const example = useCardExamples(reads);
+  const rowsByCard: typeof ownRows = example ? Object.fromEntries(Object.entries(ownRows).map(([id, rows]) => [id, example(id)?.rows ?? rows])) : ownRows;
   const w = stats?.weight;
   const n = stats?.nutrition;
   const ap = stats?.applications;
@@ -70,14 +75,16 @@ export function useDashboardCards() {
   /** One card of the fixed list: its title, icon and address come from lib/groupableCards.ts, the rest from this screen's numbers. */
   const card = (id: string, value: ReactNode, extra: { unit?: string; accent?: boolean; title?: string } = {}) => {
     const def = groupableCard(id) as TrackerCard;
+    const ex = example?.(id);
     return (
       <StatCard key={id}
         title={extra.title ?? def.title}
         icon={<GroupIcon name={def.icon} />}
         href={def.href}
-        value={value}
-        unit={extra.unit}
+        value={ex ? ex.value : value}
+        unit={ex ? ex.unit : extra.unit}
         accent={extra.accent}
+        example={!!ex}
         rows={cardDef(id) ? pickRows(id, cards, rowsByCard[id]) : rowsByCard[id].map((r) => ({ label: r.label, value: rowValue(r) }))}
       />
     );
@@ -98,7 +105,8 @@ export function useDashboardCards() {
     ...(["portfolio", "portfolio-timeline", "portfolio-experience"] as const).map((id) => cardShown(id) && card(id, "Open")),
   ];
   const customJournalCards = customJournals.map((j) => {
-    const count = stats ? (stats.customNotes[j.id]?.n ?? 0) : pending;
+    const ex = example?.(customJournalCard(j.id));
+    const count = ex ? ex.value : stats ? (stats.customNotes[j.id]?.n ?? 0) : pending;
     return (
       <StatCard key={customJournalCard(j.id)}
         title={j.name}
@@ -106,6 +114,7 @@ export function useDashboardCards() {
         href={`/tabs/journals/${j.id}`}
         value={count}
         unit={noteUnit(count)}
+        example={!!ex}
         rows={rowsByCard[customJournalCard(j.id)].filter((r) => JOURNAL_ROWS.some((d) => d.key === r.key && d.on)).map((r) => ({ label: r.label, value: rowValue(r) }))}
       />
     );

@@ -2,8 +2,7 @@
 
 import { DashboardLayout } from "@/components/DashboardLayout";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { createClient } from "@/utils/supabase/client";
+import { useEffect } from "react";
 import { ApplyReminders } from "@/components/ApplyReminders";
 import { Reminders } from "@/components/Reminders";
 import { CurrentSeason } from "@/components/CurrentSeason";
@@ -15,20 +14,7 @@ import { useDashboardCards } from "@/lib/useDashboardCards";
 import { useArrival } from "@/lib/onboarding/useArrival";
 import { seasonBannerShown } from "@/lib/onboarding/seasonBannerShown";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
-import { useDataChanged } from "@/lib/undo";
-
-function useSeasonSummary() {
-  const [v, setV] = useState<{ current: { name: string; starts_on: string | null; ends_on: string | null } | null; count: number } | "failed" | null>(null);
-  const reload = useCallback(() => {
-    createClient().from("seasons").select("name, starts_on, ends_on", { count: "exact" }).is("deleted_at", null).order("position", { ascending: false }).limit(1)
-      .then(({ data, count, error }) => setV(error ? "failed" : { current: data[0] ?? null, count: count ?? data.length }));
-  }, []);
-  useDataChanged(reload);
-  useEffect(() => {
-    reload();
-  }, [reload]);
-  return v;
-}
+import { useSeasonSummary } from "@/lib/useSeasonSummary";
 
 export default function TabsPage() {
   const arrived = useArrival();

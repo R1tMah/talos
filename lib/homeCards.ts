@@ -18,7 +18,7 @@ export interface CardRowDef {
 export interface CardDef {
   key: string;
   title: string;
-  rows: CardRowDef[];
+  rows: readonly CardRowDef[];
 }
 
 export const HOME_CARDS = [
@@ -131,6 +131,8 @@ export interface KeyedRow<V> {
   unit?: string;
   /** Untouched card only: show this row even if it's off by default (a fallback, e.g. when another tab is archived). */
   fallback?: boolean;
+  /** Made up, not the user's: onboarding's example numbers (lib/examples), shown muted and labeled. */
+  example?: true;
 }
 
 /**

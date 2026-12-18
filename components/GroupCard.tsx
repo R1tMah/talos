@@ -39,8 +39,9 @@ export function GroupCard({ group, data, title: cardTitle, icon, compact }: {
       href={`/tabs/group/${group.id}?tab=${encodeURIComponent(members[0])}`}
       value={head ? head.value : "Open"}
       unit={headUnit || undefined}
-      rows={rows.map(({ card, row }) => ({ label: named(card, row.label), value: rowValue(row) }))}
+      rows={rows.map(({ card, row }) => ({ label: named(card, row.label), value: rowValue(row), example: row.example }))}
       compact={compact}
+      example={head?.example ? true : shownStats.some((s) => s.row.example) ? "some" : undefined}
     />
   );
 }

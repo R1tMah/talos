@@ -11,6 +11,7 @@ import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { tabLabel } from "@/lib/tabs";
 import { useDashboardCards } from "@/lib/useDashboardCards";
 import { visibleTabSections } from "@/lib/visibleTabSections";
+import { OnboardingSeason } from "./OnboardingSeason";
 import { TrackerPicker } from "./TrackerPicker";
 
 /**
@@ -29,7 +30,7 @@ export function DashboardStep({ saved, intents, onDone, onDirty }: {
   onDirty: (dirty: boolean) => void;
 }) {
   const { preview, store, saveDashboard } = useOnboardingActions();
-  const { dash, layout, owner, archivedFailed, reloadArchived } = useDashboardCards();
+  const { dash, layout, cards, owner, archivedFailed, reloadArchived } = useDashboardCards();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
   const draft = dash.draft;
@@ -81,6 +82,7 @@ export function DashboardStep({ saved, intents, onDone, onDirty }: {
           This is your Home. Drag a card by ⠿ to move it, or open its ⋯ menu to group it, choose its stats, or move it to Once in a while. Edit dashboard on Home changes it later.
         </p>
       </section>
+      <OnboardingSeason cards={cards} />
       <DashboardLayout {...layout} seed={{ ...layout.seed, off: preview }} renderHidden={() => null} hosted={hosted} />
       <div className="ob-continue-bar">
         <button type="button" className="btn btn-primary btn-block" onClick={next} disabled={!draft || busy || dash.saving}>

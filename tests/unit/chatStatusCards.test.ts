@@ -322,6 +322,12 @@ describe("week status card", () => {
       proposals().propose,
     );
     expect((bothArchived.cards[0] as Extract<ChatCard, { kind: "week_status" }>).recruiting).toBeUndefined();
+
+    // Lifts has its own switch: Weight archived keeps it, Lifts archived drops it.
+    const weightOff = (await run(ctxFor("week", f.db, { features: new Set(), archived: new Set(["weight"]) }), 0.85, proposals().propose)).cards[0] as Extract<ChatCard, { kind: "week_status" }>;
+    expect([weightOff.weight, weightOff.gym]).toEqual([undefined, { workouts: 3, daysTrained: 3 }]);
+    const liftsOff = (await run(ctxFor("week", f.db, { features: new Set(), archived: new Set(["lifts"]) }), 0.85, proposals().propose)).cards[0] as Extract<ChatCard, { kind: "week_status" }>;
+    expect([liftsOff.weight, liftsOff.gym]).toEqual([{ avgLb: 171.2, entries: 4 }, undefined]);
   });
 
   it("shows null (no entries) for empty week sections rather than zeros", async () => {

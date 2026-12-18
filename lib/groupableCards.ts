@@ -23,7 +23,7 @@ export interface TrackerCard {
 
 export const GROUPABLE_CARDS = [
   { id: "weight", icon: "scale", title: "Weight", tab: "weight", href: "/tabs/weight" },
-  { id: "lifts", icon: "dumbbell", title: "Lifts", href: "/tabs/lifts" },
+  { id: "lifts", icon: "dumbbell", title: "Lifts", tab: "lifts", href: "/tabs/lifts" },
   { id: "nutrition", icon: "utensils", title: "Food log", tab: "nutrition", href: "/tabs/nutrition" },
   { id: "meals", icon: "list", title: "Saved meals", tab: "nutrition", href: "/tabs/nutrition/meals" },
   { id: "foods", icon: "utensils", title: "Foods", tab: "nutrition", href: "/tabs/nutrition/foods" },

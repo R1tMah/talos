@@ -5,6 +5,7 @@ import type { Feature } from "./features/Feature";
 export const ARCHIVABLE = [
   { key: "weight", label: "Weight", href: "/tabs/weight" },
   { key: "nutrition", label: "Nutrition", href: "/tabs/nutrition" },
+  { key: "lifts", label: "Lifts", href: "/tabs/lifts" },
   { key: "leetcode", label: "LeetCode", href: "/tabs/leetcode" },
   { key: "runs", label: "Runs", href: "/tabs/runs" },
   { key: "applications", label: "Applications", href: "/tabs/applications" },
@@ -32,7 +33,8 @@ export const CHAT_TABS = [
   { key: "nutrition", label: "Nutrition" },
   // System Design and AI-Assisted Mocks stay out of chat: their entries are long summaries pasted into the tab.
   // Chess is read-only from chess.com (notes go through the connector). Learning: curriculums start from its form for now.
-  ...ARCHIVABLE.filter((t) => t.key !== "weight" && t.key !== "nutrition" && t.key !== "sysdesign" && t.key !== "aiassisted" && t.key !== "chess" && t.key !== "learning" && t.key !== "behavioral").map(({ key, label }) => ({ key, label })),
+  // Lifts: chat can't log a set, only import a Liftoff CSV, which needs no chip.
+  ...ARCHIVABLE.filter((t) => t.key !== "weight" && t.key !== "nutrition" && t.key !== "lifts" && t.key !== "sysdesign" && t.key !== "aiassisted" && t.key !== "chess" && t.key !== "learning" && t.key !== "behavioral").map(({ key, label }) => ({ key, label })),
   { key: "content", label: "Content" },
   { key: "journal", label: "Work Journal" },
   { key: "subscriptions", label: "Subscriptions" },

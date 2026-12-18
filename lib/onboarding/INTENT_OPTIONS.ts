@@ -2,8 +2,8 @@ import type { Intent } from "./types";
 
 /**
  * "What brings you here?", in the screen's order. `tabs` are what each answer turns on:
- * Lifts, Long Term and Reminders are always on (they aren't in ARCHIVABLE), so on the
- * tab step only the others show as picked. The keys are stored (onboarding.intents) and read
+ * Long Term and Reminders are always on (they aren't in ARCHIVABLE), so on the
+ * tracker picker only the others show as picked. The keys are stored (onboarding.intents) and read
  * by the season step's placeholders: don't rename them.
  */
 export const INTENT_OPTIONS: readonly { key: Intent; label: string; tabs: readonly string[] }[] = [

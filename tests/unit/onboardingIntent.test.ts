@@ -32,9 +32,9 @@ describe("intentTabs", () => {
 });
 
 describe("startingPicks with answers", () => {
-  it("pre-checks Weight, Nutrition, Applications, Callbacks and LeetCode for shape and job (Lifts and Long Term are always on)", () => {
+  it("pre-checks Weight, Nutrition, Lifts, Applications, Callbacks and LeetCode for shape and job (Long Term is always on)", () => {
     expect(startingPicks([], ["shape", "job"]).map((k) => tabLabel(k as TabKey)).sort()).toEqual([
-      "Applications", "Callbacks", "LeetCode", "Nutrition", "Weight",
+      "Applications", "Callbacks", "LeetCode", "Lifts", "Nutrition", "Weight",
     ]);
   });
   it("pre-checks Personal Journal for journal", () => {

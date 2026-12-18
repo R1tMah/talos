@@ -46,7 +46,13 @@ describe("which cards a group shows", () => {
     expect(groupCardShown("journal", new Set(["journal"]), true)).toBe(false);
   });
 
+  it("hides Lifts only by its own switch: an archived Weight leaves it (existing users who hid Weight keep seeing Lifts, as before)", () => {
+    expect(groupCardShown("lifts", new Set(["weight"]), false)).toBe(true);
+    expect(groupCardShown("lifts", new Set(["lifts"]), false)).toBe(false);
+    expect(groupCardShown("weight", new Set(["lifts"]), false)).toBe(true);
+  });
+
   it("always shows the cards with no switch of their own", () => {
-    for (const card of ["lifts", "letters", "letters-opened", "resume-base", "resume-files", "journal:abc"]) expect(groupCardShown(card, new Set(), false), card).toBe(true);
+    for (const card of ["letters", "letters-opened", "resume-base", "resume-files", "journal:abc"]) expect(groupCardShown(card, new Set(), false), card).toBe(true);
   });
 });

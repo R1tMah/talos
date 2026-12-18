@@ -1,6 +1,5 @@
 // Chat never writes to an archived tab. Which tab a tool writes to is named here,
-// once; tools that aren't listed (weight, food, saved meals) belong to tabs that
-// can't be archived.
+// once; a tool that isn't listed writes to nothing that can be archived.
 import { OWNER_ONLY_TABS } from "@/lib/ownerOnlyTabs";
 import { tabLabel, type TabKey } from "@/lib/tabs";
 import type { Db } from "./tools";
@@ -19,6 +18,7 @@ const TOOL_TAB: Record<string, TabKey> = {
   update_application: "applications",
   apply_application_update: "applications",
   log_callback: "callbacks",
+  import_liftoff: "lifts",
 };
 
 /** The archivable tab a tool call (or stored proposal) writes to, if any. */

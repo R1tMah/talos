@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createDraftGroup } from "../../lib/createDraftGroup";
 import type { DashboardDraft } from "../../lib/dashboardDraft";
 import { dashboardDraftChanges } from "../../lib/dashboardDraftChanges";
+import { groupCardShown } from "../../lib/groupCardShown";
 import { moveDraftCard } from "../../lib/moveDraftCard";
 import { startingPicks } from "../../lib/onboarding/startingPicks";
 import { pickDraftTrackers } from "../../lib/pickDraftTrackers";
@@ -60,5 +61,25 @@ describe("opening onboarding's draft on the starting picks", () => {
   it("a return visit whose picks were saved saves nothing at all", () => {
     const back = pickDraftTrackers(start, startingPicks(among.filter((k) => !start.archived.includes(k)), ["shape"]), among);
     expect(dashboardDraftChanges(start, back)).toBeNull();
+  });
+});
+
+describe("Lifts' own switch in onboarding's picker", () => {
+  const among = visibleTabSections(false).flatMap((s) => s.keys as string[]);
+  const shown = (d: DashboardDraft, card: string) => groupCardShown(card, new Set(d.archived), false);
+
+  it("Nutrition and Lifts on, Weight off: the Lifts card shows and Weight's doesn't, and Continue archives weight alone of the three", () => {
+    const d = pickDraftTrackers(saved, ["nutrition", "lifts"], among);
+    expect([shown(d, "lifts"), shown(d, "nutrition"), shown(d, "weight")]).toEqual([true, true, false]);
+    const args = dashboardDraftChanges(saved, d)!;
+    expect(args.p_archive).toContain("weight");
+    expect(args.p_archive).not.toContain("lifts");
+  });
+
+  it("switching Lifts off hides its card, and on again brings it back", () => {
+    const on = pickDraftTrackers(saved, ["lifts"], among);
+    const off = pickDraftTrackers(on, [], ["lifts"]);
+    expect([shown(on, "lifts"), shown(off, "lifts"), shown(pickDraftTrackers(off, ["lifts"], ["lifts"]), "lifts")]).toEqual([true, false, true]);
+    expect(dashboardDraftChanges(on, off)!.p_archive).toEqual(["lifts"]);
   });
 });

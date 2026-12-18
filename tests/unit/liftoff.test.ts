@@ -210,6 +210,17 @@ describe("pasted into chat", () => {
     expect(r.calls[0].name).toBe("import_liftoff");
   });
 
+  it("with Lifts archived, refused like any archived tracker, and nothing is proposed or written; Weight archived doesn't stop it", async () => {
+    const f = fakeDb();
+    const p = proposals();
+    const r = await run(ctxFor(CSV, f.db, { archived: new Set(["lifts"]) }), 0.85, p.propose);
+    expect(r.cards).toEqual([{ kind: "failed", detail: "Lifts is archived. Unarchive it to log there." }]);
+    expect(p.stored.size).toBe(0);
+    expect(f.writes()).toEqual([]);
+    const weightOff = await run(ctxFor(CSV, f.db, { archived: new Set(["weight"]) }), 0.85, proposals().propose);
+    expect(weightOff.cards[0]).toMatchObject({ kind: "warning", title: "Import these workouts?" });
+  });
+
   it("a bad line is a failed card that names it, and nothing is proposed", async () => {
     const f = fakeDb();
     const p = proposals();

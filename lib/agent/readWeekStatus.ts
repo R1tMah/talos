@@ -67,11 +67,12 @@ export async function readWeekStatus(ctx: Pick<Ctx, "db" | "today" | "archived" 
         : null;
     }
 
-    // Lifts (Liftoff imports) is always on and cannot be archived.
-    const g = tw.gym as J | null;
-    const workouts = num(g?.workouts) ?? 0;
-    const daysTrained = num(g?.days_trained) ?? 0;
-    card.gym = g && workouts > 0 ? { workouts, daysTrained } : null;
+    if (!archived.has("lifts")) {
+      const g = tw.gym as J | null;
+      const workouts = num(g?.workouts) ?? 0;
+      const daysTrained = num(g?.days_trained) ?? 0;
+      card.gym = g && workouts > 0 ? { workouts, daysTrained } : null;
+    }
 
     const showApps = !archived.has("applications");
     const showCbs = !archived.has("callbacks");

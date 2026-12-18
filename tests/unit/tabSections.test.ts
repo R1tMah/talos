@@ -19,7 +19,15 @@ describe("tab sections", () => {
   it("render a switch per tab and count what's on in each section", () => {
     const html = renderToStaticMarkup(createElement(TabSections, { isOn: (k) => k === "leetcode" || k === "behavioral", onToggle: () => {} }));
     expect(html.match(/role="switch"/g)).toHaveLength(ARCHIVABLE.length);
-    expect(html).toContain("Interview prep");
-    expect(html).toContain("2 of 4 on");
+    expect(html).not.toContain("Interview prep");
+    expect(html).toContain("2 of 6 on");
+  });
+
+  it("put the interview-prep trackers in Recruiting, after Applications and Callbacks", () => {
+    expect(TAB_SECTIONS.find((s) => s.title === "Recruiting")!.keys).toEqual(["applications", "callbacks", "leetcode", "sysdesign", "aiassisted", "behavioral"]);
+  });
+
+  it("give Lifts its own switch in Health, apart from Weight", () => {
+    expect(TAB_SECTIONS.find((s) => s.title === "Health")!.keys).toEqual(["weight", "nutrition", "lifts", "runs"]);
   });
 });

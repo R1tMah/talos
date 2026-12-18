@@ -60,14 +60,14 @@ describe("which screen each device gets", () => {
       expect(html).not.toContain("ob-back");
     }
   });
-  it("resumes a stored season step on What is a season?, under the wordmark, with Skip and no Back, on both kinds of device", async () => {
+  it("resumes a stored season step on Let's make a season, with Back and Skip, on both kinds of device", async () => {
     for (const kind of ["phone", "computer"] as const) {
       const html = await render("season", kind);
       expect(html).toContain("<i>SeasonIntro</i>");
       expect(html).not.toContain("<i>SeasonStep</i>");
-      expect(html).toContain('<span class="ob-wordmark">TALOS</span>');
+      expect(html).not.toContain("TALOS</span>");
       expect(html).toContain(">Skip for now</button>");
-      expect(html).not.toContain("ob-back");
+      expect(html).toContain("ob-back");
       expect(html).toContain('aria-label="Step 3 of');
     }
   });

@@ -12,10 +12,6 @@ export function previewOnboardingActions(store: OnboardingStore, readDevice: () 
   return {
     preview: true,
     store,
-    saveTabs: async (picked) => {
-      await store.setTabs([...picked]);
-      return true;
-    },
     saveDashboard: async (dash) => {
       dash.cancel();
       return true;

@@ -63,7 +63,7 @@ const { default: InboxSettingsPage } = await import("@/app/settings/inbox/page")
 const { default: WeeklyEmailPage } = await import("@/app/settings/weekly-email/page");
 const { InboxBanner } = await import("@/components/InboxBanner");
 const { LongTermScreen } = await import("@/components/LongTerm");
-const { TabsStep } = await import("@/components/onboarding/TabsStep");
+const { TrackerPicker } = await import("@/components/onboarding/TrackerPicker");
 const { themeScript } = await import("@/lib/themeScript");
 const { FEATURES, OWNER_ONLY_FEATURES } = await import("@/lib/features/Feature");
 const { ARCHIVABLE, CHAT_TABS } = await import("@/lib/tabs");
@@ -270,7 +270,7 @@ describe("5, 6, 7. Honest Tabs list, Long Term always on, Chess archivable & sta
     const longTermHtml = render(createElement(LongTermScreen));
     expect(longTermHtml).not.toContain("Archive Seasons");
 
-    const obTabsHtml = render(createElement(TabsStep, { saved: [], intents: [], onDone: () => {} }));
+    const obTabsHtml = render(createElement(TrackerPicker, { isOn: () => false, onToggle: () => {}, disabled: false }));
     expect(obTabsHtml).toContain("Seasons");
     expect(obTabsHtml).toContain("Always on");
   });
@@ -300,7 +300,7 @@ describe("5, 6, 7. Honest Tabs list, Long Term always on, Chess archivable & sta
     expect(tabsHtml).not.toContain("Work Journal");
     expect(tabsHtml).not.toContain(">Content<");
 
-    const obTabsHtml = render(createElement(TabsStep, { saved: [], intents: [], onDone: () => {} }));
+    const obTabsHtml = render(createElement(TrackerPicker, { isOn: () => false, onToggle: () => {}, disabled: false }));
     expect(obTabsHtml).toContain('aria-label="Weight on"');
     expect(obTabsHtml).toContain('aria-label="Nutrition on"');
     expect(obTabsHtml.match(/Always on/g)).toHaveLength(1);

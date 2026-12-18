@@ -4,12 +4,10 @@ import { settingsApi } from "@/lib/settingsData";
 import { subscribePush } from "@/lib/subscribePush";
 import type { OnboardingActions } from "./OnboardingActions";
 import { onboardingStore } from "./onboardingStore";
-import { saveStartingTabs } from "./saveStartingTabs";
 
 export const realOnboardingActions: OnboardingActions = {
   preview: false,
   store: onboardingStore,
-  saveTabs: (picked) => saveStartingTabs(picked),
   saveDashboard: (dash) => dash.done(),
   setTargets: (calories, protein) => settingsApi.setTargets(calories, protein),
   setTimezone: (timezone) => settingsApi.update({ timezone }),

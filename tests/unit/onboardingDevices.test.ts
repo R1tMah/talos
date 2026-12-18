@@ -36,10 +36,10 @@ describe("deviceKind", () => {
 
 describe("onboardingScreens", () => {
   it("starts with What brings you here? + Text size and ends on You're all set! + laptop extras on a phone", () => {
-    expect(onboardingScreens("phone", SHAPE)).toEqual(["intent", "text_size", "tabs", "dashboard", "targets", "notifications", "laptop"]);
+    expect(onboardingScreens("phone", SHAPE)).toEqual(["intent", "text_size", "tabs", "targets", "notifications", "laptop"]);
   });
   it("starts a computer with What brings you here? + Text size too, with no notifications, ending on You're all set! + computer setup", () => {
-    expect(onboardingScreens("computer", SHAPE)).toEqual(["intent", "text_size", "tabs", "dashboard", "targets", "phone"]);
+    expect(onboardingScreens("computer", SHAPE)).toEqual(["intent", "text_size", "tabs", "targets", "phone"]);
   });
 });
 
@@ -57,12 +57,9 @@ describe("flowScreen", () => {
     expect(flowScreen("notifications", "computer", false, null)).toBe("phone");
     expect(flowScreen("notifications", "computer", false, LOGGED)).toBe("phone");
   });
-  it("keeps text_size inside intent, dashboard and targets inside tabs, and has no screen for first_log or done", () => {
+  it("keeps text_size inside intent, targets inside tabs, and has no screen for first_log or done", () => {
     expect(flowScreen("intent", "phone", false, null, true)).toBe("text_size");
     expect(flowScreen("tabs", "phone", true, null)).toBe("targets");
-    expect(flowScreen("tabs", "phone", false, null, false, true)).toBe("dashboard");
-    // A stored step from before the dashboard screen existed still lands on the tab picker.
-    expect(flowScreen("season", "phone", false, null, false, true)).toBe("dashboard");
     expect(flowScreen("season", "phone", false, null)).toBe("tabs");
     expect(flowScreen("tabs", "computer", false, null)).toBe("tabs");
     expect(flowScreen("first_log", "phone", false, null)).toBeUndefined();

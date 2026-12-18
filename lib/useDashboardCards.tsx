@@ -203,7 +203,9 @@ export function useDashboardCards() {
     /** The stat picks shown (the draft's while editing), with legacy picks carried over. */
     cards,
     dash,
-    /** Everything DashboardLayout needs but `editOnly`. */
+    archivedFailed,
+    reloadArchived,
+    /** Everything DashboardLayout needs but `hosted`. */
     layout: {
       dash,
       ready: !!archived && owner !== null,

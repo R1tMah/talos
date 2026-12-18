@@ -19,8 +19,7 @@ import { OnboardingFlow } from "./OnboardingFlow";
 const LABELS: Record<OnboardingScreen, string> = {
   intent: "Intent",
   text_size: "Text size",
-  tabs: "Trackers",
-  dashboard: "Your dashboard",
+  tabs: "Trackers and dashboard",
   targets: "Targets",
   notifications: "Notifications",
   laptop: "Last screen",

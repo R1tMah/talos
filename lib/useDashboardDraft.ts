@@ -8,6 +8,7 @@ import { dashboardDraftChanges } from "./dashboardDraftChanges";
 import { editDraftGroup } from "./editDraftGroup";
 import type { CardConfig } from "./homeCards";
 import { moveDraftCard } from "./moveDraftCard";
+import { pickDraftTrackers } from "./pickDraftTrackers";
 import { reorderDashboardSection } from "./reorderDashboardSection";
 import { SEED_MARKER } from "./seedGroups";
 import { setDraftArchived } from "./setDraftArchived";
@@ -19,7 +20,8 @@ import type { GroupValues } from "./useGroupActions";
 
 /**
  * One dashboard edit session. `edit()` copies the saved layout (order, groups, stat picks, archived
- * trackers) into a draft; every operation changes only the draft; `done()` saves it all in one
+ * trackers) into a draft, or, given `start`, the draft that turns the saved layout into (onboarding
+ * opens on the trackers picked for this user); every operation changes only the draft; `done()` saves it all in one
  * transaction (save_dashboard_layout) and `cancel()` drops it. `view` is what Home shows: the draft
  * while editing, the saved layout otherwise (null until order, groups and archive have loaded).
  * The dashboard order is loaded here; `order`, `orderFailed` and `replaceOrder` are for the
@@ -36,7 +38,9 @@ export function useDashboardDraft({ groups, reloadGroups, archived, reloadArchiv
   customJournalIds: readonly string[];
 }) {
   const { order, failed: orderFailed, replace: replaceOrder } = useDashboardOrder();
-  const [session, setSession] = useState<{ base: DashboardDraft; draft: DashboardDraft } | null>(null);
+  // `start` is the draft as it opened, which `dirty` compares with: changes made in the session, not
+  // the ones it opened with. `base` is what's saved, which Done compares with.
+  const [session, setSession] = useState<{ base: DashboardDraft; start: DashboardDraft; draft: DashboardDraft } | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
 
@@ -48,10 +52,11 @@ export function useDashboardDraft({ groups, reloadGroups, archived, reloadArchiv
     setSession((s) => s && { ...s, draft: op(s.draft) });
   }, []);
 
-  const edit = useCallback(() => {
+  const edit = useCallback((start?: (saved: DashboardDraft) => DashboardDraft) => {
     if (!saved) return;
     setError(false);
-    setSession({ base: saved, draft: saved });
+    const draft = start ? start(saved) : saved;
+    setSession({ base: saved, start: draft, draft });
   }, [saved]);
 
   const cancel = useCallback(() => {
@@ -93,7 +98,7 @@ export function useDashboardDraft({ groups, reloadGroups, archived, reloadArchiv
     view: draft ?? saved,
     draft,
     editing: !!session,
-    dirty: !!session && dashboardDraftChanges(session.base, session.draft) !== null,
+    dirty: !!session && dashboardDraftChanges(session.start, session.draft) !== null,
     saving,
     error,
     edit,
@@ -111,6 +116,8 @@ export function useDashboardDraft({ groups, reloadGroups, archived, reloadArchiv
     }, [change, customJournalIds]),
     editGroup: useCallback((id: string, v: GroupValues) => change((d) => editDraftGroup(d, id, v, customJournalIds)), [change, customJournalIds]),
     ungroup: useCallback((id: string) => change((d) => ungroupDraftGroup(d, id, customJournalIds)), [change, customJournalIds]),
+    /** The tracker picker: of `among`, show those in `on` and archive the rest, moving nothing. */
+    pickTrackers: useCallback((on: readonly string[], among: readonly string[]) => change((d) => pickDraftTrackers(d, on, among)), [change]),
     setCardRows: useCallback((card: string, keys: string[] | null) => change((d) => setDraftCardRows(d, card, keys)), [change]),
     /** Every card back to its default place; groups and archive stay. */
     restoreDefaults: useCallback(() => change((d) => ({ ...d, order: d.order.filter((id) => id === SEED_MARKER) })), [change]),

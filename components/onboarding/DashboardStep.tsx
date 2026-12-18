@@ -6,6 +6,7 @@ import { LoadFailed } from "@/components/LoadFailed";
 import { Segmented } from "@/components/ui";
 import type { DashboardDraft } from "@/lib/dashboardDraft";
 import { pickDraftTrackers } from "@/lib/pickDraftTrackers";
+import { initialArrangement } from "@/lib/onboarding/initialArrangement";
 import { startingPicks } from "@/lib/onboarding/startingPicks";
 import { tabsOn } from "@/lib/onboarding/tabsOn";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
@@ -22,7 +23,8 @@ import { TrackerPicker } from "./TrackerPicker";
  * The hidden side stays mounted, so flipping keeps open accordions and the editor's state. A switch shows or hides its card (or its
  * place in a group) at once, and nothing is saved until Continue, which is the editor's Done: picks,
  * order, groups and stat picks in one save. The draft opens on the picks for this user
- * (startingPicks: last visit's, else the intents'), so Continue with nothing touched saves only those.
+ * (startingPicks: last visit's, else the intents'), and a first visit also on a layout arranged for
+ * how many that is (initialArrangement), so Continue with nothing touched saves only those.
  * `saved` and `intents` come from the onboarding state; `onDirty` tells the flow whether Back would
  * lose changes made here.
  */
@@ -41,7 +43,13 @@ export function DashboardStep({ saved, intents, onDone, onDirty }: {
   const draft = dash.draft;
 
   const among = useMemo(() => visibleTabSections(owner).flatMap((s) => s.keys as string[]), [owner]);
-  const start = useCallback((s: DashboardDraft) => pickDraftTrackers(s, startingPicks(saved, intents), among), [saved, intents, among]);
+  const { canHave } = layout.seed;
+  const { customJournalIds } = layout;
+  // A return keeps the layout it saved; only a first visit is arranged for how many trackers it opens with.
+  const start = useCallback((s: DashboardDraft) => {
+    const picked = pickDraftTrackers(s, startingPicks(saved, intents), among);
+    return saved.length ? picked : initialArrangement(picked, among, canHave, customJournalIds);
+  }, [saved, intents, among, canHave, customJournalIds]);
   const hosted = useMemo(() => ({ start }), [start]);
 
   useEffect(() => {

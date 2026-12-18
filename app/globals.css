@@ -6178,6 +6178,16 @@ html.staging {
   flex-direction: column;
   gap: var(--s-2);
 }
+.group-strip + .screen {
+  padding-top: var(--s-2);
+}
+
+@media (max-width: 600px) {
+  .group-strip {
+    padding-top: calc(var(--safe-t) + var(--s-5));
+  }
+}
+
 .group-strip-head { display: flex; align-items: center; gap: var(--s-2); }
 .group-strip-title { flex: 1; margin: 0; font-size: var(--t-md, 1.1rem); overflow-wrap: anywhere; }
 

@@ -1,0 +1,64 @@
+.screen {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: calc(var(--safe-t) + var(--s-8)) max(var(--gutter), env(safe-area-inset-right))
+    calc(var(--safe-b) + var(--s-8)) max(var(--gutter), env(safe-area-inset-left));
+  background: var(--bg);
+}
+
+.content {
+  width: 100%;
+  max-width: 34rem;
+  overflow-wrap: anywhere;
+}
+
+.content :is(h1, p) {
+  margin: 0;
+}
+
+.brand {
+  color: var(--accent);
+  font-family: var(--font-wordmark), var(--font);
+  font-size: var(--t-xl);
+  font-weight: 700;
+  letter-spacing: 0.24em;
+}
+
+.content h1 {
+  margin-block: var(--s-6) var(--s-4);
+  font-family: var(--font-reply), serif;
+  font-size: clamp(2rem, 1.5rem + 2.5vw, 3.5rem);
+  font-weight: 600;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.copy {
+  display: grid;
+  gap: var(--s-3);
+  color: var(--text-2);
+  line-height: 1.6;
+}
+
+.content .closing {
+  margin-block-start: var(--s-5);
+  font-size: var(--t-lg);
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.actions {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-2);
+  margin-block-start: var(--s-6);
+}
+
+.signIn {
+  min-height: var(--tap);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.17em;
+}

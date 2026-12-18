@@ -17,7 +17,7 @@ const CODE_DIGITS = 8;
  * The code comes first on iPhone, where it fills from Mail above the keyboard; Google comes
  * first elsewhere (`googleFirst`). `next` is where to go once signed in.
  */
-export function SignupScreen({ googleFirst, next, initialError, onPassword, onInstall }: { googleFirst: boolean; next: string; initialError: string | null; onPassword: () => void; onInstall?: () => void }) {
+export function SignupScreen({ googleFirst, next, initialError, signIn, onPassword, onInstall }: { googleFirst: boolean; next: string; initialError: string | null; signIn?: boolean; onPassword: () => void; onInstall?: () => void }) {
   const [email, setEmail] = useState("");
   const [invite, setInvite] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -167,8 +167,8 @@ export function SignupScreen({ googleFirst, next, initialError, onPassword, onIn
     <main className="screen ob">
       <div className="ob-hero">
         <TalosAvatar size={56} />
-        <h1>Sign up for Talos</h1>
-        <p>Log anything in a sentence. It takes about three minutes to set up.</p>
+        <h1>{signIn ? "Sign in" : "Sign up for Talos"}</h1>
+        {!signIn && <p>Log anything in a sentence. It takes about three minutes to set up.</p>}
       </div>
       <section className="card ob-card">
         {googleFirst && (

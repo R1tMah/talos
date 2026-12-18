@@ -19,5 +19,5 @@ export function OnboardingSeason({ cards }: { cards: CardConfig | null }) {
     return shown ? <CurrentSeason season={shown} /> : null;
   }
   const today = logicalToday();
-  return <CurrentSeason example season={{ name: "Getting in shape for summer", starts_on: addDays(today, -14), ends_on: addDays(today, 90) }} />;
+  return <CurrentSeason example season={{ name: "Finding my rhythm", starts_on: addDays(today, -14), ends_on: addDays(today, 90) }} />;
 }

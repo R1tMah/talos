@@ -20,6 +20,7 @@ vi.mock("@/utils/supabase/client", () => ({
 import { CurrentSeason } from "@/components/CurrentSeason";
 import { SeasonBanner } from "@/components/SeasonBanner";
 import { SeasonStep } from "@/components/onboarding/SeasonStep";
+import { ScreenHeader } from "@/components/ui";
 import { seasonBannerShown } from "@/lib/onboarding/seasonBannerShown";
 
 const PAST_FIRST_LOG = {
@@ -102,6 +103,16 @@ describe("SeasonBanner and SeasonStep UI", () => {
     expect(html).toContain(">Write it as goals instead</button>");
     expect(html).toContain(">Create season</button>");
     expect(html).toContain(">Cancel</button>");
+  });
+
+  it("heads the banner's season page with the form's own heading, the header keeping only Back to Home", () => {
+    const header = renderToStaticMarkup(createElement(ScreenHeader, { back: "/tabs" }));
+    expect(header).toContain('href="/tabs"');
+    expect(header).toContain('aria-label="Back to Home"');
+    expect(header).not.toContain("<h1");
+    const src = readFileSync(new URL("../../app/tabs/long-term/new/page.tsx", import.meta.url), "utf8");
+    expect(src).toContain('<ScreenHeader back="/tabs" />');
+    expect(src).not.toContain("Create your season");
   });
 
   it("places SeasonBanner above Reminders and above the tab cards on /tabs", () => {

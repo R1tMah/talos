@@ -29,6 +29,17 @@ const order = "select card_ids from public.dashboard_order";
 const cards = "select rows from public.home_cards";
 const archived = "select archived_tabs from public.settings";
 
+await as(a, "select public.save_weight('2026-12-01', 180.5)");
+await as(a, "select public.log_food('2026-12-01', 'Oats', 300, 10)");
+const trackerRows = async () => ({
+  weights: await as(a, "select * from public.weights order by id"),
+  food: await as(a, "select * from public.food_log order by id"),
+  actions: await as(a, "select * from public.actions where table_name in ('weights', 'food_log') order by id"),
+});
+const beforeLayoutEdits = await trackerRows();
+assert.equal(beforeLayoutEdits.weights.length, 1);
+assert.equal(beforeLayoutEdits.food.length, 1);
+
 // Weight and Lifts in A, Runs and Nutrition in B.
 await as(a, ...save([`group:${A}`, `group:${B}`, "chess"], [group(A, "Body", ["weight", "lifts"]), group(B, "Food", ["runs", "nutrition"], { runs: ["count"] })]));
 assert.deepEqual(await as(a, live), [{ name: "Body", member_ids: ["weight", "lifts"] }, { name: "Food", member_ids: ["runs", "nutrition"] }]);
@@ -97,6 +108,10 @@ await assert.rejects(db.transaction(async (tx) => {
   await tx.query("set local role anon");
   await tx.query("select public.save_dashboard_layout('{}', '[]', '{}', null, '{}', '{}')");
 }), /permission denied/);
+
+await as(a, ...save(["weight", "nutrition", "applications", "lifts", "chess", "runs"], [], [H, B]));
+assert.deepEqual(await as(a, live), []);
+assert.deepEqual(await trackerRows(), beforeLayoutEdits);
 
 await db.close();
 console.log("dashboard layout ok");

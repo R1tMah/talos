@@ -2,7 +2,6 @@
 
 import "@/app/onboarding/onboarding.css";
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
-import { IconBulb, IconChevron } from "@/components/Icons";
 import { logicalToday } from "@/lib/date";
 import { draftFromSeason } from "@/lib/onboarding/draftFromSeason";
 import { draftSeason } from "@/lib/onboarding/draftSeason";
@@ -16,13 +15,6 @@ import type { SeasonDraft } from "@/lib/onboarding/SeasonDraft";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { dataChanged } from "@/lib/undo";
 import { GoalNote } from "./GoalNote";
-
-const PROMPTS = [
-  "What are my priorities right now?",
-  "What systems could help me stay consistent?",
-  "What do I want to enjoy or experience?",
-  "What would make me proud of this chapter?",
-];
 
 /**
  * "Define your season.": a name, the dates, and the user's intentions, written to future-you.
@@ -196,16 +188,6 @@ export function SeasonStep({
         )}
       </div>
 
-      <details className="ob-season-prompts">
-        <summary>
-          <IconBulb size={18} /> Need a starting point? <IconChevron size={14} />
-        </summary>
-        <ul>
-          {PROMPTS.map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-        </ul>
-      </details>
       <button type="button" className="ob-link ob-season-mode" onClick={() => switchMode(d.mode === "free" ? "goals" : "free")}>
         {d.mode === "free" ? "Write it as goals instead" : "Write it as free text instead"}
       </button>

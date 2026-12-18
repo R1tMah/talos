@@ -738,37 +738,6 @@ body:has(.ob-preview-bar) .ob-continue-bar {
   color: var(--text-2);
 }
 
-.ob-season-prompts summary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  min-height: var(--tap);
-  color: var(--accent);
-  cursor: pointer;
-  list-style: none;
-}
-
-.ob-season-prompts summary::-webkit-details-marker {
-  display: none;
-}
-
-.ob-season-prompts summary .chev {
-  transform: rotate(90deg);
-  transition: transform var(--dur) var(--ease);
-}
-
-.ob-season-prompts[open] summary .chev {
-  transform: rotate(-90deg);
-}
-
-.ob-season-prompts ul {
-  display: grid;
-  gap: var(--s-2);
-  padding: var(--s-1) 0 0 calc(18px + var(--s-2));
-  color: var(--text-2);
-  list-style: none;
-}
-
 .ob-season-actions {
   display: flex;
   flex-direction: column;

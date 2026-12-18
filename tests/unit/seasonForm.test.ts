@@ -46,12 +46,10 @@ describe("Define your season.", () => {
     expect(blank).toContain(">Write it as goals instead</button>");
     expect(blank).not.toContain("Goal 1");
   });
-  it("keeps the starting-point prompts folded away, as text, out of the box", () => {
-    const prompts = blank.match(/<details class="ob-season-prompts">.*?<\/details>/)![0];
-    expect(prompts).not.toContain(" open");
-    expect(text(prompts)).toBe(
-      "Need a starting point? What are my priorities right now? What systems could help me stay consistent? What do I want to enjoy or experience? What would make me proud of this chapter?",
-    );
+  it("offers no starting-point prompts or other suggestions", () => {
+    expect(blank).not.toContain("<details");
+    expect(blank).not.toContain("Need a starting point?");
+    for (const prompt of ["priorities right now", "stay consistent", "enjoy or experience", "proud of this chapter"]) expect(blank).not.toContain(prompt);
   });
   it("shows the draft it's given, so Back and forward again finds what was typed", () => {
     const draft: SeasonDraft = { ...emptySeasonDraft("2026-12-18"), existing: null, name: "Senior year", starts: "2027-01-12", ends: "2027-05-09", freeText: "Finish strong.\n\nSleep." };

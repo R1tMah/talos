@@ -22,7 +22,6 @@ import { IntentStep } from "./IntentStep";
 import { NotificationsStep } from "./NotificationsStep";
 import { PhoneStep } from "./PhoneStep";
 import { SignOutLink } from "./SignOutLink";
-import { TabsStep } from "./TabsStep";
 import { TargetsStep } from "./TargetsStep";
 import { TextSizeStep } from "./TextSizeStep";
 import type { TextSizeChoice } from "@/lib/settingsTextSize";
@@ -48,7 +47,9 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
   // Sub-screens within the stored "intent" / "tabs" steps during this visit.
   const [textSizeStep, setTextSizeStep] = useState(initialScreen === "text_size");
   const [targets, setTargets] = useState(initialScreen === "targets");
-  const [dashboard, setDashboard] = useState(initialScreen === "dashboard");
+  // Changes on the dashboard screen that Back would drop, so Back asks first.
+  const [dirty, setDirty] = useState(false);
+  const [askBack, setAskBack] = useState(false);
   // A step change that didn't save, to retry from the error.
   const [failed, setFailed] = useState<(() => void) | null>(null);
 
@@ -83,7 +84,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
       });
   }, [unsaved, kind, store, setTimezone]);
 
-  const screen = state && kind ? flowScreen(state.step, kind, targets, state.firstLogAt, textSizeStep, dashboard) : undefined;
+  const screen = state && kind ? flowScreen(state.step, kind, targets, state.firstLogAt, textSizeStep) : undefined;
 
   // A row from the old order can be at a step this device shows as another screen (a computer
   // at "notifications"). Saving the screen's own step lets Chat and a reopen agree with it.
@@ -111,7 +112,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
     if (target === "done") return finish();
     setTextSizeStep(target === "text_size");
     setTargets(target === "targets");
-    setDashboard(target === "dashboard");
+    setAskBack(false);
     await refresh();
     window.scrollTo({ top: 0 });
   };
@@ -127,7 +128,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
   };
   const advance = () => go(nextScreen(screen, kind, state.intents, state.firstLogAt));
   const prev = previousScreen(screen, kind, state.intents);
-  const back = prev && (() => go(prev));
+  const back = prev && (() => (dirty ? setAskBack(true) : go(prev)));
 
   return (
     <main className="screen ob" data-leaving={leaving ? "" : undefined}>
@@ -146,6 +147,17 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
           {!preview && <SignOutLink />}
         </div>
       </div>
+      {askBack && prev && (
+        <p className="ob-error" role="alert">
+          Discard your changes?{" "}
+          <button type="button" className="ob-link" onClick={() => setAskBack(false)}>
+            Keep editing
+          </button>{" "}
+          <button type="button" className="ob-link" onClick={() => go(prev)}>
+            Discard
+          </button>
+        </p>
+      )}
       {failed && (
         <p className="ob-error" role="alert">
           Couldn&rsquo;t save your progress.{" "}
@@ -156,8 +168,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
       )}
       {screen === "intent" && <IntentStep saved={state.intents} savedOther={state.intentOther} onDone={advance} />}
       {screen === "text_size" && <TextSizeStep previewTextSize={previewTextSize} onPreviewTextSize={onPreviewTextSize} onDone={advance} />}
-      {screen === "tabs" && <TabsStep saved={state.tabs} intents={state.intents} onDone={advance} />}
-      {screen === "dashboard" && <DashboardStep onDone={advance} />}
+      {screen === "tabs" && <DashboardStep saved={state.tabs} intents={state.intents} onDone={advance} onDirty={setDirty} />}
       {screen === "targets" && <TargetsStep onDone={advance} />}
       {screen === "notifications" && <NotificationsStep onDone={advance} />}
       {screen === "laptop" && <FinishOnLaptopStep state={state} onDone={advance} />}

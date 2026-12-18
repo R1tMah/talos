@@ -13,11 +13,10 @@ import type { OnboardingStore } from "./types";
 export interface OnboardingActions {
   preview: boolean;
   store: OnboardingStore;
-  /** The tab picker's save; false when a tab didn't save. */
-  saveTabs(picked: readonly string[]): Promise<boolean>;
   /**
-   * The dashboard step's Continue: saves the edit (the editor's Done), or in the preview drops it,
-   * so nothing reaches the owner's real dashboard. False when it didn't save.
+   * The trackers and dashboard screen's Continue: saves the edit, picks included (the editor's
+   * Done), or in the preview drops it, so nothing reaches the owner's real dashboard. False when it
+   * didn't save.
    */
   saveDashboard(dash: DashboardDraftState): Promise<boolean>;
   setTargets(calories: number, protein: number): Promise<SettingsResult>;

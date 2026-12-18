@@ -7,6 +7,7 @@ import { groupableCard } from "@/lib/groupableCards";
 import { useSeedGroups } from "@/lib/useSeedGroups";
 import { groupIdOf } from "@/lib/groupIdOf";
 import type { TrackerGroup } from "@/lib/trackerGroup";
+import type { DashboardDraft } from "@/lib/dashboardDraft";
 import type { DashboardDraftState } from "@/lib/DashboardDraftState";
 import type { GroupCardData } from "@/lib/GroupCardData";
 import { GroupCardDataContext } from "@/lib/GroupCardDataContext";
@@ -28,10 +29,11 @@ type Sheet = { group?: TrackerGroup; members: string[] } | { stats: string };
  * Home's cards in their two sections, and the edit mode that rearranges them. While editing, the
  * cards look as they do on Home, each with a drag handle and a ⋯ menu (components/DashboardEditGrid.tsx).
  * Every change goes to the draft (lib/useDashboardDraft.ts): Done writes all of it at once, Cancel drops it.
- * Its props come from lib/useDashboardCards.tsx. `editOnly` is onboarding's dashboard step: it opens
- * straight into editing, and the screen's own Continue and Back stand in for Done and Cancel.
+ * Its props come from lib/useDashboardCards.tsx. `hosted` mounts it inside another screen (onboarding):
+ * it opens straight into editing, on the draft `hosted.start` makes of the saved layout, and the
+ * screen's own buttons stand in for Edit, Done and Cancel.
  */
-export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed, reloadGroups, customJournalIds, groupCardData, seed, ready, titleOf, archiveTabOf, renderHidden, editOnly = false }: {
+export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed, reloadGroups, customJournalIds, groupCardData, seed, ready, titleOf, archiveTabOf, renderHidden, hosted }: {
   dash: DashboardDraftState;
   daily: ReactNode[];
   occasional: ReactNode[];
@@ -51,7 +53,7 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
   archiveTabOf: (card: string) => { tab: string; label: string } | null;
   /** Archived trackers; while editing, each can go back to either section. */
   renderHidden: (restore: (tab: string, to: "main" | "once") => void, editing: boolean) => ReactNode;
-  editOnly?: boolean;
+  hosted?: { start?: (saved: DashboardDraft) => DashboardDraft };
 }) {
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const seeding = useSeedGroups({ ready: seed.ready, off: seed.off, order: dash.order, groups, customJournalIds, canHave: seed.canHave, replaceOrder: dash.replaceOrder, reloadGroups });
@@ -60,9 +62,11 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
   // Only once the first-load grouping is done, so the draft starts from the grouped layout.
   const canEdit = !!dash.saved && !seeding.pending;
   const { editing, edit } = dash;
+  const open = !!hosted && canEdit && ready && !editing;
+  const start = hosted?.start;
   useEffect(() => {
-    if (editOnly && canEdit && !editing) edit();
-  }, [editOnly, canEdit, editing, edit]);
+    if (open) edit(start);
+  }, [open, start, edit]);
 
   if ((!dash.order && !dash.orderFailed) || (!groups && !groupsFailed) || (!dash.orderFailed && !groupsFailed && seeding.pending)) return <div role="status">Loading dashboard…</div>;
 
@@ -144,9 +148,9 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
       {dash.orderFailed ? (
         <div role="alert">Couldn’t load your dashboard order. <button className="btn" onClick={() => window.location.reload()}>Retry</button></div>
       ) : draft ? (
-        <DashboardEditBar dash={dash} onCreateGroup={() => setSheet({ members: [] })} hostActions={editOnly} />
-      ) : editOnly ? null : (
-        <button className="btn" disabled={!ready || !dash.saved} onClick={dash.edit}>Edit dashboard</button>
+        <DashboardEditBar dash={dash} onCreateGroup={() => setSheet({ members: [] })} hostActions={!!hosted} />
+      ) : hosted ? null : (
+        <button className="btn" disabled={!ready || !dash.saved} onClick={() => dash.edit()}>Edit dashboard</button>
       )}
       {draft && <span className="label">Dashboard</span>}
       {section(main, false) ?? (draft && <p className="faint">Nothing on your dashboard. Move cards here from Once in a while.</p>)}

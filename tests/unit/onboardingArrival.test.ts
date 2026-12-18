@@ -19,7 +19,7 @@ vi.mock("@/components/onboarding/PhoneStep", () => ({
     return createElement("i", null, "PhoneStep");
   },
 }));
-for (const step of ["IntentStep", "SeasonStep", "TabsStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep"]) {
+for (const step of ["IntentStep", "SeasonStep", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep"]) {
   vi.doMock(`@/components/onboarding/${step}`, () => ({ [step]: () => createElement("i", null, step) }));
 }
 

@@ -207,7 +207,9 @@ const logFood: ConnectorTool = {
     "they are saved items: call again with saved_id set to the id in the chosen option (the part after 'saved_id'); when it asks for something (a number, a name), " +
     "call again with their answer added to source_text; when it asks whether to log something (as it is, or an estimate), call again with confirmed " +
     "true and the question's confirm_token only if they say yes, and log nothing if they say no), or refused (say why). " +
-    "Never say something was logged unless the result is saved.",
+    "For each requested food, say it was logged only if this tool returned status saved with a receipt for that food. " +
+    "Report the food, calories, protein, and estimate status from the receipt. Include only saved foods in the total you report for this request. " +
+    "If the receipt says spending_failed, report the food as saved and the linked spending as failed.",
   annotations: { readOnlyHint: false, destructiveHint: false },
   inputSchema: {
     type: "object",

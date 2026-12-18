@@ -18,11 +18,11 @@ import type { Season } from "@/lib/seasonsData";
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const field = (html: string, label: string) => html.match(new RegExp(`${label}</span><input[^>]*>`))![0];
 
-describe("What is a season?", () => {
+describe("Let's make a season.", () => {
   it("says the spec's words, with the examples as plain rows", () => {
     const html = renderToStaticMarkup(createElement(SeasonIntro, { onDone: () => {} }));
     expect(text(html)).toBe(
-      "What is a season? A season is a chapter of your life that you approach with intention. A semester at college A new chapter in your career A period of personal growth Have a conversation with the version of yourself at the end of this season. Write down your intentions today, and come back to reflect when the season ends. Create my season",
+      "Let’s make a season. A season is a chapter of your life that you approach with intention. A semester at college A new chapter in your career A period of personal growth Have a conversation with the version of yourself at the end of this season. Write down your intentions today, and come back to reflect when the season ends. Create my season",
     );
     expect(html.match(/<button/g)).toHaveLength(1);
   });

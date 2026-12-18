@@ -18,7 +18,7 @@ export interface CardRowDef {
 export interface CardDef {
   key: string;
   title: string;
-  rows: CardRowDef[];
+  rows: readonly CardRowDef[];
 }
 
 export const HOME_CARDS = [

@@ -12,9 +12,12 @@ export const SEED_MARKER = "@seeded/v1";
 /** The groups an account starts with: the old multi-tab screens, as ordinary custom groups. */
 const SEEDS: { name: string; icon: string; members: readonly string[]; customJournals?: true }[] = [
   { name: "Weight", icon: "scale", members: ["weight", "lifts"] },
-  { name: "Recruiting", icon: "briefcase", members: ["applications", "callbacks"] },
-  { name: "Interviews", icon: "briefcase", members: ["leetcode", "sysdesign", "aiassisted", "behavioral"] },
-  { name: "Resume", icon: "list", members: ["resume-base", "resume-bank", "resume-templates", "resume-files"] },
+  {
+    name: "Recruiting", icon: "briefcase", members: [
+      "applications", "callbacks", "leetcode", "sysdesign", "aiassisted", "behavioral",
+      "resume-base", "resume-bank", "resume-templates", "resume-files",
+    ],
+  },
   { name: "Journals", icon: "book", members: ["personal", "journal", "content"], customJournals: true },
   { name: "Nutrition", icon: "utensils", members: ["nutrition", "meals", "foods"] },
   { name: "Recommendations", icon: "star", members: ["experiences", "experiences-done"] },

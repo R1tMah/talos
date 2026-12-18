@@ -55,19 +55,20 @@ describe("old card ids in saved orders", () => {
 });
 
 describe("seeding groups on the first load", () => {
-  it("makes the nine groups, each flat, with the old titles and cards", () => {
+  it("makes the seven groups, each flat, with the old titles and cards", () => {
     const p = plan([]);
-    expect(p.steps.map((s) => s.values.name)).toEqual(["Weight", "Recruiting", "Interviews", "Resume", "Journals", "Nutrition", "Recommendations", "Future Letters", "Portfolio"]);
+    expect(p.steps.map((s) => s.values.name)).toEqual(["Weight", "Recruiting", "Journals", "Nutrition", "Recommendations", "Future Letters", "Portfolio"]);
     expect(members(p, "Weight")).toEqual(["weight", "lifts"]);
-    expect(members(p, "Recruiting")).toEqual(["applications", "callbacks"]);
-    expect(members(p, "Interviews")).toEqual(["leetcode", "sysdesign", "aiassisted", "behavioral"]);
-    expect(members(p, "Resume")).toEqual(["resume-base", "resume-bank", "resume-templates", "resume-files"]);
+    expect(members(p, "Recruiting")).toEqual([
+      "applications", "callbacks", "leetcode", "sysdesign", "aiassisted", "behavioral",
+      "resume-base", "resume-bank", "resume-templates", "resume-files",
+    ]);
     expect(members(p, "Journals")).toEqual(["personal", "journal", "content"]);
     expect(members(p, "Nutrition")).toEqual(["nutrition", "meals", "foods"]);
     expect(members(p, "Recommendations")).toEqual(["experiences", "experiences-done"]);
     expect(members(p, "Future Letters")).toEqual(["letters", "letters-opened"]);
     expect(members(p, "Portfolio")).toEqual(["portfolio", "portfolio-timeline", "portfolio-experience"]);
-    expect(p.steps.map((s) => s.values.icon)).toEqual(["scale", "briefcase", "briefcase", "list", "book", "utensils", "star", "mail", "globe"]);
+    expect(p.steps.map((s) => s.values.icon)).toEqual(["scale", "briefcase", "book", "utensils", "star", "mail", "globe"]);
     const all = p.steps.flatMap((s) => s.values.memberIds);
     expect(new Set(all).size).toBe(all.length);
     // The other cards (Runs, Chess, Learning, Long-Term Reminders) stay on their own.
@@ -89,8 +90,6 @@ describe("seeding groups on the first load", () => {
     const name = (id: string) => groups.find((x) => `group:${x.id}` === id)?.name ?? id;
     // Nutrition, Weight, Journals and Recruiting keep their relative order; Runs and Chess stay between them.
     expect(main.map(name).filter((x) => ["Nutrition", "Weight", "Journals", "Recruiting", "runs", "chess"].includes(x))).toEqual(["runs", "Nutrition", "Weight", "chess", "Journals", "Recruiting"]);
-    // Resume comes right after Recruiting, where its tab was.
-    expect(main.map(name).indexOf("Resume")).toBe(main.map(name).indexOf("Recruiting") + 1);
     // Letters was moved out of Once in a while's default, and the group follows it.
     expect(once.map(name)).not.toContain("Future Letters");
     expect(main.map(name)).toContain("Future Letters");
@@ -121,7 +120,10 @@ describe("seeding groups on the first load", () => {
 
   it("a beta user gets no owner-only members, and a group left with one card isn't made", () => {
     const p = plan([], { canHave: beta });
-    expect(members(p, "Interviews")).toEqual(["leetcode", "sysdesign", "aiassisted"]);
+    expect(members(p, "Recruiting")).toEqual([
+      "applications", "callbacks", "leetcode", "sysdesign", "aiassisted",
+      "resume-base", "resume-bank", "resume-templates", "resume-files",
+    ]);
     expect(members(p, "Journals")).toBeUndefined();
     expect(p.steps.find((s) => s.values.name === "Portfolio")).toBeUndefined();
     expect(members(p, "Journals") ?? []).not.toContain("journal");
@@ -148,8 +150,7 @@ describe("seeding groups on the first load", () => {
     expect(p.steps[0].id).toBe("mine");
     expect(p.steps[0].values).toMatchObject({ name: "Job hunt", memberIds: ["applications", "callbacks", "resume-base", "resume-bank", "resume-templates", "resume-files", "runs"] });
     // Its cards aren't seeded again into other groups.
-    expect(members(p, "Recruiting")).toBeUndefined();
-    expect(members(p, "Resume")).toBeUndefined();
+    expect(members(p, "Recruiting")).toEqual(["leetcode", "sysdesign", "aiassisted", "behavioral"]);
     expect(p.steps.flatMap((s) => s.values.memberIds).filter((m) => m === "applications")).toHaveLength(1);
   });
 

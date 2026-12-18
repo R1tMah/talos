@@ -15,6 +15,7 @@ import type { SeasonDraft } from "@/lib/onboarding/SeasonDraft";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { dataChanged } from "@/lib/undo";
 import { GoalNote } from "./GoalNote";
+import { SeasonExampleSheet } from "./SeasonExampleSheet";
 
 /**
  * "Define your season.": a name, the dates, and the user's intentions, written to future-you.
@@ -49,6 +50,7 @@ export function SeasonStep({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [canRetrySave, setCanRetrySave] = useState(false);
+  const [example, setExample] = useState(false);
 
   const texts = d.goals.map((g) => g.text);
   const placeholders = goalPlaceholders(intents);
@@ -188,9 +190,15 @@ export function SeasonStep({
         )}
       </div>
 
-      <button type="button" className="ob-link ob-season-mode" onClick={() => switchMode(d.mode === "free" ? "goals" : "free")}>
-        {d.mode === "free" ? "Write it as goals instead" : "Write it as free text instead"}
-      </button>
+      <div className="ob-season-links">
+        <button type="button" className="ob-link" onClick={() => switchMode(d.mode === "free" ? "goals" : "free")}>
+          {d.mode === "free" ? "Write it as goals instead" : "Write it as free text instead"}
+        </button>
+        <button type="button" className="ob-link" onClick={() => setExample(true)}>
+          See an example
+        </button>
+      </div>
+      {example && <SeasonExampleSheet onClose={() => setExample(false)} />}
 
       {loadFailed && (
         <p className="ob-error" role="alert">

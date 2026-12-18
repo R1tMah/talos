@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({ auth: {}, rpc: () => new Promise(() => {}) }) }));
 
+import { SeasonExampleSheet } from "@/components/onboarding/SeasonExampleSheet";
 import { SeasonIntro } from "@/components/onboarding/SeasonIntro";
 import { SeasonStep } from "@/components/onboarding/SeasonStep";
 import { logicalToday } from "@/lib/date";
@@ -56,6 +57,17 @@ describe("Define your season.", () => {
     expect(blank).not.toContain("<details");
     expect(blank).not.toContain("Need a starting point?");
     for (const prompt of ["priorities right now", "stay consistent", "enjoy or experience", "proud of this chapter"]) expect(blank).not.toContain(prompt);
+  });
+  it("has a See an example button, with the example closed until it's tapped", () => {
+    expect(blank).toContain(">See an example</button>");
+    expect(blank).not.toContain("Finding My Rhythm Again");
+  });
+  it("shows the example season word for word, to read only", () => {
+    const html = renderToStaticMarkup(createElement(SeasonExampleSheet, { onClose: () => {} }));
+    expect(html).not.toMatch(/<(input|textarea)/);
+    expect(text(html).replace(/’/g, "'")).toBe(
+      "An example season Finding My Rhythm Again January 1 – March 31, 2027 I feel like I've spent the last few months reacting to everything instead of actually deciding how I want to spend my time. Hopefully, by the time I'm reading this again, things feel a little more intentional. Here's what I want to focus on: Get back into a consistent workout routine and pay more attention to what I'm eating. Cook at home more often instead of ordering food whenever I'm tired. Start applying for new jobs and keep track of the applications and interviews. Spend enough time preparing for technical interviews without letting recruiting consume my entire life. Get better at managing my spending, especially random purchases. Journal occasionally, particularly when something meaningful happens. Make more time for friends and get back into playing basketball. Develop a healthier, more consistent sleep schedule. I don't expect everything to go perfectly. I just want to feel like I'm making decisions deliberately rather than letting each week happen to me. To the version of myself reading this in March, I hope you're proud of how you spent these three months. Even if things didn't work out exactly as planned, I hope you learned something and actually enjoyed yourself along the way. See you in March.",
+    );
   });
   it("shows the draft it's given, so Back and forward again finds what was typed", () => {
     const draft: SeasonDraft = { ...emptySeasonDraft("2026-12-18"), existing: null, name: "Senior year", starts: "2027-01-12", ends: "2027-05-09", freeText: "Finish strong.\n\nSleep." };

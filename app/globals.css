@@ -266,9 +266,12 @@ a {
   color: var(--text-3);
 }
 
-/* Card titles on the Tabs grid: prominent near-white rather than muted gray */
+/* Card titles on the Tabs grid: prominent near-white rather than muted gray. The Once in a while
+   and Hidden trackers headers match them, so they read as part of the same grid. */
 .stat > .label,
-.stat-head > .label {
+.stat-head > .label,
+.once-acc > summary > .label,
+.hidden-trackers-acc > summary > .label {
   font-weight: 650;
   color: var(--stat-ink);
   min-width: 0;

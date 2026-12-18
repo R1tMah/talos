@@ -15,7 +15,7 @@ import { IconDumbbell, IconEye, IconHome, IconSliders, IconChat, IconWallet } fr
 /** Main tabs in bar order; SwipeNav moves between neighbours. useNavItems drops the ones switched off. */
 export const NAV_ITEMS = [
   { href: "/tabs", label: "Home", Icon: IconHome, match: (p: string) => p.startsWith("/tabs"), primary: true },
-  { href: "/chat", label: "Chat", Icon: IconChat, match: (p: string) => p === "/chat" },
+  { href: "/chat", label: "Quick log", Icon: IconChat, match: (p: string) => p === "/chat" },
   { href: "/workout", label: "Workout", Icon: IconDumbbell, match: (p: string) => p.startsWith("/workout") },
   { href: "/watch", label: "Watch", Icon: IconEye, match: (p: string) => p.startsWith("/watch") },
   { href: "/finances", label: "Finances", Icon: IconWallet, match: (p: string) => p.startsWith("/finances") },

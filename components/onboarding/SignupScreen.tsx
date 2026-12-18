@@ -6,6 +6,7 @@ import { authErrorText } from "@/lib/onboarding/authErrorText";
 import { afterSignIn } from "@/lib/onboarding/afterSignIn";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
 import { createClient } from "@/utils/supabase/client";
+import { LoginBack } from "./LoginBack";
 
 // Supabase lets one address ask for a new code once a minute by default.
 const RESEND_SECONDS = 60;
@@ -15,9 +16,19 @@ const CODE_DIGITS = 8;
 /**
  * Signup and sign-in, one screen: an email gets an 8-digit code, or Continue with Google.
  * The code comes first on iPhone, where it fills from Mail above the keyboard; Google comes
- * first elsewhere (`googleFirst`). `next` is where to go once signed in.
+ * first elsewhere (`googleFirst`). `next` is where to go once signed in. Sign in and sign up are the
+ * same code flow, so `onSwitch` only changes which one the screen says it is.
  */
-export function SignupScreen({ googleFirst, next, initialError, signIn, onPassword, onInstall }: { googleFirst: boolean; next: string; initialError: string | null; signIn?: boolean; onPassword: () => void; onInstall?: () => void }) {
+export function SignupScreen({ googleFirst, next, initialError, signIn, onPassword, onInstall, onSwitch, onBack }: {
+  googleFirst: boolean;
+  next: string;
+  initialError: string | null;
+  signIn?: boolean;
+  onPassword: () => void;
+  onInstall?: () => void;
+  onSwitch: () => void;
+  onBack?: () => void;
+}) {
   const [email, setEmail] = useState("");
   const [invite, setInvite] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -166,6 +177,7 @@ export function SignupScreen({ googleFirst, next, initialError, signIn, onPasswo
   return (
     <main className="screen ob">
       <div className="ob-hero">
+        {onBack && <LoginBack onBack={onBack} />}
         <TalosAvatar size={56} />
         <h1>{signIn ? "Sign in" : "Sign up for Talos"}</h1>
         {!signIn && <p>Log anything in a sentence. It takes about three minutes to set up.</p>}
@@ -210,6 +222,12 @@ export function SignupScreen({ googleFirst, next, initialError, signIn, onPasswo
         )}
       </section>
       <div className="ob-actions">
+        <p className="ob-switch">
+          {signIn ? "New to Talos? " : "Already have an account? "}
+          <button type="button" className="ob-link" onClick={() => { setError(null); setNotInvited(false); onSwitch(); }}>
+            {signIn ? "Sign up" : "Sign in"}
+          </button>
+        </p>
         {onInstall && (
           <button type="button" className="ob-link" onClick={onInstall}>
             Add to your home screen

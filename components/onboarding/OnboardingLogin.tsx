@@ -30,6 +30,8 @@ type View =
  */
 export function OnboardingLogin() {
   const [view, setView] = useState<View>({ kind: "loading" });
+  // The screens Back returns to, most recent last.
+  const [history, setHistory] = useState<View[]>([]);
   const [googleFirst, setGoogleFirst] = useState(false);
   const [next, setNext] = useState("/");
   const [error, setError] = useState<string | null>(null);
@@ -81,16 +83,23 @@ export function OnboardingLogin() {
     }
   }, [view]);
 
-  if (view.kind === "welcome") {
-    const advance = (destination: RegistrationView) => {
-      focusAfterWelcome.current = true;
-      setView(destination);
-    };
-    return <WelcomeScreen onStart={() => advance(view.registration)} onSignIn={() => advance(view.signIn)} />;
-  }
+  const go = (to: View) => {
+    focusAfterWelcome.current = true;
+    setHistory((h) => [...h, view]);
+    setView(to);
+  };
+  const back = history.length
+    ? () => {
+        focusAfterWelcome.current = true;
+        setView(history[history.length - 1]);
+        setHistory((h) => h.slice(0, -1));
+      }
+    : undefined;
+
+  if (view.kind === "welcome") return <WelcomeScreen onStart={() => go(view.registration)} onSignIn={() => go(view.signIn)} />;
   if (view.kind === "loading") return <PageSkeleton />;
-  if (view.kind === "password") return <PasswordLogin />;
-  if (view.kind === "install") return <InstallScreen device={view.device} onContinue={() => setView({ kind: "signup", installDevice: view.device !== "desktop" ? view.device : undefined })} />;
+  if (view.kind === "password") return <PasswordLogin onBack={back} />;
+  if (view.kind === "install") return <InstallScreen device={view.device} onBack={back} onContinue={() => go({ kind: "signup", installDevice: view.device !== "desktop" ? view.device : undefined })} />;
   const installDevice = view.installDevice;
   return (
     <SignupScreen
@@ -98,8 +107,10 @@ export function OnboardingLogin() {
       next={next}
       signIn={view.signIn}
       initialError={error}
-      onPassword={() => setView({ kind: "password" })}
-      onInstall={installDevice ? () => setView({ kind: "install", device: installDevice }) : undefined}
+      onBack={back}
+      onSwitch={() => setView({ ...view, signIn: !view.signIn })}
+      onPassword={() => go({ kind: "password" })}
+      onInstall={installDevice ? () => go({ kind: "install", device: installDevice }) : undefined}
     />
   );
 }

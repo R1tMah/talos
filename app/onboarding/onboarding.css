@@ -338,6 +338,14 @@
   color: var(--text-3);
 }
 
+/* "Already have an account? Sign in": the question muted, the link inline after it. */
+.ob-switch {
+  margin: 0;
+  text-align: center;
+  font-size: var(--t-sm);
+  color: var(--text-2);
+}
+
 .ob-bypass {
   font-size: var(--t-xs);
   color: var(--text-3);

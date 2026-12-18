@@ -5,6 +5,7 @@ import { IconArrowDown, IconShare } from "@/components/Icons";
 import { TalosAvatar } from "@/components/TalosAvatar";
 import type { Device } from "@/lib/onboarding/detectDevice";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
+import { LoginBack } from "./LoginBack";
 
 /** Chrome's install prompt event; not in TypeScript's DOM types. */
 interface InstallPromptEvent extends Event {
@@ -39,7 +40,7 @@ const AppTile = <span className="ob-step-icon app" aria-hidden>T</span>;
  * The invite link's page: its one job is getting Talos onto the Home Screen. Only this
  * device's steps are shown. `onContinue` goes on to signup in this browser.
  */
-export function InstallScreen({ device, onContinue }: { device: Exclude<Device, "installed">; onContinue: () => void }) {
+export function InstallScreen({ device, onContinue, onBack }: { device: Exclude<Device, "installed">; onContinue: () => void; onBack?: () => void }) {
   const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -89,6 +90,7 @@ export function InstallScreen({ device, onContinue }: { device: Exclude<Device, 
   return (
     <main className="screen ob">
       <div className="ob-hero">
+        {onBack && <LoginBack onBack={onBack} />}
         <TalosAvatar size={64} />
         <h1>Get Talos</h1>
         <p>

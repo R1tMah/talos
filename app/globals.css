@@ -8,7 +8,7 @@
   --bg: #0f0b20;
   /* Page background: purple at the top fading into --bg, so the bars at the bottom blend in. */
   --bg-grad: linear-gradient(180deg, #3d1a78 0%, #2b1660 28%, #1d1345 55%, #140f30 80%, #0f0b20 100%);
-  /* Tab bar and composer: see-through so the gradient shows, blurred for legibility. */
+  /* Frosted background for floating controls and the composer. */
   --bar-bg: rgba(15, 11, 32, 0.82);
   --surface: #1a1535;
   --surface-2: #221c42;
@@ -310,6 +310,10 @@ a {
   flex-direction: column;
   gap: var(--s-4);
   animation: screen-in var(--dur) var(--ease);
+}
+
+.screen > .header:first-child {
+  margin-bottom: calc(-1 * var(--s-2));
 }
 
 @keyframes screen-in {
@@ -664,9 +668,7 @@ html[data-swipe] .screen:has(.header-sticky-back) {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr; /* one column per shown item, so a hidden one leaves no gap */
-  background: var(--bar-bg);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  background: var(--bg);
   border-top: 1px solid var(--border);
   transition: transform var(--dur) var(--ease);
 }

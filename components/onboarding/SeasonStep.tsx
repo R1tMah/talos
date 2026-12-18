@@ -1,74 +1,71 @@
 "use client";
 
 import "@/app/onboarding/onboarding.css";
-import { useEffect, useState } from "react";
-import { Segmented } from "@/components/ui";
-import { addDays, logicalToday } from "@/lib/date";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { IconBulb, IconChevron } from "@/components/Icons";
+import { logicalToday } from "@/lib/date";
+import { draftFromSeason } from "@/lib/onboarding/draftFromSeason";
+import { draftSeason } from "@/lib/onboarding/draftSeason";
+import { emptySeasonDraft } from "@/lib/onboarding/emptySeasonDraft";
 import { goalPlaceholders } from "@/lib/onboarding/goalPlaceholders";
 import { goalsPlan } from "@/lib/onboarding/goalsPlan";
-import { goalsProblem } from "@/lib/onboarding/goalsProblem";
 import { MAX_GOALS } from "@/lib/onboarding/maxGoals";
-import { onboardingStore } from "@/lib/onboarding/onboardingStore";
 import { planGoals } from "@/lib/onboarding/planGoals";
 import { saveSeason } from "@/lib/onboarding/saveSeason";
-import { seasonWritten } from "@/lib/onboarding/seasonWritten";
-import { seasonProblem } from "@/lib/seasons";
-import { loadSeasons, type Season } from "@/lib/seasonsData";
+import type { SeasonDraft } from "@/lib/onboarding/SeasonDraft";
+import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { dataChanged } from "@/lib/undo";
 import { GoalNote } from "./GoalNote";
 
-const withIds = (texts: string[]) => texts.map((text, id) => ({ id, text }));
+const PROMPTS = [
+  "What are my priorities right now?",
+  "What systems could help me stay consistent?",
+  "What do I want to enjoy or experience?",
+  "What would make me proud of this chapter?",
+];
 
 /**
- * The season written like a letter to future-you: a name, the day it ends, an optional opening
- * note, and up to seven goals, each a box whose first line is the goal and the rest why it
- * matters. Saved into the season's plan exactly as typed, and never sent to a model. A user who
- * already has a season (they came Back to this step, or reopened it) sees it filled in, and
- * Continue edits it rather than adding another. `intents` (what they said they're here for)
+ * "Define your season.": a name, the dates, and the user's intentions, written to future-you.
+ * Free text by default, or as goals (each a box whose first line is the goal and the rest why it
+ * matters). Saved into the season's plan exactly as typed, and never sent to a model; nothing
+ * here writes, suggests or rewrites any of it. A user who already has a season sees it filled in,
+ * and Continue edits it rather than adding another. Onboarding passes `draft`, so the typing
+ * outlives a trip Back to the intro; the Long Term page lets the form keep its own. `intents`
  * picks the goal placeholders.
  */
 export function SeasonStep({
   onDone,
   onCancel,
+  draft,
+  onDraft,
   intents = [],
   submitLabel = "Continue",
-  initialMode = "goals",
 }: {
   onDone: () => void;
   onCancel?: () => void;
+  draft?: SeasonDraft;
+  onDraft?: Dispatch<SetStateAction<SeasonDraft>>;
   intents?: string[];
   submitLabel?: string;
-  initialMode?: "goals" | "free";
 }) {
-  const today = logicalToday();
-  // undefined while looking for a season already saved; null when there's none.
-  const [existing, setExisting] = useState<Season | null | undefined>(undefined);
+  const { store, loadSeasons, seasons } = useOnboardingActions();
+  const [own, setOwn] = useState(() => emptySeasonDraft(logicalToday()));
+  const d = draft ?? own;
+  const setDraft = onDraft ?? setOwn;
+  const patch = (p: Partial<SeasonDraft>) => setDraft((x) => ({ ...x, ...p }));
   const [loadFailed, setLoadFailed] = useState(false);
-  const [name, setName] = useState("");
-  const [ends, setEnds] = useState(() => addDays(today, 90));
-  const [mode, setMode] = useState<"goals" | "free">(initialMode);
-  const [opening, setOpening] = useState("");
-  // An id each, so removing a goal doesn't hand its height (or focus) to the next one.
-  const [goals, setGoals] = useState(() => withIds(["", "", ""]));
-  const [freeText, setFreeText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [canRetrySave, setCanRetrySave] = useState(false);
 
-  const texts = goals.map((g) => g.text);
+  const texts = d.goals.map((g) => g.text);
   const placeholders = goalPlaceholders(intents);
 
   const switchMode = (next: "goals" | "free") => {
-    if (next === mode) return;
     setError(null);
-    if (next === "free") {
-      setFreeText(goalsPlan(texts, opening));
-    } else {
-      const restored = planGoals(freeText);
-      setOpening(restored.opening);
-      setGoals(withIds(restored.goals.length ? restored.goals : [""]));
-    }
-    setMode(next);
+    if (next === "free") return patch({ mode: next, freeText: goalsPlan(texts, d.opening) });
+    const restored = planGoals(d.freeText);
+    patch({ mode: next, opening: restored.opening, goals: (restored.goals.length ? restored.goals : [""]).map((text, id) => ({ id, text })) });
   };
 
   const look = async () => {
@@ -76,68 +73,28 @@ export function SeasonStep({
     const rows = await loadSeasons();
     if (!rows) return setLoadFailed(true);
     const s = rows[0] ?? null;
-    if (s) {
-      setName(s.name);
-      setEnds(s.endsOn ?? "");
-      const restored = planGoals(s.plan);
-      if (!restored.goals.length && restored.opening) {
-        setMode("free");
-        setFreeText(s.plan);
-      } else {
-        setMode("goals");
-        setOpening(restored.opening);
-        setGoals(withIds(restored.goals.length ? restored.goals : [""]));
-      }
-    }
-    setExisting(s);
+    setDraft((x) => (s ? draftFromSeason(s, x) : { ...x, existing: null }));
   };
+  // Only the first time: once looked, the draft (and what it says is saved) is the truth.
   useEffect(() => {
-    look();
+    if (d.existing === undefined) look();
   }, []);
 
   const submit = async () => {
+    const { existing } = d;
     if (existing === undefined || busy) return;
-    const starts = existing?.startsOn ?? today;
-    const problem = seasonProblem({ name, starts, ends });
-    if (problem) {
+    const built = draftSeason(d);
+    if ("problem" in built) {
       setCanRetrySave(false);
-      return setError(problem);
+      return setError(built.problem);
     }
-    let plan: string;
-    let goalCount: number;
-    let written: ReturnType<typeof seasonWritten>;
-    if (mode === "free") {
-      const trimmed = freeText.trim();
-      if (!trimmed) {
-        setCanRetrySave(false);
-        return setError("Write your season plan.");
-      }
-      plan = existing && trimmed === existing.plan.trim() ? existing.plan : trimmed;
-      const parsed = planGoals(plan);
-      goalCount = parsed.goals.length;
-      written = seasonWritten(parsed.opening, parsed.goals);
-    } else {
-      const goalsWrong = goalsProblem(texts);
-      if (goalsWrong) {
-        setCanRetrySave(false);
-        return setError(goalsWrong);
-      }
-      // A plan that reads back as what's on screen is kept as it is, so opening a season written
-      // another way (by hand, in Long Term) and pressing Continue doesn't reformat it.
-      const built = goalsPlan(texts, opening);
-      const was = existing && planGoals(existing.plan);
-      const unchanged = was && goalsPlan(was.goals, was.opening) === built;
-      plan = unchanged ? existing.plan : built;
-      goalCount = texts.filter((t) => t.trim()).length;
-      written = seasonWritten(opening, texts);
-    }
+    const { season } = built;
     setBusy(true);
     setError(null);
     setCanRetrySave(false);
-    const season = { name: name.trim(), plan, starts, ends: ends || null };
     let res: Awaited<ReturnType<typeof saveSeason>>;
     try {
-      res = await saveSeason(existing, season);
+      res = await saveSeason(seasons, existing, season);
     } catch {
       setBusy(false);
       setCanRetrySave(true);
@@ -145,15 +102,17 @@ export function SeasonStep({
     }
     if (res.status !== "saved") {
       setBusy(false);
-      if (res.status === "invalid") return setError("Check the name and the end date.");
+      if (res.status === "invalid") return setError("Check the name and the dates.");
       setCanRetrySave(true);
       return setError("Couldn't save the season.");
     }
     // So a second Continue (the step's save failed, say) edits this one too.
-    setExisting({ id: res.id, position: existing?.position ?? 0, name: season.name, plan: season.plan, startsOn: starts, endsOn: season.ends, notes: existing?.notes ?? [] });
+    patch({
+      existing: { id: res.id, position: existing?.position ?? 0, name: season.name, plan: season.plan, startsOn: season.starts, endsOn: season.ends, notes: existing?.notes ?? [] },
+    });
     if (typeof window !== "undefined") dataChanged();
-    if (res.added) await onboardingStore.logEvent("season_created", { goals: goalCount });
-    await onboardingStore.logEvent("season_written", written);
+    if (res.added) await store.logEvent("season_created", { goals: built.goals });
+    await store.logEvent("season_written", built.written);
     setBusy(false);
     onDone();
   };
@@ -164,73 +123,92 @@ export function SeasonStep({
   };
 
   return (
-    <form className="card ob-card" onSubmit={save}>
-      <h2>{existing ? "Your season" : "Start a season"}</h2>
-      <p className="ob-note">A stretch of time with a few goals, written to future-you. Kept exactly as you write it.</p>
+    <form className="ob-season" onSubmit={save}>
+      <h1 className="ob-season-title">
+        Define your <em>season.</em>
+      </h1>
+      <p className="ob-season-lede">Give this chapter a name and write down what matters to you.</p>
       <label className="field">
-        <span className="label">Name</span>
-        <input className="input" placeholder="Spring reset" value={name} onChange={(e) => setName(e.target.value)} />
+        <span className="ob-season-label">Season name</span>
+        <input className="input" placeholder="Name your season" value={d.name} onChange={(e) => patch({ name: e.target.value })} />
       </label>
-      <label className="field">
-        <span className="label">See you on</span>
-        <input className="input" type="date" min={today} value={ends} onChange={(e) => setEnds(e.target.value)} />
-      </label>
-      <Segmented
-        value={mode}
-        onChange={switchMode}
-        options={[
-          { value: "goals", label: "Goals" },
-          { value: "free", label: "Free text" },
-        ]}
-      />
-      {mode === "free" ? (
+      <div className="ob-season-dates">
         <label className="field">
-          <span className="label">Plan</span>
-          <textarea
-            className="input"
-            rows={8}
-            placeholder="Write whatever you want for this season — goals, thoughts, reminders to future-you."
-            value={freeText}
-            onChange={(e) => setFreeText(e.target.value)}
-          />
+          <span className="ob-season-label">Start date</span>
+          <input className="input" type="date" value={d.starts} onChange={(e) => patch({ starts: e.target.value })} />
         </label>
-      ) : (
-        <>
-          <label className="field">
-            <span className="label">Opening note (optional)</span>
+        <label className="field">
+          <span className="ob-season-label">End date</span>
+          <input className="input" type="date" min={d.starts || undefined} value={d.ends} onChange={(e) => patch({ ends: e.target.value })} />
+        </label>
+      </div>
+
+      <div className="field">
+        <div className="ob-season-label-row">
+          {d.mode === "free" ? (
+            <label className="ob-season-label" htmlFor="ob-intentions">
+              Your intentions
+            </label>
+          ) : (
+            <span className="ob-season-label">Your intentions</span>
+          )}
+          <span className="ob-season-optional">Optional</span>
+        </div>
+        {d.mode === "free" ? (
+          <textarea
+            id="ob-intentions"
+            className="input ob-season-text"
+            rows={7}
+            placeholder="What do you want this chapter of your life to look like?"
+            value={d.freeText}
+            onChange={(e) => patch({ freeText: e.target.value })}
+          />
+        ) : (
+          <div className="ob-season-goals">
             <textarea
               className="input"
               rows={3}
+              aria-label="Opening note"
               placeholder="What's this season about? Talk to future-you."
-              value={opening}
-              onChange={(e) => setOpening(e.target.value)}
+              value={d.opening}
+              onChange={(e) => patch({ opening: e.target.value })}
             />
-          </label>
+            {d.goals.map((g, i) => (
+              <GoalNote
+                key={g.id}
+                n={i + 1}
+                value={g.text}
+                placeholder={placeholders[i]}
+                onChange={(text) => setDraft((x) => ({ ...x, goals: x.goals.map((y) => (y.id === g.id ? { ...y, text } : y)) }))}
+                onRemove={d.goals.length > 1 ? () => setDraft((x) => ({ ...x, goals: x.goals.filter((y) => y.id !== g.id) })) : undefined}
+              />
+            ))}
+            {d.goals.length < MAX_GOALS && (
+              <button
+                type="button"
+                className="ob-link ob-season-add"
+                onClick={() => setDraft((x) => (x.goals.length >= MAX_GOALS ? x : { ...x, goals: [...x.goals, { id: Math.max(-1, ...x.goals.map((y) => y.id)) + 1, text: "" }] }))}
+              >
+                + Add goal
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
-          <span className="label">Goals</span>
-          <p className="ob-note">Tip: the seasons that go best have 3–5 goals.</p>
-          {goals.map((g, i) => (
-            <GoalNote
-              key={g.id}
-              n={i + 1}
-              value={g.text}
-              placeholder={placeholders[i]}
-              onChange={(text) => setGoals((gs) => gs.map((x) => (x.id === g.id ? { ...x, text } : x)))}
-              onRemove={goals.length > 1 ? () => setGoals((gs) => gs.filter((x) => x.id !== g.id)) : undefined}
-            />
+      <details className="ob-season-prompts">
+        <summary>
+          <IconBulb size={18} /> Need a starting point? <IconChevron size={14} />
+        </summary>
+        <ul>
+          {PROMPTS.map((p) => (
+            <li key={p}>{p}</li>
           ))}
-          {goals.length < MAX_GOALS && (
-            <button
-              type="button"
-              className="ob-link"
-              style={{ textAlign: "left" }}
-              onClick={() => setGoals((gs) => (gs.length >= MAX_GOALS ? gs : [...gs, { id: Math.max(-1, ...gs.map((x) => x.id)) + 1, text: "" }]))}
-            >
-              + Add goal
-            </button>
-          )}
-        </>
-      )}
+        </ul>
+      </details>
+      <button type="button" className="ob-link ob-season-mode" onClick={() => switchMode(d.mode === "free" ? "goals" : "free")}>
+        {d.mode === "free" ? "Write it as goals instead" : "Write it as free text instead"}
+      </button>
 
       {loadFailed && (
         <p className="ob-error" role="alert">
@@ -253,14 +231,16 @@ export function SeasonStep({
           )}
         </p>
       )}
-      <button type="submit" className="btn btn-primary btn-block" disabled={busy || existing === undefined || !name.trim()}>
-        {busy ? "Saving…" : submitLabel}
-      </button>
-      {onCancel && (
-        <button type="button" className="btn btn-ghost btn-block" onClick={onCancel} disabled={busy}>
-          Cancel
+      <div className="ob-season-actions">
+        <button type="submit" className="btn btn-primary btn-block" disabled={busy || d.existing === undefined}>
+          {busy ? "Saving…" : submitLabel}
         </button>
-      )}
+        {onCancel && (
+          <button type="button" className="btn btn-ghost btn-block" onClick={onCancel} disabled={busy}>
+            Cancel
+          </button>
+        )}
+      </div>
     </form>
   );
 }

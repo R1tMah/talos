@@ -11,11 +11,19 @@ vi.mock("@/lib/onboarding/useOnboardingState", () => ({ useOnboardingState: () =
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
 // The steps themselves read data on mount; only the frame around them matters here.
 // Each stands in as its own name, so the render shows which screen came up.
-for (const step of ["IntentStep", "TextSizeStep", "SeasonStep", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
+const seasonProps = vi.hoisted(() => ({ current: null as null | { draft?: unknown; onDraft?: unknown } }));
+vi.doMock("@/components/onboarding/SeasonStep", () => ({
+  SeasonStep: (p: { draft?: unknown; onDraft?: unknown }) => {
+    seasonProps.current = p;
+    return createElement("i", null, "SeasonStep");
+  },
+}));
+for (const step of ["IntentStep", "TextSizeStep", "SeasonIntro", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
   vi.doMock(`@/components/onboarding/${step}`, () => ({ [step]: () => createElement("i", null, step) }));
 }
 
 import { signOutHere } from "@/lib/account/signOutHere";
+import { screenStep } from "@/lib/onboarding/screenStep";
 
 beforeEach(() => signOut.mockClear());
 
@@ -24,34 +32,55 @@ const render = async (step: string, kind: "phone" | "computer", firstLogAt: stri
   state.current = { ...state.current, step, firstLogAt, intents };
   return renderToStaticMarkup(createElement(OnboardingFlow, { initialKind: kind }));
 };
+const renderAt = async (screen: "season", kind: "phone" | "computer") => {
+  const { OnboardingFlow } = await import("@/components/onboarding/OnboardingFlow");
+  state.current = { ...state.current, step: screenStep(screen), firstLogAt: null, intents: [] };
+  return renderToStaticMarkup(createElement(OnboardingFlow, { initialKind: kind, initialScreen: screen }));
+};
 
 describe("which screen each device gets", () => {
-  it("a phone turns on notifications at step 5 and finishes on laptop extras at step 6", async () => {
+  it("a phone turns on notifications at step 7 and finishes on laptop extras at step 8", async () => {
     const n = await render("notifications", "phone");
     expect(n).toContain("<i>NotificationsStep</i>");
-    expect(n).toContain('aria-label="Step 5 of 6"');
+    expect(n).toContain('aria-label="Step 7 of 8"');
     const l = await render("finish", "phone");
     expect(l).toContain("<i>FinishOnLaptopStep</i>");
-    expect(l).toContain('aria-label="Step 6 of 6"');
+    expect(l).toContain('aria-label="Step 8 of 8"');
   });
-  it("a computer finishes on laptop tools at step 5 of 5", async () => {
+  it("a computer finishes on laptop tools at step 7 of 7", async () => {
     const p = await render("finish", "computer");
     expect(p).toContain("<i>PhoneStep</i>");
-    expect(p).toContain('aria-label="Step 5 of 5"');
+    expect(p).toContain('aria-label="Step 7 of 7"');
   });
   it("opens on What brings you here? for a new user, with no Back, on both kinds of device", async () => {
     for (const kind of ["phone", "computer"] as const) {
       const html = await render("intent", kind);
       expect(html).toContain("<i>IntentStep</i>");
-      expect(html).toContain(`aria-label="Step 1 of ${kind === "phone" ? 6 : 5}"`);
+      expect(html).toContain(`aria-label="Step 1 of ${kind === "phone" ? 8 : 7}"`);
       expect(html).not.toContain("ob-back");
     }
   });
-  it("routes an in-flight season row straight to tabs, with Back to the answers", async () => {
-    const html = await render("season", "computer");
-    expect(html).toContain("<i>DashboardStep</i>");
-    expect(html).not.toContain("SeasonStep");
-    expect(html).toContain("ob-back");
+  it("resumes a stored season step on What is a season?, under the wordmark, with Skip and no Back, on both kinds of device", async () => {
+    for (const kind of ["phone", "computer"] as const) {
+      const html = await render("season", kind);
+      expect(html).toContain("<i>SeasonIntro</i>");
+      expect(html).not.toContain("<i>SeasonStep</i>");
+      expect(html).toContain('<span class="ob-wordmark">TALOS</span>');
+      expect(html).toContain(">Skip for now</button>");
+      expect(html).not.toContain("ob-back");
+      expect(html).toContain('aria-label="Step 3 of');
+    }
+  });
+  it("gives the season form Back and Skip for now, and the draft the flow holds", async () => {
+    for (const kind of ["phone", "computer"] as const) {
+      const html = await renderAt("season", kind);
+      expect(html).toContain("<i>SeasonStep</i>");
+      expect(html).toContain("ob-back");
+      expect(html).toContain(">Skip for now</button>");
+      expect(html).toContain('aria-label="Step 4 of');
+      expect(seasonProps.current?.draft).toMatchObject({ name: "", ends: "", mode: "free", freeText: "" });
+      expect(typeof seasonProps.current?.onDraft).toBe("function");
+    }
   });
   it("sends an old-order computer row at notifications to the computer setup screen", async () => {
     const html = await render("notifications", "computer");
@@ -60,9 +89,10 @@ describe("which screen each device gets", () => {
 });
 
 describe("onboarding Sign out", () => {
-  it("is on every signed-in step, on both kinds of device", async () => {
+  it("is on every signed-in step but the season's, which have Skip for now there instead, on both kinds of device", async () => {
     for (const kind of ["phone", "computer"] as const) {
-      for (const step of ["intent", "season", "tabs", "notifications", "finish"]) {
+      expect(await render("season", kind)).not.toContain(">Sign out</button>");
+      for (const step of ["intent", "tabs", "notifications", "finish"]) {
         expect(await render(step, kind), `${kind} ${step}`).toContain(">Sign out</button>");
       }
     }

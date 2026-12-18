@@ -1,6 +1,6 @@
-// The post-first-log Life happens in seasons. banner: visibility rules, no-flash guards,
-// onboarding flow skipping season while routing in-flight season rows to tabs, and the
-// banner + SeasonStep cancel UI.
+// The post-first-log Life happens in seasons. banner: visibility rules, no-flash guards, the
+// way back to a season for anyone who skipped it in onboarding, and the banner + SeasonStep
+// cancel UI.
 
 import { readFileSync } from "node:fs";
 import { createElement, type ReactNode } from "react";
@@ -20,10 +20,6 @@ vi.mock("@/utils/supabase/client", () => ({
 import { CurrentSeason } from "@/components/CurrentSeason";
 import { SeasonBanner } from "@/components/SeasonBanner";
 import { SeasonStep } from "@/components/onboarding/SeasonStep";
-import { flowScreen } from "@/lib/onboarding/flowScreen";
-import { nextScreen } from "@/lib/onboarding/nextScreen";
-import { onboardingScreens } from "@/lib/onboarding/onboardingScreens";
-import { previousScreen } from "@/lib/onboarding/previousScreen";
 import { seasonBannerShown } from "@/lib/onboarding/seasonBannerShown";
 
 const PAST_FIRST_LOG = {
@@ -75,20 +71,9 @@ describe("seasonBannerShown", () => {
   });
 });
 
-describe("season removed from blocking onboarding", () => {
-  it("runs intent → text_size → tabs, and Back from tabs returns to text_size", () => {
-    for (const kind of ["phone", "computer"] as const) {
-      expect(onboardingScreens(kind, ["shape"])).not.toContain("season");
-      expect(nextScreen("intent", kind, ["shape"], null)).toBe("text_size");
-      expect(nextScreen("text_size", kind, ["shape"], null)).toBe("tabs");
-      expect(previousScreen("tabs", kind, ["shape"])).toBe("text_size");
-    }
-  });
-
-  it("routes any existing row at step = 'season' straight to tabs", () => {
-    expect(flowScreen("season", "phone", false, null)).toBe("tabs");
-    expect(flowScreen("season", "computer", false, null)).toBe("tabs");
-    expect(flowScreen("season", "phone", true, null)).toBe("targets");
+describe("a skipper still gets the banner", () => {
+  it("shows it once onboarding is done, with no season saved", () => {
+    expect(seasonBannerShown({ onboarding: { step: "done", firstLogAt: null, seasonBannerDismissed: false }, seasonsCount: 0, archived: new Set() })).toBe(true);
   });
 });
 
@@ -113,20 +98,10 @@ describe("SeasonBanner and SeasonStep UI", () => {
     const html = renderToStaticMarkup(
       createElement(SeasonStep, { intents: ["job"], submitLabel: "Create season", onCancel: () => {}, onDone: () => {} }),
     );
-    expect(html).toContain("Start a season");
-    expect(html).toContain(">Goals</button>");
-    expect(html).toContain(">Free text</button>");
+    expect(html).toContain("Define your <em>season.</em>");
+    expect(html).toContain(">Write it as goals instead</button>");
     expect(html).toContain(">Create season</button>");
     expect(html).toContain(">Cancel</button>");
-  });
-
-  it("renders a single free-text Plan box when Free text mode is selected", () => {
-    const html = renderToStaticMarkup(
-      createElement(SeasonStep, { intents: ["job"], initialMode: "free", onDone: () => {} }),
-    );
-    expect(html).toContain(">Plan</span>");
-    expect(html).not.toContain(">Goals</span>");
-    expect(html).not.toContain("+ Add goal");
   });
 
   it("places SeasonBanner above Reminders and above the tab cards on /tabs", () => {

@@ -53,7 +53,7 @@ describe("detectDevice", () => {
 describe("resumeStep", () => {
   it("resumes at the saved step", () => {
     expect(resumeStep("intent", false)).toBe("intent");
-    expect(resumeStep("season", false)).toBe("tabs");
+    expect(resumeStep("season", false)).toBe("season");
     expect(resumeStep("tabs", true)).toBe("tabs");
     expect(resumeStep("first_log", true)).toBe("done");
     expect(resumeStep("notifications", true)).toBe("notifications");

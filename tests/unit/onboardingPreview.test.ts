@@ -19,7 +19,7 @@ vi.mock("@/lib/settingsData", () => ({
 }));
 vi.mock("@/lib/subscribePush", () => ({ subscribePush: () => note("subscribePush").then(() => "subscribed") }));
 vi.mock("@/lib/readPushDevice", () => ({ readPushDevice: async () => ({ state: "off", sub: null }) }));
-vi.mock("@/lib/undo", () => ({ dataChanged: () => {} }));
+vi.mock("@/lib/undo", () => ({ dataChanged: () => {}, announceWrite: () => {}, useDataChanged: () => {} }));
 const fetchSpy = vi.fn((url: unknown, init?: { method?: string }) => note(`fetch ${init?.method ?? "GET"} ${url}`).then(() => ({ ok: true, json: async () => ({}) })));
 vi.stubGlobal("fetch", fetchSpy);
 
@@ -28,7 +28,7 @@ vi.mock("@/lib/useIsOwner", () => ({ useIsOwner: () => owner.current }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
 const state = vi.hoisted(() => ({ current: {} as unknown }));
 vi.mock("@/lib/onboarding/useOnboardingState", () => ({ useOnboardingState: () => ({ state: state.current, refresh: async () => state.current }) }));
-for (const step of ["IntentStep", "TextSizeStep", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
+for (const step of ["IntentStep", "TextSizeStep", "SeasonIntro", "SeasonStep", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
   vi.doMock(`@/components/onboarding/${step}`, () => ({ [step]: () => createElement("i", null, step) }));
 }
 
@@ -40,6 +40,7 @@ import { previewOnboardingActions } from "@/lib/onboarding/previewOnboardingActi
 import { previewStartState } from "@/lib/onboarding/previewStartState";
 import { realOnboardingActions } from "@/lib/onboarding/realOnboardingActions";
 import { saveIntents } from "@/lib/onboarding/saveIntents";
+import { saveSeason } from "@/lib/onboarding/saveSeason";
 import { screenStep } from "@/lib/onboarding/screenStep";
 import type { DeviceKind, OnboardingStore } from "@/lib/onboarding/types";
 
@@ -86,7 +87,7 @@ describe("Start at lands on the chosen screen", () => {
     );
   };
   const STEP: Record<string, string> = {
-    intent: "IntentStep", text_size: "TextSizeStep", tabs: "DashboardStep", targets: "TargetsStep", notifications: "NotificationsStep",
+    intent: "IntentStep", text_size: "TextSizeStep", season_intro: "SeasonIntro", season: "SeasonStep", tabs: "DashboardStep", targets: "TargetsStep", notifications: "NotificationsStep",
     laptop: "FinishOnLaptopStep", phone: "PhoneStep",
   };
   for (const kind of ["phone", "computer"] as const) {
@@ -134,6 +135,14 @@ describe("a full preview run writes nothing", () => {
           expect(dash.done).not.toHaveBeenCalled();
           expect(dash.cancel).toHaveBeenCalled();
         }
+        if (screen === "season") {
+          const first = await saveSeason(actions.seasons, null, { name: "Spring", plan: "", starts: "2026-12-18", ends: null });
+          expect(first).toMatchObject({ status: "saved", added: true });
+          const [saved] = (await actions.loadSeasons())!;
+          expect(saved).toMatchObject({ name: "Spring", plan: "", startsOn: "2026-12-18", endsOn: null });
+          expect(await saveSeason(actions.seasons, saved, { name: "Spring", plan: "Run", starts: "2026-12-01", ends: "2027-03-01" })).toMatchObject({ added: false });
+          expect((await actions.loadSeasons())!).toMatchObject([{ plan: "Run", startsOn: "2026-12-01", endsOn: "2027-03-01" }]);
+        }
         if (screen === "targets") expect(await actions.setTargets(2200, 150)).toEqual({ status: "saved" });
         if (screen === "notifications") {
           expect(await actions.readPushDevice()).toBe("off");
@@ -161,7 +170,8 @@ describe("a full preview run writes nothing", () => {
     await realOnboardingActions.enablePush();
     await realOnboardingActions.emailLink();
     await realOnboardingActions.store.setStep("done");
-    expect(calls.list.length).toBeGreaterThanOrEqual(5);
+    await realOnboardingActions.seasons.add("Spring", "", null, null);
+    expect(calls.list.length).toBeGreaterThanOrEqual(6);
     expect(calls.list.filter((c) => c.startsWith("supabase")).length).toBeGreaterThan(0);
   });
 
@@ -184,11 +194,11 @@ describe("a full preview run writes nothing", () => {
 
   it("no screen reaches a write except through the actions", () => {
     const files = [
-      "IntentStep", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep", "OnboardingFlow",
+      "IntentStep", "SeasonIntro", "SeasonStep", "OnboardingSeason", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep", "OnboardingFlow",
     ].map((f) => `components/onboarding/${f}.tsx`);
     for (const f of files) {
       const src = readFileSync(f, "utf8");
-      expect(src, f).not.toMatch(/onboardingStore|settingsApi|subscribePush|saveStartingTabs|applyStartingTabs|createClient|method: "(POST|PUT|PATCH|DELETE)"/);
+      expect(src, f).not.toMatch(/onboardingStore|settingsApi|subscribePush|saveStartingTabs|applyStartingTabs|createClient|seasonsApi|lib\/seasonsData"|method: "(POST|PUT|PATCH|DELETE)"/);
     }
     expect(readFileSync("lib/onboarding/useChecklistFacts.ts", "utf8")).not.toMatch(/onboardingStore|\.rpc\(|\.insert\(|\.update\(/);
   });

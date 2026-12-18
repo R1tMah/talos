@@ -7,17 +7,18 @@ import type { DeviceKind, OnboardingStep } from "./types";
  * card on a phone, or laptop setup + phone QR screen on a computer). Undefined for steps with no
  * screen (done, first_log from the old order, or signed out).
  *
- * "season" comes from the old order before season moved out of blocking onboarding: an
- * in-flight user sitting at "season" routes straight to "tabs".
+ * "season" opens on what a season is (`season_intro`); `seasonForm` is the form this visit has
+ * moved on to, so a reload there starts again from the intro.
  *
  * "notifications" on a computer comes from the old order: a computer has no notifications step,
  * so it goes straight to the computer setup / phone QR screen ("phone").
  */
-export function flowScreen(step: OnboardingStep, kind: DeviceKind, targets: boolean, _loggedAt: string | null, textSize = false): OnboardingScreen | undefined {
+export function flowScreen(step: OnboardingStep, kind: DeviceKind, targets: boolean, _loggedAt: string | null, textSize = false, seasonForm = false): OnboardingScreen | undefined {
   switch (step) {
     case "intent":
       return textSize ? "text_size" : "intent";
     case "season":
+      return seasonForm ? "season" : "season_intro";
     case "tabs":
       return targets ? "targets" : "tabs";
     case "notifications":

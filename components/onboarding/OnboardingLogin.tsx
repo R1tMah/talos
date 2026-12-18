@@ -3,7 +3,6 @@
 import "@/app/onboarding/onboarding.css";
 import { useEffect, useRef, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
-import { PasswordLogin } from "@/components/PasswordLogin";
 import { afterSignIn } from "@/lib/onboarding/afterSignIn";
 import { detectDevice, type Device } from "@/lib/onboarding/detectDevice";
 import { isStandalone } from "@/lib/onboarding/isStandalone";
@@ -20,13 +19,12 @@ type RegistrationView = SignupView | { kind: "install"; device: Exclude<Device, 
 type View =
   | { kind: "loading" }
   | { kind: "welcome"; registration: RegistrationView; signIn: SignupView }
-  | RegistrationView
-  | { kind: "password" };
+  | RegistrationView;
 
 /**
  * /login with onboarding on. The proxy lets only /login through signed out, so this one page
  * shows the welcome screen, the install guide (for phone browsers and ?invite links), signup, and where Google sends
- * people back (?code=). The owner's password sign-in stays one tap away.
+ * people back (?code=).
  */
 export function OnboardingLogin() {
   const [view, setView] = useState<View>({ kind: "loading" });
@@ -98,7 +96,6 @@ export function OnboardingLogin() {
 
   if (view.kind === "welcome") return <WelcomeScreen onStart={() => go(view.registration)} onSignIn={() => go(view.signIn)} />;
   if (view.kind === "loading") return <PageSkeleton />;
-  if (view.kind === "password") return <PasswordLogin onBack={back} />;
   if (view.kind === "install") return <InstallScreen device={view.device} onBack={back} onContinue={() => go({ kind: "signup", installDevice: view.device !== "desktop" ? view.device : undefined })} />;
   const installDevice = view.installDevice;
   return (
@@ -109,7 +106,6 @@ export function OnboardingLogin() {
       initialError={error}
       onBack={back}
       onSwitch={() => setView({ ...view, signIn: !view.signIn })}
-      onPassword={() => go({ kind: "password" })}
       onInstall={installDevice ? () => go({ kind: "install", device: installDevice }) : undefined}
     />
   );

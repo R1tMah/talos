@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { TalosAvatar } from "@/components/TalosAvatar";
+import { pausedText } from "@/lib/access/pausedText";
 import { authErrorText } from "@/lib/onboarding/authErrorText";
 import { afterSignIn } from "@/lib/onboarding/afterSignIn";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
@@ -16,20 +17,20 @@ const CODE_DIGITS = 8;
 /**
  * Signup and sign-in, one screen: an email gets an 8-digit code, or Continue with Google.
  * The code comes first on iPhone, where it fills from Mail above the keyboard; Google comes
- * first elsewhere (`googleFirst`). `next` is where to go once signed in. Sign in and sign up are the
- * same code flow, so `onSwitch` only changes which one the screen says it is.
+ * first elsewhere (`googleFirst`). `next` is where to go once signed in. Sign in also asks for a
+ * password, with the code a link away for accounts that never set one; `onSwitch` flips between them.
  */
-export function SignupScreen({ googleFirst, next, initialError, signIn, onPassword, onInstall, onSwitch, onBack }: {
+export function SignupScreen({ googleFirst, next, initialError, signIn, onInstall, onSwitch, onBack }: {
   googleFirst: boolean;
   next: string;
   initialError: string | null;
   signIn?: boolean;
-  onPassword: () => void;
   onInstall?: () => void;
   onSwitch: () => void;
   onBack?: () => void;
 }) {
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [invite, setInvite] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState("");
@@ -63,8 +64,7 @@ export function SignupScreen({ googleFirst, next, initialError, signIn, onPasswo
     return true;
   };
 
-  const submitEmail = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const requestCode = async () => {
     const to = email.trim().toLowerCase();
     if (!to) return;
     setBusy(true);
@@ -75,6 +75,27 @@ export function SignupScreen({ googleFirst, next, initialError, signIn, onPasswo
     if (invited === "not_invited") return setNotInvited(true);
     if (invited === "failed") return setError("Couldn't check your invite. Try again.");
     await sendCode(to);
+  };
+
+  const signInWithPassword = async () => {
+    setBusy(true);
+    setError(null);
+    const { error } = await createClient().auth.signInWithPassword({ email: email.trim(), password });
+    if (error) {
+      setBusy(false);
+      // Settings > Users' Disable bans the auth user.
+      if (error.code === "user_banned") setError(pausedText());
+      else if (error.code === "invalid_credentials") setError("That email and password don't match. No password yet? Tap Email me a code instead.");
+      else setError(authErrorText(error));
+      return;
+    }
+    location.replace(await afterSignIn(next, onboardingStore.getState));
+  };
+
+  const submitEmail = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (signIn) signInWithPassword();
+    else requestCode();
   };
 
   const verify = async (token: string) => {
@@ -194,7 +215,12 @@ export function SignupScreen({ googleFirst, next, initialError, signIn, onPasswo
             <span className="label">Email</span>
             <input className="input" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
-          {invite === null ? (
+          {signIn ? (
+            <label className="field">
+              <span className="label">Password</span>
+              <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            </label>
+          ) : invite === null ? (
             <button type="button" className="ob-link" style={{ textAlign: "left" }} onClick={() => setInvite("")}>
               Have a code?
             </button>
@@ -210,9 +236,20 @@ export function SignupScreen({ googleFirst, next, initialError, signIn, onPasswo
             </p>
           )}
           {error && <p className="ob-error" role="alert">{error}</p>}
-          <button type="submit" className={`btn btn-block${googleFirst ? "" : " btn-primary"}`} disabled={busy || !email.trim()}>
-            {busy ? "Sending…" : "Email me a code"}
-          </button>
+          {signIn ? (
+            <>
+              <button type="submit" className={`btn btn-block${googleFirst ? "" : " btn-primary"}`} disabled={busy || !email.trim() || !password}>
+                {busy ? "Signing in…" : "Sign in"}
+              </button>
+              <button type="button" className="ob-link" disabled={busy || !email.trim()} onClick={requestCode}>
+                Email me a code instead
+              </button>
+            </>
+          ) : (
+            <button type="submit" className={`btn btn-block${googleFirst ? "" : " btn-primary"}`} disabled={busy || !email.trim()}>
+              {busy ? "Sending…" : "Email me a code"}
+            </button>
+          )}
         </form>
         {!googleFirst && (
           <>
@@ -233,9 +270,6 @@ export function SignupScreen({ googleFirst, next, initialError, signIn, onPasswo
             Add to your home screen
           </button>
         )}
-        <button type="button" className="ob-link" onClick={onPassword}>
-          Sign in with a password
-        </button>
       </div>
     </main>
   );

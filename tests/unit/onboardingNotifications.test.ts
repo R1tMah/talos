@@ -118,12 +118,12 @@ describe("InstallScreen and checklist Home Screen steps", () => {
 
   it("shows Add to your home screen on SignupScreen when onInstall is provided (phone browsers) and hides it otherwise", () => {
     const withBack = renderToStaticMarkup(
-      createElement(SignupScreen, { googleFirst: false, next: "/", initialError: null, onPassword: () => {}, onSwitch: () => {}, onInstall: () => {} }),
+      createElement(SignupScreen, { googleFirst: false, next: "/", initialError: null, onSwitch: () => {}, onInstall: () => {} }),
     );
     expect(withBack).toContain("Sign up for Talos");
     expect(withBack).toContain("Add to your home screen");
     const withoutBack = renderToStaticMarkup(
-      createElement(SignupScreen, { googleFirst: false, next: "/", initialError: null, onPassword: () => {}, onSwitch: () => {} }),
+      createElement(SignupScreen, { googleFirst: false, next: "/", initialError: null, onSwitch: () => {} }),
     );
     expect(withoutBack).not.toContain("Add to your home screen");
   });

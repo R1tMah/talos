@@ -1,14 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { LoginBack } from "@/components/onboarding/LoginBack";
 import { ScreenHeader } from "@/components/ui";
 import { pausedText } from "@/lib/access/pausedText";
 import { safeNext } from "@/lib/safeNext";
 import { createClient } from "@/utils/supabase/client";
 
 /** Signed once on the phone; the session cookie persists after that. */
-export function PasswordLogin({ onBack }: { onBack?: () => void }) {
+export function PasswordLogin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,7 +30,6 @@ export function PasswordLogin({ onBack }: { onBack?: () => void }) {
 
   return (
     <main className="screen">
-      {onBack && <LoginBack onBack={onBack} />}
       <ScreenHeader title="Sign in" />
       <form className="card" onSubmit={submit}>
         <div className="form">

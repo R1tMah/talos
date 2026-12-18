@@ -316,6 +316,13 @@ a {
   margin-bottom: calc(-1 * var(--s-2));
 }
 
+@media (max-width: 600px) {
+  .screen > .header:first-child:has(h1):not(.header-sticky-back) {
+    margin-top: var(--s-3);
+    margin-bottom: calc(-1 * var(--s-3));
+  }
+}
+
 @keyframes screen-in {
   from {
     opacity: 0;

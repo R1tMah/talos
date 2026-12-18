@@ -610,6 +610,7 @@ describe("the MCP endpoint", () => {
     const body = await res.json();
     expect(body.result.serverInfo).toMatchObject({ name: "talos" });
     expect(body.result.capabilities.tools).toBeDefined();
+    expect(body.result.instructions).toContain("status saved with a receipt for that specific write");
     expect(res.headers.get("mcp-session-id")).toBeNull();
   });
 
@@ -623,6 +624,8 @@ describe("the MCP endpoint", () => {
       "add_application", "update_application_status", "log_callback", "log_leetcode", "list_redo_queue", "add_to_redo_queue", "clear_redo_item",
       "interview_day_sheet", "add_callback_note", "recent_chess_games", "chess_game_moves", "write_chess_note", "write_journal_entry", "read_journal_entries", "propose_tool", "list_custom_tools", "talos_schema",
     ]);
+    const food = tools.find((tool: Row) => tool.name === "log_food");
+    expect(food.description).toContain("Report the food, calories, protein, and estimate status from the receipt");
     // Reads say so, and only reads.
     const readOnly = Object.fromEntries(tools.map((t: { name: string; annotations: { readOnlyHint: boolean } }) => [t.name, t.annotations.readOnlyHint]));
     expect(readOnly).toEqual({

@@ -41,7 +41,14 @@ function result(outcome: Record<string, unknown>, isError = false): CallToolResu
 }
 
 export function mcpServer(db: ConnectorDb, tools: ConnectorTool[], now: () => Date = () => new Date()): Server {
-  const server = new Server({ name: "talos", title: "TALOS", version: "1.0.0" }, { capabilities: { tools: {} } });
+  const server = new Server({ name: "talos", title: "TALOS", version: "1.0.0" }, {
+    capabilities: { tools: {} },
+    instructions:
+      "Report a TALOS write as completed only after a tool returns status saved with a receipt for that specific write. " +
+      "Use the receipt for the values you report. A denied, failed, unanswered, or uncalled tool does not confirm a write. " +
+      "If a tool asks a question, show it to the user and wait for their answer. If only part of a request was saved, " +
+      "say which parts were saved and which are still pending or could not be completed.",
+  });
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: tools.map((t) => ({

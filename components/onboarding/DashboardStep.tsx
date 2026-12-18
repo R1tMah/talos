@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { LoadFailed } from "@/components/LoadFailed";
+import { Segmented } from "@/components/ui";
 import type { DashboardDraft } from "@/lib/dashboardDraft";
 import { pickDraftTrackers } from "@/lib/pickDraftTrackers";
 import { startingPicks } from "@/lib/onboarding/startingPicks";
@@ -15,8 +16,10 @@ import { OnboardingSeason } from "./OnboardingSeason";
 import { TrackerPicker } from "./TrackerPicker";
 
 /**
- * "Choose what to track" and "Your dashboard" on one screen: the tracker switches above Home's own
- * editor (DashboardLayout, hosted), both on one draft. A switch shows or hides its card (or its
+ * "Choose what to track" and "Your dashboard" on one screen, as two sides a switch at the top flips
+ * between, so the dashboard a pick changes is one tap away rather than a long scroll below the
+ * list: the tracker switches, and Home's own editor (DashboardLayout, hosted), both on one draft.
+ * The hidden side stays mounted, so flipping keeps open accordions and the editor's state. A switch shows or hides its card (or its
  * place in a group) at once, and nothing is saved until Continue, which is the editor's Done: picks,
  * order, groups and stat picks in one save. The draft opens on the picks for this user
  * (startingPicks: last visit's, else the intents'), so Continue with nothing touched saves only those.
@@ -33,6 +36,8 @@ export function DashboardStep({ saved, intents, onDone, onDirty }: {
   const { dash, layout, cards, owner, archivedFailed, reloadArchived } = useDashboardCards();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
+  const [side, setSide] = useState<"trackers" | "dashboard">("trackers");
+  const top = useRef<HTMLDivElement>(null);
   const draft = dash.draft;
 
   const among = useMemo(() => visibleTabSections(owner).flatMap((s) => s.keys as string[]), [owner]);
@@ -55,35 +60,57 @@ export function DashboardStep({ saved, intents, onDone, onDirty }: {
     onDone();
   };
 
+  const flip = (to: typeof side) => {
+    setSide(to);
+    // From deep in a long list, the other side starts at its own top, not part way down.
+    const el = top.current;
+    if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" });
+  };
+
   return (
     <>
-      <section className="card ob-card">
-        <h2>Choose what to track</h2>
-        <p className="ob-note">Each one you turn on adds its card to your dashboard below. You can change these any time in Settings &gt; Trackers.</p>
-        {draft ? (
-          <TrackerPicker
-            isOn={(key) => !draft.archived.includes(key)}
-            onToggle={(key, on) => {
-              dash.pickTrackers(on ? [] : [key], [key]);
-              setSaid(`${tabLabel(key)} ${on ? "hidden" : "added"}`);
-            }}
-            disabled={busy || dash.saving}
-          />
-        ) : archivedFailed ? (
-          <LoadFailed onRetry={reloadArchived} />
-        ) : (
-          <div role="status">Loading trackers…</div>
-        )}
-        <p className="ob-note" role="status" aria-live="polite">{said}</p>
-      </section>
-      <section className="card ob-card">
-        <h2>Your dashboard</h2>
-        <p className="ob-note">
-          This is your Home. Drag a card by ⠿ to move it, or open its ⋯ menu to group it, choose its stats, or move it to Once in a while. Edit dashboard on Home changes it later.
-        </p>
-      </section>
-      <OnboardingSeason cards={cards} />
-      <DashboardLayout {...layout} seed={{ ...layout.seed, off: preview }} renderHidden={() => null} hosted={hosted} />
+      <div ref={top} className="ob-flip-switch">
+        <Segmented
+          options={[
+            { value: "trackers", label: "Trackers" },
+            { value: "dashboard", label: "Dashboard" },
+          ]}
+          value={side}
+          onChange={flip}
+        />
+      </div>
+      <div className="ob-flip-side" hidden={side !== "trackers"}>
+        <section className="card ob-card">
+          <h2>Choose what to track</h2>
+          <p className="ob-note">Each one you turn on adds its card to your dashboard. Flip to Dashboard above to see it. You can change these any time in Settings &gt; Trackers.</p>
+          {draft ? (
+            <TrackerPicker
+              isOn={(key) => !draft.archived.includes(key)}
+              onToggle={(key, on) => {
+                dash.pickTrackers(on ? [] : [key], [key]);
+                setSaid(`${tabLabel(key)} ${on ? "hidden" : "added"}`);
+              }}
+              disabled={busy || dash.saving}
+            />
+          ) : archivedFailed ? (
+            <LoadFailed onRetry={reloadArchived} />
+          ) : (
+            <div role="status">Loading trackers…</div>
+          )}
+          <p className="ob-note" role="status" aria-live="polite">{said}</p>
+        </section>
+        <button type="button" className="btn btn-block" onClick={() => flip("dashboard")}>See your dashboard</button>
+      </div>
+      <div className="ob-flip-side" hidden={side !== "dashboard"}>
+        <section className="card ob-card">
+          <h2>Your dashboard</h2>
+          <p className="ob-note">
+            This is your Home. Drag a card by ⠿ to move it, or open its ⋯ menu to group it, choose its stats, or move it to Once in a while. Edit dashboard on Home changes it later.
+          </p>
+        </section>
+        <OnboardingSeason cards={cards} />
+        <DashboardLayout {...layout} seed={{ ...layout.seed, off: preview }} renderHidden={() => null} hosted={hosted} />
+      </div>
       <div className="ob-continue-bar">
         <button type="button" className="btn btn-primary btn-block" onClick={next} disabled={!draft || busy || dash.saving}>
           {busy || dash.saving ? "Saving…" : "Continue"}

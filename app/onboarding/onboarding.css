@@ -612,3 +612,37 @@ body:has(.ob-preview-bar) .ob-continue-bar {
   bottom: calc(var(--tabbar-h) + var(--safe-b));
   padding-bottom: var(--s-3);
 }
+
+/* The dashboard step's Trackers | Dashboard switch stays in reach while either side scrolls. */
+.ob-flip-switch {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding: var(--s-2) 0;
+  background: var(--bg);
+}
+
+.ob-flip-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.ob-flip-side[hidden] {
+  display: none;
+}
+
+/* Each time a side comes back from display: none, the animation runs again: it turns in like a card flipped over. */
+@media (prefers-reduced-motion: no-preference) {
+  .ob-flip-side {
+    animation: ob-flip-in 280ms var(--ease);
+    transform-origin: 50% 0;
+  }
+}
+
+@keyframes ob-flip-in {
+  from {
+    opacity: 0;
+    transform: perspective(1200px) rotateY(-14deg) translateX(12px);
+  }
+}

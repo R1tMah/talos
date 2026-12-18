@@ -1,0 +1,48 @@
+import { customJournalOf } from "@/lib/customJournalCard";
+import type { DashboardDraft } from "@/lib/dashboardDraft";
+import { groupableCard } from "@/lib/groupableCards";
+import { groupCardShown } from "@/lib/groupCardShown";
+import { SEEDS } from "@/lib/SEEDS";
+import type { TrackerGroup } from "@/lib/trackerGroup";
+import { ungroupDraftGroup } from "@/lib/ungroupDraftGroup";
+
+/**
+ * Onboarding's first dashboard, made once from the freshly seeded layout and the picks already in
+ * `draft.archived` (pickDraftTrackers runs first). Of `among`, the trackers not archived are the picks.
+ *
+ * Many picks: the seeded groups stay as they are, so related trackers share one card each.
+ * Few picks: individual cards, each with its own stats. A seeded group comes apart when it would show
+ * one card alone, or when everything it shows is the user's own picks from different trackers (Weight
+ * with Weight and Lifts on). A group whose shown cards all come from one tracker stays, so a tracker's
+ * own cards are never split (Food log, Saved meals and Foods are all Nutrition), and so does one holding
+ * cards that aren't picks, such as Recruiting's resume cards or the letters, which would otherwise
+ * crowd a short dashboard with cards nobody asked for.
+ *
+ * Only groups still exactly as seeding made them (a seed's name, its members or fewer) are touched:
+ * a group the user made or renamed is theirs. `canHave` is whether the account has a card at all
+ * (owner-only and feature-off ones are out).
+ */
+export function initialArrangement(draft: DashboardDraft, among: readonly string[], canHave: (card: string) => boolean, customJournalIds: readonly string[] = []): DashboardDraft {
+  const archived = new Set(draft.archived);
+  const picks = among.filter((t) => !archived.has(t));
+  // Each answer to "What brings you here?" turns on at most three trackers (INTENT_OPTIONS), so four
+  // is one area of life plus one more; two answers (six) are already the "many trackers across
+  // several areas" that groups are for.
+  if (picks.length > 4) return draft;
+  const shown = (card: string) => canHave(card) && groupCardShown(card, archived, true);
+  const trackerOf = (card: string) => groupableCard(card)?.tab;
+  const apart = (g: TrackerGroup) => {
+    const on = g.memberIds.filter(shown);
+    if (on.length === 1) return true;
+    const trackers = new Set(on.map(trackerOf));
+    return trackers.size > 1 && on.every((c) => picks.includes(trackerOf(c) ?? ""));
+  };
+  return draft.groups
+    .filter((g) => seeded(g) && apart(g))
+    .reduce((d, g) => ungroupDraftGroup(d, g.id, customJournalIds), draft);
+}
+
+function seeded(g: TrackerGroup): boolean {
+  const seed = SEEDS.find((s) => s.name === g.name);
+  return !!seed && g.memberIds.every((m) => seed.members.includes(m) || (!!seed.customJournals && !!customJournalOf(m)));
+}

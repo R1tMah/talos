@@ -17,6 +17,7 @@ import type { DeviceKind } from "@/lib/onboarding/types";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
 import { DashboardStep } from "./DashboardStep";
+import { WithExamples } from "./WithExamples";
 import { FinishOnLaptopStep } from "./FinishOnLaptopStep";
 import { IntentStep } from "./IntentStep";
 import { NotificationsStep } from "./NotificationsStep";
@@ -157,7 +158,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
       {screen === "intent" && <IntentStep saved={state.intents} savedOther={state.intentOther} onDone={advance} />}
       {screen === "text_size" && <TextSizeStep previewTextSize={previewTextSize} onPreviewTextSize={onPreviewTextSize} onDone={advance} />}
       {screen === "tabs" && <TabsStep saved={state.tabs} intents={state.intents} onDone={advance} />}
-      {screen === "dashboard" && <DashboardStep onDone={advance} />}
+      {screen === "dashboard" && <WithExamples><DashboardStep onDone={advance} /></WithExamples>}
       {screen === "targets" && <TargetsStep onDone={advance} />}
       {screen === "notifications" && <NotificationsStep onDone={advance} />}
       {screen === "laptop" && <FinishOnLaptopStep state={state} onDone={advance} />}

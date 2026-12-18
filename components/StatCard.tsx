@@ -8,10 +8,12 @@ import { fitTitleScale } from "@/lib/fitTitleScale";
 export interface StatRow {
   label: string;
   value: ReactNode;
+  /** A made-up value (onboarding's examples), shown muted. */
+  example?: boolean;
 }
 
 export function StatCard({
-  title, icon, href, value, unit, rows = [], span, accent, compact,
+  title, icon, href, value, unit, rows = [], span, accent, compact, example,
 }: {
   title: string;
   /** Optional icon rendered in the card's top-right corner. */
@@ -25,6 +27,12 @@ export function StatCard({
   accent?: boolean;
   /** Shorter card for secondary screens. */
   compact?: boolean;
+  /**
+   * The big number is onboarding's example, not the user's: muted, tagged "Example", and said so
+   * to screen readers. "some" tags a card whose rows are partly examples (a group) but whose big
+   * number is real.
+   */
+  example?: boolean | "some";
 }) {
   const labelRef = useRef<HTMLSpanElement>(null);
 
@@ -47,7 +55,12 @@ export function StatCard({
     };
   }, [title, icon, href]);
 
-  const className = `card stat${span === 2 ? " span-2" : ""}${compact ? " compact" : ""}${href ? "" : " static"}`;
+  const className = `card stat${span === 2 ? " span-2" : ""}${compact ? " compact" : ""}${href ? "" : " static"}${example === true ? " example" : ""}`;
+  const tag = example && (
+    <span className="stat-example-tag">
+      Example<span className="visually-hidden">: made-up numbers, not your data</span>
+    </span>
+  );
   const body = (
     <>
       {href ? (
@@ -57,6 +70,7 @@ export function StatCard({
             <IconChevron />
           </span>
           <strong style={{ fontSize: "var(--t-sm)", overflowWrap: "anywhere", color: "var(--stat-ink)" }}>{title}</strong>
+          {tag}
         </>
       ) : icon ? (
         <span className="stat-head">
@@ -66,6 +80,7 @@ export function StatCard({
       ) : (
         <span ref={labelRef} className="label">{title}</span>
       )}
+      {!href && tag}
       <span className={`stat-value num${accent ? " accent" : ""}`}>
         {value}
         {unit && <small>{unit}</small>}
@@ -73,7 +88,7 @@ export function StatCard({
       {rows.length > 0 && (
         <span className="stat-rows">
           {rows.map((r) => (
-            <span key={r.label} className="stat-row num">
+            <span key={r.label} className={`stat-row num${r.example ? " example" : ""}`}>
               <span>{r.label}</span>
               <span>{r.value}</span>
             </span>

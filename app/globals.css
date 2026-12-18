@@ -1079,6 +1079,27 @@ html.kb-open .tabbar {
   overflow-wrap: anywhere;
 }
 
+/* Onboarding's example numbers: muted and dashed so no one takes them for their own. */
+.stat-example-tag {
+  align-self: flex-start;
+  padding: 1px 6px;
+  border: 1px dashed var(--stat-sub);
+  border-radius: 999px;
+  font-size: var(--t-2xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--stat-sub);
+}
+
+.stat.example .stat-value,
+.stat.example .stat-value.accent,
+.stat.example .stat-row span:last-child,
+.stat-row.example span:last-child {
+  color: var(--stat-sub);
+  font-style: italic;
+}
+
 .strip {
   display: flex;
   overflow-x: auto;

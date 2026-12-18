@@ -650,3 +650,135 @@ body:has(.ob-preview-bar) .ob-continue-bar {
     transform: perspective(1200px) rotateY(-14deg) translateX(12px);
   }
 }
+
+/* The two season screens: what a season is, then the form. Open pages, not cards, with the
+   headline's last words in the accent. */
+.ob-wordmark {
+  justify-self: start;
+  color: var(--accent);
+  font-family: var(--font-wordmark), var(--font);
+  font-size: var(--t-md);
+  font-weight: 700;
+  letter-spacing: 0.24em;
+}
+
+.ob-skip {
+  grid-column: 3;
+  justify-self: end;
+  min-height: var(--tap);
+  padding: 0 0 0 var(--s-2);
+  background: none;
+  border: 0;
+  color: var(--text-2);
+  font-size: var(--t-sm);
+}
+
+.ob-season {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding-top: var(--s-4);
+}
+
+.ob-season :is(h1, p, ul) {
+  margin: 0;
+}
+
+.ob-season-title {
+  font-size: clamp(2rem, 1.6rem + 2vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.ob-season-title em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.ob-season-lede {
+  color: var(--text-2);
+  font-size: var(--t-lg);
+  line-height: 1.55;
+}
+
+.ob-season-examples {
+  list-style: none;
+  padding: 0;
+}
+
+.ob-season-examples li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+.ob-season-examples li:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.ob-season-examples svg {
+  flex-shrink: 0;
+  color: var(--text-2);
+}
+
+.ob-season-quote {
+  font-size: var(--t-xl);
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.ob-season-label {
+  font-size: var(--t-md);
+  font-weight: 600;
+}
+
+.ob-season-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.ob-season-optional {
+  color: var(--text-3);
+  font-size: var(--t-sm);
+}
+
+.ob-season-dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-3);
+}
+
+.ob-season-text {
+  min-height: 11rem;
+}
+
+.ob-season-goals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.ob-season .ob-season-add,
+.ob-season .ob-season-mode {
+  align-self: flex-start;
+  text-align: left;
+}
+
+.ob-season .ob-season-mode {
+  margin-top: calc(-1 * var(--s-3));
+  color: var(--text-2);
+}
+
+.ob-season-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+}

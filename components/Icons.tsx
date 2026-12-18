@@ -257,6 +257,12 @@ export const IconCap = (p: P) => (
   </Base>
 );
 
+export const IconHeart = (p: P) => (
+  <Base {...p}>
+    <path d="M12 20s-7.5-4.6-7.5-10.1A4.15 4.15 0 0 1 8.65 5.75c1.45 0 2.7.75 3.35 1.9.65-1.15 1.9-1.9 3.35-1.9a4.15 4.15 0 0 1 4.15 4.15C19.5 15.4 12 20 12 20Z" />
+  </Base>
+);
+
 export const IconCalendar = (p: P) => (
   <Base {...p}>
     <rect x="4" y="5.5" width="16" height="14.5" rx="2" />

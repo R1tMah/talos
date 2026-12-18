@@ -4,8 +4,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { IconBack } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
+import { logicalToday } from "@/lib/date";
 import { deviceTimezone } from "@/lib/deviceTimezone";
 import { deviceKind } from "@/lib/onboarding/deviceKind";
+import { emptySeasonDraft } from "@/lib/onboarding/emptySeasonDraft";
 import { flowScreen } from "@/lib/onboarding/flowScreen";
 import { nextScreen } from "@/lib/onboarding/nextScreen";
 import { onboardingScreens, type OnboardingScreen } from "@/lib/onboarding/onboardingScreens";
@@ -17,6 +19,9 @@ import type { DeviceKind } from "@/lib/onboarding/types";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
 import { DashboardStep } from "./DashboardStep";
+import { SeasonIntro } from "./SeasonIntro";
+import { SeasonSkip } from "./SeasonSkip";
+import { SeasonStep } from "./SeasonStep";
 import { WithExamples } from "./WithExamples";
 import { FinishOnLaptopStep } from "./FinishOnLaptopStep";
 import { IntentStep } from "./IntentStep";
@@ -45,8 +50,11 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
   const { preview, store, setTimezone } = useOnboardingActions();
   const { state, refresh } = useOnboardingState();
   const [kind, setKind] = useState<DeviceKind | null>(initialKind);
-  // Sub-screens within the stored "intent" / "tabs" steps during this visit.
+  // Sub-screens within the stored "intent" / "season" / "tabs" steps during this visit.
   const [textSizeStep, setTextSizeStep] = useState(initialScreen === "text_size");
+  const [seasonForm, setSeasonForm] = useState(initialScreen === "season");
+  // Held here, not in the form, so Back to the intro and forward again keeps what was typed.
+  const [seasonDraft, setSeasonDraft] = useState(() => emptySeasonDraft(logicalToday()));
   const [targets, setTargets] = useState(initialScreen === "targets");
   // Changes on the dashboard screen that Back would drop, so Back asks first.
   const [dirty, setDirty] = useState(false);
@@ -85,7 +93,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
       });
   }, [unsaved, kind, store, setTimezone]);
 
-  const screen = state && kind ? flowScreen(state.step, kind, targets, state.firstLogAt, textSizeStep) : undefined;
+  const screen = state && kind ? flowScreen(state.step, kind, targets, state.firstLogAt, textSizeStep, seasonForm) : undefined;
 
   // A row from the old order can be at a step this device shows as another screen (a computer
   // at "notifications"). Saving the screen's own step lets Chat and a reopen agree with it.
@@ -112,6 +120,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
     }
     if (target === "done") return finish();
     setTextSizeStep(target === "text_size");
+    setSeasonForm(target === "season");
     setTargets(target === "targets");
     setAskBack(false);
     await refresh();
@@ -130,22 +139,36 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
   const advance = () => go(nextScreen(screen, kind, state.intents, state.firstLogAt));
   const prev = previousScreen(screen, kind, state.intents);
   const back = prev && (() => (dirty ? setAskBack(true) : go(prev)));
+  // Either season screen can be skipped; the TALOS page's banner offers the season again later.
+  const seasonScreen = screen === "season_intro" || screen === "season";
+  const skipSeason = () => {
+    store.logEvent("season_skipped", { from: screen }).catch(() => {});
+    go("tabs");
+  };
 
   return (
     <main className="screen ob" data-leaving={leaving ? "" : undefined}>
       <div className="ob-hero">
         <div className="ob-top">
-          {back && (
-            <button type="button" className="ob-back" onClick={back}>
-              <IconBack size={18} /> Back
-            </button>
+          {screen === "season_intro" ? (
+            <span className="ob-wordmark">TALOS</span>
+          ) : (
+            back && (
+              <button type="button" className="ob-back" onClick={back}>
+                <IconBack size={18} /> Back
+              </button>
+            )
           )}
           <div className="ob-progress" aria-label={stepLabel(screen, kind, state.intents)}>
             {screens.map((s, i) => (
               <span key={s} data-on={i <= at ? "" : undefined} />
             ))}
           </div>
-          {!preview && <SignOutLink />}
+          {seasonScreen ? (
+            <SeasonSkip onSkip={skipSeason} />
+          ) : (
+            !preview && <SignOutLink />
+          )}
         </div>
       </div>
       {askBack && prev && (
@@ -169,6 +192,8 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
       )}
       {screen === "intent" && <IntentStep saved={state.intents} savedOther={state.intentOther} onDone={advance} />}
       {screen === "text_size" && <TextSizeStep previewTextSize={previewTextSize} onPreviewTextSize={onPreviewTextSize} onDone={advance} />}
+      {screen === "season_intro" && <SeasonIntro onDone={advance} />}
+      {screen === "season" && <SeasonStep intents={state.intents} draft={seasonDraft} onDraft={setSeasonDraft} onDone={advance} />}
       {screen === "tabs" && <WithExamples><DashboardStep saved={state.tabs} intents={state.intents} onDone={advance} onDirty={setDirty} /></WithExamples>}
       {screen === "targets" && <TargetsStep onDone={advance} />}
       {screen === "notifications" && <NotificationsStep onDone={advance} />}

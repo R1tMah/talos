@@ -29,6 +29,7 @@ export type OnboardingEvent =
   | "intent_chosen"
   | "season_created"
   | "season_written"
+  | "season_skipped"
   | "season_banner"
   | "tabs_set"
   | "first_log"

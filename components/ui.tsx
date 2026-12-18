@@ -9,7 +9,8 @@ import { TalosAvatar } from "./TalosAvatar";
 export function ScreenHeader({
   title, back, right, brand, stickyBack,
 }: {
-  title: string;
+  /** Left out where the page's own content heads it, leaving just the back arrow. */
+  title?: string;
   back?: string;
   /** Keeps the back button pinned on screen while the page scrolls (long reading pages). */
   stickyBack?: boolean;
@@ -27,7 +28,7 @@ export function ScreenHeader({
           <IconBack />
         </Link>
       )}
-      {brand ? (
+      {brand && title ? (
         <>
           {/* Balances a right-side control so the lockup stays centered. */}
           {right && !back && <span className="header-spacer" aria-hidden />}
@@ -37,7 +38,7 @@ export function ScreenHeader({
           </div>
         </>
       ) : (
-        <h1>{title}</h1>
+        title && <h1>{title}</h1>
       )}
       {right}
     </header>

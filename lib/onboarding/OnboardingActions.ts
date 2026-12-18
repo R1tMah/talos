@@ -2,6 +2,8 @@ import type { DashboardDraftState } from "@/lib/DashboardDraftState";
 import type { ConnectResult } from "@/lib/extension/connectExtension";
 import type { SettingsResult } from "@/lib/settingsData";
 import type { DeviceState } from "@/lib/push/deviceState";
+import type { Season } from "@/lib/seasonsData";
+import type { SeasonWrites } from "./SeasonWrites";
 import type { OnboardingStore } from "./types";
 
 /**
@@ -19,6 +21,10 @@ export interface OnboardingActions {
    * didn't save.
    */
   saveDashboard(dash: DashboardDraftState): Promise<boolean>;
+  /** Every season, newest first; null when the read fails. The preview's are its own, in memory. */
+  loadSeasons(): Promise<Season[] | null>;
+  /** The season form's writes (saveSeason calls these). */
+  seasons: SeasonWrites;
   setTargets(calories: number, protein: number): Promise<SettingsResult>;
   setTimezone(timezone: string): Promise<unknown>;
   /** Asks for permission and subscribes this device. */

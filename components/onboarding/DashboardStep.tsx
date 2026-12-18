@@ -5,6 +5,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { useDashboardCards } from "@/lib/useDashboardCards";
 import { tabsOn } from "@/lib/onboarding/tabsOn";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
+import { OnboardingSeason } from "./OnboardingSeason";
 
 /**
  * "Your dashboard": Home's own editor (DashboardLayout, editOnly) on the trackers just picked, with
@@ -14,7 +15,7 @@ import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
  */
 export function DashboardStep({ onDone }: { onDone: () => void }) {
   const { preview, store, saveDashboard } = useOnboardingActions();
-  const { dash, layout } = useDashboardCards();
+  const { dash, layout, cards } = useDashboardCards();
   const [busy, setBusy] = useState(false);
 
   const next = async () => {
@@ -34,6 +35,8 @@ export function DashboardStep({ onDone }: { onDone: () => void }) {
           This is your Home. Drag a card by ⠿ to move it, or open its ⋯ menu to group it, choose its stats, or move it to Once in a while. Edit dashboard on Home changes it later.
         </p>
       </section>
+      {/* The season atop it, as on Home (2G-05). */}
+      <OnboardingSeason cards={cards} />
       <DashboardLayout {...layout} seed={{ ...layout.seed, off: preview }} editOnly />
       <div className="ob-continue-bar">
         <button type="button" className="btn btn-primary btn-block" onClick={next} disabled={busy || dash.saving}>

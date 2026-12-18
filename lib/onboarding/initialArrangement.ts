@@ -10,7 +10,9 @@ import { ungroupDraftGroup } from "@/lib/ungroupDraftGroup";
  * Onboarding's first dashboard, made once from the freshly seeded layout and the picks already in
  * `draft.archived` (pickDraftTrackers runs first). Of `among`, the trackers not archived are the picks.
  *
- * Many picks: the seeded groups stay as they are, so related trackers share one card each.
+ * Weight and Lifts always get a card each when both show, whatever the number of picks: the owner's
+ * call, because they're different trackers with different numbers.
+ * Many picks: the other seeded groups stay as they are, so related trackers share one card each.
  * Few picks: individual cards, each with its own stats. A seeded group comes apart when it would show
  * one card alone, or when everything it shows is the user's own picks from different trackers (Weight
  * with Weight and Lifts on). A group whose shown cards all come from one tracker stays, so a tracker's
@@ -28,11 +30,13 @@ export function initialArrangement(draft: DashboardDraft, among: readonly string
   // Each answer to "What brings you here?" turns on at most three trackers (INTENT_OPTIONS), so four
   // is one area of life plus one more; two answers (six) are already the "many trackers across
   // several areas" that groups are for.
-  if (picks.length > 4) return draft;
+  const few = picks.length <= 4;
   const shown = (card: string) => canHave(card) && groupCardShown(card, archived, true);
   const trackerOf = (card: string) => groupableCard(card)?.tab;
   const apart = (g: TrackerGroup) => {
     const on = g.memberIds.filter(shown);
+    if (g.name === "Weight" && on.includes("weight") && on.includes("lifts")) return true;
+    if (!few) return false;
     if (on.length === 1) return true;
     const trackers = new Set(on.map(trackerOf));
     return trackers.size > 1 && on.every((c) => picks.includes(trackerOf(c) ?? ""));

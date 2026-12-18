@@ -1,5 +1,5 @@
 // Onboarding's first dashboard: few trackers on come apart into their own cards, many keep the
-// seeded groups, and a tracker's own cards are never split.
+// seeded groups, Weight and Lifts are always apart, and a tracker's own cards are never split.
 import { describe, expect, it } from "vitest";
 import { cardAvailable } from "../../lib/cardAvailable";
 import { createDraftGroup } from "../../lib/createDraftGroup";
@@ -55,12 +55,27 @@ describe("initialArrangement", () => {
     expect(groupOf(d, "applications")).not.toBeNull();
   });
 
-  it("many trackers across areas: the seeded groups stay exactly as they are", () => {
-    const start = opened(startingPicks([], ["shape", "job"]));
-    expect(initialArrangement(start, among, beta)).toBe(start);
+  it("many trackers across areas: the other seeded groups stay exactly as they are", () => {
+    const notWeight = seeded().groups.filter((g) => g.name !== "Weight");
+    expect(arranged(startingPicks([], ["shape", "job"])).groups).toEqual(notWeight);
     const ten = among.slice(0, 10);
     expect(ten.length).toBe(10);
-    expect(arranged(ten).groups).toEqual(seeded().groups);
+    expect(arranged(ten).groups).toEqual(notWeight);
+  });
+
+  it("many trackers: Weight and Lifts still get a card each", () => {
+    const d = arranged(startingPicks([], ["shape", "job"]));
+    expect(names(d)).not.toContain("Weight");
+    expect(groupOf(d, "weight")).toBeNull();
+    expect(groupOf(d, "lifts")).toBeNull();
+    const main = sectionsWith(d.order, d.groups).main;
+    expect(main).toEqual(expect.arrayContaining(["weight", "lifts"]));
+  });
+
+  it("many trackers without Lifts: the Weight group is left as seeded", () => {
+    const on = startingPicks([], ["shape", "job"]).filter((k) => k !== "lifts");
+    expect(on.length).toBeGreaterThan(4);
+    expect(names(arranged(on))).toContain("Weight");
   });
 
   it("whatever is picked, cards of one tracker never end up apart", () => {

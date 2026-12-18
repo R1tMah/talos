@@ -12,6 +12,7 @@
   width: 100%;
   max-width: 34rem;
   overflow-wrap: anywhere;
+  text-align: center;
 }
 
 .content :is(h1, p) {
@@ -42,6 +43,11 @@
   line-height: 1.6;
 }
 
+/* Centered lines read badly with one word left on the last. */
+.copy p {
+  text-wrap: balance;
+}
+
 .content .closing {
   margin-block-start: var(--s-5);
   font-size: var(--t-lg);
@@ -51,7 +57,7 @@
 
 .actions {
   display: grid;
-  justify-items: start;
+  justify-items: center;
   gap: var(--s-2);
   margin-block-start: var(--s-6);
 }

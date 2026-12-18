@@ -24,7 +24,7 @@ describe("emptyState", () => {
       savedMeals: [],
       customJournals: [],
     });
-    expect(res.heading).toBe("Log an entry with Chat");
+    expect(res.heading).toBe("Quick log");
     expect(res.subtext).toContain("matching tracker");
     expect(res.subtext).toContain("confirm");
     expect(res.placeholder).toBe("Type an entry…");
@@ -44,8 +44,8 @@ describe("emptyState", () => {
       savedMeals: [{ name: "Chipotle" }],
       customJournals: [],
     });
-    expect(res.heading).toBe("Log an entry with Chat");
-    expect(res.subtext).toBe("Chat entries appear in the matching tracker. You can also add an entry manually in each tracker.");
+    expect(res.heading).toBe("Quick log");
+    expect(res.subtext).toBe("Quick log entries appear in the matching tracker. You can also add an entry manually in each tracker.");
     expect(res.placeholder).toBe("Type an entry…");
     expect(res.pills.map((p) => p.label)).toEqual(["Weigh-in", "Application", "LeetCode", "Today's totals"]);
     expect(res.pills.some((p) => p.label === "Estimate" || p.label === "Exact food" || p.label === "Saved meal")).toBe(false);
@@ -59,7 +59,7 @@ describe("emptyState", () => {
       savedMeals: [],
       customJournals: [],
     });
-    expect(res.subtext).toBe("Chat entries appear in the matching tracker. You can also add an entry manually in each tracker.");
+    expect(res.subtext).toBe("Quick log entries appear in the matching tracker. You can also add an entry manually in each tracker.");
     expect(res.placeholder).toBe("Type an entry…");
     expect(res.pills).toEqual([
       { text: "168.4", label: "Weigh-in" },
@@ -195,7 +195,7 @@ describe("first-time Chat", () => {
   it("keeps the primary navigation and Home quick entry pointed at Chat", () => {
     const nav = readFileSync("components/TabBar.tsx", "utf8");
     const home = readFileSync("app/tabs/page.tsx", "utf8");
-    expect(nav).toContain('href: "/chat", label: "Chat"');
-    expect(home).toMatch(/className="btn btn-primary btn-block" href="\/chat">\s*<IconChat[^>]*\/> Log with Chat/);
+    expect(nav).toContain('href: "/chat", label: "Quick log"');
+    expect(home).toMatch(/className="btn btn-primary btn-block" href="\/chat">\s*<IconChat[^>]*\/> Quick log/);
   });
 });

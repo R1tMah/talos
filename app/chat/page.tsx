@@ -59,9 +59,10 @@ export default function ChatPage() {
   const owner = useIsOwner();
   const features = useFeatures();
   const chips = visibleChatTabs({ archived, features, owner });
+  const composerChips = owner === true ? chips : [];
   // The three you're likeliest to use at this time of day go first (lib/chipRank.ts).
-  const top = useTopChips(chips.map((c) => c.key));
-  const { first, rest } = orderChips(chips, top);
+  const top = useTopChips(composerChips.map((c) => c.key));
+  const { first, rest } = orderChips(composerChips, top);
   // AI switched off by the owner: chat is Quick log, its rules only, and the + sheet logs the rest.
   const aiOffRaw = useAiOff();
   const aiOff = aiOffRaw === true;
@@ -425,7 +426,7 @@ export default function ChatPage() {
       <div className="composer" ref={composerRef}>
         {/* Spending picked: saved spendings as one-tap logs for today (Finances > Spending has the full list). */}
         {chosen === "spending" && !eod && !archived?.has("spending") && <SavedSpendChips />}
-        {chips.length > 0 && (
+        {composerChips.length > 0 && (
           <>
             <p id="chat-tracker-hint" className={styles.trackerHint}>
               {eod ? "Trackers are set by each question." : "Tracker for your next message (optional)"}
@@ -474,7 +475,7 @@ export default function ChatPage() {
           {/* A tap anywhere on the field (not just the text) focuses it: on iOS the hit area can sit a little off the drawn box. */}
           <div className={`composer-field ${styles.field}`} onClick={(e) => e.target !== taRef.current && taRef.current?.focus()}>
             <textarea
-              aria-label="Chat message"
+              aria-label="Quick log message"
               ref={taRef}
               rows={1}
               value={text}

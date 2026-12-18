@@ -69,8 +69,10 @@ const cached = (): ChatTab[] => {
  */
 export function useTopChips(shown: readonly ChatTab[]): ChatTab[] {
   const [snap, setSnap] = useState<{ events: UseEvent[]; at: Date } | null>(null);
+  const hasChips = shown.length > 0;
 
   useEffect(() => {
+    if (!hasChips) return;
     let live = true;
     const refresh = async () => {
       if (document.visibilityState !== "visible") return;
@@ -83,7 +85,7 @@ export function useTopChips(shown: readonly ChatTab[]): ChatTab[] {
       live = false;
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, []);
+  }, [hasChips]);
 
   const key = shown.join(",");
   const top = useMemo(
@@ -91,14 +93,16 @@ export function useTopChips(shown: readonly ChatTab[]): ChatTab[] {
     [snap, key],
   );
   useEffect(() => {
-    if (!top) return;
+    if (!hasChips || !top) return;
     try {
       localStorage.setItem(KEY, JSON.stringify(top));
     } catch {}
-  }, [top]);
+  }, [hasChips, top]);
 
   // Read after mount: the server render has no localStorage.
   const [fromCache, setFromCache] = useState<ChatTab[]>([]);
-  useEffect(() => setFromCache(cached()), []);
+  useEffect(() => {
+    if (hasChips) setFromCache(cached());
+  }, [hasChips]);
   return (top ?? fromCache).filter((t) => shown.includes(t));
 }

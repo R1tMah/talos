@@ -230,9 +230,9 @@ describe("EOD: what a checked tab answer puts on the card", () => {
 
   it("anything that needs more is sent to Chat instead of guessed", () => {
     expect(fromCheck("runs", "log_run", { status: "missing", resolved, title: "Run", missing: [{ name: "time", label: "Time" }] }))
-      .toEqual({ unclear: "Runs: Run needs time. Log it in Chat with the Runs chip." });
+      .toEqual({ unclear: "Runs: Run needs time. Try adding the entry in Quick log." });
     expect(fromCheck("nutrition", "log_saved_meal", { status: "ambiguous", options: [], title: "Which bowl?" }).unclear)
-      .toBe("Food: Which bowl? Log it in Chat with the Food chip.");
+      .toBe("Food: Which bowl? Try adding the entry in Quick log.");
     expect(fromCheck("leetcode", "log_leetcode", { status: "invalid", detail: "No problem named." })).toEqual({ unclear: "LeetCode: No problem named." });
   });
 });

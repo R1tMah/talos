@@ -60,7 +60,7 @@ export default function PrivacyPage() {
           colors) and the events on the calendars you choose (title, start and end time, location and the
           event&rsquo;s link), from today through the next 7 days, and shows them on the Watch tab as Google gives
           them. It adds, edits or deletes an event only when you ask: by saving the event form, or by confirming a
-          calendar card in Chat. It never changes events on its own. Calendar data isn&rsquo;t sent to Anthropic.
+          calendar card in Quick log. It never changes events on its own. Calendar data isn&rsquo;t sent to Anthropic.
         </li>
         <li>
           <b>Gmail, send (gmail.send):</b> sends you the weekly summary and your letters to yourself, from your own

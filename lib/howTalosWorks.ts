@@ -8,7 +8,7 @@ export interface HowSection {
   title: string;
   /** Short paragraphs. */
   body: string[];
-  /** Example messages to type in Chat, shown as a list. */
+  /** Example messages to type in Quick log, shown as a list. */
   examples?: string[];
   /** "owner": the owner only. "watch": the owner, and everyone once Watch opens to beta users. */
   gate?: "owner" | "watch";
@@ -20,16 +20,16 @@ export const HOW_TALOS_WORKS: HowSection[] = [
     title: "What Talos is",
     body: [
       "Talos is your personal log for the things you track: weight, food, runs, job applications, journals and more. Everything lives on Home, and everything is yours alone.",
-      "The fastest way in is Chat: type a short message and Talos files it in the right place. Add Talos to your phone's home screen to use it like an app. Text size and theme are in Settings > Appearance.",
+      "The fastest way in is Quick log: type a short message and Talos files it in the right place. Add Talos to your phone's home screen to use it like an app. Text size and theme are in Settings > Appearance.",
     ],
   },
   {
     id: "chat",
-    title: "Logging with Chat",
+    title: "Logging with Quick log",
     body: [
-      "Tap Chat in the bottom bar (or Log with Chat at the top of Home), type what happened, and send. Talos picks the tracker and fills in the details. If it isn't sure, it asks you to confirm or pick first. Nothing saves silently wrong.",
-      "The empty Chat shows example messages for the trackers you use. Tap one to edit it before sending. The chips above the box aim a message at one tracker.",
-      "Every save has Undo in the bar that appears right after. Typing today, totals or week shows a summary straight from your data. If Chat is called Quick log, AI is switched off for your account: it saves weigh-ins, saved meals and journal: notes, and the + button opens Log by hand.",
+      "Open Quick log from the bottom bar or Home, type what happened, and send. Talos picks the tracker and fills in the details. If it isn't sure, it asks you to confirm or pick first. Nothing saves silently wrong.",
+      "Quick log shows example messages for the trackers you use. Tap one to edit it before sending.",
+      "Every save has Undo in the bar that appears right after. Typing today, totals or week shows a summary straight from your data. With AI off, Quick log saves weigh-ins, saved meals and prefixed journal notes. The + button opens Log by hand.",
     ],
     examples: ["168.4", "chipotle chicken bowl", "ran 3 mi in 27:30", "applied to Stripe", "remind me to call dentist tomorrow"],
   },
@@ -38,19 +38,19 @@ export const HOW_TALOS_WORKS: HowSection[] = [
     title: "Home and your trackers",
     body: [
       "Home has a card for each tracker. Tap a card to open it and see your history, charts and the form to add entries by hand.",
-      "Weight keeps daily weigh-ins and a weekly average chart. Lifts has its own card: paste a Liftoff export into Chat to save your workouts. Nutrition tracks calories and protein against the targets in Settings > Targets (Food log), with Saved meals and Foods as their own cards, and Runs tracks distance and pace.",
+      "Weight keeps daily weigh-ins and a weekly average chart. Lifts has its own card: paste a Liftoff export into Quick log to save your workouts. Nutrition tracks calories and protein against the targets in Settings > Targets (Food log), with Saved meals and Foods as their own cards, and Runs tracks distance and pace.",
       "Applications (jobs you applied to, and ones to apply to) and Callbacks (calls, assessments, interviews) are two cards, and so are the practice trackers: LeetCode, System Design and AI-Assisted mock rounds. Resume has four: your base resume, a bank of bullets, templates, and your files and prompt.",
       "Your Personal Journal is a card, and + New journal on any journal makes more, each with a card. Recommendations is a checklist of things people told you to try, and Experiences is where the ones you did end up. Seasons is the plan for a stretch of time such as a semester, shown at the top of Home. Future Letters, in Once in a while, are letters to yourself that unlock on a date you pick: Sealed letters and Opened letters are separate cards. Chess shows your chess.com games once you enter your username in Settings > Features (and show it in Settings > Trackers if it's hidden).",
       "Cards that belong together start in groups, such as Weight (with Lifts), Recruiting and Nutrition. A group is one card on Home that opens one page with a switch across the top. See Editing your dashboard to make, change or break up groups.",
-      "Reminders sit at the top of Home: tap Add, or just tell Chat.",
+      "Reminders sit at the top of Home: tap Add, or just use Quick log.",
     ],
   },
   {
     id: "dashboard",
     title: "Editing your dashboard",
     body: [
-      "On Home, tap Edit dashboard. Your cards keep their stats while you edit. Drag a card by its handle to reorder it, or open its ⋯ menu to move it earlier or later, pick which stats it shows, or move it to Once in a while to fold away something you check only now and then. It keeps working in Chat and by hand. Tap Done to keep your changes, or Cancel to drop all of them.",
-      "To hide a tracker you don't use, go to Settings > Trackers and switch it to Hidden. It leaves your dashboard, Chat stops logging to it, and your history stays. Hidden trackers wait in the Hidden trackers list at the bottom of Home: while editing the dashboard, tap Dashboard or Once in a while to bring one back, or switch it to Shown in Settings > Trackers.",
+      "On Home, tap Edit dashboard. Your cards keep their stats while you edit. Drag a card by its handle to reorder it, or open its ⋯ menu to move it earlier or later, pick which stats it shows, or move it to Once in a while to fold away something you check only now and then. It keeps working in Quick log and by hand. Tap Done to keep your changes, or Cancel to drop all of them.",
+      "To hide a tracker you don't use, go to Settings > Trackers and switch it to Hidden. It leaves your dashboard, Quick log stops logging to it, and your history stays. Hidden trackers wait in the Hidden trackers list at the bottom of Home: while editing the dashboard, tap Dashboard or Once in a while to bring one back, or switch it to Shown in Settings > Trackers.",
       "To group trackers, tap Edit dashboard, then Create group (or Add to group in a card's ⋯ menu), tick the trackers, name it and choose an icon. A tracker that's already in another group moves to the new one. Use Edit group, in the ⋯ menu or on the group's page, to rename it, change its icon, add or remove trackers, drag them into the order you want, or choose which stats show on its Home card. Ungroup puts every tracker back on Home as its own card, and it stays that way. A tracker can be in one group at a time.",
       "Settings > Talos > Dashboard cards picks which rows each card shows.",
     ],
@@ -59,9 +59,9 @@ export const HOW_TALOS_WORKS: HowSection[] = [
     id: "by-hand",
     title: "Logging by hand",
     body: [
-      "Every tracker works without Chat. Open its card from Home and tap the + (or the add button) to fill in a form. Tap an entry to edit or delete it. Saved meals, with their calories and protein, live under Settings > Logging.",
+      "Every tracker works without Quick log. Open its card from Home and tap the + (or the add button) to fill in a form. Tap an entry to edit or delete it. Saved meals, with their calories and protein, live under Settings > Logging.",
       "Settings > Notifications turns on reminders and a daily nudge on this device, and Settings > Weekly email sends a summary of your week to your account email.",
-      "Settings > End of day sets the questions that Chat's EOD message asks you each evening.",
+      "Settings > End of day sets the questions that the EOD message asks you each evening.",
     ],
   },
   {

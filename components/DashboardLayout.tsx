@@ -113,7 +113,7 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
       customize: () => ({ key: "customize", label: "Customize displayed statistics", onSelect: () => setSheet(group ? { group, members: group.memberIds } : { stats: id }) }),
       earlier: () => ({ key: "earlier", label: "Move earlier", onSelect: () => move(index - 1) }),
       later: () => ({ key: "later", label: "Move later", onSelect: () => move(index + 1) }),
-      moveToOnce: () => ({ key: "moveToOnce", label: "Move to Once in a while", hint: "Still logs from Chat and by hand", onSelect: () => dash.moveTo(id, "once") }),
+      moveToOnce: () => ({ key: "moveToOnce", label: "Move to Once in a while", hint: "Still logs from Quick log and by hand", onSelect: () => dash.moveTo(id, "once") }),
       moveToDashboard: () => ({ key: "moveToDashboard", label: "Move to Dashboard", onSelect: () => dash.moveTo(id, "main") }),
       archive: () => ({
         key: "archive",
@@ -160,7 +160,7 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
             <span className="label">Once in a while ({once.length})</span>
             <IconChevron />
           </summary>
-          <p>These trackers stay active in Chat, manual entry and connected integrations.</p>
+          <p>These trackers stay active in Quick log, manual entry and connected integrations.</p>
           {folded}
         </details>
       )}

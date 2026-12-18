@@ -45,7 +45,7 @@ export default function TabsPage() {
       )}
       {showSeasonBanner && <SeasonBanner onDismissed={refreshOnboarding} />}
       <Link prefetch={false} className="btn btn-primary btn-block" href="/chat">
-        <IconChat size={20} /> Log with Chat
+        <IconChat size={20} /> Quick log
       </Link>
       <Reminders />
       {shown("applications") && <ApplyReminders variant="banner" />}

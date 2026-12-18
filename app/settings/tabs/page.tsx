@@ -30,15 +30,15 @@ export default function TabsSettingsPage() {
         onToggle={(key, on) => setArchiving({ tab: key, label: tabLabel(key), archive: on })}
       />
       <p className="faint" style={{ fontSize: "var(--t-xs)", margin: "calc(-1 * var(--s-2)) var(--s-4) 0" }}>
-        Hidden trackers keep their history. Chat won&rsquo;t log to them. Seasons always stays visible.
+        Hidden trackers keep their history. Quick log won&rsquo;t log to them. Seasons always stays visible.
       </p>
 
       {archiving && (
         <Sheet title={`${archiving.archive ? "Hide" : "Show"} ${archiving.label}?`} onClose={() => setArchiving(null)}>
           <p className="muted" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
             {archiving.archive
-              ? "It moves to Hidden trackers on Home and Chat won't log to it. Your data stays."
-              : "It returns to Home and Chat logs to it again."}
+              ? "It moves to Hidden trackers on Home and Quick log won't log to it. Your data stays."
+              : "It returns to Home and Quick log logs to it again."}
           </p>
           <div className="sheet-actions">
             <button type="button" className="btn" onClick={() => setArchiving(null)}>

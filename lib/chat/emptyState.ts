@@ -1,13 +1,14 @@
+import type { ChatTab } from "@/lib/tabs";
+
 export interface EmptyStatePill {
   text: string;
   label: string;
 }
 
 export interface EmptyStateInput {
-  archivedTabs: ReadonlySet<string>;
+  enabledTrackers: ReadonlySet<ChatTab>;
   aiOff: boolean;
   isNewUser: boolean;
-  hasPlaid: boolean;
   savedMeals: readonly { name: string }[];
   customJournals: readonly { name: string }[];
 }
@@ -30,27 +31,25 @@ function pushUnique(out: EmptyStatePill[], pill: EmptyStatePill | null) {
 
 /**
  * Pure selector for the empty Chat screen and its input placeholder. Tailored to the user's
- * unarchived tabs, Plaid access, AI kill switch, onboarding state, saved meals, and journals.
+ * enabled trackers, AI kill switch, onboarding state, saved meals, and journals.
  */
 export function emptyState(input: EmptyStateInput): EmptyStateResult {
-  const { archivedTabs, aiOff, isNewUser, hasPlaid, savedMeals, customJournals } = input;
-  const hasWeight = !archivedTabs.has("weight");
-  const hasNutrition = !archivedTabs.has("nutrition");
-  const hasApps = !archivedTabs.has("applications");
-  const hasCallbacks = !archivedTabs.has("callbacks");
-  const hasLeetCode = !archivedTabs.has("leetcode");
-  const hasPersonal = !archivedTabs.has("personal");
-  const hasRecs = !archivedTabs.has("experiences");
-  const hasRuns = !archivedTabs.has("runs");
+  const { enabledTrackers, aiOff, isNewUser, savedMeals, customJournals } = input;
+  const hasWeight = enabledTrackers.has("weight");
+  const hasNutrition = enabledTrackers.has("nutrition");
+  const hasSpending = enabledTrackers.has("spending");
+  // These are the trackers read by readTodayStatus, including in Quick log.
+  const hasTotals = hasWeight || hasNutrition || hasSpending;
+  const totalsPill = hasTotals ? { text: "today", label: "Today's totals" } : null;
 
-  const journalPill: EmptyStatePill | null = hasPersonal
-    ? { text: "journal: ", label: aiOff ? "Personal journal" : "Journal" }
+  const journalPill: EmptyStatePill | null = enabledTrackers.has("personal")
+    ? { text: "personal journal: ", label: "Personal Journal" }
     : customJournals[0]?.name.trim()
       ? { text: `${customJournals[0].name.trim()}: `, label: customJournals[0].name.trim() }
       : null;
 
-  const placeholder = "Log an entry or check today’s totals";
-  const subtext = "Chat saves entries to the matching tracker. You can also add entries directly in each tracker.";
+  const placeholder = "Type an entry…";
+  const subtext = "Chat entries appear in the matching tracker. You can also add an entry manually in each tracker.";
 
   if (aiOff) {
     const pills: EmptyStatePill[] = [];
@@ -61,11 +60,11 @@ export function emptyState(input: EmptyStateInput): EmptyStateResult {
       }
     }
     pushUnique(pills, journalPill);
-    pushUnique(pills, { text: "today", label: "Today's totals" });
+    pushUnique(pills, totalsPill);
 
     return {
       heading: isNewUser ? "Quick log" : undefined,
-      subtext: "Quick log saves supported entries to the matching tracker without AI. You can also add entries directly in each tracker.",
+      subtext: "Quick log saves to the matching tracker without AI. You can also add an entry manually in each tracker.",
       placeholder,
       pills,
     };
@@ -73,11 +72,11 @@ export function emptyState(input: EmptyStateInput): EmptyStateResult {
 
   const nonFoodTabPills: EmptyStatePill[] = [];
   if (hasWeight) nonFoodTabPills.push({ text: "168.4", label: "Weigh-in" });
-  if (hasApps) nonFoodTabPills.push({ text: "applied to Stripe", label: "Application" });
-  if (hasLeetCode) nonFoodTabPills.push({ text: "two sum 15 min solved", label: "LeetCode" });
+  if (enabledTrackers.has("applications")) nonFoodTabPills.push({ text: "applied to Stripe", label: "Application" });
+  if (enabledTrackers.has("leetcode")) nonFoodTabPills.push({ text: "two sum 15 min solved", label: "LeetCode" });
   if (journalPill) nonFoodTabPills.push(journalPill);
-  if (hasRecs) nonFoodTabPills.push({ text: "add Atomic Habits to books", label: "Recommendation" });
-  if (hasPlaid) nonFoodTabPills.push({ text: "$14.50 lunch", label: "Spending" });
+  if (enabledTrackers.has("experiences")) nonFoodTabPills.push({ text: "add Atomic Habits to books", label: "Recommendation" });
+  if (hasSpending) nonFoodTabPills.push({ text: "$14.50 lunch", label: "Spending" });
 
   const pills: EmptyStatePill[] = [];
 
@@ -87,14 +86,11 @@ export function emptyState(input: EmptyStateInput): EmptyStateResult {
         if (m.name.trim()) pushUnique(pills, { text: m.name.trim(), label: "Saved meal" });
       }
     }
-    const anyDailyTracker =
-      hasWeight || hasNutrition || hasRuns || hasApps || hasCallbacks || hasLeetCode || hasPersonal || hasRecs || hasPlaid || customJournals.length > 0;
-    if (anyDailyTracker) pushUnique(pills, { text: "today", label: "Today's totals" });
+    pushUnique(pills, totalsPill);
     for (const p of nonFoodTabPills) pushUnique(pills, p);
     if (hasNutrition && savedMeals.length === 0) {
       pushUnique(pills, { text: "chipotle chicken bowl", label: "Estimate" });
     }
-    pushUnique(pills, { text: "remind me to call dentist tomorrow", label: "Reminder" });
     return { subtext, placeholder, pills };
   }
 
@@ -109,11 +105,10 @@ export function emptyState(input: EmptyStateInput): EmptyStateResult {
   if (hasNutrition && otherActiveCount < 3) {
     pushUnique(pills, { text: "2 eggs 140 cal 12g protein", label: "Exact food" });
   }
-  pushUnique(pills, { text: "today", label: "Today's totals" });
-  pushUnique(pills, { text: "remind me to call dentist tomorrow", label: "Reminder" });
+  pushUnique(pills, totalsPill);
 
   return {
-    heading: "Less time tracking. More time living.",
+    heading: "Log an entry with Chat",
     subtext: hasNutrition ? `${subtext} You can review and confirm food estimates before saving.` : subtext,
     placeholder,
     pills,

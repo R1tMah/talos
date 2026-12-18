@@ -1,0 +1,30 @@
+.trackerHint {
+  max-width: 528px;
+  margin: 0 auto var(--s-1);
+  color: var(--text-2);
+  font-size: var(--t-sm);
+}
+
+.composer .field {
+  min-width: 0;
+  min-height: var(--tap);
+  justify-content: center;
+  background: var(--surface-2);
+  border: 1px solid var(--text-2);
+  border-radius: var(--r-md);
+  cursor: text;
+}
+
+.composer .field:focus-within {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+.composer .field textarea {
+  color: var(--text);
+}
+
+.composer .field textarea::placeholder {
+  color: var(--text-2);
+  opacity: 1;
+}

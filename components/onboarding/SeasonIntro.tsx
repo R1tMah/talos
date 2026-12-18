@@ -3,14 +3,14 @@
 import { IconBriefcase, IconCap, IconHeart } from "@/components/Icons";
 
 /**
- * "What is a season?", before the form. The three rows show the idea; they aren't templates or
+ * "Let's make a season.", before the form. The three rows show the idea; they aren't templates or
  * names to pick, so they don't respond to a tap.
  */
 export function SeasonIntro({ onDone }: { onDone: () => void }) {
   return (
     <section className="ob-season">
       <h1 className="ob-season-title">
-        What is a <em>season?</em>
+        Let&rsquo;s make a <em>season.</em>
       </h1>
       <p className="ob-season-lede">A season is a chapter of your life that you approach with intention.</p>
       <ul className="ob-season-examples">

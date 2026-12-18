@@ -150,14 +150,10 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
     <main className="screen ob" data-leaving={leaving ? "" : undefined}>
       <div className="ob-hero">
         <div className="ob-top">
-          {screen === "season_intro" ? (
-            <span className="ob-wordmark">TALOS</span>
-          ) : (
-            back && (
-              <button type="button" className="ob-back" onClick={back}>
-                <IconBack size={18} /> Back
-              </button>
-            )
+          {back && (
+            <button type="button" className="ob-back" onClick={back}>
+              <IconBack size={18} /> Back
+            </button>
           )}
           <div className="ob-progress" aria-label={stepLabel(screen, kind, state.intents)}>
             {screens.map((s, i) => (

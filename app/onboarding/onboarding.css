@@ -613,13 +613,17 @@ body:has(.ob-preview-bar) .ob-continue-bar {
   padding-bottom: var(--s-3);
 }
 
-/* The dashboard step's Trackers | Dashboard switch stays in reach while either side scrolls. */
+/* The dashboard step's Trackers | Dashboard switch stays in reach while either side scrolls. No
+   backdrop of its own: onboarding sits on a gradient, so a flat one shows as a band. The switch is
+   opaque, and its shadow sets it off from the cards passing under it. */
 .ob-flip-switch {
   position: sticky;
-  top: 0;
+  top: var(--s-2);
   z-index: 4;
-  padding: var(--s-2) 0;
-  background: var(--bg);
+}
+
+.ob-flip-switch .seg {
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
 }
 
 .ob-flip-side {

@@ -35,9 +35,15 @@ describe("Define your season.", () => {
     expect(field(blank, "Season name")).toContain('value=""');
     expect(blank).not.toContain("Spring reset");
   });
-  it("starts today and ends on no date", () => {
+  it("starts today and ends three months later", () => {
     expect(field(blank, "Start date")).toContain(`value="${logicalToday()}"`);
-    expect(field(blank, "End date")).toContain('value=""');
+    expect(field(blank, "End date")).toContain(`value="${emptySeasonDraft(logicalToday()).ends}"`);
+  });
+  it("ends three calendar months on, or on the last day of a shorter month", () => {
+    expect(emptySeasonDraft("2026-12-18").ends).toBe("2027-03-18");
+    expect(emptySeasonDraft("2026-11-30").ends).toBe("2027-02-28");
+    expect(emptySeasonDraft("2027-11-30").ends).toBe("2028-02-29");
+    expect(emptySeasonDraft("2027-01-31").ends).toBe("2027-04-30");
   });
   it("opens on one optional free-text box, empty, with goals a quiet switch away", () => {
     expect(blank).toContain('placeholder="What do you want this chapter of your life to look like?"');
@@ -72,7 +78,7 @@ describe("draftSeason", () => {
   const draft = (p: Partial<SeasonDraft>): SeasonDraft => ({ ...emptySeasonDraft("2026-12-18"), existing: null, name: "Spring", ...p });
 
   it("saves a season with no intentions, written either way", () => {
-    expect(draftSeason(draft({}))).toMatchObject({ season: { name: "Spring", plan: "", starts: "2026-12-18", ends: null } });
+    expect(draftSeason(draft({}))).toMatchObject({ season: { name: "Spring", plan: "", starts: "2026-12-18", ends: "2027-03-18" } });
     expect(draftSeason(draft({ mode: "goals" }))).toMatchObject({ season: { plan: "" }, goals: 0 });
   });
   it("keeps the intentions exactly as typed inside, dropping only the whitespace at the ends", () => {
@@ -84,7 +90,7 @@ describe("draftSeason", () => {
     expect(draftSeason(draft({ existing, freeText: "Run." }))).toMatchObject({ season: { plan: "Run.\n" } });
   });
   it("trims the name, and turns empty dates into none", () => {
-    expect(draftSeason(draft({ name: "  Spring  ", starts: "" }))).toMatchObject({ season: { name: "Spring", starts: null, ends: null } });
+    expect(draftSeason(draft({ name: "  Spring  ", starts: "", ends: "" }))).toMatchObject({ season: { name: "Spring", starts: null, ends: null } });
   });
   it("refuses no name, and an end before the start", () => {
     expect(draftSeason(draft({ name: " " }))).toEqual({ problem: "Give the season a name." });

@@ -78,7 +78,7 @@ describe("which screen each device gets", () => {
       expect(html).toContain("ob-back");
       expect(html).toContain(">Skip for now</button>");
       expect(html).toContain('aria-label="Step 4 of');
-      expect(seasonProps.current?.draft).toMatchObject({ name: "", ends: "", mode: "free", freeText: "" });
+      expect(seasonProps.current?.draft).toMatchObject({ name: "", ends: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), mode: "free", freeText: "" });
       expect(typeof seasonProps.current?.onDraft).toBe("function");
     }
   });

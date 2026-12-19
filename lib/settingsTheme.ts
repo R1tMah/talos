@@ -1,9 +1,9 @@
 export type ThemeChoice = "system" | "dark" | "light";
 
 const OPTIONS: { value: ThemeChoice; label: string }[] = [
-  { value: "dark", label: "Dark" },
-  { value: "light", label: "Light" },
   { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
 ];
 
 const LABELS: Record<ThemeChoice, string> = {
@@ -12,7 +12,7 @@ const LABELS: Record<ThemeChoice, string> = {
   system: "System",
 };
 
-/** Per-device theme persistence and DOM updates shared between Appearance and Settings summary. */
+/** Per-device theme persistence and DOM updates shared between Appearance, Settings summary and onboarding. */
 export const settingsTheme = {
   options: OPTIONS,
   label: (t: ThemeChoice) => LABELS[t],
@@ -24,7 +24,7 @@ export const settingsTheme = {
       return "dark";
     }
   },
-  apply(t: ThemeChoice) {
+  setDom(t: ThemeChoice) {
     const root = document.documentElement;
     if (t === "system") delete root.dataset.theme;
     else root.dataset.theme = t;
@@ -33,6 +33,9 @@ export const settingsTheme = {
       const light = t === "light" || (t === "system" && window.matchMedia?.("(prefers-color-scheme: light)").matches);
       meta.setAttribute("content", light ? "#f5f6f8" : "#3d1a78");
     }
+  },
+  apply(t: ThemeChoice) {
+    this.setDom(t);
     try {
       localStorage.setItem("talos.theme", t);
     } catch {}

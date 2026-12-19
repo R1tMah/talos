@@ -14,7 +14,7 @@ const seasonWrites = vi.hoisted(() => ({ add: vi.fn(), update: vi.fn(), setDates
 vi.mock("@/lib/seasonsData", () => ({ seasonsApi: seasonWrites, loadSeasons: vi.fn(async () => []) }));
 vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({ auth: {}, rpc: () => new Promise(() => {}) }) }));
 const state = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
-vi.mock("@/lib/onboarding/useOnboardingState", () => ({ useOnboardingState: () => ({ state: state.current, refresh: async () => state.current }) }));
+vi.mock("@/lib/onboarding/useOnboardingState", () => ({ useOnboardingState: () => ({ state: state.current, refresh: async () => state.current, refreshWith: async (apply?: () => void) => (apply?.(), state.current) }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
 // Skip for now hands its handler out, so the test can press it.
 const skip = vi.hoisted(() => ({ current: null as null | (() => void) }));

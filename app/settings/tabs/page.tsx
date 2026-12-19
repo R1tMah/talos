@@ -7,10 +7,11 @@ import { ScreenHeader } from "@/components/ui";
 import { setTabArchived, useArchivedTabs } from "@/lib/archivedTabs";
 import { tabLabel, type TabKey } from "@/lib/tabs";
 import { TabSections } from "@/components/TabSections";
+import { trackerNeeds } from "@/lib/trackerNeeds";
 
 /** Settings > Tabs: show or archive each tab, grouped in accordions. Archiving asks first. */
 export default function TabsSettingsPage() {
-  const { archived, failed, reload } = useArchivedTabs();
+  const { archived, chessKey, failed, reload } = useArchivedTabs();
   const [archiving, setArchiving] = useState<{ tab: TabKey; label: string; archive: boolean } | null>(null);
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
 
@@ -27,6 +28,7 @@ export default function TabsSettingsPage() {
         isOn={(key) => !!archived && !archived.has(key)}
         disabled={!archived}
         value={(on) => (!archived ? "" : on ? "Shown" : "Hidden")}
+        needs={(key) => trackerNeeds(key, chessKey)}
         onToggle={(key, on) => setArchiving({ tab: key, label: tabLabel(key), archive: on })}
       />
       <p className="faint" style={{ fontSize: "var(--t-xs)", margin: "calc(-1 * var(--s-2)) var(--s-4) 0" }}>

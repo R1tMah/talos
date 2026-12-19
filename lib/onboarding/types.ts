@@ -8,7 +8,7 @@
  */
 export type OnboardingStep = "install" | "signup" | "intent" | "season" | "tabs" | "notifications" | "first_log" | "finish" | "done";
 
-/** An answer to "What brings you here?"; "other" is "Something else". */
+/** An area chosen on "What areas of your life would you like to track?" (once "What brings you here?", hence the keys); "other" is "Something else". */
 export type Intent = "shape" | "job" | "journal" | "habits" | "other";
 
 /** How the first entry was (or is being) logged. */

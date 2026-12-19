@@ -1,4 +1,4 @@
-// The intent screen as rendered: every answer listed, Continue off until one is picked, and the
+// The areas screen as rendered: every area listed with what it turns on, Continue off until one is picked, and the
 // "Something else" box only with it picked, holding what was saved (Back from the season).
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -14,9 +14,14 @@ const render = (saved: Intent[], savedOther: string | null = null) =>
   renderToStaticMarkup(createElement(IntentStep, { saved, savedOther, onDone: () => {} }));
 
 describe("IntentStep", () => {
-  it("lists every answer, none ticked, with Continue off and no text box", () => {
+  it("lists every area with its description, none ticked, with Continue off and no text box", () => {
     const html = render([]);
-    for (const o of INTENT_OPTIONS) expect(html).toContain(o.label);
+    const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+    expect(html).toContain("<h2>What areas of your life would you like to track?</h2>");
+    for (const o of INTENT_OPTIONS) {
+      expect(html).toContain(esc(o.label));
+      expect(html).toContain(esc(o.description));
+    }
     expect(html.match(/aria-checked="false"/g)).toHaveLength(INTENT_OPTIONS.length);
     expect(html).toMatch(/<button type="button" class="btn btn-primary btn-block" disabled="">Continue/);
     expect(html).not.toContain("<input");

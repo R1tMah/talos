@@ -1401,6 +1401,37 @@ html.kb-open .tabbar {
   text-overflow: ellipsis;
 }
 
+/* A tracker switch row (Settings > Trackers, onboarding): icon, name over what it keeps, switch. */
+/* Beats the pickers' own `.ob-tabs .row` padding, so two- and three-line rows get air. */
+.archived-acc .row.tracker-row {
+  padding-top: var(--s-2);
+  padding-bottom: var(--s-2);
+}
+
+.tracker-row-icon {
+  flex: none;
+  color: var(--text-3);
+  display: inline-flex;
+}
+
+.tracker-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tracker-row-desc {
+  color: var(--text-3);
+  font-size: var(--t-sm);
+}
+
+.tracker-row-note {
+  color: var(--accent);
+  font-size: var(--t-xs);
+  font-weight: 600;
+}
+
 /* A compact picker on the right of a row (Settings > Weekly email: day, time). */
 .row-select {
   border: 0;

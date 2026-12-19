@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { GroupIcon } from "@/components/GroupIcon";
 import { IconCheck } from "@/components/Icons";
 import { INTENT_OPTIONS } from "@/lib/onboarding/INTENT_OPTIONS";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
@@ -8,8 +9,9 @@ import { saveIntents } from "@/lib/onboarding/saveIntents";
 import type { Intent } from "@/lib/onboarding/types";
 
 /**
- * "What brings you here?": tap as many as apply. The answers pre-check tabs on the tab step
- * and pick the first-log examples. Back from tabs finds them as they were saved.
+ * "What areas of your life would you like to track?": tap as many as apply. Each card says which
+ * trackers it turns on, and those are what the tracker step starts with, marked as suggested for
+ * the area. Back from later steps finds the answers as they were saved.
  */
 export function IntentStep({ saved, savedOther, onDone }: { saved: Intent[]; savedOther: string | null; onDone: () => void }) {
   const { store } = useOnboardingActions();
@@ -37,16 +39,20 @@ export function IntentStep({ saved, savedOther, onDone }: { saved: Intent[]; sav
 
   return (
     <section className="card ob-card">
-      <h2>What brings you here?</h2>
-      <p className="ob-note">Tap as many as apply. Talos sets itself up around them.</p>
-      <ul className="ob-checklist ob-intents">
+      <h2>What areas of your life would you like to track?</h2>
+      <p className="ob-note">Tap as many as apply. Each turns on the trackers it names, and you can switch any of them off later.</p>
+      <ul className="ob-intents">
         {INTENT_OPTIONS.map((o) => {
           const on = picked.includes(o.key);
           return (
             <li key={o.key} data-done={on ? "" : undefined}>
               <button type="button" role="checkbox" aria-checked={on} className="ob-intent" onClick={() => toggle(o.key)}>
+                <span className="ob-intent-icon"><GroupIcon name={o.icon} /></span>
+                <span className="ob-intent-text">
+                  <span className="ob-intent-label">{o.label}</span>
+                  <span className="ob-intent-desc">{o.description}</span>
+                </span>
                 <span className="ob-tick">{on && <IconCheck />}</span>
-                <span className="ob-checklist-text">{o.label}</span>
               </button>
             </li>
           );
@@ -55,8 +61,8 @@ export function IntentStep({ saved, savedOther, onDone }: { saved: Intent[]; sav
       {picked.includes("other") && (
         <input
           className="input"
-          aria-label="What brings you here"
-          placeholder="Tell us what you're after"
+          aria-label="What else you would like to track"
+          placeholder="What else would you like to track?"
           maxLength={500}
           value={other}
           onChange={(e) => setOther(e.target.value)}

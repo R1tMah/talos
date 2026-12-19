@@ -9,9 +9,11 @@ import { flipScrollTarget } from "@/lib/onboarding/flipScrollTarget";
 import { initialArrangement } from "@/lib/onboarding/initialArrangement";
 import { pickAnnouncement } from "@/lib/onboarding/pickAnnouncement";
 import { startingPicks } from "@/lib/onboarding/startingPicks";
+import { suggestedFor } from "@/lib/onboarding/suggestedFor";
 import { tabsOn } from "@/lib/onboarding/tabsOn";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { tabLabel } from "@/lib/tabs";
+import { trackerNeeds } from "@/lib/trackerNeeds";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useDashboardCards } from "@/lib/useDashboardCards";
 import { visibleTabSections } from "@/lib/visibleTabSections";
@@ -41,7 +43,7 @@ export function DashboardStep({ saved, intents, onDone, onDirty }: {
   onDirty: (dirty: boolean) => void;
 }) {
   const { preview, store, saveDashboard } = useOnboardingActions();
-  const { dash, layout, cards, owner, archivedFailed, reloadArchived } = useDashboardCards();
+  const { dash, layout, cards, owner, archivedFailed, reloadArchived, chessKey } = useDashboardCards();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
   const [side, setSide] = useState<Side>("ob-trackers");
@@ -135,6 +137,8 @@ export function DashboardStep({ saved, intents, onDone, onDirty }: {
                     setSaid(pickAnnouncement(tabLabel(key), !on));
                   }}
                   disabled={busy || dash.saving}
+                  needs={(key) => trackerNeeds(key, chessKey)}
+                  suggestedFor={(key) => suggestedFor(key, intents)}
                 />
               ) : archivedFailed ? (
                 <LoadFailed onRetry={reloadArchived} />

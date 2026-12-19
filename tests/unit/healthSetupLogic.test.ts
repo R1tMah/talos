@@ -22,11 +22,18 @@ describe("toggleFocus", () => {
 
 describe("healthScreens", () => {
   const on = ["weight", "nutrition", "lifts", "runs"];
+  it("drops targets that are there only for the weight direction once it's maintain or observe", () => {
+    for (const d of ["maintain", "observe"] as const) expect(healthScreens(["weight"], on, true, d)).toEqual(["intro", "focus", "weight_direction"]);
+    for (const d of ["lose", "gain", null] as const) expect(healthScreens(["weight"], on, true, d)).toEqual(["intro", "focus", "weight_direction", "nutrition_targets"]);
+  });
+  it("keeps targets Nutrition asked for, whatever the direction", () => {
+    expect(healthScreens(["weight", "nutrition"], on, true, "observe")).toEqual(["intro", "focus", "weight_direction", "nutrition_targets"]);
+  });
   it("starts onboarding on what it sets up, then the focus, then each setting the focus asks for", () => {
     expect(healthScreens(["weight", "nutrition"], on, true)).toEqual(["intro", "focus", "weight_direction", "nutrition_targets"]);
   });
   it("opens Settings straight on the focus", () => {
-    expect(healthScreens(["weight"], on, false)).toEqual(["focus", "weight_direction"]);
+    expect(healthScreens(["weight"], on, false)).toEqual(["focus", "weight_direction", "nutrition_targets"]);
   });
   it("ends after the focus when nothing is left to set up", () => {
     expect(healthScreens(["logging"], on, true)).toEqual(["intro", "focus"]);

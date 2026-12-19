@@ -206,7 +206,7 @@ describe("a full preview run writes nothing", () => {
     const files = [
       "IntentStep", "SeasonIntro", "SeasonStep", "OnboardingSeason", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep", "OnboardingFlow",
     ].map((f) => `components/onboarding/${f}.tsx`);
-    files.push(...["HealthBranch", "WeightDirectionPanel", "NutritionTargetsPanel", "LiftsPanel"].map((f) => `components/health/${f}.tsx`));
+    files.push(...["HealthBranch", "WeightDirectionPanel", "NutritionTargetsPanel", "SuggestedTargets"].map((f) => `components/health/${f}.tsx`));
     for (const f of files) {
       const src = readFileSync(f, "utf8");
       expect(src, f).not.toMatch(/onboardingStore|settingsApi|subscribePush|saveStartingTabs|applyStartingTabs|createClient|seasonsApi|lib\/seasonsData"|method: "(POST|PUT|PATCH|DELETE)"/);

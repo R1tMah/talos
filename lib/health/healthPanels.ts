@@ -1,12 +1,19 @@
-// 4C stub: 4c-health-settings owns this file. Drop this copy at merge and keep theirs.
 import type { HealthFocus } from "./HealthFocus";
 import type { HealthPanel } from "./HealthPanel";
 
-/** The settings screens to show, in order. Empty means nothing to set up. */
+/**
+ * The settings screens health setup shows, in order, from what was picked and which trackers
+ * are on. A weight direction also brings the targets screen when Nutrition is on, because a
+ * direction's calorie number only lives in Nutrition's targets. There is no Lifts or Runs
+ * setting a user can change (rest time belongs to the retired in-app logger, behind
+ * FLAGS.workout), so Strength, Activity and General health add nothing.
+ */
 export function healthPanels(focus: readonly HealthFocus[], tabsOn: readonly string[]): HealthPanel[] {
   if (focus.includes("logging")) return [];
+  const weight = focus.includes("weight") && tabsOn.includes("weight");
+  const nutrition = tabsOn.includes("nutrition") && (focus.includes("nutrition") || weight);
   const panels: HealthPanel[] = [];
-  if (focus.includes("weight") && tabsOn.includes("weight")) panels.push("weight_direction");
-  if (focus.includes("nutrition") && tabsOn.includes("nutrition")) panels.push("nutrition_targets");
+  if (weight) panels.push("weight_direction");
+  if (nutrition) panels.push("nutrition_targets");
   return panels;
 }

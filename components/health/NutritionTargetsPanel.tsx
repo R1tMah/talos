@@ -1,15 +1,23 @@
 "use client";
-// 4C stub: 4c-health-settings owns this file. Drop this copy at merge and keep theirs.
 
 import { useEffect, useState } from "react";
-import { MaintenanceCalculator } from "@/components/MaintenanceCalculator";
+import { SuggestedTargets } from "@/components/health/SuggestedTargets";
 import type { WeightDirection } from "@/lib/health/WeightDirection";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { useSettings } from "@/lib/settingsData";
 import { targetsProblem } from "@/lib/targetsProblem";
 
-/** Nutrition's daily targets, saved through useOnboardingActions().setTargets, as TargetsStep's body. */
-export function NutritionTargetsPanel({ onDone }: { direction: WeightDirection | null; pace: number | null; onDone: () => void }) {
+/**
+ * Nutrition's daily targets in health setup: the calculator's maintenance, moved by the weight
+ * direction and pace if there is one, and editable. Saved only on Continue, and only if changed.
+ * The body only: the host gives the card and heading.
+ */
+export function NutritionTargetsPanel({ direction, pace, onDone, doneLabel = "Continue" }: {
+  direction: WeightDirection | null;
+  pace: number | null;
+  onDone: () => void;
+  doneLabel?: string;
+}) {
   const { setTargets } = useOnboardingActions();
   const settings = useSettings().data;
   const [calories, setCalories] = useState("");
@@ -42,20 +50,20 @@ export function NutritionTargetsPanel({ onDone }: { direction: WeightDirection |
 
   return (
     <>
-      <MaintenanceCalculator onResult={(t) => (setCalories(String(t.calories)), setProtein(String(t.protein)))} />
-      <div className="form">
-        <label className="field">
-          <span className="label">Calories target</span>
-          <input className="input" inputMode="numeric" value={calories} onChange={(e) => setCalories(e.target.value.replace(/\D/g, ""))} />
-        </label>
-        <label className="field">
-          <span className="label">Protein (g)</span>
-          <input className="input" inputMode="numeric" value={protein} onChange={(e) => setProtein(e.target.value.replace(/\D/g, ""))} />
-        </label>
-      </div>
+      <p className="ob-note">Work out your maintenance calories, or type your own targets below. Weight is logged in pounds.</p>
+      <SuggestedTargets
+        direction={direction}
+        pace={pace}
+        calories={calories}
+        protein={protein}
+        onChange={(c, p) => {
+          setCalories(c);
+          setProtein(p);
+        }}
+      />
       {error && <p className="ob-error" role="alert">{error}</p>}
       <button type="button" className="btn btn-primary btn-block" onClick={next} disabled={busy || !settings}>
-        {busy ? "Saving…" : "Continue"}
+        {busy ? "Saving…" : doneLabel}
       </button>
     </>
   );

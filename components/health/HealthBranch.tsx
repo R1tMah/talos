@@ -12,7 +12,6 @@ import { healthStepLabel } from "@/lib/health/healthStepLabel";
 import { resumeHealthScreen } from "@/lib/health/resumeHealthScreen";
 import { toggleFocus } from "@/lib/health/toggleFocus";
 import type { WeightDirection } from "@/lib/health/WeightDirection";
-import { LiftsPanel } from "./LiftsPanel";
 import { NutritionTargetsPanel } from "./NutritionTargetsPanel";
 import { WeightDirectionPanel } from "./WeightDirectionPanel";
 
@@ -48,7 +47,7 @@ export function HealthBranch({ setup, tabsOn, save, onboarding, fromAfter = fals
   const [focus, setFocus] = useState<HealthFocus[]>(setup.focus);
   const [direction, setDirection] = useState<WeightDirection | null>(setup.direction);
   const [pace, setPace] = useState<number | null>(setup.pace);
-  const screens = healthScreens(focus, tabsOn, onboarding);
+  const screens = healthScreens(focus, tabsOn, onboarding, direction);
   const [at, setAt] = useState<HealthScreen>(() => resumeHealthScreen(setup, screens, fromAfter));
   const [dir, setDir] = useState<"next" | "prev">();
   const [busy, setBusy] = useState(false);
@@ -179,8 +178,9 @@ export function HealthBranch({ setup, tabsOn, save, onboarding, fromAfter = fals
           </>
         )}
 
-        {at === "nutrition_targets" && <NutritionTargetsPanel direction={direction} pace={pace} onDone={() => forward()} />}
-        {at === "lifts" && <LiftsPanel onDone={() => forward()} />}
+        {at === "nutrition_targets" && (
+          <NutritionTargetsPanel direction={direction} pace={pace} onDone={() => forward()} doneLabel={onboarding || at !== screens[screens.length - 1] ? "Continue" : "Done"} />
+        )}
 
         {error && (
           <p className="ob-error" role="alert">

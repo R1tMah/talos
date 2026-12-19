@@ -12,23 +12,24 @@ const digits = (v: string) => v.replace(/[^\d.]/g, "");
 
 /**
  * Works out maintenance calories from height, weight, age, sex and activity, and suggests a
- * protein target. Nothing typed here is saved: `onResult` hands the numbers to the host's
- * target fields each time they change.
+ * protein target. Nothing typed here is saved: `onResult` hands the numbers, and the sex the
+ * calorie floor depends on, to the host each time they change.
  */
-export function MaintenanceCalculator({ onResult }: { onResult: (t: { calories: number; protein: number }) => void }) {
+export function MaintenanceCalculator({ onResult }: { onResult: (t: { calories: number; protein: number; sex: "male" | "female" }) => void }) {
   const [form, setForm] = useState<BodyStatsForm>({ heightFt: "", heightIn: "", weightLb: "", age: "", sex: "", activity: "" });
   const set = (change: Partial<BodyStatsForm>) => setForm((f) => ({ ...f, ...change }));
   const stats = bodyStatsFrom(form);
   const calories = stats && maintenanceCalories(stats);
   const protein = stats && suggestedProtein(stats.weightLb);
+  const sex = stats?.sex;
 
   const report = useRef(onResult);
   useEffect(() => {
     report.current = onResult;
   });
   useEffect(() => {
-    if (calories && protein) report.current({ calories, protein });
-  }, [calories, protein]);
+    if (calories && protein && sex) report.current({ calories, protein, sex });
+  }, [calories, protein, sex]);
 
   return (
     <div className="calc">

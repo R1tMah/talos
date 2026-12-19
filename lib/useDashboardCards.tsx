@@ -205,6 +205,7 @@ export function useDashboardCards() {
     dash,
     archivedFailed,
     reloadArchived,
+    chessKey,
     /** Everything DashboardLayout needs but `hosted`. */
     layout: {
       dash,

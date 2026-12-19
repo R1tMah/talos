@@ -10,10 +10,11 @@ import type { TabKey } from "@/lib/tabs";
  * above the dashboard it changes. `suggestedFor` names the area that turned a tracker on, so a
  * suggestion says where it came from; its switch works like any other.
  */
-export function TrackerPicker({ isOn, onToggle, disabled, suggestedFor }: {
+export function TrackerPicker({ isOn, onToggle, disabled, needs, suggestedFor }: {
   isOn: (key: TabKey) => boolean;
   onToggle: (key: TabKey, on: boolean) => void;
   disabled: boolean;
+  needs?: (key: TabKey) => string | null;
   suggestedFor?: (key: TabKey) => string | null;
 }) {
   return (
@@ -23,6 +24,7 @@ export function TrackerPicker({ isOn, onToggle, disabled, suggestedFor }: {
         isOn={isOn}
         onToggle={onToggle}
         disabled={disabled}
+        needs={needs}
         note={suggestedFor}
         extra={{
           Life: {

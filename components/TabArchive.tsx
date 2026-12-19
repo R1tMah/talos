@@ -6,21 +6,23 @@ import { tabLabel, type TabKey } from "@/lib/tabs";
 import { showToast } from "@/lib/undo";
 import { Sheet } from "./FormSheet";
 import { IconArchive } from "./Icons";
+import { useInGroup } from "@/lib/useInGroup";
 
 /** Header button: archive this tab (confirmed first). Hidden while it's archived. */
 export function ArchiveButton({ tab, parentLoadsTabs = false }: { tab: TabKey; parentLoadsTabs?: boolean }) {
   const { archived } = useArchivedTabs(!parentLoadsTabs);
+  const inGroup = useInGroup();
   const [asking, setAsking] = useState(false);
   if (!archived || archived.has(tab)) return null;
   const label = tabLabel(tab);
 
   return (
     <>
-      <button type="button" className="icon-btn" aria-label={`Hide ${label}`} onClick={() => setAsking(true)}>
-        <IconArchive />
+      <button type="button" className={inGroup ? "btn" : "icon-btn"} aria-label={`${inGroup ? "Archive" : "Hide"} ${label}`} onClick={() => setAsking(true)}>
+        <IconArchive />{inGroup && " Archive"}
       </button>
       {asking && (
-        <Sheet title={`Hide ${label}?`} onClose={() => setAsking(false)}>
+        <Sheet portal={inGroup} title={`Hide ${label}?`} onClose={() => setAsking(false)}>
           <p className="muted" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
             It moves to Hidden trackers on Home and Chat won&rsquo;t log to it. Your data stays.
           </p>

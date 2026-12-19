@@ -1,5 +1,3 @@
-// Inside a custom group's page the group's strip is the header: a member screen keeps its actions, not its title or back arrow.
-
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -9,7 +7,7 @@ import { GroupHostContext } from "@/lib/GroupHostContext";
 
 const header = (inGroup: boolean) =>
   renderToStaticMarkup(
-    createElement(GroupHostContext.Provider, { value: inGroup }, createElement(ScreenHeader, { title: "Nutrition", back: "/tabs", right: createElement("button", null, "Export") })),
+    createElement(GroupHostContext.Provider, { value: inGroup ? { menu: null } : null }, createElement(ScreenHeader, { title: "Nutrition", back: "/tabs", right: createElement("button", null, "Export") })),
   );
 
 describe("a member screen inside a group", () => {
@@ -19,15 +17,12 @@ describe("a member screen inside a group", () => {
     expect(html).toContain('aria-label="Back to Home"');
   });
 
-  it("keeps only its actions", () => {
-    const html = header(true);
-    expect(html).not.toContain("<h1");
-    expect(html).not.toContain("Back to Home");
-    expect(html).toContain("<button>Export</button>");
+  it("waits for the group menu to mount before rendering its actions", () => {
+    expect(header(true)).toBe("");
   });
 
   it("with nothing to act on renders nothing at all", () => {
-    expect(renderToStaticMarkup(createElement(GroupHostContext.Provider, { value: true }, createElement(ScreenHeader, { title: "Runs", back: "/tabs" })))).toBe("");
+    expect(renderToStaticMarkup(createElement(GroupHostContext.Provider, { value: { menu: null } }, createElement(ScreenHeader, { title: "Runs", back: "/tabs" })))).toBe("");
   });
 });
 

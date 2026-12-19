@@ -2,5 +2,5 @@
 
 import { createContext } from "react";
 
-/** True inside a custom group's page, where the group's strip is the header and the URL belongs to the group. */
-export const GroupHostContext = createContext(false);
+/** The group owns the header while its active tracker is embedded. */
+export const GroupHostContext = createContext<{ menu: HTMLDivElement | null } | null>(null);

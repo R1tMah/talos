@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { Change } from "@/lib/types";
 import { ChangeList } from "./ChangeList";
 import { IconX } from "./Icons";
@@ -34,7 +35,7 @@ type Values = Record<string, unknown>;
 
 const show = (f: Field, v: unknown) => (f.type === "toggle" ? (v ? "Yes" : "No") : v == null ? "" : String(v));
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, onClose, children, portal = false }: { title: string; onClose: () => void; children: ReactNode; portal?: boolean }) {
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -46,7 +47,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     };
   }, [onClose]);
 
-  return (
+  const content = (
     <>
       <div className="scrim" onClick={onClose} />
       <div className="sheet" role="dialog" aria-modal aria-label={title}>
@@ -61,6 +62,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       </div>
     </>
   );
+  return portal ? createPortal(content, document.body) : content;
 }
 
 /**

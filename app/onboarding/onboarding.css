@@ -549,6 +549,29 @@
   }
 }
 
+/* One onboarding step. It lays its content out the way .screen would, and when the step changes
+   it slides in from the side it was reached from: forward from the right, Back from the left,
+   like a tab swipe. Around a whole pre-login screen, the slide stands in for its fade. */
+.ob-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.ob-step[data-dir] > .screen {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ob-step[data-dir="next"] {
+    animation: screen-in-next 240ms var(--ease);
+  }
+
+  .ob-step[data-dir="prev"] {
+    animation: screen-in-prev 240ms var(--ease);
+  }
+}
+
 /* Apple-style suggestion card pinned to the top of Settings on desktop/laptop. */
 .ob-suggestion {
   border-color: var(--accent-line);

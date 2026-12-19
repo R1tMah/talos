@@ -61,6 +61,9 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
   const [askBack, setAskBack] = useState(false);
   // A step change that didn't save, to retry from the error.
   const [failed, setFailed] = useState<(() => void) | null>(null);
+  // Which side the next step slides in from. Unset until the first move, so the step that
+  // opens the page only gets the screen's own entrance.
+  const [dir, setDir] = useState<"next" | "prev">();
 
   useEffect(() => {
     if (!initialKind) setKind(deviceKind(navigator));
@@ -119,6 +122,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
       }
     }
     if (target === "done") return finish();
+    setDir(screens.indexOf(target) < at ? "prev" : "next");
     setTextSizeStep(target === "text_size");
     setSeasonForm(target === "season");
     setTargets(target === "targets");
@@ -186,15 +190,17 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
           </button>
         </p>
       )}
-      {screen === "intent" && <IntentStep saved={state.intents} savedOther={state.intentOther} onDone={advance} />}
-      {screen === "text_size" && <TextSizeStep previewTextSize={previewTextSize} onPreviewTextSize={onPreviewTextSize} onDone={advance} />}
-      {screen === "season_intro" && <SeasonIntro onDone={advance} />}
-      {screen === "season" && <SeasonStep intents={state.intents} draft={seasonDraft} onDraft={setSeasonDraft} onDone={advance} />}
-      {screen === "tabs" && <WithExamples><DashboardStep saved={state.tabs} intents={state.intents} onDone={advance} onDirty={setDirty} /></WithExamples>}
-      {screen === "targets" && <TargetsStep onDone={advance} />}
-      {screen === "notifications" && <NotificationsStep onDone={advance} />}
-      {screen === "laptop" && <FinishOnLaptopStep state={state} onDone={advance} />}
-      {screen === "phone" && <PhoneStep state={state} onDone={advance} onPhone={() => setKind("phone")} onRefresh={refresh} />}
+      <div key={screen} className="ob-step" data-dir={dir}>
+        {screen === "intent" && <IntentStep saved={state.intents} savedOther={state.intentOther} onDone={advance} />}
+        {screen === "text_size" && <TextSizeStep previewTextSize={previewTextSize} onPreviewTextSize={onPreviewTextSize} onDone={advance} />}
+        {screen === "season_intro" && <SeasonIntro onDone={advance} />}
+        {screen === "season" && <SeasonStep intents={state.intents} draft={seasonDraft} onDraft={setSeasonDraft} onDone={advance} />}
+        {screen === "tabs" && <WithExamples><DashboardStep saved={state.tabs} intents={state.intents} onDone={advance} onDirty={setDirty} /></WithExamples>}
+        {screen === "targets" && <TargetsStep onDone={advance} />}
+        {screen === "notifications" && <NotificationsStep onDone={advance} />}
+        {screen === "laptop" && <FinishOnLaptopStep state={state} onDone={advance} />}
+        {screen === "phone" && <PhoneStep state={state} onDone={advance} onPhone={() => setKind("phone")} onRefresh={refresh} />}
+      </div>
     </main>
   );
 }

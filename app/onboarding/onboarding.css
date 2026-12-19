@@ -635,9 +635,9 @@ body:has(.ob-preview-bar) .ob-continue-bar {
   padding-bottom: var(--s-3);
 }
 
-/* The dashboard step's Trackers | Dashboard switch stays in reach while either side scrolls. No
-   backdrop of its own: onboarding sits on a gradient, so a flat one shows as a band. The switch is
-   opaque, and its shadow sets it off from the cards passing under it. */
+/* The dashboard step's phone Trackers | Dashboard tabs stay in reach while either side scrolls. No
+   backdrop of its own: onboarding sits on a gradient, so a flat one shows as a band. The tabs are
+   opaque, and their shadow sets them off from the cards passing under them. */
 .ob-flip-switch {
   position: sticky;
   top: var(--s-2);
@@ -648,7 +648,18 @@ body:has(.ob-preview-bar) .ob-continue-bar {
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
 }
 
-.ob-flip-side {
+.ob-flip-switch .seg button[aria-selected="true"] {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.ob-later {
+  text-align: center;
+}
+
+.ob-dash,
+.ob-flip-side,
+.ob-dash-list {
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
@@ -658,9 +669,9 @@ body:has(.ob-preview-bar) .ob-continue-bar {
   display: none;
 }
 
-/* Each time a side comes back from display: none, the animation runs again: it turns in like a card flipped over. */
+/* Each time a phone side comes back from display: none, the animation runs again: it turns in like a card flipped over. */
 @media (prefers-reduced-motion: no-preference) {
-  .ob-flip-side {
+  .ob-dash:not([data-wide]) .ob-flip-side {
     animation: ob-flip-in 280ms var(--ease);
     transform-origin: 50% 0;
   }
@@ -671,6 +682,41 @@ body:has(.ob-preview-bar) .ob-continue-bar {
     opacity: 0;
     transform: perspective(1200px) rotateY(-14deg) translateX(12px);
   }
+}
+
+/* Wide (DashboardStep's useMediaQuery decides, so the markup and these rules never disagree): the
+   picker and the dashboard side by side. The dashboard scrolls with the page, since the editor's
+   drag scrolls the window. The picker column holds still beside it, a viewport tall, its list
+   scrolling inside and Continue below the list, so Continue never sits over a control at any text
+   size. */
+.screen.ob:has(.ob-dash[data-wide]) {
+  max-width: 1120px;
+}
+
+.ob-dash[data-wide] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: start;
+  gap: var(--s-6);
+}
+
+.ob-dash[data-wide] .ob-dash-pick {
+  position: sticky;
+  top: calc(var(--safe-t) + var(--s-2));
+  max-height: calc(100dvh - var(--safe-t) - var(--safe-b) - var(--s-2) - var(--s-4));
+  gap: var(--s-3);
+}
+
+/* The owner's preview keeps the tab bar, which the real onboarding hides. */
+body:has(.ob-preview-bar) .ob-dash[data-wide] .ob-dash-pick {
+  max-height: calc(100dvh - var(--safe-t) - var(--safe-b) - var(--tabbar-h) - var(--s-2) - var(--s-4));
+}
+
+.ob-dash[data-wide] .ob-dash-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--r-lg);
 }
 
 /* The two season screens: what a season is, then the form. Open pages, not cards, with the

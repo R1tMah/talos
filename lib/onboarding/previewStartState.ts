@@ -3,7 +3,7 @@ import { screenStep } from "./screenStep";
 import type { DeviceKind, OnboardingState } from "./types";
 
 /**
- * A made-up user for the owner's preview, as if they had reached `screen`. "Get in shape" is
+ * A made-up user for the owner's preview, as if they had reached `screen`. "Health & fitness" is
  * picked so the targets screen is part of it; startedOn is set so the preview never records a
  * start (the real one writes the timezone).
  */

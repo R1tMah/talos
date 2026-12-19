@@ -1402,7 +1402,8 @@ html.kb-open .tabbar {
 }
 
 /* A tracker switch row (Settings > Trackers, onboarding): icon, name over what it keeps, switch. */
-.tracker-row {
+/* Beats the pickers' own `.ob-tabs .row` padding, so two- and three-line rows get air. */
+.archived-acc .row.tracker-row {
   padding-top: var(--s-2);
   padding-bottom: var(--s-2);
 }

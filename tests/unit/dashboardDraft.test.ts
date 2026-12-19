@@ -3,12 +3,14 @@ import { createDraftGroup } from "../../lib/createDraftGroup";
 import type { DashboardDraft } from "../../lib/dashboardDraft";
 import { dashboardDraftChanges } from "../../lib/dashboardDraftChanges";
 import { editDraftGroup } from "../../lib/editDraftGroup";
+import { addTabToDraftGroup } from "../../lib/addTabToDraftGroup";
 import { GROUPABLE_CARDS } from "../../lib/groupableCards";
 import { moveDraftCard } from "../../lib/moveDraftCard";
 import { sectionsWith } from "../../lib/sectionsWith";
 import { setDraftArchived } from "../../lib/setDraftArchived";
 import { setDraftCardRows } from "../../lib/setDraftCardRows";
 import { ungroupDraftGroup } from "../../lib/ungroupDraftGroup";
+import { unarchiveGroupChoices } from "../../lib/unarchiveGroupChoices";
 
 const A = "aaaaaaaa-0000-4000-8000-000000000000";
 const B = "bbbbbbbb-0000-4000-8000-000000000000";
@@ -121,6 +123,19 @@ it("archives a tracker, and restoring it puts its card on the Dashboard unless i
   const grouped = setDraftArchived(setDraftArchived(start, "weight", true), "weight", false);
   expect(grouped.order).toEqual(start.order);
   expect(grouped.groups).toEqual(start.groups);
+});
+
+it("asks which group a restored tracker joins only when none of its cards is in one, and adds all of them", () => {
+  const archived = setDraftArchived(start, "nutrition", true);
+  expect(unarchiveGroupChoices("nutrition", archived.groups).map((g) => g.name)).toEqual(["Body", "Gym"]);
+  expect(unarchiveGroupChoices("weight", archived.groups)).toEqual([]);
+  expect(unarchiveGroupChoices("resume", archived.groups)).toEqual([]);
+  const joined = addTabToDraftGroup(setDraftArchived(archived, "nutrition", false), "nutrition", A);
+  expect(joined.groups.find((g) => g.id === A)!.memberIds).toEqual(["weight", "runs", "nutrition", "meals", "foods"]);
+  expect(shown(joined).main).toEqual([`group:${A}`, `group:${B}`, ...without(DAILY, ["weight", "runs", "lifts", "chess", "nutrition", "meals", "foods"])]);
+  const args = dashboardDraftChanges(archived, joined)!;
+  expect(args.p_unarchive).toEqual(["nutrition"]);
+  expect(args.p_groups).toEqual([{ id: A, name: "Body", icon: "grid", member_ids: ["weight", "runs", "nutrition", "meals", "foods"], rows: { runs: ["last"] } }]);
 });
 
 it("sets one card's stat picks in the order given, and back to defaults", () => {

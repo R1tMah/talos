@@ -5,6 +5,7 @@ import { dashboardSections } from "@/lib/dashboardSections";
 import { customJournalOf } from "@/lib/customJournalCard";
 import { groupableCard } from "@/lib/groupableCards";
 import { useSeedGroups } from "@/lib/useSeedGroups";
+import { hiddenTrackerMenu } from "@/lib/hiddenTrackerMenu";
 import { groupIdOf } from "@/lib/groupIdOf";
 import type { TrackerGroup } from "@/lib/trackerGroup";
 import type { DashboardDraft } from "@/lib/dashboardDraft";
@@ -52,7 +53,7 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
   /** The tracker a card's Archive action archives, or null for a card that can't be archived. */
   archiveTabOf: (card: string) => { tab: string; label: string } | null;
   /** Archived trackers; while editing, each can go back to either section. */
-  renderHidden: (restore: (tab: string, to: "main" | "once") => void, editing: boolean) => ReactNode;
+  renderHidden: (menuOf: (tab: string) => CardMenuItem[], editing: boolean) => ReactNode;
   hosted?: { start?: (saved: DashboardDraft) => DashboardDraft };
 }) {
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -164,10 +165,16 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
           {folded}
         </details>
       )}
-      {renderHidden((tab, to) => {
-        dash.setArchived(tab, false);
-        if (to === "once") dash.moveTo(tab, "once");
-      }, !!draft)}
+      {renderHidden(tab => hiddenTrackerMenu(tab, shownGroups, {
+        to: section => {
+          dash.setArchived(tab, false);
+          if (section === "once") dash.moveTo(tab, "once");
+        },
+        intoGroup: groupId => {
+          dash.setArchived(tab, false);
+          dash.addTabToGroup(tab, groupId);
+        },
+      }), !!draft)}
       {sheet && "stats" in sheet && (
         <CardStatsSheet
           card={sheet.stats}

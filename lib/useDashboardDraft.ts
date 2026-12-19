@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
+import { addTabToDraftGroup } from "./addTabToDraftGroup";
 import { createDraftGroup } from "./createDraftGroup";
 import type { DashboardDraft } from "./dashboardDraft";
 import { dashboardDraftChanges } from "./dashboardDraftChanges";
@@ -114,6 +115,7 @@ export function useDashboardDraft({ groups, reloadGroups, archived, reloadArchiv
       change((d) => createDraftGroup(d, { id, ...v }, customJournalIds));
       return id;
     }, [change, customJournalIds]),
+    addTabToGroup: useCallback((tab: string, groupId: string) => change((d) => addTabToDraftGroup(d, tab, groupId, customJournalIds)), [change, customJournalIds]),
     editGroup: useCallback((id: string, v: GroupValues) => change((d) => editDraftGroup(d, id, v, customJournalIds)), [change, customJournalIds]),
     ungroup: useCallback((id: string) => change((d) => ungroupDraftGroup(d, id, customJournalIds)), [change, customJournalIds]),
     /** The tracker picker: of `among`, show those in `on` and archive the rest, moving nothing. */

@@ -6188,11 +6188,44 @@ html.staging {
   }
 }
 
+.group-menu-trigger {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  font-size: var(--t-xl);
+}
+
+.group-actions-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(224px, calc(100vw - 2 * var(--gutter)));
+  max-height: 60dvh;
+  overflow: auto;
+  padding: var(--s-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.group-actions-menu .group-member-actions {
+  display: contents;
+}
+
+.group-actions-menu button {
+  width: 100%;
+  min-height: var(--tap);
+  justify-content: flex-start;
+  background: transparent;
+  border-color: transparent;
+}
+
+.group-actions-menu button:is(:hover, :focus-visible) {
+  background: var(--accent-soft);
+}
+
 .group-strip-head { display: flex; align-items: center; gap: var(--s-2); }
 .group-strip-title { flex: 1; margin: 0; font-size: var(--t-md, 1.1rem); overflow-wrap: anywhere; }
-
-/* A member screen inside a group's page keeps its own actions (export, archive) but not its header. */
-.group-member-actions { display: flex; justify-content: flex-end; align-items: center; gap: var(--s-2); }
 
 /* While editing the dashboard, a hidden tracker goes back to either section. */
 .hidden-tracker-restore {

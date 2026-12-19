@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useId, useState } from "react";
 import { GroupIcon } from "@/components/GroupIcon";
 import { GroupCardDataSource } from "@/components/GroupCardDataSource";
 import { GroupSheet } from "@/components/GroupSheet";
@@ -31,6 +31,8 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
   const { allCards, titleOf, customJournalIds } = useCardTitles();
   const [picked, setPicked] = useState(initial);
   const [editing, setEditing] = useState(false);
+  const [menu, setMenu] = useState<HTMLDivElement | null>(null);
+  const menuId = useId();
   const actions = useOneShotGroupSave({ order, groups, customJournalIds, reload, replaceOrder: replace });
 
   const group = groups?.find((g) => g.id === id);
@@ -61,7 +63,28 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
           <Link href="/tabs" className="back" aria-label="Back to Home"><IconBack /></Link>
           <span aria-hidden="true"><GroupIcon name={group.icon} /></span>
           <h1 className="group-strip-title">{group.name}</h1>
-          <button type="button" className="btn btn-sm" onClick={() => setEditing(true)} disabled={!order}>Edit group</button>
+          <button
+            type="button"
+            className="btn group-menu-trigger"
+            aria-label={`Options for ${group.name}`}
+            popoverTarget={menuId}
+            data-no-swipe=""
+            onClick={(event) => {
+              const box = event.currentTarget.getBoundingClientRect();
+              if (menu) {
+                menu.style.top = `${box.bottom + 4}px`;
+                menu.style.right = `${document.documentElement.clientWidth - box.right}px`;
+              }
+            }}
+          >
+            <span aria-hidden="true">⋯</span>
+          </button>
+          <div ref={setMenu} id={menuId} popover="auto" className="group-actions-menu" data-no-swipe="">
+            <button type="button" className="btn" popoverTarget={menuId} popoverTargetAction="hide"
+              onClick={() => setEditing(true)} disabled={!order}>
+              Edit group
+            </button>
+          </div>
         </div>
         {current && shown.length > 1 && (
           <Segmented scrollable value={current} onChange={pick}
@@ -69,7 +92,7 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
         )}
       </div>
       {current ? (
-        <GroupHostContext.Provider value>
+        <GroupHostContext.Provider value={{ menu }}>
           <Suspense fallback={<PageSkeleton />}>
             <GroupMember key={current} card={current} />
           </Suspense>

@@ -7,6 +7,7 @@ import { EXPORTS, type ExportKey } from "@/lib/exports";
 import type { ExportDef } from "@/lib/exports/ExportDef";
 import { Sheet } from "./FormSheet";
 import { IconShare } from "./Icons";
+import { useInGroup } from "@/lib/useInGroup";
 
 type Loaded = Awaited<ReturnType<ExportDef["load"]>>;
 
@@ -24,6 +25,7 @@ export function ExportButton({ tab, def, variant = "icon" }: {
   /** "icon" for a header, "button" for a full-width Export button at the bottom of a screen. */
   variant?: "icon" | "button";
 }) {
+  const inGroup = useInGroup();
   const resolved: ExportDef = def ?? EXPORTS.find((e) => e.key === tab)!;
   const { addon, option, order, label: title } = resolved;
   const [open, setOpen] = useState(false);
@@ -128,12 +130,12 @@ export function ExportButton({ tab, def, variant = "icon" }: {
           <IconShare size={16} /> Export {title}
         </button>
       ) : (
-        <button type="button" className="icon-btn" aria-label={`Export ${title}`} onClick={() => setOpen(true)}>
-          <IconShare />
+        <button type="button" className={inGroup ? "btn" : "icon-btn"} aria-label={`Export ${title}`} onClick={() => setOpen(true)}>
+          <IconShare />{inGroup && " Export"}
         </button>
       )}
       {open && (
-        <Sheet title={`Export ${title}`} onClose={close}>
+        <Sheet portal={inGroup} title={`Export ${title}`} onClose={close}>
           {option && (
             <div className="card list" style={{ marginBottom: "var(--s-3)" }}>
               <div className="row">

@@ -12,6 +12,7 @@ const KEY: Partial<Record<BackupTable, string[]>> = {
   daily_targets: ["logical_date"],
   net_worth_snapshots: ["snapshot_date"],
   prep_completions: ["curriculum_id", "session"],
+  health_setup: ["user_id"],
 };
 
 async function allRows(table: BackupTable, columns = "*") {

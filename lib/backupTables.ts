@@ -22,6 +22,7 @@ export const BACKUP_TABLES = [
   "job_attachments",
   "custom_tools", "feedback", "beta_candidates",
   "watch_sources", "weekly_email", "push_settings", "inbox_scan",
+  "health_setup",
   // Every letter's dates; bodies only of opened letters (lib/backup.ts).
   "future_letters",
 ] as const satisfies readonly (keyof Database["public"]["Tables"])[];

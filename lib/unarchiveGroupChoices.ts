@@ -1,12 +1,10 @@
 import { tabCards } from "./tabCards";
+import { tabGroup } from "./tabGroup";
 import type { TrackerGroup } from "./trackerGroup";
 
-/**
- * The groups to offer a tracker coming back from Hidden trackers. None when one of its cards is
- * still in a group: an archived card keeps its place there, so it's already going back to one.
- */
+/** The groups a tracker coming back from Hidden trackers could move into: every one but its own, by name. */
 export function unarchiveGroupChoices(tab: string, groups: readonly TrackerGroup[]): TrackerGroup[] {
-  const cards = tabCards(tab);
-  if (!cards.length || groups.some((g) => g.memberIds.some((m) => cards.includes(m)))) return [];
-  return [...groups].sort((a, b) => a.name.localeCompare(b.name));
+  if (!tabCards(tab).length) return [];
+  const home = tabGroup(tab, groups);
+  return groups.filter((g) => g !== home).sort((a, b) => a.name.localeCompare(b.name));
 }

@@ -3,9 +3,9 @@ import { createDraftGroup } from "../../lib/createDraftGroup";
 import type { DashboardDraft } from "../../lib/dashboardDraft";
 import { dashboardDraftChanges } from "../../lib/dashboardDraftChanges";
 import { editDraftGroup } from "../../lib/editDraftGroup";
-import { addTabToDraftGroup } from "../../lib/addTabToDraftGroup";
 import { GROUPABLE_CARDS } from "../../lib/groupableCards";
 import { moveDraftCard } from "../../lib/moveDraftCard";
+import { restoreDraftTab } from "../../lib/restoreDraftTab";
 import { sectionsWith } from "../../lib/sectionsWith";
 import { setDraftArchived } from "../../lib/setDraftArchived";
 import { setDraftCardRows } from "../../lib/setDraftCardRows";
@@ -125,17 +125,37 @@ it("archives a tracker, and restoring it puts its card on the Dashboard unless i
   expect(grouped.groups).toEqual(start.groups);
 });
 
-it("asks which group a restored tracker joins only when none of its cards is in one, and adds all of them", () => {
+it("restores a hidden tracker as it was, on its own in either section, or into any group", () => {
   const archived = setDraftArchived(start, "nutrition", true);
   expect(unarchiveGroupChoices("nutrition", archived.groups).map((g) => g.name)).toEqual(["Body", "Gym"]);
-  expect(unarchiveGroupChoices("weight", archived.groups)).toEqual([]);
+  expect(unarchiveGroupChoices("weight", archived.groups).map((g) => g.name)).toEqual(["Gym"]);
   expect(unarchiveGroupChoices("resume", archived.groups)).toEqual([]);
-  const joined = addTabToDraftGroup(setDraftArchived(archived, "nutrition", false), "nutrition", A);
+
+  // Into a group: all three Nutrition cards, at its end, in one save that also unarchives.
+  const joined = restoreDraftTab(archived, "nutrition", { group: A });
   expect(joined.groups.find((g) => g.id === A)!.memberIds).toEqual(["weight", "runs", "nutrition", "meals", "foods"]);
   expect(shown(joined).main).toEqual([`group:${A}`, `group:${B}`, ...without(DAILY, ["weight", "runs", "lifts", "chess", "nutrition", "meals", "foods"])]);
   const args = dashboardDraftChanges(archived, joined)!;
   expect(args.p_unarchive).toEqual(["nutrition"]);
   expect(args.p_groups).toEqual([{ id: A, name: "Body", icon: "grid", member_ids: ["weight", "runs", "nutrition", "meals", "foods"], rows: { runs: ["last"] } }]);
+
+  // A grouped tracker: back in its group, out on its own, or moved to another group.
+  const hidden = setDraftArchived(start, "weight", true);
+  const stayed = restoreDraftTab(hidden, "weight", "stay");
+  expect(stayed.groups).toEqual(start.groups);
+  expect(stayed.archived).toEqual([]);
+  const own = restoreDraftTab(hidden, "weight", "main");
+  expect(own.groups.find((g) => g.id === A)!.memberIds).toEqual(["runs"]);
+  expect(shown(own).main).toContain("weight");
+  const once = restoreDraftTab(hidden, "weight", "once");
+  expect(shown(once).once).toContain("weight");
+  expect(shown(once).main).not.toContain("weight");
+  const moved = restoreDraftTab(hidden, "weight", { group: B });
+  expect(moved.groups.map((g) => g.memberIds)).toEqual([["runs"], ["lifts", "chess", "weight"]]);
+  // The last member out takes its group with it.
+  const lone = restoreDraftTab(setDraftArchived(own, "runs", true), "runs", "main");
+  expect(lone.groups.map((g) => g.id)).toEqual([B]);
+  expect(shown(lone).main).toContain("runs");
 });
 
 it("sets one card's stat picks in the order given, and back to defaults", () => {

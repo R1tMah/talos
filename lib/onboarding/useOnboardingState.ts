@@ -18,7 +18,10 @@ const hubOf = (store: OnboardingStore) => {
   return hub;
 };
 
-/** This user's onboarding state (null until read), and refresh() to reread it after a change. */
+/**
+ * This user's onboarding state (null until read), and refresh() to reread it after a change.
+ * refreshWith(apply) also makes the caller's own changes in the same render as the new state.
+ */
 export function useOnboardingState(enabled = true) {
   const { store } = useOnboardingActions();
   const [state, setState] = useState<OnboardingState | null>(null);
@@ -36,13 +39,17 @@ export function useOnboardingState(enabled = true) {
     };
   }, [enabled, store]);
 
-  const refresh = useCallback(async () => {
+  // `apply` runs in the same tick as the listeners, so React renders the caller's own state
+  // changes and the new state together, never one without the other.
+  const refreshWith = useCallback(async (apply?: () => void) => {
     const hub = hubOf(store);
     hub.current = store.getState();
     const s = await hub.current;
+    apply?.();
     hub.listeners.forEach((l) => l(s));
     return s;
   }, [store]);
+  const refresh = useCallback(() => refreshWith(), [refreshWith]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -53,5 +60,5 @@ export function useOnboardingState(enabled = true) {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [enabled, refresh]);
 
-  return { state, refresh };
+  return { state, refresh, refreshWith };
 }

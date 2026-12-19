@@ -48,7 +48,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
 }) {
   const router = useRouter();
   const { preview, store, setTimezone } = useOnboardingActions();
-  const { state, refresh } = useOnboardingState();
+  const { state, refresh, refreshWith } = useOnboardingState();
   const [kind, setKind] = useState<DeviceKind | null>(initialKind);
   // Sub-screens within the stored "intent" / "season" / "tabs" steps during this visit.
   const [textSizeStep, setTextSizeStep] = useState(initialScreen === "text_size");
@@ -122,12 +122,15 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
       }
     }
     if (target === "done") return finish();
-    setDir(screens.indexOf(target) < at ? "prev" : "next");
-    setTextSizeStep(target === "text_size");
-    setSeasonForm(target === "season");
-    setTargets(target === "targets");
-    setAskBack(false);
-    await refresh();
+    // With the reread, not before it: the old step with the new sub-screen is the screen being
+    // left (the intent screen between text size and season, say), which would flash up.
+    await refreshWith(() => {
+      setDir(screens.indexOf(target) < at ? "prev" : "next");
+      setTextSizeStep(target === "text_size");
+      setSeasonForm(target === "season");
+      setTargets(target === "targets");
+      setAskBack(false);
+    });
     window.scrollTo({ top: 0 });
   };
   // Only once done is saved, so a failed save shows the retry and nothing moves.

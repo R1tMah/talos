@@ -27,7 +27,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/flags", () => ({ FLAGS: { onboarding: true } }));
 vi.mock("@/lib/ai/useAiOff", () => ({ useAiOff: () => false }));
 vi.mock("@/lib/onboarding/useOnboardingState", () => ({
-  useOnboardingState: () => ({ state: state.current, refresh: async () => state.current }),
+  useOnboardingState: () => ({ state: state.current, refresh: async () => state.current, refreshWith: async (apply?: () => void) => (apply?.(), state.current) }),
 }));
 vi.mock("@/components/onboarding/SetupChecklistCard", () => ({ SetupChecklistCard: () => null }));
 

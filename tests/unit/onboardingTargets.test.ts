@@ -9,7 +9,7 @@ const setStep = vi.hoisted(() => vi.fn(async (_: string) => {}));
 vi.mock("@/lib/onboarding/onboardingStore", () => ({ onboardingStore: { setStep, setStartedOn: async () => {} } }));
 vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({ auth: {}, rpc: () => new Promise(() => {}) }) }));
 const state = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
-vi.mock("@/lib/onboarding/useOnboardingState", () => ({ useOnboardingState: () => ({ state: state.current, refresh: async () => state.current }) }));
+vi.mock("@/lib/onboarding/useOnboardingState", () => ({ useOnboardingState: () => ({ state: state.current, refresh: async () => state.current, refreshWith: async (apply?: () => void) => (apply?.(), state.current) }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
 // The tab picker hands its onDone out, so the test can press its Continue.
 const dashboardDone = vi.hoisted(() => ({ current: null as null | (() => Promise<void>) }));

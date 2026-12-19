@@ -5,7 +5,7 @@ import type { OnboardingStep } from "./types";
 export function screenStep(screen: OnboardingScreen): Exclude<OnboardingStep, "install" | "signup" | "done"> {
   if (screen === "text_size") return "intent";
   if (screen === "season_intro") return "season";
-  if (screen === "targets") return "tabs";
+  if (screen === "health") return "tabs";
   if (screen === "laptop" || screen === "phone") return "finish";
   return screen;
 }

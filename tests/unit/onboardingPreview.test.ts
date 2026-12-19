@@ -28,7 +28,8 @@ vi.mock("@/lib/useIsOwner", () => ({ useIsOwner: () => owner.current }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
 const state = vi.hoisted(() => ({ current: {} as unknown }));
 vi.mock("@/lib/onboarding/useOnboardingState", () => ({ useOnboardingState: () => ({ state: state.current, refresh: async () => state.current, refreshWith: async (apply?: () => void) => (apply?.(), state.current) }) }));
-for (const step of ["IntentStep", "TextSizeStep", "SeasonIntro", "SeasonStep", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
+vi.doMock("@/components/health/HealthBranch", () => ({ HealthBranch: () => createElement("i", null, "HealthBranch") }));
+for (const step of ["IntentStep", "TextSizeStep", "SeasonIntro", "SeasonStep", "DashboardStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
   vi.doMock(`@/components/onboarding/${step}`, () => ({ [step]: () => createElement("i", null, step) }));
 }
 
@@ -87,7 +88,7 @@ describe("Start at lands on the chosen screen", () => {
     );
   };
   const STEP: Record<string, string> = {
-    intent: "IntentStep", text_size: "TextSizeStep", season_intro: "SeasonIntro", season: "SeasonStep", tabs: "DashboardStep", targets: "TargetsStep", notifications: "NotificationsStep",
+    intent: "IntentStep", text_size: "TextSizeStep", season_intro: "SeasonIntro", season: "SeasonStep", tabs: "DashboardStep", health: "HealthBranch", notifications: "NotificationsStep",
     laptop: "FinishOnLaptopStep", phone: "PhoneStep",
   };
   for (const kind of ["phone", "computer"] as const) {
@@ -117,6 +118,7 @@ describe("a full preview run writes nothing", () => {
     await store.tickChecklist(["home_screen"]);
     await store.dismissChecklist(true);
     await store.dismissSeasonBanner(true);
+    await store.saveHealth({ status: "skipped", screen: null });
   };
 
   for (const kind of ["phone", "computer"] as const) {
@@ -143,7 +145,13 @@ describe("a full preview run writes nothing", () => {
           expect(await saveSeason(actions.seasons, saved, { name: "Spring", plan: "Run", starts: "2026-12-01", ends: "2027-03-01" })).toMatchObject({ added: false });
           expect((await actions.loadSeasons())!).toMatchObject([{ plan: "Run", startsOn: "2026-12-01", endsOn: "2027-03-01" }]);
         }
-        if (screen === "targets") expect(await actions.setTargets(2200, 150)).toEqual({ status: "saved" });
+        if (screen === "health") {
+          await store.saveHealth({ status: "in_progress", screen: "focus" });
+          await store.saveHealth({ focus: ["weight", "nutrition"], direction: "observe", pace: null, screen: "nutrition_targets" });
+          expect(await actions.setTargets(2200, 150)).toEqual({ status: "saved" });
+          await store.saveHealth({ status: "done", screen: null });
+          expect((await store.getState()).health).toEqual({ status: "done", screen: null, focus: ["weight", "nutrition"], direction: "observe", pace: null });
+        }
         if (screen === "notifications") {
           expect(await actions.readPushDevice()).toBe("off");
           expect(await actions.enablePush()).toBe("subscribed");
@@ -152,7 +160,7 @@ describe("a full preview run writes nothing", () => {
         }
         if (screen === "laptop") expect(await actions.emailLink()).toEqual({ ok: true });
         await actions.setTimezone("America/Chicago");
-        const next = nextScreen(screen, kind, (await store.getState()).intents, (await store.getState()).firstLogAt);
+        const next = nextScreen(screen, kind, (await store.getState()).intents, (await store.getState()).tabs);
         await store.setStep(next === "done" ? "done" : screenStep(next));
         if (next === "done") break;
         screen = next;
@@ -171,7 +179,9 @@ describe("a full preview run writes nothing", () => {
     await realOnboardingActions.emailLink();
     await realOnboardingActions.store.setStep("done");
     await realOnboardingActions.seasons.add("Spring", "", null, null);
-    expect(calls.list.length).toBeGreaterThanOrEqual(6);
+    await realOnboardingActions.store.saveHealth({ status: "later" });
+    expect(calls.list.length).toBeGreaterThanOrEqual(7);
+    expect(calls.list).toContain("supabase.rpc");
     expect(calls.list.filter((c) => c.startsWith("supabase")).length).toBeGreaterThan(0);
   });
 
@@ -196,6 +206,7 @@ describe("a full preview run writes nothing", () => {
     const files = [
       "IntentStep", "SeasonIntro", "SeasonStep", "OnboardingSeason", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep", "OnboardingFlow",
     ].map((f) => `components/onboarding/${f}.tsx`);
+    files.push(...["HealthBranch", "WeightDirectionPanel", "NutritionTargetsPanel", "LiftsPanel"].map((f) => `components/health/${f}.tsx`));
     for (const f of files) {
       const src = readFileSync(f, "utf8");
       expect(src, f).not.toMatch(/onboardingStore|settingsApi|subscribePush|saveStartingTabs|applyStartingTabs|createClient|seasonsApi|lib\/seasonsData"|method: "(POST|PUT|PATCH|DELETE)"/);

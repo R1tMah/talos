@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const signOut = vi.hoisted(() => vi.fn(async (_: unknown) => ({ error: null })));
 vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({ auth: { signOut }, rpc: () => new Promise(() => {}) }) }));
-const state = vi.hoisted(() => ({ current: { step: "season", path: null, firstLogAt: null, tabs: [], banner: "unseen", intents: [] } as Record<string, unknown> }));
+const state = vi.hoisted(() => ({ current: { step: "season", path: null, firstLogAt: null, tabs: [], banner: "unseen", intents: [], health: { status: "not_started", screen: null, focus: [], direction: null, pace: null } } as Record<string, unknown> }));
 vi.mock("@/lib/onboarding/useOnboardingState", () => ({ useOnboardingState: () => ({ state: state.current, refresh: async () => state.current, refreshWith: async (apply?: () => void) => (apply?.(), state.current) }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
 // The steps themselves read data on mount; only the frame around them matters here.

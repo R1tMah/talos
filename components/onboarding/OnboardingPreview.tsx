@@ -22,7 +22,7 @@ const LABELS: Record<OnboardingScreen, string> = {
   season_intro: "Let's make a season",
   season: "Define your season",
   tabs: "Trackers and dashboard",
-  targets: "Targets",
+  health: "Health setup",
   notifications: "Notifications",
   laptop: "Last screen",
   phone: "Last screen",

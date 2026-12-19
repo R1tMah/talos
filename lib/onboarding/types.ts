@@ -1,6 +1,8 @@
 // The seam between the onboarding screens and wherever their state lives (the database:
 // supabaseOnboardingStore.ts). The screens only talk to an OnboardingStore.
 
+import type { HealthSetup } from "@/lib/health/HealthSetup";
+
 /**
  * Install and signup happen signed out; the rest are per user, in this order (a computer skips
  * notifications). "finish" is what this device sets up for the other one. "done" never shows
@@ -54,6 +56,8 @@ export interface OnboardingState {
   checklistDone: ChecklistItem[];
   checklistDismissed: boolean;
   seasonBannerDismissed: boolean;
+  /** Health setup's answers and where it is; nothing saved (NO_HEALTH_SETUP) until it's opened. */
+  health: HealthSetup;
 }
 
 export type InviteResult = "invited" | "not_invited" | "failed";
@@ -84,4 +88,6 @@ export interface OnboardingStore {
   dismissChecklist(dismissed: boolean): Promise<void>;
   /** The TALOS page "CREATE YOUR SEASON" banner's dismiss, or false to bring it back. */
   dismissSeasonBanner(dismissed: boolean): Promise<void>;
+  /** Changes health setup: only the fields given. */
+  saveHealth(changes: Partial<HealthSetup>): Promise<void>;
 }

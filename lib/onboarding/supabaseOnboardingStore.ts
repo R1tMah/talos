@@ -1,6 +1,8 @@
 "use client";
 
 import type { Json } from "@/lib/database.types";
+import type { HealthSetup } from "@/lib/health/HealthSetup";
+import { NO_HEALTH_SETUP } from "@/lib/health/NO_HEALTH_SETUP";
 import { createClient } from "@/utils/supabase/client";
 import { entriesSince } from "./entriesSince";
 import { resumeStep } from "./resumeStep";
@@ -10,7 +12,7 @@ import type { BannerState, ChecklistItem, DeviceKind, Intent, InviteResult, LogP
 // follows them to every device. Provisioning gives every new user a row at "intent".
 
 const SIGNED_OUT: OnboardingState = {
-  step: "signup", path: null, firstLogAt: null, tabs: [], banner: "unseen", intents: [], intentOther: null, startedOn: null, checklistDone: [], checklistDismissed: false, seasonBannerDismissed: false,
+  step: "signup", path: null, firstLogAt: null, tabs: [], banner: "unseen", intents: [], intentOther: null, startedOn: null, checklistDone: [], checklistDismissed: false, seasonBannerDismissed: false, health: NO_HEALTH_SETUP,
 };
 
 type Changes = Partial<{
@@ -36,6 +38,23 @@ async function save(changes: Changes): Promise<void> {
   if (error || out?.status !== "saved") throw failed(Object.keys(changes).join(", "), error ?? out?.detail);
 }
 
+/**
+ * The caller's health setup (20261219100000_health_setup). Any failed read, the table not being
+ * there yet included (staging gets this code and that migration at nearly the same time), is
+ * nothing saved: onboarding then treats health setup as not started, and Settings opens it empty.
+ */
+async function readHealth(): Promise<HealthSetup> {
+  const { data, error } = await createClient().from("health_setup").select("status, screen, focus, direction, pace").maybeSingle();
+  if (error || !data) return NO_HEALTH_SETUP;
+  return {
+    status: data.status as HealthSetup["status"],
+    screen: data.screen as HealthSetup["screen"],
+    focus: data.focus as HealthSetup["focus"],
+    direction: data.direction as HealthSetup["direction"],
+    pace: data.pace === null ? null : Number(data.pace),
+  };
+}
+
 export const supabaseOnboardingStore: OnboardingStore = {
   async getState() {
     const db = createClient();
@@ -43,7 +62,7 @@ export const supabaseOnboardingStore: OnboardingStore = {
     if (!auth.session) return SIGNED_OUT;
     // Every column, so this still reads before 20261213120000_onboarding_devices and
     // 20261213180000_onboarding_intent add theirs: they then default to none.
-    const { data, error } = await db.from("onboarding").select("*").maybeSingle();
+    const [{ data, error }, health] = await Promise.all([db.from("onboarding").select("*").maybeSingle(), readHealth().catch(() => NO_HEALTH_SETUP)]);
     if (error) throw error;
     if (data) {
       return {
@@ -58,6 +77,7 @@ export const supabaseOnboardingStore: OnboardingStore = {
         checklistDone: (data.checklist_done ?? []) as ChecklistItem[],
         checklistDismissed: !!data.checklist_dismissed_at,
         seasonBannerDismissed: !!data.season_banner_dismissed_at,
+        health,
       };
     }
     // No row: an account provisioning missed. Decided as before the table existed, and saved
@@ -65,7 +85,7 @@ export const supabaseOnboardingStore: OnboardingStore = {
     const hasEntries = await entriesSince(new Date(0).toISOString());
     const step = resumeStep(null, hasEntries);
     if (hasEntries !== null) await save({ step });
-    return { ...SIGNED_OUT, step };
+    return { ...SIGNED_OUT, step, health };
   },
   setStep: (step) => save({ step }),
   setPath: (path) => save({ path }),
@@ -90,4 +110,9 @@ export const supabaseOnboardingStore: OnboardingStore = {
   tickChecklist: (items) => save({ checklist_tick: items }),
   dismissChecklist: (dismissed) => save({ checklist_dismissed: dismissed }),
   dismissSeasonBanner: (dismissed) => save({ season_banner_dismissed: dismissed }),
+  async saveHealth(changes) {
+    const { data, error } = await createClient().rpc("save_health_setup", { p_changes: changes as Json });
+    const out = data as { status?: string; detail?: string } | null;
+    if (error || out?.status !== "saved") throw failed("health setup", error ?? out?.detail);
+  },
 };

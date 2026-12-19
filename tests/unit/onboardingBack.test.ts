@@ -20,7 +20,7 @@ import type { Season } from "@/lib/seasonsData";
 
 const writes = api as unknown as SeasonWrites;
 
-// "Get in shape", so the targets screen is in the order.
+// "Get in shape", so the health setup is in the order.
 const SHAPE = ["shape" as const];
 
 beforeEach(() => {
@@ -28,14 +28,14 @@ beforeEach(() => {
 });
 
 describe("previousScreen", () => {
-  it("goes back one screen at a time on a phone: intent ← text_size ← season intro ← season form ← tabs ← targets ← notifications ← laptop", () => {
+  it("goes back one screen at a time on a phone: intent ← text_size ← season intro ← season form ← tabs ← health ← notifications ← laptop", () => {
     expect(previousScreen("intent", "phone", SHAPE)).toBeNull();
     expect(previousScreen("text_size", "phone", SHAPE)).toBe("intent");
     expect(previousScreen("season_intro", "phone", SHAPE)).toBe("text_size");
     expect(previousScreen("season", "phone", SHAPE)).toBe("season_intro");
     expect(previousScreen("tabs", "phone", SHAPE)).toBe("season");
-    expect(previousScreen("targets", "phone", SHAPE)).toBe("tabs");
-    expect(previousScreen("notifications", "phone", SHAPE)).toBe("targets");
+    expect(previousScreen("health", "phone", SHAPE)).toBe("tabs");
+    expect(previousScreen("notifications", "phone", SHAPE)).toBe("health");
     expect(previousScreen("laptop", "phone", SHAPE)).toBe("notifications");
   });
   it("goes from tabs back through the season form, its intro and Text size to What brings you here? on a computer too", () => {
@@ -45,8 +45,8 @@ describe("previousScreen", () => {
     expect(previousScreen("season", "computer", SHAPE)).toBe("season_intro");
     expect(previousScreen("tabs", "computer", SHAPE)).toBe("season");
   });
-  it("goes from computer setup straight back to targets on a computer, which has no notifications", () => {
-    expect(previousScreen("phone", "computer", SHAPE)).toBe("targets");
+  it("goes from computer setup straight back to health setup on a computer, which has no notifications", () => {
+    expect(previousScreen("phone", "computer", SHAPE)).toBe("health");
   });
   it("undoes what Continue does, for every screen after the first", () => {
     for (const kind of ["phone", "computer"] as const) {

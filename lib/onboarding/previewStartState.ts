@@ -1,10 +1,11 @@
+import { NO_HEALTH_SETUP } from "@/lib/health/NO_HEALTH_SETUP";
 import type { OnboardingScreen } from "./onboardingScreens";
 import { screenStep } from "./screenStep";
 import type { DeviceKind, OnboardingState } from "./types";
 
 /**
  * A made-up user for the owner's preview, as if they had reached `screen`. "Get in shape" is
- * picked so the targets screen is part of it; startedOn is set so the preview never records a
+ * picked so health setup is part of it; startedOn is set so the preview never records a
  * start (the real one writes the timezone).
  */
 export function previewStartState(screen: OnboardingScreen, kind: DeviceKind): OnboardingState {
@@ -21,5 +22,6 @@ export function previewStartState(screen: OnboardingScreen, kind: DeviceKind): O
     checklistDone: [],
     checklistDismissed: false,
     seasonBannerDismissed: false,
+    health: NO_HEALTH_SETUP,
   };
 }

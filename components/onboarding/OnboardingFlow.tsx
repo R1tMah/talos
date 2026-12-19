@@ -31,6 +31,7 @@ import { SignOutLink } from "./SignOutLink";
 import { TargetsStep } from "./TargetsStep";
 import { OnboardingTextSize } from "./OnboardingTextSize";
 import type { TextSizeChoice } from "@/lib/settingsTextSize";
+import type { ThemeChoice } from "@/lib/settingsTheme";
 
 /**
  * /onboarding: the signed-in steps, resumed wherever the store says this user is. The screens
@@ -39,11 +40,13 @@ import type { TextSizeChoice } from "@/lib/settingsTextSize";
  * `initialKind` skips reading the device (tests and previews). Finishing goes straight to Home
  * (`/tabs`); in the owner's preview it calls `onExit` instead.
  */
-export function OnboardingFlow({ initialKind = null, initialScreen, previewTextSize, onPreviewTextSize, onExit }: {
+export function OnboardingFlow({ initialKind = null, initialScreen, previewTextSize, onPreviewTextSize, previewTheme, onPreviewTheme, onExit }: {
   initialKind?: DeviceKind | null;
   initialScreen?: OnboardingScreen;
   previewTextSize?: TextSizeChoice;
   onPreviewTextSize?: (s: TextSizeChoice) => void;
+  previewTheme?: ThemeChoice;
+  onPreviewTheme?: (t: ThemeChoice) => void;
   onExit?: () => void;
 }) {
   const router = useRouter();
@@ -154,7 +157,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
     <main className="screen ob" data-leaving={leaving ? "" : undefined}>
       <div className="ob-hero">
         <div className="ob-top">
-          <OnboardingTextSize previewSize={previewTextSize} onPreviewSize={onPreviewTextSize} />
+          <OnboardingTextSize previewSize={previewTextSize} onPreviewSize={onPreviewTextSize} previewTheme={previewTheme} onPreviewTheme={onPreviewTheme} />
           {back && (
             <button type="button" className="ob-back" onClick={back}>
               <IconBack size={18} /> Back

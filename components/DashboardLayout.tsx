@@ -165,16 +165,7 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
           {folded}
         </details>
       )}
-      {renderHidden(tab => hiddenTrackerMenu(tab, shownGroups, {
-        to: section => {
-          dash.setArchived(tab, false);
-          if (section === "once") dash.moveTo(tab, "once");
-        },
-        intoGroup: groupId => {
-          dash.setArchived(tab, false);
-          dash.addTabToGroup(tab, groupId);
-        },
-      }), !!draft)}
+      {renderHidden(tab => hiddenTrackerMenu(tab, shownGroups, to => dash.restoreTab(tab, to)), !!draft)}
       {sheet && "stats" in sheet && (
         <CardStatsSheet
           card={sheet.stats}

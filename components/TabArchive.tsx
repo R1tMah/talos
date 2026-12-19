@@ -6,7 +6,8 @@ import { readSavedLayout, type SavedLayout } from "@/lib/readSavedLayout";
 import { tabLabel, type TabKey } from "@/lib/tabs";
 import type { TrackerGroup } from "@/lib/trackerGroup";
 import { unarchiveGroupChoices } from "@/lib/unarchiveGroupChoices";
-import { unarchiveIntoGroup } from "@/lib/unarchiveIntoGroup";
+import { tabGroup } from "@/lib/tabGroup";
+import { unarchiveTo } from "@/lib/unarchiveTo";
 import { showToast } from "@/lib/undo";
 import { Sheet } from "./FormSheet";
 import { IconArchive } from "./Icons";
@@ -53,13 +54,14 @@ export function ArchiveButton({ tab, parentLoadsTabs = false }: { tab: TabKey; p
 }
 
 /**
- * Slim bar at the top of an archived tab, with Show tracker. When the user has groups and none
- * holds this tracker, it first asks which group to put it in. Renders nothing otherwise.
+ * Slim bar at the top of an archived tab, with Show tracker. When the user has groups, it first
+ * asks where the tracker goes: a group, on its own, or back into the group it was hidden from.
+ * Renders nothing otherwise.
  */
 export function ArchivedBar({ tab, parentLoadsTabs = false }: { tab: TabKey; parentLoadsTabs?: boolean }) {
   const { archived } = useArchivedTabs(!parentLoadsTabs);
   const [busy, setBusy] = useState(false);
-  const [asking, setAsking] = useState<{ layout: SavedLayout; groups: TrackerGroup[] } | null>(null);
+  const [asking, setAsking] = useState<{ layout: SavedLayout; home?: TrackerGroup; groups: TrackerGroup[] } | null>(null);
   const [failed, setFailed] = useState(false);
   if (!archived?.has(tab)) return null;
 
@@ -78,10 +80,11 @@ export function ArchivedBar({ tab, parentLoadsTabs = false }: { tab: TabKey; par
           setBusy(true);
           // A layout that can't be read just skips the question: showing the tracker matters more.
           const layout = await readSavedLayout();
+          const home = layout ? tabGroup(tab, layout.groups) : undefined;
           const groups = layout ? unarchiveGroupChoices(tab, layout.groups) : [];
-          if (layout && groups.length) {
+          if (layout && (home || groups.length)) {
             setFailed(false);
-            setAsking({ layout, groups });
+            setAsking({ layout, home, groups });
           } else await show();
           setBusy(false);
         }}
@@ -91,15 +94,16 @@ export function ArchivedBar({ tab, parentLoadsTabs = false }: { tab: TabKey; par
       {asking && (
         <UnarchiveGroupSheet
           label={tabLabel(tab)}
+          home={asking.home}
           groups={asking.groups}
           busy={busy}
           failed={failed}
-          onPick={async (groupId) => {
+          onPick={async (to) => {
             setBusy(true);
-            if (!groupId) {
+            if (to === "stay") {
               setAsking(null);
               await show();
-            } else if (await unarchiveIntoGroup(tab, groupId, asking.layout)) setAsking(null);
+            } else if (await unarchiveTo(tab, to, asking.layout)) setAsking(null);
             else setFailed(true);
             setBusy(false);
           }}

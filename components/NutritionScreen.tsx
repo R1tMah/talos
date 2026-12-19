@@ -1,31 +1,32 @@
 "use client";
 
-import { useState } from "react";
-import { DataTable } from "@/components/DataTable";
-import { DayPicker } from "@/components/DayPicker";
+import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { ExportButton } from "@/components/ExportButton";
 import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { FormSheet, Sheet, type Field } from "@/components/FormSheet";
-import { IconCamera, IconChevron } from "@/components/Icons";
-import { LabelCameraInput } from "@/components/LabelCameraInput";
 import { useAiOff } from "@/lib/ai/useAiOff";
 import { LabelScanSheet, type LabelLog } from "@/components/LabelScanSheet";
-import { IngredientsSheet, itemsSummary, LogMealSheet, MealSheet } from "@/components/MealSheets";
+import { IngredientsSheet, LogMealSheet, MealSheet } from "@/components/MealSheets";
+import { FoodLibraryView } from "@/components/nutrition/FoodLibraryView";
+import { FoodLogView } from "@/components/nutrition/FoodLogView";
+import { NutritionTabs } from "@/components/nutrition/NutritionTabs";
+import { TrendsView } from "@/components/nutrition/TrendsView";
 import { PageSkeleton } from "@/components/Skeleton";
-import { SummaryStrip } from "@/components/StatCard";
-import { Fab, ScreenHeader, SectionTitle, Tag } from "@/components/ui";
-import { addDays, fmtDay, fmtDow, fmtNum, fromISO, logicalToday, weekStart } from "@/lib/date";
+import { ScreenHeader } from "@/components/ui";
+import { fmtDay, logicalToday } from "@/lib/date";
+import { grams } from "@/lib/nutrition/grams";
+import { initialDate } from "@/lib/nutrition/initialDate";
+import { money } from "@/lib/nutrition/money";
+import { nutritionHref, type LibraryShow, type NutritionTab } from "@/lib/nutrition/nutritionHref";
+import { nutritionTabOf } from "@/lib/nutrition/nutritionTabOf";
 import {
-  nutritionApi, useNutritionData, type Food, type FoodInput, type FoodSource, type LogEntry, type Macros, type Meal, type MealInput,
+  nutritionApi, useNutritionData, type Food, type FoodInput, type LogEntry, type Macros, type Meal, type MealInput,
   type MealItem, type SpendChoice, type WriteResult,
 } from "@/lib/nutritionData";
 import { servingTotals } from "@/lib/labelScan/servingTotals";
 import { splitServing } from "@/lib/labelScan/splitServing";
 import { linkOptions, mealSpend, NO_MEAL, pickByName, priceToOffer } from "@/lib/savedSpendLinks";
-
-export type NutritionView = "log" | "meals" | "foods";
-
-const TITLES: Record<NutritionView, string> = { log: "Food log", meals: "Saved meals", foods: "Foods" };
 
 const MACROS: Field[] = [
   { name: "cal", label: "Calories", type: "number", optional: true },
@@ -61,18 +62,7 @@ const FOOD_FIELDS: Field[] = [
   ...MACROS,
 ];
 
-const SOURCE_LABEL: Record<FoodSource, string> = { typed: "typed", saved_meal: "saved meal", photo_estimate: "estimate" };
 
-const pct = (v: number, t: number) => `${Math.min(100, t ? (v / t) * 100 : 0)}%`;
-const grams = (n: number | null) => (n == null ? "–" : Number.isInteger(n) ? String(n) : n.toFixed(1));
-
-/** "(450 left)" toward a target, or "(120 over)" past it. Numbers only, no judgment. */
-function remaining(total: number, target: number, fmt: (n: number) => string, unit = "") {
-  const diff = Math.round((target - total) * 10) / 10;
-  return diff >= 0 ? `(${fmt(diff)}${unit} left)` : `(${fmt(-diff)}${unit} over)`;
-}
-const portionText = (e: { portions: number | null; unit: string | null }) =>
-  e.portions == null ? "" : `${grams(e.portions)} ${e.unit ?? "serving"}`;
 
 // ---- Validation (shapes only; the database does all macro math) ----------------
 
@@ -126,9 +116,7 @@ const mealOf = (v: Record<string, unknown>): MealInput => ({
   ...macrosOf(v),
 });
 
-const money = (n: number) => `$${n.toFixed(2)}`;
-
-type SheetState =
+export type SheetState =
   | { kind: "choose" }
   | { kind: "typed"; row?: LogEntry }
   | { kind: "label"; file: File }
@@ -142,15 +130,34 @@ type SheetState =
   | { kind: "meal"; row?: Meal }
   | { kind: "food"; row?: Food };
 
-/** One of Nutrition's three screens: the food log, saved meals or foods. They share one set of data and sheets. */
-export function NutritionScreen({ view }: { view: NutritionView }) {
+/**
+ * Nutrition: Food log, Food library and Trends, as tabs over one set of data and sheets. On its
+ * own pages a tab switch changes the address without reloading; in a group it switches in place.
+ */
+export function NutritionScreen({ tab, show: initialShow = "all", date: dateParam }: { tab: NutritionTab; show?: LibraryShow; date?: string }) {
   const today = logicalToday();
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(() => initialDate(dateParam, today));
+  const [localTab, setLocalTab] = useState(tab);
+  const [show, setShow] = useState(initialShow);
+  const routeTab = nutritionTabOf(usePathname());
+  const current = routeTab ?? localTab;
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const { data, failed, reload } = useNutritionData(date);
   // The label scan reads the photo with Claude: not while the user's AI is off.
   const aiOff = useAiOff() === true;
+
+  const hrefOf = (to: NutritionTab) => nutritionHref(to, { show, date: date === today ? undefined : date });
+  const goTo = (to: NutritionTab) => {
+    if (routeTab) window.history.pushState(null, "", hrefOf(to));
+    else setLocalTab(to);
+  };
+  // Keeps the address on the day and segment shown, so a reload or a shared link lands on them.
+  useEffect(() => {
+    if (!routeTab) return;
+    const href = nutritionHref(routeTab, { show, date: date === today ? undefined : date });
+    if (window.location.pathname + window.location.search !== href) window.history.replaceState(null, "", href);
+  }, [routeTab, show, date, today]);
 
   /** Runs a write, reloads, and reports anything other than a save in plain words. */
   const run = async (write: Promise<WriteResult>, ok?: string) => {
@@ -167,7 +174,7 @@ export function NutritionScreen({ view }: { view: NutritionView }) {
   if (!data) {
     return failed ? (
       <main className="screen">
-        <ScreenHeader title={TITLES[view]} back="/tabs" />
+        <ScreenHeader title="Nutrition" back="/tabs" />
         <p role="alert" className="muted">
           Failed.{" "}
           <button type="button" className="btn btn-sm" onClick={reload}>
@@ -180,7 +187,10 @@ export function NutritionScreen({ view }: { view: NutritionView }) {
     );
   }
 
-  const { entries, days, targets, meals, foods, spends } = data;
+  const { meals, foods, spends } = data;
+
+  /** The one way into adding food: the choose sheet when there are saved meals to pick from, else the typed form. */
+  const openAddFood = () => setSheet(meals.length ? { kind: "choose" } : { kind: "typed" });
 
   /**
    * Saves the meal's details, and its saved-spending link when that changed: one write as far
@@ -264,234 +274,37 @@ export function NutritionScreen({ view }: { view: NutritionView }) {
     await run(nutritionApi.logTyped(l.date, l.name, { cal: t.calories, p: t.protein_g }), done);
   };
   const foodById = new Map(foods.map((f) => [f.id, f]));
-  const usedIn = (f: Food) => meals.filter((m) => m.items.some((i) => i.foodId === f.id)).length;
-  const day = days.find((d) => d.date === date);
-  const loggedDays = new Set(days.map((d) => d.date));
-  const ws = weekStart(date);
-
-  // Week of the selected day, Monday through today at the latest; only logged days count.
-  const weekEnd = addDays(ws, 6) < today ? addDays(ws, 6) : today;
-  const weekRows = days.filter((d) => d.date >= ws && d.date <= weekEnd);
-  const weekTotal = weekRows.reduce((a, d) => a + d.cal, 0);
-  const weekProtein = weekRows.reduce((a, d) => a + d.p, 0);
-  const weekLen = Math.round((fromISO(weekEnd).getTime() - fromISO(ws).getTime()) / 86400000) + 1;
-  const isThisWeek = ws === weekStart(today);
-
 
   return (
     <main className="screen">
-      <ScreenHeader title={TITLES[view]} back="/tabs" right={<><ExportButton tab="nutrition" /><ArchiveButton tab="nutrition" /></>} />
+      <ScreenHeader title="Nutrition" back="/tabs" right={<><ExportButton tab="nutrition" /><ArchiveButton tab="nutrition" /></>} />
       <ArchivedBar tab="nutrition" />
+      <NutritionTabs value={current} onChange={goTo} />
       {notice && (
         <p role={notice.ok ? "status" : "alert"} style={{ color: notice.ok ? "var(--text-2)" : "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>
           {notice.text}
         </p>
       )}
 
-      {view === "log" && (
-        <>
-          <DayPicker date={date} today={today} onChange={setDate} has={loggedDays} />
-
-          <div className="card pad macros">
-            <div className="grid-2" style={{ gap: "var(--s-4)" }}>
-              <div>
-                <div className="macro-head">
-                  <span className="label">
-                    Calories <span className="faint num">{remaining(day?.cal ?? 0, targets.cal, fmtNum)}</span>
-                  </span>
-                </div>
-                <div className="macro-big num">
-                  {fmtNum(day?.cal ?? 0)} <small>/ {fmtNum(targets.cal)}</small>
-                </div>
-                <div className="meter" style={{ marginTop: 8 }}>
-                  <div style={{ width: pct(day?.cal ?? 0, targets.cal) }} />
-                </div>
-              </div>
-              <div>
-                <div className="macro-head">
-                  <span className="label">
-                    Protein <span className="faint num">{remaining(day?.p ?? 0, targets.p, grams, " g")}</span>
-                  </span>
-                </div>
-                <div className="macro-big num">
-                  {grams(day?.p ?? 0)} <small>/ {targets.p} g</small>
-                </div>
-                <div className="meter" style={{ marginTop: 8 }}>
-                  <div style={{ width: pct(day?.p ?? 0, targets.p) }} />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <SummaryStrip
-            grid
-            items={[
-              { label: isThisWeek ? "Week so far" : `Week of ${fmtDay(ws)}`, value: fmtNum(weekTotal), unit: "kcal" },
-              { label: "Days logged", value: weekRows.length, sub: `of ${weekLen}` },
-              { label: "Daily avg", value: weekRows.length ? fmtNum(weekTotal / weekRows.length) : "–", unit: "kcal" },
-              // Same rule as calories: only days with entries count (missing is not zero).
-              { label: "Avg protein", value: weekRows.length ? grams(Math.round((weekProtein / weekRows.length) * 10) / 10) : "–", unit: "g" },
-            ]}
+      <div role="tabpanel" id={`nutrition-${current}-panel`} aria-labelledby={`nutrition-${current}-tab`} className="nutrition-panel">
+        {current === "log" && (
+          <FoodLogView data={data} date={date} today={today} onDate={setDate} open={setSheet} openAddFood={openAddFood} run={run} aiOff={aiOff} />
+        )}
+        {current === "library" && <FoodLibraryView meals={meals} foods={foods} show={show} onShow={setShow} open={setSheet} run={run} />}
+        {current === "trends" && (
+          <TrendsView
+            days={data.days}
+            date={date}
+            today={today}
+            onPickDay={(d) => {
+              setDate(d);
+              if (routeTab) window.history.pushState(null, "", nutritionHref("log", { date: d === today ? undefined : d }));
+              else setLocalTab("log");
+              window.scrollTo({ top: 0 });
+            }}
           />
-
-          <SectionTitle>
-            {date === today ? "Today" : `${fmtDow(date)} ${fmtDay(date)}`}, {entries.length} entries
-          </SectionTitle>
-          <DataTable
-            rows={entries}
-            empty="Nothing logged this day."
-            onAdd={() => setSheet(meals.length ? { kind: "choose" } : { kind: "typed" })}
-            onRowClick={(r) => setSheet(r.portions != null ? { kind: "portions", row: r } : { kind: "typed", row: r })}
-            onDelete={(r) => run(nutritionApi.removeEntry(r.id))}
-            columns={[
-              {
-                key: "name", label: "Food", width: "1fr",
-                render: (r) => (
-                  <>
-                    <div className="cell-main">{r.name}</div>
-                    <div style={{ marginTop: 3, display: "flex", gap: 6, alignItems: "center" }}>
-                      <Tag>{r.source === "typed" && r.portions != null ? "food" : SOURCE_LABEL[r.source]}</Tag>
-                      {r.portions != null && <span className="faint num">× {portionText(r)}</span>}
-                    </div>
-                  </>
-                ),
-              },
-              { key: "cal", label: "kcal", width: "48px", align: "right", render: (r) => fmtNum(r.cal) },
-              { key: "p", label: "P", width: "40px", align: "right", render: (r) => <span className="muted">{grams(r.p)}</span> },
-            ]}
-          />
-
-          {days.length > 0 && (
-            <details className="card archived-acc">
-              <summary>
-                <span className="label">Logged days ({days.length})</span>
-                <IconChevron />
-              </summary>
-              {days.map((d) => (
-                <button
-                  key={d.date}
-                  type="button"
-                  className="row"
-                  aria-current={d.date === date ? "date" : undefined}
-                  onClick={() => {
-                    setDate(d.date);
-                    // Back up to that day's totals and entries.
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                >
-                  <span className="row-label" style={d.date === date ? { color: "var(--accent)", fontWeight: 600 } : undefined}>
-                    {fmtDow(d.date)} {fmtDay(d.date)}
-                  </span>
-                  <span className="num" style={{ fontSize: "var(--t-sm)" }}>
-                    {fmtNum(d.cal)} <span className="faint">/ {fmtNum(d.calTarget)}</span>
-                  </span>
-                  <span className="num muted" style={{ fontSize: "var(--t-sm)", minWidth: 44, textAlign: "right" }}>{grams(d.p)} g</span>
-                </button>
-              ))}
-            </details>
-          )}
-        </>
-      )}
-
-      {view === "meals" && (
-        <DataTable
-          rows={meals}
-          empty="No saved meals."
-          onAdd={() => setSheet({ kind: "meal" })}
-          onRowClick={(r) => setSheet({ kind: "mealHub", meal: r })}
-          onDelete={(r) => run(nutritionApi.removeMeal(r.id))}
-          columns={[
-            {
-              key: "name", label: "Meal", width: "1fr",
-              render: (r) => (
-                <>
-                  <div className="cell-main">{r.name}</div>
-                  <div className="cell-sub">
-                    per {r.unit}
-                    {r.spend ? ` · + ${r.spend.name}${r.spend.amount != null ? ` ${money(r.spend.amount)}` : ""}` : r.price != null && ` · ${money(r.price)}`}
-                    {r.aliases.length > 0 && ` · ${r.aliases.join(", ")}`}
-                  </div>
-                  {r.items.length > 0 && <div className="ing-summary">{itemsSummary(r.items, foodById)}</div>}
-                </>
-              ),
-            },
-            { key: "cal", label: "kcal", width: "44px", align: "right", render: (r) => r.cal },
-            { key: "p", label: "P", width: "36px", align: "right", render: (r) => <span className="muted">{grams(r.p)}</span> },
-            {
-              key: "log", label: "", width: "52px", align: "right",
-              render: (r) => (
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSheet({ kind: "logMeal", meal: r });
-                  }}
-                >
-                  Log
-                </button>
-              ),
-            },
-          ]}
-        />
-      )}
-
-      {view === "foods" && (
-        <DataTable
-          rows={foods}
-          empty="No foods."
-          onAdd={() => setSheet({ kind: "food" })}
-          onRowClick={(r) => setSheet({ kind: "food", row: r })}
-          onDelete={(r) => run(nutritionApi.removeFood(r.id))}
-          columns={[
-            {
-              key: "name", label: "Food", width: "1fr",
-              render: (r) => {
-                const n = usedIn(r);
-                return (
-                  <>
-                    <div className="cell-main">{r.name}</div>
-                    <div className="cell-sub">
-                      per {grams(r.amount)} {r.unit}
-                      {n > 0 && ` · in ${n} meal${n === 1 ? "" : "s"}`}
-                    </div>
-                  </>
-                );
-              },
-            },
-            { key: "cal", label: "kcal", width: "44px", align: "right", render: (r) => r.cal },
-            { key: "p", label: "P", width: "40px", align: "right", render: (r) => <span className="muted">{grams(r.p)}</span> },
-            {
-              key: "log", label: "", width: "52px", align: "right",
-              render: (r) => (
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSheet({ kind: "logFood", food: r });
-                  }}
-                >
-                  Log
-                </button>
-              ),
-            },
-          ]}
-        />
-      )}
-
-      {view === "log" && !aiOff && (
-        <LabelCameraInput className="fab fab-camera" label="Scan a nutrition label" onPhoto={(file) => setSheet({ kind: "label", file })}>
-          <IconCamera size={22} />
-        </LabelCameraInput>
-      )}
-      <Fab
-        onClick={() =>
-          setSheet(view === "meals" ? { kind: "meal" } : view === "foods" ? { kind: "food" } : meals.length ? { kind: "choose" } : { kind: "typed" })
-        }
-      />
+        )}
+      </div>
 
       {sheet?.kind === "choose" && (
         <Sheet title="Add food" onClose={() => setSheet(null)}>
@@ -661,3 +474,4 @@ export function NutritionScreen({ view }: { view: NutritionView }) {
     </main>
   );
 }
+

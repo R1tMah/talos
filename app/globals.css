@@ -965,7 +965,8 @@ html.kb-open .tabbar {
   transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 
-.seg button[aria-pressed="true"] {
+.seg button[aria-pressed="true"],
+.seg button[role="tab"][aria-selected="true"] {
   background: var(--surface-3);
   color: var(--text);
 }

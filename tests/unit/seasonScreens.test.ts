@@ -1,4 +1,4 @@
-// The season back in onboarding, as two screens between Text size and the trackers: where they
+// The season back in onboarding, as two screens between intent and the trackers: where they
 // sit for each device, where a stored "season" step resumes, and Skip for now on both.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -24,7 +24,7 @@ vi.mock("@/components/onboarding/SeasonSkip", () => ({
     return createElement("i", null, "SeasonSkip");
   },
 }));
-for (const step of ["IntentStep", "TextSizeStep", "SeasonIntro", "SeasonStep", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
+for (const step of ["IntentStep", "SeasonIntro", "SeasonStep", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
   vi.doMock(`@/components/onboarding/${step}`, () => ({ [step]: () => createElement("i", null, step) }));
 }
 
@@ -44,22 +44,22 @@ beforeEach(() => {
 });
 
 describe("the season screens in the order", () => {
-  it("come after Text size and before the trackers, intro then form, on both kinds of device, with or without targets", () => {
+  it("come after intent and before the trackers, intro then form, on both kinds of device, with or without targets", () => {
     for (const kind of KINDS) {
       for (const intents of [["shape" as const], ["job" as const], []]) {
         const screens = onboardingScreens(kind, intents);
-        expect(screens.slice(0, 5)).toEqual(["intent", "text_size", "season_intro", "season", "tabs"]);
-        expect(nextScreen("text_size", kind, intents)).toBe("season_intro");
+        expect(screens.slice(0, 4)).toEqual(["intent", "season_intro", "season", "tabs"]);
+        expect(nextScreen("intent", kind, intents)).toBe("season_intro");
         expect(nextScreen("season_intro", kind, intents)).toBe("season");
         expect(nextScreen("season", kind, intents)).toBe("tabs");
       }
     }
   });
-  it("go Back form → intro → Text size, and tabs Back to the form, on both kinds of device", () => {
+  it("go Back form → intro → intent, and tabs Back to the form, on both kinds of device", () => {
     for (const kind of KINDS) {
       expect(previousScreen("tabs", kind, ["shape"])).toBe("season");
       expect(previousScreen("season", kind, ["shape"])).toBe("season_intro");
-      expect(previousScreen("season_intro", kind, ["shape"])).toBe("text_size");
+      expect(previousScreen("season_intro", kind, ["shape"])).toBe("intent");
     }
   });
 });
@@ -72,7 +72,7 @@ describe("a stored season step", () => {
   it("opens on the intro, and on the form only once this visit has moved on to it", () => {
     for (const kind of KINDS) {
       expect(flowScreen("season", kind, false, null)).toBe("season_intro");
-      expect(flowScreen("season", kind, false, null, false, true)).toBe("season");
+      expect(flowScreen("season", kind, false, null, true)).toBe("season");
     }
   });
 });

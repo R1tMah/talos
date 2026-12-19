@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
-import { Segmented } from "@/components/ui";
 import { settingsTextSize, type TextSizeChoice } from "@/lib/settingsTextSize";
 import { deviceKind } from "@/lib/onboarding/deviceKind";
 import { memoryOnboardingStore } from "@/lib/onboarding/memoryOnboardingStore";
@@ -18,7 +17,6 @@ import { OnboardingFlow } from "./OnboardingFlow";
 
 const LABELS: Record<OnboardingScreen, string> = {
   intent: "Intent",
-  text_size: "Text size",
   season_intro: "Let's make a season",
   season: "Define your season",
   tabs: "Trackers and dashboard",
@@ -65,11 +63,6 @@ export function OnboardingPreview() {
     if (!onboardingScreens(k, ["shape"]).includes(start)) setStart(start === "laptop" ? "phone" : start === "phone" ? "laptop" : "intent");
   };
 
-  const pickTextSize = (s: TextSizeChoice) => {
-    setTextSize(s);
-    settingsTextSize.setDom(s);
-  };
-
   return (
     <>
       <div className="card ob-preview-bar" role="region" aria-label="Onboarding preview">
@@ -81,7 +74,6 @@ export function OnboardingPreview() {
             </button>
           ))}
         </div>
-        <Segmented options={settingsTextSize.options} value={textSize} onChange={pickTextSize} />
         <label className="row" style={{ padding: 0 }}>
           <span className="row-label">Start at</span>
           <select className="row-select" value={start} onChange={(e) => setStart(e.target.value as OnboardingScreen)}>

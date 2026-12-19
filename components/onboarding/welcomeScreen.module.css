@@ -2,8 +2,8 @@
   box-sizing: border-box;
   display: grid;
   place-items: center;
-  min-height: 100dvh;
-  padding: calc(var(--safe-t) + var(--s-8)) max(var(--gutter), env(safe-area-inset-right))
+  min-height: calc(100dvh - var(--safe-t) - var(--tap));
+  padding: var(--s-4) max(var(--gutter), env(safe-area-inset-right))
     calc(var(--safe-b) + var(--s-8)) max(var(--gutter), env(safe-area-inset-left));
   background: var(--bg);
 }

@@ -6228,10 +6228,3 @@ html.staging {
 .group-strip-title { flex: 1; margin: 0; font-size: var(--t-md, 1.1rem); overflow-wrap: anywhere; }
 
 /* While editing the dashboard, a hidden tracker goes back to either section. */
-.hidden-tracker-restore {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--s-2);
-  padding-block: var(--s-1);
-}

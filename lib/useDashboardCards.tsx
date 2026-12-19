@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { isValidElement, useCallback, useMemo, type ReactNode } from "react";
+import { CardMenu } from "@/components/CardMenu";
 import { GroupCard } from "@/components/GroupCard";
 import { GroupIcon } from "@/components/GroupIcon";
 import { IconChevron } from "@/components/Icons";
@@ -9,6 +10,7 @@ import { LoadFailed } from "@/components/LoadFailed";
 import { StatCard } from "@/components/StatCard";
 import { useArchivedTabs } from "./archivedTabs";
 import { cardAvailable } from "./cardAvailable";
+import type { CardMenuItem } from "./CardMenuItem";
 import { cardOwnKeys } from "./cardOwnKeys";
 import { customJournalCard } from "./customJournalCard";
 import { fmtNum } from "./date";
@@ -161,7 +163,7 @@ export function useDashboardCards() {
   // Whether this account has a card at all, for the first-load grouping (archived cards still go in their group).
   const canHave = useCallback((id: string) => cardAvailable(id, owner, features), [owner, features]);
 
-  function renderHiddenTrackers(restore: (tab: string, to: "main" | "once") => void, editing: boolean) {
+  function renderHiddenTrackers(menuOf: (tab: string) => CardMenuItem[], editing: boolean) {
     return (
       <>
         {/* A failed archive read says so rather than pass for "none archived". */}
@@ -177,23 +179,12 @@ export function useDashboardCards() {
               <span className="label">Hidden trackers ({archivedTabs.length})</span>
               <IconChevron />
             </summary>
-            <p className="muted">These trackers are archived. Your history stays, but Chat won&rsquo;t log new entries here.{editing && " Bring one back to either section."}</p>
+            <p className="muted">These trackers are archived. Your history stays, but Chat won&rsquo;t log new entries here.{editing && " Use ⋯ to bring one back."}</p>
             {archivedTabs.map((t) => (
               <div key={t.key} className="row">
                 <span className="row-label">{t.label}</span>
                 {editing ? (
-                  <span className="hidden-tracker-restore">
-                    <button type="button" className="btn btn-sm" aria-label={`Move ${t.label} to Dashboard`}
-                      disabled={dash.saving}
-                      onClick={() => restore(t.key, "main")}>
-                      Dashboard
-                    </button>
-                    <button type="button" className="btn btn-sm" aria-label={`Move ${t.label} to Once in a while`}
-                      disabled={dash.saving}
-                      onClick={() => restore(t.key, "once")}>
-                      Once in a while
-                    </button>
-                  </span>
+                  <CardMenu title={t.label} items={menuOf(t.key)} disabled={dash.saving} />
                 ) : (
                   <Link prefetch={false} href={t.href} className="hidden-tracker-link" aria-label={`Open ${t.label}`}><IconChevron /></Link>
                 )}

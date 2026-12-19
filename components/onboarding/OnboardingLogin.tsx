@@ -34,6 +34,7 @@ export function OnboardingLogin() {
   const [next, setNext] = useState("/");
   const [error, setError] = useState<string | null>(null);
   const focusAfterWelcome = useRef(false);
+  const [dir, setDir] = useState<"next" | "prev">();
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -83,12 +84,14 @@ export function OnboardingLogin() {
 
   const go = (to: View) => {
     focusAfterWelcome.current = true;
+    setDir("next");
     setHistory((h) => [...h, view]);
     setView(to);
   };
   const back = history.length
     ? () => {
         focusAfterWelcome.current = true;
+        setDir("prev");
         setView(history[history.length - 1]);
         setHistory((h) => h.slice(0, -1));
       }
@@ -96,17 +99,24 @@ export function OnboardingLogin() {
 
   if (view.kind === "welcome") return <WelcomeScreen onStart={() => go(view.registration)} onSignIn={() => go(view.signIn)} />;
   if (view.kind === "loading") return <PageSkeleton />;
-  if (view.kind === "install") return <InstallScreen device={view.device} onBack={back} onContinue={() => go({ kind: "signup", installDevice: view.device !== "desktop" ? view.device : undefined })} />;
+  if (view.kind === "install")
+    return (
+      <div key="install" className="ob-step" data-dir={dir}>
+        <InstallScreen device={view.device} onBack={back} onContinue={() => go({ kind: "signup", installDevice: view.device !== "desktop" ? view.device : undefined })} />
+      </div>
+    );
   const installDevice = view.installDevice;
   return (
-    <SignupScreen
-      googleFirst={googleFirst}
-      next={next}
-      signIn={view.signIn}
-      initialError={error}
-      onBack={back}
-      onSwitch={() => setView({ ...view, signIn: !view.signIn })}
-      onInstall={installDevice ? () => go({ kind: "install", device: installDevice }) : undefined}
-    />
+    <div key="signup" className="ob-step" data-dir={dir}>
+      <SignupScreen
+        googleFirst={googleFirst}
+        next={next}
+        signIn={view.signIn}
+        initialError={error}
+        onBack={back}
+        onSwitch={() => setView({ ...view, signIn: !view.signIn })}
+        onInstall={installDevice ? () => go({ kind: "install", device: installDevice }) : undefined}
+      />
+    </div>
   );
 }

@@ -78,7 +78,7 @@ export function HealthBranch({ setup, tabsOn, save, onboarding, fromAfter = fals
     setDir(d);
     setAt(next);
     window.scrollTo({ top: 0 });
-    return persist(onboarding ? { ...changes, status: "in_progress", screen: next } : changes);
+    if (onboarding) persist({ ...changes, status: "in_progress", screen: next });
   };
 
   const leave = async (changes: Partial<HealthSetup>, then: () => void) => {
@@ -115,9 +115,9 @@ export function HealthBranch({ setup, tabsOn, save, onboarding, fromAfter = fals
     if (navRef) navRef.current = { back, skip };
   });
 
-  const continueButton = (onClick: () => void, disabled = false) => (
+  const continueButton = (onClick: () => void, disabled = false, label = !onboarding && at === screens[screens.length - 1] ? "Done" : "Continue") => (
     <button type="button" className="btn btn-primary btn-block" onClick={onClick} disabled={busy || disabled}>
-      {busy ? "Saving…" : !onboarding && at === screens[screens.length - 1] ? "Done" : "Continue"}
+      {busy ? "Saving…" : label}
     </button>
   );
 
@@ -134,7 +134,7 @@ export function HealthBranch({ setup, tabsOn, save, onboarding, fromAfter = fals
         {at === "intro" && (
           <>
             <p className="ob-note">Set up only the health trackers you use: what you want to track, then a target or two if you want them. You can change all of it in Settings.</p>
-            {continueButton(() => forward())}
+            {continueButton(() => forward(), false, "Quick setup")}
             <button type="button" className="btn btn-block" disabled={busy} onClick={() => leave({ status: "later", screen: null }, onDone)}>
               Configure later
             </button>

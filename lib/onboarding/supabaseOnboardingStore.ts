@@ -1,8 +1,9 @@
 "use client";
 
 import type { Json } from "@/lib/database.types";
-import type { HealthSetup } from "@/lib/health/HealthSetup";
 import { NO_HEALTH_SETUP } from "@/lib/health/NO_HEALTH_SETUP";
+import { readHealthSetup } from "@/lib/health/readHealthSetup";
+import { saveHealthSetup } from "@/lib/health/saveHealthSetup";
 import { createClient } from "@/utils/supabase/client";
 import { entriesSince } from "./entriesSince";
 import { resumeStep } from "./resumeStep";
@@ -38,23 +39,6 @@ async function save(changes: Changes): Promise<void> {
   if (error || out?.status !== "saved") throw failed(Object.keys(changes).join(", "), error ?? out?.detail);
 }
 
-/**
- * The caller's health setup (20261219100000_health_setup). Any failed read, the table not being
- * there yet included (staging gets this code and that migration at nearly the same time), is
- * nothing saved: onboarding then treats health setup as not started, and Settings opens it empty.
- */
-async function readHealth(): Promise<HealthSetup> {
-  const { data, error } = await createClient().from("health_setup").select("status, screen, focus, direction, pace").maybeSingle();
-  if (error || !data) return NO_HEALTH_SETUP;
-  return {
-    status: data.status as HealthSetup["status"],
-    screen: data.screen as HealthSetup["screen"],
-    focus: data.focus as HealthSetup["focus"],
-    direction: data.direction as HealthSetup["direction"],
-    pace: data.pace === null ? null : Number(data.pace),
-  };
-}
-
 export const supabaseOnboardingStore: OnboardingStore = {
   async getState() {
     const db = createClient();
@@ -62,7 +46,7 @@ export const supabaseOnboardingStore: OnboardingStore = {
     if (!auth.session) return SIGNED_OUT;
     // Every column, so this still reads before 20261213120000_onboarding_devices and
     // 20261213180000_onboarding_intent add theirs: they then default to none.
-    const [{ data, error }, health] = await Promise.all([db.from("onboarding").select("*").maybeSingle(), readHealth().catch(() => NO_HEALTH_SETUP)]);
+    const [{ data, error }, health] = await Promise.all([db.from("onboarding").select("*").maybeSingle(), readHealthSetup()]);
     if (error) throw error;
     if (data) {
       return {
@@ -110,9 +94,5 @@ export const supabaseOnboardingStore: OnboardingStore = {
   tickChecklist: (items) => save({ checklist_tick: items }),
   dismissChecklist: (dismissed) => save({ checklist_dismissed: dismissed }),
   dismissSeasonBanner: (dismissed) => save({ season_banner_dismissed: dismissed }),
-  async saveHealth(changes) {
-    const { data, error } = await createClient().rpc("save_health_setup", { p_changes: changes as Json });
-    const out = data as { status?: string; detail?: string } | null;
-    if (error || out?.status !== "saved") throw failed("health setup", error ?? out?.detail);
-  },
+  saveHealth: saveHealthSetup,
 };

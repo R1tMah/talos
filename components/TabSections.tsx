@@ -1,7 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { GroupIcon } from "@/components/GroupIcon";
 import { IconChevron } from "@/components/Icons";
+import { TRACKER_INFO } from "@/lib/TRACKER_INFO";
 import { tabLabel, type TabKey } from "@/lib/tabs";
 import { useIsOwner } from "@/lib/useIsOwner";
 import { visibleTabSections } from "@/lib/visibleTabSections";
@@ -9,14 +11,16 @@ import { visibleTabSections } from "@/lib/visibleTabSections";
 /**
  * The hideable tabs as accordions, one per section, each closed until tapped and saying how many
  * of its tabs are on. `extra` adds rows to a section by title (onboarding's always-on Weight and
- * Nutrition under Health). The caller decides what a switch does. The owner's own tabs
- * (lib/ownerOnlyTabs.ts) are listed for the owner alone.
+ * Nutrition under Health). Each row shows the tracker's icon and what it keeps (TRACKER_INFO), and
+ * `note` can add a line under that (onboarding's "Suggested for …"). The caller decides what a switch
+ * does. The owner's own tabs (lib/ownerOnlyTabs.ts) are listed for the owner alone.
  */
 export function TabSections({
   isOn,
   onToggle,
   disabled = false,
   value,
+  note,
   extra = {},
   className = "card list archived-acc",
 }: {
@@ -25,6 +29,7 @@ export function TabSections({
   disabled?: boolean;
   /** Text beside a switch ("Shown", "Archived"), if any. */
   value?: (on: boolean) => string;
+  note?: (key: TabKey) => string | null;
   extra?: Record<string, { rows: ReactNode; count: number }>;
   className?: string;
 }) {
@@ -48,9 +53,15 @@ export function TabSections({
             {s.keys.map((key) => {
               const label = tabLabel(key);
               const shown = isOn(key);
+              const extraLine = note?.(key);
               return (
-                <div key={key} className="row">
-                  <span className="row-label">{label}</span>
+                <div key={key} className="row tracker-row">
+                  <span className="tracker-row-icon"><GroupIcon name={TRACKER_INFO[key].icon} size={20} /></span>
+                  <span className="row-label tracker-row-text">
+                    <span>{label}</span>
+                    <span className="tracker-row-desc">{TRACKER_INFO[key].description}</span>
+                    {extraLine && <span className="tracker-row-note">{extraLine}</span>}
+                  </span>
                   {value && <span className="row-value">{value(shown)}</span>}
                   <button
                     type="button"

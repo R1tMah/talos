@@ -3,9 +3,8 @@ import { intentTabs } from "./intentTabs";
 
 /**
  * The tabs step's picks on arrival. A return shows what was picked last time. A first visit
- * starts from what the answers to "What brings you here?" turn on, which is nothing for
- * "Something else" alone (or when no answers were saved, since Weight, Nutrition and Long Term
- * are always on).
+ * starts from what the chosen areas turn on, which is nothing for "Something else" alone (or when
+ * no areas were saved). Only these two arguments count: never the season's writing.
  */
 export function startingPicks(saved: readonly string[], intents: readonly string[] = []): string[] {
   const from = saved.length ? saved : intents.length ? intentTabs(intents) : [];

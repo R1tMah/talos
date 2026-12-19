@@ -505,26 +505,72 @@
   min-width: 0;
 }
 
-/* "What brings you here?": the checklist's round ticks, as buttons that toggle. */
-.ob-intents li {
-  display: block;
+/* The areas: a card each, icon, name and what it turns on, ticked when picked. */
+.ob-intents {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
 }
 
 .ob-intent {
   display: grid;
-  grid-template-columns: 22px 1fr;
+  grid-template-columns: 40px 1fr 22px;
   align-items: center;
   gap: var(--s-3);
   width: 100%;
-  padding: var(--s-2) 0;
-  background: none;
-  border: 0;
+  min-height: var(--tap);
+  padding: var(--s-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
   color: var(--text);
   text-align: left;
+  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
 }
 
-.ob-intents li[data-done] .ob-checklist-text {
-  color: var(--text);
+.ob-intents li[data-done] .ob-intent {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.ob-intents li[data-done] .ob-tick {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.ob-intent-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ob-intents li[data-done] .ob-intent-icon {
+  color: var(--accent);
+}
+
+.ob-intent-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ob-intent-label {
+  font-size: var(--t-md);
+  font-weight: 600;
+}
+
+.ob-intent-desc {
+  font-size: var(--t-sm);
+  color: var(--text-2);
 }
 
 /* The last screen's button: the end of setup, so larger than an ordinary step's. */

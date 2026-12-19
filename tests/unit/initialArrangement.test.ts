@@ -44,6 +44,31 @@ describe("initialArrangement", () => {
     expect(main).not.toContain(groupCardId(seeded().groups.find((g) => g.name === "Weight")!.id));
   });
 
+  it("Health & fitness with Runs switched on: Weight, Nutrition, Lifts and Runs each get their own card", () => {
+    const on = [...startingPicks([], ["shape"]), "runs"];
+    expect(on.length).toBe(4);
+    const d = arranged(on);
+    for (const card of ["weight", "lifts", "runs"]) expect(groupOf(d, card), card).toBeNull();
+    // Nutrition's card is its own three, the one tracker's cards kept together.
+    expect(d.groups.map((g) => g.name)).not.toContain("Weight");
+    expect(d.groups.find((g) => g.name === "Nutrition")?.memberIds).toEqual(["nutrition", "meals", "foods"]);
+    expect(sectionsWith(d.order, d.groups).main).toEqual(expect.arrayContaining(["weight", "lifts", "runs"]));
+  });
+
+  it("every area: related trackers share a card, Weight and Lifts still apart", () => {
+    const d = arranged(startingPicks([], ["shape", "job", "journal", "habits", "other"]));
+    expect(groupOf(d, "weight")).toBeNull();
+    expect(groupOf(d, "lifts")).toBeNull();
+    const recruiting = groupOf(d, "applications");
+    expect(recruiting).not.toBeNull();
+    expect(groupOf(d, "callbacks")).toBe(recruiting);
+    expect(groupOf(d, "leetcode")).toBe(recruiting);
+    // A beta account's Journals group would hold Personal alone, so seeding never makes it.
+    expect(names(seeded())).not.toContain("Journals");
+    expect(d.groups.find((g) => g.name === "Nutrition")?.memberIds).toEqual(["nutrition", "meals", "foods"]);
+    expect(d.groups).toEqual(seeded().groups.filter((g) => g.name !== "Weight"));
+  });
+
   it("few trackers: a group that would show one card alone comes apart", () => {
     const d = arranged(["weight", "chess"]);
     expect(groupOf(d, "weight")).toBeNull();

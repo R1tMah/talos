@@ -27,7 +27,7 @@ import { ungroupDraftGroup } from "@/lib/ungroupDraftGroup";
 export function initialArrangement(draft: DashboardDraft, among: readonly string[], canHave: (card: string) => boolean, customJournalIds: readonly string[] = []): DashboardDraft {
   const archived = new Set(draft.archived);
   const picks = among.filter((t) => !archived.has(t));
-  // Each answer to "What brings you here?" turns on at most three trackers (INTENT_OPTIONS), so four
+  // Each area of life turns on at most three trackers (INTENT_OPTIONS), so four
   // is one area of life plus one more; two answers (six) are already the "many trackers across
   // several areas" that groups are for.
   const few = picks.length <= 4;

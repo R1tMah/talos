@@ -9,6 +9,7 @@ import { flipScrollTarget } from "@/lib/onboarding/flipScrollTarget";
 import { initialArrangement } from "@/lib/onboarding/initialArrangement";
 import { pickAnnouncement } from "@/lib/onboarding/pickAnnouncement";
 import { startingPicks } from "@/lib/onboarding/startingPicks";
+import { suggestedFor } from "@/lib/onboarding/suggestedFor";
 import { tabsOn } from "@/lib/onboarding/tabsOn";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { tabLabel } from "@/lib/tabs";
@@ -135,6 +136,7 @@ export function DashboardStep({ saved, intents, onDone, onDirty }: {
                     setSaid(pickAnnouncement(tabLabel(key), !on));
                   }}
                   disabled={busy || dash.saving}
+                  suggestedFor={(key) => suggestedFor(key, intents)}
                 />
               ) : archivedFailed ? (
                 <LoadFailed onRetry={reloadArchived} />

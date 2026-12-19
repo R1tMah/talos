@@ -5,6 +5,8 @@ import { dashboardSections } from "@/lib/dashboardSections";
 import { customJournalOf } from "@/lib/customJournalCard";
 import { groupableCard } from "@/lib/groupableCards";
 import { useSeedGroups } from "@/lib/useSeedGroups";
+import { tabLabel, type TabKey } from "@/lib/tabs";
+import { unarchiveGroupChoices } from "@/lib/unarchiveGroupChoices";
 import { groupIdOf } from "@/lib/groupIdOf";
 import type { TrackerGroup } from "@/lib/trackerGroup";
 import type { DashboardDraft } from "@/lib/dashboardDraft";
@@ -19,6 +21,7 @@ import { DashboardEditBar } from "./DashboardEditBar";
 import { DashboardEditGrid } from "./DashboardEditGrid";
 import { GroupSheet } from "./GroupSheet";
 import { IconChevron } from "./Icons";
+import { UnarchiveGroupSheet } from "./UnarchiveGroupSheet";
 
 type CardProps = { title: string; icon: ReactNode; compact?: boolean };
 
@@ -56,6 +59,7 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
   hosted?: { start?: (saved: DashboardDraft) => DashboardDraft };
 }) {
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [restored, setRestored] = useState<string | null>(null);
   const seeding = useSeedGroups({ ready: seed.ready, off: seed.off, order: dash.order, groups, customJournalIds, canHave: seed.canHave, replaceOrder: dash.replaceOrder, reloadGroups });
   const draft = dash.draft;
   const shownGroups = dash.view?.groups ?? groups ?? [];
@@ -167,7 +171,19 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
       {renderHidden((tab, to) => {
         dash.setArchived(tab, false);
         if (to === "once") dash.moveTo(tab, "once");
+        if (unarchiveGroupChoices(tab, shownGroups).length) setRestored(tab);
       }, !!draft)}
+      {restored && (
+        <UnarchiveGroupSheet
+          label={tabLabel(restored as TabKey)}
+          groups={unarchiveGroupChoices(restored, shownGroups)}
+          onPick={groupId => {
+            if (groupId) dash.addTabToGroup(restored, groupId);
+            setRestored(null);
+          }}
+          onClose={() => setRestored(null)}
+        />
+      )}
       {sheet && "stats" in sheet && (
         <CardStatsSheet
           card={sheet.stats}

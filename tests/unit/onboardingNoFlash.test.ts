@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Moving on paints only the screen being left and then the next one. Setting the sub-screen
 // before the new step was reread painted the old step's other screen in between: the intent
-// screen between text size and season, the season intro between the form and the dashboard,
+// season intro between the form and the dashboard,
 // the dashboard between targets and the last screen.
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -21,7 +21,7 @@ const held = vi.hoisted(() => ({ on: false, release: () => {} }));
 vi.mock("@/lib/onboarding/useOnboardingActions", () => ({ useOnboardingActions: () => ({ preview: false, store: store.current, setTimezone: async () => {} }) }));
 vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({ auth: {}, rpc: () => new Promise(() => {}) }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
-for (const step of ["IntentStep", "TextSizeStep", "SeasonIntro", "SeasonStep", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
+for (const step of ["IntentStep", "SeasonIntro", "SeasonStep", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
   vi.doMock(`@/components/onboarding/${step}`, () => ({
     [step]: ({ onDone }: { onDone: () => Promise<void> }) => {
       done.current = onDone;
@@ -53,7 +53,7 @@ afterEach(() => {
 
 describe("moving on in onboarding", () => {
   it.each([
-    ["text_size", ["TextSizeStep", "SeasonIntro"]],
+    ["intent", ["IntentStep", "SeasonIntro"]],
     ["season", ["SeasonStep", "DashboardStep"]],
     ["targets", ["TargetsStep", "NotificationsStep"]],
   ] as const)("from %s paints no screen in between", async (screen, expected) => {

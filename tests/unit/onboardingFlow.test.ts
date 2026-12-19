@@ -18,7 +18,7 @@ vi.doMock("@/components/onboarding/SeasonStep", () => ({
     return createElement("i", null, "SeasonStep");
   },
 }));
-for (const step of ["IntentStep", "TextSizeStep", "SeasonIntro", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
+for (const step of ["IntentStep", "SeasonIntro", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
   vi.doMock(`@/components/onboarding/${step}`, () => ({ [step]: () => createElement("i", null, step) }));
 }
 
@@ -39,24 +39,24 @@ const renderAt = async (screen: "season", kind: "phone" | "computer") => {
 };
 
 describe("which screen each device gets", () => {
-  it("a phone turns on notifications at step 7 and finishes on laptop extras at step 8", async () => {
+  it("a phone turns on notifications at step 6 and finishes on laptop extras at step 7", async () => {
     const n = await render("notifications", "phone");
     expect(n).toContain("<i>NotificationsStep</i>");
-    expect(n).toContain('aria-label="Step 7 of 8"');
+    expect(n).toContain('aria-label="Step 6 of 7"');
     const l = await render("finish", "phone");
     expect(l).toContain("<i>FinishOnLaptopStep</i>");
-    expect(l).toContain('aria-label="Step 8 of 8"');
+    expect(l).toContain('aria-label="Step 7 of 7"');
   });
-  it("a computer finishes on laptop tools at step 7 of 7", async () => {
+  it("a computer finishes on laptop tools at step 6 of 6", async () => {
     const p = await render("finish", "computer");
     expect(p).toContain("<i>PhoneStep</i>");
-    expect(p).toContain('aria-label="Step 7 of 7"');
+    expect(p).toContain('aria-label="Step 6 of 6"');
   });
   it("opens on What brings you here? for a new user, with no Back, on both kinds of device", async () => {
     for (const kind of ["phone", "computer"] as const) {
       const html = await render("intent", kind);
       expect(html).toContain("<i>IntentStep</i>");
-      expect(html).toContain(`aria-label="Step 1 of ${kind === "phone" ? 8 : 7}"`);
+      expect(html).toContain(`aria-label="Step 1 of ${kind === "phone" ? 7 : 6}"`);
       expect(html).not.toContain("ob-back");
     }
   });
@@ -68,7 +68,7 @@ describe("which screen each device gets", () => {
       expect(html).not.toContain("TALOS</span>");
       expect(html).toContain(">Skip for now</button>");
       expect(html).toContain("ob-back");
-      expect(html).toContain('aria-label="Step 3 of');
+      expect(html).toContain('aria-label="Step 2 of');
     }
   });
   it("gives the season form Back and Skip for now, and the draft the flow holds", async () => {
@@ -77,7 +77,7 @@ describe("which screen each device gets", () => {
       expect(html).toContain("<i>SeasonStep</i>");
       expect(html).toContain("ob-back");
       expect(html).toContain(">Skip for now</button>");
-      expect(html).toContain('aria-label="Step 4 of');
+      expect(html).toContain('aria-label="Step 3 of');
       expect(seasonProps.current?.draft).toMatchObject({ name: "", ends: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), mode: "free", freeText: "" });
       expect(typeof seasonProps.current?.onDraft).toBe("function");
     }

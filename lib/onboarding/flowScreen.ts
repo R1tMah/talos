@@ -13,10 +13,10 @@ import type { DeviceKind, OnboardingStep } from "./types";
  * "notifications" on a computer comes from the old order: a computer has no notifications step,
  * so it goes straight to the computer setup / phone QR screen ("phone").
  */
-export function flowScreen(step: OnboardingStep, kind: DeviceKind, targets: boolean, _loggedAt: string | null, textSize = false, seasonForm = false): OnboardingScreen | undefined {
+export function flowScreen(step: OnboardingStep, kind: DeviceKind, targets: boolean, _loggedAt: string | null, seasonForm = false): OnboardingScreen | undefined {
   switch (step) {
     case "intent":
-      return textSize ? "text_size" : "intent";
+      return "intent";
     case "season":
       return seasonForm ? "season" : "season_intro";
     case "tabs":

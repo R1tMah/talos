@@ -12,6 +12,7 @@ import { safeNext } from "@/lib/safeNext";
 import { createClient } from "@/utils/supabase/client";
 import { InstallScreen } from "./InstallScreen";
 import { SignupScreen } from "./SignupScreen";
+import { OnboardingTextSize } from "./OnboardingTextSize";
 import { WelcomeScreen } from "./WelcomeScreen";
 
 type SignupView = { kind: "signup"; installDevice?: Exclude<Device, "installed" | "desktop">; signIn?: boolean };
@@ -97,26 +98,34 @@ export function OnboardingLogin() {
       }
     : undefined;
 
-  if (view.kind === "welcome") return <WelcomeScreen onStart={() => go(view.registration)} onSignIn={() => go(view.signIn)} />;
-  if (view.kind === "loading") return <PageSkeleton />;
-  if (view.kind === "install")
-    return (
-      <div key="install" className="ob-step" data-dir={dir}>
-        <InstallScreen device={view.device} onBack={back} onContinue={() => go({ kind: "signup", installDevice: view.device !== "desktop" ? view.device : undefined })} />
-      </div>
-    );
-  const installDevice = view.installDevice;
+  const installDevice = view.kind === "signup" ? view.installDevice : undefined;
+
   return (
-    <div key="signup" className="ob-step" data-dir={dir}>
-      <SignupScreen
-        googleFirst={googleFirst}
-        next={next}
-        signIn={view.signIn}
-        initialError={error}
-        onBack={back}
-        onSwitch={() => setView({ ...view, signIn: !view.signIn })}
-        onInstall={installDevice ? () => go({ kind: "install", device: installDevice }) : undefined}
-      />
-    </div>
+    <>
+      <header className="ob-auth-header">
+        <OnboardingTextSize />
+      </header>
+      {view.kind === "welcome" ? (
+        <WelcomeScreen onStart={() => go(view.registration)} onSignIn={() => go(view.signIn)} />
+      ) : view.kind === "loading" ? (
+        <PageSkeleton />
+      ) : view.kind === "install" ? (
+        <div key="install" className="ob-step" data-dir={dir}>
+          <InstallScreen device={view.device} onBack={back} onContinue={() => go({ kind: "signup", installDevice: view.device !== "desktop" ? view.device : undefined })} />
+        </div>
+      ) : (
+        <div key="signup" className="ob-step" data-dir={dir}>
+          <SignupScreen
+            googleFirst={googleFirst}
+            next={next}
+            signIn={view.signIn}
+            initialError={error}
+            onBack={back}
+            onSwitch={() => setView({ ...view, signIn: !view.signIn })}
+            onInstall={installDevice ? () => go({ kind: "install", device: installDevice }) : undefined}
+          />
+        </div>
+      )}
+    </>
   );
 }

@@ -191,7 +191,7 @@
   background: linear-gradient(160deg, #3d1a78, #0f0b20);
   font-family: var(--font-wordmark);
   font-weight: 700;
-  font-size: 20px;
+  font-size: 1.25rem;
   color: var(--holo-2);
 }
 
@@ -213,7 +213,7 @@
 
 /* Signup */
 .ob-code {
-  font-size: 28px !important;
+  font-size: 1.75rem !important;
   letter-spacing: 0.4em;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -825,4 +825,88 @@ body:has(.ob-preview-bar) .ob-continue-bar {
   flex-direction: column;
   gap: var(--s-2);
   margin-top: var(--s-4);
+}
+
+.ob-auth-header {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--safe-t) max(var(--gutter), env(safe-area-inset-right)) 0;
+}
+
+.ob-auth-header + .ob-step .screen {
+  padding-top: var(--s-2);
+}
+
+.ob-top:has(> .ob-text-size) {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  column-gap: var(--s-2);
+}
+
+.ob-top:has(> .ob-text-size) > * {
+  grid-row: 1;
+}
+
+.ob-top:has(> .ob-text-size) > .ob-back {
+  grid-column: 1;
+}
+
+.ob-top > .ob-text-size {
+  grid-column: 4;
+}
+
+.ob-text-size {
+  position: relative;
+  color: var(--text);
+  text-align: start;
+}
+
+/* The open disclosure sits above the dashboard step's sticky controls. */
+.ob-text-size[open] {
+  z-index: 5;
+}
+
+.ob-text-size > summary {
+  display: grid;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  place-items: center;
+  color: var(--text-2);
+  font-size: var(--t-md);
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+
+.ob-text-size > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ob-text-size-options {
+  position: absolute;
+  inset-inline-end: 0;
+  inline-size: max-content;
+  min-inline-size: 0;
+  max-inline-size: calc(100vw - 2 * var(--gutter));
+  margin: 0;
+  padding: var(--s-2);
+  background: var(--surface);
+}
+
+.ob-text-size-options legend {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ob-text-size-options > label {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding-inline: var(--s-2);
+  min-block-size: var(--tap);
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }

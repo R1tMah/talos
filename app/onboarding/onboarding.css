@@ -826,3 +826,27 @@ body:has(.ob-preview-bar) .ob-continue-bar {
   gap: var(--s-2);
   margin-top: var(--s-4);
 }
+
+/* Health setup (HealthBranch), in onboarding and Settings: its own step count above each heading,
+   and a line under each answer to "What do you want to track?". */
+.ob-health-step {
+  margin: 0;
+  font-size: var(--t-xs);
+  color: var(--text-2);
+}
+
+.ob-health h2:focus {
+  outline: none;
+}
+
+.ob-health h2:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ob-health-desc {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--t-xs);
+  color: var(--text-2);
+}

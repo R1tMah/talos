@@ -12,7 +12,7 @@ export function WeightDirectionPanel({ value, pace, onChange }: {
 }) {
   const moving = value === "lose" || value === "gain";
   return (
-    <div className="form">
+    <div style={{ display: "grid", gap: "var(--s-3)" }}>
       <Segmented
         options={[
           { value: "lose", label: "Lose" },

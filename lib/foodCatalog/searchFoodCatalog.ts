@@ -3,9 +3,13 @@ import { parseUsdaFoods } from "./parseUsdaFoods";
 
 export async function searchFoodCatalog(query: string, type: "branded" | "generic") {
   const key = process.env.USDA_FDC_API_KEY;
-  if (!key) throw new Error("USDA food search is not configured.");
+  if (!key?.trim()) {
+    console.warn("[food-catalog] USDA search: key missing or blank");
+    throw new Error("USDA food search is not configured.");
+  }
   const endpoint = new URL("https://api.nal.usda.gov/fdc/v1/foods/search");
   endpoint.searchParams.set("api_key", key);
+  const signal = AbortSignal.timeout(7000);
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -14,11 +18,20 @@ export async function searchFoodCatalog(query: string, type: "branded" | "generi
       dataType: type === "branded" ? ["Branded"] : ["Foundation", "SR Legacy", "Survey (FNDDS)"],
       pageSize: 30,
     }),
-    signal: AbortSignal.timeout(7000),
+    signal,
     cache: "no-store",
+  }).catch(() => {
+    console.warn(signal.aborted ? "[food-catalog] USDA search: timeout" : "[food-catalog] USDA search: transport error");
+    throw new Error("USDA food search is unavailable.");
   });
-  if (!response.ok) throw new Error("USDA food search is unavailable.");
-  const { foods } = await response.json();
-  if (!Array.isArray(foods)) throw new Error("Invalid USDA search response.");
-  return rankCatalogFoods(query, parseUsdaFoods(foods)).slice(0, 15);
+  if (!response.ok) {
+    console.warn("[food-catalog] USDA search: HTTP %d", response.status);
+    throw new Error("USDA food search is unavailable.");
+  }
+  const payload = await response.json().catch(() => null);
+  if (!Array.isArray(payload?.foods)) {
+    console.warn(signal.aborted ? "[food-catalog] USDA search: timeout" : "[food-catalog] USDA search: invalid response");
+    throw new Error("Invalid USDA search response.");
+  }
+  return rankCatalogFoods(query, parseUsdaFoods(payload.foods)).slice(0, 15);
 }

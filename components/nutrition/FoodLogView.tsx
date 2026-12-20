@@ -37,7 +37,14 @@ export function FoodLogView({
       <DayPicker date={date} today={today} onChange={onDate} has={new Set(days.map((d) => d.date))} />
 
       <section className="card pad nl-summary" aria-label="Totals">
-        <DaySummary date={date} today={today} totals={dayTotals(entries)} targets={targets} />
+        <DaySummary
+          date={date}
+          today={today}
+          totals={dayTotals(entries)}
+          targets={targets}
+          macroTargets={data.macroTargets}
+          missingMacros={{ carbs: entries.some((entry) => entry.carbs == null), fat: entries.some((entry) => entry.fat == null) }}
+        />
         <WeekSummary week={weekSummary(days, date, today)} />
       </section>
 

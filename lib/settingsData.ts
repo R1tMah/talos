@@ -4,12 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Json } from "./database.types";
 import { logicalToday } from "./date";
+import { loadMacroTargets } from "./nutrition/loadMacroTargets";
 import { FLAGS } from "./flags";
 import { dataChanged, useDataChanged } from "./undo";
 
 export interface SettingsData {
   /** Today's targets: from the phase covering today, else the settings fallback. */
   targets: { calories: number; protein: number };
+  macroTargets?: { carbs: number | null; fat: number | null };
   restSeconds: number;
   contextBlurb: string;
   confidence: number;
@@ -29,13 +31,14 @@ export function useSettings() {
 
   const reload = useCallback(async () => {
     const db = createClient();
-    const [s, t, meals, plans] = await Promise.all([
+    const [s, t, meals, plans, macroTargets] = await Promise.all([
       db.from("settings").select("*").eq("id", 1).single(),
       db.rpc("targets_for", { p_date: logicalToday() }).single(),
       db.from("saved_meals").select("id", { count: "exact", head: true }).is("deleted_at", null),
       FLAGS.workout
         ? db.from("plans").select("name, plan_exercises(position, deleted_at, exercises(name))").is("deleted_at", null).order("name")
         : Promise.resolve({ data: [], error: null }),
+      loadMacroTargets(db, logicalToday()),
     ]);
     if (s.error || t.error || meals.error || plans.error) {
       setFailed(true);
@@ -45,6 +48,7 @@ export function useSettings() {
     setFailed(false);
     setData({
       targets: { calories: t.data.calorie_target, protein: t.data.protein_target_g },
+      macroTargets: macroTargets.error ? undefined : { carbs: macroTargets.data?.carbs_g ?? null, fat: macroTargets.data?.fat_g ?? null },
       restSeconds: s.data.rest_seconds,
       contextBlurb: s.data.context_blurb ?? "",
       confidence: Number(s.data.confidence_threshold),
@@ -96,5 +100,7 @@ export const settingsApi = {
   /** New targets from today on: starts a new phase today (past days keep theirs). */
   setTargets: async (calories: number, protein: number) =>
     parse(await createClient().rpc("set_targets", { p_date: logicalToday(), p_calories: calories, p_protein_g: protein })),
+  setMacroTargets: async (carbs: number | null, fat: number | null) =>
+    parse(await createClient().rpc("set_macro_targets", { p_date: logicalToday(), p_carbs_g: carbs, p_fat_g: fat })),
   update: async (changes: SettingsChanges) => parse(await createClient().rpc("update_settings", { p_changes: changes as Json })),
 };

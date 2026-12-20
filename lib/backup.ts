@@ -10,6 +10,7 @@ const PAGE = 1000; // PostgREST returns at most this many rows per request
 // Paging needs a stable order, or a row can land on two pages or none.
 const KEY: Partial<Record<BackupTable, string[]>> = {
   daily_targets: ["logical_date"],
+  macro_targets: ["effective_on"],
   net_worth_snapshots: ["snapshot_date"],
   prep_completions: ["curriculum_id", "session"],
   health_setup: ["user_id"],

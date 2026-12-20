@@ -13,10 +13,6 @@ const about = (label: string): KeyedRow<ReactNode>[] => [{ key: "about", label, 
 const live: Record<string, KeyedRow<ReactNode>[]> = {
   applications: [{ key: "total", label: "Applications", value: 37 }, { key: "statuses", label: "Applications by status", value: "" }],
   callbacks: [{ key: "interviews", label: "Interviews", value: 4 }, { key: "oas", label: "Online assessments", value: 2 }],
-  "resume-base": about("Base resume per template"),
-  "resume-bank": about("Bullets to pick from"),
-  "resume-templates": about("LaTeX templates"),
-  "resume-files": about("Files and prompt wording"),
   portfolio: about("Projects on your site"),
   "portfolio-timeline": about("Your timeline"),
 };
@@ -44,7 +40,6 @@ describe("a group's big number", () => {
     const html = card(["applications", "callbacks", ...resume], rows);
     expect(bigNumber(html)).toMatch(/^37<small>/);
     expect(html).toContain("Callbacks: Online assessments");
-    expect(html).not.toContain("Base resume per template");
   });
 
   it("with nothing to count, names its members and never says Open", () => {

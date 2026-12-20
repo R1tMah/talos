@@ -20,7 +20,7 @@ import type { TabKey } from "./tabs";
 import { useLettersSummary } from "./useLettersSummary";
 import { useOwnerList } from "./useOwnerList";
 
-/** What a card that only opens a screen says under "Open". */
+/** What a card that only opens a screen says instead of a number. */
 const about = (text: string): KeyedRow<ReactNode>[] => [{ key: "about", label: text, value: "" }];
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
@@ -168,8 +168,8 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
   const rowsByCard: Record<string, KeyedRow<ReactNode>[]> = {
     weight: weightRows, lifts: liftsRows, nutrition: nutritionRows, meals: mealsRows, foods: foodsRows, runs: runsRows,
     applications: applicationsRows, callbacks: callbacksRows, leetcode: leetcodeRows, sysdesign: sysdesignRows, aiassisted: aiassistedRows,
-    behavioral: behavioralRows, "resume-base": [], "resume-bank": [], "resume-templates": [],
-    "resume-files": [], personal: personalRows, journal: journalRows, content: contentRows,
+    behavioral: behavioralRows, "resume-base": about("Base resume per template"), "resume-bank": about("Bullets to pick from"),
+    "resume-templates": about("LaTeX templates"), "resume-files": about("Files and prompt wording"), personal: personalRows, journal: journalRows, content: contentRows,
     experiences: experiencesRows, "experiences-done": experiencesDoneRows, chess: chessRows, learning: learningRows, reminders: remindersRows,
     letters: lettersRows, "letters-opened": lettersOpenedRows, portfolio: portfolioRows, "portfolio-timeline": portfolioTimelineRows,
     "portfolio-experience": portfolioExperienceRows,

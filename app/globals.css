@@ -6289,6 +6289,11 @@ html.staging {
   gap: var(--s-4);
 }
 
+.nl-macro-progress {
+  margin-top: var(--s-3);
+}
+
+
 .nl-big {
   font-size: var(--t-xl);
   font-weight: 600;

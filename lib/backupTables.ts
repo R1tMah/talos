@@ -7,7 +7,7 @@ import type { Database } from "./database.types";
  */
 export const BACKUP_TABLES = [
   "settings", "home_cards", "dashboard_order", "tracker_groups", "about_edits", "api_usage",
-  "weights", "phases", "breaks", "daily_targets",
+  "weights", "phases", "breaks", "daily_targets", "macro_targets",
   "food_log", "foods", "saved_meals", "saved_meal_items",
   "leetcode_log", "prep_completions",
   "applications", "application_statuses", "application_reminders", "reminders", "callbacks", "callback_updates", "notes", "journals",

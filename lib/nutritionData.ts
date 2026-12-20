@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Database, Json } from "./database.types";
 import { announceWrite, useDataChanged } from "./undo";
+import { loadMacroTargets } from "./nutrition/loadMacroTargets";
 import { toHM } from "./date";
 import type { LinkedSpend } from "./savedSpendLinks";
 
@@ -80,6 +81,7 @@ export interface NutritionData {
   entries: LogEntry[]; // the selected day, newest first
   days: DayTotal[]; // every logged day, newest first
   targets: { cal: number; p: number }; // for the selected day, even with no entries
+  macroTargets?: { carbs: number | null; fat: number | null };
   meals: Meal[];
   foods: Food[]; // live foods, by name
   spends: SpendChoice[]; // live saved spendings, by name
@@ -153,7 +155,7 @@ export function useNutritionData(date: string) {
 
   const reload = useCallback(async () => {
     const db = createClient();
-    const [log, days, targets, meals, foods, items, spendRes] = await Promise.all([
+    const [log, days, targets, meals, foods, items, spendRes, macroTargets] = await Promise.all([
       db.from("food_log").select("*").eq("logical_date", date).is("deleted_at", null).order("created_at", { ascending: false }),
       db.from("daily_totals").select("*"),
       db.rpc("targets_for", { p_date: date }).single(),
@@ -161,6 +163,7 @@ export function useNutritionData(date: string) {
       db.from("foods").select("*").is("deleted_at", null).order("name"),
       db.from("saved_meal_items").select("saved_meal_id, food_id, servings").is("deleted_at", null).order("created_at"),
       db.from("saved_spends").select("id, name, aliases, amount, category, meal_id").is("deleted_at", null).order("name"),
+      loadMacroTargets(db, date),
     ]);
     if (log.error || days.error || targets.error || meals.error || foods.error || items.error) {
       setFailed(true);
@@ -182,6 +185,7 @@ export function useNutritionData(date: string) {
         pTarget: r.protein_target_g ?? 0,
       })),
       targets: { cal: targets.data.calorie_target, p: targets.data.protein_target_g },
+      macroTargets: { carbs: macroTargets.data?.carbs_g ?? null, fat: macroTargets.data?.fat_g ?? null },
       meals: meals.data.map((m) =>
         toMeal(
           m,

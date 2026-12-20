@@ -2132,6 +2132,12 @@ export type Database = {
           { foreignKeyName: "saved_spends_meal_id_fkey"; columns: ["meal_id"]; isOneToOne: false; referencedRelation: "saved_meals"; referencedColumns: ["id"] },
         ]
       }
+      macro_targets: {
+        Row: { user_id: string; effective_on: string; carbs_g: number | null; fat_g: number | null }
+        Insert: { user_id?: string; effective_on: string; carbs_g?: number | null; fat_g?: number | null }
+        Update: { user_id?: string; effective_on?: string; carbs_g?: number | null; fat_g?: number | null }
+        Relationships: []
+      }
       saved_meals: {
         Row: {
           aliases: string[]
@@ -4080,6 +4086,10 @@ export type Database = {
       }
       set_tab_archived: {
         Args: { p_archived: boolean; p_tab: string; p_tool?: string }
+        Returns: Json
+      }
+      set_macro_targets: {
+        Args: { p_date: string; p_carbs_g: number | null; p_fat_g: number | null }
         Returns: Json
       }
       set_targets: {

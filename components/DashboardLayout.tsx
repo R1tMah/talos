@@ -15,6 +15,7 @@ import { GroupCardDataContext } from "@/lib/GroupCardDataContext";
 import { cardDef, inheritLegacyPicks } from "@/lib/homeCards";
 import type { CardMenuItem } from "@/lib/CardMenuItem";
 import { dashboardCardMenu, type DashboardCardAction } from "@/lib/dashboardCardMenu";
+import { simpleCardMenu } from "@/lib/simpleCardMenu";
 import { CardStatsSheet } from "./CardStatsSheet";
 import { DashboardEditBar } from "./DashboardEditBar";
 import { DashboardEditGrid } from "./DashboardEditGrid";
@@ -32,7 +33,10 @@ type Sheet = { group?: TrackerGroup; members: string[] } | { stats: string };
  * Every change goes to the draft (lib/useDashboardDraft.ts): Done writes all of it at once, Cancel drops it.
  * Its props come from lib/useDashboardCards.tsx. `hosted` mounts it inside another screen (onboarding):
  * it opens straight into editing, on the draft `hosted.start` makes of the saved layout, and the
- * screen's own buttons stand in for Edit, Done and Cancel.
+ * screen's own buttons stand in for Edit, Done and Cancel. Hosted, the advanced controls (Create
+ * group, Restore default order, and naming groups, statistics and ungrouping in a card's ⋯ menu) sit
+ * one step further in, behind More options (simpleCardMenu), and a group's ⋯ menu can take one
+ * tracker out without the group sheet.
  */
 export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed, reloadGroups, customJournalIds, groupCardData, seed, ready, titleOf, archiveTabOf, renderHidden, hosted }: {
   dash: DashboardDraftState;
@@ -125,7 +129,19 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
       }),
       ungroup: () => ({ key: "ungroup", label: "Ungroup", hint: "Its trackers go back on the dashboard as cards", danger: true, onSelect: () => group && dash.ungroup(group.id) }),
     };
-    return actions.map(action => items[action]());
+    const all = actions.map(action => items[action]());
+    if (!hosted) return all;
+    if (group) all.unshift({
+      key: "takeOut",
+      label: "Take out of group…",
+      items: group.memberIds.map(m => ({
+        key: m,
+        label: titleOf(m),
+        hint: "Back on the dashboard as its own card",
+        onSelect: () => dash.editGroup(group.id, { name: group.name, icon: group.icon, memberIds: group.memberIds.filter(other => other !== m), rows: group.rows }),
+      })),
+    });
+    return simpleCardMenu(all);
   }
 
   function section(ids: string[], compact: boolean) {

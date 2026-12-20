@@ -131,6 +131,19 @@
   flex-wrap: wrap;
   gap: var(--s-2);
 }
+.more > summary {
+  cursor: pointer;
+  width: fit-content;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--accent);
+}
+.more[open] > summary {
+  margin-bottom: var(--s-2);
+}
 .preview {
   max-width: 50%;
   margin-bottom: var(--s-3);

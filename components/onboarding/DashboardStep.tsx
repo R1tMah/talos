@@ -157,7 +157,7 @@ export function DashboardStep({ saved, kept, intents, onDone, onDirty }: {
           <section className="card ob-card">
             <h2>Your dashboard</h2>
             <p className="ob-note">
-              This is your Home. Drag a card by ⠿ to move it, or open its ⋯ menu to group it, choose its stats, or move it to Once in a while.
+              This is your Home, ready as it is. Drag a card by ⠿ to move it, or open its ⋯ menu to hide it or put it in a group. Naming groups and choosing a card&rsquo;s stats are under More options.
             </p>
             <p className="ob-note">Cards with nothing logged yet show made-up numbers tagged Example, so you can see what they&rsquo;ll look like. Examples are never saved.</p>
           </section>

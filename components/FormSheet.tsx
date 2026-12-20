@@ -70,9 +70,11 @@ export function Sheet({ title, onClose, children, portal = false }: { title: str
  * old to new values and waits for Confirm.
  */
 export function FormSheet({
-  title, fields, initial, onSubmit, onClose, onDelete, submitLabel = "Save", confirm = false, confirmDelete, validate, extra,
+  title, fields, initial, onSubmit, onClose, onDelete, submitLabel = "Save", confirm = false, confirmDelete, validate, extra, intro,
 }: {
   title: string;
+  /** A line above the fields, such as an entry's details. */
+  intro?: ReactNode;
   fields: Field[];
   initial: object;
   onSubmit: (values: Values) => void;
@@ -161,6 +163,7 @@ export function FormSheet({
   return (
     <Sheet title={deleting ? "Confirm delete" : changes ? "Confirm changes" : title} onClose={onClose}>
       <form onSubmit={submit}>
+        {intro && !changes && !deleting && <p className="sheet-intro">{intro}</p>}
         {changes ? (
           <ChangeList changes={changes} />
         ) : (

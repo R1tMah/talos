@@ -6229,3 +6229,167 @@ html.staging {
 .group-strip-title { flex: 1; margin: 0; font-size: var(--t-md, 1.1rem); overflow-wrap: anywhere; }
 
 /* While editing the dashboard, a hidden tracker goes back to either section. */
+
+/* ============================================================
+   Nutrition: Food log (components/nutrition)
+   ============================================================ */
+.nutrition-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.nl-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.nl-heading {
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.nl-totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-4);
+}
+
+.nl-big {
+  font-size: var(--t-xl);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.nl-big small {
+  font-size: var(--t-sm);
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.nl-target {
+  font-size: var(--t-xs);
+  color: var(--text-3);
+  margin: 2px 0 6px;
+}
+
+.nl-nothing {
+  margin: 0;
+  font-size: var(--t-md);
+  color: var(--text-2);
+}
+
+.nl-week {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--border);
+  font-size: var(--t-sm);
+}
+
+.nl-week-label {
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.nl-week-sub {
+  color: var(--text-3);
+}
+
+.nl-actions {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.nl-add {
+  flex: 1;
+  font-weight: 600;
+}
+
+.nl-scan {
+  cursor: pointer;
+}
+
+.nl-scan:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.nl-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-5) var(--s-4);
+  color: var(--text-2);
+  font-size: var(--t-sm);
+}
+
+.nl-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nl-row {
+  display: flex;
+  align-items: center;
+}
+
+.nl-row + .nl-row {
+  border-top: 1px solid var(--border);
+}
+
+.nl-row-main {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3) 0 var(--s-3) var(--s-4);
+  text-align: left;
+}
+
+.nl-row-text,
+.nl-row-nums {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nl-row-nums {
+  align-items: flex-end;
+  flex: none;
+  font-size: var(--t-sm);
+  font-weight: 500;
+}
+
+.nl-row-name {
+  font-size: var(--t-md);
+  overflow-wrap: anywhere;
+}
+
+.nl-row-sub {
+  font-size: var(--t-xs);
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.nl-row-delete {
+  margin-right: var(--s-1);
+  color: var(--text-3);
+}
+
+.sheet-intro {
+  margin: 0 0 var(--s-3);
+  font-size: var(--t-sm);
+  color: var(--text-2);
+}

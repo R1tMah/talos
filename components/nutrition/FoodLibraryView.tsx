@@ -65,7 +65,7 @@ export function FoodLibraryView({
                 ),
               },
               { key: "cal", label: "kcal", width: "44px", align: "right", render: (r) => r.cal },
-              { key: "p", label: "P", width: "36px", align: "right", render: (r) => <span className="muted">{grams(r.p)}</span> },
+              { key: "p", label: "Protein", width: "60px", align: "right", render: (r) => <span className="muted">{grams(r.p)} g</span> },
               {
                 key: "log", label: "", width: "52px", align: "right",
                 render: (r) => (
@@ -113,7 +113,7 @@ export function FoodLibraryView({
                 },
               },
               { key: "cal", label: "kcal", width: "44px", align: "right", render: (r) => r.cal },
-              { key: "p", label: "P", width: "40px", align: "right", render: (r) => <span className="muted">{grams(r.p)}</span> },
+              { key: "p", label: "Protein", width: "60px", align: "right", render: (r) => <span className="muted">{grams(r.p)} g</span> },
               {
                 key: "log", label: "", width: "52px", align: "right",
                 render: (r) => (

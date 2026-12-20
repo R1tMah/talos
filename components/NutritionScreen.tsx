@@ -16,10 +16,13 @@ import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader } from "@/components/ui";
 import { fmtDay, logicalToday } from "@/lib/date";
 import { grams } from "@/lib/nutrition/grams";
+import { entryDetails } from "@/lib/nutrition/entryDetails";
 import { initialDate } from "@/lib/nutrition/initialDate";
 import { money } from "@/lib/nutrition/money";
 import { nutritionHref, type LibraryShow, type NutritionTab } from "@/lib/nutrition/nutritionHref";
 import { nutritionTabOf } from "@/lib/nutrition/nutritionTabOf";
+import { showTargets } from "@/lib/nutrition/showTargets";
+import { useTargetsSet } from "@/lib/nutrition/useTargetsSet";
 import {
   nutritionApi, useNutritionData, type Food, type FoodInput, type LogEntry, type Macros, type Meal, type MealInput,
   type MealItem, type SpendChoice, type WriteResult,
@@ -146,6 +149,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
   const { data, failed, reload } = useNutritionData(date);
   // The label scan reads the photo with Claude: not while the user's AI is off.
   const aiOff = useAiOff() === true;
+  const targetsSet = useTargetsSet();
 
   const hrefOf = (to: NutritionTab) => nutritionHref(to, { show, date: date === today ? undefined : date });
   const goTo = (to: NutritionTab) => {
@@ -171,12 +175,12 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
     await reload();
   };
 
-  if (!data) {
+  if (!data || targetsSet === null) {
     return failed ? (
       <main className="screen">
         <ScreenHeader title="Nutrition" back="/tabs" />
         <p role="alert" className="muted">
-          Failed.{" "}
+          Couldn't load Nutrition.{" "}
           <button type="button" className="btn btn-sm" onClick={reload}>
             Retry
           </button>
@@ -274,6 +278,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
     await run(nutritionApi.logTyped(l.date, l.name, { cal: t.calories, p: t.protein_g }), done);
   };
   const foodById = new Map(foods.map((f) => [f.id, f]));
+  const shownTargets = showTargets(targetsSet) ? data.targets : null;
 
   return (
     <main className="screen">
@@ -288,12 +293,13 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
 
       <div role="tabpanel" id={`nutrition-${current}-panel`} aria-labelledby={`nutrition-${current}-tab`} className="nutrition-panel">
         {current === "log" && (
-          <FoodLogView data={data} date={date} today={today} onDate={setDate} open={setSheet} openAddFood={openAddFood} run={run} aiOff={aiOff} />
+          <FoodLogView data={data} date={date} today={today} onDate={setDate} targets={shownTargets} open={setSheet} openAddFood={openAddFood} run={run} aiOff={aiOff} />
         )}
         {current === "library" && <FoodLibraryView meals={meals} foods={foods} show={show} onShow={setShow} open={setSheet} run={run} />}
         {current === "trends" && (
           <TrendsView
             days={data.days}
+            targetsShown={shownTargets != null}
             date={date}
             today={today}
             onPickDay={(d) => {
@@ -322,6 +328,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
       {sheet?.kind === "typed" && (
         <FormSheet
           title={sheet.row ? "Edit entry" : "Add food"}
+          intro={sheet.row && entryDetails(sheet.row)}
           fields={TYPED_FIELDS}
           confirm={!!sheet.row}
           validate={checkTyped}
@@ -368,6 +375,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
       {sheet?.kind === "portions" && (
         <FormSheet
           title={sheet.row.name}
+          intro={entryDetails(sheet.row)}
           fields={PORTION_FIELDS.map((f) => (f.name === "portions" ? { ...f, label: `Portions (${sheet.row.unit ?? "serving"})` } : f))}
           confirm
           validate={checkPortions}

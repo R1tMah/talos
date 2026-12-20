@@ -52,7 +52,7 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
   const current = picked && shown.includes(picked) ? picked : shown[0];
 
   const navigation = [...new Set(shown.map((card) => groupNavigationCard(card, shown)))];
-  const mergedNutritionCard = navigation.length < shown.length ? groupNavigationCard("nutrition", shown) : null;
+  const mergedNutritionCard = groupNavigationCard("nutrition", shown);
 
   function pick(card: string) {
     setPicked(card);

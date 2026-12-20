@@ -6320,25 +6320,56 @@ html.staging {
 }
 
 .nl-week {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-top: var(--s-3);
-  border-top: 1px solid var(--border);
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text-2);
   font-size: var(--t-sm);
 }
 
-.nl-week-label {
-  font-weight: 600;
-  color: var(--text-2);
+.nl-week-line {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-3);
 }
 
-.nl-week-sub {
-  color: var(--text-3);
+.nl-week h3 {
+  margin: 0;
+  font-size: var(--t-md);
+  color: var(--text);
+}
+
+.nl-week-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-2);
+  margin: 0;
+}
+
+.nl-week-stats dd {
+  margin: 0;
+  font-size: var(--t-xl);
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.nl-week-stats small {
+  font-size: var(--t-sm);
+}
+
+.nl-week-footer {
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--border);
 }
 
 .nl-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--s-2);
 }
 
@@ -6419,7 +6450,13 @@ html.staging {
   color: var(--text-3);
 }
 
-.nl-row-delete {
+.nl-entry-actions {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.nl-row-options {
+  font-size: var(--t-lg);
   margin-right: var(--s-1);
   color: var(--text-3);
 }

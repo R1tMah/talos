@@ -21,6 +21,7 @@ export interface LogEntry extends Macros {
   cal: number;
   p: number;
   source: FoodSource;
+  foodId?: string | null;
   /** Portion count and unit, set for saved-meal entries. */
   portions: number | null;
   unit: string | null;
@@ -111,6 +112,7 @@ const num = (v: number | null) => (v == null ? null : Number(v));
 
 const toEntry = (r: Tables["food_log"]["Row"]): LogEntry => ({
   id: r.id,
+  foodId: r.food_id,
   date: r.logical_date,
   time: toHM(new Date(r.created_at)),
   name: r.description,

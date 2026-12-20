@@ -204,7 +204,7 @@ describe("a full preview run writes nothing", () => {
 
   it("no screen reaches a write except through the actions", () => {
     const files = [
-      "IntentStep", "SeasonIntro", "SeasonStep", "OnboardingSeason", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep", "OnboardingFlow",
+      "IntentStep", "SeasonIntro", "SeasonStep", "OnboardingSeason", "DashboardStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep", "OnboardingFlow",
     ].map((f) => `components/onboarding/${f}.tsx`);
     files.push(...["HealthBranch", "WeightDirectionPanel", "NutritionTargetsPanel", "SuggestedTargets"].map((f) => `components/health/${f}.tsx`));
     for (const f of files) {

@@ -18,7 +18,7 @@ vi.doMock("@/components/onboarding/SeasonStep", () => ({
     return createElement("i", null, "SeasonStep");
   },
 }));
-for (const step of ["IntentStep", "TextSizeStep", "SeasonIntro", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
+for (const step of ["IntentStep", "TextSizeStep", "SeasonIntro", "DashboardStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
   vi.doMock(`@/components/onboarding/${step}`, () => ({ [step]: () => createElement("i", null, step) }));
 }
 

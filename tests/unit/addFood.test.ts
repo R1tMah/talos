@@ -22,7 +22,7 @@ const meal = (id: string, name: string, extra: Partial<Meal> = {}): Meal => ({
   id, name, aliases: [], unit: "bowl", cal: 600, p: 40, price: null, spend: null, items: [], ...extra,
 });
 const at = (minute: number) => `2026-12-19T12:${String(minute).padStart(2, "0")}:00+00:00`;
-const link = (minute: number, l: Partial<RecentLogLink>): RecentLogLink => ({ foodId: null, mealName: null, at: at(minute), ...l });
+const link = (minute: number, l: Partial<RecentLogLink>): RecentLogLink => ({ foodId: null, mealId: null, mealName: null, at: at(minute), ...l });
 const oneOff = (minute: number, name: string, cal = 300, p = 10): OneOffRow => ({ name, cal, p, at: at(minute) });
 const catalog = (extra: Partial<CatalogFood> = {}): CatalogFood => ({
   id: 1, name: "Greek yogurt", brand: "Fage", servingSize: "170 g (1 container)", calories: 90, protein_g: 18,

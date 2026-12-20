@@ -76,6 +76,7 @@ export const seasonsApi = {
     parse("seasons", await createClient().rpc("set_season_dates", { p_id: id, p_starts: orNull(startsOn), p_ends: orNull(endsOn) })),
   update: async (id: string, name: string, plan: string) =>
     parse("seasons", await createClient().rpc("update_season", { p_id: id, p_name: name, p_plan: plan })),
+  remove: async (id: string) => parse("seasons", await createClient().rpc("delete_season", { p_id: id })),
   /** `label` is a heading shown beside the date ("Review"); null for a plain update. */
   addNote: async (seasonId: string, date: string, body: string, label: string | null = null) =>
     parse("season_notes", await createClient().rpc("add_season_note", { p_season_id: seasonId, p_date: date, p_label: orNull(label), p_body: body })),

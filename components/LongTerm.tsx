@@ -9,6 +9,7 @@ import { ScreenHeader } from "@/components/ui";
 import { ExportButton } from "./ExportButton";
 import { logicalToday } from "@/lib/date";
 import { dateOrNull, seasonProblem, seasonRange } from "@/lib/seasons";
+import { dataChanged, showToast } from "@/lib/undo";
 import { seasonsApi, useSeasons, type Season, type SeasonNote } from "@/lib/seasonsData";
 
 /** "Dec 16, 2023": seasons span years, so the year is always shown. */
@@ -126,6 +127,17 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
     }
     openSheet(null);
     reload();
+  };
+
+  const deleteSeason = async (s: Season) => {
+    const res = await seasonsApi.remove(s.id);
+    if (res.status === "not_found") {
+      showToast({ text: "This season has already been removed." });
+    } else if (res.status !== "saved") {
+      return showToast({ text: "Couldn't delete the season. Try again.", tone: "error" });
+    }
+    setSheet((current) => current?.kind === "edit" && current.season.id === s.id ? null : current);
+    dataChanged();
   };
 
   const editorTitle = (e: Editing) =>
@@ -249,6 +261,8 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
           initial={{ name: sheet.season.name, starts: sheet.season.startsOn ?? "", ends: sheet.season.endsOn ?? "" }}
           validate={(v) => seasonProblem(v)}
           onSubmit={(v) => saveSeason(sheet.season, v)}
+          onDelete={() => deleteSeason(sheet.season)}
+          confirmDelete
           onClose={() => openSheet(null)}
         />
       )}

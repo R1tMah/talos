@@ -24,13 +24,10 @@ export function GroupCard({ group, data, title: cardTitle, icon, compact }: {
   if (!members.length) return null;
   const title = (card: string) => data.titleOf(card) ?? card;
   const { head, rows } = groupCardFace(members, group.rows, data);
-  // "Saved meals: Saved meals" says it once.
-  const named = (card: string, label: string) => (title(card).toLowerCase() === label.toLowerCase() ? title(card) : `${title(card)}: ${label}`);
-  // The big number says what it counts and, when that isn't the tracker's own name, whose it is.
-  const headUnit = head && [head.row.unit, named(head.card, head.row.label).toLowerCase() === head.row.label.toLowerCase() ? head.row.label.toLowerCase() : `${head.row.label.toLowerCase()} · ${title(head.card)}`].filter(Boolean).join(" ");
+  const headUnit = head && [head.row.unit, head.row.label.toLowerCase()].filter(Boolean).join(" ");
   // Nothing to count: the card says what's inside, which is what a tap opens.
   const shownRows = head
-    ? rows.map(({ card, row }) => ({ label: named(card, row.label), value: rowValue(row), example: row.example }))
+    ? rows.map(({ row }) => ({ label: row.label, value: rowValue(row), example: row.example }))
     : (members.length > 4 ? [...members.slice(0, 3).map(title), `+${members.length - 3} more`] : members.map(title)).map((label) => ({ label, value: "" }));
   return (
     <StatCard

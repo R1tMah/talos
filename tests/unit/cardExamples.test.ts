@@ -111,12 +111,12 @@ describe("examples are labeled", () => {
     const html = renderToStaticMarkup(createElement(GroupCard, { group: { id: "g", memberIds: ["weight", "lifts"], rows: {} }, data, title: "Fitness", icon: null }));
     expect(html).toContain('class="card stat example"');
     expect(html).toContain("172.4");
-    expect(html).toMatch(/class="stat-row num"><span>Lifts: Last<\/span>/);
+    expect(html).toMatch(/class="stat-row num"><span>Last<\/span>/);
 
     const realFirst = renderToStaticMarkup(createElement(GroupCard, { group: { id: "g", memberIds: ["lifts", "weight"], rows: {} }, data, title: "Fitness", icon: null }));
     expect(realFirst).toContain('class="card stat"');
     expect(realFirst).toContain("Example");
-    expect(realFirst).toMatch(/class="stat-row num example"><span>Weight: This wk/);
+    expect(realFirst).toMatch(/class="stat-row num example"><span>This wk/);
   });
 });
 

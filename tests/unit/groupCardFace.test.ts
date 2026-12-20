@@ -39,7 +39,12 @@ describe("a group's big number", () => {
     const rows = { stats: [{ card: "resume-base", key: "about" }, { card: "applications", key: "total" }, { card: "callbacks", key: "oas" }] };
     const html = card(["applications", "callbacks", ...resume], rows);
     expect(bigNumber(html)).toMatch(/^37<small>/);
-    expect(html).toContain("Callbacks: Online assessments");
+    expect(html).toContain(">Online assessments<");
+    expect(html).not.toContain("Callbacks");
+  });
+
+  it("labels the headline metric without its source tracker name", () => {
+    expect(bigNumber(card(["callbacks"]))).toMatch(/^4<small>interviews<\/small>$/);
   });
 
   it("with nothing to count, names its members and never says Open", () => {

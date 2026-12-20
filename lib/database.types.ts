@@ -3836,6 +3836,7 @@ export type Database = {
       log_saved_meal: {
         Args: {
           p_date: string
+          p_extras?: Json
           p_meal_id: string
           p_minus?: Json
           p_portions?: number

@@ -100,6 +100,8 @@ export type WriteResult =
   | { status: "missing_amount"; spendId: string | null }
   /** log_saved_meal: the amount was typed for a saved spending the meal is no longer linked to; nothing was written. */
   | { status: "link_changed" }
+  /** log_saved_meal: one of the extras is no longer in the food library; nothing was written. */
+  | { status: "extra_not_found"; foodId: string }
   | { status: "failed" };
 
 const num = (v: number | null) => (v == null ? null : Number(v));
@@ -215,6 +217,7 @@ function parse(table: string, res: { data: Json | null; error: unknown }): Write
   if (out.status === "in_use") return { status: "in_use", meals: out.meals ?? [] };
   if (out.status === "missing_amount") return { status: "missing_amount", spendId: (out as { saved?: { id?: string } }).saved?.id ?? null };
   if (out.status === "link_changed") return { status: "link_changed" };
+  if (out.status === "extra_not_found") return { status: "extra_not_found", foodId: String((out as { food_id?: string }).food_id) };
   if (out.status === "saved" || out.status === "not_found") return { status: out.status };
   return { status: "failed" };
 }
@@ -265,15 +268,20 @@ export const nutritionApi = {
     ),
   /**
    * `minus`: servings of the meal's own ingredients to leave out of this log, per portion.
+   * `extra`: foods eaten with it (total servings), logged as their own entries in the same
+   * write, so the one Undo takes back the meal, its extras and its spending.
    * A meal linked to a saved spending also logs it (its amount, or `spendEach`, × portions);
    * else a priced meal logs Food & drink spending (price × portions). Either is linked to this
    * entry, so its Undo removes both.
    */
-  logMeal: async (date: string, mealId: string, portions: number, minus: MealItem[] = [], spendEach?: number, spendFor?: string) =>
+  logMeal: async (date: string, mealId: string, portions: number, minus: MealItem[] = [], spendEach?: number, spendFor?: string, extra: MealItem[] = []) =>
     parse(
       "food_log",
       await createClient().rpc("log_saved_meal", {
-        p_date: date, p_meal_id: mealId, p_portions: portions, p_minus: itemsJson(minus), ...(spendEach != null ? { p_spend_amount: spendEach } : {}),
+        p_date: date, p_meal_id: mealId, p_portions: portions, p_minus: itemsJson(minus),
+        // Sent only when there are extras, so a plain log works on the function before p_extras.
+        ...(extra.length ? { p_extras: itemsJson(extra) } : {}),
+        ...(spendEach != null ? { p_spend_amount: spendEach } : {}),
         // A linked saved spending with no amount (cleared since this screen loaded): nothing is
         // written and missing_amount comes back, so the amount is asked for.
         p_require_amount: true,

@@ -265,9 +265,10 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
       return;
     }
     setSheet(null);
-    // Extras (more of an ingredient, or a food not in the meal) are their own entries, each with its own Undo.
+    // Extras (more of an ingredient, or a food not in the meal) are their own entries, written
+    // with the meal in one call: one Undo takes all of it back, and a failure writes none of it.
     const more = extra.length ? ` Plus ${extra.map((x) => `${grams(x.servings)}× ${foodById.get(x.foodId)?.name ?? "food"}`).join(", ")}.` : "";
-    const r = await nutritionApi.logMeal(d, meal.id, portions, minus, each, spendFor ?? meal.spend?.id);
+    const r = await nutritionApi.logMeal(d, meal.id, portions, minus, each, spendFor ?? meal.spend?.id, extra);
     if (r.status === "link_changed") {
       setNotice({ text: `${meal.name}'s saved spending changed since, so nothing was logged. Log it again.`, ok: false });
       await reload();
@@ -278,6 +279,11 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
       setSheet({ kind: "spendAmount", meal, log: (x) => void logMeal(meal, portions, d, minus, extra, x, r.spendId) });
       return;
     }
+    if (r.status === "extra_not_found") {
+      setNotice({ text: `${foodById.get(r.foodId)?.name ?? "One of the extras"} isn't in your foods anymore, so nothing was logged.`, ok: false });
+      await reload();
+      return;
+    }
     // Nothing logged (the meal was deleted meanwhile, say): its extras aren't logged either.
     if (r.status !== "saved") return void (await run(Promise.resolve(r)));
     // What was spent comes from what the database wrote, not from this screen's copy of the link.
@@ -285,11 +291,6 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
       : r.spent ? ` Added ${money(r.spent.amount)} to spending (${r.spent.what}).`
       : r.spendMissing ? ` No spending logged: ${r.spendMissing} has no amount now.` : "";
     await run(Promise.resolve(r), `Logged ${meal.name} to ${fmtDay(d)}.${more}${spent}`);
-    for (const x of extra) {
-      const r = await nutritionApi.logFood(d, x.foodId, x.servings);
-      if (r.status !== "saved") setNotice({ text: `Logged ${meal.name}, but not the extra ${foodById.get(x.foodId)?.name ?? "food"}.`, ok: false });
-    }
-    if (extra.length) await reload();
   };
   /**
    * Logs a confirmed label. Saved to foods, it's logged from the new food, so the entry

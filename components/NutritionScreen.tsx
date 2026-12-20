@@ -5,11 +5,12 @@ import { usePathname } from "next/navigation";
 import type { CatalogFood } from "@/lib/foodCatalog/CatalogFood";
 import { ExportButton } from "@/components/ExportButton";
 import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
-import { FormSheet, Sheet, type Field } from "@/components/FormSheet";
+import { FormSheet, Sheet, type Field, type Values } from "@/components/FormSheet";
 import { useAiOff } from "@/lib/ai/useAiOff";
 import { LabelScanSheet, type LabelLog } from "@/components/LabelScanSheet";
 import { IngredientsSheet, LogMealSheet, MealSheet } from "@/components/MealSheets";
 import { AddFoodSheet } from "@/components/nutrition/AddFoodSheet";
+import { CatalogSaveSheet } from "@/components/nutrition/CatalogSaveSheet";
 import { FoodLibraryView } from "@/components/nutrition/FoodLibraryView";
 import { FoodLogView } from "@/components/nutrition/FoodLogView";
 import { NutritionTabs } from "@/components/nutrition/NutritionTabs";
@@ -18,9 +19,12 @@ import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader } from "@/components/ui";
 import { fmtDay, logicalToday, weekStart } from "@/lib/date";
 import { canScanLabel } from "@/lib/nutrition/canScanLabel";
+import { catalogFoodName } from "@/lib/nutrition/catalogFoodName";
 import { catalogServings } from "@/lib/nutrition/catalogServings";
 import { catalogServingWeight } from "@/lib/nutrition/catalogServingWeight";
 import { grams } from "@/lib/nutrition/grams";
+import { labelFoodInput } from "@/lib/nutrition/labelFoodInput";
+import { mergeMealItem } from "@/lib/nutrition/mergeMealItem";
 import { quantityPreview } from "@/lib/nutrition/quantityPreview";
 import { recentLibraryItems } from "@/lib/nutrition/recentLibraryItems";
 import { recentOneOffs } from "@/lib/nutrition/recentOneOffs";
@@ -33,6 +37,8 @@ import { money } from "@/lib/nutrition/money";
 import { nutritionHref, type LibraryShow, type NutritionTab } from "@/lib/nutrition/nutritionHref";
 import { nutritionTabOf } from "@/lib/nutrition/nutritionTabOf";
 import { parseLibraryShow } from "@/lib/nutrition/parseLibraryShow";
+import { reviewedCatalogFood } from "@/lib/nutrition/reviewedCatalogFood";
+import { saveOrReuseFood } from "@/lib/nutrition/saveOrReuseFood";
 import { showTargets } from "@/lib/nutrition/showTargets";
 import { useTargetsSet } from "@/lib/nutrition/useTargetsSet";
 import {
@@ -40,7 +46,6 @@ import {
   type MealItem, type SpendChoice, type WriteResult,
 } from "@/lib/nutritionData";
 import { servingTotals } from "@/lib/labelScan/servingTotals";
-import { splitServing } from "@/lib/labelScan/splitServing";
 import { linkOptions, mealSpend, NO_MEAL, pickByName, priceToOffer } from "@/lib/savedSpendLinks";
 
 const OPTIONAL_MACROS: Field[] = [
@@ -142,7 +147,9 @@ const mealOf = (v: Record<string, unknown>): MealInput => ({
 
 export type SheetState =
   | { kind: "choose" }
-  | { kind: "catalog"; food: CatalogFood }
+  /** `values`: what was typed, coming back from catalogSave. */
+  | { kind: "catalog"; food: CatalogFood; values?: Values }
+  | { kind: "catalogSave"; food: CatalogFood; values: Values }
   | { kind: "typed"; row?: LogEntry; recent?: { name: string } & Macros }
   | { kind: "label"; file: File }
   | { kind: "portions"; row: LogEntry }
@@ -308,11 +315,10 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
    */
   const logLabel = async (l: LabelLog, catalogEstimate = false) => {
     setSheet(null);
-    const per = { cal: Math.round(l.calories), p: l.protein_g, carbs: l.carbs_g, fat: l.fat_g };
     const done = `Logged ${l.name} to ${fmtDay(l.date)}.`;
     const log = catalogEstimate ? nutritionApi.logCatalogEstimate : nutritionApi.logTyped;
     if (l.save) {
-      const saved = await nutritionApi.saveFood({ name: l.name, aliases: [], ...splitServing(l.servingSize), ...per });
+      const saved = await nutritionApi.saveFood(labelFoodInput(l));
       if (saved.status === "saved" && saved.id) return void (await run(nutritionApi.logFood(l.date, saved.id, l.servings), `${done} Saved to foods.`));
       const t = servingTotals(l, l.servings);
       const r = await log(l.date, l.name, { cal: t.calories, p: t.protein_g, carbs: t.carbs_g, fat: t.fat_g });
@@ -322,6 +328,41 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
     }
     const t = servingTotals(l, l.servings);
     await run(log(l.date, l.name, { cal: t.calories, p: t.protein_g, carbs: t.carbs_g, fat: t.fat_g }), done);
+  };
+  /** Saves a reviewed catalog food without logging it. A name already taken saves nothing. */
+  const saveCatalogFood = async (input: FoodInput) => {
+    setSheet(null);
+    await run(nutritionApi.saveFood(input), `Saved ${input.name} to your foods.`);
+  };
+  /**
+   * Adds a catalog food to a saved meal's ingredients, saving it to foods first; a food already
+   * named so is used as it is. Two writes: the food's save shows its Undo, and the meal's
+   * ingredients change as Save in the ingredients editor does.
+   */
+  const addCatalogToMeal = async (input: FoodInput, meal: Meal, servings: number) => {
+    setSheet(null);
+    setNotice(null);
+    const food = await saveOrReuseFood(nutritionApi.saveFood, foods, input);
+    if (food.status === "failed") return void setNotice({ text: `Couldn't save ${input.name} to your foods, so ${meal.name} didn't change.`, ok: false });
+    const r = await nutritionApi.setMealItems(meal.id, mergeMealItem(meal.items, { foodId: food.id, servings }));
+    if (r.status === "saved") {
+      const kept = food.status === "reused" ? " It was already in your foods, so those values were kept." : " Saved to your foods too.";
+      return void (await run(Promise.resolve(r), `Added ${food.name} to ${meal.name}.${kept}`));
+    }
+    await reload();
+    setNotice({ text: `${meal.name} didn't change.${food.status === "saved" ? ` ${food.name} is saved to your foods.` : ""}`, ok: false });
+  };
+  /** The ingredients editor's catalog pick, saved to foods (or the food already named so) and loaded before it's listed. */
+  const catalogIngredient = async (c: CatalogFood): Promise<{ foodId: string } | { error: string }> => {
+    const name = catalogFoodName(c);
+    if (c.calories == null || c.protein_g == null)
+      return { error: `${name} has no calories or protein in the catalog. Find it in Add food to type them in, and save it from there.` };
+    const food = await saveOrReuseFood(nutritionApi.saveFood, foods, labelFoodInput({
+      name, servingSize: c.servingSize, calories: c.calories, protein_g: c.protein_g, carbs_g: c.carbs_g, fat_g: c.fat_g,
+    }));
+    if (food.status === "failed") return { error: `Couldn't save ${name} to your foods.` };
+    await reload();
+    return { foodId: food.id };
   };
   const foodById = new Map(foods.map((f) => [f.id, f]));
   const shownTargets = showTargets(targetsSet) ? data.targets : null;
@@ -399,8 +440,8 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
               { name: "date", label: "Date", type: "date" },
               { name: "save", label: "Save to my foods", type: "toggle" },
             ]}
-            initial={{
-              name: [food.brand, food.name].filter(Boolean).join(" · "),
+            initial={sheet.values ?? {
+              name: catalogFoodName(food),
               servingSize: food.servingSize,
               cal: food.calories,
               p: food.protein_g,
@@ -417,18 +458,34 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
               ?? (servingsOf(v) == null ? (v.unit === "servings" || !weight ? "Amount must be more than 0." : `One serving needs a weight in ${v.unit} to log by ${v.unit}.`) : null)
             }
             submitLabel="Log food"
+            extra={{
+              label: "Save…",
+              validate: (v) => (!String(v.name ?? "").trim() ? "Food is required." : !v.servingSize ? "Serving size is required." : checkMacros(v)),
+              run: (v) => setSheet({ kind: "catalogSave", food, values: v }),
+            }}
             onClose={() => setSheet({ kind: "choose" })}
             onSubmit={(v) => void logLabel({
-              name: String(v.name),
+              ...reviewedCatalogFood(v),
               date: String(v.date),
-              servingSize: String(v.servingSize),
-              calories: Number(v.cal),
-              protein_g: Number(v.p),
-              carbs_g: (v.carbs as number | null) ?? null,
-              fat_g: (v.fat as number | null) ?? null,
               servings: servingsOf(v)!,
               save: Boolean(v.save),
             }, food.basis === "Generic USDA estimate" && v.cal === food.calories && v.p === food.protein_g)}
+          />
+        );
+      })()}
+
+      {sheet?.kind === "catalogSave" && (() => {
+        const input = labelFoodInput(reviewedCatalogFood(sheet.values));
+        return (
+          <CatalogSaveSheet
+            name={input.name}
+            meals={meals}
+            onClose={() => setSheet({ kind: "catalog", food: sheet.food, values: sheet.values })}
+            onSave={() => void saveCatalogFood(input)}
+            onAddToMeal={(mealId, servings) => {
+              const meal = meals.find((m) => m.id === mealId);
+              if (meal) void addCatalogToMeal(input, meal, servings);
+            }}
           />
         );
       })()}
@@ -548,6 +605,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
         <IngredientsSheet
           meal={sheet.meal}
           foods={foods}
+          onCatalogFood={catalogIngredient}
           onClose={() => setSheet(null)}
           onSave={(items) => {
             run(nutritionApi.setMealItems(sheet.meal.id, items), `Saved ingredients for ${sheet.meal.name}.`);

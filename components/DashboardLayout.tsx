@@ -16,6 +16,7 @@ import { cardDef, inheritLegacyPicks } from "@/lib/homeCards";
 import type { CardMenuItem } from "@/lib/CardMenuItem";
 import { dashboardCardMenu, type DashboardCardAction } from "@/lib/dashboardCardMenu";
 import { simpleCardMenu } from "@/lib/simpleCardMenu";
+import { takeOutOfGroup } from "@/lib/takeOutOfGroup";
 import { CardStatsSheet } from "./CardStatsSheet";
 import { DashboardEditBar } from "./DashboardEditBar";
 import { DashboardEditGrid } from "./DashboardEditGrid";
@@ -138,7 +139,11 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
         key: m,
         label: titleOf(m),
         hint: "Back on the dashboard as its own card",
-        onSelect: () => dash.editGroup(group.id, { name: group.name, icon: group.icon, memberIds: group.memberIds.filter(other => other !== m), rows: group.rows }),
+        onSelect: () => {
+          const kept = takeOutOfGroup(group, m);
+          if (kept) dash.editGroup(group.id, kept);
+          else dash.ungroup(group.id);
+        },
       })),
     });
     return simpleCardMenu(all);

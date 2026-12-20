@@ -2324,6 +2324,7 @@ export type Database = {
           spending_since: string
           timezone: string
           user_id: string
+          watch_off_at: string | null
         }
         Insert: {
           archived_tabs?: string[]
@@ -2340,6 +2341,7 @@ export type Database = {
           spending_since?: string
           timezone?: string
           user_id?: string
+          watch_off_at?: string | null
         }
         Update: {
           archived_tabs?: string[]
@@ -2356,6 +2358,7 @@ export type Database = {
           spending_since?: string
           timezone?: string
           user_id?: string
+          watch_off_at?: string | null
         }
         Relationships: []
       }
@@ -4065,6 +4068,10 @@ export type Database = {
           p_protein_g: number
           p_tool?: string
         }
+        Returns: Json
+      }
+      set_watch_on: {
+        Args: { p_on: boolean; p_tool?: string }
         Returns: Json
       }
       start_workout: {

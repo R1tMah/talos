@@ -119,7 +119,8 @@ export default function WatchPage() {
       />
       {watchOn === false && (
         <p className="muted">
-          Watch is off, so it&apos;s not in the bottom bar. Everything you added is kept. <Link href="/settings/watch">Turn it on in Settings</Link>
+          Watch is off, so it&apos;s not in the bottom bar. Everything you added is kept.{" "}
+          <Link href="/settings/watch" className="btn btn-sm">Turn on</Link>
         </p>
       )}
       {!FLAGS.watchPolling && data.length > 0 && (

@@ -83,6 +83,20 @@ describe("health setup in onboarding", () => {
     ]);
   });
 
+  it("lays the focus answers out as the areas question's cards: icon, label, description, tick", async () => {
+    await mount({ ...NO_HEALTH_SETUP, status: "in_progress", screen: "focus" });
+    const list = document.querySelector("ul")!;
+    // .ob-checklist's rows are a 22px column and the text: the whole button landed in the 22px column.
+    expect(list.className).toBe("ob-intents");
+    const options = [...list.querySelectorAll("li > button.ob-intent")];
+    expect(options).toHaveLength(6);
+    for (const b of options) {
+      expect([...b.children].map((c) => c.className)).toEqual(["ob-intent-icon", "ob-intent-text", "ob-tick"]);
+      expect(b.querySelector(".ob-intent-icon svg")).not.toBeNull();
+      expect(b.querySelector(".ob-intent-label")!.textContent).not.toBe("");
+      expect(b.querySelector(".ob-intent-desc")!.textContent).not.toBe("");
+    }
+  });
   it("finishes right after the focus when nothing is left to set up", async () => {
     const { saved, onDone } = await mount({ ...NO_HEALTH_SETUP, status: "in_progress", screen: "focus" });
     await click("Logging only");

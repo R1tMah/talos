@@ -102,11 +102,13 @@ export function OnboardingLogin() {
 
   return (
     <>
-      <header className="ob-auth-header">
-        <OnboardingTextSize />
-      </header>
       {view.kind === "welcome" ? (
-        <WelcomeScreen onStart={() => go(view.registration)} onSignIn={() => go(view.signIn)} />
+        <>
+          <header className="ob-auth-header">
+            <OnboardingTextSize />
+          </header>
+          <WelcomeScreen onStart={() => go(view.registration)} onSignIn={() => go(view.signIn)} />
+        </>
       ) : view.kind === "loading" ? (
         <PageSkeleton />
       ) : view.kind === "install" ? (

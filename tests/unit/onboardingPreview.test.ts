@@ -55,9 +55,8 @@ describe("the preview route is the owner's", () => {
     state.current = previewStartState("intent", "phone");
     const html = renderToStaticMarkup(createElement(OnboardingPreview));
     expect(html).toContain("Preview — nothing is saved");
-    expect(html).toContain("Normal");
-    expect(html).toContain("Large");
-    expect(html).toContain("Extra Large");
+    // Appearance and text size live on the welcome screen only, not on the steps.
+    expect(html).not.toContain("ob-text-size");
     expect(html).toContain("Start at");
     expect(html).toContain("Restart");
   });

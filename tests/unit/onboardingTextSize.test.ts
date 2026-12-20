@@ -56,19 +56,6 @@ it("applies and restores the same device preference across onboarding and accoun
   act(() => second.unmount());
 });
 
-it("lets an owner preview resize without changing their saved preference", async () => {
-  settingsTextSize.apply("lg");
-  const pick = vi.fn();
-  const host = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(host);
-  await act(async () => root.render(createElement(OnboardingTextSize, { previewSize: "lg", onPreviewSize: pick })));
-  await act(async () => sizes(host)[2].click());
-  expect(pick).toHaveBeenCalledWith("xl");
-  expect(document.documentElement.dataset.textSize).toBe("xl");
-  expect(settingsTextSize.read()).toBe("lg");
-  act(() => root.unmount());
-});
-
 it("offers System, Light, Dark first, shows what Settings shows, and saves a pick the way Settings does", async () => {
   const host = document.body.appendChild(document.createElement("div"));
   const first = createRoot(host);
@@ -97,22 +84,22 @@ it("offers System, Light, Dark first, shows what Settings shows, and saves a pic
   act(() => second.unmount());
 });
 
-it("in an owner preview changes the theme on the page and writes nothing to localStorage", async () => {
-  settingsTheme.apply("dark");
-  settingsTextSize.apply("normal");
-  const before = JSON.stringify({ ...localStorage });
-  const pickTheme = vi.fn();
+it("stays open when a press on an option blurs to nothing, and closes when focus moves elsewhere", async () => {
   const host = document.body.appendChild(document.createElement("div"));
+  const outside = document.body.appendChild(document.createElement("button"));
   const root = createRoot(host);
-  await act(async () =>
-    root.render(createElement(OnboardingTextSize, { previewSize: "normal", onPreviewSize: () => {}, previewTheme: "dark", onPreviewTheme: pickTheme })),
-  );
+  await act(async () => root.render(createElement(OnboardingTextSize)));
+  const details = host.querySelector("details")!;
+  const summary = host.querySelector("summary")!;
+  details.open = true;
+  // What a tap on an option does first: the summary loses focus to no element.
+  await act(async () => summary.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null })));
+  expect(details.open).toBe(true);
   await act(async () => themes(host)[1].click());
-  expect(pickTheme).toHaveBeenCalledWith("light");
   expect(document.documentElement.dataset.theme).toBe("light");
-  await act(async () => sizes(host)[1].click());
-  expect(document.documentElement.dataset.textSize).toBe("lg");
-  expect(JSON.stringify({ ...localStorage })).toBe(before);
-  expect(before).toContain("talos.theme");
+  // Tabbing out moves focus to a real element outside.
+  await act(async () => summary.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: outside })));
+  expect(details.open).toBe(false);
   act(() => root.unmount());
+  outside.remove();
 });

@@ -3,8 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
-import { settingsTextSize, type TextSizeChoice } from "@/lib/settingsTextSize";
-import { settingsTheme, type ThemeChoice } from "@/lib/settingsTheme";
 import { deviceKind } from "@/lib/onboarding/deviceKind";
 import { memoryOnboardingStore } from "@/lib/onboarding/memoryOnboardingStore";
 import { OnboardingActionsContext } from "@/lib/onboarding/OnboardingActionsContext";
@@ -37,18 +35,10 @@ export function OnboardingPreview() {
   const owner = useIsOwner();
   const [kind, setKind] = useState<DeviceKind>("phone");
   const [start, setStart] = useState<OnboardingScreen>("intent");
-  const [textSize, setTextSize] = useState<TextSizeChoice>("normal");
-  const [theme, setTheme] = useState<ThemeChoice>("dark");
   const [run, setRun] = useState(0);
 
   useEffect(() => {
     setKind(deviceKind(navigator));
-    setTextSize(settingsTextSize.read());
-    setTheme(settingsTheme.read());
-    return () => {
-      settingsTextSize.setDom(settingsTextSize.read());
-      settingsTheme.setDom(settingsTheme.read());
-    };
   }, []);
   useEffect(() => {
     if (owner === false) router.replace("/");
@@ -99,10 +89,6 @@ export function OnboardingPreview() {
           key={`${kind}-${start}-${run}`}
           initialKind={kind}
           initialScreen={start}
-          previewTextSize={textSize}
-          onPreviewTextSize={setTextSize}
-          previewTheme={theme}
-          onPreviewTheme={setTheme}
           onExit={() => router.replace("/settings")}
         />
       </OnboardingActionsContext.Provider>

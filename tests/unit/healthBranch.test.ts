@@ -15,7 +15,6 @@ vi.mock("@/lib/health/healthPanels", () => ({
 vi.mock("@/components/health/WeightDirectionPanel", () => ({
   WeightDirectionPanel: ({ onChange }: { onChange: (d: string, p: number | null) => void }) => createElement("button", { type: "button", onClick: () => onChange("lose", 1) }, "Pick lose"),
 }));
-vi.mock("@/components/health/KeptTargetsNote", () => ({ KeptTargetsNote: () => createElement("p", null, "KeptTargetsNote") }));
 vi.mock("@/components/health/NutritionTargetsPanel", () => ({
   NutritionTargetsPanel: ({ onDone }: { onDone: () => void }) => createElement("button", { type: "button", onClick: onDone }, "Targets done"),
 }));
@@ -51,21 +50,16 @@ const heading = () => document.querySelector("h2")!.textContent;
 const step = () => document.querySelector(".ob-health-step")!.textContent;
 
 describe("health setup in onboarding", () => {
-  it("goes intro → focus → each setting, saving the screen at each move and the answers with Continue, then done", async () => {
+  it("starts at focus and goes to each setting, saving the screen at each move and the answers with Continue, then done", async () => {
     const { saved, onDone } = await mount(NO_HEALTH_SETUP);
-    expect(heading()).toBe("Set up health tracking");
-    expect(document.activeElement).toBe(document.querySelector("h2"));
-    expect(step()).toBe("Health setup, step 1 of 2");
-    expect(saved).toEqual([{ status: "in_progress", screen: "intro" }]);
-
-    await click("Quick setup");
     expect(heading()).toBe("What do you want to track?");
     expect(document.activeElement).toBe(document.querySelector("h2"));
+    expect(step()).toBe("Health setup, step 1 of 1");
     expect(button("Continue").disabled).toBe(true);
     await click("Weight");
-    expect(step()).toBe("Health setup, step 2 of 3");
+    expect(step()).toBe("Health setup, step 1 of 2");
     await click("Nutrition");
-    expect(step()).toBe("Health setup, step 2 of 4");
+    expect(step()).toBe("Health setup, step 1 of 3");
     await click("Continue");
     expect(heading()).toBe("Your weight");
     await click("Pick lose");
@@ -75,7 +69,6 @@ describe("health setup in onboarding", () => {
     await click("Targets done");
     expect(onDone).toHaveBeenCalledOnce();
     expect(saved).toEqual([
-      { status: "in_progress", screen: "intro" },
       { status: "in_progress", screen: "focus" },
       { focus: ["weight", "nutrition"], status: "in_progress", screen: "weight_direction" },
       { direction: "lose", pace: 1, status: "in_progress", screen: "nutrition_targets" },
@@ -100,34 +93,18 @@ describe("health setup in onboarding", () => {
   it("finishes right after the focus when nothing is left to set up", async () => {
     const { saved, onDone } = await mount({ ...NO_HEALTH_SETUP, status: "in_progress", screen: "focus" });
     await click("Logging only");
-    expect(step()).toBe("Health setup, step 2 of 2");
+    expect(step()).toBe("Health setup, step 1 of 1");
     await click("Continue");
     expect(onDone).toHaveBeenCalledOnce();
     expect(saved).toEqual([{ focus: ["logging"], status: "done", screen: null }]);
   });
 
-  it("says under Configure later what the targets stay at with Nutrition on, and where to set it up later", async () => {
-    await mount(NO_HEALTH_SETUP);
-    expect(document.body.textContent).toContain("KeptTargetsNote");
-    act(() => root.unmount());
-    await mount(NO_HEALTH_SETUP, { tabsOn: ["weight"] });
-    expect(document.body.textContent).not.toContain("KeptTargetsNote");
-    expect(document.body.textContent).toContain("Set it up any time in Settings > Health setup.");
-  });
-
-  it("Configure later records it and moves past", async () => {
-    const { saved, onDone } = await mount(NO_HEALTH_SETUP);
-    await click("Configure later");
-    expect(saved.at(-1)).toEqual({ status: "later", screen: null });
-    expect(onDone).toHaveBeenCalledOnce();
-  });
-
-  it("Skip leaves the saved answers alone and moves past, dropping what wasn't saved", async () => {
-    const { saved, onDone, navRef } = await mount({ ...NO_HEALTH_SETUP, status: "in_progress", screen: "focus", focus: ["weight"] });
-    await click("Nutrition");
-    await act(async () => navRef.current!.skip());
-    expect(saved).toEqual([{ status: "skipped", screen: null }]);
-    expect(onDone).toHaveBeenCalledOnce();
+  it("resumes a legacy intro at the actual setup questions", async () => {
+    const { saved, navRef } = await mount({ ...NO_HEALTH_SETUP, status: "in_progress", screen: "intro" });
+    expect(heading()).toBe("What do you want to track?");
+    expect(button("Configure later")).toBeUndefined();
+    expect(navRef.current).toEqual({ back: expect.any(Function) });
+    expect(saved).toEqual([{ status: "in_progress", screen: "focus" }]);
   });
 
   it("Back goes through its own screens, then out to the trackers, putting the status back as it came in", async () => {
@@ -138,9 +115,6 @@ describe("health setup in onboarding", () => {
     expect(heading()).toBe("What do you want to track?");
     expect(document.querySelector(".ob-step")!.getAttribute("data-dir")).toBe("prev");
     await act(async () => navRef.current!.back());
-    expect(heading()).toBe("Set up health tracking");
-    expect(onExitBack).not.toHaveBeenCalled();
-    await act(async () => navRef.current!.back());
     expect(onExitBack).toHaveBeenCalledOnce();
     expect(saved.at(-1)).toEqual({ status: "done", screen: null });
   });
@@ -148,13 +122,12 @@ describe("health setup in onboarding", () => {
   it("resumes on the saved screen with the saved answers, saving nothing on the way in", async () => {
     const { saved } = await mount({ ...NO_HEALTH_SETUP, status: "in_progress", screen: "weight_direction", focus: ["weight", "nutrition"] });
     expect(heading()).toBe("Your weight");
-    expect(step()).toBe("Health setup, step 3 of 4");
+    expect(step()).toBe("Health setup, step 2 of 3");
     expect(saved).toEqual([]);
   });
 
   it("moves on when a save fails (the table not there yet)", async () => {
     const { onDone } = await mount(NO_HEALTH_SETUP, { fail: true });
-    await click("Quick setup");
     expect(heading()).toBe("What do you want to track?");
     await click("Logging only");
     await click("Continue");

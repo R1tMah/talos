@@ -13,12 +13,10 @@ import { healthStepLabel } from "@/lib/health/healthStepLabel";
 import { resumeHealthScreen } from "@/lib/health/resumeHealthScreen";
 import { toggleFocus } from "@/lib/health/toggleFocus";
 import type { WeightDirection } from "@/lib/health/WeightDirection";
-import { KeptTargetsNote } from "./KeptTargetsNote";
 import { NutritionTargetsPanel } from "./NutritionTargetsPanel";
 import { WeightDirectionPanel } from "./WeightDirectionPanel";
 
-const TITLES: Record<HealthScreen, string> = {
-  intro: "Set up health tracking",
+const TITLES: Record<Exclude<HealthScreen, "intro">, string> = {
   focus: "What do you want to track?",
   weight_direction: "Your weight",
   nutrition_targets: "Daily targets",
@@ -26,14 +24,13 @@ const TITLES: Record<HealthScreen, string> = {
 };
 
 /**
- * Health setup's screens: in onboarding (`onboarding`) what it sets up with Quick setup or
- * Configure later, then "What do you want to track?", then each setting the answers ask for
- * (healthScreens). Settings opens on the answers. It resumes from `setup` (resumeHealthScreen;
+ * Health setup opens on "What do you want to track?" and shows the settings those answers need.
+ * It resumes from `setup` (resumeHealthScreen;
  * `fromAfter` when Back came in from the screen after it) and saves through `save`.
  *
  * In onboarding the screen it is on is saved on each move, so a reload or another device comes
  * back to it, and those saves never hold anyone up: a failed one (the table not there yet, say)
- * still moves on. Onboarding's top bar holds Back and Skip, and reaches them through `navRef`.
+ * still moves on. Onboarding's top bar reaches Back through `navRef`.
  * In Settings a failed save stops and says so.
  */
 export function HealthBranch({ setup, tabsOn, save, onboarding, fromAfter = false, navRef, onDone, onExitBack }: {
@@ -49,8 +46,8 @@ export function HealthBranch({ setup, tabsOn, save, onboarding, fromAfter = fals
   const [focus, setFocus] = useState<HealthFocus[]>(setup.focus);
   const [direction, setDirection] = useState<WeightDirection | null>(setup.direction);
   const [pace, setPace] = useState<number | null>(setup.pace);
-  const screens = healthScreens(focus, tabsOn, onboarding, direction);
-  const [at, setAt] = useState<HealthScreen>(() => resumeHealthScreen(setup, screens, fromAfter));
+  const screens = healthScreens(focus, tabsOn, direction);
+  const [at, setAt] = useState(() => resumeHealthScreen(setup, screens, fromAfter));
   const [dir, setDir] = useState<"next" | "prev">();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,7 +72,7 @@ export function HealthBranch({ setup, tabsOn, save, onboarding, fromAfter = fals
     heading.current?.focus({ preventScroll: true });
   }, [at]);
 
-  const show = (next: HealthScreen, d: "next" | "prev", changes: Partial<HealthSetup> = {}) => {
+  const show = (next: Exclude<HealthScreen, "intro">, d: "next" | "prev", changes: Partial<HealthSetup> = {}) => {
     setDir(d);
     setAt(next);
     window.scrollTo({ top: 0 });
@@ -110,10 +107,9 @@ export function HealthBranch({ setup, tabsOn, save, onboarding, fromAfter = fals
     if (!onboarding) return onExitBack();
     leave({ status: cameIn.current, screen: null }, onExitBack);
   };
-  const skip = () => leave({ status: "skipped", screen: null }, onDone);
 
   useEffect(() => {
-    if (navRef) navRef.current = { back, skip };
+    if (navRef) navRef.current = { back };
   });
 
   const continueButton = (onClick: () => void, disabled = false, label = !onboarding && at === screens[screens.length - 1] ? "Done" : "Continue") => (
@@ -131,17 +127,6 @@ export function HealthBranch({ setup, tabsOn, save, onboarding, fromAfter = fals
         <h2 id="ob-health-title" ref={heading} tabIndex={-1}>
           {TITLES[at]}
         </h2>
-
-        {at === "intro" && (
-          <>
-            <p className="ob-note">Set up only the health trackers you use: what you want to track, then a target or two if you want them.</p>
-            {continueButton(() => forward(), false, "Quick setup")}
-            <button type="button" className="btn btn-block" disabled={busy} onClick={() => leave({ status: "later", screen: null }, onDone)}>
-              Configure later
-            </button>
-            {tabsOn.includes("nutrition") ? <KeptTargetsNote /> : <p className="ob-note">Set it up any time in Settings &gt; Health setup.</p>}
-          </>
-        )}
 
         {at === "focus" && (
           <>

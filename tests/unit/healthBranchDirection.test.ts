@@ -10,7 +10,6 @@ vi.mock("@/components/health/WeightDirectionPanel", () => ({
   WeightDirectionPanel: ({ onChange }: { onChange: (d: string, p: number | null) => void }) =>
     createElement("div", null, createElement("button", { type: "button", onClick: () => onChange("lose", 1) }, "Pick lose"), createElement("button", { type: "button", onClick: () => onChange("observe", null) }, "Pick observe")),
 }));
-vi.mock("@/components/health/KeptTargetsNote", () => ({ KeptTargetsNote: () => createElement("p", null, "KeptTargetsNote") }));
 vi.mock("@/components/health/NutritionTargetsPanel", () => ({
   NutritionTargetsPanel: ({ onDone }: { onDone: () => void }) => createElement("button", { type: "button", onClick: onDone }, "Targets done"),
 }));
@@ -43,9 +42,9 @@ describe("the weight direction and the targets step", () => {
     const { saved, onDone } = await mount({ ...NO_HEALTH_SETUP, status: "in_progress", screen: "weight_direction", focus: ["weight"] });
     expect(heading()).toBe("Your weight");
     await click("Pick lose");
-    expect(step()).toBe("Health setup, step 3 of 4");
+    expect(step()).toBe("Health setup, step 2 of 3");
     await click("Pick observe");
-    expect(step()).toBe("Health setup, step 3 of 3");
+    expect(step()).toBe("Health setup, step 2 of 2");
     await click("Continue");
     expect(onDone).toHaveBeenCalledOnce();
     expect(saved.at(-1)).toEqual({ direction: "observe", pace: null, status: "done", screen: null });
@@ -54,7 +53,7 @@ describe("the weight direction and the targets step", () => {
   it("Back from the screen after an observed setup comes in on the weight screen", async () => {
     await mount({ ...NO_HEALTH_SETUP, status: "done", focus: ["weight"], direction: "observe" }, true);
     expect(heading()).toBe("Your weight");
-    expect(step()).toBe("Health setup, step 3 of 3");
+    expect(step()).toBe("Health setup, step 2 of 2");
   });
 
   it("Lose keeps the targets step, and Continue goes to it", async () => {
@@ -62,6 +61,6 @@ describe("the weight direction and the targets step", () => {
     await click("Pick lose");
     await click("Continue");
     expect(heading()).toBe("Daily targets");
-    expect(step()).toBe("Health setup, step 4 of 4");
+    expect(step()).toBe("Health setup, step 3 of 3");
   });
 });

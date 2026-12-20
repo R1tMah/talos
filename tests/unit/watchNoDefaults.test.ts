@@ -71,7 +71,7 @@ const blank = (kind: WatchKind): Record<string, unknown> => {
 describe("Watch: each add form refuses to save until it's filled", () => {
   const cases: [WatchKind, string, Record<string, unknown>][] = [
     ["espn_news", "Pick a league.", { league: "nhl" }],
-    ["headlines", "Turn on Hacker News or add a feed.", { hn: true }],
+    ["headlines", "Turn on Hacker News or add a site link.", { hn: true }],
     ["jobs", "Add at least one role.", { categories: "Quant" }],
     ["newsletter", "Pick a newsletter.", { edition: "Morning Brew" }],
     ["weather", "Pick a place.", { place: "Denver", lat: 39.74, lon: -104.99 }],

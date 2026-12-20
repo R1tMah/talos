@@ -53,7 +53,7 @@ const str = (v: unknown) => String(v ?? "").trim();
 
 function fieldsFor(kind: WatchKind): Field[] {
   const common: Field[] = [{ name: "title", label: "Name" }];
-  const every: Field = { name: "every", label: "Saved interval (min, schedule paused)", type: "number" };
+  const every: Field = { name: "every", label: "Update every (minutes, automatic updates paused)", type: "number" };
   const show: Field = { name: "enabled", label: "Show on Watch", type: "toggle" };
   switch (kind) {
     case "espn_news":
@@ -61,8 +61,8 @@ function fieldsFor(kind: WatchKind): Field[] {
         { name: "limit", label: "Headlines", type: "number" }, every, show];
     case "headlines":
       return [...common, { name: "hn", label: "Hacker News front page", type: "toggle" },
-        { name: "feeds", label: "RSS feeds, one per line", type: "textarea", placeholder: "https://www.theverge.com/rss/index.xml" },
-        { name: "limit", label: "Per source", type: "number" }, every, show];
+        { name: "feeds", label: "News site links (RSS), one per line", type: "textarea", placeholder: "https://www.theverge.com/rss/index.xml" },
+        { name: "limit", label: "Headlines per site", type: "number" }, every, show];
     case "jobs":
       return [...common,
         { name: "categories", label: "Roles", full: true, placeholder: "Software, AI/ML/Data, Quant, Product, Hardware" },
@@ -171,7 +171,7 @@ export function SourceForm({
   if (source.kind === "weather" && !source.id) return <WeatherAddForm source={source} onSubmit={onSubmit} onClose={onClose} />;
   return (
     <FormSheet
-      title={source.id ? `${source.title} settings` : `Add ${KIND_LABELS[source.kind]?.toLowerCase() ?? "source"}`}
+      title={source.id ? `${source.title} settings` : `Add ${KIND_LABELS[source.kind]?.toLowerCase() ?? "to Watch"}`}
       fields={onLocations ? fieldsFor(source.kind).filter((f) => !["place", "lat", "lon"].includes(f.name)) : fieldsFor(source.kind)}
       extra={onLocations && { label: "Locations", run: onLocations }}
       initial={toValues(source)}

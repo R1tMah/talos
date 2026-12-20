@@ -22,14 +22,15 @@ import { logicalToday } from "@/lib/date";
 import { dueToday, useCurriculums } from "@/lib/learning/data";
 import type { WatchKind } from "@/lib/watch/types";
 import { addableKinds } from "@/lib/watch/addableKinds";
+import { WATCH_ABOUT } from "@/lib/watch/WATCH_ABOUT";
 import { userTimezone } from "@/lib/watch/userTimezone";
 import { tabShown } from "@/lib/tabShown";
 import { useIsOwner } from "@/lib/useIsOwner";
 import { createClient } from "@/utils/supabase/client";
 
 /**
- * Watch: outside information, read-only. Each card shows what the last scheduled
- * fetch stored (trains are live); tap a card's name for the full view and its settings.
+ * Watch: the outside information the user chose, read-only. Each card shows what the last
+ * refresh stored (trains are live); tap a card's name for the full view and its settings.
  */
 export default function WatchPage() {
   const { data, failed, reload } = useWatchSources();
@@ -43,7 +44,7 @@ export default function WatchPage() {
   const [listing, setListing] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // What the last delete or hide did, said inside the Sources sheet (the app's toast sits under it).
+  // What the last delete or hide did, said inside the What's on Watch sheet (the app's toast sits under it).
   const [done, setDone] = useState<string | null>(null);
   // Settings' timezone, the fallback for a new source when the device doesn't say (userTimezone).
   const [settingsTz, setSettingsTz] = useState<string | null>(null);
@@ -109,15 +110,15 @@ export default function WatchPage() {
         title="WATCH"
         brand
         right={data.length > 0 && (
-          <button type="button" className="icon-btn" aria-label="Sources" onClick={() => setListing(true)}>
+          <button type="button" className="icon-btn" aria-label="What's on Watch" onClick={() => setListing(true)}>
             <IconList />
           </button>
         )}
       />
       {!FLAGS.watchPolling && data.length > 0 && (
-        <p className="muted">Manual updates. Open a source and tap Refresh for the latest data.</p>
+        <p className="muted">Updates when you ask: open one and tap Refresh.</p>
       )}
-      <Fab onClick={() => setAdding("pick")} label="Add source" />
+      <Fab onClick={() => setAdding("pick")} label="Add to Watch" />
       {block && (
         <p className="faint watch-block">
           {block.name}
@@ -136,7 +137,7 @@ export default function WatchPage() {
       ))}
       {shown.map((s) => <WatchCard key={s.id} s={s} onChanged={reload} />)}
       {!shown.length && (
-        <p className="muted">{data.length ? "Nothing to watch. Add a source with +." : "Add weather, a team or headlines with +."}</p>
+        <p className="muted">{data.length ? "Everything here is hidden. Add something with +, or show one again from Hidden." : `${WATCH_ABOUT.what} Add the first with +.`}</p>
       )}
 
       {hidden.length > 0 && (
@@ -149,7 +150,7 @@ export default function WatchPage() {
         </details>
       )}
 
-      {/* Asking replaces the Sources sheet rather than stacking on it; Cancel goes back to it. */}
+      {/* Asking replaces the What's on Watch sheet rather than stacking on it; Cancel goes back to it. */}
       {asked ? (
         <DeleteSourceSheet
           source={asked}
@@ -165,13 +166,13 @@ export default function WatchPage() {
           }}
         />
       ) : listing && (
-        <Sheet title="Sources" onClose={() => {
+        <Sheet title="What's on Watch" onClose={() => {
           setListing(false);
           setDone(null);
         }}>
           {notice && <p role="alert" className="watch-fallback">{notice}</p>}
           {done && !notice && <p role="status" className="faint">{done}</p>}
-          {[{ label: "On Watch", sources: shown }, { label: "Hidden", sources: hidden }].map((g) => g.sources.length > 0 && (
+          {[{ label: "Shown", sources: shown }, { label: "Hidden", sources: hidden }].map((g) => g.sources.length > 0 && (
             <div key={g.label}>
               <div className="group-head label">{g.label}</div>
               <div className="card list">
@@ -183,7 +184,7 @@ export default function WatchPage() {
       )}
 
       {adding === "pick" && (
-        <Sheet title="Add source" onClose={() => setAdding(null)}>
+        <Sheet title="Add to Watch" onClose={() => setAdding(null)}>
           <div className="card list">
             {addableKinds({ owner, applicationsArchived: archived?.has("applications") ?? true }).map((k) => (
               <button key={k} type="button" className="row" onClick={() => setAdding(k)}>

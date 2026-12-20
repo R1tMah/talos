@@ -11,6 +11,7 @@ import { PageSkeleton } from "@/components/Skeleton";
 import { EmptyState, Segmented } from "@/components/ui";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { groupCardShown } from "@/lib/groupCardShown";
+import { groupNavigationCard } from "@/lib/groupNavigationCard";
 import { GroupHostContext } from "@/lib/GroupHostContext";
 import { useFeatures } from "@/lib/features/useFeatures";
 import { useCardTitles } from "@/lib/useCardTitles";
@@ -50,6 +51,9 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
   const shown = group.memberIds.filter((m) => titleOf(m) && groupCardShown(m, archived, owner, features));
   const current = picked && shown.includes(picked) ? picked : shown[0];
 
+  const navigation = [...new Set(shown.map((card) => groupNavigationCard(card, shown)))];
+  const mergedNutritionCard = navigation.length < shown.length ? groupNavigationCard("nutrition", shown) : null;
+
   function pick(card: string) {
     setPicked(card);
     window.history.replaceState(null, "", `/tabs/group/${id}?tab=${encodeURIComponent(card)}`);
@@ -86,9 +90,12 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
             </button>
           </div>
         </div>
-        {current && shown.length > 1 && (
-          <Segmented scrollable value={current} onChange={pick}
-            options={shown.map((m) => ({ value: m, label: titleOf(m) ?? m }))} />
+        {current && navigation.length > 1 && (
+          <Segmented scrollable value={groupNavigationCard(current, shown)} onChange={pick}
+            options={navigation.map((card) => ({
+              value: card,
+              label: card === mergedNutritionCard ? "Nutrition" : titleOf(card) ?? card,
+            }))} />
         )}
       </div>
       {current ? (

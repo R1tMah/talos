@@ -25,12 +25,16 @@ export async function searchFoodCatalog(query: string, type: "branded" | "generi
     throw new Error("USDA food search is unavailable.");
   });
   if (!response.ok) {
-    const payload = await response.json().catch(() => null);
+    const text = await response.text().catch(() => "");
+    let payload: { error?: { code?: unknown } } | null = null;
+    try { payload = JSON.parse(text); } catch {}
     const code = payload?.error?.code;
     const gateway = code === "API_KEY_INVALID" || code === "API_KEY_MISSING" || code === "OVER_RATE_LIMIT" ? code : "unclassified";
+    // A 400 from FDC says what it rejected only in its body. Scrubbed of the key in case it's echoed.
+    const reply = text.split(key).join("[key]").replace(/\s+/g, " ").slice(0, 300);
     console.warn(
-      "[food-catalog] USDA search: HTTP %d, gateway=%s, keyHasOuterWhitespace=%s",
-      response.status, gateway, key !== key.trim(),
+      "[food-catalog] USDA search: HTTP %d, gateway=%s, keyHasOuterWhitespace=%s, type=%s, queryLength=%d, reply=%s",
+      response.status, gateway, key !== key.trim(), type, query.length, reply,
     );
     throw new Error("USDA food search is unavailable.");
   }

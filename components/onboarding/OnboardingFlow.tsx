@@ -29,8 +29,9 @@ import { NotificationsStep } from "./NotificationsStep";
 import { PhoneStep } from "./PhoneStep";
 import { SignOutLink } from "./SignOutLink";
 import { TargetsStep } from "./TargetsStep";
-import { TextSizeStep } from "./TextSizeStep";
+import { OnboardingTextSize } from "./OnboardingTextSize";
 import type { TextSizeChoice } from "@/lib/settingsTextSize";
+import type { ThemeChoice } from "@/lib/settingsTheme";
 
 /**
  * /onboarding: the signed-in steps, resumed wherever the store says this user is. The screens
@@ -39,19 +40,20 @@ import type { TextSizeChoice } from "@/lib/settingsTextSize";
  * `initialKind` skips reading the device (tests and previews). Finishing goes straight to Home
  * (`/tabs`); in the owner's preview it calls `onExit` instead.
  */
-export function OnboardingFlow({ initialKind = null, initialScreen, previewTextSize, onPreviewTextSize, onExit }: {
+export function OnboardingFlow({ initialKind = null, initialScreen, previewTextSize, onPreviewTextSize, previewTheme, onPreviewTheme, onExit }: {
   initialKind?: DeviceKind | null;
   initialScreen?: OnboardingScreen;
   previewTextSize?: TextSizeChoice;
   onPreviewTextSize?: (s: TextSizeChoice) => void;
+  previewTheme?: ThemeChoice;
+  onPreviewTheme?: (t: ThemeChoice) => void;
   onExit?: () => void;
 }) {
   const router = useRouter();
   const { preview, store, setTimezone } = useOnboardingActions();
   const { state, refresh, refreshWith } = useOnboardingState();
   const [kind, setKind] = useState<DeviceKind | null>(initialKind);
-  // Sub-screens within the stored "intent" / "season" / "tabs" steps during this visit.
-  const [textSizeStep, setTextSizeStep] = useState(initialScreen === "text_size");
+  // Sub-screens within the stored "season" / "tabs" steps during this visit.
   const [seasonForm, setSeasonForm] = useState(initialScreen === "season");
   // Held here, not in the form, so Back to the intro and forward again keeps what was typed.
   const [seasonDraft, setSeasonDraft] = useState(() => emptySeasonDraft(logicalToday()));
@@ -96,7 +98,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
       });
   }, [unsaved, kind, store, setTimezone]);
 
-  const screen = state && kind ? flowScreen(state.step, kind, targets, state.firstLogAt, textSizeStep, seasonForm) : undefined;
+  const screen = state && kind ? flowScreen(state.step, kind, targets, state.firstLogAt, seasonForm) : undefined;
 
   // A row from the old order can be at a step this device shows as another screen (a computer
   // at "notifications"). Saving the screen's own step lets Chat and a reopen agree with it.
@@ -122,11 +124,9 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
       }
     }
     if (target === "done") return finish();
-    // With the reread, not before it: the old step with the new sub-screen is the screen being
-    // left (the intent screen between text size and season, say), which would flash up.
+    // Update the sub-screen with the reread so the old step does not flash its default screen.
     await refreshWith(() => {
       setDir(screens.indexOf(target) < at ? "prev" : "next");
-      setTextSizeStep(target === "text_size");
       setSeasonForm(target === "season");
       setTargets(target === "targets");
       setAskBack(false);
@@ -157,6 +157,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
     <main className="screen ob" data-leaving={leaving ? "" : undefined}>
       <div className="ob-hero">
         <div className="ob-top">
+          <OnboardingTextSize previewSize={previewTextSize} onPreviewSize={onPreviewTextSize} previewTheme={previewTheme} onPreviewTheme={onPreviewTheme} />
           {back && (
             <button type="button" className="ob-back" onClick={back}>
               <IconBack size={18} /> Back
@@ -195,7 +196,6 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
       )}
       <div key={screen} className="ob-step" data-dir={dir}>
         {screen === "intent" && <IntentStep saved={state.intents} savedOther={state.intentOther} onDone={advance} />}
-        {screen === "text_size" && <TextSizeStep previewTextSize={previewTextSize} onPreviewTextSize={onPreviewTextSize} onDone={advance} />}
         {screen === "season_intro" && <SeasonIntro onDone={advance} />}
         {screen === "season" && <SeasonStep intents={state.intents} draft={seasonDraft} onDraft={setSeasonDraft} onDone={advance} />}
         {screen === "tabs" && <WithExamples><DashboardStep saved={state.tabs} intents={state.intents} onDone={advance} onDirty={setDirty} /></WithExamples>}

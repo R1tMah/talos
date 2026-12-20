@@ -28,7 +28,7 @@ vi.mock("@/lib/useIsOwner", () => ({ useIsOwner: () => owner.current }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
 const state = vi.hoisted(() => ({ current: {} as unknown }));
 vi.mock("@/lib/onboarding/useOnboardingState", () => ({ useOnboardingState: () => ({ state: state.current, refresh: async () => state.current, refreshWith: async (apply?: () => void) => (apply?.(), state.current) }) }));
-for (const step of ["IntentStep", "TextSizeStep", "SeasonIntro", "SeasonStep", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
+for (const step of ["IntentStep", "SeasonIntro", "SeasonStep", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
   vi.doMock(`@/components/onboarding/${step}`, () => ({ [step]: () => createElement("i", null, step) }));
 }
 
@@ -87,7 +87,7 @@ describe("Start at lands on the chosen screen", () => {
     );
   };
   const STEP: Record<string, string> = {
-    intent: "IntentStep", text_size: "TextSizeStep", season_intro: "SeasonIntro", season: "SeasonStep", tabs: "DashboardStep", targets: "TargetsStep", notifications: "NotificationsStep",
+    intent: "IntentStep", season_intro: "SeasonIntro", season: "SeasonStep", tabs: "DashboardStep", targets: "TargetsStep", notifications: "NotificationsStep",
     laptop: "FinishOnLaptopStep", phone: "PhoneStep",
   };
   for (const kind of ["phone", "computer"] as const) {

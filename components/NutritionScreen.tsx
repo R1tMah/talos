@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { FoodCatalogSheet } from "@/components/FoodCatalogSheet";
+import type { CatalogFood } from "@/lib/foodCatalog/CatalogFood";
 import { ExportButton } from "@/components/ExportButton";
 import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { FormSheet, Sheet, type Field } from "@/components/FormSheet";
@@ -124,7 +126,8 @@ const mealOf = (v: Record<string, unknown>): MealInput => ({
 
 export type SheetState =
   | { kind: "choose" }
-  | { kind: "typed"; row?: LogEntry }
+  | { kind: "catalog"; food: CatalogFood }
+  | { kind: "typed"; row?: LogEntry; recent?: LogEntry }
   | { kind: "label"; file: File }
   | { kind: "portions"; row: LogEntry }
   | { kind: "logMeal"; meal?: Meal }
@@ -153,7 +156,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
   const standalone = nutritionTabOf(usePathname()) != null;
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
-  const { data, failed, reload } = useNutritionData(date);
+  const { data, failed, reload } = useNutritionData(date, current === "log");
   // The label scan reads the photo with Claude: not while the user's AI is off.
   const aiOff = useAiOff() === true;
   const targetsSet = useTargetsSet();
@@ -216,10 +219,10 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
     );
   }
 
-  const { meals, foods, spends } = data;
+  const { meals, foods, spends, recent } = data;
 
-  /** The one way into adding food: the choose sheet when there are saved meals to pick from, else the typed form. */
-  const openAddFood = () => setSheet(meals.length ? { kind: "choose" } : { kind: "typed" });
+  /** The one way into adding food. */
+  const openAddFood = () => setSheet({ kind: "choose" });
 
   /**
    * Saves the meal's details, and its saved-spending link when that changed: one write as far
@@ -286,21 +289,22 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
    * keeps its servings; else as a one-off with the totals. If the name is taken, it's
    * still logged, as a one-off, and the notice says it wasn't saved.
    */
-  const logLabel = async (l: LabelLog) => {
+  const logLabel = async (l: LabelLog, catalogEstimate = false) => {
     setSheet(null);
-    const per = { cal: l.calories, p: l.protein_g };
+    const per = { cal: Math.round(l.calories), p: l.protein_g };
     const done = `Logged ${l.name} to ${fmtDay(l.date)}.`;
+    const log = catalogEstimate ? nutritionApi.logCatalogEstimate : nutritionApi.logTyped;
     if (l.save) {
       const saved = await nutritionApi.saveFood({ name: l.name, aliases: [], ...splitServing(l.servingSize), ...per });
       if (saved.status === "saved" && saved.id) return void (await run(nutritionApi.logFood(l.date, saved.id, l.servings), `${done} Saved to foods.`));
       const t = servingTotals(l, l.servings);
-      const r = await nutritionApi.logTyped(l.date, l.name, { cal: t.calories, p: t.protein_g });
+      const r = await log(l.date, l.name, { cal: t.calories, p: t.protein_g });
       await run(Promise.resolve(r), done);
       if (r.status === "saved") setNotice({ text: `${done} Not saved to foods: ${saved.status === "conflict" ? `"${saved.name}" already exists.` : "saving failed."}`, ok: false });
       return;
     }
     const t = servingTotals(l, l.servings);
-    await run(nutritionApi.logTyped(l.date, l.name, { cal: t.calories, p: t.protein_g }), done);
+    await run(log(l.date, l.name, { cal: t.calories, p: t.protein_g }), done);
   };
   const foodById = new Map(foods.map((f) => [f.id, f]));
   const shownTargets = showTargets(targetsSet) ? data.targets : null;
@@ -338,16 +342,52 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
       </div>
 
       {sheet?.kind === "choose" && (
-        <Sheet title="Add food" onClose={() => setSheet(null)}>
-          <div className="sheet-actions">
-            <button type="button" className="btn" onClick={() => setSheet({ kind: "typed" })}>
-              One-off
-            </button>
-            <button type="button" className="btn btn-primary" onClick={() => setSheet({ kind: "logMeal" })}>
-              Saved meal
-            </button>
-          </div>
-        </Sheet>
+        <FoodCatalogSheet
+          foods={foods}
+          recent={recent}
+          hasMeals={meals.length > 0}
+          onClose={() => setSheet(null)}
+          onManual={() => setSheet({ kind: "typed" })}
+          onMeal={() => setSheet({ kind: "logMeal" })}
+          onSaved={(food) => setSheet({ kind: "logFood", food })}
+          onRecent={(entry) => setSheet({ kind: "typed", recent: entry })}
+          onCatalog={(food) => setSheet({ kind: "catalog", food })}
+        />
+      )}
+
+      {sheet?.kind === "catalog" && (
+        <FormSheet
+          title={`Review food · ${sheet.food.source}`}
+          fields={[
+            { name: "name", label: "Food", full: true },
+            { name: "servingSize", label: "Serving size", full: true },
+            { name: "cal", label: `Calories per serving (${sheet.food.basis})`, type: "number", optional: true, step: "any" },
+            { name: "p", label: "Protein (g) per serving", type: "number", optional: true, step: "any" },
+            { name: "portions", label: "Servings eaten", type: "number", step: "any" },
+            { name: "date", label: "Date", type: "date" },
+            { name: "save", label: "Save to your foods", type: "toggle" },
+          ]}
+          initial={{
+            name: [sheet.food.brand, sheet.food.name].filter(Boolean).join(" · "),
+            servingSize: sheet.food.servingSize,
+            cal: sheet.food.calories,
+            p: sheet.food.protein_g,
+            portions: 1,
+            date,
+          }}
+          validate={(v) => checkTyped(v) ?? checkPortions(v) ?? (!v.servingSize ? "Serving size is required." : null)}
+          submitLabel="Log food"
+          onClose={() => setSheet({ kind: "choose" })}
+          onSubmit={(v) => void logLabel({
+            name: String(v.name),
+            date: String(v.date),
+            servingSize: String(v.servingSize),
+            calories: Number(v.cal),
+            protein_g: Number(v.p),
+            servings: Number(v.portions),
+            save: Boolean(v.save),
+          }, sheet.food.basis === "Generic USDA estimate" && v.cal === sheet.food.calories && v.p === sheet.food.protein_g)}
+        />
       )}
 
       {sheet?.kind === "typed" && (
@@ -357,7 +397,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
           fields={TYPED_FIELDS}
           confirm={!!sheet.row}
           validate={checkTyped}
-          initial={sheet.row ? { ...sheet.row } : { date }}
+          initial={sheet.row ? { ...sheet.row } : { ...sheet.recent, date }}
           onClose={() => setSheet(null)}
           onDelete={sheet.row ? () => (run(nutritionApi.removeEntry(sheet.row!.id)), setSheet(null)) : undefined}
           onSubmit={(v) => {

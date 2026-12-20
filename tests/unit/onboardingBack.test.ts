@@ -28,20 +28,18 @@ beforeEach(() => {
 });
 
 describe("previousScreen", () => {
-  it("goes back one screen at a time on a phone: intent ← text_size ← season intro ← season form ← tabs ← targets ← notifications ← laptop", () => {
+  it("goes back one screen at a time on a phone: intent ← season intro ← season form ← tabs ← targets ← notifications ← laptop", () => {
     expect(previousScreen("intent", "phone", SHAPE)).toBeNull();
-    expect(previousScreen("text_size", "phone", SHAPE)).toBe("intent");
-    expect(previousScreen("season_intro", "phone", SHAPE)).toBe("text_size");
+    expect(previousScreen("season_intro", "phone", SHAPE)).toBe("intent");
     expect(previousScreen("season", "phone", SHAPE)).toBe("season_intro");
     expect(previousScreen("tabs", "phone", SHAPE)).toBe("season");
     expect(previousScreen("targets", "phone", SHAPE)).toBe("tabs");
     expect(previousScreen("notifications", "phone", SHAPE)).toBe("targets");
     expect(previousScreen("laptop", "phone", SHAPE)).toBe("notifications");
   });
-  it("goes from tabs back through the season form, its intro and Text size to What brings you here? on a computer too", () => {
+  it("goes from tabs back through the season form, its intro to What brings you here? on a computer too", () => {
     expect(previousScreen("intent", "computer", SHAPE)).toBeNull();
-    expect(previousScreen("text_size", "computer", SHAPE)).toBe("intent");
-    expect(previousScreen("season_intro", "computer", SHAPE)).toBe("text_size");
+    expect(previousScreen("season_intro", "computer", SHAPE)).toBe("intent");
     expect(previousScreen("season", "computer", SHAPE)).toBe("season_intro");
     expect(previousScreen("tabs", "computer", SHAPE)).toBe("season");
   });

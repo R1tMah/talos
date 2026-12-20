@@ -1,6 +1,6 @@
-// "What brings you here?": which tabs the answers turn on and pre-check, the save (at least one
-// answer, the typed text never logged), the first-log examples they pick, and where the step
-// sits for a reopen.
+// "What areas of your life would you like to track?": which tabs the answers turn on and pre-check
+// (from the answers alone), how the picker says so, the save (at least one answer, the typed text
+// never logged), the first-log examples they pick, and where the step sits for a reopen.
 
 import { describe, expect, it, vi } from "vitest";
 import { flowScreen } from "@/lib/onboarding/flowScreen";
@@ -10,6 +10,9 @@ import { logExamples } from "@/lib/onboarding/logExamples";
 import { saveIntents } from "@/lib/onboarding/saveIntents";
 import { screenStep } from "@/lib/onboarding/screenStep";
 import { startingPicks } from "@/lib/onboarding/startingPicks";
+import { suggestedFor } from "@/lib/onboarding/suggestedFor";
+import { readFileSync } from "node:fs";
+import { visibleTabSections } from "@/lib/visibleTabSections";
 import type { Intent } from "@/lib/onboarding/types";
 import { ARCHIVABLE, tabLabel, type TabKey } from "@/lib/tabs";
 
@@ -31,7 +34,74 @@ describe("intentTabs", () => {
   });
 });
 
+describe("the areas", () => {
+  it("keep the stored keys, in the screen's order", () => {
+    expect(INTENT_OPTIONS.map((o) => o.key)).toEqual(["shape", "job", "journal", "habits", "other"]);
+  });
+  it("are the five areas, with no Finances", () => {
+    expect(INTENT_OPTIONS.map((o) => o.label)).toEqual(["Health & fitness", "Career", "Personal life", "Habits & routines", "Something else"]);
+  });
+  it("each name every tracker they turn on in their description", () => {
+    for (const o of INTENT_OPTIONS) {
+      for (const t of o.tabs) {
+        const label = t === "reminders" ? "Reminders" : tabLabel(t as TabKey);
+        expect(o.description, `${o.key}: ${t}`).toContain(label);
+      }
+      expect(o.description, o.key).not.toContain("!");
+    }
+  });
+});
+
+describe("suggestedFor", () => {
+  it("names the chosen area that turned a tracker on", () => {
+    expect(suggestedFor("lifts", ["job", "shape"])).toBe("Suggested for Health & fitness");
+    expect(suggestedFor("leetcode", ["job", "shape"])).toBe("Suggested for Career");
+    expect(suggestedFor("personal", ["journal"])).toBe("Suggested for Personal life");
+  });
+  it("says nothing for a tracker no chosen area turns on", () => {
+    expect(suggestedFor("lifts", ["job"])).toBeNull();
+    expect(suggestedFor("runs", ["shape", "job", "journal", "habits", "other"])).toBeNull();
+    expect(suggestedFor("weight", [])).toBeNull();
+  });
+  it("marks exactly what a first visit starts with", () => {
+    for (const intents of [["shape"], ["job", "journal"], ["shape", "job", "journal", "habits", "other"], ["other"]]) {
+      const marked = ARCHIVABLE.map((t) => t.key as string).filter((k) => suggestedFor(k, intents));
+      expect(marked, intents.join(",")).toEqual(startingPicks([], intents));
+    }
+  });
+});
+
 describe("startingPicks with answers", () => {
+  it("depends only on its arguments: no clock, no globals, and its inputs untouched", () => {
+    const saved: string[] = [];
+    const intents = ["shape", "journal"];
+    const first = startingPicks(saved, intents);
+    const g = globalThis as { seasonDraft?: unknown };
+    g.seasonDraft = { goals: ["run a marathon", "apply to 50 jobs"] };
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2031-06-15T12:00:00Z"));
+    try {
+      expect(startingPicks(saved, intents)).toEqual(first);
+    } finally {
+      vi.useRealTimers();
+      delete g.seasonDraft;
+    }
+    expect(saved).toEqual([]);
+    expect(intents).toEqual(["shape", "journal"]);
+  });
+  it("reads nothing from the season: neither it nor what it imports mention one", () => {
+    for (const f of ["startingPicks", "intentTabs", "INTENT_OPTIONS"]) {
+      const src = readFileSync(`lib/onboarding/${f}.ts`, "utf8");
+      expect(src.match(/^import .*$/gm)?.join("\n") ?? "", f).not.toMatch(/season/i);
+    }
+  });
+  it("only ever picks trackers every account has a switch for, so each suggestion can be switched off", () => {
+    const beta = visibleTabSections(false).flatMap((s) => s.keys as string[]);
+    for (let mask = 0; mask < 1 << INTENT_OPTIONS.length; mask++) {
+      const intents = INTENT_OPTIONS.filter((_, i) => mask & (1 << i)).map((o) => o.key);
+      for (const k of startingPicks([], intents)) expect(beta, `${intents.join(",")}: ${k}`).toContain(k);
+    }
+  });
   it("pre-checks Weight, Nutrition, Lifts, Applications, Callbacks and LeetCode for shape and job (Long Term is always on)", () => {
     expect(startingPicks([], ["shape", "job"]).map((k) => tabLabel(k as TabKey)).sort()).toEqual([
       "Applications", "Callbacks", "LeetCode", "Lifts", "Nutrition", "Weight",

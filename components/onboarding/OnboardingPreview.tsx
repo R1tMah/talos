@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
-import { Segmented } from "@/components/ui";
 import { settingsTextSize, type TextSizeChoice } from "@/lib/settingsTextSize";
+import { settingsTheme, type ThemeChoice } from "@/lib/settingsTheme";
 import { deviceKind } from "@/lib/onboarding/deviceKind";
 import { memoryOnboardingStore } from "@/lib/onboarding/memoryOnboardingStore";
 import { OnboardingActionsContext } from "@/lib/onboarding/OnboardingActionsContext";
@@ -18,7 +18,6 @@ import { OnboardingFlow } from "./OnboardingFlow";
 
 const LABELS: Record<OnboardingScreen, string> = {
   intent: "Intent",
-  text_size: "Text size",
   season_intro: "Let's make a season",
   season: "Define your season",
   tabs: "Trackers and dashboard",
@@ -39,12 +38,17 @@ export function OnboardingPreview() {
   const [kind, setKind] = useState<DeviceKind>("phone");
   const [start, setStart] = useState<OnboardingScreen>("intent");
   const [textSize, setTextSize] = useState<TextSizeChoice>("normal");
+  const [theme, setTheme] = useState<ThemeChoice>("dark");
   const [run, setRun] = useState(0);
 
   useEffect(() => {
     setKind(deviceKind(navigator));
     setTextSize(settingsTextSize.read());
-    return () => settingsTextSize.setDom(settingsTextSize.read());
+    setTheme(settingsTheme.read());
+    return () => {
+      settingsTextSize.setDom(settingsTextSize.read());
+      settingsTheme.setDom(settingsTheme.read());
+    };
   }, []);
   useEffect(() => {
     if (owner === false) router.replace("/");
@@ -65,11 +69,6 @@ export function OnboardingPreview() {
     if (!onboardingScreens(k, ["shape"]).includes(start)) setStart(start === "laptop" ? "phone" : start === "phone" ? "laptop" : "intent");
   };
 
-  const pickTextSize = (s: TextSizeChoice) => {
-    setTextSize(s);
-    settingsTextSize.setDom(s);
-  };
-
   return (
     <>
       <div className="card ob-preview-bar" role="region" aria-label="Onboarding preview">
@@ -81,7 +80,6 @@ export function OnboardingPreview() {
             </button>
           ))}
         </div>
-        <Segmented options={settingsTextSize.options} value={textSize} onChange={pickTextSize} />
         <label className="row" style={{ padding: 0 }}>
           <span className="row-label">Start at</span>
           <select className="row-select" value={start} onChange={(e) => setStart(e.target.value as OnboardingScreen)}>
@@ -103,6 +101,8 @@ export function OnboardingPreview() {
           initialScreen={start}
           previewTextSize={textSize}
           onPreviewTextSize={setTextSize}
+          previewTheme={theme}
+          onPreviewTheme={setTheme}
           onExit={() => router.replace("/settings")}
         />
       </OnboardingActionsContext.Provider>

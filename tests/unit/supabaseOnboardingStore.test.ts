@@ -7,6 +7,7 @@ type Answer = { data: unknown; error: unknown };
 const calls: { fn: string; args: unknown }[] = [];
 let rpcAnswer: (fn: string) => Answer;
 let row: Answer;
+let healthRow: Answer;
 let session: unknown;
 let entryCount: number;
 
@@ -21,7 +22,7 @@ const query = (answer: () => Answer) => {
 vi.mock("@/utils/supabase/client", () => ({
   createClient: () => ({
     auth: { getSession: async () => ({ data: { session } }) },
-    from: () => query(() => row),
+    from: (table: string) => query(() => (table === "health_setup" ? healthRow : row)),
     rpc: (fn: string, args: unknown) => {
       calls.push({ fn, args });
       return Promise.resolve().then(() => rpcAnswer(fn));
@@ -35,6 +36,7 @@ beforeEach(() => {
   calls.length = 0;
   rpcAnswer = () => ({ data: { status: "saved" }, error: null });
   row = { data: null, error: null };
+  healthRow = { data: null, error: null };
   session = { user: { id: "u1" } };
   entryCount = 0;
 });
@@ -61,8 +63,21 @@ describe("getState", () => {
       startedOn: "phone", checklistDone: ["notifications"], checklistDismissed: true,
       seasonBannerDismissed: true,
       intents: ["job", "other"], intentOther: "learn piano",
+      health: { status: "not_started", screen: null, focus: [], direction: null, pace: null },
     });
     expect(calls).toEqual([]);
+  });
+
+  it("reads health setup with the row, its pace as a number", async () => {
+    row = { data: { step: "tabs", path: null, first_log_at: null, tabs: [], banner: "unseen" }, error: null };
+    healthRow = { data: { status: "in_progress", screen: "weight_direction", focus: ["weight"], direction: "lose", pace: "0.50" }, error: null };
+    expect((await store.getState()).health).toEqual({ status: "in_progress", screen: "weight_direction", focus: ["weight"], direction: "lose", pace: 0.5 });
+  });
+
+  it("treats health setup it can't read (the table not there yet) as not started, and still reads the step", async () => {
+    row = { data: { step: "tabs", path: null, first_log_at: null, tabs: [], banner: "unseen" }, error: null };
+    healthRow = { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.health_setup' in the schema cache" } };
+    expect(await store.getState()).toMatchObject({ step: "tabs", health: { status: "not_started", screen: null, focus: [] } });
   });
 
   it("reads a row from before the device and intent columns existed", async () => {
@@ -113,6 +128,13 @@ describe("writes", () => {
       { p_changes: { season_banner_dismissed: true } },
       { p_changes: { intents: ["shape", "other"], intent_other: "learn piano" } },
     ]);
+  });
+
+  it("saves health setup through save_health_setup, only the fields given, and throws when it isn't saved", async () => {
+    await store.saveHealth({ status: "in_progress", screen: "focus" });
+    expect(calls).toEqual([{ fn: "save_health_setup", args: { p_changes: { status: "in_progress", screen: "focus" } } }]);
+    rpcAnswer = () => ({ data: null, error: { message: "relation \"public.health_setup\" does not exist" } });
+    await expect(store.saveHealth({ status: "later" })).rejects.toThrow(/health setup/);
   });
 
   it("throws when the database refuses", async () => {

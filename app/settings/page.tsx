@@ -98,6 +98,7 @@ export default function SettingsPage() {
 
       <div className="card list">
         <SettingsRow label="Targets" value={`${fmtNum(data.targets.calories)} kcal · ${data.targets.protein} g`} href="/settings/targets" />
+        <SettingsRow label="Health setup" href="/settings/health" />
         {FLAGS.workout && <SettingsRow label="Workout" value={`${data.restSeconds} s`} href="/settings/workout" />}
         <SettingsRow label="Logging" value={`${data.savedMeals} meals`} href="/settings/logging" />
         <SettingsRow label="Trackers" value={tabsValue} href="/settings/tabs" />

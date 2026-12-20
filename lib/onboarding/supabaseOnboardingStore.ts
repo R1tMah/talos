@@ -1,6 +1,9 @@
 "use client";
 
 import type { Json } from "@/lib/database.types";
+import { NO_HEALTH_SETUP } from "@/lib/health/NO_HEALTH_SETUP";
+import { readHealthSetup } from "@/lib/health/readHealthSetup";
+import { saveHealthSetup } from "@/lib/health/saveHealthSetup";
 import { createClient } from "@/utils/supabase/client";
 import { entriesSince } from "./entriesSince";
 import { resumeStep } from "./resumeStep";
@@ -10,7 +13,7 @@ import type { BannerState, ChecklistItem, DeviceKind, Intent, InviteResult, LogP
 // follows them to every device. Provisioning gives every new user a row at "intent".
 
 const SIGNED_OUT: OnboardingState = {
-  step: "signup", path: null, firstLogAt: null, tabs: [], banner: "unseen", intents: [], intentOther: null, startedOn: null, checklistDone: [], checklistDismissed: false, seasonBannerDismissed: false,
+  step: "signup", path: null, firstLogAt: null, tabs: [], banner: "unseen", intents: [], intentOther: null, startedOn: null, checklistDone: [], checklistDismissed: false, seasonBannerDismissed: false, health: NO_HEALTH_SETUP,
 };
 
 type Changes = Partial<{
@@ -43,7 +46,7 @@ export const supabaseOnboardingStore: OnboardingStore = {
     if (!auth.session) return SIGNED_OUT;
     // Every column, so this still reads before 20261213120000_onboarding_devices and
     // 20261213180000_onboarding_intent add theirs: they then default to none.
-    const { data, error } = await db.from("onboarding").select("*").maybeSingle();
+    const [{ data, error }, health] = await Promise.all([db.from("onboarding").select("*").maybeSingle(), readHealthSetup()]);
     if (error) throw error;
     if (data) {
       return {
@@ -58,6 +61,7 @@ export const supabaseOnboardingStore: OnboardingStore = {
         checklistDone: (data.checklist_done ?? []) as ChecklistItem[],
         checklistDismissed: !!data.checklist_dismissed_at,
         seasonBannerDismissed: !!data.season_banner_dismissed_at,
+        health,
       };
     }
     // No row: an account provisioning missed. Decided as before the table existed, and saved
@@ -65,7 +69,7 @@ export const supabaseOnboardingStore: OnboardingStore = {
     const hasEntries = await entriesSince(new Date(0).toISOString());
     const step = resumeStep(null, hasEntries);
     if (hasEntries !== null) await save({ step });
-    return { ...SIGNED_OUT, step };
+    return { ...SIGNED_OUT, step, health };
   },
   setStep: (step) => save({ step }),
   setPath: (path) => save({ path }),
@@ -90,4 +94,5 @@ export const supabaseOnboardingStore: OnboardingStore = {
   tickChecklist: (items) => save({ checklist_tick: items }),
   dismissChecklist: (dismissed) => save({ checklist_dismissed: dismissed }),
   dismissSeasonBanner: (dismissed) => save({ season_banner_dismissed: dismissed }),
+  saveHealth: saveHealthSetup,
 };

@@ -1,4 +1,4 @@
-import { healthSetupShown } from "./healthSetupShown";
+import { healthBranchShown } from "./healthBranchShown";
 import type { DeviceKind } from "./types";
 
 /**
@@ -8,16 +8,17 @@ import type { DeviceKind } from "./types";
  * - a computer gets "You're all set" / laptop setup + phone QR (phone).
  * "season_intro" (what a season is) and "season" (the form) both belong to the stored "season"
  * step, and both can be skipped straight to "tabs".
- * "tabs" is the tracker picker and Home's editor on one screen (DashboardStep). Targets has no
- * stored step of its own (screenStep), so a reopen there lands back on "tabs". Targets is left out
- * unless the tracker `picks` call for it (healthSetupShown).
+ * "tabs" is the tracker picker and Home's editor on one screen (DashboardStep). "health" is health
+ * setup, its own few screens counted as one (HealthBranch). It has no stored step of its own
+ * (screenStep): where it is lives in health_setup. It is left out unless the tracker `picks` call
+ * for it (healthBranchShown).
  */
 export function onboardingScreens(kind: DeviceKind, picks: readonly string[]): readonly OnboardingScreen[] {
   const screens = kind === "phone" ? PHONE : COMPUTER;
-  return healthSetupShown(picks) ? screens : screens.filter((s) => s !== "targets");
+  return healthBranchShown(picks) ? screens : screens.filter((s) => s !== "health");
 }
 
-const PHONE = ["intent", "season_intro", "season", "tabs", "targets", "notifications", "laptop"] as const;
-const COMPUTER = ["intent", "season_intro", "season", "tabs", "targets", "phone"] as const;
+const PHONE = ["intent", "season_intro", "season", "tabs", "health", "notifications", "laptop"] as const;
+const COMPUTER = ["intent", "season_intro", "season", "tabs", "health", "phone"] as const;
 
 export type OnboardingScreen = (typeof PHONE)[number] | (typeof COMPUTER)[number];

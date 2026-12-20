@@ -2,13 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { HealthBranch } from "@/components/health/HealthBranch";
 import { IconBack } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
 import { logicalToday } from "@/lib/date";
 import { deviceTimezone } from "@/lib/deviceTimezone";
 import { deviceKind } from "@/lib/onboarding/deviceKind";
+import type { HealthNav } from "@/lib/health/HealthNav";
 import { emptySeasonDraft } from "@/lib/onboarding/emptySeasonDraft";
 import { flowScreen } from "@/lib/onboarding/flowScreen";
+import { healthBranchShown } from "@/lib/onboarding/healthBranchShown";
 import { nextScreen } from "@/lib/onboarding/nextScreen";
 import { onboardingPicks } from "@/lib/onboarding/onboardingPicks";
 import { onboardingScreens, type OnboardingScreen } from "@/lib/onboarding/onboardingScreens";
@@ -30,7 +33,6 @@ import { IntentStep } from "./IntentStep";
 import { NotificationsStep } from "./NotificationsStep";
 import { PhoneStep } from "./PhoneStep";
 import { SignOutLink } from "./SignOutLink";
-import { TargetsStep } from "./TargetsStep";
 
 /**
  * /onboarding: the signed-in steps, resumed wherever the store says this user is. The screens
@@ -52,13 +54,18 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
   const [seasonForm, setSeasonForm] = useState(initialScreen === "season");
   // Held here, not in the form, so Back to the intro and forward again keeps what was typed.
   const [seasonDraft, setSeasonDraft] = useState(() => emptySeasonDraft(logicalToday()));
-  const [targets, setTargets] = useState(initialScreen === "targets");
-  // What the dashboard step's Continue left, this visit: the picks decide whether the health setup
+  // What the dashboard step's Continue left, this visit: the picks decide whether health setup
   // follows, and the draft reopens the editor exactly as it was on Back from there, even in the
   // preview, where Continue saves nothing.
   const [continued, setContinued] = useState<{ picks: string[]; draft: DashboardDraft } | null>(null);
   // The dashboard step's switches as they stand, before Continue.
   const [live, setLive] = useState<string[] | null>(null);
+  // Health setup, once this visit has moved to it or away from it; until then, a setup left in
+  // progress resumes there (a reload, or another device).
+  const [health, setHealth] = useState<boolean | null>(initialScreen ? initialScreen === "health" : null);
+  // Whether Back brought this visit into health setup from the screen after it.
+  const [healthFromAfter, setHealthFromAfter] = useState(false);
+  const healthNav = useRef<HealthNav | null>(null);
   // Changes on the dashboard screen that Back would drop, so Back asks first.
   const [dirty, setDirty] = useState(false);
   const [askBack, setAskBack] = useState(false);
@@ -99,7 +106,8 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
       });
   }, [unsaved, kind, store, setTimezone]);
 
-  const screen = state && kind ? flowScreen(state.step, kind, targets, state.firstLogAt, seasonForm) : undefined;
+  const onHealth = health ?? (state?.step === "tabs" && state.health.status === "in_progress" && healthBranchShown(onboardingPicks(state, null)));
+  const screen = state && kind ? flowScreen(state.step, kind, onHealth, state.firstLogAt, seasonForm) : undefined;
 
   // A row from the old order can be at a step this device shows as another screen (a computer
   // at "notifications"). Saving the screen's own step lets Chat and a reopen agree with it.
@@ -130,7 +138,8 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
     await refreshWith(() => {
       setDir(order.indexOf(target) < order.indexOf(screen) ? "prev" : "next");
       setSeasonForm(target === "season");
-      setTargets(target === "targets");
+      setHealth(target === "health");
+      setHealthFromAfter(target === "health" && order.indexOf(screen) > order.indexOf(target));
       setAskBack(false);
     });
     window.scrollTo({ top: 0 });
@@ -152,7 +161,8 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
     return go(nextScreen("tabs", kind, picked), onboardingScreens(kind, picked));
   };
   const prev = previousScreen(screen, kind, picks);
-  const back = prev && (() => (dirty ? setAskBack(true) : go(prev)));
+  // Health setup has screens of its own to go back through, and leaves to the trackers itself.
+  const back = screen === "health" ? () => healthNav.current?.back() : prev && (() => (dirty ? setAskBack(true) : go(prev)));
   // Either season screen can be skipped; the TALOS page's banner offers the season again later.
   const seasonScreen = screen === "season_intro" || screen === "season";
   const skipSeason = () => {
@@ -176,6 +186,10 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
           </div>
           {seasonScreen ? (
             <SeasonSkip onSkip={skipSeason} />
+          ) : screen === "health" ? (
+            <button type="button" className="ob-skip" onClick={() => healthNav.current?.skip()}>
+              Skip
+            </button>
           ) : (
             !preview && <SignOutLink />
           )}
@@ -205,7 +219,18 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
         {screen === "season_intro" && <SeasonIntro onDone={advance} />}
         {screen === "season" && <SeasonStep intents={state.intents} draft={seasonDraft} onDraft={setSeasonDraft} onDone={advance} />}
         {screen === "tabs" && <WithExamples><DashboardStep saved={continued?.picks ?? state.tabs} kept={continued?.draft ?? null} intents={state.intents} onDone={dashboardDone} onDirty={setDirty} onPicks={setLive} /></WithExamples>}
-        {screen === "targets" && <TargetsStep weight={picks.includes("weight")} onDone={advance} />}
+        {screen === "health" && (
+          <HealthBranch
+            setup={state.health}
+            tabsOn={picks}
+            save={store.saveHealth}
+            onboarding
+            fromAfter={healthFromAfter}
+            navRef={healthNav}
+            onDone={advance}
+            onExitBack={() => go("tabs")}
+          />
+        )}
         {screen === "notifications" && <NotificationsStep onDone={advance} />}
         {screen === "laptop" && <FinishOnLaptopStep state={state} onDone={advance} />}
         {screen === "phone" && <PhoneStep state={state} onDone={advance} onPhone={() => setKind("phone")} onRefresh={refresh} />}

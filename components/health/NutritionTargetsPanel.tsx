@@ -1,17 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MaintenanceCalculator } from "@/components/MaintenanceCalculator";
+import { SuggestedTargets } from "@/components/health/SuggestedTargets";
+import type { WeightDirection } from "@/lib/health/WeightDirection";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
-import { fmtNum } from "@/lib/date";
 import { useSettings } from "@/lib/settingsData";
 import { targetsProblem } from "@/lib/targetsProblem";
 
 /**
- * Nutrition's daily targets, filled from the maintenance calculator and editable, and, with Weight
- * on, a word on its unit. Only the targets are saved, and Configure later moves on saving nothing.
+ * Nutrition's daily targets in health setup: the calculator's maintenance, moved by the weight
+ * direction and pace if there is one, and editable. Saved only on Continue, and only if changed.
+ * The body only: the host gives the card and heading. `weight` (Weight is on) adds a word on its unit.
  */
-export function TargetsStep({ weight, onDone }: { weight: boolean; onDone: () => void }) {
+export function NutritionTargetsPanel({ weight, direction, pace, onDone, doneLabel = "Continue" }: {
+  weight: boolean;
+  direction: WeightDirection | null;
+  pace: number | null;
+  onDone: () => void;
+  doneLabel?: string;
+}) {
   const { setTargets } = useOnboardingActions();
   const settings = useSettings().data;
   const [calories, setCalories] = useState("");
@@ -43,35 +50,22 @@ export function TargetsStep({ weight, onDone }: { weight: boolean; onDone: () =>
   };
 
   return (
-    <section className="card ob-card">
-      <h2>Your daily targets</h2>
+    <>
       <p className="ob-note">Work out your maintenance calories, or type your own targets below.{weight && " Weight is logged in pounds."}</p>
-      <MaintenanceCalculator
-        onResult={(t) => {
-          setCalories(String(t.calories));
-          setProtein(String(t.protein));
+      <SuggestedTargets
+        direction={direction}
+        pace={pace}
+        calories={calories}
+        protein={protein}
+        onChange={(c, p) => {
+          setCalories(c);
+          setProtein(p);
         }}
       />
-      <div className="form">
-        <label className="field">
-          <span className="label">Calories target</span>
-          <input className="input" inputMode="numeric" value={calories} onChange={(e) => setCalories(e.target.value.replace(/\D/g, ""))} />
-        </label>
-        <label className="field">
-          <span className="label">Protein (g)</span>
-          <input className="input" inputMode="numeric" value={protein} onChange={(e) => setProtein(e.target.value.replace(/\D/g, ""))} />
-        </label>
-      </div>
       {error && <p className="ob-error" role="alert">{error}</p>}
       <button type="button" className="btn btn-primary btn-block" onClick={next} disabled={busy || !settings}>
-        {busy ? "Saving…" : "Continue"}
+        {busy ? "Saving…" : doneLabel}
       </button>
-      <button type="button" className="btn btn-block" onClick={onDone} disabled={busy}>
-        Configure later
-      </button>
-      <p className="ob-note">
-        Configure later keeps {settings ? `${fmtNum(settings.targets.calories)} kcal and ${settings.targets.protein} g of protein` : "the default targets"}. Change them any time in Settings &gt; Targets.
-      </p>
-    </section>
+    </>
   );
 }

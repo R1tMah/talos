@@ -33,7 +33,7 @@ vi.mock("@/components/onboarding/SetupChecklistCard", () => ({ SetupChecklistCar
 
 import { OnboardingGate } from "@/components/onboarding/OnboardingGate";
 
-// Nutrition on, so the targets screen is in the order.
+// Nutrition on, so the health setup is in the order.
 const SHAPE = ["nutrition"];
 
 describe("stepLabel", () => {

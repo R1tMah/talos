@@ -15,7 +15,7 @@ import { onboardingScreens } from "@/lib/onboarding/onboardingScreens";
 import { phoneLink } from "@/lib/onboarding/phoneLink";
 import { qrSvgPath } from "@/lib/qrSvgPath";
 
-// Nutrition on, so the targets screen is in the order.
+// Nutrition on, so the health setup is in the order.
 const SHAPE = ["nutrition"];
 
 const UA = {
@@ -36,10 +36,10 @@ describe("deviceKind", () => {
 
 describe("onboardingScreens", () => {
   it("starts with What brings you here? then season intro and ends on You're all set! + laptop extras on a phone", () => {
-    expect(onboardingScreens("phone", SHAPE)).toEqual(["intent", "season_intro", "season", "tabs", "targets", "notifications", "laptop"]);
+    expect(onboardingScreens("phone", SHAPE)).toEqual(["intent", "season_intro", "season", "tabs", "health", "notifications", "laptop"]);
   });
   it("starts a computer with What brings you here? then season intro too, with no notifications, ending on You're all set! + computer setup", () => {
-    expect(onboardingScreens("computer", SHAPE)).toEqual(["intent", "season_intro", "season", "tabs", "targets", "phone"]);
+    expect(onboardingScreens("computer", SHAPE)).toEqual(["intent", "season_intro", "season", "tabs", "health", "phone"]);
   });
 });
 
@@ -57,9 +57,9 @@ describe("flowScreen", () => {
     expect(flowScreen("notifications", "computer", false, null)).toBe("phone");
     expect(flowScreen("notifications", "computer", false, LOGGED)).toBe("phone");
   });
-  it("resumes old text-size visits at intent, keeps the season form inside season, targets inside tabs, and has no screen for first_log or done", () => {
+  it("resumes old text-size visits at intent, keeps the season form inside season, health inside tabs, and has no screen for first_log or done", () => {
     expect(flowScreen("intent", "phone", false, null)).toBe("intent");
-    expect(flowScreen("tabs", "phone", true, null)).toBe("targets");
+    expect(flowScreen("tabs", "phone", true, null)).toBe("health");
     expect(flowScreen("season", "phone", false, null)).toBe("season_intro");
     expect(flowScreen("season", "computer", false, null, true)).toBe("season");
     expect(flowScreen("tabs", "computer", false, null)).toBe("tabs");
@@ -69,13 +69,13 @@ describe("flowScreen", () => {
 });
 
 describe("nextScreen", () => {
-  it("goes targets → notifications → laptop → done on a phone", () => {
-    expect(nextScreen("targets", "phone", SHAPE)).toBe("notifications");
+  it("goes health → notifications → laptop → done on a phone", () => {
+    expect(nextScreen("health", "phone", SHAPE)).toBe("notifications");
     expect(nextScreen("notifications", "phone", SHAPE)).toBe("laptop");
     expect(nextScreen("laptop", "phone", SHAPE)).toBe("done");
   });
-  it("goes targets → phone → done on a computer", () => {
-    expect(nextScreen("targets", "computer", SHAPE)).toBe("phone");
+  it("goes health → phone → done on a computer", () => {
+    expect(nextScreen("health", "computer", SHAPE)).toBe("phone");
     expect(nextScreen("phone", "computer", SHAPE)).toBe("done");
   });
 });

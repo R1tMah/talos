@@ -23,5 +23,6 @@ export function memoryOnboardingStore(initial: OnboardingState): OnboardingStore
     tickChecklist: async (items) => set({ checklistDone: [...new Set([...state.checklistDone, ...items])] }),
     dismissChecklist: async (checklistDismissed) => set({ checklistDismissed }),
     dismissSeasonBanner: async (seasonBannerDismissed) => set({ seasonBannerDismissed }),
+    saveHealth: async (changes) => set({ health: { ...state.health, ...changes } }),
   };
 }

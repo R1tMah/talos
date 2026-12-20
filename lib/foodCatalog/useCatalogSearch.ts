@@ -10,7 +10,7 @@ export type CatalogSearchState =
   | { status: "error"; message: string };
 
 /**
- * The USDA catalog through /api/nutrition/catalog (no model call): `search` runs one query,
+ * The food catalog (USDA, or Open Food Facts when USDA's branded search fails) through /api/nutrition/catalog (no model call): `search` runs one query,
  * dropping any answer to an older one, and `detail` swaps a branded food's calculated values
  * for its package label when USDA has them (else it gives the food back as it was).
  */

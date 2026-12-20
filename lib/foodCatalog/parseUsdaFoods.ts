@@ -12,7 +12,7 @@ interface UsdaFood {
   foodNutrients?: { nutrientId: number; value: number; unitName: string }[];
 }
 
-export function parseUsdaFoods(rows: UsdaFood[]): CatalogFood[] {
+export function parseUsdaFoods(rows: UsdaFood[]): (CatalogFood & { id: number })[] {
   return rows.flatMap((row) => {
     const name = row.description?.trim();
     if (!name || !Number.isSafeInteger(row.fdcId)) return [];

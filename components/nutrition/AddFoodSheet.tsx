@@ -5,6 +5,7 @@ import { Sheet } from "@/components/FormSheet";
 import { IconCamera } from "@/components/Icons";
 import { LabelCameraInput } from "@/components/LabelCameraInput";
 import { Segmented } from "@/components/ui";
+import type { CatalogFood } from "@/lib/foodCatalog/CatalogFood";
 import { useCatalogSearch } from "@/lib/foodCatalog/useCatalogSearch";
 import type { AddFoodItem } from "@/lib/nutrition/AddFoodItem";
 import { addFoodKey } from "@/lib/nutrition/addFoodKey";
@@ -37,7 +38,7 @@ export function AddFoodSheet({
 }) {
   const [query, setQuery] = useState("");
   const [type, setType] = useState<"branded" | "generic">("branded");
-  const [choosing, setChoosing] = useState<number | null>(null);
+  const [choosing, setChoosing] = useState<CatalogFood["id"] | null>(null);
   const catalog = useCatalogSearch();
   const { search, reset } = catalog;
   const input = useRef<HTMLInputElement>(null);

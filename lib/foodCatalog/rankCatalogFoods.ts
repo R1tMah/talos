@@ -2,9 +2,9 @@ import type { CatalogFood } from "./CatalogFood";
 
 const words = (text: string): string[] => text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
 
-export function rankCatalogFoods(query: string, foods: CatalogFood[]) {
+export function rankCatalogFoods<T extends CatalogFood>(query: string, foods: T[]) {
   const input = words(query);
-  const score = (food: CatalogFood) => {
+  const score = (food: T) => {
     const brand = words(food.brand ?? "");
     const product = words(food.name);
     const covered = input.filter((word) => brand.includes(word) || product.includes(word)).length;

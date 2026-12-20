@@ -1,6 +1,7 @@
 import { getCatalogServing } from "@/lib/foodCatalog/getCatalogServing";
 import { rateLimiter } from "@/lib/errors/rateLimiter";
 import { searchFoodCatalog } from "@/lib/foodCatalog/searchFoodCatalog";
+import { searchOpenFoodFacts } from "@/lib/foodCatalog/searchOpenFoodFacts";
 import { sessionUser } from "@/lib/sessionUser";
 
 const allowed = rateLimiter({ limit: 24, windowMs: 60_000 });
@@ -20,7 +21,10 @@ export async function POST(request: Request) {
     return Response.json({ error: "Enter a food name between 2 and 100 characters." }, { status: 400 });
   }
   try {
-    return Response.json({ foods: await searchFoodCatalog(query, type) });
+    // OFF has no generic (reference table) foods, so only a branded search falls back to it.
+    const foods = await searchFoodCatalog(query, type)
+      .catch((error) => type === "branded" ? searchOpenFoodFacts(query) : Promise.reject(error));
+    return Response.json({ foods });
   } catch {
     return Response.json({ error: "Food search is unavailable. You can still enter food by hand." }, { status: 503 });
   }

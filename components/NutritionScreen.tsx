@@ -382,12 +382,12 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
       {sheet?.kind === "catalog" && (() => {
         const food = sheet.food;
         const weight = catalogServingWeight(food.servingSize);
-        const generic = food.source !== "USDA Branded Foods";
+        const generic = food.source === "USDA FoodData Central";
         const servingsOf = (v: Record<string, unknown>) => catalogServings(Number(v.amount), String(v.unit), String(v.servingSize));
         return (
           <FormSheet
             title="Review food"
-            intro={generic ? "USDA · Generic · Estimate: reference values per 100 g." : `USDA · Branded · ${food.basis}.`}
+            intro={generic ? "USDA · Generic · Estimate: reference values per 100 g." : `${food.source === "Open Food Facts" ? "Open Food Facts" : "USDA · Branded"} · ${food.basis}.`}
             fields={[
               { name: "name", label: "Food", full: true },
               { name: "servingSize", label: "One serving is", full: true },

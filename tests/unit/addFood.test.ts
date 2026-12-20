@@ -121,6 +121,7 @@ describe("where a result comes from", () => {
     expect(addFoodTag({ kind: "entry", entry: { ...oneOff(1, "Latte"), count: 1 } })).toBe("Logged before");
     expect(addFoodTag({ kind: "catalog", food: catalog() })).toBe("USDA · Branded");
     expect(addFoodTag({ kind: "catalog", food: catalog({ source: "USDA FoodData Central", basis: "Generic USDA estimate" }) })).toBe("USDA · Generic · Estimate");
+    expect(addFoodTag({ kind: "catalog", food: catalog({ id: "0894700010137", source: "Open Food Facts", basis: "Calculated from Open Food Facts values" }) })).toBe("Open Food Facts");
   });
 
   it("describes the serving and values, and says when a catalog food needs its label", () => {

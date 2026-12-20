@@ -4,10 +4,13 @@ import "@/app/onboarding/onboarding.css";
 import { useEffect, useRef, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
 import { afterSignIn } from "@/lib/onboarding/afterSignIn";
+import { detectBrowser, type Browser } from "@/lib/onboarding/detectBrowser";
 import { detectDevice, type Device } from "@/lib/onboarding/detectDevice";
 import { isStandalone } from "@/lib/onboarding/isStandalone";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
+import { safariVersion } from "@/lib/onboarding/safariVersion";
 import { showInstallScreen } from "@/lib/onboarding/showInstallScreen";
+import { skipsWelcome } from "@/lib/onboarding/skipsWelcome";
 import { safeNext } from "@/lib/safeNext";
 import { createClient } from "@/utils/supabase/client";
 import { InstallScreen } from "./InstallScreen";
@@ -34,6 +37,7 @@ export function OnboardingLogin() {
   const [googleFirst, setGoogleFirst] = useState(false);
   const [next, setNext] = useState("/");
   const [error, setError] = useState<string | null>(null);
+  const [guide, setGuide] = useState<{ browser: Browser; safari: number | null }>({ browser: "desktop-other", safari: null });
   const focusAfterWelcome = useRef(false);
   const [dir, setDir] = useState<"next" | "prev">();
 
@@ -55,6 +59,7 @@ export function OnboardingLogin() {
         const info = { userAgent: navigator.userAgent, platform: navigator.platform, maxTouchPoints: navigator.maxTouchPoints };
         const device = detectDevice({ ...info, standalone: isStandalone() });
         setGoogleFirst(!detectDevice({ ...info, standalone: false }).startsWith("ios"));
+        setGuide({ browser: detectBrowser(info), safari: safariVersion(info.userAgent) });
         const hasOAuthReturn = params.has("code") || params.has("error") || hash.has("error");
         const install =
           device !== "installed" &&
@@ -67,7 +72,7 @@ export function OnboardingLogin() {
         const installDevice = device !== "installed" && device !== "desktop" ? device : undefined;
         const signup: SignupView = { kind: "signup", installDevice };
         const registration: RegistrationView = install ? { kind: "install", device } : signup;
-        setView(hasOAuthReturn || to.startsWith("/api/oauth/")
+        setView(skipsWelcome({ hasOAuthReturn, next: to })
           ? registration
           : { kind: "welcome", registration, signIn: { ...signup, signIn: true } });
       });
@@ -112,9 +117,14 @@ export function OnboardingLogin() {
       ) : view.kind === "loading" ? (
         <PageSkeleton />
       ) : view.kind === "install" ? (
-        <div key="install" className="ob-step" data-dir={dir}>
-          <InstallScreen device={view.device} onBack={back} onContinue={() => go({ kind: "signup", installDevice: view.device !== "desktop" ? view.device : undefined })} />
-        </div>
+        // No sliding wrapper: like the welcome screen, its lines rise in on their own.
+        <InstallScreen
+          key="install"
+          device={view.device}
+          {...guide}
+          onBack={back}
+          onContinue={() => go({ kind: "signup", installDevice: view.device !== "desktop" ? view.device : undefined })}
+        />
       ) : (
         <div key="signup" className="ob-step" data-dir={dir}>
           <SignupScreen

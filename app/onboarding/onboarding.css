@@ -158,7 +158,7 @@
   text-align: center;
 }
 
-/* Install: numbered steps, each with a drawn icon. */
+/* Install: numbered steps, each with a drawn icon (InstallStepIcon). */
 .ob-steps {
   list-style: none;
   margin: 0;
@@ -193,22 +193,6 @@
   font-weight: 700;
   font-size: 1.25rem;
   color: var(--holo-2);
-}
-
-/* Shows where Safari's Share button is: the bottom bar on iPhone. */
-.ob-share-hint {
-  position: fixed;
-  left: 50%;
-  bottom: calc(var(--safe-b) + var(--s-2));
-  transform: translateX(-50%);
-  color: var(--accent);
-  animation: ob-bob 1.4s ease-in-out infinite;
-}
-
-@keyframes ob-bob {
-  50% {
-    transform: translate(-50%, 6px);
-  }
 }
 
 /* Signup */
@@ -344,11 +328,6 @@
   text-align: center;
   font-size: var(--t-sm);
   color: var(--text-2);
-}
-
-.ob-bypass {
-  font-size: var(--t-xs);
-  color: var(--text-3);
 }
 
 /* Season goals: a note that grows, and × beside it. */

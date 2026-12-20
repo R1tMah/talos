@@ -29,8 +29,8 @@ describe("signed-out navigation", () => {
   it("shows Back only when there is somewhere to go back to", () => {
     expect(signup({ onBack: noop })).toContain('class="ob-back"');
     expect(signup({})).not.toContain('class="ob-back"');
-    expect(renderToStaticMarkup(createElement(InstallScreen, { device: "android", onContinue: noop, onBack: noop }))).toContain('class="ob-back"');
-    expect(renderToStaticMarkup(createElement(InstallScreen, { device: "android", onContinue: noop }))).not.toContain('class="ob-back"');
+    expect(renderToStaticMarkup(createElement(InstallScreen, { device: "android", browser: "android-chrome", safari: null, onContinue: noop, onBack: noop }))).toContain('class="ob-back"');
+    expect(renderToStaticMarkup(createElement(InstallScreen, { device: "android", browser: "android-chrome", safari: null, onContinue: noop }))).not.toContain('class="ob-back"');
   });
 
   it("neither Sign in nor Sign up asks for a password", () => {

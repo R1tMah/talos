@@ -1,17 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useLeave } from "@/lib/onboarding/useLeave";
 import styles from "./welcomeScreen.module.css";
 
 export function WelcomeScreen({ onStart, onSignIn }: { onStart: () => void; onSignIn: () => void }) {
-  const [leaving, setLeaving] = useState(false);
-  // The screen steps back and fades before the next one comes in, unless motion is reduced.
-  const leave = (to: () => void) => {
-    if (leaving) return;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return to();
-    setLeaving(true);
-    setTimeout(to, 240); // the leave animation in welcomeScreen.module.css
-  };
+  const { leaving, leave } = useLeave();
   return (
     <main className={styles.screen} data-leaving={leaving ? "" : undefined}>
       <div className={styles.content}>

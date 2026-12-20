@@ -1,0 +1,47 @@
+/* The install guide on top of welcomeScreen.module.css, whose screen, type and motion it shares.
+   No Aa header above it, so it fills the whole height and keeps Back clear at the top. */
+.screen {
+  position: relative;
+  min-height: 100dvh;
+  padding-top: calc(var(--safe-t) + var(--tap) + var(--s-2));
+}
+
+.back {
+  position: absolute;
+  top: var(--safe-t);
+  left: max(var(--gutter), env(safe-area-inset-left));
+}
+
+.how {
+  max-width: 26rem;
+  margin: var(--s-6) auto 0;
+  text-align: start;
+}
+
+.done {
+  color: var(--text-2);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.copy {
+  display: block;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.tradeoff {
+  max-width: 32ch;
+  color: var(--text-2);
+  font-size: var(--t-sm);
+  text-wrap: balance;
+}
+
+.prompt {
+  display: block;
+  margin-inline: auto;
+}

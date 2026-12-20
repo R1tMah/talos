@@ -9,6 +9,7 @@ vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({}) }));
 import { InstallScreen } from "@/components/onboarding/InstallScreen";
 import { NotificationsStep } from "@/components/onboarding/NotificationsStep";
 import { SignupScreen } from "@/components/onboarding/SignupScreen";
+import type { Browser } from "@/lib/onboarding/detectBrowser";
 import { checklistText } from "@/lib/onboarding/checklistText";
 import { notificationsView } from "@/lib/onboarding/notificationsView";
 import { showInstallScreen } from "@/lib/onboarding/showInstallScreen";
@@ -94,25 +95,43 @@ describe("NotificationsStep", () => {
 });
 
 describe("InstallScreen and checklist Home Screen steps", () => {
-  it("gives ios-safari the 3 lines, Share, Add to Home Screen steps", () => {
-    const html = renderToStaticMarkup(createElement(InstallScreen, { device: "ios-safari", onContinue: () => {} })).replace(/<[^>]+>/g, "");
-    expect(html).toContain("In Safari, tap the 3 lines.");
-    expect(html).toContain("Tap Share, then Add to Home Screen, then Add.");
+  const screen = (device: "ios-safari" | "ios-other" | "android" | "desktop", browser: Browser, safari: number | null = null) =>
+    renderToStaticMarkup(createElement(InstallScreen, { device, browser, safari, onContinue: () => {} }));
+  const words = (html: string) => html.replace(/<[^>]+>/g, "");
+
+  it("gives iPhone Safari 27 the ☰, Share, View More, Add to Home Screen steps", () => {
+    const html = words(screen("ios-safari", "iphone-safari", 27));
+    expect(html).toContain("Tap ☰ to the left of the address, then Share.");
+    expect(html).toContain("Tap View More.");
+    expect(html).toContain("Tap Add to Home Screen, leave Open as Web App on, then tap Add.");
     expect(html).toContain("Open Talos from your Home Screen and sign up there.");
   });
 
-  it("uses the same 3-lines steps in the Home Screen checklist hint", () => {
-    expect(checklistText.home_screen.hint).toContain("in Safari, tap the 3 lines, then Share, then Add to Home Screen");
+  it("says why to install, and on iPhone that notifications need it", () => {
+    const ios = words(screen("ios-safari", "iphone-safari", 27));
+    expect(ios).toContain("you only sign in once");
+    expect(ios).toContain("notifications only work from the Home Screen");
+    expect(words(screen("android", "android-chrome"))).not.toContain("only work from the Home Screen");
   });
 
-  it("shows a small Continue in the browser instead bypass at the bottom on phone browsers", () => {
-    for (const device of ["ios-safari", "ios-other", "android"] as const) {
-      const html = renderToStaticMarkup(createElement(InstallScreen, { device, onContinue: () => {} }));
-      expect(html, device).toContain('class="ob-link ob-bypass"');
-      expect(html, device).toContain("Continue in the browser instead");
+  it("uses the same steps in the Home Screen checklist hint", () => {
+    expect(checklistText.home_screen.hint).toContain("in Safari, tap ☰ (or •••), then Share, View More, Add to Home Screen");
+  });
+
+  it("offers Continue in the browser as a second button, with the trade-off, on phone browsers", () => {
+    for (const [device, browser] of [["ios-safari", "iphone-safari"], ["ios-other", "ios-in-app"], ["android", "android-chrome"]] as const) {
+      const html = screen(device, browser);
+      expect(html, device).toMatch(/<button type="button" class="btn">Continue in the browser<\/button>/);
+      expect(words(html), device).toMatch(/You can (add|install) it later from the setup checklist\./);
     }
-    const desktop = renderToStaticMarkup(createElement(InstallScreen, { device: "desktop", onContinue: () => {} }));
-    expect(desktop).not.toContain("ob-bypass");
+    expect(words(screen("ios-safari", "iphone-safari"))).toContain("Until then, there are no notifications.");
+    const desktop = screen("desktop", "desktop-chrome");
+    expect(desktop).toMatch(/class="btn btn-primary">Continue in the browser/);
+    expect(words(desktop)).not.toContain("setup checklist");
+  });
+
+  it("tells a browser that can't install so, instead of showing steps", () => {
+    expect(words(screen("desktop", "desktop-other"))).toMatch(/This browser can(&#x27;|')t install Talos\./);
   });
 
   it("shows Add to your home screen on SignupScreen when onInstall is provided (phone browsers) and hides it otherwise", () => {

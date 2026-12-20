@@ -48,8 +48,9 @@ describe("bodyStatsFrom", () => {
   it("reads a filled-in form", () => {
     expect(bodyStatsFrom(form)).toEqual(him);
   });
-  it("takes blank inches as 0", () => {
-    expect(bodyStatsFrom({ ...form, heightIn: "" })?.heightIn).toBe(0);
+  it("requires an explicit zero for whole-foot heights", () => {
+    expect(bodyStatsFrom({ ...form, heightIn: "" })).toBeNull();
+    expect(bodyStatsFrom({ ...form, heightIn: "0" })?.heightIn).toBe(0);
   });
   it("waits for every answer, and refuses implausible ones", () => {
     expect(bodyStatsFrom({ ...form, sex: "" })).toBeNull();

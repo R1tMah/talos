@@ -6,8 +6,11 @@ import type { HealthSetup } from "./HealthSetup";
  * this user sees (the focus decides which settings are left), the last screen when Back comes
  * into a finished setup, and otherwise the first.
  */
-export function resumeHealthScreen(setup: HealthSetup, screens: readonly HealthScreen[], fromAfter = false): HealthScreen {
-  if (setup.status === "in_progress" && setup.screen && screens.includes(setup.screen)) return setup.screen;
+export function resumeHealthScreen<Screen extends HealthScreen>(setup: HealthSetup, screens: readonly Screen[], fromAfter = false): Screen {
+  if (setup.status === "in_progress") {
+    const saved = screens.find((screen) => screen === setup.screen);
+    if (saved) return saved;
+  }
   if (fromAfter && setup.status === "done") return screens[screens.length - 1];
   return screens[0];
 }

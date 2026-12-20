@@ -132,10 +132,10 @@ describe("OnboardingFlow", () => {
     }
   });
 
-  it("shows Back and Skip on health setup, and no Sign out", async () => {
+  it("shows Back on health setup without a way to skip it", async () => {
     const html = await render("tabs", "phone", ["shape"], ["nutrition"], { ...NO_HEALTH_SETUP, status: "in_progress", screen: "intro" });
     expect(html).toContain('class="ob-back"');
-    expect(html).toContain(">Skip</button>");
+    expect(html).not.toContain(">Skip</button>");
     expect(html).not.toContain("Sign out");
   });
 });

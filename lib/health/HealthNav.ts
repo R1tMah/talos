@@ -1,5 +1,4 @@
-/** What onboarding's top bar does on health setup: Back one of its screens (or out of it), and Skip past it. */
+/** Onboarding Back moves to the previous health screen or back to tracker selection. */
 export interface HealthNav {
   back(): void;
-  skip(): void;
 }

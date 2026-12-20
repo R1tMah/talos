@@ -186,12 +186,8 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
           </div>
           {seasonScreen ? (
             <SeasonSkip onSkip={skipSeason} />
-          ) : screen === "health" ? (
-            <button type="button" className="ob-skip" onClick={() => healthNav.current?.skip()}>
-              Skip
-            </button>
           ) : (
-            !preview && <SignOutLink />
+            !preview && screen !== "health" && <SignOutLink />
           )}
         </div>
       </div>

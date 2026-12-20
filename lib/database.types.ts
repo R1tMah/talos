@@ -3594,6 +3594,7 @@ export type Database = {
       delete_note: { Args: { p_id: string; p_tool?: string }; Returns: Json }
       delete_phase: { Args: { p_id: string; p_tool?: string }; Returns: Json }
       delete_run: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      delete_season: { Args: { p_id: string; p_tool?: string }; Returns: Json }
       delete_season_note: {
         Args: { p_id: string; p_tool?: string }
         Returns: Json

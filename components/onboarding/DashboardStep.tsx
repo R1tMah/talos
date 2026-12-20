@@ -35,14 +35,16 @@ type Side = "ob-trackers" | "ob-dashboard";
  * how many that is (initialArrangement), so Continue with nothing touched saves only those.
  * `saved` and `intents` come from the onboarding state; `kept` is the draft this step's last Continue
  * left (the flow holds it), which a return opens on as it was. `onDone` gets the picks and draft
- * Continue left; `onDirty` tells the flow whether Back would lose changes made here.
+ * Continue left; `onDirty` tells the flow whether Back would lose changes made here, and `onPicks`
+ * which trackers the draft has on, so the step count follows the Nutrition switch (null once gone).
  */
-export function DashboardStep({ saved, kept, intents, onDone, onDirty }: {
+export function DashboardStep({ saved, kept, intents, onDone, onDirty, onPicks }: {
   saved: string[];
   kept: DashboardDraft | null;
   intents: string[];
   onDone: (picks: string[], draft: DashboardDraft) => unknown;
   onDirty: (dirty: boolean) => void;
+  onPicks: (picks: string[] | null) => void;
 }) {
   const { preview, store, saveDashboard } = useOnboardingActions();
   const { dash, layout, cards, owner, archivedFailed, reloadArchived, chessKey } = useDashboardCards();
@@ -74,6 +76,11 @@ export function DashboardStep({ saved, kept, intents, onDone, onDirty }: {
     onDirty(dash.dirty);
   }, [dash.dirty, onDirty]);
   useEffect(() => () => onDirty(false), [onDirty]);
+  const archived = draft?.archived;
+  useEffect(() => {
+    if (archived) onPicks(tabsOn(archived));
+  }, [archived, onPicks]);
+  useEffect(() => () => onPicks(null), [onPicks]);
 
   const next = async () => {
     if (!draft) return;

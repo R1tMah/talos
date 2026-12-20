@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { DashboardDraftState } from "@/lib/DashboardDraftState";
+import { IconChevron } from "./Icons";
 import css from "./DashboardEdit.module.css";
 
 /**
@@ -40,7 +41,7 @@ export function DashboardEditBar({ dash, onCreateGroup, hostActions = false }: {
       {dash.error && <div role="alert">{hostActions ? "Couldn’t save your dashboard. Select Continue to try again." : "Couldn’t save your dashboard. Select Done to retry, or Cancel to go back."}</div>}
       {hostActions ? (
         <details className={css.more}>
-          <summary>More options</summary>
+          <summary>More options <IconChevron size={16} /></summary>
           {secondary}
         </details>
       ) : secondary}

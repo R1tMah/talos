@@ -25,7 +25,7 @@ describe("DashboardEditBar", () => {
   const dash = { saving: false, error: false, dirty: false, cancel() {}, done: async () => true, restoreDefaults() {} } as never;
   it("hosted, puts Create group and Restore default order behind More options", () => {
     const html = renderToStaticMarkup(createElement(DashboardEditBar, { dash, onCreateGroup() {}, hostActions: true }));
-    expect(html).toMatch(/<details[^>]*><summary>More options<\/summary>.*Create group.*Restore default order.*<\/details>/);
+    expect(html).toMatch(/<details[^>]*><summary>More options.*<\/summary>.*Create group.*Restore default order.*<\/details>/);
   });
   it("on Home, shows them in view, with Done and Cancel", () => {
     const html = renderToStaticMarkup(createElement(DashboardEditBar, { dash, onCreateGroup() {} }));

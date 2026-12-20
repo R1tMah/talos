@@ -5,7 +5,7 @@ import type { Intent } from "./types";
  * "What areas of your life would you like to track?", in the screen's order. `tabs` are what each
  * area turns on: Seasons and Reminders are always on (they aren't in ARCHIVABLE), so on the tracker
  * picker only the others show as picked. The keys are stored (onboarding.intents) from when this
- * asked "What brings you here?", and read by the season step's placeholders and the targets step:
+ * asked "What brings you here?", and read by the season step's placeholders and the tracker picker's first picks:
  * relabel freely, but don't rename them. Only areas whose trackers every account has belong here,
  * so no Finances.
  */

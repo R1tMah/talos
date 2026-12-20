@@ -64,6 +64,8 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
   // follows, and the draft reopens the editor exactly as it was on Back from there, even in the
   // preview, where Continue saves nothing.
   const [continued, setContinued] = useState<{ picks: string[]; draft: DashboardDraft } | null>(null);
+  // The dashboard step's switches as they stand, before Continue.
+  const [live, setLive] = useState<string[] | null>(null);
   // Changes on the dashboard screen that Back would drop, so Back asks first.
   const [dirty, setDirty] = useState(false);
   const [askBack, setAskBack] = useState(false);
@@ -114,7 +116,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
   }, [healed, refresh, store]);
 
   if (!state || !kind || !screen) return <PageSkeleton />;
-  const picks = onboardingPicks(state, continued?.picks ?? null);
+  const picks = onboardingPicks(state, (screen === "tabs" && live) || continued?.picks || null);
   const screens = onboardingScreens(kind, picks);
   const at = screens.indexOf(screen);
 
@@ -210,7 +212,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, previewTextS
         {screen === "intent" && <IntentStep saved={state.intents} savedOther={state.intentOther} onDone={advance} />}
         {screen === "season_intro" && <SeasonIntro onDone={advance} />}
         {screen === "season" && <SeasonStep intents={state.intents} draft={seasonDraft} onDraft={setSeasonDraft} onDone={advance} />}
-        {screen === "tabs" && <WithExamples><DashboardStep saved={continued?.picks ?? state.tabs} kept={continued?.draft ?? null} intents={state.intents} onDone={dashboardDone} onDirty={setDirty} /></WithExamples>}
+        {screen === "tabs" && <WithExamples><DashboardStep saved={continued?.picks ?? state.tabs} kept={continued?.draft ?? null} intents={state.intents} onDone={dashboardDone} onDirty={setDirty} onPicks={setLive} /></WithExamples>}
         {screen === "targets" && <TargetsStep weight={picks.includes("weight")} onDone={advance} />}
         {screen === "notifications" && <NotificationsStep onDone={advance} />}
         {screen === "laptop" && <FinishOnLaptopStep state={state} onDone={advance} />}

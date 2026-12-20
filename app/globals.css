@@ -454,6 +454,11 @@ html[data-swipe="prev"] :is(.screen, .chat) {
   );
 }
 
+/* Without the word, hold the height its 48px line gave the header, so the page doesn't shift up. */
+.talos-lockup-icon {
+  min-height: calc(48px * 1.1);
+}
+
 /* The wordmark in a slowly drifting hologram gradient. Both selectors are needed to
    beat the theme-specific title rules (one of the two always matches). */
 :root:not([data-theme="light"]) .header h1.holo-text,

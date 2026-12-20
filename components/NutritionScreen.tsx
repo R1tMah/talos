@@ -21,6 +21,7 @@ import { initialDate } from "@/lib/nutrition/initialDate";
 import { money } from "@/lib/nutrition/money";
 import { nutritionHref, type LibraryShow, type NutritionTab } from "@/lib/nutrition/nutritionHref";
 import { nutritionTabOf } from "@/lib/nutrition/nutritionTabOf";
+import { parseLibraryShow } from "@/lib/nutrition/parseLibraryShow";
 import { showTargets } from "@/lib/nutrition/showTargets";
 import { useTargetsSet } from "@/lib/nutrition/useTargetsSet";
 import {
@@ -140,10 +141,10 @@ export type SheetState =
 export function NutritionScreen({ tab, show: initialShow = "all", date: dateParam }: { tab: NutritionTab; show?: LibraryShow; date?: string }) {
   const today = logicalToday();
   const [date, setDate] = useState(() => initialDate(dateParam, today));
-  const [localTab, setLocalTab] = useState(tab);
+  const [current, setCurrent] = useState(tab);
   const [show, setShow] = useState(initialShow);
-  const routeTab = nutritionTabOf(usePathname());
-  const current = routeTab ?? localTab;
+  // On Nutrition's own pages the address follows the tab; in a group's page it stays put.
+  const standalone = nutritionTabOf(usePathname()) != null;
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const { data, failed, reload } = useNutritionData(date);
@@ -151,17 +152,33 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
   const aiOff = useAiOff() === true;
   const targetsSet = useTargetsSet();
 
-  const hrefOf = (to: NutritionTab) => nutritionHref(to, { show, date: date === today ? undefined : date });
-  const goTo = (to: NutritionTab) => {
-    if (routeTab) window.history.pushState(null, "", hrefOf(to));
-    else setLocalTab(to);
+  const hrefOf = (to: NutritionTab, d: string) => nutritionHref(to, { show, date: d === today ? undefined : d });
+  const goTo = (to: NutritionTab, d = date) => {
+    setCurrent(to);
+    setDate(d);
+    if (standalone) window.history.pushState(null, "", hrefOf(to, d));
   };
-  // Keeps the address on the day and segment shown, so a reload or a shared link lands on them.
+  // Keeps the address on the tab, day and segment shown, so a reload or a shared link lands on
+  // them. From this screen's own state, not the pathname, which catches up a render later.
   useEffect(() => {
-    if (!routeTab) return;
-    const href = nutritionHref(routeTab, { show, date: date === today ? undefined : date });
+    if (!standalone) return;
+    const href = nutritionHref(current, { show, date: date === today ? undefined : date });
     if (window.location.pathname + window.location.search !== href) window.history.replaceState(null, "", href);
-  }, [routeTab, show, date, today]);
+  }, [standalone, current, show, date, today]);
+  // Back and forward between tabs.
+  useEffect(() => {
+    if (!standalone) return;
+    const onPop = () => {
+      const to = nutritionTabOf(window.location.pathname);
+      if (!to) return;
+      const q = new URLSearchParams(window.location.search);
+      setCurrent(to);
+      if (to === "log") setDate(initialDate(q.get("date") ?? undefined, logicalToday()));
+      if (to === "library") setShow(parseLibraryShow(q.get("show")));
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [standalone]);
 
   /** Runs a write, reloads, and reports anything other than a save in plain words. */
   const run = async (write: Promise<WriteResult>, ok?: string) => {
@@ -284,7 +301,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
     <main className="screen">
       <ScreenHeader title="Nutrition" back="/tabs" right={<><ExportButton tab="nutrition" /><ArchiveButton tab="nutrition" /></>} />
       <ArchivedBar tab="nutrition" />
-      <NutritionTabs value={current} onChange={goTo} />
+      <NutritionTabs value={current} onChange={(to) => goTo(to)} />
       {notice && (
         <p role={notice.ok ? "status" : "alert"} style={{ color: notice.ok ? "var(--text-2)" : "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>
           {notice.text}
@@ -303,9 +320,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
             date={date}
             today={today}
             onPickDay={(d) => {
-              setDate(d);
-              if (routeTab) window.history.pushState(null, "", nutritionHref("log", { date: d === today ? undefined : d }));
-              else setLocalTab("log");
+              goTo("log", d);
               window.scrollTo({ top: 0 });
             }}
           />

@@ -25,7 +25,13 @@ export async function searchFoodCatalog(query: string, type: "branded" | "generi
     throw new Error("USDA food search is unavailable.");
   });
   if (!response.ok) {
-    console.warn("[food-catalog] USDA search: HTTP %d", response.status);
+    const payload = await response.json().catch(() => null);
+    const code = payload?.error?.code;
+    const gateway = code === "API_KEY_INVALID" || code === "API_KEY_MISSING" || code === "OVER_RATE_LIMIT" ? code : "unclassified";
+    console.warn(
+      "[food-catalog] USDA search: HTTP %d, gateway=%s, keyHasOuterWhitespace=%s",
+      response.status, gateway, key !== key.trim(),
+    );
     throw new Error("USDA food search is unavailable.");
   }
   const payload = await response.json().catch(() => null);

@@ -60,14 +60,18 @@ describe("recent: one read, two views", () => {
 
 describe("addFoodSuggestions", () => {
   const library = recentLibraryItems(
-    [link(9, { foodId: "f2" }), link(8, { mealName: "Chicken rice bowl" }), link(7, { mealName: "Chicken rice bowl" }), link(5, { mealName: "Chicken rice bowl" }), link(1, { foodId: "f1" })],
+    [
+      link(9, { foodId: "f2" }), link(8, { mealName: "Chicken rice bowl" }), link(7, { mealName: "Chicken rice bowl" }), link(5, { mealName: "Chicken rice bowl" }),
+      link(4, { foodId: "f2" }), link(3, { mealName: "Chicken rice bowl" }), link(2, { mealName: "Chicken rice bowl" }), link(1, { foodId: "f1" }),
+    ],
     [bowl], [oats, egg], Infinity,
   );
   const offs = recentOneOffs([oneOff(10, "Latte"), oneOff(6, "Latte"), oneOff(4, "Latte"), oneOff(3, "Latte"), oneOff(2, "Toast")], Infinity);
 
+  // The bowl (5 logs) outranks the newer latte (4); the egg, logged twice, is only recent.
   it("puts items logged 3+ times first, most logged first, then the rest newest first, mixing kinds", () => {
     const { frequent, recent } = addFoodSuggestions(library, offs, 8);
-    expect(keys(frequent)).toEqual(["e:latte", "m:m1"]);
+    expect(keys(frequent)).toEqual(["m:m1", "e:latte"]);
     expect(keys(recent)).toEqual(["f:f2", "e:toast", "f:f1"]);
   });
 
@@ -92,11 +96,15 @@ describe("addFoodSearch", () => {
     expect(search("burr")).toEqual(["m:m2"]);
     expect(search("rice")).toEqual(["m:m1"]);
     expect(search("ridge")).toEqual(["f:f1"]);
+    expect(keys(addFoodSearch("bur", [food("a", "Abur cake"), food("z", "Zed", { aliases: ["burger"] })], [], [], [], 12))).toEqual(["f:z", "f:a"]);
   });
 
   it("breaks ties by the newest log, then by name", () => {
     expect(search("b")).toEqual(["m:m2", "m:m1", "e:scrambled eggs"]);
     expect(keys(addFoodSearch("e", [food("a", "Eb"), food("b", "Ea")], [], [], [], 12))).toEqual(["f:b", "f:a"]);
+    const avocado = food("av", "Avocado");
+    const logged = recentLibraryItems([link(1, { foodId: "av" })], [], [avocado], Infinity);
+    expect(keys(addFoodSearch("a", [food("ap", "Apple"), avocado], [], logged, [], 12))).toEqual(["f:av", "f:ap"]);
   });
 
   it("is empty for a blank query, and stops at the limit", () => {
@@ -171,7 +179,7 @@ describe("AI off", () => {
     const walk = (file: string) => {
       if (seen.has(file)) return;
       seen.add(file);
-      for (const [, spec] of readFileSync(file, "utf8").matchAll(/from\s+["']([^"']+)["']/g)) {
+      for (const [, spec] of readFileSync(file, "utf8").matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
         expect(spec, `${file} imports ${spec}`).not.toMatch(/anthropic|lib\/claude|lib\/ai\b|lib\/agent/);
         const next = fileOf(file, spec);
         if (next) walk(next);

@@ -16,7 +16,7 @@ export function AddFoodRow({ item, onPick, loading, disabled }: { item: AddFoodI
           <span className={styles.name}>{name}</span>
           <span className={styles.detail}>{loading ? "Loading…" : addFoodDetail(item)}</span>
         </span>
-        <span className={`tag ${item.kind === "catalog" && item.food.source !== "USDA Branded Foods" ? "tag-outline" : ""} ${styles.tag}`}>{tag}</span>
+        <span className={`tag ${item.kind === "catalog" && item.food.source === "USDA FoodData Central" ? "tag-outline" : ""} ${styles.tag}`}>{tag}</span>
       </button>
     </li>
   );

@@ -31,7 +31,7 @@ export interface Field {
 // The "New…" option's value. Names are stored trimmed, so none starts with a space.
 const NEW_OPTION = " new";
 
-type Values = Record<string, unknown>;
+export type Values = Record<string, unknown>;
 
 const show = (f: Field, v: unknown) => (f.type === "toggle" ? (v ? "Yes" : "No") : v == null ? "" : String(v));
 
@@ -89,8 +89,8 @@ export function FormSheet({
   confirmDelete?: boolean;
   /** Return a message to block saving. */
   validate?: (values: Values) => string | null;
-  /** One more action beside Save (e.g. "Save this" on a spending entry). */
-  extra?: { label: string; run: () => void };
+  /** One more action beside Save (e.g. "Save this" on a spending entry), given what's typed once `validate` passes. */
+  extra?: { label: string; run: (values: Values) => void; validate?: (values: Values) => string | null };
 }) {
   const init = initial as Values;
   const [vals, setVals] = useState<Record<string, string | boolean>>(() =>
@@ -277,7 +277,15 @@ export function FormSheet({
                 </button>
               )}
               {extra && (
-                <button type="button" className="btn" onClick={extra.run}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    const problem = extra.validate?.(parsed()) ?? null;
+                    setError(problem);
+                    if (!problem) extra.run(parsed());
+                  }}
+                >
                   {extra.label}
                 </button>
               )}

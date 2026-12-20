@@ -2,9 +2,12 @@
 
 import { useState } from "react";
 import { fmtNum } from "@/lib/date";
+import type { CatalogFood } from "@/lib/foodCatalog/CatalogFood";
+import { mergeMealItem } from "@/lib/nutrition/mergeMealItem";
 import type { Food, Meal, MealItem } from "@/lib/nutritionData";
 import type { Change } from "@/lib/types";
 import { ChangeList } from "./ChangeList";
+import { CatalogPicker } from "./nutrition/CatalogPicker";
 import { Sheet } from "./FormSheet";
 import { Stepper } from "./ui";
 
@@ -140,12 +143,17 @@ export function MealSheet({
 // ---- Ingredient editor ---------------------------------------------------------------
 
 export function IngredientsSheet({
-  meal, foods, onClose, onSave,
+  meal, foods, onClose, onSave, onCatalogFood,
 }: {
   meal: Meal;
   foods: Food[];
   onClose: () => void;
   onSave: (items: MealItem[]) => void;
+  /**
+   * Saves a catalog food to my foods (or finds the one already named so) and gives back its id
+   * once `foods` has it, or a message. The meal itself changes only on Save.
+   */
+  onCatalogFood?: (food: CatalogFood) => Promise<{ foodId: string } | { error: string }>;
 }) {
   const byId = new Map(foods.map((f) => [f.id, f]));
   const [rows, setRows] = useState<MealItem[]>(meal.items);
@@ -214,6 +222,16 @@ export function IngredientsSheet({
               ))}
             </select>
           </label>
+          {onCatalogFood && (
+            <CatalogPicker
+              onPick={async (food) => {
+                const out = await onCatalogFood(food);
+                if ("error" in out) return out.error;
+                setRows((now) => mergeMealItem(now, { foodId: out.foodId, servings: 1 }));
+                return null;
+              }}
+            />
+          )}
           <div className="totals-line num">
             <span className="muted">Ingredients add up to</span>
             <span>

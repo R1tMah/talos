@@ -95,7 +95,8 @@ export type WriteResult =
       /** log_saved_meal: the linked saved spending had no amount, so no spending was logged. */
       spendMissing?: string | null;
     }
-  | { status: "conflict"; kind: "meal" | "food"; name: string }
+  /** `id`: the row that has the name. */
+  | { status: "conflict"; kind: "meal" | "food"; name: string; id?: string }
   | { status: "in_use"; meals: string[] }
   | { status: "not_found" }
   /** log_saved_meal: its linked saved spending (spendId) has no amount now; nothing was written. */
@@ -209,7 +210,7 @@ export function useNutritionData(date: string) {
 
 function parse(table: string, res: { data: Json | null; error: unknown }): WriteResult {
   const out = res.data as {
-    status?: string; existing?: { name: string }; meals?: string[]; row?: { id?: string };
+    status?: string; existing?: { name: string; id?: string }; meals?: string[]; row?: { id?: string };
     spending?: { amount: number; what: string } | null; spend_missing?: { name: string } | null;
   } | null;
   if (res.error || !out) return { status: "failed" };
@@ -223,7 +224,7 @@ function parse(table: string, res: { data: Json | null; error: unknown }): Write
   }
   if (out.status === "unchanged") return { status: "saved" };
   if (out.status === "conflict" && out.existing)
-    return { status: "conflict", kind: table === "foods" ? "food" : "meal", name: out.existing.name };
+    return { status: "conflict", kind: table === "foods" ? "food" : "meal", name: out.existing.name, id: out.existing.id };
   if (out.status === "in_use") return { status: "in_use", meals: out.meals ?? [] };
   if (out.status === "missing_amount") return { status: "missing_amount", spendId: (out as { saved?: { id?: string } }).saved?.id ?? null };
   if (out.status === "link_changed") return { status: "link_changed" };

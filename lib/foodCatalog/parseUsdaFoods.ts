@@ -29,12 +29,19 @@ export function parseUsdaFoods(rows: UsdaFood[]): CatalogFood[] {
     if (!branded && !scaled) return [];
     const household = row.householdServingFullText?.trim();
     const serving = `${Number(weight.toFixed(2))} ${volume ? "mL" : "g"}`;
+    const grams = (id: number) => {
+      const nutrient = nutrients.find((n) => n.nutrientId === id && n.unitName?.toLowerCase() === "g");
+      return scaled && nutrient && Number.isFinite(nutrient.value) && nutrient.value >= 0
+        ? Number((nutrient.value * weight / 100).toFixed(2)) : null;
+    };
     return [{
       id: row.fdcId,
       name,
       brand: branded ? row.brandName?.trim() || row.brandOwner?.trim() || null : null,
       servingSize: household && /[a-z]/i.test(household) && household.toLowerCase() !== serving ? `${serving} (${household})` : serving,
       calories: scaled ? Number((energy.value * weight / 100).toFixed(2)) : null,
+      carbs_g: grams(1005),
+      fat_g: grams(1004),
       protein_g: scaled ? Number((protein.value * weight / 100).toFixed(2)) : null,
       basis: !scaled ? "Package label required" : branded ? "Calculated from USDA values" : "Generic USDA estimate",
       source: branded ? "USDA Branded Foods" : "USDA FoodData Central",

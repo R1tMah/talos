@@ -7,12 +7,14 @@ export const LABEL_MODEL = "claude-haiku-5-5";
 export const LABEL_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["is_label", "name", "serving_size", "calories", "protein_g"],
+  required: ["is_label", "name", "serving_size", "calories", "protein_g", "carbs_g", "fat_g"],
   properties: {
     is_label: { type: "boolean", description: "True only if a nutrition facts label is readable in the photo." },
     name: { type: "string", description: "The product's name from the packaging, or a short plain guess. Empty if nothing shows it." },
     serving_size: { type: "string", description: "The serving size exactly as printed, such as \"1 bar (68 g)\". Empty if not a label." },
     calories: { anyOf: [{ type: "number" }, { type: "null" }], description: "Calories per serving. Null if not a label." },
+    carbs_g: { anyOf: [{ type: "number" }, { type: "null" }], description: "Total carbohydrate grams per serving. Null if unavailable." },
+    fat_g: { anyOf: [{ type: "number" }, { type: "null" }], description: "Total fat grams per serving. Null if unavailable." },
     protein_g: { anyOf: [{ type: "number" }, { type: "null" }], description: "Protein grams per serving. Null if not a label." },
   },
 } as const;

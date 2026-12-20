@@ -11,5 +11,6 @@ export async function getCatalogServing(id: number) {
   if (food.dataType !== "Branded" || food.fdcId !== id) return null;
   if (typeof calories !== "number" || !Number.isFinite(calories) || calories < 0
     || typeof protein_g !== "number" || !Number.isFinite(protein_g) || protein_g < 0) return null;
-  return { calories, protein_g };
+  const optional = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : undefined;
+  return { calories, protein_g, carbs_g: optional(food.labelNutrients?.carbohydrates?.value), fat_g: optional(food.labelNutrients?.fat?.value) };
 }

@@ -15,6 +15,8 @@ export interface LabelLog {
   servingSize: string;
   calories: number;
   protein_g: number;
+  carbs_g?: number | null;
+  fat_g?: number | null;
   servings: number;
   date: string;
   save: boolean;
@@ -39,7 +41,7 @@ export function LabelScanSheet({ file, initialDate, onClose, onLog, onByHand }: 
   const [photo, setPhoto] = useState<File>(file);
   const [thumb, setThumb] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "reading" });
-  const [v, setV] = useState({ name: "", serving: "", cal: "", p: "", servings: "1", date: initialDate, save: false });
+  const [v, setV] = useState({ name: "", serving: "", cal: "", p: "", carbs: "", fat: "", servings: "1", date: initialDate, save: false });
   const [error, setError] = useState<string | null>(null);
 
   // The photo being read: a reply for any other (a retake since) is dropped. Also keeps
@@ -68,7 +70,7 @@ export function LabelScanSheet({ file, initialDate, onClose, onLog, onByHand }: 
       if (stale()) return;
       if (out.status === "read") {
         const r = out.reading;
-        setV((x) => ({ ...x, name: r.name, serving: r.serving_size, cal: String(r.calories), p: String(r.protein_g), servings: "1" }));
+        setV((x) => ({ ...x, name: r.name, serving: r.serving_size, cal: String(r.calories), p: String(r.protein_g), carbs: String(r.carbs_g ?? ""), fat: String(r.fat_g ?? ""), servings: "1" }));
         setPhase({ kind: "confirm" });
       } else setPhase({ kind: "failed", message: out.status === "error" ? out.message : COULDNT_READ });
     })();
@@ -77,7 +79,7 @@ export function LabelScanSheet({ file, initialDate, onClose, onLog, onByHand }: 
   useEffect(() => () => void (thumb && URL.revokeObjectURL(thumb)), [thumb]);
 
   const num = (s: string) => (s.trim() === "" ? NaN : Number(s));
-  const per = { calories: num(v.cal), protein_g: num(v.p) };
+  const per = { calories: num(v.cal), protein_g: num(v.p), carbs_g: v.carbs.trim() ? num(v.carbs) : null, fat_g: v.fat.trim() ? num(v.fat) : null };
   const servings = num(v.servings);
   const valid = Number.isFinite(per.calories) && Number.isFinite(per.protein_g) && Number.isFinite(servings);
   const totals = valid ? servingTotals(per, servings) : null;
@@ -90,6 +92,7 @@ export function LabelScanSheet({ file, initialDate, onClose, onLog, onByHand }: 
     e.preventDefault();
     const problem = !v.name.trim() ? "Give the food a name."
       : !Number.isFinite(per.calories) || !Number.isFinite(per.protein_g) ? "Calories and protein must be numbers."
+      : [per.carbs_g, per.fat_g].some((n) => n != null && (!Number.isFinite(n) || n < 0)) ? "Carbs and fat must be nonnegative numbers or left blank."
       : per.calories < 0 || per.protein_g < 0 ? "Values can't be negative."
       : !Number.isFinite(servings) || servings <= 0 ? "Servings must be more than 0."
       : !v.date ? "Date is required." : null;
@@ -97,6 +100,7 @@ export function LabelScanSheet({ file, initialDate, onClose, onLog, onByHand }: 
     if (problem) return;
     onLog({
       name: v.name.trim(), servingSize: v.serving.trim() || "1 serving", calories: Math.round(per.calories), protein_g: per.protein_g,
+      carbs_g: per.carbs_g, fat_g: per.fat_g,
       servings, date: v.date, save: v.save,
     });
   };
@@ -153,6 +157,12 @@ export function LabelScanSheet({ file, initialDate, onClose, onLog, onByHand }: 
             <span className="label">Protein (g) per serving</span>
             <input className="input num" inputMode="decimal" value={v.p} onChange={(e) => setV({ ...v, p: e.target.value })} />
           </label>
+          {(["carbs", "fat"] as const).map((key) => (
+            <label className="field" key={key}>
+              <span className="label">{key === "carbs" ? "Carbs" : "Fat"} (g) per serving</span>
+              <input className="input num" inputMode="decimal" value={v[key]} onChange={(e) => setV({ ...v, [key]: e.target.value })} />
+            </label>
+          ))}
           <div className="field">
             <span className="label">Servings</span>
             <span className="stepper" role="group" aria-label="servings">

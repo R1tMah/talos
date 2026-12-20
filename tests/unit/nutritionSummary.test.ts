@@ -44,6 +44,12 @@ describe("weekSummary", () => {
 });
 
 describe("dayTotals", () => {
+  it("sums logged macros and distinguishes zero from unknown", () => {
+    expect(dayTotals([{ cal: 200, p: 20, carbs: 0 }, { cal: 400, p: 22, carbs: 18.25 }]))
+      .toEqual({ cal: 600, p: 42, carbs: 18.3, fat: undefined });
+    expect(dayTotals([{ cal: 200, p: 20, fat: 0 }])?.fat).toBe(0);
+  });
+
   it("no entries is nothing logged, while entries adding up to 0 are a logged 0", () => {
     expect(dayTotals([])).toBeNull();
     expect(dayTotals([{ cal: 0, p: 0 }])).toEqual({ cal: 0, p: 0 });

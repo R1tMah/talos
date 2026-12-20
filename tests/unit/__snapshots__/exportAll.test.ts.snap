@@ -169,14 +169,14 @@ Spring,2026-03-15,,Halfway"
 exports[`output snapshot > nutrition > copy 1`] = `
 "# Nutrition, 1 entries
 
-| Date | Time | Food | kcal | Protein g | Portions | Source |
-|---|---|---|---|---|---|---|
-| 2026-03-23 | 10:30 | Eggs | 210 | 18 | 3 egg | chat |"
+| Date | Time | Food | kcal | Protein g | Carbs g | Fat g | Portions | Source |
+|---|---|---|---|---|---|---|---|---|
+| 2026-03-23 | 10:30 | Eggs | 210 | 18 |  |  | 3 egg | chat |"
 `;
 
 exports[`output snapshot > nutrition > csv 1`] = `
-"Date,Time,Food,kcal,Protein g,Portions,Source
-2026-03-23,10:30,Eggs,210,18,3 egg,chat"
+"Date,Time,Food,kcal,Protein g,Carbs g,Fat g,Portions,Source
+2026-03-23,10:30,Eggs,210,18,,,3 egg,chat"
 `;
 
 exports[`output snapshot > options and add-ons > applications with job descriptions, copy 1`] = `
@@ -327,9 +327,9 @@ _Nutrition, newest first._
 
 # Nutrition, 1 entries
 
-| Date | Time | Food | kcal | Protein g | Portions | Source |
-|---|---|---|---|---|---|---|
-| 2026-03-23 | 10:30 | Eggs | 210 | 18 | 3 egg | chat |
+| Date | Time | Food | kcal | Protein g | Carbs g | Fat g | Portions | Source |
+|---|---|---|---|---|---|---|---|---|
+| 2026-03-23 | 10:30 | Eggs | 210 | 18 |  |  | 3 egg | chat |
 
 ---
 
@@ -529,9 +529,9 @@ _Nutrition, newest first._
 
 # Nutrition, 1 entries
 
-| Date | Time | Food | kcal | Protein g | Portions | Source |
-|---|---|---|---|---|---|---|
-| 2026-03-23 | 10:30 | Eggs | 210 | 18 | 3 egg | chat |
+| Date | Time | Food | kcal | Protein g | Carbs g | Fat g | Portions | Source |
+|---|---|---|---|---|---|---|---|---|
+| 2026-03-23 | 10:30 | Eggs | 210 | 18 |  |  | 3 egg | chat |
 
 ---
 

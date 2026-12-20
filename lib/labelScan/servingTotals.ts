@@ -6,9 +6,11 @@ const tenth = (n: number) => Math.round(Number((n * 10).toPrecision(12))) / 10;
  * Per-serving values times the servings eaten, rounded the way the database rounds a
  * logged food: whole calories, protein to one decimal.
  */
-export function servingTotals(perServing: { calories: number; protein_g: number }, servings: number) {
+export function servingTotals(perServing: { calories: number; protein_g: number; carbs_g?: number | null; fat_g?: number | null }, servings: number) {
   return {
     calories: Math.round(Number((perServing.calories * servings).toPrecision(12))),
     protein_g: tenth(perServing.protein_g * servings),
+    ...(perServing.carbs_g != null ? { carbs_g: tenth(perServing.carbs_g * servings) } : {}),
+    ...(perServing.fat_g != null ? { fat_g: tenth(perServing.fat_g * servings) } : {}),
   };
 }

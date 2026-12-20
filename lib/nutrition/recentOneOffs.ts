@@ -3,6 +3,8 @@ export interface OneOffRow {
   name: string;
   cal: number;
   p: number;
+  carbs?: number | null;
+  fat?: number | null;
   at: string;
 }
 

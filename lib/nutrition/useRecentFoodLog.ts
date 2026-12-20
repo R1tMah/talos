@@ -34,7 +34,7 @@ export function useRecentFoodLog(after: unknown): {
         .order("created_at", { ascending: false })
         .limit(200),
       db.from("food_log")
-        .select("description, calories, protein_g, created_at")
+        .select("description, calories, protein_g, carbs_g, fat_g, created_at")
         .is("deleted_at", null)
         .eq("source", "typed")
         .is("food_id", null)
@@ -43,7 +43,7 @@ export function useRecentFoodLog(after: unknown): {
     ]);
     setFailed(!!linked.error || !!typed.error);
     if (!linked.error) setLinks(linked.data.map((r) => ({ foodId: r.food_id, mealId: r.saved_meal_id, mealName: r.saved_meal_name, at: r.created_at })));
-    if (!typed.error) setOneOffs(typed.data.map((r) => ({ name: r.description, cal: r.calories, p: r.protein_g, at: r.created_at })));
+    if (!typed.error) setOneOffs(typed.data.map((r) => ({ name: r.description, cal: r.calories, p: r.protein_g, carbs: r.carbs_g, fat: r.fat_g, at: r.created_at })));
   }, []);
   useDataChanged(reload);
   useEffect(() => {

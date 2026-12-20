@@ -1,0 +1,193 @@
+.week {
+  padding: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.arrow {
+  width: var(--tap);
+  padding: 0;
+  flex: none;
+}
+
+.arrow:disabled {
+  opacity: 0.35;
+}
+
+.back {
+  transform: rotate(180deg);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+}
+
+.title h2 {
+  margin: 0;
+  font-size: var(--t-md);
+  font-weight: 600;
+}
+
+.range {
+  font-size: var(--t-xs);
+  color: var(--text-3);
+}
+
+.stats {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-3) var(--s-4);
+}
+
+.stats div {
+  min-width: 0;
+}
+
+.stats dt {
+  font-size: var(--t-xs);
+  color: var(--text-2);
+}
+
+.stats dd {
+  margin: 0;
+  font-size: var(--t-xl);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.stats dd small {
+  font-size: var(--t-sm);
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.stats dd.sub {
+  font-size: var(--t-xs);
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.days {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.days li + li {
+  border-top: 1px solid var(--border);
+}
+
+.day {
+  position: relative;
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--s-2) 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  text-align: left;
+  font-size: var(--t-sm);
+  color: var(--text);
+}
+
+button.day:active {
+  background: var(--surface-2);
+}
+
+.day[aria-current="date"] .dayName {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.later {
+  color: var(--text-3);
+}
+
+.dayName {
+  flex: none;
+}
+
+.dayValues {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  min-width: 0;
+}
+
+.faint {
+  color: var(--text-3);
+}
+
+/* A day's share of the week's highest total: decoration only, the number beside it says the same. */
+.bar {
+  position: absolute;
+  left: 0;
+  bottom: 3px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.5;
+  max-width: 100%;
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.historyHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+  margin-top: var(--s-2);
+}
+
+.historyHead h2 {
+  margin: 0;
+  font-size: var(--t-md);
+  font-weight: 600;
+}
+
+.by button {
+  height: 38px;
+  padding: 0 var(--s-3);
+}
+
+.group {
+  padding: var(--s-3) var(--s-4);
+}
+
+.groupHead {
+  margin: 0 0 var(--s-1);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.groupLine {
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.groupLine.faint {
+  color: var(--text-3);
+}

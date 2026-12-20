@@ -87,8 +87,10 @@ describe("old addresses", () => {
     expect(await lands("@/app/tabs/resume/page", { tab: "bank", template: "t1" })).toBe("/tabs/resume/bank");
     expect(await lands("@/app/tabs/weight/page", { tab: "lifts" })).toBe("/tabs/lifts");
     expect(await lands("@/app/tabs/nutrition/page", { tab: "lifts" })).toBe("/tabs/lifts");
-    expect(await lands("@/app/tabs/nutrition/page", { view: "meals" })).toBe("/tabs/nutrition/meals");
-    expect(await lands("@/app/tabs/nutrition/page", { view: "foods" })).toBe("/tabs/nutrition/foods");
+    expect(await lands("@/app/tabs/nutrition/page", { view: "meals" })).toBe("/tabs/nutrition/library?show=meals");
+    expect(await lands("@/app/tabs/nutrition/page", { view: "foods" })).toBe("/tabs/nutrition/library?show=foods");
+    expect(await lands("@/app/tabs/nutrition/meals/page")).toBe("/tabs/nutrition/library?show=meals");
+    expect(await lands("@/app/tabs/nutrition/foods/page")).toBe("/tabs/nutrition/library?show=foods");
     expect(await lands("@/app/tabs/letters/page", { tab: "opened" })).toBe("/tabs/letters/opened");
     expect(await lands("@/app/tabs/applications/resume-bank/page")).toBe("/tabs/resume/bank");
     expect(await lands("@/app/tabs/talos/page")).toBe("/settings/talos");

@@ -28,9 +28,9 @@ export function GroupMember({ card }: { card: string }) {
   switch (card) {
     case "weight": return <WeightScreen />;
     case "lifts": return <LiftsScreen />;
-    case "nutrition": return <NutritionScreen view="log" />;
-    case "meals": return <NutritionScreen view="meals" />;
-    case "foods": return <NutritionScreen view="foods" />;
+    case "nutrition": return <NutritionScreen tab="log" />;
+    case "meals": return <NutritionScreen tab="library" show="meals" />;
+    case "foods": return <NutritionScreen tab="library" show="foods" />;
     case "runs": return <RunsPage />;
     case "applications": return <ApplicationsScreen />;
     case "callbacks": return <CallbacksScreen />;

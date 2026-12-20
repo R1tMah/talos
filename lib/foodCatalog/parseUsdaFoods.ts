@@ -28,7 +28,7 @@ export function parseUsdaFoods(rows: UsdaFood[]): CatalogFood[] {
     const scaled = !volume && energy && protein && [energy.value, protein.value].every((n) => Number.isFinite(n) && n >= 0);
     if (!branded && !scaled) return [];
     const household = row.householdServingFullText?.trim();
-    const serving = `${weight} ${volume ? "mL" : "g"}`;
+    const serving = `${Number(weight.toFixed(2))} ${volume ? "mL" : "g"}`;
     return [{
       id: row.fdcId,
       name,

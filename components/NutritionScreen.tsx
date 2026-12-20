@@ -377,7 +377,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
         return (
           <FormSheet
             title="Review food"
-            intro={`${generic ? "USDA · Generic" : "USDA · Branded"} · ${food.basis}.${generic ? " Values are an estimate per 100 g." : ""}`}
+            intro={generic ? "USDA · Generic · Estimate: reference values per 100 g." : `USDA · Branded · ${food.basis}.`}
             fields={[
               { name: "name", label: "Food", full: true },
               { name: "servingSize", label: "One serving is", full: true },

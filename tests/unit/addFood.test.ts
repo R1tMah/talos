@@ -14,6 +14,7 @@ import { catalogServingWeight } from "@/lib/nutrition/catalogServingWeight";
 import { quantityPreview } from "@/lib/nutrition/quantityPreview";
 import { recentLibraryItems, type RecentLogLink } from "@/lib/nutrition/recentLibraryItems";
 import { recentOneOffs, type OneOffRow } from "@/lib/nutrition/recentOneOffs";
+import { parseUsdaFoods } from "@/lib/foodCatalog/parseUsdaFoods";
 import type { Food, Meal } from "@/lib/nutritionData";
 
 const food = (id: string, name: string, extra: Partial<Food> = {}): Food => ({ id, name, aliases: [], amount: 40, unit: "g", cal: 150, p: 5, ...extra });
@@ -132,6 +133,11 @@ describe("where a result comes from", () => {
 });
 
 describe("quantities", () => {
+  it("shows a USDA serving weight without float noise", () => {
+    const [row] = parseUsdaFoods([{ fdcId: 7, description: "Salt", dataType: "Branded", servingSize: 0.8999999761581421, servingSizeUnit: "g" }]);
+    expect(row.servingSize).toBe("0.9 g");
+  });
+
   it("reads a catalog serving's weight or volume", () => {
     expect(catalogServingWeight("30 g (2 tbsp)")).toEqual({ amount: 30, unit: "g" });
     expect(catalogServingWeight("355 mL")).toEqual({ amount: 355, unit: "mL" });

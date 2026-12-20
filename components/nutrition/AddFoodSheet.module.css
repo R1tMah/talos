@@ -112,3 +112,7 @@
 .catalogHead .heading {
   margin: 0;
 }
+
+.catalogHead > :last-child {
+  flex: 0 1 200px;
+}

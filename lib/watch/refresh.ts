@@ -16,6 +16,7 @@ import type { CalendarConfig, HeadlinesConfig, JobsConfig, JobsSnap, NewsConfig,
 import { fallbackLink } from "./types";
 import { featureOn } from "@/lib/features/featureOn";
 import { withoutDisabled } from "@/lib/access/withoutDisabled";
+import { withoutWatchOff } from "./withoutWatchOff";
 
 type Admin = SupabaseClient<Database>;
 type Source = Database["public"]["Tables"]["watch_sources"]["Row"];
@@ -33,7 +34,8 @@ export const isScheduled = (kind: unknown): kind is WatchKind => typeof kind ===
 /**
  * `db` is the service key: sources of every user, unless `userId` narrows it to one. Each
  * source is fetched and stored on its own, its items under its own user, so one user's
- * broken source never holds up another's. A disabled account's sources are skipped.
+ * broken source never holds up another's. A disabled account's sources are skipped, and so,
+ * on the scheduled run, are the sources of a user who turned Watch off (kept, just not fetched).
  */
 export async function refreshWatch(db: Admin, opts: { ids?: string[]; kind?: WatchKind; force?: boolean; userId?: string } = {}): Promise<RefreshResult[]> {
   if (!FLAGS.betaWatch && opts.userId !== undefined && opts.userId !== OWNER_ID) return [];
@@ -44,7 +46,9 @@ export async function refreshWatch(db: Admin, opts: { ids?: string[]; kind?: Wat
   if (opts.kind) q = q.eq("kind", opts.kind);
   const { data: sources, error } = await q;
   if (error) throw error;
-  const live = new Set(await withoutDisabled(db, [...new Set(sources.map((s) => s.user_id))]));
+  const users = await withoutDisabled(db, [...new Set(sources.map((s) => s.user_id))]);
+  // The job skips whoever turned Watch off; their own Refresh button still works.
+  const live = new Set(opts.userId ? users : await withoutWatchOff(db, users));
 
   const now = Date.now();
   const due = sources.filter(

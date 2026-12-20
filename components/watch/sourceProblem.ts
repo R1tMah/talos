@@ -11,12 +11,12 @@ const str = (v: unknown) => String(v ?? "").trim();
 export function sourceProblem(kind: WatchKind, v: Record<string, unknown>): string | null {
   if (!str(v.title)) return "Name is required.";
   const every = Number(v.every);
-  if (kind !== "transit" && (!Number.isInteger(every) || every < 15 || every > 1440)) return "Refresh every 15 to 1440 minutes.";
+  if (kind !== "transit" && (!Number.isInteger(every) || every < 15 || every > 1440)) return "Update every 15 to 1440 minutes.";
   if (kind === "espn_news" && !str(v.league)) return "Pick a league.";
   if ((kind === "espn_news" || kind === "headlines") && !(Number(v.limit) >= 1 && Number(v.limit) <= 50)) return "Show 1 to 50 headlines.";
   if (kind === "headlines") {
-    if (!v.hn && !list(v.feeds).length) return "Turn on Hacker News or add a feed.";
-    if (list(v.feeds).some((f) => !/^https?:\/\/\S+$/.test(f))) return "Each feed must be a full http(s) link.";
+    if (!v.hn && !list(v.feeds).length) return "Turn on Hacker News or add a site link.";
+    if (list(v.feeds).some((f) => !/^https?:\/\/\S+$/.test(f))) return "Each link must start with http:// or https://.";
   }
   if (kind === "jobs" && !list(v.categories).length) return "Add at least one role.";
   // A preset by name, or the page a source from before the presets already had.

@@ -19,6 +19,7 @@ vi.mock("@/lib/google/calendar", () => ({
   fetchCalendar: async (ctx: { userId: string }) => (calls.calendar.push(ctx.userId), { owner: ctx.userId }),
 }));
 vi.mock("@/lib/features/featureOn", () => ({ featureOn: async () => true }));
+vi.mock("@/lib/watch/withoutWatchOff", () => ({ withoutWatchOff: async (_db: unknown, ids: string[]) => ids }));
 vi.mock("@/lib/access/withoutDisabled", () => ({ withoutDisabled: async (_db: unknown, ids: string[]) => ids }));
 
 import { refreshWatch } from "@/lib/watch/refresh";

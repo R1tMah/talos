@@ -69,7 +69,8 @@ export const HOW_TALOS_WORKS: HowSection[] = [
     title: "Watch",
     gate: "watch",
     body: [
-      "Watch is a read-only page of outside information: team scores, headlines, job postings, weather, trains and newsletters. Tap + to add a source, open one and tap Refresh for the latest. It doesn't update by itself. Hide or delete a source from its settings.",
+      "Watch brings together the outside information that's relevant to you in one place: the weather where you are, a team you follow, headlines, job postings, trains, newsletters or your calendar. It shows only what you add. Tap + to add something, open it and tap Refresh for the latest. Hide or delete one from its settings.",
+      "Watch lives in Settings > Watch, where you can turn it off. Turning it off hides Watch and keeps everything you added, so turning it back on brings it all back.",
     ],
   },
   {

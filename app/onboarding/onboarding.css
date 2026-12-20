@@ -929,23 +929,6 @@ body:has(.ob-preview-bar) .ob-dash[data-wide] .ob-dash-pick {
   padding-top: var(--s-2);
 }
 
-.ob-top:has(> .ob-text-size) {
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
-  column-gap: var(--s-2);
-}
-
-.ob-top:has(> .ob-text-size) > * {
-  grid-row: 1;
-}
-
-.ob-top:has(> .ob-text-size) > .ob-back {
-  grid-column: 1;
-}
-
-.ob-top > .ob-text-size {
-  grid-column: 4;
-}
-
 .ob-text-size {
   position: relative;
   color: var(--text);

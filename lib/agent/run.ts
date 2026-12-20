@@ -6,6 +6,7 @@
 // The model's only output that matters is its tool calls. Its text is discarded.
 
 import type Anthropic from "@anthropic-ai/sdk";
+import { catalogChatOptions } from "@/lib/foodCatalog/catalogChatOptions";
 import { fmtDay } from "@/lib/date";
 import { matchCustomJournalPrefix } from "@/lib/journals";
 import { CHAT_TABS, type TabKey } from "@/lib/tabs";
@@ -27,7 +28,7 @@ import { estimateCard } from "./estimateCard";
 import { matchStatusQuery } from "./matchStatusQuery";
 import { readTodayStatus } from "./readTodayStatus";
 import { readWeekStatus } from "./readWeekStatus";
-import { chainEventStarts, LONG_TERM_NAMED, MODEL_TOOLS, TOOLS, type Check, type Ctx, type Resolved } from "./tools";
+import { chainEventStarts, LONG_TERM_NAMED, MODEL_TOOLS, TOOLS, verbatim, type Check, type Ctx, type Resolved } from "./tools";
 
 export const MODEL = "claude-haiku-5-5";
 const MARGIN = 0.15; // the top reading must lead the runner-up by this much to auto-save
@@ -351,6 +352,7 @@ export async function decide(rawCalls: Call[], ctx: Ctx, threshold: number, prop
   const writes = all.filter((_, i) => !paired.has(i));
   const saved: { name: string; resolved: Resolved }[] = [];
 
+  let catalogLookups = 0;
   for (const call of writes) {
     if (call.name === "add_long_term_reminder" && !ctx.owner) {
       cards.push({ kind: "failed", detail: "Long-term reminders are only available to the owner." });
@@ -397,6 +399,27 @@ export async function decide(rawCalls: Call[], ctx: Ctx, threshold: number, prop
       continue;
     }
     if (call.name === "log_food_estimate") {
+      const query = verbatim(call.input.name, ctx.text);
+      // The catalog options below are one serving. An amount outside the product name
+      // belongs to the existing estimate flow, where the model saw the full message.
+      const context = query ? ctx.text.replace(query, "") : "";
+      const hasQuantity = /[0-9½¼¾]|\b(one|two|three|four|five|six|seven|eight|nine|ten|half|quarter|double|couple|several)\b/i.test(context);
+      if (query && !hasQuantity && check.resolved.price == null && typeof check.resolved.date === "string" && catalogLookups < 2) {
+        catalogLookups++;
+        const options = await catalogChatOptions(query, check.resolved.date);
+        if (options.branded.length || options.generic.length) {
+          cards.push({
+            kind: "unsure",
+            title: "Confirm the food and serving shown, or choose the estimate",
+            options: [
+              ...(await optionsFrom("log_food", { status: "ambiguous", options: options.branded }, propose)),
+              ...(await optionsFrom(call.name, { status: "ambiguous", options: options.generic }, propose)),
+              ...(await optionsFrom(call.name, check, propose)),
+            ],
+          });
+          continue;
+        }
+      }
       cards.push(estimateCard(check.resolved, await propose(call.name, check.resolved)));
       continue;
     }

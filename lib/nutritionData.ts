@@ -78,6 +78,7 @@ export interface DayTotal {
 
 export interface NutritionData {
   entries: LogEntry[]; // the selected day, newest first
+  recent: LogEntry[];
   days: DayTotal[]; // every logged day, newest first
   targets: { cal: number; p: number }; // for the selected day, even with no entries
   meals: Meal[];
@@ -139,13 +140,13 @@ const toFood = (r: Tables["foods"]["Row"]): Food => ({
 });
 
 /** Loads the selected day plus everything around it. Call `reload` after a write. */
-export function useNutritionData(date: string) {
+export function useNutritionData(date: string, includeRecent = false) {
   const [data, setData] = useState<NutritionData | null>(null);
   const [failed, setFailed] = useState(false);
 
   const reload = useCallback(async () => {
     const db = createClient();
-    const [log, days, targets, meals, foods, items, spendRes] = await Promise.all([
+    const [log, days, targets, meals, foods, items, spendRes, recent] = await Promise.all([
       db.from("food_log").select("*").eq("logical_date", date).is("deleted_at", null).order("created_at", { ascending: false }),
       db.from("daily_totals").select("*"),
       db.rpc("targets_for", { p_date: date }).single(),
@@ -153,6 +154,7 @@ export function useNutritionData(date: string) {
       db.from("foods").select("*").is("deleted_at", null).order("name"),
       db.from("saved_meal_items").select("saved_meal_id, food_id, servings").is("deleted_at", null).order("created_at"),
       db.from("saved_spends").select("id, name, aliases, amount, category, meal_id").is("deleted_at", null).order("name"),
+      includeRecent ? db.from("food_log").select("*").eq("source", "typed").is("deleted_at", null).order("created_at", { ascending: false }).limit(30) : null,
     ]);
     if (log.error || days.error || targets.error || meals.error || foods.error || items.error) {
       setFailed(true);
@@ -165,6 +167,7 @@ export function useNutritionData(date: string) {
     }));
     setData({
       entries: log.data.map(toEntry),
+      recent: (recent?.data ?? []).map(toEntry),
       days: days.data.map((r) => ({
         date: r.logical_date!,
         cal: r.calories ?? 0,
@@ -184,7 +187,7 @@ export function useNutritionData(date: string) {
       foods: foods.data.map(toFood),
       spends,
     });
-  }, [date]);
+  }, [date, includeRecent]);
 
   useDataChanged(reload);
 
@@ -254,6 +257,13 @@ export const nutritionApi = {
     parse("food_log", 
       await createClient().rpc("log_food", {
         p_date: date, p_description: name, p_calories: m.cal, p_protein_g: m.p,
+      }),
+    ),
+  logCatalogEstimate: async (date: string, name: string, m: Macros) =>
+    parse("food_log",
+      await createClient().rpc("log_food_estimate", {
+        p_date: date, p_description: name,
+        p_calories_low: m.cal, p_calories_high: m.cal, p_protein_low: m.p, p_protein_high: m.p,
       }),
     ),
   /**

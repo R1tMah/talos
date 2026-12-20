@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ScreenHeader } from "@/components/ui";
 import { createClient } from "@/utils/supabase/client";
 import { connectNotice, connectWithSession } from "@/lib/extension/connectWithSession";
+import { extensionBack } from "@/lib/extension/extensionBack";
 import { pingExtension } from "@/lib/extension/pingExtension";
 import { sendToExtension } from "@/lib/extension/sendToExtension";
 import { FLAGS } from "@/lib/flags";
@@ -20,7 +21,7 @@ const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "Never";
 
 /**
- * Settings > Extension: the token the "Send this job to TALOS" Chrome extension signs in with.
+ * Settings > Integrations > Chrome add-on (also under Settings > Applications): the token the "Send this job to TALOS" Chrome extension signs in with.
  * Connect extension creates one and hands it straight to the installed extension, never on
  * screen; Create token is the paste fallback, shown once (only its hash is kept). A token works
  * only for /api/extension/*.
@@ -37,6 +38,8 @@ export default function ExtensionSettingsPage() {
   const [installed, setInstalled] = useState<string | null | undefined>(undefined);
   // Phones and tablets can't run Chrome extensions, so there's nothing to connect there.
   const [phone, setPhone] = useState<boolean | null>(null);
+  // Read after mount, not with useSearchParams, so the page needs no Suspense boundary.
+  const [back, setBack] = useState("/settings/integrations");
   const { state: onboarding, refresh: refreshOnboarding } = useOnboardingState(FLAGS.onboarding);
 
   const markExtensionDone = useCallback(async () => {
@@ -65,6 +68,7 @@ export default function ExtensionSettingsPage() {
   }, []);
 
   useEffect(() => {
+    setBack(extensionBack(window.location.search));
     load();
     const { userAgent, platform, maxTouchPoints } = navigator;
     const onPhone = detectDevice({ userAgent, platform, maxTouchPoints, standalone: false }) !== "desktop";
@@ -100,7 +104,7 @@ export default function ExtensionSettingsPage() {
   };
 
   const revoke = async (id: string) => {
-    if (!window.confirm("Revoke this token? The extension stops working until you connect it again.")) return;
+    if (!window.confirm("Revoke this token? The add-on stops working until you connect it again.")) return;
     setBusy(true);
     setNotice(null);
     const { data, error } = await rpc("revoke_extension_token", { p_id: id });
@@ -122,20 +126,21 @@ export default function ExtensionSettingsPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Extension" back="/settings/applications" />
+      <ScreenHeader title="Chrome add-on" back={back} />
 
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: "0 var(--s-4)" }}>
-        The &ldquo;Send this job to TALOS&rdquo; Chrome extension saves a job posting&rsquo;s link, company, role and description
-        after you check them in its popup. The next resume PDF you download from Overleaf within 2 hours is attached to that job,
-        with an Undo in the notification. It signs in with a token from here. Treat the token like a password: it can add and
-        undo to-apply items and applications and attach resume PDFs to them, and nothing else.
+        Optional. The &ldquo;Send this job to TALOS&rdquo; add-on for Chrome saves a job posting&rsquo;s link, company, role and
+        description to Applications after you check them in its popup. The next resume PDF you download from Overleaf within 2
+        hours is attached to that job, with an Undo in the notification. Connect signs it in for you. If you make a token below
+        to paste instead, treat it like a password: it can add and undo to-apply items and applications and attach resume PDFs to
+        them, and nothing else.
       </p>
 
       {phone && (
         <div className="card pad" role="status">
           <p style={{ margin: 0 }}>
-            The extension runs in Chrome on a laptop or desktop, not on a phone or tablet. Open TALOS on your computer, go to
-            Settings &rsaquo; Extension, and connect it there.
+            The add-on runs in Chrome on a laptop or desktop, not on a phone or tablet. Open TALOS on your computer, go to
+            Settings &rsaquo; Integrations &rsaquo; Chrome add-on, and connect it there.
           </p>
         </div>
       )}
@@ -145,17 +150,17 @@ export default function ExtensionSettingsPage() {
           <span className="label group-title">Connect</span>
           <div className="card pad">
             {installed === undefined ? (
-              <p className="muted" style={{ margin: 0 }}>Looking for the extension&hellip;</p>
+              <p className="muted" style={{ margin: 0 }}>Looking for the add-on&hellip;</p>
             ) : installed ? (
-              <p style={{ margin: 0 }}>Extension installed (version {installed}). Connect it to sign it in to this TALOS with a new token.</p>
+              <p style={{ margin: 0 }}>The add-on is installed (version {installed}). Connect signs it in to your TALOS.</p>
             ) : (
               <p style={{ margin: 0 }}>
-                The extension isn&rsquo;t installed in this browser, or this isn&rsquo;t Chrome. <a href="#install" onClick={() => document.getElementById("install")?.setAttribute("open", "")}>How to install it</a>.
+                The add-on isn&rsquo;t installed in this browser, or this isn&rsquo;t Chrome. <a href="#install" onClick={() => document.getElementById("install")?.setAttribute("open", "")}>How to install it</a>.
               </p>
             )}
             <div style={{ display: "flex", gap: "var(--s-2)", marginTop: "var(--s-3)" }}>
               <button type="button" className="btn" disabled={busy || !installed} onClick={connect}>
-                Connect extension
+                Connect
               </button>
               {installed === null && (
                 <button type="button" className="btn btn-sm" disabled={busy} onClick={ping}>
@@ -186,7 +191,7 @@ export default function ExtensionSettingsPage() {
             </button>
           </div>
           <p className="faint" style={{ fontSize: "var(--t-xs)", marginBottom: 0 }}>
-            Paste it in the extension&rsquo;s Options page (right-click the extension icon, then Options).
+            Paste it in the add-on&rsquo;s Options page (right-click its icon in Chrome, then Options).
           </p>
         </div>
       )}
@@ -229,7 +234,7 @@ export default function ExtensionSettingsPage() {
         <>
           <div style={{ margin: "0 var(--s-4)" }}>
             <p className="faint" style={{ fontSize: "var(--t-sm)", marginTop: 0 }}>
-              Or create a token and paste it in the extension&rsquo;s Options page yourself.
+              Or make a token and paste it in the add-on&rsquo;s Options page yourself.
             </p>
             <button type="button" className="btn" disabled={busy} onClick={create}>
               Create token
@@ -237,13 +242,13 @@ export default function ExtensionSettingsPage() {
           </div>
 
           <details id="install" className="card pad">
-            <summary>Install the extension</summary>
+            <summary>Install the add-on</summary>
             <ol style={{ fontSize: "var(--t-sm)", paddingLeft: "var(--s-5)" }}>
-              <li>Unzip the TALOS extension folder you were sent. Keep the folder somewhere it won&rsquo;t be deleted: Chrome runs it from there.</li>
+              <li>Unzip the TALOS add-on folder you were sent. Keep the folder somewhere it won&rsquo;t be deleted: Chrome runs it from there.</li>
               <li>In Chrome, type <code>chrome://extensions</code> in the address bar and press Enter.</li>
               <li>Turn on <strong>Developer mode</strong> (top right).</li>
               <li>Click <strong>Load unpacked</strong> and choose the unzipped folder (the one with manifest.json inside).</li>
-              <li>Come back to this page, reload it, and click <strong>Connect extension</strong>.</li>
+              <li>Come back to this page, reload it, and click <strong>Connect</strong>.</li>
             </ol>
             <p className="faint" style={{ fontSize: "var(--t-xs)", marginBottom: 0 }}>
               Pin it with the puzzle-piece icon in Chrome&rsquo;s toolbar so it&rsquo;s one click away.

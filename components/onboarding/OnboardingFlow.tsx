@@ -33,7 +33,7 @@ import { TargetsStep } from "./TargetsStep";
 /**
  * /onboarding: the signed-in steps, resumed wherever the store says this user is. The screens
  * depend on the device (onboardingScreens): a phone turns on notifications, then sees "You're
- * all set!" + laptop extras; a computer sees "You're all set!" + MCP/extension + phone QR.
+ * all set!"; a computer sees "You're all set!" + the phone QR code.
  * `initialKind` skips reading the device (tests and previews). Finishing goes straight to Home
  * (`/tabs`); in the owner's preview it calls `onExit` instead.
  */
@@ -193,8 +193,8 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
         {screen === "tabs" && <WithExamples><DashboardStep saved={state.tabs} intents={state.intents} onDone={advance} onDirty={setDirty} /></WithExamples>}
         {screen === "targets" && <TargetsStep onDone={advance} />}
         {screen === "notifications" && <NotificationsStep onDone={advance} />}
-        {screen === "laptop" && <FinishOnLaptopStep state={state} onDone={advance} />}
-        {screen === "phone" && <PhoneStep state={state} onDone={advance} onPhone={() => setKind("phone")} onRefresh={refresh} />}
+        {screen === "laptop" && <FinishOnLaptopStep onDone={advance} />}
+        {screen === "phone" && <PhoneStep onDone={advance} onPhone={() => setKind("phone")} />}
       </div>
     </main>
   );

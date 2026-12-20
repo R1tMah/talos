@@ -1,121 +1,25 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { IconCheck } from "@/components/Icons";
 import { QrCode } from "@/components/QrCode";
-import { useAiOff } from "@/lib/ai/useAiOff";
-import { connectNotice } from "@/lib/extension/connectWithSession";
-import { pingExtension } from "@/lib/extension/pingExtension";
-import { sendToExtension } from "@/lib/extension/sendToExtension";
-import { checklistDone } from "@/lib/onboarding/checklistDone";
-import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { phoneLink } from "@/lib/onboarding/phoneLink";
-import type { OnboardingState } from "@/lib/onboarding/types";
-import { useChecklistFacts } from "@/lib/onboarding/useChecklistFacts";
-import { ConnectorSteps } from "./ConnectorSteps";
+import { LaterInSettings } from "./LaterInSettings";
 
 /**
- * The computer's setup wrap-up before the final first-log step: celebrates being set up, lets a
- * laptop-first user connect MCP and the Chrome extension right here, shows the optional phone QR
- * code, and ends on a big "Go to Home" CTA. `onPhone` switches a misread phone to
- * phone setup.
+ * A computer's last screen: setup is finished, the phone QR code is there for using Talos on
+ * the phone too, and it ends on "Go to Home". `onPhone` switches a misread phone to phone
+ * setup.
  */
-export function PhoneStep({ state, onDone, onPhone, onRefresh }: {
-  state?: Pick<OnboardingState, "checklistDone" | "firstLogAt">;
-  onDone: () => void;
-  onPhone: () => void;
-  onRefresh?: () => void;
-}) {
-  const actions = useOnboardingActions();
-  const aiOff = useAiOff() === true;
-  const facts = useChecklistFacts("computer", state?.checklistDone ?? [], true, onRefresh);
+export function PhoneStep({ onDone, onPhone }: { onDone: () => void; onPhone: () => void }) {
   const [link, setLink] = useState<string | null>(null);
-  const [showMcp, setShowMcp] = useState(false);
-  const [installed, setInstalled] = useState<string | null | undefined>(undefined);
-  const [extBusy, setExtBusy] = useState(false);
-  const [extNote, setExtNote] = useState<{ text: string; ok: boolean } | null>(null);
   // What this browser said about itself, shown once they say it's wrong, so a misread phone can be reported.
   const [seen, setSeen] = useState<string | null>(null);
 
-  useEffect(() => {
-    setLink(phoneLink(location.origin));
-    pingExtension(sendToExtension).then(setInstalled, () => setInstalled(null));
-  }, []);
-
-  const connectorDone = !!facts && checklistDone("connector", facts);
-  const extensionDone = !!facts && checklistDone("extension", facts);
-
-  const connectExt = async () => {
-    setExtBusy(true);
-    setExtNote(null);
-    const result = await actions.connectExtension();
-    setExtNote(connectNotice(result));
-    if (result.status === "connected") onRefresh?.();
-    if (result.status === "not_installed") setInstalled(null);
-    setExtBusy(false);
-  };
+  useEffect(() => setLink(phoneLink(location.origin)), []);
 
   return (
     <section className="card ob-card">
       <h1 className="ob-all-set">You&rsquo;re all set!</h1>
-      <p className="ob-note">If you want, set up your laptop tools right here or any time in Settings:</p>
-
-      {!aiOff && (
-        <div className="ob-setup-block">
-          <div className="ob-setup-head">
-            <span className="ob-setup-title">
-              <span className="ob-tick" data-done={connectorDone ? "" : undefined} aria-label={connectorDone ? "Connected" : "Optional"}>
-                {connectorDone && <IconCheck />}
-              </span>
-              <b>Claude or Gemini (MCP)</b>
-            </span>
-            {connectorDone ? (
-              <span className="ob-note">Connected</span>
-            ) : (
-              <button type="button" className="btn btn-sm" onClick={() => setShowMcp((v) => !v)}>
-                {showMcp ? "Hide" : "Set up"}
-              </button>
-            )}
-          </div>
-          {!connectorDone && !showMcp && (
-            <p className="ob-note">Log food from photos, read totals, or talk through workouts in Claude or Gemini.</p>
-          )}
-          {showMcp && !connectorDone && <ConnectorSteps />}
-        </div>
-      )}
-
-      <div className="ob-setup-block">
-        <div className="ob-setup-head">
-          <span className="ob-setup-title">
-            <span className="ob-tick" data-done={extensionDone ? "" : undefined} aria-label={extensionDone ? "Connected" : "Optional"}>
-              {extensionDone && <IconCheck />}
-            </span>
-            <b>Chrome extension</b>
-          </span>
-          {extensionDone ? (
-            <span className="ob-note">Connected</span>
-          ) : (
-            <button type="button" className="btn btn-sm" onClick={connectExt} disabled={extBusy}>
-              {extBusy ? "Connecting…" : "Connect extension"}
-            </button>
-          )}
-        </div>
-        {!extensionDone && (
-          <p className="ob-note">
-            {installed ? `Extension v${installed} detected in Chrome—connect in one click.` : "Capture job postings and Overleaf resumes in Chrome."}
-            {" "}
-            <Link href="/settings/extension" className="ob-link">
-              Extension settings
-            </Link>
-          </p>
-        )}
-        {extNote && (
-          <p className={extNote.ok ? "ob-note" : "ob-error"} role={extNote.ok ? "status" : "alert"}>
-            {extNote.text}
-          </p>
-        )}
-      </div>
 
       <h2>Also on your phone (optional)</h2>
       <p className="ob-note">Talos is built for your phone: scan this to add it to your Home Screen and turn on notifications.</p>
@@ -124,6 +28,7 @@ export function PhoneStep({ state, onDone, onPhone, onRefresh }: {
       <button type="button" className="btn btn-primary btn-block ob-start" onClick={onDone}>
         Go to Home
       </button>
+      <LaterInSettings />
 
       <div className="ob-actions">
         {seen ? (

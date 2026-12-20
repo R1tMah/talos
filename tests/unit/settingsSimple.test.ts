@@ -56,6 +56,7 @@ const { default: SettingsPage } = await import("@/app/settings/page");
 const { default: AdvancedSettingsPage } = await import("@/app/settings/advanced/page");
 const { default: ApplicationsSettingsPage } = await import("@/app/settings/applications/page");
 const { default: FeaturesSettingsPage } = await import("@/app/settings/features/page");
+const { default: IntegrationsSettingsPage } = await import("@/app/settings/integrations/page");
 const { default: TalosAppPage } = await import("@/app/settings/app/page");
 const { default: AboutPage } = await import("@/app/settings/about/page");
 const { default: TabsSettingsPage } = await import("@/app/settings/tabs/page");
@@ -145,14 +146,17 @@ describe("3. Google is owner-only and degrades cleanly", () => {
     state.owner = false;
     state.features = new Set();
     expect(render(createElement(FeaturesSettingsPage))).not.toContain("Google (Inbox scan");
+    expect(render(createElement(IntegrationsSettingsPage))).not.toContain("Google (Inbox scan");
     expect(render(createElement(ApplicationsSettingsPage))).not.toContain("/settings/inbox");
     expect(render(createElement(SettingsPage))).toContain("/settings/weekly-email");
 
     state.owner = true;
     state.features = new Set(["google"]);
-    const featHtml = render(createElement(FeaturesSettingsPage));
-    expect(featHtml).toContain("Google (Inbox scan, Calendar)");
-    expect(featHtml).not.toContain("Google (Inbox scan, Calendar, emails)");
+    // Google moved to Settings > Integrations with Plaid; Features keeps Portfolio and Custom tools.
+    expect(render(createElement(FeaturesSettingsPage))).not.toContain("Google (Inbox scan");
+    const intHtml = render(createElement(IntegrationsSettingsPage));
+    expect(intHtml).toContain("Google (Inbox scan, Calendar)");
+    expect(intHtml).not.toContain("Google (Inbox scan, Calendar, emails)");
     expect(render(createElement(ApplicationsSettingsPage))).toContain("/settings/inbox");
     expect(render(createElement(SettingsPage))).toContain("/settings/weekly-email");
   });

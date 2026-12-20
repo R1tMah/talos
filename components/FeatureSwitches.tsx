@@ -15,11 +15,12 @@ const LABELS: Record<Feature, string> = {
 };
 
 /**
- * The account's feature switches (public.user_features). Google is the user's to flip. Plaid,
- * Portfolio and Custom tools are owner-only (the database refuses them for anyone else), so
- * only the owner sees them, and not until is_owner() has answered.
+ * The account's feature switches (public.user_features), or `only` those: Settings >
+ * Integrations has Google and Plaid, Settings > Features the rest. Owner-only switches (the
+ * database refuses them for anyone else) show only to the owner, and not until is_owner() has
+ * answered.
  */
-export function FeatureSwitches() {
+export function FeatureSwitches({ only = FEATURES }: { only?: readonly Feature[] }) {
   const on = useFeatures();
   const owner = useIsOwner();
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +35,7 @@ export function FeatureSwitches() {
 
   return (
     <>
-      {FEATURES.filter((f) => owner === true || !OWNER_ONLY_FEATURES.includes(f)).map((f) => (
+      {only.filter((f) => owner === true || !OWNER_ONLY_FEATURES.includes(f)).map((f) => (
         <div key={f} className="row">
           <span className="row-label">{LABELS[f]}</span>
           <button

@@ -118,15 +118,17 @@ describe("firstEntryFound", () => {
 describe("secondPathOffer", () => {
   // First log on Mon 2026-12-07 at 9 PM local.
   const first = new Date(2026, 11, 7, 21, 0).toISOString();
-  const state = { step: "done" as const, path: "chat" as const, firstLogAt: first, banner: "unseen" as const };
+  const state = { step: "done" as const, path: "connector" as const, firstLogAt: first, banner: "unseen" as const };
   const on = (day: number, h = 12) => new Date(2026, 11, day, h, 0);
 
-  it("offers the other path on day 2 and day 3 only", () => {
+  it("offers in-app logging to a connector-first user on day 2 and day 3 only", () => {
     expect(secondPathOffer(state, on(7, 23))).toBeNull();
-    expect(secondPathOffer(state, on(8))).toBe("connector");
-    expect(secondPathOffer(state, on(9))).toBe("connector");
+    expect(secondPathOffer(state, on(8))).toBe("chat");
+    expect(secondPathOffer(state, on(9))).toBe("chat");
     expect(secondPathOffer(state, on(10))).toBeNull();
-    expect(secondPathOffer({ ...state, path: "connector" }, on(8))).toBe("chat");
+  });
+  it("never pushes the connector at someone who logs in the app", () => {
+    for (const d of [7, 8, 9, 10]) expect(secondPathOffer({ ...state, path: "chat" }, on(d))).toBeNull();
   });
   it("counts days by the 4 AM rule", () => {
     expect(secondPathOffer(state, on(8, 2))).toBeNull(); // 2 AM on the 8th is still the 7th

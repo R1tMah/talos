@@ -18,7 +18,6 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/ai/useAiOff", () => ({ useAiOff: () => false }));
 vi.mock("@/lib/features/useFeatures", () => ({ useFeatures: () => new Set<string>() }));
 vi.mock("@/lib/workoutClock", () => ({ useWorkoutClock: () => ({ startedAt: null }) }));
-vi.mock("@/lib/onboarding/useDesktopSetup", () => ({ useDesktopSetup: () => ({ items: [], active: false, dismiss: async () => {} }) }));
 vi.mock("@/lib/useIsOwner", () => ({ useIsOwner: () => null }));
 vi.mock("@/utils/supabase/client", () => ({
   createClient: () => ({

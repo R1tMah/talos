@@ -7,6 +7,7 @@ export const checklistText: Record<ChecklistItem, { label: string; hint: string;
     hint: "iPhone: in Safari, tap the 3 lines, then Share, then Add to Home Screen. Android: in Chrome, tap ⋮, then Install app. Then open Talos from there.",
   },
   notifications: { label: "Turn on notifications", hint: "For the nudge on days you haven't logged.", href: "/settings/notifications" },
-  connector: { label: "Connect Claude or Gemini", hint: "Log and ask about your data by talking to Claude or Gemini. Once added, it works in their phone apps too.", href: "/onboarding/connector" },
-  extension: { label: "Add the Chrome extension", hint: "Save job postings to Applications in one click, from the page you're on.", href: "/settings/extension" },
+  // No longer checklist steps (checklistItems), but saved ticks still name them.
+  connector: { label: "Log from Claude or Gemini", hint: "Log and ask about your data by talking to Claude or Gemini.", href: "/settings/integrations/claude" },
+  extension: { label: "Chrome add-on for job applications", hint: "Save job postings to Applications in one click, from the page you're on.", href: "/settings/extension" },
 };

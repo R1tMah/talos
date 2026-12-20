@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/onboarding/onboarding.css";
 import { useEffect, useState } from "react";
 import { useAiOff } from "@/lib/ai/useAiOff";
 import { claudeConnectorLink } from "@/lib/onboarding/claudeConnectorLink";
@@ -10,10 +11,10 @@ import { claudeConnectorLink } from "@/lib/onboarding/claudeConnectorLink";
 const geminiHref = "https://gemini.google.com/apps";
 
 /**
- * How to add Talos to Claude or Gemini as a connector: the URL to paste, a button per app,
- * each app's short path to it, and a first message to try. The connector signs in with
- * OAuth, so the URL has no token. Not while the owner has the user's AI off: the connector
- * refuses them, so it says so instead.
+ * How to add Talos to Claude or Gemini: the address to paste, a button per app, each app's short
+ * path to it, and a first message to try. They sign in with OAuth, so the address carries no
+ * token. Not while the owner has the user's AI off: the connector refuses them, so it says so.
+ * The words "connector" and "custom app" stay only where they name a button in Claude or Gemini.
  */
 export function ConnectorSteps() {
   const aiOff = useAiOff() === true;
@@ -33,6 +34,10 @@ export function ConnectorSteps() {
 
   return (
     <>
+      <p className="ob-note">
+        Log and ask about your data by talking to Claude or Gemini, on the web or in their phone apps. Add Talos once with this
+        address, then sign in to Talos when they ask.
+      </p>
       <div className="ob-url">
         <code>{url}</code>
         <button type="button" className="btn btn-sm" onClick={() => copy("url")}>
@@ -52,24 +57,24 @@ export function ConnectorSteps() {
       {(copied === "claude" || copied === "gemini") && (
         <p className="ob-note" role="status">
           {copied === "claude"
-            ? "Opened Claude with Talos pre-filled (URL also copied)."
-            : "URL copied. Paste it in Gemini."}
+            ? "Opened Claude with Talos filled in (address also copied)."
+            : "Address copied. Paste it in Gemini."}
         </p>
       )}
       {copied === "failed" && (
         <p className="ob-error" role="alert">
-          Couldn&rsquo;t copy the URL. Copy it from the box above.
+          Couldn&rsquo;t copy the address. Copy it from the box above.
         </p>
       )}
       <span className="label">Claude</span>
       <ol className="ob-app-steps">
-        <li>Tap <b>Open in Claude</b> to open <b>Add custom connector</b> with Talos and the URL filled in (or Customize → Connectors → + Add → Add custom connector).</li>
+        <li>Tap <b>Open in Claude</b>. It opens Claude&rsquo;s <b>Add custom connector</b> box with Talos and the address filled in (or find it under Customize → Connectors → + Add → Add custom connector).</li>
         <li>Check the name says Talos, tap <b>Add</b>, then <b>Connect</b> and sign in to Talos.</li>
       </ol>
       <span className="label">Gemini (on the web)</span>
       <ol className="ob-app-steps">
         <li>Settings → Connected Apps → Custom apps → Add a custom app.</li>
-        <li>Paste the URL, then Next, and sign in to Talos.</li>
+        <li>Paste the address, then Next, and sign in to Talos.</li>
       </ol>
       <p className="ob-note">Gemini custom apps need a personal Google account in the US, 18 or over.</p>
       <p className="ob-note">

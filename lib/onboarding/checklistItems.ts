@@ -1,13 +1,11 @@
 import type { ChecklistItem, DeviceKind } from "./types";
 
 /**
- * The setup steps that need this kind of device. A computer gets the connector (not while the
- * owner has the user's AI off: the connector refuses them), and the Chrome extension only while
- * Applications is on (it saves job postings there). A phone gets the Home Screen and
- * notifications.
+ * The setup steps that need this kind of device: a phone gets the Home Screen and
+ * notifications. A computer gets none: Claude or Gemini and the Chrome add-on are optional,
+ * offered in Settings > Integrations and on the Applications screen, never as setup steps.
+ * Their ticks are still saved (freshTicks, tickConnector) and read there as "Connected".
  */
-export function checklistItems(kind: DeviceKind, applicationsOn: boolean, aiOff = false): ChecklistItem[] {
-  if (kind === "phone") return ["home_screen", "notifications"];
-  const items: ChecklistItem[] = aiOff ? [] : ["connector"];
-  return applicationsOn ? [...items, "extension"] : items;
+export function checklistItems(kind: DeviceKind): ChecklistItem[] {
+  return kind === "phone" ? ["home_screen", "notifications"] : [];
 }

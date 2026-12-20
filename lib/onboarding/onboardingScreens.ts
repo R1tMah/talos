@@ -2,10 +2,10 @@ import { targetsShown } from "./targetsShown";
 import type { DeviceKind, Intent } from "./types";
 
 /**
- * The signed-in screens, in order, for the progress dots and Back. Notifications come before
- * device handoff/setup, on phones only, ending on "You're all set!" whose button opens Chat directly:
- * - a phone gets "You're all set" / later on a laptop (laptop);
- * - a computer gets "You're all set" / laptop setup + phone QR (phone).
+ * The signed-in screens, in order, for the progress dots and Back. Notifications come next, on
+ * phones only, then "You're all set!", whose button goes to Home:
+ * - a phone gets "You're all set" alone (laptop, a name kept from when it offered laptop extras);
+ * - a computer gets "You're all set" + the phone QR code (phone).
  * "season_intro" (what a season is) and "season" (the form) both belong to the stored "season"
  * step, and both can be skipped straight to "tabs".
  * "tabs" is the tracker picker and Home's editor on one screen (DashboardStep). Targets has no

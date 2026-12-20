@@ -75,6 +75,8 @@ describe("Define your season.", () => {
     expect(field(html, "Season name")).toContain('value="Senior year"');
     expect(field(html, "Start date")).toContain('value="2027-01-12"');
     expect(field(html, "End date")).toContain('value="2027-05-09"');
+    expect(html).toContain('aria-pressed="true">Free text</button>');
+    expect(html).toContain('aria-pressed="false">Goals</button>');
     expect(html).toContain(">Finish strong.\n\nSleep.</textarea>");
   });
   it("shows a goals draft as goals, with the way back to free text", () => {
@@ -82,7 +84,8 @@ describe("Define your season.", () => {
     const html = renderToStaticMarkup(createElement(SeasonStep, { onDone: () => {}, draft, onDraft: () => {} }));
     expect(html).toContain('aria-label="Goal 1"');
     expect(html).toContain(">Read</textarea>");
-    expect(html).toContain(">Write it as free text instead</button>");
+    expect(html).toContain('aria-pressed="false">Free text</button>');
+    expect(html).toContain('aria-pressed="true">Goals</button>');
   });
 });
 

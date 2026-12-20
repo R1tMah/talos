@@ -14,6 +14,7 @@ import { saveSeason } from "@/lib/onboarding/saveSeason";
 import type { SeasonDraft } from "@/lib/onboarding/SeasonDraft";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { dataChanged } from "@/lib/undo";
+import { Segmented } from "@/components/ui";
 import { GoalNote } from "./GoalNote";
 import { SeasonExampleSheet } from "./SeasonExampleSheet";
 
@@ -55,7 +56,8 @@ export function SeasonStep({
   const texts = d.goals.map((g) => g.text);
   const placeholders = goalPlaceholders(intents);
 
-  const switchMode = (next: "goals" | "free") => {
+  const switchMode = (next: SeasonDraft["mode"]) => {
+    if (next === d.mode) return;
     setError(null);
     if (next === "free") return patch({ mode: next, freeText: goalsPlan(texts, d.opening) });
     const restored = planGoals(d.freeText);
@@ -148,6 +150,16 @@ export function SeasonStep({
           )}
           <span className="ob-season-optional">Optional</span>
         </div>
+        {draft && (
+          <Segmented
+            value={d.mode}
+            onChange={switchMode}
+            options={[
+              { value: "free", label: "Free text" },
+              { value: "goals", label: "Goals" },
+            ]}
+          />
+        )}
         {d.mode === "free" ? (
           <textarea
             id="ob-intentions"
@@ -191,9 +203,11 @@ export function SeasonStep({
       </div>
 
       <div className="ob-season-links">
-        <button type="button" className="ob-link" onClick={() => switchMode(d.mode === "free" ? "goals" : "free")}>
-          {d.mode === "free" ? "Write it as goals instead" : "Write it as free text instead"}
-        </button>
+        {!draft && (
+          <button type="button" className="ob-link" onClick={() => switchMode(d.mode === "free" ? "goals" : "free")}>
+            {d.mode === "free" ? "Write it as goals instead" : "Write it as free text instead"}
+          </button>
+        )}
         <button type="button" className="ob-link" onClick={() => setExample(true)}>
           See an example
         </button>

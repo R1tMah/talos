@@ -53,7 +53,7 @@ describe("libraryNote and foodUsage", () => {
 });
 
 describe("recentLibraryItems", () => {
-  const row = (at: string, link: Partial<RecentLogLink>): RecentLogLink => ({ foodId: null, mealName: null, at, ...link });
+  const row = (at: string, link: Partial<RecentLogLink>): RecentLogLink => ({ foodId: null, mealId: null, mealName: null, at, ...link });
 
   it("keeps the log's order, newest first, each item once", () => {
     const rows = [
@@ -85,6 +85,22 @@ describe("recentLibraryItems", () => {
     const upper = meal("m3", "OATS BOWL");
     const lower = meal("m4", "oats bowl");
     expect(recentLibraryItems([row("t1", { mealName: "oats bowl" })], [lower, upper], [], 20).map((r) => r.kind === "meal" && r.meal.id)).toEqual(["m4"]);
+  });
+
+  it("matches a meal by id, so a rename keeps its older logs, together with rows matched by name", () => {
+    const renamed = { ...bowl, name: "Rice bowl" };
+    const rows = [
+      row("t3", { mealId: "m1", mealName: "Rice bowl" }),
+      row("t2", { mealId: "m1", mealName: "Chicken rice bowl" }),
+      row("t1", { mealName: "Rice bowl" }),
+    ];
+    const out = recentLibraryItems(rows, [renamed, wrap], [], 20);
+    expect(out.map((r) => [r.kind === "meal" && r.meal.id, r.count])).toEqual([["m1", 3]]);
+  });
+
+  it("a row with an id never falls back to its name: a deleted meal stays out", () => {
+    const again = meal("m9", "Chicken rice bowl");
+    expect(recentLibraryItems([row("t1", { mealId: "m1", mealName: "Chicken rice bowl" })], [again], [], 20)).toEqual([]);
   });
 
   it("stops at the limit", () => {

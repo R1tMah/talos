@@ -28,7 +28,7 @@ export function useRecentFoodLog(after: unknown): {
     // counts behind "Frequent" come from about the same stretch of time on both sides.
     const [linked, typed] = await Promise.all([
       db.from("food_log")
-        .select("food_id, saved_meal_name, created_at")
+        .select("food_id, saved_meal_id, saved_meal_name, created_at")
         .is("deleted_at", null)
         .or("food_id.not.is.null,saved_meal_name.not.is.null")
         .order("created_at", { ascending: false })
@@ -42,7 +42,7 @@ export function useRecentFoodLog(after: unknown): {
         .limit(200),
     ]);
     setFailed(!!linked.error || !!typed.error);
-    if (!linked.error) setLinks(linked.data.map((r) => ({ foodId: r.food_id, mealName: r.saved_meal_name, at: r.created_at })));
+    if (!linked.error) setLinks(linked.data.map((r) => ({ foodId: r.food_id, mealId: r.saved_meal_id, mealName: r.saved_meal_name, at: r.created_at })));
     if (!typed.error) setOneOffs(typed.data.map((r) => ({ name: r.description, cal: r.calories, p: r.protein_g, at: r.created_at })));
   }, []);
   useDataChanged(reload);

@@ -895,6 +895,7 @@ export type Database = {
           protein_g: number
           protein_high: number | null
           protein_low: number | null
+          saved_meal_id: string | null
           saved_meal_name: string | null
           source: string
           unit: string | null
@@ -917,6 +918,7 @@ export type Database = {
           protein_g: number
           protein_high?: number | null
           protein_low?: number | null
+          saved_meal_id?: string | null
           saved_meal_name?: string | null
           source: string
           unit?: string | null
@@ -939,6 +941,7 @@ export type Database = {
           protein_g?: number
           protein_high?: number | null
           protein_low?: number | null
+          saved_meal_id?: string | null
           saved_meal_name?: string | null
           source?: string
           unit?: string | null
@@ -950,6 +953,13 @@ export type Database = {
             columns: ["food_id"]
             isOneToOne: false
             referencedRelation: "foods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "food_log_saved_meal_id_fkey"
+            columns: ["saved_meal_id"]
+            isOneToOne: false
+            referencedRelation: "saved_meals"
             referencedColumns: ["id"]
           },
         ]

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { FoodCatalogSheet } from "@/components/FoodCatalogSheet";
 import type { CatalogFood } from "@/lib/foodCatalog/CatalogFood";
 import { ExportButton } from "@/components/ExportButton";
 import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
@@ -10,6 +9,7 @@ import { FormSheet, Sheet, type Field } from "@/components/FormSheet";
 import { useAiOff } from "@/lib/ai/useAiOff";
 import { LabelScanSheet, type LabelLog } from "@/components/LabelScanSheet";
 import { IngredientsSheet, LogMealSheet, MealSheet } from "@/components/MealSheets";
+import { AddFoodSheet } from "@/components/nutrition/AddFoodSheet";
 import { FoodLibraryView } from "@/components/nutrition/FoodLibraryView";
 import { FoodLogView } from "@/components/nutrition/FoodLogView";
 import { NutritionTabs } from "@/components/nutrition/NutritionTabs";
@@ -17,7 +17,14 @@ import { TrendsView } from "@/components/nutrition/TrendsView";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader } from "@/components/ui";
 import { fmtDay, logicalToday, weekStart } from "@/lib/date";
+import { canScanLabel } from "@/lib/nutrition/canScanLabel";
+import { catalogServings } from "@/lib/nutrition/catalogServings";
+import { catalogServingWeight } from "@/lib/nutrition/catalogServingWeight";
 import { grams } from "@/lib/nutrition/grams";
+import { quantityPreview } from "@/lib/nutrition/quantityPreview";
+import { recentLibraryItems } from "@/lib/nutrition/recentLibraryItems";
+import { recentOneOffs } from "@/lib/nutrition/recentOneOffs";
+import { useRecentFoodLog } from "@/lib/nutrition/useRecentFoodLog";
 import { entryDetails } from "@/lib/nutrition/entryDetails";
 import { foodUsage } from "@/lib/nutrition/foodUsage";
 import { initialDate } from "@/lib/nutrition/initialDate";
@@ -127,7 +134,7 @@ const mealOf = (v: Record<string, unknown>): MealInput => ({
 export type SheetState =
   | { kind: "choose" }
   | { kind: "catalog"; food: CatalogFood }
-  | { kind: "typed"; row?: LogEntry; recent?: LogEntry }
+  | { kind: "typed"; row?: LogEntry; recent?: { name: string; cal: number; p: number } }
   | { kind: "label"; file: File }
   | { kind: "portions"; row: LogEntry }
   | { kind: "logMeal"; meal?: Meal }
@@ -156,9 +163,9 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
   const standalone = nutritionTabOf(usePathname()) != null;
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
-  const { data, failed, reload } = useNutritionData(date, current === "log");
-  // The label scan reads the photo with Claude: not while the user's AI is off.
-  const aiOff = useAiOff() === true;
+  const { data, failed, reload } = useNutritionData(date);
+  const recentLog = useRecentFoodLog(data);
+  const canScan = canScanLabel(useAiOff());
   const targetsSet = useTargetsSet();
 
   const hrefOf = (to: NutritionTab, d: string) => nutritionHref(to, { show, date: d === today ? undefined : d, week: weekInHref });
@@ -219,7 +226,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
     );
   }
 
-  const { meals, foods, spends, recent } = data;
+  const { meals, foods, spends } = data;
 
   /** The one way into adding food. */
   const openAddFood = () => setSheet({ kind: "choose" });
@@ -322,9 +329,9 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
 
       <div role="tabpanel" id={`nutrition-${current}-panel`} aria-labelledby={`nutrition-${current}-tab`} className="nutrition-panel">
         {current === "log" && (
-          <FoodLogView data={data} date={date} today={today} onDate={setDate} targets={shownTargets} open={setSheet} openAddFood={openAddFood} run={run} aiOff={aiOff} />
+          <FoodLogView data={data} date={date} today={today} onDate={setDate} targets={shownTargets} open={setSheet} openAddFood={openAddFood} run={run} canScan={canScan} />
         )}
-        {current === "library" && <FoodLibraryView meals={meals} foods={foods} show={show} onShow={setShow} open={setSheet} />}
+        {current === "library" && <FoodLibraryView meals={meals} foods={foods} recent={recentLog} show={show} onShow={setShow} open={setSheet} />}
         {current === "trends" && (
           <TrendsView
             days={data.days}
@@ -342,53 +349,74 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
       </div>
 
       {sheet?.kind === "choose" && (
-        <FoodCatalogSheet
+        <AddFoodSheet
           foods={foods}
-          recent={recent}
-          hasMeals={meals.length > 0}
+          meals={meals}
+          library={recentLog.links ? recentLibraryItems(recentLog.links, meals, foods, Infinity) : []}
+          oneOffs={recentLog.oneOffs ? recentOneOffs(recentLog.oneOffs, Infinity) : []}
+          canScan={canScan}
           onClose={() => setSheet(null)}
           onManual={() => setSheet({ kind: "typed" })}
-          onMeal={() => setSheet({ kind: "logMeal" })}
-          onSaved={(food) => setSheet({ kind: "logFood", food })}
-          onRecent={(entry) => setSheet({ kind: "typed", recent: entry })}
-          onCatalog={(food) => setSheet({ kind: "catalog", food })}
+          onScan={(file) => setSheet({ kind: "label", file })}
+          onPick={(item) =>
+            setSheet(
+              item.kind === "food" ? { kind: "logFood", food: item.food }
+              : item.kind === "meal" ? { kind: "logMeal", meal: item.meal }
+              : item.kind === "entry" ? { kind: "typed", recent: { name: item.entry.name, cal: item.entry.cal, p: item.entry.p } }
+              : { kind: "catalog", food: item.food },
+            )
+          }
         />
       )}
 
-      {sheet?.kind === "catalog" && (
-        <FormSheet
-          title={`Review food · ${sheet.food.source}`}
-          fields={[
-            { name: "name", label: "Food", full: true },
-            { name: "servingSize", label: "Serving size", full: true },
-            { name: "cal", label: `Calories per serving (${sheet.food.basis})`, type: "number", optional: true, step: "any" },
-            { name: "p", label: "Protein (g) per serving", type: "number", optional: true, step: "any" },
-            { name: "portions", label: "Servings eaten", type: "number", step: "any" },
-            { name: "date", label: "Date", type: "date" },
-            { name: "save", label: "Save to your foods", type: "toggle" },
-          ]}
-          initial={{
-            name: [sheet.food.brand, sheet.food.name].filter(Boolean).join(" · "),
-            servingSize: sheet.food.servingSize,
-            cal: sheet.food.calories,
-            p: sheet.food.protein_g,
-            portions: 1,
-            date,
-          }}
-          validate={(v) => checkTyped(v) ?? checkPortions(v) ?? (!v.servingSize ? "Serving size is required." : null)}
-          submitLabel="Log food"
-          onClose={() => setSheet({ kind: "choose" })}
-          onSubmit={(v) => void logLabel({
-            name: String(v.name),
-            date: String(v.date),
-            servingSize: String(v.servingSize),
-            calories: Number(v.cal),
-            protein_g: Number(v.p),
-            servings: Number(v.portions),
-            save: Boolean(v.save),
-          }, sheet.food.basis === "Generic USDA estimate" && v.cal === sheet.food.calories && v.p === sheet.food.protein_g)}
-        />
-      )}
+      {sheet?.kind === "catalog" && (() => {
+        const food = sheet.food;
+        const weight = catalogServingWeight(food.servingSize);
+        const generic = food.source !== "USDA Branded Foods";
+        const servingsOf = (v: Record<string, unknown>) => catalogServings(Number(v.amount), String(v.unit), String(v.servingSize));
+        return (
+          <FormSheet
+            title="Review food"
+            intro={`${generic ? "USDA · Generic" : "USDA · Branded"} · ${food.basis}.${generic ? " Values are an estimate per 100 g." : ""}`}
+            fields={[
+              { name: "name", label: "Food", full: true },
+              { name: "servingSize", label: "One serving is", full: true },
+              { name: "cal", label: "Calories per serving", type: "number", optional: true, step: "any" },
+              { name: "p", label: "Protein (g) per serving", type: "number", optional: true, step: "any" },
+              { name: "amount", label: "Amount eaten", type: "number", step: "any" },
+              ...(weight ? [{ name: "unit", label: "In", type: "select", options: ["servings", weight.unit] } as Field] : []),
+              { name: "date", label: "Date", type: "date" },
+              { name: "save", label: "Save to my foods", type: "toggle" },
+            ]}
+            initial={{
+              name: [food.brand, food.name].filter(Boolean).join(" · "),
+              servingSize: food.servingSize,
+              cal: food.calories,
+              p: food.protein_g,
+              amount: 1,
+              unit: "servings",
+              date,
+            }}
+            preview={(v) => quantityPreview({ cal: v.cal as number | null, p: v.p as number | null }, servingsOf(v))}
+            validate={(v) =>
+              checkTyped(v)
+              ?? (!v.servingSize ? "Serving size is required." : null)
+              ?? (servingsOf(v) == null ? (v.unit === "servings" || !weight ? "Amount must be more than 0." : `One serving needs a weight in ${v.unit} to log by ${v.unit}.`) : null)
+            }
+            submitLabel="Log food"
+            onClose={() => setSheet({ kind: "choose" })}
+            onSubmit={(v) => void logLabel({
+              name: String(v.name),
+              date: String(v.date),
+              servingSize: String(v.servingSize),
+              calories: Number(v.cal),
+              protein_g: Number(v.p),
+              servings: servingsOf(v)!,
+              save: Boolean(v.save),
+            }, food.basis === "Generic USDA estimate" && v.cal === food.calories && v.p === food.protein_g)}
+          />
+        );
+      })()}
 
       {sheet?.kind === "typed" && (
         <FormSheet
@@ -404,7 +432,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
             const name = String(v.name).trim();
             const d = v.date as string;
             if (sheet.row) run(nutritionApi.updateTyped(sheet.row.id, d, name, macrosOf(v)));
-            else run(nutritionApi.logTyped(d, name, macrosOf(v)));
+            else run(nutritionApi.logTyped(d, name, macrosOf(v)), `Logged ${name} to ${fmtDay(d)}.`);
             setSheet(null);
           }}
         />
@@ -427,6 +455,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
             f.name === "portions" ? { ...f, label: `Servings (${grams(sheet.food.amount)} ${sheet.food.unit} each)` } : f,
           )}
           validate={checkPortions}
+          preview={(v) => quantityPreview(sheet.food, v.portions as number | null)}
           initial={{ portions: 1, date }}
           onClose={() => setSheet(null)}
           onSubmit={(v) => {

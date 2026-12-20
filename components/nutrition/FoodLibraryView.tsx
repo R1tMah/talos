@@ -8,7 +8,7 @@ import { libraryNote } from "@/lib/nutrition/libraryNote";
 import { matchesLibrarySearch } from "@/lib/nutrition/matchesLibrarySearch";
 import type { LibraryShow } from "@/lib/nutrition/nutritionHref";
 import { recentLibraryItems, type LibraryItem } from "@/lib/nutrition/recentLibraryItems";
-import { useRecentLibraryItems } from "@/lib/nutrition/useRecentLibraryItems";
+import type { useRecentFoodLog } from "@/lib/nutrition/useRecentFoodLog";
 import type { Food, Meal } from "@/lib/nutritionData";
 import { LibraryRow } from "./LibraryRow";
 import styles from "./FoodLibraryView.module.css";
@@ -18,21 +18,22 @@ import styles from "./FoodLibraryView.module.css";
  * plus the ones logged lately. Meals and foods stay separate records; only the rows look alike.
  */
 export function FoodLibraryView({
-  meals, foods, show, onShow, open,
+  meals, foods, recent, show, onShow, open,
 }: {
   meals: Meal[];
   foods: Food[];
+  /** The shell's recent log read. */
+  recent: ReturnType<typeof useRecentFoodLog>;
   show: LibraryShow;
   onShow: (to: LibraryShow) => void;
   open: (s: SheetState) => void;
 }) {
   const [query, setQuery] = useState("");
-  const recent = useRecentLibraryItems(meals);
   const searching = query.trim() !== "";
   const hit = (x: { name: string; aliases: string[] }) => matchesLibrarySearch(x, query);
   const mealItems: LibraryItem[] = meals.filter(hit).map((meal) => ({ kind: "meal", meal }));
   const foodItems: LibraryItem[] = foods.filter(hit).map((food) => ({ kind: "food", food }));
-  const recentItems = recent.rows && recentLibraryItems(recent.rows, meals, foods, 20).filter((r) => hit(r.kind === "meal" ? r.meal : r.food));
+  const recentItems = recent.links && recentLibraryItems(recent.links, meals, foods, 20).filter((r) => hit(r.kind === "meal" ? r.meal : r.food));
 
   const newMeal = () => open({ kind: "meal" });
   const newFood = () => open({ kind: "food" });

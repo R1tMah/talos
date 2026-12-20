@@ -8,7 +8,8 @@ export interface RecentLogLink {
 }
 
 export type LibraryItem = { kind: "meal"; meal: Meal } | { kind: "food"; food: Food };
-export type RecentLibraryItem = LibraryItem & { at: string };
+/** `at` is the newest log of it; `count`, how many of the rows read log it. */
+export type RecentLibraryItem = LibraryItem & { at: string; count: number };
 
 /**
  * The saved meals and foods behind recent log rows (newest first in, newest first out), each once.
@@ -19,16 +20,15 @@ export function recentLibraryItems(rows: RecentLogLink[], meals: Meal[], foods: 
   const foodById = new Map(foods.map((f) => [f.id, f]));
   const mealByName = new Map(meals.map((m) => [m.name, m]));
   const mealByLower = new Map(meals.map((m) => [m.name.toLowerCase(), m]));
-  const seen = new Set<string>();
-  const out: RecentLibraryItem[] = [];
+  const byKey = new Map<string, RecentLibraryItem>();
   for (const r of rows) {
-    if (out.length >= limit) break;
     const food = r.foodId ? foodById.get(r.foodId) : undefined;
     const meal = !food && r.mealName ? (mealByName.get(r.mealName) ?? mealByLower.get(r.mealName.toLowerCase())) : undefined;
     const key = food ? `f:${food.id}` : meal ? `m:${meal.id}` : null;
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    out.push(food ? { kind: "food", food, at: r.at } : { kind: "meal", meal: meal!, at: r.at });
+    if (!key) continue;
+    const seen = byKey.get(key);
+    if (seen) seen.count++;
+    else byKey.set(key, food ? { kind: "food", food, at: r.at, count: 1 } : { kind: "meal", meal: meal!, at: r.at, count: 1 });
   }
-  return out;
+  return [...byKey.values()].slice(0, limit);
 }

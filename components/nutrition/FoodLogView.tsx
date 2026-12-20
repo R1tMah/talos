@@ -13,7 +13,7 @@ import { nutritionApi, type NutritionData, type WriteResult } from "@/lib/nutrit
 
 /** Food log: the day's totals and the week so far, one Add food button, and the day's entries. */
 export function FoodLogView({
-  data, date, today, onDate, targets, open, openAddFood, run, aiOff,
+  data, date, today, onDate, targets, open, openAddFood, run, canScan,
 }: {
   data: NutritionData;
   date: string;
@@ -24,7 +24,7 @@ export function FoodLogView({
   open: (s: SheetState) => void;
   openAddFood: () => void;
   run: (write: Promise<WriteResult>, ok?: string) => Promise<void>;
-  aiOff: boolean;
+  canScan: boolean;
 }) {
   const { entries, days } = data;
   const addButton = (
@@ -44,7 +44,7 @@ export function FoodLogView({
       <div className="nl-actions">
         {addButton}
         {/* The label scan reads the photo with Claude: not while the user's AI is off. */}
-        {!aiOff && (
+        {canScan && (
           <LabelCameraInput className="btn nl-scan" label="Scan a nutrition label" onPhoto={(file) => open({ kind: "label", file })}>
             <IconCamera size={18} /> Scan label
           </LabelCameraInput>

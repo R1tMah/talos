@@ -16,8 +16,9 @@ export function ScreenHeader({
   /** Keeps the back button pinned on screen while the page scrolls (long reading pages). */
   stickyBack?: boolean;
   right?: ReactNode;
-  /** The hologram lockup: Talos beside the title in the shimmering wordmark, instead of metal. */
-  brand?: boolean;
+  /** The hologram lockup: Talos beside the title in the shimmering wordmark, instead of metal.
+      "icon" shows Talos alone, with the title kept for screen readers only. */
+  brand?: boolean | "icon";
 }) {
   const group = useContext(GroupHostContext);
   if (group) {
@@ -45,10 +46,17 @@ export function ScreenHeader({
         <>
           {/* Balances a right-side control so the lockup stays centered. */}
           {right && !back && <span className="header-spacer" aria-hidden />}
-          <div className="talos-lockup" style={{ "--len": title.length, "--sides": right || back ? 1 : 0 } as CSSProperties}>
-            <TalosAvatar size={44} />
-            <h1 className="brand wordmark holo-text">{title}</h1>
-          </div>
+          {brand === "icon" ? (
+            <div className="talos-lockup talos-lockup-icon">
+              <TalosAvatar size={44} />
+              <h1 className="visually-hidden">{title}</h1>
+            </div>
+          ) : (
+            <div className="talos-lockup" style={{ "--len": title.length, "--sides": right || back ? 1 : 0 } as CSSProperties}>
+              <TalosAvatar size={44} />
+              <h1 className="brand wordmark holo-text">{title}</h1>
+            </div>
+          )}
         </>
       ) : (
         title && <h1>{title}</h1>

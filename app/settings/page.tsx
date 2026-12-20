@@ -57,7 +57,7 @@ export default function SettingsPage() {
   if (!data) {
     return failed ? (
       <main className="screen">
-        <ScreenHeader title="SETTINGS" brand />
+        <ScreenHeader title="Settings" brand="icon" />
         <p role="alert" className="muted">
           Failed.{" "}
           <button type="button" className="btn btn-sm" onClick={reload}>
@@ -78,7 +78,7 @@ export default function SettingsPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="SETTINGS" brand />
+      <ScreenHeader title="Settings" brand="icon" />
 
       <div className="card list">
         <Link href="/settings/account" className="row" style={{ padding: "var(--s-3) var(--s-4)" }}>

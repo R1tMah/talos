@@ -25,6 +25,9 @@ describe("Nutrition routes", () => {
     expect(nutritionHref("trends", { date: "2026-12-14", show: "meals" })).toBe("/tabs/nutrition/trends");
     expect(parseLibraryShow("meals")).toBe("meals");
     expect(parseLibraryShow("foods")).toBe("foods");
+    expect(nutritionHref("library", { show: "recent" })).toBe("/tabs/nutrition/library?show=recent");
+    expect(parseLibraryShow("recent")).toBe("recent");
+    expect(parseLibraryShow("Recent")).toBe("all");
     expect(parseLibraryShow(undefined)).toBe("all");
     expect(parseLibraryShow(["meals"])).toBe("all");
   });

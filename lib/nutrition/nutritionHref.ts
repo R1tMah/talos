@@ -1,5 +1,5 @@
 export type NutritionTab = "log" | "library" | "trends";
-export type LibraryShow = "all" | "meals" | "foods";
+export type LibraryShow = "all" | "meals" | "foods" | "recent";
 
 /** The address of one of Nutrition's tabs. `date` opens Food log on that day; `show` picks Food library's segment. */
 export function nutritionHref(tab: NutritionTab, opts: { show?: LibraryShow; date?: string } = {}): string {

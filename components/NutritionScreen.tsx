@@ -17,6 +17,7 @@ import { ScreenHeader } from "@/components/ui";
 import { fmtDay, logicalToday } from "@/lib/date";
 import { grams } from "@/lib/nutrition/grams";
 import { entryDetails } from "@/lib/nutrition/entryDetails";
+import { foodUsage } from "@/lib/nutrition/foodUsage";
 import { initialDate } from "@/lib/nutrition/initialDate";
 import { money } from "@/lib/nutrition/money";
 import { nutritionHref, type LibraryShow, type NutritionTab } from "@/lib/nutrition/nutritionHref";
@@ -312,7 +313,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
         {current === "log" && (
           <FoodLogView data={data} date={date} today={today} onDate={setDate} targets={shownTargets} open={setSheet} openAddFood={openAddFood} run={run} aiOff={aiOff} />
         )}
-        {current === "library" && <FoodLibraryView meals={meals} foods={foods} show={show} onShow={setShow} open={setSheet} run={run} />}
+        {current === "library" && <FoodLibraryView meals={meals} foods={foods} show={show} onShow={setShow} open={setSheet} />}
         {current === "trends" && (
           <TrendsView
             days={data.days}
@@ -446,6 +447,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
           onEditDetails={() => setSheet({ kind: "meal", row: sheet.meal })}
           onEditIngredients={() => setSheet({ kind: "ingredients", meal: sheet.meal })}
           onLog={() => setSheet({ kind: "logMeal", meal: sheet.meal })}
+          onDelete={() => (run(nutritionApi.removeMeal(sheet.meal.id)), setSheet(null))}
         />
       )}
 
@@ -464,6 +466,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
       {sheet?.kind === "food" && (
         <FormSheet
           title={sheet.row ? "Edit food" : "Add food"}
+          intro={sheet.row && foodUsage(sheet.row.id, meals)}
           fields={FOOD_FIELDS}
           confirm={!!sheet.row}
           validate={checkFood}

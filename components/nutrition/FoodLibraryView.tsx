@@ -1,137 +1,164 @@
 "use client";
 
-import { DataTable } from "@/components/DataTable";
-import { itemsSummary } from "@/components/MealSheets";
+import { useState, type ReactNode } from "react";
 import type { SheetState } from "@/components/NutritionScreen";
-import { Segmented, SectionTitle } from "@/components/ui";
-import { grams } from "@/lib/nutrition/grams";
-import { money } from "@/lib/nutrition/money";
-import type { LibraryShow } from "@/lib/nutrition/nutritionHref";
-import { nutritionApi, type Food, type Meal, type WriteResult } from "@/lib/nutritionData";
 import { IconPlus } from "@/components/Icons";
+import { Segmented, SectionTitle } from "@/components/ui";
+import { libraryNote } from "@/lib/nutrition/libraryNote";
+import { matchesLibrarySearch } from "@/lib/nutrition/matchesLibrarySearch";
+import type { LibraryShow } from "@/lib/nutrition/nutritionHref";
+import { recentLibraryItems, type LibraryItem } from "@/lib/nutrition/recentLibraryItems";
+import { useRecentLibraryItems } from "@/lib/nutrition/useRecentLibraryItems";
+import type { Food, Meal } from "@/lib/nutritionData";
+import { LibraryRow } from "./LibraryRow";
+import styles from "./FoodLibraryView.module.css";
 
-/** Food library: saved meals and the user's foods, together or one at a time. */
+/**
+ * Food library: saved meals and the user's foods, searchable, together or one kind at a time,
+ * plus the ones logged lately. Meals and foods stay separate records; only the rows look alike.
+ */
 export function FoodLibraryView({
-  meals, foods, show, onShow, open, run,
+  meals, foods, show, onShow, open,
 }: {
   meals: Meal[];
   foods: Food[];
   show: LibraryShow;
   onShow: (to: LibraryShow) => void;
   open: (s: SheetState) => void;
-  run: (write: Promise<WriteResult>, ok?: string) => Promise<void>;
 }) {
-  const foodById = new Map(foods.map((f) => [f.id, f]));
-  const usedIn = (f: Food) => meals.filter((m) => m.items.some((i) => i.foodId === f.id)).length;
-  const newButton = (label: string, s: SheetState) => (
-    <button type="button" className="btn btn-sm" onClick={() => open(s)}>
+  const [query, setQuery] = useState("");
+  const recent = useRecentLibraryItems();
+  const searching = query.trim() !== "";
+  const hit = (x: { name: string; aliases: string[] }) => matchesLibrarySearch(x, query);
+  const mealItems: LibraryItem[] = meals.filter(hit).map((meal) => ({ kind: "meal", meal }));
+  const foodItems: LibraryItem[] = foods.filter(hit).map((food) => ({ kind: "food", food }));
+  const recentItems = recent.rows && recentLibraryItems(recent.rows, meals, foods, 20).filter((r) => hit(r.kind === "meal" ? r.meal : r.food));
+
+  const newMeal = () => open({ kind: "meal" });
+  const newFood = () => open({ kind: "food" });
+  const newButton = (label: string, onClick: () => void) => (
+    <button type="button" className="btn btn-sm" onClick={onClick}>
       <IconPlus size={14} /> {label}
     </button>
   );
+  const rows = (items: LibraryItem[], label: string) => (
+    <ul className={`card ${styles.list}`} aria-label={label}>
+      {items.map((item) => (
+        <LibraryRow
+          key={item.kind === "meal" ? `m:${item.meal.id}` : `f:${item.food.id}`}
+          item={item}
+          note={libraryNote(item, meals)}
+          onOpen={() => open(item.kind === "meal" ? { kind: "mealHub", meal: item.meal } : { kind: "food", row: item.food })}
+          onLog={() => open(item.kind === "meal" ? { kind: "logMeal", meal: item.meal } : { kind: "logFood", food: item.food })}
+        />
+      ))}
+    </ul>
+  );
+  const empty = (text: string, actions: ReactNode) => (
+    <div className={`card ${styles.empty}`}>
+      <span>{text}</span>
+      <span className={styles.emptyActions}>{actions}</span>
+    </div>
+  );
+  const clearButton = (
+    <button type="button" className="btn btn-sm" onClick={() => setQuery("")}>
+      Clear search
+    </button>
+  );
+  const noMatches = empty(`Nothing matches "${query.trim()}".`, clearButton);
+
+  const recentSection = () => {
+    if (recent.failed && !recentItems)
+      return (
+        <p role="alert" className={`card ${styles.status}`}>
+          Couldn&apos;t load recent items.{" "}
+          <button type="button" className="btn btn-sm" onClick={() => void recent.reload()}>
+            Retry
+          </button>
+        </p>
+      );
+    if (!recentItems) return <p className={`card ${styles.status}`}>Loading recent items…</p>;
+    if (recentItems.length) return rows(recentItems, `Recently logged, ${recentItems.length}`);
+    if (searching) return noMatches;
+    return empty("Saved meals and foods you log show up here, most recent first.", null);
+  };
+
+  const mealsSection = (titled: boolean) => (
+    <>
+      {titled && <SectionTitle right={newButton("New meal", newMeal)}>Saved meals</SectionTitle>}
+      {mealItems.length
+        ? rows(mealItems, `Saved meals, ${mealItems.length}`)
+        : searching ? noMatches
+        : empty("No saved meals yet. Save a meal you eat often to log it in one tap.", newButton("New meal", newMeal))}
+    </>
+  );
+  const foodsSection = (titled: boolean) => (
+    <>
+      {titled && <SectionTitle right={newButton("New food", newFood)}>My foods</SectionTitle>}
+      {foodItems.length
+        ? rows(foodItems, `My foods, ${foodItems.length}`)
+        : searching ? noMatches
+        : empty("No foods yet. Save a food to log it by the serving, or to build meals from.", newButton("New food", newFood))}
+    </>
+  );
+
+  const allEmpty = meals.length === 0 && foods.length === 0;
+  const recentShortcut = show === "all" && !searching && recentItems && recentItems.length > 0 ? recentItems.slice(0, 3) : null;
+
   return (
     <>
+      <input
+        type="search"
+        className={`input ${styles.search}`}
+        placeholder="Search meals and foods"
+        aria-label="Search saved meals and foods"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+      />
       <Segmented
         options={[
           { value: "all", label: "All" },
           { value: "meals", label: "Saved meals" },
           { value: "foods", label: "My foods" },
+          { value: "recent", label: "Recent" },
         ]}
         value={show}
         onChange={onShow}
+        scrollable
       />
 
-      {show !== "foods" && (
+      {show === "all" &&
+        (allEmpty ? (
+          empty("Nothing saved yet. Save meals you eat often, or foods to log by the serving.", <>{newButton("New meal", newMeal)}{newButton("New food", newFood)}</>)
+        ) : searching && mealItems.length === 0 && foodItems.length === 0 ? (
+          noMatches
+        ) : (
+          <>
+            {recentShortcut && (
+              <>
+                <SectionTitle
+                  right={
+                    <button type="button" className="btn btn-sm" onClick={() => onShow("recent")}>
+                      All recent
+                    </button>
+                  }
+                >
+                  Recently logged
+                </SectionTitle>
+                {rows(recentShortcut, "Recently logged")}
+              </>
+            )}
+            {(!searching || mealItems.length > 0) && mealsSection(true)}
+            {(!searching || foodItems.length > 0) && foodsSection(true)}
+          </>
+        ))}
+      {show === "meals" && mealsSection(true)}
+      {show === "foods" && foodsSection(true)}
+      {show === "recent" && (
         <>
-          <SectionTitle right={newButton("New meal", { kind: "meal" })}>Saved meals</SectionTitle>
-          <DataTable
-            rows={meals}
-            empty="No saved meals."
-            onAdd={() => open({ kind: "meal" })}
-            onRowClick={(r) => open({ kind: "mealHub", meal: r })}
-            onDelete={(r) => run(nutritionApi.removeMeal(r.id))}
-            columns={[
-              {
-                key: "name", label: "Meal", width: "1fr",
-                render: (r) => (
-                  <>
-                    <div className="cell-main">{r.name}</div>
-                    <div className="cell-sub">
-                      per {r.unit}
-                      {r.spend ? ` · + ${r.spend.name}${r.spend.amount != null ? ` ${money(r.spend.amount)}` : ""}` : r.price != null && ` · ${money(r.price)}`}
-                      {r.aliases.length > 0 && ` · ${r.aliases.join(", ")}`}
-                    </div>
-                    {r.items.length > 0 && <div className="ing-summary">{itemsSummary(r.items, foodById)}</div>}
-                  </>
-                ),
-              },
-              { key: "cal", label: "kcal", width: "44px", align: "right", render: (r) => r.cal },
-              { key: "p", label: "Protein", width: "60px", align: "right", render: (r) => <span className="muted">{grams(r.p)} g</span> },
-              {
-                key: "log", label: "", width: "52px", align: "right",
-                render: (r) => (
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      open({ kind: "logMeal", meal: r });
-                    }}
-                  >
-                    Log
-                  </button>
-                ),
-              },
-            ]}
-          />
-        </>
-      )}
-
-      {show !== "meals" && (
-        <>
-          <SectionTitle right={newButton("New food", { kind: "food" })}>My foods</SectionTitle>
-          <DataTable
-            rows={foods}
-            empty="No foods."
-            onAdd={() => open({ kind: "food" })}
-            onRowClick={(r) => open({ kind: "food", row: r })}
-            onDelete={(r) => run(nutritionApi.removeFood(r.id))}
-            columns={[
-              {
-                key: "name", label: "Food", width: "1fr",
-                render: (r) => {
-                  const n = usedIn(r);
-                  return (
-                    <>
-                      <div className="cell-main">{r.name}</div>
-                      <div className="cell-sub">
-                        per {grams(r.amount)} {r.unit}
-                        {n > 0 && ` · in ${n} meal${n === 1 ? "" : "s"}`}
-                      </div>
-                    </>
-                  );
-                },
-              },
-              { key: "cal", label: "kcal", width: "44px", align: "right", render: (r) => r.cal },
-              { key: "p", label: "Protein", width: "60px", align: "right", render: (r) => <span className="muted">{grams(r.p)} g</span> },
-              {
-                key: "log", label: "", width: "52px", align: "right",
-                render: (r) => (
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      open({ kind: "logFood", food: r });
-                    }}
-                  >
-                    Log
-                  </button>
-                ),
-              },
-            ]}
-          />
+          <SectionTitle>Recently logged</SectionTitle>
+          {recentSection()}
         </>
       )}
     </>

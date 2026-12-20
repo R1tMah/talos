@@ -2,11 +2,12 @@
 // Moving on paints only the screen being left and then the next one. Setting the sub-screen
 // before the new step was reread painted the old step's other screen in between: the intent
 // season intro between the form and the dashboard,
-// the dashboard between targets and the last screen.
+// the dashboard between health setup and the last screen.
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OnboardingScreen } from "@/lib/onboarding/onboardingScreens";
+import { NO_HEALTH_SETUP } from "@/lib/health/NO_HEALTH_SETUP";
 import { screenStep } from "@/lib/onboarding/screenStep";
 import type { OnboardingState } from "@/lib/onboarding/types";
 
@@ -21,8 +22,8 @@ const held = vi.hoisted(() => ({ on: false, release: () => {} }));
 vi.mock("@/lib/onboarding/useOnboardingActions", () => ({ useOnboardingActions: () => ({ preview: false, store: store.current, setTimezone: async () => {} }) }));
 vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({ auth: {}, rpc: () => new Promise(() => {}) }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
-for (const step of ["IntentStep", "SeasonIntro", "SeasonStep", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
-  vi.doMock(`@/components/onboarding/${step}`, () => ({
+  for (const step of ["IntentStep", "SeasonIntro", "SeasonStep", "DashboardStep", "HealthBranch", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
+    vi.doMock(step === "HealthBranch" ? "@/components/health/HealthBranch" : `@/components/onboarding/${step}`, () => ({
     [step]: ({ onDone }: { onDone: () => Promise<void> }) => {
       done.current = onDone;
       if (painted.at(-1) !== step) painted.push(step);
@@ -33,7 +34,7 @@ for (const step of ["IntentStep", "SeasonIntro", "SeasonStep", "DashboardStep", 
 
 const startAt = async (screen: OnboardingScreen) => {
   const { OnboardingFlow } = await import("@/components/onboarding/OnboardingFlow");
-  saved.current = { step: screenStep(screen), path: null, firstLogAt: null, tabs: [], banner: "unseen", intents: ["shape"], intentOther: null, startedOn: "phone", checklistDone: [], checklistDismissed: false, seasonBannerDismissed: false } satisfies OnboardingState;
+  saved.current = { step: screenStep(screen), path: null, firstLogAt: null, tabs: [], banner: "unseen", intents: ["shape"], intentOther: null, startedOn: "phone", checklistDone: [], checklistDismissed: false, seasonBannerDismissed: false, health: NO_HEALTH_SETUP } satisfies OnboardingState;
   store.current = {
     getState: () =>
       held.on ? new Promise((resolve) => (held.release = () => resolve({ ...saved.current }))) : Promise.resolve({ ...saved.current }),
@@ -55,7 +56,7 @@ describe("moving on in onboarding", () => {
   it.each([
     ["intent", ["IntentStep", "SeasonIntro"]],
     ["season", ["SeasonStep", "DashboardStep"]],
-    ["targets", ["TargetsStep", "NotificationsStep"]],
+    ["health", ["HealthBranch", "NotificationsStep"]],
   ] as const)("from %s paints no screen in between", async (screen, expected) => {
     window.scrollTo = () => {};
     const root = await startAt(screen);

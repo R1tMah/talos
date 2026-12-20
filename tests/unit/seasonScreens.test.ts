@@ -24,7 +24,7 @@ vi.mock("@/components/onboarding/SeasonSkip", () => ({
     return createElement("i", null, "SeasonSkip");
   },
 }));
-for (const step of ["IntentStep", "SeasonIntro", "SeasonStep", "DashboardStep", "TargetsStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
+for (const step of ["IntentStep", "SeasonIntro", "SeasonStep", "DashboardStep", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
   vi.doMock(`@/components/onboarding/${step}`, () => ({ [step]: () => createElement("i", null, step) }));
 }
 
@@ -46,7 +46,7 @@ beforeEach(() => {
 describe("the season screens in the order", () => {
   it("come after intent and before the trackers, intro then form, on both kinds of device, with or without targets", () => {
     for (const kind of KINDS) {
-      for (const intents of [["shape" as const], ["job" as const], []]) {
+      for (const intents of [["nutrition"], ["leetcode"], []]) {
         const screens = onboardingScreens(kind, intents);
         expect(screens.slice(0, 4)).toEqual(["intent", "season_intro", "season", "tabs"]);
         expect(nextScreen("intent", kind, intents)).toBe("season_intro");
@@ -57,9 +57,9 @@ describe("the season screens in the order", () => {
   });
   it("go Back form → intro → intent, and tabs Back to the form, on both kinds of device", () => {
     for (const kind of KINDS) {
-      expect(previousScreen("tabs", kind, ["shape"])).toBe("season");
-      expect(previousScreen("season", kind, ["shape"])).toBe("season_intro");
-      expect(previousScreen("season_intro", kind, ["shape"])).toBe("intent");
+      expect(previousScreen("tabs", kind, ["nutrition"])).toBe("season");
+      expect(previousScreen("season", kind, ["nutrition"])).toBe("season_intro");
+      expect(previousScreen("season_intro", kind, ["nutrition"])).toBe("intent");
     }
   });
 });

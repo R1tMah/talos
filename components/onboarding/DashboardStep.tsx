@@ -33,14 +33,18 @@ type Side = "ob-trackers" | "ob-dashboard";
  * order, groups and stat picks in one save. The draft opens on the picks for this user
  * (startingPicks: last visit's, else the intents'), and a first visit also on a layout arranged for
  * how many that is (initialArrangement), so Continue with nothing touched saves only those.
- * `saved` and `intents` come from the onboarding state; `onDirty` tells the flow whether Back would
- * lose changes made here.
+ * `saved` and `intents` come from the onboarding state; `kept` is the draft this step's last Continue
+ * left (the flow holds it), which a return opens on as it was. `onDone` gets the picks and draft
+ * Continue left; `onDirty` tells the flow whether Back would lose changes made here, and `onPicks`
+ * which trackers the draft has on, so the step count follows the Nutrition switch (null once gone).
  */
-export function DashboardStep({ saved, intents, onDone, onDirty }: {
+export function DashboardStep({ saved, kept, intents, onDone, onDirty, onPicks }: {
   saved: string[];
+  kept: DashboardDraft | null;
   intents: string[];
-  onDone: () => void;
+  onDone: (picks: string[], draft: DashboardDraft) => unknown;
   onDirty: (dirty: boolean) => void;
+  onPicks: (picks: string[] | null) => void;
 }) {
   const { preview, store, saveDashboard } = useOnboardingActions();
   const { dash, layout, cards, owner, archivedFailed, reloadArchived, chessKey } = useDashboardCards();
@@ -62,15 +66,21 @@ export function DashboardStep({ saved, intents, onDone, onDirty }: {
   const { customJournalIds } = layout;
   // A return keeps the layout it saved; only a first visit is arranged for how many trackers it opens with.
   const start = useCallback((s: DashboardDraft) => {
+    if (kept) return kept;
     const picked = pickDraftTrackers(s, startingPicks(saved, intents), among);
     return saved.length ? picked : initialArrangement(picked, among, canHave, customJournalIds);
-  }, [saved, intents, among, canHave, customJournalIds]);
+  }, [kept, saved, intents, among, canHave, customJournalIds]);
   const hosted = useMemo(() => ({ start }), [start]);
 
   useEffect(() => {
     onDirty(dash.dirty);
   }, [dash.dirty, onDirty]);
   useEffect(() => () => onDirty(false), [onDirty]);
+  const archived = draft?.archived;
+  useEffect(() => {
+    if (archived) onPicks(tabsOn(archived));
+  }, [archived, onPicks]);
+  useEffect(() => () => onPicks(null), [onPicks]);
 
   const next = async () => {
     if (!draft) return;
@@ -80,7 +90,7 @@ export function DashboardStep({ saved, intents, onDone, onDirty }: {
     const tabs = tabsOn(draft.archived);
     await store.setTabs(tabs).catch(() => {});
     await store.logEvent("tabs_set", { tabs }).catch(() => {});
-    onDone();
+    onDone(tabs, draft);
   };
 
   const flip = (to: Side) => {
@@ -154,7 +164,7 @@ export function DashboardStep({ saved, intents, onDone, onDirty }: {
           <section className="card ob-card">
             <h2>Your dashboard</h2>
             <p className="ob-note">
-              This is your Home. Drag a card by ⠿ to move it, or open its ⋯ menu to group it, choose its stats, or move it to Once in a while.
+              This is your Home, ready as it is. Drag a card by ⠿ to move it, or open its ⋯ menu to hide it or put it in a group. Naming groups and choosing a card&rsquo;s stats are under More options.
             </p>
             <p className="ob-note">Cards with nothing logged yet show made-up numbers tagged Example, so you can see what they&rsquo;ll look like. Examples are never saved.</p>
           </section>

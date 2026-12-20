@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { Sheet } from "@/components/FormSheet";
-import { MaintenanceCalculator } from "@/components/MaintenanceCalculator";
+import { SuggestedTargets } from "@/components/health/SuggestedTargets";
+import { WeightDirectionPanel } from "@/components/health/WeightDirectionPanel";
+import type { WeightDirection } from "@/lib/health/WeightDirection";
 import { targetsProblem } from "@/lib/targetsProblem";
 
-/** Settings > Targets' calculator: work out maintenance, adjust, and save as the targets. */
+/** Settings > Targets' calculator: work out maintenance, move it for a weight direction, adjust, and save as the targets. */
 export function TargetsCalculatorSheet({ initial, onClose, onSave }: {
   initial: { calories: number; protein: number };
   onClose: () => void;
@@ -13,6 +15,8 @@ export function TargetsCalculatorSheet({ initial, onClose, onSave }: {
 }) {
   const [calories, setCalories] = useState(String(initial.calories));
   const [protein, setProtein] = useState(String(initial.protein));
+  const [direction, setDirection] = useState<WeightDirection | null>(null);
+  const [pace, setPace] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const save = () => {
@@ -24,23 +28,25 @@ export function TargetsCalculatorSheet({ initial, onClose, onSave }: {
   return (
     <Sheet title="Work out maintenance" onClose={onClose}>
       <div className="calc">
-        <MaintenanceCalculator
-          onResult={(t) => {
-            setCalories(String(t.calories));
-            setProtein(String(t.protein));
+        <WeightDirectionPanel
+          value={direction}
+          pace={pace}
+          onChange={(d, p) => {
+            setDirection(d);
+            setPace(p);
           }}
         />
-        <div className="form">
-          <label className="field">
-            <span className="label">Calories target</span>
-            <input className="input" inputMode="numeric" value={calories} onChange={(e) => setCalories(e.target.value.replace(/\D/g, ""))} />
-          </label>
-          <label className="field">
-            <span className="label">Protein (g)</span>
-            <input className="input" inputMode="numeric" value={protein} onChange={(e) => setProtein(e.target.value.replace(/\D/g, ""))} />
-          </label>
-        </div>
-        <p className="faint" style={{ fontSize: "var(--t-xs)", margin: 0 }}>Only the targets are saved. Height, age and sex aren&rsquo;t kept.</p>
+        <SuggestedTargets
+          direction={direction}
+          pace={pace}
+          calories={calories}
+          protein={protein}
+          onChange={(c, p) => {
+            setCalories(c);
+            setProtein(p);
+          }}
+        />
+        <p className="faint" style={{ fontSize: "var(--t-xs)", margin: 0 }}>Only the targets are saved. Your direction, height, age and sex aren&rsquo;t kept.</p>
         {error && <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>{error}</p>}
       </div>
       <div className="sheet-actions">

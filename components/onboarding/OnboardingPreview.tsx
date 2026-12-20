@@ -19,7 +19,7 @@ const LABELS: Record<OnboardingScreen, string> = {
   season_intro: "Let's make a season",
   season: "Define your season",
   tabs: "Trackers and dashboard",
-  targets: "Targets",
+  health: "Health setup",
   notifications: "Notifications",
   laptop: "Last screen",
   phone: "Last screen",
@@ -52,11 +52,11 @@ export function OnboardingPreview() {
 
   if (!owner) return <PageSkeleton />;
 
-  const screens = onboardingScreens(kind, ["shape"]);
+  const screens = onboardingScreens(kind, ["nutrition"]);
   const pickKind = (k: DeviceKind) => {
     setKind(k);
     // The last screen differs by device.
-    if (!onboardingScreens(k, ["shape"]).includes(start)) setStart(start === "laptop" ? "phone" : start === "phone" ? "laptop" : "intent");
+    if (!onboardingScreens(k, ["nutrition"]).includes(start)) setStart(start === "laptop" ? "phone" : start === "phone" ? "laptop" : "intent");
   };
 
   return (

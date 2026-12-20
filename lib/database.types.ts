@@ -2931,6 +2931,12 @@ export type Database = {
         }
         Relationships: []
       }
+      health_setup: {
+        Row: { direction: string | null; focus: string[]; pace: number | null; screen: string | null; status: string; updated_at: string; user_id: string }
+        Insert: { user_id?: string }
+        Update: { direction?: string | null; focus?: string[]; pace?: number | null; screen?: string | null; status?: string; updated_at?: string }
+        Relationships: []
+      }
       onboarding_events: {
         Row: { created_at: string; id: string; name: string; user_id: string | null; value: Json | null }
         Insert: { name: string; user_id?: string | null; value?: Json | null }
@@ -3657,6 +3663,7 @@ export type Database = {
         }[]
       }
       update_onboarding: { Args: { p_changes: Json }; Returns: Json }
+      save_health_setup: { Args: { p_changes: Json }; Returns: Json }
       record_first_log: { Args: { p_path: string }; Returns: Json }
       log_onboarding_event: { Args: { p_name: string; p_value?: Json | null }; Returns: undefined }
       check_invite: { Args: { p_email: string; p_code?: string | null }; Returns: string }

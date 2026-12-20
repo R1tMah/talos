@@ -1,5 +1,5 @@
-import { targetsShown } from "./targetsShown";
-import type { DeviceKind, Intent } from "./types";
+import { healthSetupShown } from "./healthSetupShown";
+import type { DeviceKind } from "./types";
 
 /**
  * The signed-in screens, in order, for the progress dots and Back. Notifications come before
@@ -9,12 +9,12 @@ import type { DeviceKind, Intent } from "./types";
  * "season_intro" (what a season is) and "season" (the form) both belong to the stored "season"
  * step, and both can be skipped straight to "tabs".
  * "tabs" is the tracker picker and Home's editor on one screen (DashboardStep). Targets has no
- * stored step of its own (screenStep), so a reopen there lands back on "tabs". Targets is left out unless the
- * answers ask for it (targetsShown).
+ * stored step of its own (screenStep), so a reopen there lands back on "tabs". Targets is left out
+ * unless the tracker `picks` call for it (healthSetupShown).
  */
-export function onboardingScreens(kind: DeviceKind, intents: readonly Intent[]): readonly OnboardingScreen[] {
+export function onboardingScreens(kind: DeviceKind, picks: readonly string[]): readonly OnboardingScreen[] {
   const screens = kind === "phone" ? PHONE : COMPUTER;
-  return targetsShown(intents) ? screens : screens.filter((s) => s !== "targets");
+  return healthSetupShown(picks) ? screens : screens.filter((s) => s !== "targets");
 }
 
 const PHONE = ["intent", "season_intro", "season", "tabs", "targets", "notifications", "laptop"] as const;

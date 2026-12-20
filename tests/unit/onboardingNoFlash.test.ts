@@ -34,7 +34,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} 
 
 const startAt = async (screen: OnboardingScreen) => {
   const { OnboardingFlow } = await import("@/components/onboarding/OnboardingFlow");
-  saved.current = { step: screenStep(screen), path: null, firstLogAt: null, tabs: [], banner: "unseen", intents: ["shape"], intentOther: null, startedOn: "phone", checklistDone: [], checklistDismissed: false, seasonBannerDismissed: false, health: NO_HEALTH_SETUP } satisfies OnboardingState;
+  saved.current = { step: screenStep(screen), path: null, firstLogAt: null, tabs: [], banner: "unseen", intents: ["shape"], intentOther: null, startedOn: "phone", checklistDone: [], checklistDismissed: false, seasonBannerDismissed: false, health: screen === "health" ? { ...NO_HEALTH_SETUP, focus: ["weight"] } : NO_HEALTH_SETUP } satisfies OnboardingState;
   store.current = {
     getState: () =>
       held.on ? new Promise((resolve) => (held.release = () => resolve({ ...saved.current }))) : Promise.resolve({ ...saved.current }),
@@ -63,7 +63,7 @@ describe("moving on in onboarding", () => {
     held.on = true;
     let moving: Promise<void> = Promise.resolve();
     await act(async () => {
-      moving = done.current!();
+      moving = screen === "intent" ? (done.current as unknown as (intents: string[]) => Promise<void>)(["job"]) : done.current!();
     });
     expect(painted).toEqual(expected.slice(0, 1));
     held.on = false;

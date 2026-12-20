@@ -10,8 +10,8 @@ import type { WeightDirection } from "./WeightDirection";
  * Targets that are there only for the weight direction drop out once the direction is maintain
  * or observe: there's no calorie change to set, and Nutrition wasn't asked for.
  */
-export function healthScreens(focus: readonly HealthFocus[], tabsOn: readonly string[], direction: WeightDirection | null = null): Exclude<HealthScreen, "intro">[] {
+export function healthScreens(focus: readonly HealthFocus[], tabsOn: readonly string[], direction: WeightDirection | null = null, includeFocus = true): Exclude<HealthScreen, "intro">[] {
   const onlyForDirection = !focus.includes("nutrition") && (direction === "maintain" || direction === "observe");
   const panels = healthPanels(focus, tabsOn).filter((p) => !(p === "nutrition_targets" && onlyForDirection));
-  return ["focus", ...panels];
+  return includeFocus ? ["focus", ...panels] : panels;
 }

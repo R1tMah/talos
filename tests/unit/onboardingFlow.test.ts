@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const signOut = vi.hoisted(() => vi.fn(async (_: unknown) => ({ error: null })));
 vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({ auth: { signOut }, rpc: () => new Promise(() => {}) }) }));
-// Nutrition saved as on, so the health setup is in the order these tests count.
+// A tracker can be on without any health goal settings to configure.
 const state = vi.hoisted(() => ({ current: { step: "season", path: null, firstLogAt: null, tabs: ["nutrition"], banner: "unseen", intents: [], health: { status: "not_started", screen: null, focus: [], direction: null, pace: null } } as Record<string, unknown> }));
 vi.mock("@/lib/onboarding/useOnboardingState", () => ({ useOnboardingState: () => ({ state: state.current, refresh: async () => state.current, refreshWith: async (apply?: () => void) => (apply?.(), state.current) }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
@@ -40,24 +40,24 @@ const renderAt = async (screen: "season", kind: "phone" | "computer") => {
 };
 
 describe("which screen each device gets", () => {
-  it("a phone turns on notifications at step 6 and finishes on laptop extras at step 7", async () => {
+  it("a phone turns on notifications at step 5 and finishes on laptop extras at step 6", async () => {
     const n = await render("notifications", "phone");
     expect(n).toContain("<i>NotificationsStep</i>");
-    expect(n).toContain('aria-label="Step 6 of 7"');
+    expect(n).toContain('aria-label="Step 5 of 6"');
     const l = await render("finish", "phone");
     expect(l).toContain("<i>FinishOnLaptopStep</i>");
-    expect(l).toContain('aria-label="Step 7 of 7"');
+    expect(l).toContain('aria-label="Step 6 of 6"');
   });
-  it("a computer finishes on laptop tools at step 6 of 6", async () => {
+  it("a computer finishes on laptop tools at step 5 of 5", async () => {
     const p = await render("finish", "computer");
     expect(p).toContain("<i>PhoneStep</i>");
-    expect(p).toContain('aria-label="Step 6 of 6"');
+    expect(p).toContain('aria-label="Step 5 of 5"');
   });
   it("opens on What brings you here? for a new user, with no Back, on both kinds of device", async () => {
     for (const kind of ["phone", "computer"] as const) {
       const html = await render("intent", kind);
       expect(html).toContain("<i>IntentStep</i>");
-      expect(html).toContain(`aria-label="Step 1 of ${kind === "phone" ? 7 : 6}"`);
+      expect(html).toContain(`aria-label="Step 1 of ${kind === "phone" ? 6 : 5}"`);
       expect(html).not.toContain("ob-back");
     }
   });

@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { GroupIcon } from "@/components/GroupIcon";
-import { IconCheck } from "@/components/Icons";
-import { HEALTH_FOCUS_OPTIONS } from "@/lib/health/HEALTH_FOCUS_OPTIONS";
+import { HealthFocusChoices } from "./HealthFocusChoices";
 import type { HealthFocus } from "@/lib/health/HealthFocus";
 import type { HealthNav } from "@/lib/health/HealthNav";
 import type { HealthScreen } from "@/lib/health/HealthScreen";
@@ -33,11 +31,12 @@ const TITLES: Record<Exclude<HealthScreen, "intro">, string> = {
  * still moves on. Onboarding's top bar reaches Back through `navRef`.
  * In Settings a failed save stops and says so.
  */
-export function HealthBranch({ setup, tabsOn, save, onboarding, fromAfter = false, navRef, onDone, onExitBack }: {
+export function HealthBranch({ setup, tabsOn, save, onboarding, focusAnswered = false, fromAfter = false, navRef, onDone, onExitBack }: {
   setup: HealthSetup;
   tabsOn: readonly string[];
   save: (changes: Partial<HealthSetup>) => Promise<void>;
   onboarding: boolean;
+  focusAnswered?: boolean;
   fromAfter?: boolean;
   navRef?: RefObject<HealthNav | null>;
   onDone: () => void;
@@ -46,7 +45,7 @@ export function HealthBranch({ setup, tabsOn, save, onboarding, fromAfter = fals
   const [focus, setFocus] = useState<HealthFocus[]>(setup.focus);
   const [direction, setDirection] = useState<WeightDirection | null>(setup.direction);
   const [pace, setPace] = useState<number | null>(setup.pace);
-  const screens = healthScreens(focus, tabsOn, direction);
+  const screens = healthScreens(focus, tabsOn, direction, !focusAnswered);
   const [at, setAt] = useState(() => resumeHealthScreen(setup, screens, fromAfter));
   const [dir, setDir] = useState<"next" | "prev">();
   const [busy, setBusy] = useState(false);
@@ -131,23 +130,7 @@ export function HealthBranch({ setup, tabsOn, save, onboarding, fromAfter = fals
         {at === "focus" && (
           <>
             <p className="ob-note">Pick as many as apply.</p>
-            <ul className="ob-intents" aria-label="What you want to track">
-              {HEALTH_FOCUS_OPTIONS.map((o) => {
-                const on = focus.includes(o.key);
-                return (
-                  <li key={o.key} data-done={on ? "" : undefined}>
-                    <button type="button" role="checkbox" aria-checked={on} className="ob-intent" onClick={() => setFocus((f) => toggleFocus(f, o.key))}>
-                      <span className="ob-intent-icon"><GroupIcon name={o.icon} /></span>
-                      <span className="ob-intent-text">
-                        <span className="ob-intent-label">{o.label}</span>
-                        <span className="ob-intent-desc">{o.description}</span>
-                      </span>
-                      <span className="ob-tick">{on && <IconCheck />}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <HealthFocusChoices focus={focus} onToggle={(key) => setFocus((f) => toggleFocus(f, key))} />
             {continueButton(() => forward({ focus }), !focus.length)}
           </>
         )}

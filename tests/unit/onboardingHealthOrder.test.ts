@@ -1,8 +1,4 @@
-// Health setup's place in onboarding: right after the dashboard step, for someone with Weight or
-// Nutrition on there, the trackers it has something to set for. Decided on the trackers, never on
-// the area answered. Everyone else goes from the dashboard step straight on, Back skips it, and the
-// dots don't count it. Before the dashboard step, the order predicts from the picks it will open
-// with; on it, from its switches as they stand.
+// Health & fitness follow-up, dashboard picks, and routing to the applicable health settings.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -35,10 +31,10 @@ import { previousScreen } from "@/lib/onboarding/previousScreen";
 import { stepLabel } from "@/lib/onboarding/stepLabel";
 import type { Intent } from "@/lib/onboarding/types";
 
-const render = async (step: string, kind: "phone" | "computer", intents: Intent[], tabs: string[] = [], health = NO_HEALTH_SETUP) => {
+const render = async (step: string, kind: "phone" | "computer", intents: Intent[], tabs: string[] = [], health = NO_HEALTH_SETUP, initialScreen?: "health_focus") => {
   const { OnboardingFlow } = await import("@/components/onboarding/OnboardingFlow");
   state.current = { step, path: null, firstLogAt: null, tabs, banner: "unseen", intents, startedOn: "2026-12-12", health };
-  return renderToStaticMarkup(createElement(OnboardingFlow, { initialKind: kind }));
+  return renderToStaticMarkup(createElement(OnboardingFlow, { initialKind: kind, initialScreen }));
 };
 const dots = (html: string) => html.match(/<div class="ob-progress".*?<\/div>/)![0].match(/<span/g)!.length;
 const DRAFT = { order: [], groups: [], homeCards: null, archived: [] };
@@ -95,13 +91,13 @@ describe("the picks the order goes by", () => {
 describe("OnboardingFlow", () => {
   it("counts only the screens this user will see in the dots and the step number", async () => {
     const off = await render("notifications", "phone", ["shape"], ["lifts"]);
-    expect(dots(off)).toBe(6);
-    expect(off).toContain('aria-label="Step 5 of 6"');
+    expect(dots(off)).toBe(7);
+    expect(off).toContain('aria-label="Step 6 of 7"');
     const on = await render("notifications", "phone", ["job"], ["nutrition"]);
-    expect(dots(on)).toBe(7);
-    expect(on).toContain('aria-label="Step 6 of 7"');
+    expect(dots(on)).toBe(6);
+    expect(on).toContain('aria-label="Step 5 of 6"');
     const weight = await render("notifications", "phone", ["other"], ["weight"]);
-    expect(dots(weight)).toBe(7);
+    expect(dots(weight)).toBe(6);
   });
 
   it("routes the dashboard step's Continue on the picks it just made, not on the area or the stale saved ones", async () => {
@@ -112,9 +108,8 @@ describe("OnboardingFlow", () => {
     await dashboardDone.current!(["lifts"], DRAFT);
     expect(setStep).toHaveBeenCalledWith("finish");
 
-    // Career, with Nutrition switched on: to health setup, which is within the stored "tabs"
-    // step, so nothing is saved on the way.
-    await render("tabs", "computer", ["job"]);
+    // A Nutrition focus with Nutrition switched on routes to targets within the stored tabs step.
+    await render("tabs", "computer", ["shape", "job"], [], { ...NO_HEALTH_SETUP, focus: ["nutrition"] });
     setStep.mockClear();
     await dashboardDone.current!(["applications", "nutrition"], DRAFT);
     vi.unstubAllGlobals();
@@ -138,4 +133,19 @@ describe("OnboardingFlow", () => {
     expect(html).not.toContain(">Skip</button>");
     expect(html).not.toContain("Sign out");
   });
+});
+
+it("places the health question after the areas and limits later settings to final tracker picks", () => {
+  const health = { askFocus: true, focus: ["activity", "nutrition"] as const, direction: null };
+  expect(onboardingScreens("computer", ["runs"], health)).toEqual(["intent", "health_focus", "season_intro", "season", "tabs", "phone"]);
+  expect(onboardingScreens("computer", ["runs", "nutrition"], health)).toEqual(["intent", "health_focus", "season_intro", "season", "tabs", "health", "phone"]);
+  expect(onboardingScreens("computer", ["nutrition"], { ...health, askFocus: false, focus: [] })).not.toContain("health_focus");
+});
+
+it("renders saved health answers directly after the Health & fitness selection", async () => {
+  const html = await render("intent", "computer", ["shape"], [], { ...NO_HEALTH_SETUP, focus: ["activity"] }, "health_focus");
+  expect(html).toContain("What do you want to track?");
+  expect(html).toContain('aria-label="Step 2 of 6"');
+  expect(html).toMatch(/aria-checked="true"[^>]*>.*?ob-intent-label">Activity/);
+  expect(html).not.toContain("<i>IntentStep</i>");
 });

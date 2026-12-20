@@ -8,6 +8,7 @@ import { pickDraftTrackers } from "@/lib/pickDraftTrackers";
 import { flipScrollTarget } from "@/lib/onboarding/flipScrollTarget";
 import { initialArrangement } from "@/lib/onboarding/initialArrangement";
 import { pickAnnouncement } from "@/lib/onboarding/pickAnnouncement";
+import type { HealthFocus } from "@/lib/health/HealthFocus";
 import { startingPicks } from "@/lib/onboarding/startingPicks";
 import { suggestedFor } from "@/lib/onboarding/suggestedFor";
 import { tabsOn } from "@/lib/onboarding/tabsOn";
@@ -38,10 +39,12 @@ type Side = "ob-trackers" | "ob-dashboard";
  * Continue left; `onDirty` tells the flow whether Back would lose changes made here, and `onPicks`
  * which trackers the draft has on, so the step count follows the Nutrition switch (null once gone).
  */
-export function DashboardStep({ saved, kept, intents, onDone, onDirty, onPicks }: {
+export function DashboardStep({ saved, kept, intents, healthFocus, revisedPicks, onDone, onDirty, onPicks }: {
   saved: string[];
   kept: DashboardDraft | null;
   intents: string[];
+  healthFocus?: readonly HealthFocus[];
+  revisedPicks?: readonly string[] | null;
   onDone: (picks: string[], draft: DashboardDraft) => unknown;
   onDirty: (dirty: boolean) => void;
   onPicks: (picks: string[] | null) => void;
@@ -66,10 +69,11 @@ export function DashboardStep({ saved, kept, intents, onDone, onDirty, onPicks }
   const { customJournalIds } = layout;
   // A return keeps the layout it saved; only a first visit is arranged for how many trackers it opens with.
   const start = useCallback((s: DashboardDraft) => {
+    if (revisedPicks) return pickDraftTrackers(kept ?? s, revisedPicks, among);
     if (kept) return kept;
-    const picked = pickDraftTrackers(s, startingPicks(saved, intents), among);
+    const picked = pickDraftTrackers(s, startingPicks(saved, intents, healthFocus), among);
     return saved.length ? picked : initialArrangement(picked, among, canHave, customJournalIds);
-  }, [kept, saved, intents, among, canHave, customJournalIds]);
+  }, [kept, saved, intents, healthFocus, revisedPicks, among, canHave, customJournalIds]);
   const hosted = useMemo(() => ({ start }), [start]);
 
   useEffect(() => {
@@ -148,7 +152,7 @@ export function DashboardStep({ saved, kept, intents, onDone, onDirty, onPicks }
                   }}
                   disabled={busy || dash.saving}
                   needs={(key) => trackerNeeds(key, chessKey)}
-                  suggestedFor={(key) => suggestedFor(key, intents)}
+                  suggestedFor={(key) => suggestedFor(key, intents, healthFocus)}
                 />
               ) : archivedFailed ? (
                 <LoadFailed onRetry={reloadArchived} />

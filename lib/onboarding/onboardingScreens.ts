@@ -1,3 +1,6 @@
+import type { HealthFocus } from "@/lib/health/HealthFocus";
+import type { WeightDirection } from "@/lib/health/WeightDirection";
+import { healthScreens } from "@/lib/health/healthScreens";
 import { healthBranchShown } from "./healthBranchShown";
 import type { DeviceKind } from "./types";
 
@@ -13,12 +16,13 @@ import type { DeviceKind } from "./types";
  * (screenStep): where it is lives in health_setup. It is left out unless the tracker `picks` call
  * for it (healthBranchShown).
  */
-export function onboardingScreens(kind: DeviceKind, picks: readonly string[]): readonly OnboardingScreen[] {
+export function onboardingScreens(kind: DeviceKind, picks: readonly string[], health?: { askFocus: boolean; focus: readonly HealthFocus[]; direction: WeightDirection | null; resumeLegacy?: boolean }): readonly OnboardingScreen[] {
   const screens = kind === "phone" ? PHONE : COMPUTER;
-  return healthBranchShown(picks) ? screens : screens.filter((s) => s !== "health");
+  const setup = health && !health.resumeLegacy ? healthScreens(health.focus, picks, health.direction, false).length > 0 : healthBranchShown(picks);
+  return screens.filter((s) => (s !== "health_focus" || health?.askFocus) && (s !== "health" || setup));
 }
 
-const PHONE = ["intent", "season_intro", "season", "tabs", "health", "notifications", "laptop"] as const;
-const COMPUTER = ["intent", "season_intro", "season", "tabs", "health", "phone"] as const;
+const PHONE = ["intent", "health_focus", "season_intro", "season", "tabs", "health", "notifications", "laptop"] as const;
+const COMPUTER = ["intent", "health_focus", "season_intro", "season", "tabs", "health", "phone"] as const;
 
 export type OnboardingScreen = (typeof PHONE)[number] | (typeof COMPUTER)[number];

@@ -13,7 +13,7 @@ import type { Intent } from "@/lib/onboarding/types";
  * trackers it turns on, and those are what the tracker step starts with, marked as suggested for
  * the area. Back from later steps finds the answers as they were saved.
  */
-export function IntentStep({ saved, savedOther, onDone }: { saved: Intent[]; savedOther: string | null; onDone: () => void }) {
+export function IntentStep({ saved, savedOther, onDone }: { saved: Intent[]; savedOther: string | null; onDone: (intents: Intent[]) => void }) {
   const { store } = useOnboardingActions();
   const [picked, setPicked] = useState<Intent[]>(saved);
   const [other, setOther] = useState(savedOther ?? "");
@@ -34,13 +34,13 @@ export function IntentStep({ saved, savedOther, onDone }: { saved: Intent[]; sav
       setBusy(false);
       return setError("Couldn't save your answers. Try again.");
     }
-    onDone();
+    onDone(picked);
   };
 
   return (
     <section className="card ob-card">
       <h2>What areas of your life would you like to track?</h2>
-      <p className="ob-note">Tap as many as apply. Each turns on the trackers it names, and you can switch any of them off later.</p>
+      <p className="ob-note">Tap as many as apply. Your answers suggest trackers, and you can change them later.</p>
       <ul className="ob-intents">
         {INTENT_OPTIONS.map((o) => {
           const on = picked.includes(o.key);

@@ -1,4 +1,4 @@
-// Checks 20261219100000_watch_off on a local PGlite copy of the schema: no production access.
+// Checks 20261220100000_watch_off on a local PGlite copy of the schema: no production access.
 //
 //   PGLITE_DIR=/path/outside/repo node scripts/check-watch-off.mjs
 //
@@ -12,7 +12,7 @@
 
 import { applyMigrations, openLocalDb } from "./db-local/localDb.mjs";
 
-const MIGRATION = "20261219100000_watch_off.sql";
+const MIGRATION = "20261220100000_watch_off.sql";
 const FRIEND = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
 const OTHER = "0c0c0c0c-0c0c-4c0c-8c0c-0c0c0c0c0c0c";
 

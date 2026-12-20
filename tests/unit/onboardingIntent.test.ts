@@ -179,3 +179,11 @@ describe("the intent step for a reopen", () => {
     expect(flowScreen("intent", "computer", false, null)).toBe("intent");
   });
 });
+
+it("suggests the chosen health trackers alongside other areas while respecting saved picks", () => {
+  expect(startingPicks([], ["shape", "journal"], ["activity", "strength"]).sort()).toEqual(["lifts", "personal", "runs"]);
+  expect(startingPicks(["personal"], ["shape", "journal"], ["activity"])).toEqual(["personal"]);
+  expect(startingPicks([], ["shape"], ["logging"])).toEqual(startingPicks([], ["shape"]));
+  expect(suggestedFor("runs", ["shape"], ["activity"])).toBe("Suggested for Health & fitness");
+  expect(suggestedFor("weight", ["shape"], ["activity"])).toBeNull();
+});

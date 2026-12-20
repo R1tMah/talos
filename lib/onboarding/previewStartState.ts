@@ -24,7 +24,7 @@ export function previewStartState(screen: OnboardingScreen, kind: DeviceKind): O
     checklistDone: [],
     checklistDismissed: false,
     seasonBannerDismissed: false,
-    health: NO_HEALTH_SETUP,
+    health: screen === "health_focus" || screen === "intent" ? NO_HEALTH_SETUP : { ...NO_HEALTH_SETUP, focus: ["weight", "nutrition", "strength"] },
   };
 }
 

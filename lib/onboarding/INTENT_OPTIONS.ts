@@ -12,7 +12,7 @@ import type { Intent } from "./types";
 export const INTENT_OPTIONS: readonly { key: Intent; label: string; icon: GroupIconName; description: string; tabs: readonly string[] }[] = [
   {
     key: "shape", label: "Health & fitness", icon: "dumbbell", tabs: ["weight", "nutrition", "lifts"],
-    description: "Weight, Nutrition and Lifts: weigh-ins, calories and protein, and workouts.",
+    description: "Choose from Weight, Nutrition, Lifts, and Runs.",
   },
   {
     key: "job", label: "Career", icon: "briefcase", tabs: ["applications", "callbacks", "leetcode"],

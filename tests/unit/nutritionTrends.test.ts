@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { dayCalText } from "@/lib/nutrition/dayCalText";
+import { loggedDaysText } from "@/lib/nutrition/loggedDaysText";
 import { historyGroups } from "@/lib/nutrition/historyGroups";
 import { monthLabel } from "@/lib/nutrition/monthLabel";
 import { parseWeekParam } from "@/lib/nutrition/parseWeekParam";
@@ -23,6 +24,11 @@ describe("rangeSummary", () => {
     expect(r).toMatchObject({ end: today, length: 19, logged: 3, cal: 4000, partial: true });
     expect(r.avgCal).toBeCloseTo(4000 / 3);
     expect(r.avgProtein).toBe(66.7);
+  });
+
+  it("the average's denominator is named in logged days", () => {
+    expect(loggedDaysText(1)).toBe("1 logged day");
+    expect(loggedDaysText(4)).toBe("4 logged days");
   });
 
   it("a finished range isn't partial, and runs to its own last day", () => {

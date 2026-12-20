@@ -60,7 +60,7 @@ export function TrendsWeek({
         <div>
           <dt>Days logged</dt>
           <dd className="num">{week.logged} <small>of {week.length}</small></dd>
-          <dd className={s.sub}>{week.current ? "days so far" : "days"}</dd>
+          <dd className={s.sub}>{week.current ? "so far this week" : "in the week"}</dd>
         </div>
         <div>
           <dt>Average protein</dt>

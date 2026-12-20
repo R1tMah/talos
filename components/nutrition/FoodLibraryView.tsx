@@ -27,7 +27,7 @@ export function FoodLibraryView({
   open: (s: SheetState) => void;
 }) {
   const [query, setQuery] = useState("");
-  const recent = useRecentLibraryItems();
+  const recent = useRecentLibraryItems(meals);
   const searching = query.trim() !== "";
   const hit = (x: { name: string; aliases: string[] }) => matchesLibrarySearch(x, query);
   const mealItems: LibraryItem[] = meals.filter(hit).map((meal) => ({ kind: "meal", meal }));

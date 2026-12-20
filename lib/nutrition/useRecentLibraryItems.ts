@@ -7,9 +7,11 @@ import type { RecentLogLink } from "./recentLibraryItems";
 
 /**
  * The newest food_log rows logged from a food or a saved meal, for Food library's Recent
- * (map them with recentLibraryItems). Null until the read lands. Reloads after any write.
+ * (map them with recentLibraryItems). Null until the read lands. Reloads after Undo or Redo, and
+ * whenever `after` changes: pass the screen's data, which a write replaces, since only Undo
+ * announces itself app-wide.
  */
-export function useRecentLibraryItems(): { rows: RecentLogLink[] | null; failed: boolean; reload: () => Promise<void> } {
+export function useRecentLibraryItems(after: unknown): { rows: RecentLogLink[] | null; failed: boolean; reload: () => Promise<void> } {
   const [rows, setRows] = useState<RecentLogLink[] | null>(null);
   const [failed, setFailed] = useState(false);
   const reload = useCallback(async () => {
@@ -27,6 +29,6 @@ export function useRecentLibraryItems(): { rows: RecentLogLink[] | null; failed:
   useDataChanged(reload);
   useEffect(() => {
     reload();
-  }, [reload]);
+  }, [reload, after]);
   return { rows, failed, reload };
 }

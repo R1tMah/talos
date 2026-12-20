@@ -23,6 +23,8 @@ describe("Nutrition routes", () => {
     expect(nutritionHref("library", { show: "foods" })).toBe("/tabs/nutrition/library?show=foods");
     expect(nutritionHref("library", { show: "all" })).toBe("/tabs/nutrition/library");
     expect(nutritionHref("trends", { date: "2026-12-14", show: "meals" })).toBe("/tabs/nutrition/trends");
+    expect(nutritionHref("trends", { week: "2026-12-07" })).toBe("/tabs/nutrition/trends?week=2026-12-07");
+    expect(nutritionTabOf("/tabs/nutrition/trends")).toBe("trends");
     expect(parseLibraryShow("meals")).toBe("meals");
     expect(parseLibraryShow("foods")).toBe("foods");
     expect(nutritionHref("library", { show: "recent" })).toBe("/tabs/nutrition/library?show=recent");

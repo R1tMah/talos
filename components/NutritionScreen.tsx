@@ -14,11 +14,12 @@ import { NutritionTabs } from "@/components/nutrition/NutritionTabs";
 import { TrendsView } from "@/components/nutrition/TrendsView";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader } from "@/components/ui";
-import { fmtDay, logicalToday } from "@/lib/date";
+import { fmtDay, logicalToday, weekStart } from "@/lib/date";
 import { grams } from "@/lib/nutrition/grams";
 import { entryDetails } from "@/lib/nutrition/entryDetails";
 import { foodUsage } from "@/lib/nutrition/foodUsage";
 import { initialDate } from "@/lib/nutrition/initialDate";
+import { parseWeekParam } from "@/lib/nutrition/parseWeekParam";
 import { money } from "@/lib/nutrition/money";
 import { nutritionHref, type LibraryShow, type NutritionTab } from "@/lib/nutrition/nutritionHref";
 import { nutritionTabOf } from "@/lib/nutrition/nutritionTabOf";
@@ -139,9 +140,13 @@ export type SheetState =
  * Nutrition: Food log, Food library and Trends, as tabs over one set of data and sheets. On its
  * own pages a tab switch changes the address without reloading; in a group it switches in place.
  */
-export function NutritionScreen({ tab, show: initialShow = "all", date: dateParam }: { tab: NutritionTab; show?: LibraryShow; date?: string }) {
+export function NutritionScreen({ tab, show: initialShow = "all", date: dateParam, week: weekParam }: { tab: NutritionTab; show?: LibraryShow; date?: string; week?: string }) {
   const today = logicalToday();
   const [date, setDate] = useState(() => initialDate(dateParam, today));
+  // Trends' week, once picked; until then it's the selected day's.
+  const [pickedWeek, setPickedWeek] = useState(() => parseWeekParam(weekParam, today));
+  const week = pickedWeek ?? weekStart(date);
+  const weekInHref = week === weekStart(today) ? undefined : week;
   const [current, setCurrent] = useState(tab);
   const [show, setShow] = useState(initialShow);
   // On Nutrition's own pages the address follows the tab; in a group's page it stays put.
@@ -153,7 +158,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
   const aiOff = useAiOff() === true;
   const targetsSet = useTargetsSet();
 
-  const hrefOf = (to: NutritionTab, d: string) => nutritionHref(to, { show, date: d === today ? undefined : d });
+  const hrefOf = (to: NutritionTab, d: string) => nutritionHref(to, { show, date: d === today ? undefined : d, week: weekInHref });
   const goTo = (to: NutritionTab, d = date) => {
     setCurrent(to);
     setDate(d);
@@ -163,9 +168,9 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
   // them. From this screen's own state, not the pathname, which catches up a render later.
   useEffect(() => {
     if (!standalone) return;
-    const href = nutritionHref(current, { show, date: date === today ? undefined : date });
+    const href = nutritionHref(current, { show, date: date === today ? undefined : date, week: weekInHref });
     if (window.location.pathname + window.location.search !== href) window.history.replaceState(null, "", href);
-  }, [standalone, current, show, date, today]);
+  }, [standalone, current, show, date, today, weekInHref]);
   // Back and forward between tabs.
   useEffect(() => {
     if (!standalone) return;
@@ -176,6 +181,8 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
       setCurrent(to);
       if (to === "log") setDate(initialDate(q.get("date") ?? undefined, logicalToday()));
       if (to === "library") setShow(parseLibraryShow(q.get("show")));
+      // No ?week= is this week.
+      if (to === "trends") setPickedWeek(parseWeekParam(q.get("week"), logicalToday()) ?? weekStart(logicalToday()));
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -320,6 +327,8 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
             targetsShown={shownTargets != null}
             date={date}
             today={today}
+            week={week}
+            onWeek={setPickedWeek}
             onPickDay={(d) => {
               goTo("log", d);
               window.scrollTo({ top: 0 });

@@ -38,7 +38,6 @@ vi.mock("@/lib/useIsOwner", () => ({ useIsOwner: () => hooks.owner }));
 vi.mock("@/lib/ai/useAiOff", () => ({ useAiOff: () => false }));
 vi.mock("@/lib/features/useFeatures", () => ({ useFeatures: () => new Set<string>() }));
 vi.mock("@/lib/workoutClock", () => ({ useWorkoutClock: () => ({ startedAt: null }) }));
-vi.mock("@/lib/onboarding/useDesktopSetup", () => ({ useDesktopSetup: () => ({ active: false }) }));
 
 describe("isDoubleTap", () => {
   it("triggers when the same active tab is tapped twice within 400ms", () => {

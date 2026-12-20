@@ -6,6 +6,7 @@ import { DataTable } from "@/components/DataTable";
 import { ApplicationsImport } from "@/components/ApplicationsImport";
 import { ApplyReminders } from "@/components/ApplyReminders";
 import { ExportButton } from "@/components/ExportButton";
+import { ExtensionOffer } from "@/components/ExtensionOffer";
 import { JdSearch } from "@/components/resume/JdSearch";
 import { AttachmentCount } from "@/components/resume/JobAttachments";
 import { useRouter } from "next/navigation";
@@ -92,6 +93,7 @@ export function ApplicationsScreen() {
     <main className="screen">
       <ScreenHeader title="Applications" back="/tabs" right={<><ArchiveButton tab="applications" /><ExportButton tab="applications" /></>} />
       <ArchivedBar tab="applications" />
+      <ExtensionOffer />
       <ApplyReminders variant="list" />
       <JdSearch refresh={data} />
       <SummaryStrip

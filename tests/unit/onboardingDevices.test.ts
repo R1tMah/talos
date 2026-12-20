@@ -10,7 +10,6 @@ import { deviceKind } from "@/lib/onboarding/deviceKind";
 import { flowScreen } from "@/lib/onboarding/flowScreen";
 import { freshTicks } from "@/lib/onboarding/freshTicks";
 import { nextScreen } from "@/lib/onboarding/nextScreen";
-import { laptopLink } from "@/lib/onboarding/laptopLink";
 import { onboardingScreens } from "@/lib/onboarding/onboardingScreens";
 import { phoneLink } from "@/lib/onboarding/phoneLink";
 import { qrSvgPath } from "@/lib/qrSvgPath";
@@ -82,11 +81,10 @@ describe("nextScreen", () => {
 
 describe("checklistItems", () => {
   it("lists the Home Screen and notifications on a phone", () => {
-    expect(checklistItems("phone", true)).toEqual(["home_screen", "notifications"]);
+    expect(checklistItems("phone")).toEqual(["home_screen", "notifications"]);
   });
-  it("lists the connector and the extension on a computer, the extension only with Applications on", () => {
-    expect(checklistItems("computer", true)).toEqual(["connector", "extension"]);
-    expect(checklistItems("computer", false)).toEqual(["connector"]);
+  it("lists nothing on a computer: Claude and the Chrome add-on are optional, in Settings > Integrations", () => {
+    expect(checklistItems("computer")).toEqual([]);
   });
 });
 
@@ -155,8 +153,7 @@ describe("checklistCardShown", () => {
 });
 
 describe("links", () => {
-  it("sends the laptop to the setup checklist through sign-in, and the phone to the install page", () => {
-    expect(laptopLink("https://t.example")).toBe("https://t.example/login?next=%2Fsettings%2Fsetup");
+  it("sends the phone to the install page", () => {
     expect(phoneLink("https://t.example")).toBe("https://t.example/login?invite");
   });
 });

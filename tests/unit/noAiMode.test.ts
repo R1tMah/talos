@@ -171,16 +171,11 @@ describe("what an AI-off user doesn't get", () => {
   });
 
   it("the setup checklist doesn't list the connector", () => {
-    expect(checklistItems("computer", true, true)).toEqual(["extension"]);
-    expect(checklistItems("computer", false, true)).toEqual([]);
-    expect(checklistItems("computer", true)).toEqual(["connector", "extension"]);
+    expect(checklistItems("computer")).not.toContain("connector");
   });
 
   it("the day-2 banner never offers the connector", () => {
     const state = { step: "done" as const, path: "chat" as const, firstLogAt: new Date(2026, 11, 7, 21, 0).toISOString(), banner: "unseen" as const };
-    const day2 = new Date(2026, 11, 8, 12, 0);
-    expect(secondPathOffer(state, day2, true)).toBeNull();
-    expect(secondPathOffer(state, day2)).toBe("connector");
-    expect(secondPathOffer({ ...state, path: "connector" }, day2, true)).toBe("chat");
+    expect(secondPathOffer(state, new Date(2026, 11, 8, 12, 0))).toBeNull();
   });
 });

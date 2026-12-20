@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { IconChevron } from "@/components/Icons";
 import { SettingsRow } from "@/components/SettingsRow";
 import { PageSkeleton } from "@/components/Skeleton";
-import { DesktopSetupSuggestion } from "@/components/onboarding/DesktopSetupSuggestion";
 import { ScreenHeader } from "@/components/ui";
 import { accountFromClaims, type AccountInfo } from "@/lib/account/accountFromClaims";
 import { useArchivedTabs } from "@/lib/archivedTabs";
@@ -80,8 +79,6 @@ export default function SettingsPage() {
     <main className="screen">
       <ScreenHeader title="SETTINGS" brand />
 
-      <DesktopSetupSuggestion />
-
       <div className="card list">
         <Link href="/settings/account" className="row" style={{ padding: "var(--s-3) var(--s-4)" }}>
           <span className="row-label" style={{ display: "grid", gap: "2px", minWidth: 0 }}>
@@ -114,6 +111,7 @@ export default function SettingsPage() {
         <SettingsRow label="Notifications" href="/settings/notifications" />
         <SettingsRow label="Weekly email" value={weeklyOn ?? undefined} href="/settings/weekly-email" />
         <SettingsRow label="Features" value={data.chessUsername || undefined} href="/settings/features" />
+        <SettingsRow label="Integrations" href="/settings/integrations" />
         <SettingsRow label="Applications" href="/settings/applications" />
         {owner && <SettingsRow label="Behavioral mocks" href="/settings/behavioral-mocks" />}
         <SettingsRow label="Talos" href="/settings/app" />

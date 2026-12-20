@@ -1,79 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useAiOff } from "@/lib/ai/useAiOff";
-import { useFeatures } from "@/lib/features/useFeatures";
-import { laptopExtras } from "@/lib/onboarding/laptopExtras";
-import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
-import { laptopLink } from "@/lib/onboarding/laptopLink";
-import type { OnboardingState } from "@/lib/onboarding/types";
-import { useChecklistFacts } from "@/lib/onboarding/useChecklistFacts";
-import { ChecklistRows } from "./ChecklistRows";
+import { LaterInSettings } from "./LaterInSettings";
 
 /**
- * A phone's last screen. Setup is finished; this says what a computer adds (the connector is
- * added on the web, the extension is Chrome's) and gives the link to open there, by copy or,
- * with Google on and allowed to send, by email to themselves.
+ * A phone's last screen: setup is finished. Nothing else to do here: the optional extras are a
+ * line pointing to Settings, never a step.
  */
-export function FinishOnLaptopStep({ state, onDone }: { state: OnboardingState; onDone: () => void }) {
-  const { emailLink } = useOnboardingActions();
-  const aiOff = useAiOff() === true;
-  const features = useFeatures();
-  const facts = useChecklistFacts("computer", state.checklistDone);
-  const [link, setLink] = useState("");
-  const [canEmail, setCanEmail] = useState(false);
-  const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
-  const [sending, setSending] = useState(false);
-
-  useEffect(() => setLink(laptopLink(location.origin)), []);
-  const googleOn = !!features?.has("google");
-  useEffect(() => {
-    if (!googleOn) return;
-    fetch("/api/onboarding/email-link")
-      .then((r) => r.json())
-      .then((out: { canSend?: boolean }) => setCanEmail(out.canSend === true), () => {});
-  }, [googleOn]);
-
-  const items = laptopExtras(aiOff);
-
-  const copy = () =>
-    navigator.clipboard.writeText(link).then(
-      () => setNote({ text: "Link copied. Open it on your laptop.", ok: true }),
-      () => setNote({ text: `Couldn't copy. The link is ${link}`, ok: false }),
-    );
-
-  const email = async () => {
-    setSending(true);
-    setNote(null);
-    const res = await emailLink();
-    setSending(false);
-    setNote(res.ok ? { text: "Sent. Open the email on your laptop.", ok: true } : { text: res.error ?? "Couldn't send. Copy the link instead.", ok: false });
-  };
-
+export function FinishOnLaptopStep({ onDone }: { onDone: () => void }) {
   return (
     <section className="card ob-card">
       <h1 className="ob-all-set">You&rsquo;re all set!</h1>
-      <p className="ob-note">If you want, later on a laptop you can also add these features:</p>
-      <ChecklistRows items={items} facts={facts} links={false} />
-      <div className="ob-actions">
-        <button type="button" className="btn btn-block" onClick={copy}>
-          Copy link
-        </button>
-        {canEmail && (
-          <button type="button" className="btn btn-block" onClick={email} disabled={sending}>
-            {sending ? "Sending…" : "Email me the link"}
-          </button>
-        )}
-      </div>
-      {note && (
-        <p className={note.ok ? "ob-note" : "ob-error"} role={note.ok ? "status" : "alert"}>
-          {note.text}
-        </p>
-      )}
-      <p className="ob-note">They&rsquo;re also in Settings → Setup checklist.</p>
       <button type="button" className="btn btn-primary btn-block ob-start" onClick={onDone}>
         Go to Home
       </button>
+      <LaterInSettings />
     </section>
   );
 }

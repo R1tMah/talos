@@ -158,7 +158,6 @@ describe("a full preview run writes nothing", () => {
           expect(await actions.readPushDevice()).toBe("on"); // the fake Allow
           await store.saveNudge(21);
         }
-        if (screen === "laptop") expect(await actions.emailLink()).toEqual({ ok: true });
         await actions.setTimezone("America/Chicago");
         const next = nextScreen(screen, kind, onboardingPicks(await store.getState(), null));
         await store.setStep(next === "done" ? "done" : screenStep(next));
@@ -176,11 +175,10 @@ describe("a full preview run writes nothing", () => {
     await realOnboardingActions.setTargets(2200, 150);
     await realOnboardingActions.setTimezone("America/Chicago");
     await realOnboardingActions.enablePush();
-    await realOnboardingActions.emailLink();
     await realOnboardingActions.store.setStep("done");
     await realOnboardingActions.seasons.add("Spring", "", null, null);
     await realOnboardingActions.store.saveHealth({ status: "later" });
-    expect(calls.list.length).toBeGreaterThanOrEqual(7);
+    expect(calls.list.length).toBeGreaterThanOrEqual(6);
     expect(calls.list).toContain("supabase.rpc");
     expect(calls.list.filter((c) => c.startsWith("supabase")).length).toBeGreaterThan(0);
   });

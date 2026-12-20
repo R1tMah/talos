@@ -7,7 +7,7 @@ import { SettingsRow } from "@/components/SettingsRow";
 import { SettingsScreen } from "@/components/SettingsScreen";
 import { settingsApi } from "@/lib/settingsData";
 
-/** Settings > Features: feature switches and Chess.com username. */
+/** Settings > Features: Portfolio and Custom tools (owner), and Chess.com username. Google and Plaid are in Integrations. */
 export default function FeaturesSettingsPage() {
   const [editing, setEditing] = useState(false);
 
@@ -16,7 +16,7 @@ export default function FeaturesSettingsPage() {
       {({ data, run }) => (
         <>
           <div className="card list">
-            <FeatureSwitches />
+            <FeatureSwitches only={["portfolio", "custom_tools"]} />
             <SettingsRow label="Chess.com username" value={data.chessUsername || "Off"} onClick={() => setEditing(true)} />
           </div>
 

@@ -3,12 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { IconX } from "@/components/Icons";
-import { useAiOff } from "@/lib/ai/useAiOff";
-import { useArchivedTabs } from "@/lib/archivedTabs";
 import { checklistDone } from "@/lib/onboarding/checklistDone";
 import { checklistItems } from "@/lib/onboarding/checklistItems";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
-import type { ChecklistItem, DeviceKind, OnboardingState } from "@/lib/onboarding/types";
+import type { DeviceKind, OnboardingState } from "@/lib/onboarding/types";
 import { useChecklistFacts } from "@/lib/onboarding/useChecklistFacts";
 import { ChecklistRows } from "./ChecklistRows";
 
@@ -17,19 +15,15 @@ import { ChecklistRows } from "./ChecklistRows";
  * Put away once everything on it is done, or with ×; Settings > Setup checklist keeps it.
  */
 export function SetupChecklistCard({ state, kind, onChange }: { state: OnboardingState; kind: DeviceKind; onChange: () => void }) {
-  const { archived } = useArchivedTabs();
-  const aiOff = useAiOff() === true;
   const facts = useChecklistFacts(kind, state.checklistDone, true, onChange);
   const [closed, setClosed] = useState(false);
-  const items = checklistItems(kind, archived !== null && !archived.has("applications"), aiOff);
+  const items = checklistItems(kind);
 
-  // Returning null when allDone hides the phone card without setting checklist_dismissed_at,
-  // which is shared with the desktop Settings suggestion card.
+  // All done hides the card without saving a dismissal.
   const allDone = !!facts && items.every((i) => checklistDone(i, facts));
 
-  if (closed || !facts || allDone) return null;
+  if (closed || !facts || !items.length || allDone) return null;
 
-  const tick = (item: ChecklistItem) => onboardingStore.tickChecklist([item]).then(onChange, () => {});
   const dismiss = () => {
     setClosed(true);
     onboardingStore.dismissChecklist(true).then(onChange, () => {});
@@ -43,7 +37,7 @@ export function SetupChecklistCard({ state, kind, onChange }: { state: Onboardin
           <IconX size={16} />
         </button>
       </div>
-      <ChecklistRows items={items} facts={facts} onTick={tick} />
+      <ChecklistRows items={items} facts={facts} />
       <Link href="/settings/setup" className="ob-link">
         Setup checklist in Settings
       </Link>

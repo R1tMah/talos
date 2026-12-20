@@ -40,11 +40,6 @@ export function previewOnboardingActions(store: OnboardingStore, readDevice: () 
       return "subscribed";
     },
     readPushDevice: async () => (pushOn ? "on" : readDevice()),
-    emailLink: async () => ({ ok: true }),
-    connectExtension: async () => {
-      await store.tickChecklist(["extension"]);
-      return { status: "connected", version: "preview" };
-    },
     openChat: async () => {
       await store.setPath("chat");
       await store.recordFirstLog("chat");

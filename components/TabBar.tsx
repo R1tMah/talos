@@ -7,7 +7,6 @@ import { fmtClock } from "@/lib/date";
 import { FLAGS } from "@/lib/flags";
 import { isDoubleTap } from "@/lib/isDoubleTap";
 import { rememberPage } from "@/lib/lastPage";
-import { useDesktopSetup } from "@/lib/onboarding/useDesktopSetup";
 import { useWorkoutClock } from "@/lib/workoutClock";
 import { useNavItems } from "./useNavItems";
 import { IconDumbbell, IconEye, IconHome, IconSliders, IconChat, IconWallet } from "./Icons";
@@ -39,7 +38,6 @@ export function TabBar() {
   const elapsed = useElapsed(useWorkoutClock().startedAt ?? undefined);
   const items = useNavItems();
   const hidden = path === "/login" || path === "/privacy" || path === "/terms" || path === "/onboarding";
-  const { active: settingsDot } = useDesktopSetup(!hidden && !path.startsWith("/oauth"));
   const lastTap = useRef<{ href: string; at: number } | null>(null);
   useEffect(() => rememberPage(path), [path]);
   useEffect(() => {
@@ -53,7 +51,6 @@ export function TabBar() {
       {items.map(({ href, label, Icon, match, primary }) => {
         const active = match(path);
         const live = href === "/workout" && elapsed != null;
-        const dot = live || (href === "/settings" && settingsDot);
         return (
           <Link
             prefetch={false}
@@ -61,7 +58,7 @@ export function TabBar() {
             href={href}
             className={`${primary ? "primary" : ""}${live ? " live" : ""}${href === "/finances" ? " tab-finances" : ""}`}
             aria-current={active ? "page" : undefined}
-            aria-label={live ? `Workout in progress, ${elapsed}` : dot ? "Settings, setup suggestions" : undefined}
+            aria-label={live ? `Workout in progress, ${elapsed}` : undefined}
             onClick={(e) => {
               const now = Date.now();
               if (isDoubleTap(lastTap.current, href, active, now)) {
@@ -75,7 +72,7 @@ export function TabBar() {
           >
             <span className="tab-icon">
               <Icon size={22} />
-              {dot && <span className="tab-dot" aria-hidden />}
+              {live && <span className="tab-dot" aria-hidden />}
             </span>
             <span className={`tab-label${live ? " num" : ""}`}>{live ? elapsed : label}</span>
           </Link>

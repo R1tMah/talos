@@ -597,44 +597,6 @@
   }
 }
 
-/* Apple-style suggestion card pinned to the top of Settings on desktop/laptop. */
-.ob-suggestion {
-  border-color: var(--accent-line);
-}
-
-.ob-suggestion-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--s-3);
-  padding: var(--s-3) var(--s-4);
-  background: var(--accent-soft);
-  border-bottom: 1px solid var(--border);
-}
-
-.ob-suggestion-title {
-  margin: 0;
-  font-size: var(--t-md);
-  font-weight: 600;
-}
-
-.ob-suggestion-sub {
-  margin: 2px 0 0;
-  font-size: var(--t-xs);
-  color: var(--text-2);
-}
-
-.ob-suggestion-row {
-  padding-top: var(--s-3);
-  padding-bottom: var(--s-3);
-}
-
-.ob-suggestion-row .row-label {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
 /* The owner's onboarding preview bar (OnboardingPreview). */
 .ob-preview-bar {
   display: flex;

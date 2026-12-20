@@ -15,7 +15,7 @@ export function DaySummary({
 }: {
   date: string;
   today: string;
-  totals: { cal: number; p: number } | null;
+  totals: { cal: number; p: number; carbs?: number | null; fat?: number | null } | null;
   /** Null hides target, meter and left/over. */
   targets: { cal: number; p: number } | null;
 }) {
@@ -59,6 +59,12 @@ export function DaySummary({
             )}
           </div>
         </div>
+      )}
+      {totals && (totals.carbs != null || totals.fat != null) && (
+        <p className="nl-target num">
+          Logged macros{totals.carbs != null && ` · ${grams(totals.carbs)} g carbs`}
+          {totals.fat != null && ` · ${grams(totals.fat)} g fat`}
+        </p>
       )}
     </div>
   );

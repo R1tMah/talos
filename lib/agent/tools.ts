@@ -236,13 +236,14 @@ export const saveTypedFood = (
 /** A confirmed food estimate (midpoint + range + is_estimate = true). */
 export const saveFoodEstimate = (
   db: Db,
-  a: { date: unknown; description: unknown; calories_low: unknown; calories_high: unknown; protein_low: unknown; protein_high: unknown },
+  a: { date: unknown; description: unknown; calories_low: unknown; calories_high: unknown; protein_low: unknown; protein_high: unknown; carbs_g?: unknown; fat_g?: unknown },
   tool: string,
 ) =>
   rpc(db, "log_food_estimate", {
     p_date: a.date, p_description: a.description,
     p_calories_low: a.calories_low, p_calories_high: a.calories_high,
     p_protein_low: a.protein_low, p_protein_high: a.protein_high,
+    ...(a.carbs_g != null || a.fat_g != null ? { p_macros: { carbs: a.carbs_g ?? null, fat: a.fat_g ?? null } } : {}),
     p_tool: tool,
   });
 
@@ -1246,7 +1247,7 @@ const logFoodEstimate: ToolDef = {
       if (!Number.isFinite(cal) || !Number.isFinite(prot) || cal < 0 || prot < 0 || cal > LIMITS.foodEstimateMaxCalories || prot > LIMITS.foodEstimateMaxProtein) {
         return { status: "failed", detail: "Invalid calories or protein." };
       }
-      const out = await saveTypedFood(db, { date: r.date, description: r.description, calories: Math.round(cal), protein_g: prot }, "log_food_estimate");
+      const out = await saveTypedFood(db, { date: r.date, description: r.description, calories: Math.round(cal), protein_g: prot, carbs_g: r.carbs_g, fat_g: r.fat_g }, "log_food_estimate");
       if (out?.status !== "saved" || !out.row) return { status: "failed" };
       const row = out.row;
       return attachSpending({
@@ -1267,7 +1268,7 @@ const logFoodEstimate: ToolDef = {
       {
         date: r.date, description: r.description,
         calories_low: r.calories_low, calories_high: r.calories_high,
-        protein_low: r.protein_low, protein_high: r.protein_high,
+        protein_low: r.protein_low, protein_high: r.protein_high, carbs_g: r.carbs_g, fat_g: r.fat_g,
       },
       "log_food_estimate",
     );

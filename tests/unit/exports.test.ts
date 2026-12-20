@@ -352,12 +352,12 @@ describe("live exports", () => {
     expect(steps.find((s) => s[0] === "order")).toMatchObject(["order", dateCol, { ascending: false }]);
   };
 
-  it("Nutrition: every food entry with time, kcal, protein and portions", async () => {
+  it("Nutrition: every food entry with time, macros and portions", async () => {
     const t = await loadExport("nutrition");
     expectNewestLive("food_log");
     expect(t.rows).toEqual([
-      { date: "2026-10-23", time: hm, name: tricky, cal: "520", p: "42", portions: "1.5 cup", source: "library" },
-      { date: "2026-10-22", time: hm, name: "Apple", cal: "95", p: "", portions: "", source: "estimate" },
+      { date: "2026-10-23", time: hm, name: tricky, cal: "520", p: "42", carbs: "", fat: "", portions: "1.5 cup", source: "library" },
+      { date: "2026-10-22", time: hm, name: "Apple", cal: "95", p: "", carbs: "", fat: "", portions: "", source: "estimate" },
     ]);
     expectComplete(t);
     expectCsvRoundTrip(t);

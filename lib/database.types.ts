@@ -3799,6 +3799,7 @@ export type Database = {
       }
       log_food_estimate: {
         Args: {
+          p_macros?: Json
           p_calories_high: number
           p_calories_low: number
           p_date: string
@@ -3968,6 +3969,7 @@ export type Database = {
       }
       save_food: {
         Args: {
+          p_macros?: Json
           p_aliases?: string[]
           p_calories: number
           p_name: string
@@ -4228,6 +4230,7 @@ export type Database = {
       }
       update_food: {
         Args: {
+          p_macros?: Json
           p_aliases: string[]
           p_calories: number
           p_id: string

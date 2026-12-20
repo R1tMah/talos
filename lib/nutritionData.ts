@@ -12,7 +12,7 @@ type MealRow = Tables["saved_meals"]["Row"];
 
 export type FoodSource = "typed" | "saved_meal" | "photo_estimate";
 
-export interface LogEntry {
+export interface LogEntry extends Macros {
   id: string;
   date: string;
   time: string;
@@ -26,7 +26,7 @@ export interface LogEntry {
 }
 
 /** A food in the library, per serving. */
-export interface Food {
+export interface Food extends Macros {
   id: string;
   name: string;
   aliases: string[];
@@ -46,7 +46,7 @@ export interface MealItem {
  * One portion of a saved meal. `cal`/`p` are the meal's own totals; `items` are
  * optional ingredient tags, used to show the breakdown and to subtract at log time.
  */
-export interface Meal {
+export interface Meal extends Macros {
   id: string;
   name: string;
   aliases: string[];
@@ -113,6 +113,8 @@ const toEntry = (r: Tables["food_log"]["Row"]): LogEntry => ({
   name: r.description,
   cal: r.calories,
   p: Number(r.protein_g),
+  carbs: num(r.carbs_g),
+  fat: num(r.fat_g),
   source: r.source as FoodSource,
   portions: num(r.amount),
   unit: r.unit,
@@ -125,6 +127,8 @@ const toMeal = (r: MealRow, items: MealItem[] = [], spend: LinkedSpend | null = 
   unit: r.portion_unit,
   cal: r.calories,
   p: Number(r.protein_g),
+  carbs: num(r.carbs_g),
+  fat: num(r.fat_g),
   price: num(r.price),
   spend,
   items,
@@ -138,6 +142,8 @@ const toFood = (r: Tables["foods"]["Row"]): Food => ({
   unit: r.serving_unit,
   cal: r.calories,
   p: Number(r.protein_g),
+  carbs: num(r.carbs_g),
+  fat: num(r.fat_g),
 });
 
 /** Loads the selected day plus everything around it. Call `reload` after a write. */
@@ -222,11 +228,9 @@ function parse(table: string, res: { data: Json | null; error: unknown }): Write
   return { status: "failed" };
 }
 
-// Carbs and fat aren't tracked. The update functions still take them, so pass null;
-// generated arg types don't mark it as allowed.
-const untracked = null as unknown as number;
-
 export interface Macros {
+  carbs?: number | null;
+  fat?: number | null;
   cal: number;
   p: number;
 }
@@ -256,14 +260,14 @@ export const nutritionApi = {
   logTyped: async (date: string, name: string, m: Macros) =>
     parse("food_log", 
       await createClient().rpc("log_food", {
-        p_date: date, p_description: name, p_calories: m.cal, p_protein_g: m.p,
+        p_date: date, p_description: name, p_calories: m.cal, p_protein_g: m.p, p_carbs_g: (m.carbs ?? null) as number, p_fat_g: (m.fat ?? null) as number,
       }),
     ),
   logCatalogEstimate: async (date: string, name: string, m: Macros) =>
     parse("food_log",
       await createClient().rpc("log_food_estimate", {
         p_date: date, p_description: name,
-        p_calories_low: m.cal, p_calories_high: m.cal, p_protein_low: m.p, p_protein_high: m.p,
+        p_calories_low: m.cal, p_calories_high: m.cal, p_protein_low: m.p, p_protein_high: m.p, p_macros: { carbs: m.carbs ?? null, fat: m.fat ?? null },
       }),
     ),
   /**
@@ -295,7 +299,7 @@ export const nutritionApi = {
   updateTyped: async (id: string, date: string, name: string, m: Macros) =>
     parse("food_log", 
       await createClient().rpc("update_food_entry", {
-        p_id: id, p_date: date, p_description: name, p_calories: m.cal, p_protein_g: m.p, p_carbs_g: untracked, p_fat_g: untracked,
+        p_id: id, p_date: date, p_description: name, p_calories: m.cal, p_protein_g: m.p, p_carbs_g: (m.carbs ?? null) as number, p_fat_g: (m.fat ?? null) as number,
       }),
     ),
   setPortions: async (id: string, date: string, portions: number) =>
@@ -305,14 +309,14 @@ export const nutritionApi = {
   saveMeal: async (m: MealInput) =>
     parse("saved_meals", 
       await createClient().rpc("save_meal", {
-        p_name: m.name, p_aliases: m.aliases, p_portion_unit: m.unit, p_calories: m.cal, p_protein_g: m.p, p_price: priceArg(m.price),
+        p_name: m.name, p_aliases: m.aliases, p_portion_unit: m.unit, p_calories: m.cal, p_protein_g: m.p, p_carbs_g: (m.carbs ?? null) as number, p_fat_g: (m.fat ?? null) as number, p_price: priceArg(m.price),
       }),
     ),
   updateMeal: async (id: string, m: MealInput) =>
     parse("saved_meals", 
       await createClient().rpc("update_meal", {
         p_id: id, p_name: m.name, p_aliases: m.aliases, p_portion_unit: m.unit,
-        p_calories: m.cal, p_protein_g: m.p, p_carbs_g: untracked, p_fat_g: untracked, p_price: priceArg(m.price),
+        p_calories: m.cal, p_protein_g: m.p, p_carbs_g: (m.carbs ?? null) as number, p_fat_g: (m.fat ?? null) as number, p_price: priceArg(m.price),
       }),
     ),
   /**
@@ -328,10 +332,10 @@ export const nutritionApi = {
     const mealRes = id
       ? await db.rpc("update_meal", {
           p_id: id, p_name: m.name, p_aliases: m.aliases, p_portion_unit: m.unit,
-          p_calories: m.cal, p_protein_g: m.p, p_carbs_g: untracked, p_fat_g: untracked, p_price: priceArg(m.price),
+          p_calories: m.cal, p_protein_g: m.p, p_carbs_g: (m.carbs ?? null) as number, p_fat_g: (m.fat ?? null) as number, p_price: priceArg(m.price),
         })
       : await db.rpc("save_meal", {
-          p_name: m.name, p_aliases: m.aliases, p_portion_unit: m.unit, p_calories: m.cal, p_protein_g: m.p, p_price: priceArg(m.price),
+          p_name: m.name, p_aliases: m.aliases, p_portion_unit: m.unit, p_calories: m.cal, p_protein_g: m.p, p_carbs_g: (m.carbs ?? null) as number, p_fat_g: (m.fat ?? null) as number, p_price: priceArg(m.price),
         });
     const meal = mealRes.data as { status?: string; row?: { id?: string }; action_id?: string | null } | null;
     if (!link || mealRes.error || meal?.status !== "saved" || !meal.row?.id) return parse("saved_meals", mealRes);
@@ -356,14 +360,14 @@ export const nutritionApi = {
     parse(
       "foods",
       await createClient().rpc("save_food", {
-        p_name: f.name, p_aliases: f.aliases, p_serving_amount: f.amount, p_serving_unit: f.unit, p_calories: f.cal, p_protein_g: f.p,
+        p_name: f.name, p_aliases: f.aliases, p_serving_amount: f.amount, p_serving_unit: f.unit, p_calories: f.cal, p_protein_g: f.p, p_macros: { carbs: f.carbs ?? null, fat: f.fat ?? null },
       }),
     ),
   updateFood: async (id: string, f: FoodInput) =>
     parse(
       "foods",
       await createClient().rpc("update_food", {
-        p_id: id, p_name: f.name, p_aliases: f.aliases, p_serving_amount: f.amount, p_serving_unit: f.unit, p_calories: f.cal, p_protein_g: f.p,
+        p_id: id, p_name: f.name, p_aliases: f.aliases, p_serving_amount: f.amount, p_serving_unit: f.unit, p_calories: f.cal, p_protein_g: f.p, p_macros: { carbs: f.carbs ?? null, fat: f.fat ?? null },
       }),
     ),
   /** Refused with `in_use` while a saved meal lists the food. */

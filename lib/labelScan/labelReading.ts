@@ -1,7 +1,7 @@
 // What the label route hands the confirm sheet, and the check every model reply goes
 // through before it gets there. The model's JSON is never trusted as it comes.
 
-/** One serving, as printed on the label. Carbs and fat aren't tracked, so they aren't read. */
+/** One serving, as printed on the label. */
 export interface LabelReading {
   /** A guess from the label or packaging; may be empty, and the owner can edit it. */
   name: string;
@@ -9,6 +9,8 @@ export interface LabelReading {
   serving_size: string;
   calories: number;
   protein_g: number;
+  carbs_g?: number | null;
+  fat_g?: number | null;
 }
 
 export type LabelCheck = { ok: true; reading: LabelReading } | { ok: false; reason: "not_label" | "malformed" };
@@ -38,6 +40,8 @@ export function checkLabelReply(raw: unknown): LabelCheck {
       // The food log stores whole calories.
       calories: Math.round(calories),
       protein_g: Math.round(protein * 10) / 10,
+      ...(r.carbs_g !== undefined ? { carbs_g: amount(r.carbs_g) } : {}),
+      ...(r.fat_g !== undefined ? { fat_g: amount(r.fat_g) } : {}),
     },
   };
 }

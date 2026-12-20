@@ -43,9 +43,15 @@ import { servingTotals } from "@/lib/labelScan/servingTotals";
 import { splitServing } from "@/lib/labelScan/splitServing";
 import { linkOptions, mealSpend, NO_MEAL, pickByName, priceToOffer } from "@/lib/savedSpendLinks";
 
+const OPTIONAL_MACROS: Field[] = [
+  { name: "carbs", label: "Carbs (g)", type: "number", optional: true, step: "any" },
+  { name: "fat", label: "Fat (g)", type: "number", optional: true, step: "any" },
+];
+
 const MACROS: Field[] = [
   { name: "cal", label: "Calories", type: "number", optional: true },
   { name: "p", label: "Protein (g)", type: "number", optional: true },
+  ...OPTIONAL_MACROS,
 ];
 
 const TYPED_FIELDS: Field[] = [{ name: "name", label: "Food", full: true }, ...MACROS, { name: "date", label: "Date", type: "date" }];
@@ -87,6 +93,7 @@ function checkMacros(v: Record<string, unknown>) {
   if (bad(v.cal)) return "Calories are required.";
   if (bad(v.p)) return "Protein is required.";
   if ((v.cal as number) < 0 || (v.p as number) < 0) return "Values can't be negative.";
+  if ([v.carbs, v.fat].some((n) => n != null && (bad(n) || (n as number) < 0))) return "Carbs and fat must be nonnegative numbers or left blank.";
   return null;
 }
 
@@ -106,6 +113,8 @@ const checkMeal = (v: Record<string, unknown>) =>
 const macrosOf = (v: Record<string, unknown>): Macros => ({
   cal: Math.round(v.cal as number),
   p: v.p as number,
+  carbs: (v.carbs as number | null) ?? null,
+  fat: (v.fat as number | null) ?? null,
 });
 
 const checkFood = (v: Record<string, unknown>) =>
@@ -134,7 +143,7 @@ const mealOf = (v: Record<string, unknown>): MealInput => ({
 export type SheetState =
   | { kind: "choose" }
   | { kind: "catalog"; food: CatalogFood }
-  | { kind: "typed"; row?: LogEntry; recent?: { name: string; cal: number; p: number } }
+  | { kind: "typed"; row?: LogEntry; recent?: { name: string } & Macros }
   | { kind: "label"; file: File }
   | { kind: "portions"; row: LogEntry }
   | { kind: "logMeal"; meal?: Meal }
@@ -299,20 +308,20 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
    */
   const logLabel = async (l: LabelLog, catalogEstimate = false) => {
     setSheet(null);
-    const per = { cal: Math.round(l.calories), p: l.protein_g };
+    const per = { cal: Math.round(l.calories), p: l.protein_g, carbs: l.carbs_g, fat: l.fat_g };
     const done = `Logged ${l.name} to ${fmtDay(l.date)}.`;
     const log = catalogEstimate ? nutritionApi.logCatalogEstimate : nutritionApi.logTyped;
     if (l.save) {
       const saved = await nutritionApi.saveFood({ name: l.name, aliases: [], ...splitServing(l.servingSize), ...per });
       if (saved.status === "saved" && saved.id) return void (await run(nutritionApi.logFood(l.date, saved.id, l.servings), `${done} Saved to foods.`));
       const t = servingTotals(l, l.servings);
-      const r = await log(l.date, l.name, { cal: t.calories, p: t.protein_g });
+      const r = await log(l.date, l.name, { cal: t.calories, p: t.protein_g, carbs: t.carbs_g, fat: t.fat_g });
       await run(Promise.resolve(r), done);
       if (r.status === "saved") setNotice({ text: `${done} Not saved to foods: ${saved.status === "conflict" ? `"${saved.name}" already exists.` : "saving failed."}`, ok: false });
       return;
     }
     const t = servingTotals(l, l.servings);
-    await run(log(l.date, l.name, { cal: t.calories, p: t.protein_g }), done);
+    await run(log(l.date, l.name, { cal: t.calories, p: t.protein_g, carbs: t.carbs_g, fat: t.fat_g }), done);
   };
   const foodById = new Map(foods.map((f) => [f.id, f]));
   const shownTargets = showTargets(targetsSet) ? data.targets : null;
@@ -363,7 +372,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
             setSheet(
               item.kind === "food" ? { kind: "logFood", food: item.food }
               : item.kind === "meal" ? { kind: "logMeal", meal: item.meal }
-              : item.kind === "entry" ? { kind: "typed", recent: { name: item.entry.name, cal: item.entry.cal, p: item.entry.p } }
+              : item.kind === "entry" ? { kind: "typed", recent: item.entry }
               : { kind: "catalog", food: item.food },
             )
           }
@@ -384,6 +393,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
               { name: "servingSize", label: "One serving is", full: true },
               { name: "cal", label: "Calories per serving", type: "number", optional: true, step: "any" },
               { name: "p", label: "Protein (g) per serving", type: "number", optional: true, step: "any" },
+              ...OPTIONAL_MACROS.map((field) => ({ ...field, label: field.label + " per serving" })),
               { name: "amount", label: "Amount eaten", type: "number", step: "any" },
               ...(weight ? [{ name: "unit", label: "In", type: "select", options: ["servings", weight.unit] } as Field] : []),
               { name: "date", label: "Date", type: "date" },
@@ -394,6 +404,8 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
               servingSize: food.servingSize,
               cal: food.calories,
               p: food.protein_g,
+              carbs: food.carbs_g,
+              fat: food.fat_g,
               amount: 1,
               unit: "servings",
               date,
@@ -412,6 +424,8 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
               servingSize: String(v.servingSize),
               calories: Number(v.cal),
               protein_g: Number(v.p),
+              carbs_g: (v.carbs as number | null) ?? null,
+              fat_g: (v.fat as number | null) ?? null,
               servings: servingsOf(v)!,
               save: Boolean(v.save),
             }, food.basis === "Generic USDA estimate" && v.cal === food.calories && v.p === food.protein_g)}

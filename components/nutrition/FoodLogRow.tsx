@@ -20,6 +20,8 @@ export function FoodLogRow({ entry, onOpen, onDelete }: { entry: LogEntry; onOpe
         <span className="nl-row-nums num">
           <span>{fmtNum(entry.cal)} kcal</span>
           <span className="nl-row-sub">{grams(entry.p)} g protein</span>
+          {entry.carbs != null && <span className="nl-row-sub">{grams(entry.carbs)} g carbs</span>}
+          {entry.fat != null && <span className="nl-row-sub">{grams(entry.fat)} g fat</span>}
         </span>
       </button>
       <button type="button" className="icon-btn nl-row-delete" aria-label={`Delete ${entry.name}`} onClick={onDelete}>

@@ -77,6 +77,7 @@ describe("Define your season.", () => {
     expect(field(html, "End date")).toContain('value="2027-05-09"');
     expect(html).toContain('aria-pressed="true">Free text</button>');
     expect(html).toContain('aria-pressed="false">Goals</button>');
+    expect(html).toMatch(/class="btn">See an example<\/button>.*<textarea id="ob-intentions"/);
     expect(html).toContain(">Finish strong.\n\nSleep.</textarea>");
   });
   it("shows a goals draft as goals, with the way back to free text", () => {

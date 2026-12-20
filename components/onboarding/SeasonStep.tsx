@@ -151,14 +151,19 @@ export function SeasonStep({
           <span className="ob-season-optional">Optional</span>
         </div>
         {draft && (
-          <Segmented
-            value={d.mode}
-            onChange={switchMode}
-            options={[
-              { value: "free", label: "Free text" },
-              { value: "goals", label: "Goals" },
-            ]}
-          />
+          <div className="ob-season-writing-controls">
+            <Segmented
+              value={d.mode}
+              onChange={switchMode}
+              options={[
+                { value: "free", label: "Free text" },
+                { value: "goals", label: "Goals" },
+              ]}
+            />
+            <button type="button" className="btn" onClick={() => setExample(true)}>
+              See an example
+            </button>
+          </div>
         )}
         {d.mode === "free" ? (
           <textarea
@@ -202,16 +207,16 @@ export function SeasonStep({
         )}
       </div>
 
-      <div className="ob-season-links">
-        {!draft && (
+      {!draft && (
+        <div className="ob-season-links">
           <button type="button" className="ob-link" onClick={() => switchMode(d.mode === "free" ? "goals" : "free")}>
             {d.mode === "free" ? "Write it as goals instead" : "Write it as free text instead"}
           </button>
-        )}
-        <button type="button" className="ob-link" onClick={() => setExample(true)}>
-          See an example
-        </button>
-      </div>
+          <button type="button" className="ob-link" onClick={() => setExample(true)}>
+            See an example
+          </button>
+        </div>
+      )}
       {example && <SeasonExampleSheet onClose={() => setExample(false)} />}
 
       {loadFailed && (

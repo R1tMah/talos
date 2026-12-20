@@ -816,6 +816,17 @@ body:has(.ob-preview-bar) .ob-dash[data-wide] .ob-dash-pick {
   text-align: left;
 }
 
+.ob-season-writing-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.ob-season-writing-controls .seg {
+  flex: 1 1 12rem;
+}
+
 .ob-season-links {
   display: flex;
   flex-wrap: wrap;

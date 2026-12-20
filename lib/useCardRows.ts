@@ -20,7 +20,7 @@ import type { TabKey } from "./tabs";
 import { useLettersSummary } from "./useLettersSummary";
 import { useOwnerList } from "./useOwnerList";
 
-/** What a card that only opens a screen says under "Open". */
+/** What a card that only opens a screen says instead of a number. */
 const about = (text: string): KeyedRow<ReactNode>[] => [{ key: "about", label: text, value: "" }];
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);

@@ -33,7 +33,7 @@ export function sumItems(items: MealItem[], foods: Map<string, Food>) {
 // ---- Meal overview -----------------------------------------------------------------
 
 export function MealSheet({
-  meal, foods, onClose, onEditDetails, onEditIngredients, onLog,
+  meal, foods, onClose, onEditDetails, onEditIngredients, onLog, onDelete,
 }: {
   meal: Meal;
   foods: Map<string, Food>;
@@ -41,8 +41,26 @@ export function MealSheet({
   onEditDetails: () => void;
   onEditIngredients: () => void;
   onLog: () => void;
+  onDelete?: () => void;
 }) {
   const sum = sumItems(meal.items, foods);
+  const [deleting, setDeleting] = useState(false);
+  if (deleting && onDelete)
+    return (
+      <Sheet title={`Delete ${meal.name}?`} onClose={onClose}>
+        <p className="muted" style={{ margin: 0 }}>
+          Entries already logged stay. Undo brings the meal back.
+        </p>
+        <div className="sheet-actions">
+          <button type="button" className="btn" onClick={() => setDeleting(false)}>
+            Cancel
+          </button>
+          <button type="button" className="btn btn-danger" onClick={onDelete}>
+            Delete
+          </button>
+        </div>
+      </Sheet>
+    );
   return (
     <Sheet title={meal.name} onClose={onClose}>
       <div className="totals-line num">
@@ -57,6 +75,18 @@ export function MealSheet({
           <span>
             {meal.spend.name}, {meal.spend.amount == null ? "amount asked" : `$${meal.spend.amount.toFixed(2)}`}
           </span>
+        </div>
+      )}
+      {!meal.spend && meal.price != null && (
+        <div className="totals-line num">
+          <span className="muted">Also logs spending</span>
+          <span>${meal.price.toFixed(2)} per {meal.unit}</span>
+        </div>
+      )}
+      {meal.aliases.length > 0 && (
+        <div className="totals-line">
+          <span className="muted">Also called</span>
+          <span>{meal.aliases.join(", ")}</span>
         </div>
       )}
       {meal.items.length ? (
@@ -98,6 +128,11 @@ export function MealSheet({
           Log
         </button>
       </div>
+      {onDelete && (
+        <button type="button" className="btn btn-ghost" style={{ color: "var(--danger)" }} onClick={() => setDeleting(true)}>
+          Delete saved meal
+        </button>
+      )}
     </Sheet>
   );
 }

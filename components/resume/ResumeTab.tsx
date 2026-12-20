@@ -2,8 +2,8 @@
 
 // One screen of the Resume trackers: Base edits a template's base resume with the builder (tied
 // to no application), Bank is the bullet bank, Templates the LaTeX around it, and Files & prompt
-// the Copy as prompt wording, base text and resume files. Always on, laptop first like the
-// builder; readable on a phone. No model is called anywhere here.
+// the Copy as prompt wording, base text and resume files. Its cards follow Applications on Home
+// (lib/groupableCards.ts). Laptop first like the builder; readable on a phone. No model is called anywhere here.
 
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";

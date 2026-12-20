@@ -15,8 +15,8 @@ import { onboardingScreens } from "@/lib/onboarding/onboardingScreens";
 import { phoneLink } from "@/lib/onboarding/phoneLink";
 import { qrSvgPath } from "@/lib/qrSvgPath";
 
-// "Get in shape", so the targets screen is in the order.
-const SHAPE = ["shape" as const];
+// Nutrition on, so the targets screen is in the order.
+const SHAPE = ["nutrition"];
 
 const UA = {
   iphone: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1",
@@ -70,13 +70,13 @@ describe("flowScreen", () => {
 
 describe("nextScreen", () => {
   it("goes targets → notifications → laptop → done on a phone", () => {
-    expect(nextScreen("targets", "phone", SHAPE, null)).toBe("notifications");
-    expect(nextScreen("notifications", "phone", SHAPE, null)).toBe("laptop");
-    expect(nextScreen("laptop", "phone", SHAPE, null)).toBe("done");
+    expect(nextScreen("targets", "phone", SHAPE)).toBe("notifications");
+    expect(nextScreen("notifications", "phone", SHAPE)).toBe("laptop");
+    expect(nextScreen("laptop", "phone", SHAPE)).toBe("done");
   });
   it("goes targets → phone → done on a computer", () => {
-    expect(nextScreen("targets", "computer", SHAPE, null)).toBe("phone");
-    expect(nextScreen("phone", "computer", SHAPE, null)).toBe("done");
+    expect(nextScreen("targets", "computer", SHAPE)).toBe("phone");
+    expect(nextScreen("phone", "computer", SHAPE)).toBe("done");
   });
 });
 

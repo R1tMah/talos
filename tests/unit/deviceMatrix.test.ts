@@ -71,6 +71,6 @@ describe("a phone never reaches the QR screen", () => {
   });
 
   it("or through the screen order", () => {
-    for (const intents of [[], ["shape"], ["job"]] as const) expect(onboardingScreens("phone", [...intents])).not.toContain("phone");
+    for (const picks of [[], ["nutrition"], ["leetcode"]]) expect(onboardingScreens("phone", picks)).not.toContain("phone");
   });
 });

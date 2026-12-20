@@ -33,8 +33,8 @@ vi.mock("@/components/onboarding/SetupChecklistCard", () => ({ SetupChecklistCar
 
 import { OnboardingGate } from "@/components/onboarding/OnboardingGate";
 
-// "Get in shape", so the targets screen is in the order.
-const SHAPE = ["shape" as const];
+// Nutrition on, so the targets screen is in the order.
+const SHAPE = ["nutrition"];
 
 describe("stepLabel", () => {
   it("ends setup on the 'You\\'re all set!' screen: 7 of 7 on a phone and 6 of 6 on a computer", () => {

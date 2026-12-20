@@ -10,12 +10,14 @@ import { deviceKind } from "@/lib/onboarding/deviceKind";
 import { emptySeasonDraft } from "@/lib/onboarding/emptySeasonDraft";
 import { flowScreen } from "@/lib/onboarding/flowScreen";
 import { nextScreen } from "@/lib/onboarding/nextScreen";
+import { onboardingPicks } from "@/lib/onboarding/onboardingPicks";
 import { onboardingScreens, type OnboardingScreen } from "@/lib/onboarding/onboardingScreens";
 import { previousScreen } from "@/lib/onboarding/previousScreen";
 import { recordStart } from "@/lib/onboarding/recordStart";
 import { screenStep } from "@/lib/onboarding/screenStep";
 import { stepLabel } from "@/lib/onboarding/stepLabel";
 import type { DeviceKind } from "@/lib/onboarding/types";
+import type { DashboardDraft } from "@/lib/dashboardDraft";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
 import { DashboardStep } from "./DashboardStep";
@@ -51,6 +53,12 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
   // Held here, not in the form, so Back to the intro and forward again keeps what was typed.
   const [seasonDraft, setSeasonDraft] = useState(() => emptySeasonDraft(logicalToday()));
   const [targets, setTargets] = useState(initialScreen === "targets");
+  // What the dashboard step's Continue left, this visit: the picks decide whether the health setup
+  // follows, and the draft reopens the editor exactly as it was on Back from there, even in the
+  // preview, where Continue saves nothing.
+  const [continued, setContinued] = useState<{ picks: string[]; draft: DashboardDraft } | null>(null);
+  // The dashboard step's switches as they stand, before Continue.
+  const [live, setLive] = useState<string[] | null>(null);
   // Changes on the dashboard screen that Back would drop, so Back asks first.
   const [dirty, setDirty] = useState(false);
   const [askBack, setAskBack] = useState(false);
@@ -101,25 +109,26 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
   }, [healed, refresh, store]);
 
   if (!state || !kind || !screen) return <PageSkeleton />;
-  const screens = onboardingScreens(kind, state.intents);
+  const picks = onboardingPicks(state, (screen === "tabs" && live) || continued?.picks || null);
+  const screens = onboardingScreens(kind, picks);
   const at = screens.indexOf(screen);
 
   // Saves the step the target screen belongs to, then shows it. The step's own button has
   // already gone busy, so a failed save is retried from here.
-  const go = async (target: OnboardingScreen | "done") => {
+  const go = async (target: OnboardingScreen | "done", order = screens) => {
     setFailed(null);
     const step = target === "done" ? "done" : screenStep(target);
     if (step !== state.step) {
       try {
         await store.setStep(step);
       } catch {
-        return setFailed(() => () => go(target));
+        return setFailed(() => () => go(target, order));
       }
     }
     if (target === "done") return finish();
     // Update the sub-screen with the reread so the old step does not flash its default screen.
     await refreshWith(() => {
-      setDir(screens.indexOf(target) < at ? "prev" : "next");
+      setDir(order.indexOf(target) < order.indexOf(screen) ? "prev" : "next");
       setSeasonForm(target === "season");
       setTargets(target === "targets");
       setAskBack(false);
@@ -136,8 +145,13 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
     if (preview) onExit?.();
     else router.replace("/tabs");
   };
-  const advance = () => go(nextScreen(screen, kind, state.intents, state.firstLogAt));
-  const prev = previousScreen(screen, kind, state.intents);
+  const advance = () => go(nextScreen(screen, kind, picks));
+  // The new picks aren't in the state yet, so Continue routes on them directly.
+  const dashboardDone = (picked: string[], draft: DashboardDraft) => {
+    setContinued({ picks: picked, draft });
+    return go(nextScreen("tabs", kind, picked), onboardingScreens(kind, picked));
+  };
+  const prev = previousScreen(screen, kind, picks);
   const back = prev && (() => (dirty ? setAskBack(true) : go(prev)));
   // Either season screen can be skipped; the TALOS page's banner offers the season again later.
   const seasonScreen = screen === "season_intro" || screen === "season";
@@ -155,7 +169,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
               <IconBack size={18} /> Back
             </button>
           )}
-          <div className="ob-progress" aria-label={stepLabel(screen, kind, state.intents)}>
+          <div className="ob-progress" aria-label={stepLabel(screen, kind, picks)}>
             {screens.map((s, i) => (
               <span key={s} data-on={i <= at ? "" : undefined} />
             ))}
@@ -190,8 +204,8 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
         {screen === "intent" && <IntentStep saved={state.intents} savedOther={state.intentOther} onDone={advance} />}
         {screen === "season_intro" && <SeasonIntro onDone={advance} />}
         {screen === "season" && <SeasonStep intents={state.intents} draft={seasonDraft} onDraft={setSeasonDraft} onDone={advance} />}
-        {screen === "tabs" && <WithExamples><DashboardStep saved={state.tabs} intents={state.intents} onDone={advance} onDirty={setDirty} /></WithExamples>}
-        {screen === "targets" && <TargetsStep onDone={advance} />}
+        {screen === "tabs" && <WithExamples><DashboardStep saved={continued?.picks ?? state.tabs} kept={continued?.draft ?? null} intents={state.intents} onDone={dashboardDone} onDirty={setDirty} onPicks={setLive} /></WithExamples>}
+        {screen === "targets" && <TargetsStep weight={picks.includes("weight")} onDone={advance} />}
         {screen === "notifications" && <NotificationsStep onDone={advance} />}
         {screen === "laptop" && <FinishOnLaptopStep state={state} onDone={advance} />}
         {screen === "phone" && <PhoneStep state={state} onDone={advance} onPhone={() => setKind("phone")} onRefresh={refresh} />}

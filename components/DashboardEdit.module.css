@@ -131,6 +131,32 @@
   flex-wrap: wrap;
   gap: var(--s-2);
 }
+.more > summary {
+  cursor: pointer;
+  width: fit-content;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--accent);
+}
+.more > summary {
+  list-style: none;
+  gap: var(--s-1);
+}
+.more > summary::-webkit-details-marker {
+  display: none;
+}
+.more > summary svg {
+  transition: transform var(--dur) var(--ease);
+}
+.more[open] > summary {
+  margin-bottom: var(--s-2);
+}
+.more[open] > summary svg {
+  transform: rotate(90deg);
+}
 .preview {
   max-width: 50%;
   margin-bottom: var(--s-3);

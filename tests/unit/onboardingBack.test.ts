@@ -20,8 +20,8 @@ import type { Season } from "@/lib/seasonsData";
 
 const writes = api as unknown as SeasonWrites;
 
-// "Get in shape", so the targets screen is in the order.
-const SHAPE = ["shape" as const];
+// Nutrition on, so the targets screen is in the order.
+const SHAPE = ["nutrition"];
 
 beforeEach(() => {
   for (const f of Object.values(api)) f.mockClear();

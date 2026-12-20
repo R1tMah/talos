@@ -34,6 +34,7 @@ for (const step of ["IntentStep", "SeasonIntro", "SeasonStep", "DashboardStep", 
 
 import { memoryOnboardingStore } from "@/lib/onboarding/memoryOnboardingStore";
 import { nextScreen } from "@/lib/onboarding/nextScreen";
+import { onboardingPicks } from "@/lib/onboarding/onboardingPicks";
 import { OnboardingActionsContext } from "@/lib/onboarding/OnboardingActionsContext";
 import { onboardingScreens } from "@/lib/onboarding/onboardingScreens";
 import { previewOnboardingActions } from "@/lib/onboarding/previewOnboardingActions";
@@ -91,7 +92,7 @@ describe("Start at lands on the chosen screen", () => {
   };
   for (const kind of ["phone", "computer"] as const) {
     it(`every ${kind} screen opens as itself`, async () => {
-      for (const screen of onboardingScreens(kind, ["shape"])) {
+      for (const screen of onboardingScreens(kind, ["nutrition"])) {
         const html = await render(screen, kind);
         expect(html).toContain(`<i>${STEP[screen]}</i>`);
         // Nothing here signs the owner out.
@@ -151,13 +152,13 @@ describe("a full preview run writes nothing", () => {
         }
         if (screen === "laptop") expect(await actions.emailLink()).toEqual({ ok: true });
         await actions.setTimezone("America/Chicago");
-        const next = nextScreen(screen, kind, (await store.getState()).intents, (await store.getState()).firstLogAt);
+        const next = nextScreen(screen, kind, onboardingPicks(await store.getState(), null));
         await store.setStep(next === "done" ? "done" : screenStep(next));
         if (next === "done") break;
         screen = next;
       }
       await everyStoreCall(store);
-      expect(seen).toEqual(onboardingScreens(kind, ["shape"]));
+      expect(seen).toEqual(onboardingScreens(kind, ["nutrition"]));
       expect(calls.list).toEqual([]);
       expect(fetchSpy).not.toHaveBeenCalled();
     });

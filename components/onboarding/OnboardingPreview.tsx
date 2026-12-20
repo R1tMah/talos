@@ -52,11 +52,11 @@ export function OnboardingPreview() {
 
   if (!owner) return <PageSkeleton />;
 
-  const screens = onboardingScreens(kind, ["shape"]);
+  const screens = onboardingScreens(kind, ["nutrition"]);
   const pickKind = (k: DeviceKind) => {
     setKind(k);
     // The last screen differs by device.
-    if (!onboardingScreens(k, ["shape"]).includes(start)) setStart(start === "laptop" ? "phone" : start === "phone" ? "laptop" : "intent");
+    if (!onboardingScreens(k, ["nutrition"]).includes(start)) setStart(start === "laptop" ? "phone" : start === "phone" ? "laptop" : "intent");
   };
 
   return (

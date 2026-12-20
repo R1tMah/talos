@@ -3,14 +3,15 @@
 import { useEffect, useState } from "react";
 import { MaintenanceCalculator } from "@/components/MaintenanceCalculator";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
+import { fmtNum } from "@/lib/date";
 import { useSettings } from "@/lib/settingsData";
 import { targetsProblem } from "@/lib/targetsProblem";
 
 /**
- * Nutrition's daily targets, filled from the maintenance calculator and editable, and a word
- * on Weight's unit. Only the targets are saved.
+ * Nutrition's daily targets, filled from the maintenance calculator and editable, and, with Weight
+ * on, a word on its unit. Only the targets are saved, and Configure later moves on saving nothing.
  */
-export function TargetsStep({ onDone }: { onDone: () => void }) {
+export function TargetsStep({ weight, onDone }: { weight: boolean; onDone: () => void }) {
   const { setTargets } = useOnboardingActions();
   const settings = useSettings().data;
   const [calories, setCalories] = useState("");
@@ -44,7 +45,7 @@ export function TargetsStep({ onDone }: { onDone: () => void }) {
   return (
     <section className="card ob-card">
       <h2>Your daily targets</h2>
-      <p className="ob-note">Work out your maintenance calories, or type your own targets below. Weight is logged in pounds.</p>
+      <p className="ob-note">Work out your maintenance calories, or type your own targets below.{weight && " Weight is logged in pounds."}</p>
       <MaintenanceCalculator
         onResult={(t) => {
           setCalories(String(t.calories));
@@ -65,6 +66,12 @@ export function TargetsStep({ onDone }: { onDone: () => void }) {
       <button type="button" className="btn btn-primary btn-block" onClick={next} disabled={busy || !settings}>
         {busy ? "Saving…" : "Continue"}
       </button>
+      <button type="button" className="btn btn-block" onClick={onDone} disabled={busy}>
+        Configure later
+      </button>
+      <p className="ob-note">
+        Configure later keeps {settings ? `${fmtNum(settings.targets.calories)} kcal and ${settings.targets.protein} g of protein` : "the default targets"}. Change them any time in Settings &gt; Targets.
+      </p>
     </section>
   );
 }

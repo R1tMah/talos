@@ -18,6 +18,7 @@ import { settingsTextSize, type TextSizeChoice } from "@/lib/settingsTextSize";
 import { settingsTheme, type ThemeChoice } from "@/lib/settingsTheme";
 import { useIsOwner } from "@/lib/useIsOwner";
 import { visibleTabSections } from "@/lib/visibleTabSections";
+import { canHaveWatch } from "@/lib/watch/canHaveWatch";
 import { createClient } from "@/utils/supabase/client";
 
 /** The weekly email's row value ("Sun · 1 PM", "Off" or "Failed"); null while loading. */
@@ -113,6 +114,7 @@ export default function SettingsPage() {
         <SettingsRow label="Notifications" href="/settings/notifications" />
         <SettingsRow label="Weekly email" value={weeklyOn ?? undefined} href="/settings/weekly-email" />
         <SettingsRow label="Features" value={data.chessUsername || undefined} href="/settings/features" />
+        {canHaveWatch(owner, FLAGS.betaWatch) && <SettingsRow label="Watch" href="/settings/watch" />}
         <SettingsRow label="Applications" href="/settings/applications" />
         {owner && <SettingsRow label="Behavioral mocks" href="/settings/behavioral-mocks" />}
         <SettingsRow label="Talos" href="/settings/app" />

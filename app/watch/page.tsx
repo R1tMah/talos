@@ -26,6 +26,7 @@ import { WATCH_ABOUT } from "@/lib/watch/WATCH_ABOUT";
 import { userTimezone } from "@/lib/watch/userTimezone";
 import { tabShown } from "@/lib/tabShown";
 import { useIsOwner } from "@/lib/useIsOwner";
+import { useWatchOn } from "@/lib/watch/useWatchOn";
 import { createClient } from "@/utils/supabase/client";
 
 /**
@@ -38,6 +39,7 @@ export default function WatchPage() {
   const learning = useCurriculums();
   const { archived } = useArchivedTabs();
   const owner = useIsOwner();
+  const watchOn = useWatchOn().on;
   const router = useRouter();
   const [adding, setAdding] = useState<WatchKind | "pick" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -115,6 +117,11 @@ export default function WatchPage() {
           </button>
         )}
       />
+      {watchOn === false && (
+        <p className="muted">
+          Watch is off, so it&apos;s not in the bottom bar. Everything you added is kept. <Link href="/settings/watch">Turn it on in Settings</Link>
+        </p>
+      )}
       {!FLAGS.watchPolling && data.length > 0 && (
         <p className="muted">Updates when you ask: open one and tap Refresh.</p>
       )}

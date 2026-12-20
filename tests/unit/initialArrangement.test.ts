@@ -6,6 +6,7 @@ import { createDraftGroup } from "../../lib/createDraftGroup";
 import type { DashboardDraft } from "../../lib/dashboardDraft";
 import { groupableCard } from "../../lib/groupableCards";
 import { groupCardId } from "../../lib/groupCardId";
+import { groupCardShown } from "../../lib/groupCardShown";
 import { initialArrangement } from "../../lib/onboarding/initialArrangement";
 import { startingPicks } from "../../lib/onboarding/startingPicks";
 import { pickDraftTrackers } from "../../lib/pickDraftTrackers";
@@ -78,6 +79,20 @@ describe("initialArrangement", () => {
     const d = arranged(startingPicks([], ["job"]));
     expect(names(d)).toEqual(expect.arrayContaining(["Recruiting", "Future Letters"]));
     expect(groupOf(d, "applications")).not.toBeNull();
+  });
+
+  it("Health & fitness only: no Recruiting group on Home, not even the Resume cards", () => {
+    const d = arranged(startingPicks([], ["shape"]));
+    const onHome = (g: DashboardDraft["groups"][number]) => g.memberIds.some((m) => groupCardShown(m, new Set(d.archived), false));
+    expect(d.groups.filter(onHome).map((g) => g.name)).not.toContain("Recruiting");
+    for (const card of ["resume-base", "resume-bank", "resume-templates", "resume-files"]) expect(groupCardShown(card, new Set(d.archived), false), card).toBe(false);
+  });
+
+  it("Applications on: Recruiting keeps the Resume cards beside it", () => {
+    const d = arranged(startingPicks([], ["job"]));
+    const recruiting = d.groups.find((g) => g.name === "Recruiting")!;
+    expect(recruiting.memberIds).toEqual(expect.arrayContaining(["applications", "resume-base", "resume-files"]));
+    expect(groupCardShown("resume-base", new Set(d.archived), false)).toBe(true);
   });
 
   it("many trackers across areas: the other seeded groups stay exactly as they are", () => {

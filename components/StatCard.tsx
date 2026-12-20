@@ -20,7 +20,8 @@ export function StatCard({
   icon?: ReactNode;
   /** Omit for a display-only card that doesn't navigate. */
   href?: string;
-  value: ReactNode;
+  /** Omit for a card with nothing to count: no big number, only its rows. */
+  value?: ReactNode;
   unit?: string;
   rows?: StatRow[];
   span?: 2;
@@ -81,10 +82,12 @@ export function StatCard({
         <span ref={labelRef} className="label">{title}</span>
       )}
       {!href && tag}
-      <span className={`stat-value num${accent ? " accent" : ""}`}>
-        {value}
-        {unit && <small>{unit}</small>}
-      </span>
+      {value !== undefined && (
+        <span className={`stat-value num${accent ? " accent" : ""}`}>
+          {value}
+          {unit && <small>{unit}</small>}
+        </span>
+      )}
       {rows.length > 0 && (
         <span className="stat-rows">
           {rows.map((r) => (

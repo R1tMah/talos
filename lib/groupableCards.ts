@@ -6,7 +6,8 @@ import type { TabKey } from "./tabs";
  * Every tracker card on Home, one per screen: the dashboard order, custom groups and Home's
  * StatCards all name cards by `id`. `tab` is the archive switch behind it (several cards can share
  * one, e.g. all three Nutrition cards), `feature` the owner-only switch it needs, and `ownerOnly`
- * a card only the owner has. Custom journals are cards too, but there is one per journal, so they
+ * a card only the owner has. `follows` is the tracker a card without one of its own shows with:
+ * the Resume cards are for applying, so they're on Home only while Applications is. Custom journals are cards too, but there is one per journal, so they
  * aren't listed here (lib/customJournalCard.ts). Seasons and Finances aren't cards that group.
  */
 export interface TrackerCard {
@@ -16,6 +17,7 @@ export interface TrackerCard {
   tab?: TabKey;
   feature?: Feature;
   ownerOnly?: boolean;
+  follows?: TabKey;
   /** Starts in Once in a while; everything else starts on the Dashboard. */
   once?: boolean;
   href: string;
@@ -34,10 +36,10 @@ export const GROUPABLE_CARDS = [
   { id: "sysdesign", icon: "nodes", title: "System Design", tab: "sysdesign", href: "/tabs/sysdesign" },
   { id: "aiassisted", icon: "sparkles", title: "AI-Assisted", tab: "aiassisted", href: "/tabs/aiassisted" },
   { id: "behavioral", icon: "star", title: "Behavioral", tab: "behavioral", ownerOnly: true, href: "/tabs/behavioral" },
-  { id: "resume-base", icon: "list", title: "Resume Base", href: "/tabs/resume" },
-  { id: "resume-bank", icon: "list", title: "Bullet Bank", href: "/tabs/resume/bank" },
-  { id: "resume-templates", icon: "list", title: "Templates", href: "/tabs/resume/templates" },
-  { id: "resume-files", icon: "list", title: "Files & prompt", href: "/tabs/resume/files" },
+  { id: "resume-base", icon: "list", title: "Resume Base", follows: "applications", href: "/tabs/resume" },
+  { id: "resume-bank", icon: "list", title: "Bullet Bank", follows: "applications", href: "/tabs/resume/bank" },
+  { id: "resume-templates", icon: "list", title: "Templates", follows: "applications", href: "/tabs/resume/templates" },
+  { id: "resume-files", icon: "list", title: "Files & prompt", follows: "applications", href: "/tabs/resume/files" },
   { id: "personal", icon: "book", title: "Personal", tab: "personal", href: "/tabs/personal" },
   { id: "journal", icon: "book", title: "Work", ownerOnly: true, href: "/tabs/journal" },
   { id: "content", icon: "book", title: "Content", ownerOnly: true, href: "/tabs/content" },

@@ -62,7 +62,7 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
   hosted?: { start?: (saved: DashboardDraft) => DashboardDraft };
 }) {
   const [sheet, setSheet] = useState<Sheet | null>(null);
-  const seeding = useSeedGroups({ ready: seed.ready, off: seed.off, order: dash.order, groups, customJournalIds, canHave: seed.canHave, replaceOrder: dash.replaceOrder, reloadGroups });
+  const seeding = useSeedGroups({ ready: seed.ready && dash.fresh, off: seed.off, order: dash.order, groups, customJournalIds, canHave: seed.canHave, replaceOrder: dash.replaceOrder, reloadGroups });
   const draft = dash.draft;
   const shownGroups = dash.view?.groups ?? groups ?? [];
   // Only once the first-load grouping is done, so the draft starts from the grouped layout.

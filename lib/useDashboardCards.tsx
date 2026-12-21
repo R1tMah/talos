@@ -42,8 +42,9 @@ export function useDashboardCards() {
   // Archived tabs drop off the grid and sit in the accordion at the bottom.
   const { archived, chessKey, failed: archivedFailed, reload: reloadArchived } = useArchivedTabs();
   // Which rows each card shows (Settings > Dashboard cards); defaults until it loads. Picks made on the old Recruiting card carry over.
-  const { config: savedCards, replace: replaceCards } = useHomeCards();
-  const { groups, failed: groupsFailed, reload: reloadGroups } = useTrackerGroupList();
+  // Home draws the last known picks, groups and order at once (lib/lastKnown.ts); an edit starts only from fresh ones.
+  const { config: savedCards, fresh: cardsFresh, replace: replaceCards } = useHomeCards({ cached: true });
+  const { groups, failed: groupsFailed, fresh: groupsFresh, reload: reloadGroups } = useTrackerGroupList({ cached: true });
   const owner = useIsOwner();
   const features = useFeatures();
   const shown = (k: TabKey) => !!archived && tabShown(k, archived, owner);
@@ -63,7 +64,7 @@ export function useDashboardCards() {
 
   const customJournalIds = useMemo(() => (customJournalRows ?? []).map((j) => j.id), [customJournalRows]);
   // While editing, the dashboard shows the edit's draft: its groups, archive and stat picks, not the saved ones.
-  const dash = useDashboardDraft({ groups, reloadGroups, archived, reloadArchived, homeCards: savedCards, replaceHomeCards: replaceCards, customJournalIds });
+  const dash = useDashboardDraft({ groups, groupsFresh, reloadGroups, archived, reloadArchived, homeCards: cardsFresh ? savedCards : null, replaceHomeCards: replaceCards, customJournalIds });
   const viewArchived = useMemo(() => (dash.view ? new Set(dash.view.archived) : archived), [dash.view, archived]);
   const viewHomeCards = dash.view?.homeCards ?? savedCards;
   const cards = useMemo(() => inheritLegacyPicks(viewHomeCards), [viewHomeCards]);

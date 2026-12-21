@@ -10,7 +10,7 @@ description: >-
 # TALOS Builder Workflow (Antigravity + Claude Code)
 
 TALOS develops each change on its own branch inside `.claude/worktrees/<name>`,
-keeping the main checkout on `main` clean.
+starting from local `prestaging` and keeping the main checkout on `main` clean.
 
 ## 1. Two Ways to Run Builders
 
@@ -42,7 +42,7 @@ Every builder (Antigravity subagent or Claude Code session) MUST follow these ru
   - Never edit an already-applied migration; fix forward.
   - Copy the latest `public.undoable_table()` / `public.provision_user()` definitions from `supabase/migrations/` rather than rewriting from memory.
   - `npm run test:db` runs against production in a rolled-back transaction, so tests depending on unapplied migrations belong in `tests/db/*.sql` (documented as passing after migration push) and should be verified locally with `scripts/check-*.mjs` when `PGLITE_DIR` is available.
-- **Progress & handoff:** Keep `.builder/progress.md` updated with what is done, decisions made, checks run, and any blockers. Commit in small steps on `<name>`, never push or merge into `main`.
+- **Progress & handoff:** Keep `.builder/progress.md` updated with what is done, decisions made, checks run, and any blockers. Commit in small steps on `<name>`, never push or merge.
 
 ## 3. Worktree Scripts (`.mjs` Reference)
 
@@ -56,7 +56,8 @@ Every builder (Antigravity subagent or Claude Code session) MUST follow these ru
 ## 4. Coordinator Review & Landing
 
 When builders finish:
-1. Inspect each worktree's `.builder/progress.md`, `git log main..<name>`, and `git diff main..<name>`.
-2. Re-run `npx tsc --noEmit` and `npm run test:unit` in the worktree (and after merging into `main`).
-3. Merge branches into `main` in dependency/migration order, checking that migration timestamps are strictly increasing.
-4. Run `npm run cleanup` (ask the owner before passing `--remove` / `--delete-branches`).
+1. Inspect each worktree's `.builder/progress.md`, `git log prestaging..<name>`, and `git diff prestaging...<name>`.
+2. Re-run `npx tsc --noEmit` and `npm run test:unit` in the worktree (and on the combined prestaging tree).
+3. With owner approval for each merge, integrate branches into local `prestaging` in dependency/migration order, checking that migration timestamps are strictly increasing.
+4. Keep batches local. Follow AGENTS.md for migrations and approved `npm run promote` to staging. Only ship tested staging via separately approved `npm run ship`.
+5. Run `npm run cleanup` (ask the owner before passing `--remove` / `--delete-branches`).

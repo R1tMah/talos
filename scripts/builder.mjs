@@ -32,7 +32,7 @@ const RULES = `You are a TALOS builder: a background Claude Code session working
 - Commit in small steps as you go, staging files by name, so a stop loses little.
 - Keep .builder/progress.md current: what's done, what's next, and what you decided and why. It's how the owner, or you after a restart, picks up where you left off.
 - Before each commit, run \`npx tsc --noEmit\` and \`npm run test:unit\`, and fix what fails.
-- Never push, never merge into main, never run \`supabase db push\`, and never write to the production database. New migrations stay as files on your branch for the owner to apply.
+- Never push, never merge branches, never run \`supabase db push\`, and never write to the production database. New migrations stay as files on your branch for the owner to apply.
 - \`npm run test:db\` reads production inside a rolled-back transaction, and tests that need your unapplied migrations will fail there. Run it only for SQL changes that are already applied.
 - If you're blocked on a decision that's the owner's, write the question at the top of .builder/progress.md and stop.
 - End with a short summary: what you built, what you checked and how, and anything left open.`;
@@ -59,7 +59,10 @@ function start(args) {
   const dir = worktreeDir(name);
   if (existsSync(dir)) die(`${dir} already exists. Use \`resume ${name}\`, or \`npm run cleanup\` first.`);
   if (branchExists(name)) die(`branch ${name} already exists; pick another name`);
-  const from = flag(args, "--from") ?? "main";
+  const from = flag(args, "--from") ?? "prestaging";
+  if (from === "prestaging" && !branchExists(from)) {
+    die("Missing local prestaging. Follow the new checkout instructions in AGENTS.md before starting a builder.");
+  }
   claudeBin(); // before making anything, so a missing claude leaves nothing to clean up
 
   git(["worktree", "add", "-b", name, dir, from], main);

@@ -33,19 +33,23 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   in stray files, such as an `AGENTS.md` that `next dev` rewrote.
 - **There are no pre-commit hooks, and no eslint.** Before committing a TypeScript change,
   run `npx tsc --noEmit` and `npm run test:unit`.
-- **`main` is prod. Work reaches it only through `staging`.** A push to `main` deploys to
-  `t4l0s.vercel.app`, which beta users use. A push to `staging` deploys to
-  `talos-staging.vercel.app`, which only the owner uses. So a finished branch merges into
-  `staging`, never straight into `main`. `staging` reaches `main` only after the owner has
-  checked talos-staging and says it's good, through `npm run ship` (see Staging). Merge in a
-  temporary worktree (see above), and ask the owner before each merge and each push.
+- **Builder branches → `prestaging` → `staging` → `main`.** Start from local `prestaging`.
+  Merge finished branches into `prestaging` in a separate worktree with owner approval.
+  Accumulate changes locally. No push is needed. Vercel skips Git deployments for
+  `prestaging` via `vercel.json`. It has no app, credentials or database of its own.
+  Ask before each merge and push. Only promote a batch when the owner requests it.
+  Never merge a feature straight into `staging` or `main`.
+- **New checkout.** Fetch origin. If local `prestaging` is missing, create it with
+  `git branch --no-track prestaging origin/staging` (use `origin/prestaging` instead if
+  published and up to date). Check for unpublished work on the original machine first.
+  If the histories diverge, reconcile with owner approval. Never reset pending work.
 - **After pushing `staging` from a temporary worktree, fast-forward local `staging`.** Local
   `staging` is usually checked out in another worktree, so the push leaves it behind, and
   `npm run ship` stops while it is. Find it with `git worktree list`. If that worktree is clean
   (no changes but untracked `node_modules`), nothing is running in it, and `staging` has no
   commits of its own, run `git merge --ff-only origin/staging` there. Otherwise leave it and tell
   the owner.
-- **Ask the owner before each `git push`, `npm run ship` and `npx supabase db push`.**
+- **Ask the owner before each `git push`, `npm run promote`, `npm run ship` and `npx supabase db push`.**
   Codex must check approval directly because Claude's permission settings apply only to Claude.
 
 ## Tools (scripts/)
@@ -78,7 +82,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   review round, brief a builder to do it.
 - **After a builder finishes**, review its branch: its log, `.builder/progress.md`, `git log`,
   and `npx tsc --noEmit` plus `npm run test:unit` re-run in its worktree. Then, with the owner's
-  go-ahead, merge it into `staging`, and run `npm run cleanup`. Cleanup lists each worktree and whether it can go: no uncommitted
+  go-ahead, merge it into `prestaging`, and run `npm run cleanup`. Cleanup lists each worktree and whether it can go: no uncommitted
   changes, no builder running, and all its work in main, whether merged, rebased or
   squashed. `npm run cleanup -- --remove` removes those worktrees, and adding
   `--delete-branches` deletes their branches too. Ask the owner before removing anything.
@@ -148,14 +152,19 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **`.env.staging.local` holds staging's keys** (plus `STAGING_OWNER_PASSWORD` and
   `VERCEL_AUTOMATION_BYPASS_SECRET`). It's gitignored, and builders get a copy in their worktree
   like every `.env*` file. Never print or commit it.
-- **The flow, per change:**
-  1. Build on a branch.
-  2. If it has a migration: `npm run db:push:staging` (staging only, from a throwaway workdir,
-     so the repo stays linked to prod).
-  3. Merge into `staging` and push (ask first). The owner tests new code and new schema
-     together on talos-staging. Prod is untouched.
-  4. When the owner says it's good: `npm run ship`. It applies staging's migrations to prod,
-     then pushes `main`.
+- **Promote a batch.**
+  1. Run `npm run promote -- --dry-run` from a checkout containing the command. Review
+     the whole local `prestaging` batch against `origin/staging`. Check TypeScript and
+     unit tests on the combined tree. Keep pending migrations in timestamp order.
+  2. If the batch adds migrations, review `npm run db:push:staging -- --dry-run` in a
+     clean worktree at that exact prestaging commit. With owner approval run
+     `npm run db:push:staging` there immediately before promotion. Keep the currently
+     deployed staging code working until the new deployment is ready.
+  3. With approval for the staging push, run `npm run promote` (for migrations append
+     `-- --migrations-applied=<full SHA>` only after successful application). This
+     fast-forwards remote staging in one push. Verify local staging is synced as above.
+  4. The owner tests the batch on talos-staging. Only after explicit ship approval
+     run `npm run ship`. Later work in prestaging waits for the next batch.
   A migration reaches beta users only after the owner has used it on staging, and just before
   the code that needs it. Git pushes never apply migrations: only `db push` does, and for prod
   only ship runs it.

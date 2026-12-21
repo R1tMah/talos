@@ -240,7 +240,7 @@ describe("4. Dark mode default with explicit System choice", () => {
     expect(css).toContain('html[data-text-size="xl"]');
     expect(css).toContain("125%");
     expect(css).toContain("--t-md: 1rem;");
-    expect(css).toMatch(/\.tab-label\s*\{[^}]*font-size:\s*clamp\(11px, var\(--t-xs\)/);
+    expect(css).toMatch(/\.tab-label\s*\{[^}]*font-size:\s*var\(--t-xs\);/);
   });
 });
 

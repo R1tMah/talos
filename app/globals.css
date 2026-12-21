@@ -110,6 +110,7 @@
     --stat-sub: #474f59;
     --stat-row-val: #1f242c;
     --accent: #c2477f;
+    --nav-active: #a93369;
     --accent-ink: #ffffff;
     --accent-soft: rgba(194, 71, 127, 0.1);
     --accent-line: rgba(194, 71, 127, 0.38);
@@ -152,6 +153,7 @@
   --stat-sub: #474f59;
   --stat-row-val: #1f242c;
   --accent: #c2477f;
+  --nav-active: #a93369;
   --accent-ink: #ffffff;
   --accent-soft: rgba(194, 71, 127, 0.1);
   --accent-line: rgba(194, 71, 127, 0.38);
@@ -397,6 +399,8 @@ html[data-swipe="prev"] :is(.screen, .chat) {
   letter-spacing: -0.02em;
   margin: 0;
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Dark mode: titles in brushed metal. Light mode sets --metal to none and keeps plain text. */
@@ -596,7 +600,7 @@ html[data-swipe] .screen:has(.header-sticky-back) {
   padding: 0 var(--s-2) var(--safe-b);
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 1fr; /* one column per shown item, so a hidden one leaves no gap */
+  grid-auto-columns: minmax(0, 1fr); /* one column per shown item, so a hidden one leaves no gap */
   background: var(--bg);
   border-top: 1px solid var(--border);
   transition: transform var(--dur) var(--ease);
@@ -627,6 +631,7 @@ html.kb-open .tabbar {
 .tab-icon {
   position: relative;
   width: 52px;
+  max-width: 100%;
   height: 28px;
   display: grid;
   place-items: center;
@@ -641,15 +646,17 @@ html.kb-open .tabbar {
 }
 
 .tab-label {
-  font-size: clamp(11px, var(--t-xs), 3.35vw);
+  max-width: 100%;
+  font-size: var(--t-xs);
   font-weight: 550;
   line-height: 1;
-  white-space: nowrap;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 /* The tab you're on: pink icon in a tinted pill, bold pink label. */
 .tabbar a[aria-current="page"] {
-  color: var(--accent);
+  color: var(--nav-active, var(--accent));
 }
 
 .tabbar a[aria-current="page"] .tab-icon {
@@ -661,7 +668,7 @@ html.kb-open .tabbar {
 }
 
 .tabbar a.live .tab-label {
-  color: var(--accent);
+  color: var(--nav-active, var(--accent));
   letter-spacing: 0;
 }
 
@@ -1071,6 +1078,39 @@ html.kb-open .tabbar {
   place-items: center;
   width: 24px;
   color: var(--accent);
+}
+
+@media (max-width: 400px) {
+  .strip:not(.strip-grid) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
+  }
+
+  .strip:not(.strip-grid) > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .strip:not(.strip-grid) > div + div {
+    border-left: 0;
+  }
+
+  .strip:not(.strip-grid) > div:nth-child(even) {
+    border-left: 1px solid var(--border);
+  }
+
+  .strip:not(.strip-grid) > div:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+
+  .strip:not(.strip-grid) > div:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .strip:not(.strip-grid) .strip-value {
+    white-space: normal;
+  }
 }
 
 /* 2×2 boxes (Nutrition's week numbers): everything visible, no sideways scroll. */
@@ -3494,6 +3534,7 @@ button.cal-day:active {
 }
 
 .legal a {
+  overflow-wrap: anywhere;
   color: var(--accent);
   text-decoration: underline;
 }

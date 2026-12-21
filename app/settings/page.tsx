@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { IconChevron } from "@/components/Icons";
 import { SettingsRow } from "@/components/SettingsRow";
 import { PageSkeleton } from "@/components/Skeleton";
-import { ScreenHeader } from "@/components/ui";
 import { accountFromClaims, type AccountInfo } from "@/lib/account/accountFromClaims";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { fmtNum } from "@/lib/date";
@@ -57,7 +56,7 @@ export default function SettingsPage() {
   if (!data) {
     return failed ? (
       <main className="screen">
-        <ScreenHeader title="Settings" brand="icon" />
+        <h1 className="visually-hidden">Settings</h1>
         <p role="alert" className="muted">
           Failed.{" "}
           <button type="button" className="btn btn-sm" onClick={reload}>
@@ -78,7 +77,7 @@ export default function SettingsPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Settings" brand="icon" />
+      <h1 className="visually-hidden">Settings</h1>
 
       <div className="card list">
         <Link href="/settings/account" className="row" style={{ padding: "var(--s-3) var(--s-4)" }}>

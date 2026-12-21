@@ -8,7 +8,6 @@ import { Reminders } from "@/components/Reminders";
 import { CurrentSeason } from "@/components/CurrentSeason";
 import { SeasonBanner } from "@/components/SeasonBanner";
 import { IconChat, IconChevron } from "@/components/Icons";
-import { ScreenHeader } from "@/components/ui";
 import { pickKeyedRows } from "@/lib/homeCards";
 import { useDashboardCards } from "@/lib/useDashboardCards";
 import { useArrival } from "@/lib/onboarding/useArrival";
@@ -33,7 +32,8 @@ export default function TabsPage() {
 
   return (
     <main className={arrived ? "screen arrive" : "screen"}>
-      <ScreenHeader title="Home" brand="icon" />
+      {/* No visible header: the tab bar says where you are. */}
+      <h1 className="visually-hidden">Home</h1>
       {seasons?.current && (
         <CurrentSeason
           season={cards ? pickKeyedRows("longterm", cards, [{ key: "current", label: "Current", value: seasons.current }])[0]?.value ?? null : null}

@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { addDays, logicalToday, weekStart } from "./date";
+import { lastKnown } from "./lastKnown";
 import { countBy } from "./stats";
 import { useDataChanged } from "./undo";
+import { useLastKnownRead } from "./useLastKnownRead";
 
 /**
  * Numbers for the Weight, Food log, Saved meals, Foods, LeetCode, Applications, Callbacks and journal stat cards on the Tabs page.
@@ -34,21 +36,21 @@ export interface HomeStats {
   runs: { week: number; miles: number; last: { miles: number; seconds: number; date: string } | null };
 }
 
-export function useHomeStats() {
-  const [data, setData] = useState<HomeStats | null>(null);
-  const [failed, setFailed] = useState(false);
-  // Bumped after an undo or redo anywhere, so the cards reload.
-  const [tick, setTick] = useState(0);
-  useDataChanged(useCallback(() => setTick((t) => t + 1), []));
+// Bump the version whenever HomeStats changes shape.
+const store = lastKnown<{ day: string; stats: HomeStats }>("talos.cache.homeStats", { version: 1 });
 
-  useEffect(() => {
-    let live = true;
+/** HomeStats for the logical day, starting from the last known answer (lib/lastKnown.ts) when it's from today. */
+export function useHomeStats() {
+  const { data: known, failed, run } = useLastKnownRead(store);
+  const today = logicalToday();
+
+  const reload = useCallback(() => run(async () => {
     const today = logicalToday();
     const thisWeek = weekStart(today);
     const lastWeek = addDays(thisWeek, -7);
     const db = createClient();
 
-    Promise.all([
+    const [w, wk, day, targets, lcWeek, lcAll, redo, apps, cbs, notes, lifts, runs, meals, foods] = await Promise.all([
       db.from("weights").select("weight_lb").is("deleted_at", null)
         .order("logical_date", { ascending: false }).order("created_at", { ascending: false }).limit(1),
       db.from("weekly_weights").select("*").in("week_start", [thisWeek, lastWeek]),
@@ -66,82 +68,80 @@ export function useHomeStats() {
         .order("logical_date", { ascending: false }).order("created_at", { ascending: false }).limit(30),
       db.from("saved_meals").select("id", { count: "exact", head: true }).is("deleted_at", null),
       db.from("foods").select("id", { count: "exact", head: true }).is("deleted_at", null),
-    ]).then(([w, wk, day, targets, lcWeek, lcAll, redo, apps, cbs, notes, lifts, runs, meals, foods]) => {
-      if (!live) return;
-      if (w.error || wk.error || day.error || targets.error || lcWeek.error || lcAll.error || redo.error || apps.error || cbs.error || notes.error || lifts.error || runs.error || meals.error || foods.error) {
-        setFailed(true);
-        return;
-      }
-      const week = (start: string) => {
-        const r = wk.data.find((x) => x.week_start === start);
-        return r ? { avg: Number(r.avg_lb), n: Number(r.n) } : null;
-      };
-      const thisWeekOn = (d: string) => d >= thisWeek && d <= today;
-      const count = (rows: { dimension: string; n: number }[], dim: string) => rows.find((r) => r.dimension === dim)?.n ?? 0;
-      const pad = (rows: { kind: string; journal_id: string | null; logical_date: string; done_at: string | null }[], kind: string, openOnly = false) => {
-        const mine = rows.filter((r) => r.kind === kind);
-        const dates = mine.map((r) => r.logical_date).sort();
-        return { n: openOnly ? mine.filter((r) => r.done_at == null).length : dates.length, week: dates.filter(thisWeekOn).length, last: dates.at(-1) ?? null };
-      };
-      const customNotes: Record<string, { n: number; week: number; last: string | null }> = {};
-      for (const r of notes.data) {
-        if (r.kind !== "custom" || !r.journal_id) continue;
-        const cur = customNotes[r.journal_id];
-        const last = !cur?.last || r.logical_date > cur.last ? r.logical_date : cur.last;
-        customNotes[r.journal_id] = { n: (cur?.n ?? 0) + 1, week: (cur?.week ?? 0) + (thisWeekOn(r.logical_date) ? 1 : 0), last };
-      }
-      setFailed(false);
-      setData({
-        weight: {
-          latest: w.data[0] ? Number(w.data[0].weight_lb) : null,
-          thisWeek: week(thisWeek),
-          lastWeek: week(lastWeek),
-        },
-        nutrition: {
-          cal: day.data?.calories ?? 0,
-          p: Number(day.data?.protein_g ?? 0),
-          calTarget: targets.data.calorie_target,
-          pTarget: targets.data.protein_target_g,
-          meals: meals.count ?? 0,
-          foods: foods.count ?? 0,
-        },
-        leetcode: {
-          week: count(lcWeek.data, "problems"),
-          days: count(lcWeek.data, "days"),
-          redo: redo.count ?? 0,
-          total: count(lcAll.data, "problems"),
-        },
-        applications: { total: apps.data.length, byStatus: countBy(apps.data, (a) => a.status) },
-        callbacks: Object.fromEntries(cbs.data.map((c) => [c.kind ?? "", c.n ?? 0])),
-        notes: {
-          content: pad(notes.data, "content"),
-          journal: pad(notes.data, "journal"),
-          personal: pad(notes.data, "personal"),
-          talos: pad(notes.data, "talos", true),
-          sysdesign: pad(notes.data, "sysdesign"),
-          aiassisted: pad(notes.data, "aiassisted"),
-        },
-        customNotes,
-        runs: (() => {
-          const week = runs.data.filter((r) => r.logical_date >= thisWeek && r.logical_date <= today);
-          const r0 = runs.data[0];
-          return {
-            week: week.length,
-            miles: Math.round(week.reduce((a, r) => a + Number(r.distance_mi), 0) * 100) / 100,
-            last: r0 ? { miles: Number(r0.distance_mi), seconds: r0.duration_sec, date: r0.logical_date } : null,
-          };
-        })(),
-        lifts: {
-          week: lifts.data.filter((l) => l.logical_date! >= thisWeek && l.logical_date! <= today).length,
-          last: lifts.data[0] ? { plan: lifts.data[0].plan_name ?? "Workout", date: lifts.data[0].logical_date! } : null,
-        },
-      });
-    });
-
-    return () => {
-      live = false;
+    ]);
+    if (w.error || wk.error || day.error || targets.error || lcWeek.error || lcAll.error || redo.error || apps.error || cbs.error || notes.error || lifts.error || runs.error || meals.error || foods.error) {
+      throw new Error("home stats read failed");
+    }
+    const week = (start: string) => {
+      const r = wk.data.find((x) => x.week_start === start);
+      return r ? { avg: Number(r.avg_lb), n: Number(r.n) } : null;
     };
-  }, [tick]);
+    const thisWeekOn = (d: string) => d >= thisWeek && d <= today;
+    const count = (rows: { dimension: string; n: number }[], dim: string) => rows.find((r) => r.dimension === dim)?.n ?? 0;
+    const pad = (rows: { kind: string; journal_id: string | null; logical_date: string; done_at: string | null }[], kind: string, openOnly = false) => {
+      const mine = rows.filter((r) => r.kind === kind);
+      const dates = mine.map((r) => r.logical_date).sort();
+      return { n: openOnly ? mine.filter((r) => r.done_at == null).length : dates.length, week: dates.filter(thisWeekOn).length, last: dates.at(-1) ?? null };
+    };
+    const customNotes: Record<string, { n: number; week: number; last: string | null }> = {};
+    for (const r of notes.data) {
+      if (r.kind !== "custom" || !r.journal_id) continue;
+      const cur = customNotes[r.journal_id];
+      const last = !cur?.last || r.logical_date > cur.last ? r.logical_date : cur.last;
+      customNotes[r.journal_id] = { n: (cur?.n ?? 0) + 1, week: (cur?.week ?? 0) + (thisWeekOn(r.logical_date) ? 1 : 0), last };
+    }
+    return { day: today, stats: {
+      weight: {
+        latest: w.data[0] ? Number(w.data[0].weight_lb) : null,
+        thisWeek: week(thisWeek),
+        lastWeek: week(lastWeek),
+      },
+      nutrition: {
+        cal: day.data?.calories ?? 0,
+        p: Number(day.data?.protein_g ?? 0),
+        calTarget: targets.data.calorie_target,
+        pTarget: targets.data.protein_target_g,
+        meals: meals.count ?? 0,
+        foods: foods.count ?? 0,
+      },
+      leetcode: {
+        week: count(lcWeek.data, "problems"),
+        days: count(lcWeek.data, "days"),
+        redo: redo.count ?? 0,
+        total: count(lcAll.data, "problems"),
+      },
+      applications: { total: apps.data.length, byStatus: countBy(apps.data, (a) => a.status) },
+      callbacks: Object.fromEntries(cbs.data.map((c) => [c.kind ?? "", c.n ?? 0])),
+      notes: {
+        content: pad(notes.data, "content"),
+        journal: pad(notes.data, "journal"),
+        personal: pad(notes.data, "personal"),
+        talos: pad(notes.data, "talos", true),
+        sysdesign: pad(notes.data, "sysdesign"),
+        aiassisted: pad(notes.data, "aiassisted"),
+      },
+      customNotes,
+      runs: (() => {
+        const week = runs.data.filter((r) => r.logical_date >= thisWeek && r.logical_date <= today);
+        const r0 = runs.data[0];
+        return {
+          week: week.length,
+          miles: Math.round(week.reduce((a, r) => a + Number(r.distance_mi), 0) * 100) / 100,
+          last: r0 ? { miles: Number(r0.distance_mi), seconds: r0.duration_sec, date: r0.logical_date } : null,
+        };
+      })(),
+      lifts: {
+        week: lifts.data.filter((l) => l.logical_date! >= thisWeek && l.logical_date! <= today).length,
+        last: lifts.data[0] ? { plan: lifts.data[0].plan_name ?? "Workout", date: lifts.data[0].logical_date! } : null,
+      },
+    } };
+  }), [run]);
 
-  return { data, failed };
+  // After an undo or redo anywhere, the cards reload.
+  useDataChanged(reload);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  return { data: known?.day === today ? known.stats : null, failed };
 }

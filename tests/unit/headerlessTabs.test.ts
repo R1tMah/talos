@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { IconTalos } from "@/components/Icons";
 import { NAV_ITEMS } from "@/components/TabBar";
 
-describe("Home and Settings without a header", () => {
+describe("Main tabs without a header", () => {
   it("gives the Home tab the TALOS logo", () => {
     const home = NAV_ITEMS.find((i) => i.href === "/tabs");
     expect(home?.label).toBe("Home");
@@ -13,6 +13,8 @@ describe("Home and Settings without a header", () => {
   it.each([
     ["app/tabs/page.tsx", "Home", 1],
     ["app/settings/page.tsx", "Settings", 2],
+    ["app/finances/page.tsx", "Finances", 2],
+    ["app/watch/page.tsx", "Watch", 2],
   ])("%s keeps a screen-reader-only h1 and no ScreenHeader", (path, title, renders) => {
     const src = readFileSync(path, "utf8");
     expect(src).not.toContain("ScreenHeader");

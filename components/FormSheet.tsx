@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Change } from "@/lib/types";
 import { ChangeList } from "./ChangeList";
+import { useSheetFocus } from "@/lib/useSheetFocus";
 import { IconX } from "./Icons";
 
 export interface Field {
@@ -35,22 +36,24 @@ export type Values = Record<string, unknown>;
 
 const show = (f: Field, v: unknown) => (f.type === "toggle" ? (v ? "Yes" : "No") : v == null ? "" : String(v));
 
+let scrollLocks = 0;
+let originalOverflow = "";
+
 export function Sheet({ title, onClose, children, portal = false }: { title: string; onClose: () => void; children: ReactNode; portal?: boolean }) {
+  const dialog = useRef<HTMLDivElement>(null);
+  useSheetFocus(dialog, onClose);
   useEffect(() => {
-    const prev = document.body.style.overflow;
+    if (scrollLocks++ === 0) originalOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
+      if (--scrollLocks === 0) document.body.style.overflow = originalOverflow;
     };
-  }, [onClose]);
+  }, []);
 
   const content = (
     <>
       <div className="scrim" onClick={onClose} />
-      <div className="sheet" role="dialog" aria-modal aria-label={title}>
+      <div ref={dialog} tabIndex={-1} className="sheet" role="dialog" aria-modal aria-label={title}>
         <div className="sheet-grip" />
         <div className="sheet-head">
           <h2>{title}</h2>

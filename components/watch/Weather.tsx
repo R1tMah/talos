@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { FLAGS } from "@/lib/flags";
 import { IconList, IconX } from "@/components/Icons";
 import { Tag } from "@/components/ui";
@@ -9,6 +9,7 @@ import { watchApi, type WatchSource } from "@/lib/watch/data";
 import { weatherApi, type Forecast } from "@/lib/watch/weatherApi";
 import { weatherPlaces } from "@/lib/watch/weatherPlaces";
 import type { PlaceHit, WeatherConfig, WeatherPlace, WeatherSnap } from "@/lib/watch/types";
+import { WatchTabs } from "./WatchTabs";
 import { DeletePlaceSheet } from "./DeletePlaceSheet";
 import { PlaceForecast } from "./PlaceForecast";
 import { CardHead, Fallback } from "./Views";
@@ -74,6 +75,9 @@ export function WeatherCard({ s, full, onChanged, list }: {
   const snapAt = (i: number): Forecast | undefined =>
     i === 0 && storedIsHome ? stored : forecasts[weatherPlaces.key(places[i])];
 
+  const viewsId = useId();
+  const placesId = useId();
+  const viewIndex = view === "today" ? 0 : 1;
   const go = (i: number, smooth = true) =>
     pages.current?.scrollTo({ left: i * pages.current.clientWidth, behavior: smooth ? "smooth" : "auto" });
 
@@ -137,13 +141,8 @@ export function WeatherCard({ s, full, onChanged, list }: {
         right={
           <div className="cal-head-right">
             {hasWeek && (
-              <div className="cal-tabs" role="tablist" aria-label="Weather view">
-                {(["today", "week"] as const).map((v) => (
-                  <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}>
-                    {v === "today" ? "Today" : "Week"}
-                  </button>
-                ))}
-              </div>
+              <WatchTabs id={viewsId} label="Weather view" labels={["Today", "Week"]} current={viewIndex}
+                onSelect={(i) => setView(i === 0 ? "today" : "week")} />
             )}
             {canEdit && (
               <button type="button" className="icon-btn" aria-label="Locations" onClick={() => setListOpen(true)}>
@@ -166,7 +165,11 @@ export function WeatherCard({ s, full, onChanged, list }: {
           const f = snapAt(i);
           const w = weatherApi.ready(f);
           return (
-            <div key={weatherPlaces.key(p)} className="cal-page" aria-label={p.place}>
+            <div key={weatherPlaces.key(p)} className="cal-page" inert={i !== index}
+              role={places.length > 1 ? "tabpanel" : undefined}
+              id={places.length > 1 ? `${placesId}-panel-${i}` : undefined}
+              aria-labelledby={places.length > 1 ? `${placesId}-tab-${i}` : undefined}
+              tabIndex={places.length > 1 && i === index ? 0 : undefined}>
               <div className="wx-place-name">
                 <b>{p.place}</b>
                 {i === 0 && places.length > 1 && <Tag tone="tag-accent">Default</Tag>}
@@ -180,23 +183,30 @@ export function WeatherCard({ s, full, onChanged, list }: {
               {!FLAGS.watchPolling && (i > 0 || !storedIsHome) && f !== null && (
                 <button type="button" className="btn btn-sm" onClick={() => loadForecast(p)}>Refresh forecast</button>
               )}
-              {w ? (
-                <PlaceForecast w={w} place={p} full={full} view={view} />
-              ) : f && "error" in f ? (
-                <p className="watch-fallback">Couldn&rsquo;t load the forecast: {f.error}</p>
-              ) : f === null ? (
-                <p className="faint">Loading forecast…</p>
-              ) : null}
+              <div role={hasWeek && i === index ? "tabpanel" : undefined}
+                id={hasWeek && i === index ? `${viewsId}-panel-${viewIndex}` : undefined}
+                aria-labelledby={hasWeek && i === index ? `${viewsId}-tab-${viewIndex}` : undefined}
+                tabIndex={hasWeek && i === index ? 0 : undefined}>
+                {hasWeek && i === index && <div hidden id={`${viewsId}-panel-${1 - viewIndex}`} role="tabpanel"
+                  aria-labelledby={`${viewsId}-tab-${1 - viewIndex}`} />}
+                {w ? (
+                  <PlaceForecast w={w} place={p} full={full} view={view} />
+                ) : f && "error" in f ? (
+                  <p className="watch-fallback">Couldn&rsquo;t load the forecast: {f.error}</p>
+                ) : f === null ? (
+                  <p className="faint">Loading forecast…</p>
+                ) : null}
+              </div>
             </div>
           );
         })}
       </div>
       {places.length > 1 && (
-        <div className="wx-dots" role="tablist" aria-label="Places">
-          {places.map((p, i) => (
-            <button key={weatherPlaces.key(p)} type="button" role="tab" aria-selected={i === index} aria-label={p.place} onClick={() => go(i)} />
-          ))}
-        </div>
+        <WatchTabs id={placesId} label="Places" labels={places.map((p) => p.place)} current={index} dots
+          onSelect={(i, keyboard) => {
+            go(i, !keyboard);
+            if (keyboard) setIndex(i);
+          }} />
       )}
 
       {deleting != null && places[deleting] && (

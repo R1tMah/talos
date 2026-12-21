@@ -2984,7 +2984,7 @@ html.kb-open .wo {
   transition: border-color var(--dur) var(--ease);
 }
 
-.ex[aria-pressed="true"] {
+.ex[data-current="true"] {
   border-color: var(--accent-line);
 }
 
@@ -2993,6 +2993,10 @@ html.kb-open .wo {
   justify-content: space-between;
   font-size: var(--t-lg);
   font-weight: 550;
+}
+
+.ex-select {
+  text-align: left;
 }
 
 .sets {

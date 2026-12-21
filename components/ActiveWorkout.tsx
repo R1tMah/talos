@@ -207,9 +207,9 @@ export function ActiveWorkout({ data, active, reload }: { data: WorkoutData; act
           {list.map((ex) => {
             const sets = setsFor(ex.id);
             return (
-              <div key={ex.id} role="button" tabIndex={0} className="ex" aria-pressed={ex.id === cur} onClick={() => setCurrent(ex.id)}>
+              <div key={ex.id} className="ex" data-current={ex.id === cur} onClick={() => setCurrent(ex.id)}>
                 <span className="ex-name">
-                  <span>{ex.name}</span>
+                  <button type="button" className="ex-select" aria-pressed={ex.id === cur}>{ex.name}</button>
                   {sets.length ? (
                     <span className="faint num" style={{ fontSize: "var(--t-sm)", fontWeight: 500 }}>
                       {sets.length}

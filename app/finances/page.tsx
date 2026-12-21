@@ -10,7 +10,7 @@ import { SummaryStrip } from "@/components/StatCard";
 import { SubscriptionsView } from "@/components/Subscriptions";
 import { SpendingView, checkSpend, spendFields, toSpendInput } from "@/components/Spending";
 import { IconCheck, IconWallet } from "@/components/Icons";
-import { Fab, ScreenHeader, Segmented, SectionTitle, Tag } from "@/components/ui";
+import { Fab, Segmented, SectionTitle, Tag } from "@/components/ui";
 import { fmtDay, logicalToday } from "@/lib/date";
 import { flow, fmtMoney, monthStart, vanguardTotal, type Holding, type Transaction } from "@/lib/finances";
 import { financesApi, useFinances, type TransactionInput, type WriteResult } from "@/lib/financesData";
@@ -89,7 +89,7 @@ export default function FinancesPage() {
   if (!data) {
     return failed ? (
       <main className="screen">
-        <ScreenHeader title="FINANCES" brand />
+        <h1 className="visually-hidden">Finances</h1>
         <p role="alert" className="muted">
           Failed.{" "}
           <button type="button" className="btn btn-sm" onClick={reload}>
@@ -109,7 +109,7 @@ export default function FinancesPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="FINANCES" brand />
+      <h1 className="visually-hidden">Finances</h1>
       <div className="card pad" style={{ padding: "var(--s-2)" }}>
         <Segmented
           options={[

@@ -416,71 +416,6 @@ html[data-swipe="prev"] :is(.screen, .chat) {
   }
 }
 
-/* Tabs screen wordmark: soft pink, no metal, centered, in both themes */
-.header h1.brand,
-:root:not([data-theme="light"]) .header h1.brand {
-  color: var(--accent);
-  background-image: none;
-  -webkit-text-fill-color: currentColor;
-  text-align: center;
-}
-
-/* The TALOS wordmark on the Tabs screen has its own typeface. */
-.header h1.wordmark {
-  font-family: var(--font-wordmark), var(--font);
-}
-
-/* Tabs screen: the Talos hologram beside the wordmark, centered together. */
-.talos-lockup {
-  flex: 1;
-  min-width: 0;
-  padding: 0 var(--s-2); /* a clear gap before any side button */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s-3);
-}
-
-/* 48px, shrunk for long words so the lockup fits a phone: the room left beside the
-   hologram, the lockup's padding and (when --sides is 1) the side buttons with their
-   gaps, over the word's length (--len) at ~0.75em a letter (Space Grotesk caps, bold, plus letter spacing; measured ~0.72). */
-.header .talos-lockup h1 {
-  flex: none;
-  line-height: 1.1;
-  /* The only size rule for brand titles, so nothing more specific can pin it back to 48px. */
-  font-size: min(
-    48px,
-    calc((min(100vw, 560px) - 2 * var(--gutter) - 56px - 2 * var(--s-2) - 2 * (var(--tap) + var(--s-2)) * var(--sides)) / (var(--len) * 0.75))
-  );
-}
-
-/* Without the word, hold the height its 48px line gave the header, so the page doesn't shift up. */
-.talos-lockup-icon {
-  min-height: calc(48px * 1.1);
-}
-
-/* The wordmark in a slowly drifting hologram gradient. Both selectors are needed to
-   beat the theme-specific title rules (one of the two always matches). */
-:root:not([data-theme="light"]) .header h1.holo-text,
-:root:not([data-theme="dark"]) .header h1.holo-text {
-  background-image: linear-gradient(100deg, var(--holo-1), var(--holo-2), var(--holo-3), var(--holo-1));
-  background-size: 300% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-  filter: drop-shadow(0 0 10px var(--accent-line));
-  letter-spacing: 0.12em;
-  margin-right: -0.12em; /* trailing letter spacing would push it off center */
-  animation: holo-text 9s linear infinite;
-}
-
-@keyframes holo-text {
-  to {
-    background-position: 300% 0;
-  }
-}
-
 /* Chat: "TALOS" over the first card of each reply, like a sender name. */
 .talos-name {
   display: block;
@@ -496,17 +431,6 @@ html[data-swipe="prev"] :is(.screen, .chat) {
 /* The name sits over the bubble, so the avatar drops by its height to stay beside the bubble's tail. */
 .talos-row.first .holo-slot {
   padding-top: 17px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .header h1.holo-text {
-    animation: none !important;
-  }
-}
-
-.header-spacer {
-  width: var(--tap);
-  flex: none;
 }
 
 .header .back {

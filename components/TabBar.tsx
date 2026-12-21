@@ -9,11 +9,11 @@ import { isDoubleTap } from "@/lib/isDoubleTap";
 import { rememberPage } from "@/lib/lastPage";
 import { useWorkoutClock } from "@/lib/workoutClock";
 import { useNavItems } from "./useNavItems";
-import { IconDumbbell, IconEye, IconHome, IconSliders, IconChat, IconWallet } from "./Icons";
+import { IconDumbbell, IconEye, IconTalos, IconSliders, IconChat, IconWallet } from "./Icons";
 
 /** Main tabs in bar order; SwipeNav moves between neighbours. useNavItems drops the ones switched off. */
 export const NAV_ITEMS = [
-  { href: "/tabs", label: "Home", Icon: IconHome, match: (p: string) => p.startsWith("/tabs"), primary: true },
+  { href: "/tabs", label: "Home", Icon: IconTalos, match: (p: string) => p.startsWith("/tabs"), primary: true },
   { href: "/chat", label: "Chat", Icon: IconChat, match: (p: string) => p === "/chat" },
   { href: "/workout", label: "Workout", Icon: IconDumbbell, match: (p: string) => p.startsWith("/workout") },
   { href: "/watch", label: "Watch", Icon: IconEye, match: (p: string) => p.startsWith("/watch") },

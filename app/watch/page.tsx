@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { Sheet } from "@/components/FormSheet";
 import { IconChevron, IconList } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
-import { Fab, ScreenHeader } from "@/components/ui";
+import { Fab } from "@/components/ui";
 import { DeleteSourceSheet } from "@/components/watch/DeleteSourceSheet";
 import { KIND_LABELS, SourceForm } from "@/components/watch/SourceForm";
 import { newSource } from "@/components/watch/newSource";
@@ -76,7 +76,7 @@ export default function WatchPage() {
   if (!data || owner === null) {
     return failed ? (
       <main className="screen">
-        <ScreenHeader title="WATCH" brand />
+        <h1 className="visually-hidden">Watch</h1>
         <p role="alert" className="muted">
           Failed.{" "}
           <button type="button" className="btn btn-sm" onClick={reload}>
@@ -108,15 +108,15 @@ export default function WatchPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader
-        title="WATCH"
-        brand
-        right={data.length > 0 && (
+      <h1 className="visually-hidden">Watch</h1>
+      {/* The only way into the list, so it outlives the header that used to hold it. */}
+      {data.length > 0 && (
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>
           <button type="button" className="icon-btn" aria-label="What's on Watch" onClick={() => setListing(true)}>
             <IconList />
           </button>
-        )}
-      />
+        </div>
+      )}
       {watchOn === false && (
         <p className="muted">
           Watch is off, so it&apos;s not in the bottom bar. Everything you added is kept.{" "}

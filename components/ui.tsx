@@ -1,14 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useContext, type CSSProperties, type ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { GroupHostContext } from "@/lib/GroupHostContext";
 import { IconBack, IconPlus } from "./Icons";
-import { TalosAvatar } from "./TalosAvatar";
 
 export function ScreenHeader({
-  title, back, right, brand, stickyBack,
+  title, back, right, stickyBack,
 }: {
   /** Left out where the page's own content heads it, leaving just the back arrow. */
   title?: string;
@@ -16,9 +15,6 @@ export function ScreenHeader({
   /** Keeps the back button pinned on screen while the page scrolls (long reading pages). */
   stickyBack?: boolean;
   right?: ReactNode;
-  /** The hologram lockup: Talos beside the title in the shimmering wordmark, instead of metal.
-      "icon" shows Talos alone, with the title kept for screen readers only. */
-  brand?: boolean | "icon";
 }) {
   const group = useContext(GroupHostContext);
   if (group) {
@@ -42,25 +38,7 @@ export function ScreenHeader({
           <IconBack />
         </Link>
       )}
-      {brand && title ? (
-        <>
-          {/* Balances a right-side control so the lockup stays centered. */}
-          {right && !back && <span className="header-spacer" aria-hidden />}
-          {brand === "icon" ? (
-            <div className="talos-lockup talos-lockup-icon">
-              <TalosAvatar size={44} />
-              <h1 className="visually-hidden">{title}</h1>
-            </div>
-          ) : (
-            <div className="talos-lockup" style={{ "--len": title.length, "--sides": right || back ? 1 : 0 } as CSSProperties}>
-              <TalosAvatar size={44} />
-              <h1 className="brand wordmark holo-text">{title}</h1>
-            </div>
-          )}
-        </>
-      ) : (
-        title && <h1>{title}</h1>
-      )}
+      {title && <h1>{title}</h1>}
       {right}
     </header>
   );

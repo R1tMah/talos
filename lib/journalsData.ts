@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Json } from "./database.types";
 import type { CustomJournal } from "./journals";
+import { lastKnown } from "./lastKnown";
 import { announceWrite, dataChanged, useDataChanged } from "./undo";
+import { useLastKnownRead } from "./useLastKnownRead";
 
 export type JournalWrite =
   | { status: "saved"; row: CustomJournal }
@@ -12,25 +14,24 @@ export type JournalWrite =
   | { status: "conflict" | "reserved" | "invalid"; detail: string }
   | { status: "not_found" | "failed" };
 
-/** Live custom journals for the signed-in user, in position order. */
+const store = lastKnown<CustomJournal[]>("talos.cache.journals", { version: 1 });
+
+/** Live custom journals for the signed-in user, in position order, starting from the last known list (lib/lastKnown.ts). */
 export function useJournals() {
-  const [rows, setRows] = useState<CustomJournal[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { data: rows, failed, run } = useLastKnownRead(store);
 
   const reload = useCallback(async () => {
-    const { data, error } = await createClient()
-      .from("journals")
-      .select("id, name")
-      .is("deleted_at", null)
-      .order("position")
-      .order("id");
-    if (error) {
-      setFailed(true);
-      return;
-    }
-    setFailed(false);
-    setRows(data);
-  }, []);
+    await run(async () => {
+      const { data, error } = await createClient()
+        .from("journals")
+        .select("id, name")
+        .is("deleted_at", null)
+        .order("position")
+        .order("id");
+      if (error) throw error;
+      return data;
+    });
+  }, [run]);
 
   useDataChanged(reload);
 

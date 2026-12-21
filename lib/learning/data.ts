@@ -6,9 +6,11 @@
 // Dates shown are computed here from the cadence and today (lib/learning/schedule.ts), so
 // a missed day shows up shifted even before the server next rewrites scheduled_date.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { daysBetween, logicalToday, toISO } from "@/lib/date";
+import { lastKnown } from "@/lib/lastKnown";
+import { useLastKnownRead } from "@/lib/useLastKnownRead";
 import { scheduleModules } from "./schedule";
 import { toCurriculum, toModule, type Curriculum, type LearningModule, type TutorEvent, type TutorMessage } from "./types";
 
@@ -47,22 +49,30 @@ export function viewOf(c: Curriculum, mods: LearningModule[], today = logicalTod
   };
 }
 
-/** Every curriculum (not deleted), newest first, with its modules. Polls while one is being built. */
+// Bump the version whenever Curriculum or LearningModule changes shape.
+const store = lastKnown<{ curriculums: Curriculum[]; modules: LearningModule[] }>("talos.cache.curriculums", { version: 1 });
+
+/**
+ * Every curriculum (not deleted), newest first, with its modules, starting from the last known
+ * ones (lib/lastKnown.ts; not kept when they're too large). Polls while one is being built.
+ */
 export function useCurriculums() {
-  const [rows, setRows] = useState<CurriculumView[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  // The rows as read, not the views: a view's dates come from today, which may have moved on since.
+  const { data: read, failed, run } = useLastKnownRead(store);
+  const today = logicalToday();
+  const rows = useMemo(() => (read ? read.curriculums.map((c) => viewOf(c, read.modules, today)) : null), [read, today]);
 
   const reload = useCallback(async () => {
-    const db = createClient();
-    const [cur, mods] = await Promise.all([
-      db.from("curriculums").select("*").is("deleted_at", null).order("created_at", { ascending: false }),
-      db.from("curriculum_modules").select("*").order("position"),
-    ]);
-    if (cur.error || mods.error) return setFailed(true);
-    setFailed(false);
-    const modules = mods.data.map(toModule);
-    setRows(cur.data.map((c) => viewOf(toCurriculum(c), modules)));
-  }, []);
+    await run(async () => {
+      const db = createClient();
+      const [cur, mods] = await Promise.all([
+        db.from("curriculums").select("*").is("deleted_at", null).order("created_at", { ascending: false }),
+        db.from("curriculum_modules").select("*").order("position"),
+      ]);
+      if (cur.error || mods.error) throw cur.error ?? mods.error;
+      return { curriculums: cur.data.map(toCurriculum), modules: mods.data.map(toModule) };
+    });
+  }, [run]);
 
   useEffect(() => {
     reload();

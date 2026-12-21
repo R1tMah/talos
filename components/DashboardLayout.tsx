@@ -4,6 +4,7 @@ import { cloneElement, isValidElement, useEffect, useState, type ReactElement, t
 import { dashboardSections } from "@/lib/dashboardSections";
 import { customJournalOf } from "@/lib/customJournalCard";
 import { groupableCard } from "@/lib/groupableCards";
+import { useHomeTiming } from "@/lib/useHomeTiming";
 import { useSeedGroups } from "@/lib/useSeedGroups";
 import { hiddenTrackerMenu } from "@/lib/hiddenTrackerMenu";
 import { groupIdOf } from "@/lib/groupIdOf";
@@ -39,7 +40,7 @@ type Sheet = { group?: TrackerGroup; members: string[] } | { stats: string };
  * one step further in, behind More options (simpleCardMenu), and a group's ⋯ menu can take one
  * tracker out without the group sheet.
  */
-export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed, reloadGroups, customJournalIds, groupCardData, seed, ready, titleOf, archiveTabOf, renderHidden, hosted }: {
+export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed, reloadGroups, customJournalIds, groupCardData, seed, fresh, ready, titleOf, archiveTabOf, renderHidden, hosted }: {
   dash: DashboardDraftState;
   daily: ReactNode[];
   occasional: ReactNode[];
@@ -53,6 +54,8 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
   groupCardData: GroupCardData;
   /** What the first-load grouping waits for and uses (lib/seedGroups.ts); `off` never runs it. */
   seed: { ready: boolean; canHave: (card: string) => boolean; off?: boolean };
+  /** Every read Home waits on has answered this visit (the staging timing line, lib/useHomeTiming.ts). */
+  fresh: boolean;
   ready: boolean;
   titleOf: (card: string) => string;
   /** The tracker a card's Archive action archives, or null for a card that can't be archived. */
@@ -74,7 +77,9 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
     if (open) edit(start);
   }, [open, start, edit]);
 
-  if ((!dash.order && !dash.orderFailed) || (!groups && !groupsFailed) || (!dash.orderFailed && !groupsFailed && seeding.pending)) return <div role="status">Loading dashboard…</div>;
+  const loading = (!dash.order && !dash.orderFailed) || (!groups && !groupsFailed) || (!dash.orderFailed && !groupsFailed && seeding.pending);
+  useHomeTiming({ on: !hosted, drawn: !loading, fresh: fresh && !seeding.pending, warm: !!dash.order && !dash.fresh, seeding: seeding.pending });
+  if (loading) return <div role="status">Loading dashboard…</div>;
 
   const byId = new Map<string, ReactElement<CardProps>>();
   function collect(cards: ReactNode[]) {

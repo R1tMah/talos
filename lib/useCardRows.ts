@@ -33,7 +33,7 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
  */
 export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null; shown: (k: TabKey) => boolean; chessKey: string | undefined | null }) {
   // Every card reads Supabase through one round of queries (lib/homeStats.ts).
-  const { data: stats, failed } = useHomeStats();
+  const { data: stats, failed, fresh: statsFresh } = useHomeStats();
   const w = stats?.weight;
   const n = stats?.nutrition;
   const ap = stats?.applications;
@@ -180,7 +180,7 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
 
 
   return {
-    rowsByCard, stats, failed, pending, liftoff, longTerm, letters, lettersRead, learning, due,
+    rowsByCard, stats, failed, statsFresh, pending, liftoff, longTerm, letters, lettersRead, learning, due,
     recs, recPending, recDone, chess, chessToday, mocks, graded, customJournals, customJournalRows, journalsFailed,
   };
 }

@@ -41,7 +41,7 @@ const store = lastKnown<{ day: string; stats: HomeStats }>("talos.cache.homeStat
 
 /** HomeStats for the logical day, starting from the last known answer (lib/lastKnown.ts) when it's from today. */
 export function useHomeStats() {
-  const { data: known, failed, run } = useLastKnownRead(store);
+  const { data: known, failed, fresh, run } = useLastKnownRead(store);
   const today = logicalToday();
 
   const reload = useCallback(() => run(async () => {
@@ -143,5 +143,5 @@ export function useHomeStats() {
     void reload();
   }, [reload]);
 
-  return { data: known?.day === today ? known.stats : null, failed };
+  return { data: known?.day === today ? known.stats : null, failed, fresh };
 }

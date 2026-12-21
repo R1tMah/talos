@@ -83,7 +83,7 @@ describe("onboardingRedirect", () => {
   it("routes an in-flight first_log row out of /onboarding and leaves Chat alone", () => {
     expect(onboardingRedirect(at("first_log", "chat"), "/")).toBeNull();
     expect(onboardingRedirect(at("first_log", "connector"), "/")).toBeNull();
-    expect(onboardingRedirect(at("first_log"), "/onboarding")).toBe("/");
+    expect(onboardingRedirect(at("first_log"), "/onboarding")).toBe("/tabs");
   });
   it("leaves other screens alone mid-onboarding", () => {
     expect(onboardingRedirect(at("season"), "/settings/tabs")).toBeNull();
@@ -95,7 +95,7 @@ describe("onboardingRedirect", () => {
   });
   it("never shows onboarding once done", () => {
     expect(onboardingRedirect(at("done"), "/")).toBeNull();
-    expect(onboardingRedirect(at("done"), "/onboarding")).toBe("/");
+    expect(onboardingRedirect(at("done"), "/onboarding")).toBe("/tabs");
     expect(onboardingRedirect(at("done"), "/onboarding/connector")).toBeNull();
   });
 });

@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Json } from "./database.types";
+import { lastKnown } from "./lastKnown";
 import { announceWrite, dataChanged, useDataChanged } from "./undo";
+import { useLastKnownRead } from "./useLastKnownRead";
 
 /** A general reminder: the owner's own words and an optional due date. */
 export interface GeneralReminder {
@@ -45,32 +47,30 @@ export interface LongTermReminder extends GeneralReminder {
   surfaced: boolean; // its day has come: it's on the TALOS banner now
 }
 
-/** Every open long-term reminder, shown on TALOS yet or not, soonest "show from" first. */
+// Bump the version whenever LongTermReminder changes shape.
+const longTermStore = lastKnown<LongTermReminder[]>("talos.cache.longTermReminders", { version: 1 });
+
+/** Every open long-term reminder, shown on TALOS yet or not, soonest "show from" first; the last known list (lib/lastKnown.ts) until the read lands. */
 export function useLongTermReminders(enabled = true) {
-  const [rows, setRows] = useState<LongTermReminder[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { data: rows, failed, run } = useLastKnownRead(longTermStore);
 
   const reload = useCallback(async () => {
     if (!enabled) return;
-    const res = await createClient().from("open_long_term_reminders").select("*");
-    if (res.error) {
-      setFailed(true);
-      return;
-    }
-    setFailed(false);
-    setRows(
-      res.data.map((r) => ({
+    await run(async () => {
+      const res = await createClient().from("open_long_term_reminders").select("*");
+      if (res.error) throw res.error;
+      return res.data.map((r) => ({
         id: r.id!, body: r.body!, due: r.due_date, surface: r.surface_date!, surfaced: !!r.surfaced, noted: r.noted_date!, created: r.created_at!,
-      })),
-    );
-  }, [enabled]);
+      }));
+    });
+  }, [enabled, run]);
 
   useDataChanged(reload);
   useEffect(() => {
     reload();
   }, [reload]);
 
-  return { rows, failed, reload };
+  return { rows: enabled ? rows : null, failed, reload };
 }
 
 function parse(res: { data: Json | null; error: unknown }): GeneralReminderResult {

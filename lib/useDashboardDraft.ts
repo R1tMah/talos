@@ -25,12 +25,16 @@ import type { GroupValues } from "./useGroupActions";
  * trackers) into a draft, or, given `start`, the draft that turns the saved layout into (onboarding
  * opens on the trackers picked for this user); every operation changes only the draft; `done()` saves it all in one
  * transaction (save_dashboard_layout) and `cancel()` drops it. `view` is what Home shows: the draft
- * while editing, the saved layout otherwise (null until order, groups and archive have loaded).
- * The dashboard order is loaded here; `order`, `orderFailed` and `replaceOrder` are for the
- * first-load grouping, which saves outside an edit.
+ * while editing, the saved layout otherwise (null until order, groups and archive are known; the
+ * last known ones count, lib/lastKnown.ts). `saved`, which an edit starts from, waits for this
+ * visit's reads of the order and groups, so an edit never saves on top of an old layout.
+ * The dashboard order is loaded here; `order`, `orderFailed`, `fresh` and `replaceOrder` are for
+ * the first-load grouping, which saves outside an edit and so waits for `fresh` too.
  */
-export function useDashboardDraft({ groups, reloadGroups, archived, reloadArchived, homeCards, replaceHomeCards, customJournalIds }: {
+export function useDashboardDraft({ groups, groupsFresh, reloadGroups, archived, reloadArchived, homeCards, replaceHomeCards, customJournalIds }: {
   groups: TrackerGroup[] | null;
+  /** Whether `groups` came from a read on this visit, not only from what this device remembered. */
+  groupsFresh: boolean;
   reloadGroups: () => Promise<boolean>;
   archived: ReadonlySet<string> | null;
   reloadArchived: () => Promise<void>;
@@ -39,16 +43,18 @@ export function useDashboardDraft({ groups, reloadGroups, archived, reloadArchiv
   replaceHomeCards: (config: CardConfig) => void;
   customJournalIds: readonly string[];
 }) {
-  const { order, failed: orderFailed, replace: replaceOrder } = useDashboardOrder();
+  const { order, failed: orderFailed, fresh: orderFresh, replace: replaceOrder } = useDashboardOrder({ cached: true });
+  const fresh = orderFresh && groupsFresh;
   // `start` is the draft as it opened, which `dirty` compares with: changes made in the session, not
   // the ones it opened with. `base` is what's saved, which Done compares with.
   const [session, setSession] = useState<{ base: DashboardDraft; start: DashboardDraft; draft: DashboardDraft } | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
 
-  const saved = useMemo<DashboardDraft | null>(() => (order && groups && archived
+  const shown = useMemo<DashboardDraft | null>(() => (order && groups && archived
     ? { order, groups, homeCards, archived: [...archived].sort() }
     : null), [order, groups, archived, homeCards]);
+  const saved = fresh ? shown : null;
 
   const change = useCallback((op: (d: DashboardDraft) => DashboardDraft) => {
     setSession((s) => s && { ...s, draft: op(s.draft) });
@@ -95,9 +101,9 @@ export function useDashboardDraft({ groups, reloadGroups, archived, reloadArchiv
 
   const draft = session?.draft ?? null;
   return {
-    order, orderFailed, replaceOrder,
+    order, orderFailed, fresh, replaceOrder,
     saved,
-    view: draft ?? saved,
+    view: draft ?? shown,
     draft,
     editing: !!session,
     dirty: !!session && dashboardDraftChanges(session.start, session.draft) !== null,

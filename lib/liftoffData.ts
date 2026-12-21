@@ -4,8 +4,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
+import { lastKnown } from "./lastKnown";
 import type { LiftSet } from "./liftoff";
 import { useDataChanged } from "./undo";
+import { useLastKnownRead } from "./useLastKnownRead";
 
 const PAGE = 1000; // PostgREST returns at most this many rows per request
 
@@ -48,26 +50,32 @@ export function useWorkoutLog() {
   return { sets, failed, reload };
 }
 
-/** For the Lifts card: workouts this week (by session) and the latest one. Two small queries, not every set. */
+// Bump the version whenever the summary changes shape.
+const summaryStore = lastKnown<{ weekFrom: string; week: number; last: { workout: string; date: string } | null }>("talos.cache.liftsSummary", { version: 1 });
+
+/**
+ * For the Lifts card: workouts this week (by session) and the latest one. Two small queries, not
+ * every set. The last known answer for the same week (lib/lastKnown.ts) shows until they land.
+ */
 export function useLiftsSummary(weekFrom: string) {
-  const [v, setV] = useState<{ week: number; last: { workout: string; date: string } | null } | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { data: known, failed, run } = useLastKnownRead(summaryStore);
   const load = useCallback(async () => {
-    const db = createClient();
-    const [week, last] = await Promise.all([
-      db.from("workout_log").select("started, workout_name").is("deleted_at", null).gte("logical_date", weekFrom),
-      db.from("workout_log").select("logical_date, workout_name").is("deleted_at", null).order("logical_date", { ascending: false }).order("started", { ascending: false }).limit(1),
-    ]);
-    if (week.error || last.error) return setFailed(true);
-    setFailed(false);
-    const n = new Set(week.data.map((r) => `${r.started}\u0000${r.workout_name}`)).size;
-    setV({ week: n, last: last.data[0] ? { workout: last.data[0].workout_name, date: last.data[0].logical_date } : null });
-  }, [weekFrom]);
+    await run(async () => {
+      const db = createClient();
+      const [week, last] = await Promise.all([
+        db.from("workout_log").select("started, workout_name").is("deleted_at", null).gte("logical_date", weekFrom),
+        db.from("workout_log").select("logical_date, workout_name").is("deleted_at", null).order("logical_date", { ascending: false }).order("started", { ascending: false }).limit(1),
+      ]);
+      if (week.error || last.error) throw week.error ?? last.error;
+      const n = new Set(week.data.map((r) => `${r.started}\u0000${r.workout_name}`)).size;
+      return { weekFrom, week: n, last: last.data[0] ? { workout: last.data[0].workout_name, date: last.data[0].logical_date } : null };
+    });
+  }, [weekFrom, run]);
   useDataChanged(load);
   useEffect(() => {
     load();
   }, [load]);
-  return { data: v, failed };
+  return { data: known?.weekFrom === weekFrom ? { week: known.week, last: known.last } : null, failed };
 }
 
 /** How many of these workouts (by start time) are already imported: the preview's "replaces". */

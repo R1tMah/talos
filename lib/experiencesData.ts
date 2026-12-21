@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Json } from "./database.types";
 import type { Experience } from "./experiences";
+import { lastKnown } from "./lastKnown";
 import { announceWrite, useDataChanged } from "./undo";
+import { useLastKnownRead } from "./useLastKnownRead";
 
 export type WriteResult = { status: "saved"; id?: string } | { status: "conflict"; title: string } | { status: "not_found" } | { status: "failed" };
 
@@ -20,18 +22,24 @@ const toExperience = (r: Record<string, unknown>): Experience => ({
   rating: r.rating == null ? null : Number(r.rating),
 });
 
-/** Every live item: pending newest first, completed by when they were done (newest first). Reloads after any write or undo. */
+// Bump the version whenever Experience changes shape.
+const store = lastKnown<Experience[]>("talos.cache.experiences", { version: 1 });
+
+/**
+ * Every live item: pending newest first, completed by when they were done (newest first). Starts
+ * from the last known list (lib/lastKnown.ts) and reloads after any write or undo.
+ */
 export function useExperiences() {
-  const [rows, setRows] = useState<Experience[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { data: rows, failed, run } = useLastKnownRead(store);
 
   const reload = useCallback(async () => {
-    const res = await createClient().from("life_experiences").select("*").is("deleted_at", null)
-      .order("completed_at", { ascending: false, nullsFirst: true }).order("created_at", { ascending: false });
-    if (res.error) return setFailed(true);
-    setFailed(false);
-    setRows(res.data.map(toExperience));
-  }, []);
+    await run(async () => {
+      const res = await createClient().from("life_experiences").select("*").is("deleted_at", null)
+        .order("completed_at", { ascending: false, nullsFirst: true }).order("created_at", { ascending: false });
+      if (res.error) throw res.error;
+      return res.data.map(toExperience);
+    });
+  }, [run]);
 
   useDataChanged(reload);
   useEffect(() => {

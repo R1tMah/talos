@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { IconChevron } from "@/components/Icons";
 import { SettingsRow } from "@/components/SettingsRow";
-import { PageSkeleton } from "@/components/Skeleton";
 import { accountFromClaims, type AccountInfo } from "@/lib/account/accountFromClaims";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { fmtNum } from "@/lib/date";
@@ -53,22 +52,6 @@ export default function SettingsPage() {
     }
   }, []);
 
-  if (!data) {
-    return failed ? (
-      <main className="screen">
-        <h1 className="visually-hidden">Settings</h1>
-        <p role="alert" className="muted">
-          Failed.{" "}
-          <button type="button" className="btn btn-sm" onClick={reload}>
-            Retry
-          </button>
-        </p>
-      </main>
-    ) : (
-      <PageSkeleton />
-    );
-  }
-
   const tabsValue = archived
     ? `${pickable.filter((k) => !archived.has(k)).length} shown · ${pickable.filter((k) => archived.has(k)).length} hidden`
     : archivedFailed
@@ -93,13 +76,20 @@ export default function SettingsPage() {
         </Link>
       </div>
 
+      {failed && (
+        <p role="alert" className="muted">
+          Some settings values couldn’t load.{" "}
+          <button type="button" className="btn btn-sm" onClick={reload}>Retry</button>
+        </p>
+      )}
+
       <div className="card list">
-        <SettingsRow label="Targets" value={`${fmtNum(data.targets.calories)} kcal · ${data.targets.protein} g`} href="/settings/targets" />
+        <SettingsRow label="Targets" value={data ? `${fmtNum(data.targets.calories)} kcal · ${data.targets.protein} g` : undefined} href="/settings/targets" />
         <SettingsRow label="Health setup" href="/settings/health" />
-        {FLAGS.workout && <SettingsRow label="Workout" value={`${data.restSeconds} s`} href="/settings/workout" />}
-        <SettingsRow label="Logging" value={`${data.savedMeals} meals`} href="/settings/logging" />
+        {FLAGS.workout && <SettingsRow label="Workout" value={data ? `${data.restSeconds} s` : undefined} href="/settings/workout" />}
+        <SettingsRow label="Logging" value={data ? `${data.savedMeals} ${data.savedMeals === 1 ? "meal" : "meals"}` : undefined} href="/settings/logging" />
         <SettingsRow label="Trackers" value={tabsValue} href="/settings/tabs" />
-        <SettingsRow label="End of day" value={hourLabel(data.eodFromHour)} href="/settings/eod" />
+        <SettingsRow label="End of day" value={data ? hourLabel(data.eodFromHour) : undefined} href="/settings/eod" />
       </div>
 
       <div className="card list">
@@ -110,7 +100,7 @@ export default function SettingsPage() {
         />
         <SettingsRow label="Notifications" href="/settings/notifications" />
         <SettingsRow label="Weekly email" value={weeklyOn ?? undefined} href="/settings/weekly-email" />
-        <SettingsRow label="Features" value={data.chessUsername || undefined} href="/settings/features" />
+        <SettingsRow label="Features" value={data?.chessUsername || undefined} href="/settings/features" />
         {canHaveWatch(owner, FLAGS.betaWatch) && <SettingsRow label="Watch" href="/settings/watch" />}
         <SettingsRow label="Integrations" href="/settings/integrations" />
         <SettingsRow label="Applications" href="/settings/applications" />

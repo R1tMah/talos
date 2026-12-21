@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   owner: null as boolean | null,
+  directoryRead: "loaded" as "loaded" | "loading" | "failed",
   features: new Set<string>(),
   archived: new Set<string>(["chess", "talos", "learning", "behavioral"]),
 }));
@@ -23,11 +24,11 @@ vi.mock("@/lib/ai/useAiOff", () => ({ useAiOff: () => false }));
 vi.mock("@/lib/settingsData", () => ({
   settingsApi: {},
   useSettings: () => ({
-    data: {
+    data: state.directoryRead !== "loaded" ? null : {
       targets: { calories: 2200, protein: 180 }, restSeconds: 90, plans: [], savedMeals: 0, contextBlurb: "",
       confidence: 0.9, timezone: "America/New_York", chessUsername: null, eodFromHour: 22,
     },
-    failed: false,
+    failed: state.directoryRead === "failed",
     reload: async () => {},
   }),
 }));
@@ -82,6 +83,7 @@ const render = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStati
 
 beforeEach(() => {
   state.owner = false;
+  state.directoryRead = "loaded";
   state.features = new Set();
   state.archived = new Set(["chess", "talos", "learning", "behavioral"]);
 });
@@ -107,6 +109,16 @@ describe("1 & 2. Settings multi-page sections, Advanced, and About Talos", () =>
         expect(adv).toContain(label);
       }
     }
+  });
+
+  it.each(["loading", "failed"] as const)("keeps directory links available when values are %s", (read) => {
+    state.directoryRead = read;
+    const html = render(createElement(SettingsPage));
+    for (const href of ["/settings/account", "/settings/logging", "/settings/appearance", "/settings/help", "/settings/data"]) {
+      expect(html).toContain(`href="${href}"`);
+    }
+    expect(html).not.toContain("kcal");
+    expect(html.includes(">Retry<")).toBe(read === "failed");
   });
 
   it("puts About Talos inside Advanced for non-owners, and keeps it in Talos for the owner", () => {

@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ResumeTab } from "@/components/resume/ResumeTab";
 import { legacyHref } from "@/lib/legacyHref";
+
+export const metadata: Metadata = { title: "Resume · TALOS" };
 
 // The old ?tab=bank|templates|files (and ?section=) addresses land on those screens.
 export default async function Page({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {

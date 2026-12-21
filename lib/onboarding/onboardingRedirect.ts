@@ -9,7 +9,8 @@ import type { OnboardingState } from "./types";
  */
 export function onboardingRedirect(state: Pick<OnboardingState, "step" | "path">, pathname: string): string | null {
   if (state.step === "install" || state.step === "signup") return null; // signed out: the proxy has it
-  if (state.step === "done" || state.step === "first_log") return pathname === "/onboarding" ? "/" : null;
+  // Straight to Home: "/" would only redirect there, one more round trip on the way out of setup.
+  if (state.step === "done" || state.step === "first_log") return pathname === "/onboarding" ? "/tabs" : null;
   if (pathname !== "/" && pathname !== "/tabs") return null;
   return "/onboarding";
 }

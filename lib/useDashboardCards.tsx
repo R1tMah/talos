@@ -50,7 +50,7 @@ export function useDashboardCards() {
   const shown = (k: TabKey) => !!archived && tabShown(k, archived, owner);
   const reads = useCardRows({ owner, shown, chessKey });
   const {
-    rowsByCard: ownRows, stats, pending, liftoff, longTerm, letters, lettersRead, learning, due,
+    rowsByCard: ownRows, stats, failed: statsFailed, statsFresh, pending, liftoff, longTerm, letters, lettersRead, learning, due,
     recs, recPending, recDone, chess, chessToday, mocks, graded, customJournals, customJournalRows, journalsFailed,
   } = reads;
   // Onboarding's examples stand in for an empty card's numbers, for display only (lib/examples).
@@ -219,6 +219,8 @@ export function useDashboardCards() {
       customJournalIds,
       groupCardData,
       seed: { ready: owner !== null && (customJournalRows !== null || journalsFailed), canHave },
+      /** This visit's reads of the layout, the stat picks and the stats have answered (or the stats failed). */
+      fresh: dash.fresh && cardsFresh && (statsFresh || statsFailed),
       titleOf: (id: string) => cardTitles.get(id) ?? groupableCard(id)?.title ?? customJournals.find((j) => customJournalCard(j.id) === id)?.name ?? id,
       archiveTabOf: (id: string) => {
         const t = archivableTab(groupableCard(id)?.tab ?? "");

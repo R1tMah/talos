@@ -21,6 +21,7 @@ const hubOf = (store: OnboardingStore) => {
 /**
  * This user's onboarding state (null until read), and refresh() to reread it after a change.
  * refreshWith(apply) also makes the caller's own changes in the same render as the new state.
+ * publish(s) hands everyone a state the caller has just saved, without reading it again.
  */
 export function useOnboardingState(enabled = true) {
   const { store } = useOnboardingActions();
@@ -50,6 +51,12 @@ export function useOnboardingState(enabled = true) {
     return s;
   }, [store]);
   const refresh = useCallback(() => refreshWith(), [refreshWith]);
+  // A state this screen has just saved, shown everywhere at once without a reread.
+  const publish = useCallback((s: OnboardingState) => {
+    const hub = hubOf(store);
+    hub.current = Promise.resolve(s);
+    hub.listeners.forEach((l) => l(s));
+  }, [store]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -60,5 +67,5 @@ export function useOnboardingState(enabled = true) {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [enabled, refresh]);
 
-  return { state, refresh, refreshWith };
+  return { state, refresh, refreshWith, publish };
 }

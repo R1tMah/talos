@@ -48,7 +48,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
 }) {
   const router = useRouter();
   const { preview, store, setTimezone } = useOnboardingActions();
-  const { state, refresh, refreshWith } = useOnboardingState();
+  const { state, refresh, refreshWith, publish } = useOnboardingState();
   const [kind, setKind] = useState<DeviceKind | null>(initialKind);
   // The follow-up and Season form share their preceding screen’s stored step.
   const [healthFocusScreen, setHealthFocusScreen] = useState(initialScreen === "health_focus");
@@ -89,8 +89,8 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
     if (state?.step === "done" && !preview) router.replace("/tabs");
   }, [state?.step, router, preview]);
 
-  // Finishing goes to Home (/tabs), and only rereads the state once this page is gone: rereading
-  // on /onboarding would send a done user through the gate redirect at the same time.
+  // Finishing goes to Home (/tabs) with done published (finish), and confirms it with a reread
+  // once this page is gone.
   useEffect(() => () => {
     if (finished.current) refresh();
   }, [refresh]);
@@ -168,8 +168,11 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
       setLeaving(true);
       await new Promise((r) => setTimeout(r, 240));
     }
-    if (preview) onExit?.();
-    else router.replace("/tabs");
+    if (preview) return onExit?.();
+    // The gate (root layout) still holds the step it last read, and on /tabs that sends a
+    // mid-setup user back here: Home would mount, bounce to /onboarding and come back.
+    publish({ ...state, step: "done" });
+    router.replace("/tabs");
   };
   const advance = () => go(screens[at + 1] ?? "done");
   const healthFocusDone = (focus: HealthFocus[]) => {

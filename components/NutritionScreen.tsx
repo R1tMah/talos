@@ -17,7 +17,7 @@ import { NutritionTabs } from "@/components/nutrition/NutritionTabs";
 import { TrendsView } from "@/components/nutrition/TrendsView";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader } from "@/components/ui";
-import { fmtDay, logicalToday, weekStart } from "@/lib/date";
+import { fmtDay, fmtNum, logicalToday, weekStart } from "@/lib/date";
 import { canScanLabel } from "@/lib/nutrition/canScanLabel";
 import { catalogFoodName } from "@/lib/nutrition/catalogFoodName";
 import { catalogServings } from "@/lib/nutrition/catalogServings";
@@ -147,6 +147,7 @@ const mealOf = (v: Record<string, unknown>): MealInput => ({
 
 export type SheetState =
   | { kind: "choose" }
+  | { kind: "entryDetails" | "entryOptions" | "entryDelete"; row: LogEntry }
   /** `values`: what was typed, coming back from catalogSave. */
   | { kind: "catalog"; food: CatalogFood; values?: Values }
   | { kind: "catalogSave"; food: CatalogFood; values: Values }
@@ -160,7 +161,7 @@ export type SheetState =
   | { kind: "mealHub"; meal: Meal }
   | { kind: "ingredients"; meal: Meal }
   | { kind: "meal"; row?: Meal }
-  | { kind: "food"; row?: Food };
+  | { kind: "food"; row?: Food; fromEntry?: LogEntry };
 
 /**
  * Nutrition: Food log, Food library and Trends, as tabs over one set of data and sheets. On its
@@ -380,7 +381,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
 
       <div role="tabpanel" id={`nutrition-${current}-panel`} aria-labelledby={`nutrition-${current}-tab`} className="nutrition-panel">
         {current === "log" && (
-          <FoodLogView data={data} date={date} today={today} onDate={setDate} targets={shownTargets} open={setSheet} openAddFood={openAddFood} run={run} canScan={canScan} />
+          <FoodLogView data={data} date={date} today={today} onDate={setDate} targets={shownTargets} open={setSheet} openAddFood={openAddFood} canScan={canScan} />
         )}
         {current === "library" && <FoodLibraryView meals={meals} foods={foods} recent={recentLog} show={show} onShow={setShow} open={setSheet} />}
         {current === "trends" && (
@@ -489,6 +490,43 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
           />
         );
       })()}
+
+      {(sheet?.kind === "entryDetails" || sheet?.kind === "entryOptions") && (() => {
+        const { row } = sheet;
+        return (
+          <Sheet title={sheet.kind === "entryDetails" ? row.name : "Entry options"} onClose={() => setSheet(null)}>
+            <p className="sheet-intro">{entryDetails(row)}</p>
+            {sheet.kind === "entryDetails" && (
+              <p className="num">{[
+                `${fmtNum(row.cal)} kcal`,
+                `${grams(row.p)} g protein`,
+                row.carbs != null && `${grams(row.carbs)} g carbs`,
+                row.fat != null && `${grams(row.fat)} g fat`,
+              ].filter(Boolean).join(" · ")}</p>
+            )}
+            <div className="nl-entry-actions">
+              <button type="button" className="btn" autoFocus onClick={() => setSheet({ kind: row.portions == null ? "typed" : "portions", row })}>Edit entry</button>
+              {row.portions == null && row.foodId == null && row.source !== "saved_meal" && (
+                <button type="button" className="btn" onClick={() => setSheet({ kind: "food", fromEntry: row })}>Save for reuse</button>
+              )}
+              <button type="button" className="btn" onClick={() => setSheet({ kind: "entryDelete", row })}>Delete entry</button>
+            </div>
+          </Sheet>
+        );
+      })()}
+
+      {sheet?.kind === "entryDelete" && (
+        <Sheet title="Confirm delete" onClose={() => setSheet(null)}>
+          <p className="sheet-intro">Delete {sheet.row.name} from the food log?</p>
+          <div className="sheet-actions">
+            <button type="button" className="btn" autoFocus onClick={() => setSheet(null)}>Cancel</button>
+            <button type="button" className="btn btn-danger" onClick={() => {
+              void run(nutritionApi.removeEntry(sheet.row.id));
+              setSheet(null);
+            }}>Delete entry</button>
+          </div>
+        </Sheet>
+      )}
 
       {sheet?.kind === "typed" && (
         <FormSheet
@@ -616,12 +654,12 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
 
       {sheet?.kind === "food" && (
         <FormSheet
-          title={sheet.row ? "Edit food" : "Add food"}
+          title={sheet.row ? "Edit food" : sheet.fromEntry ? "Save for reuse" : "Add food"}
           intro={sheet.row && foodUsage(sheet.row.id, meals)}
           fields={FOOD_FIELDS}
           confirm={!!sheet.row}
           validate={checkFood}
-          initial={sheet.row ? { ...sheet.row, aliases: sheet.row.aliases.join(", ") } : { amount: 1, unit: "serving" }}
+          initial={sheet.row ? { ...sheet.row, aliases: sheet.row.aliases.join(", ") } : { ...sheet.fromEntry, amount: 1, unit: "serving" }}
           onClose={() => setSheet(null)}
           onDelete={sheet.row ? () => (run(nutritionApi.removeFood(sheet.row!.id)), setSheet(null)) : undefined}
           onSubmit={(v) => {

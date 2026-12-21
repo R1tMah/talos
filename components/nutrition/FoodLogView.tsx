@@ -9,11 +9,11 @@ import { FoodLogRow } from "@/components/nutrition/FoodLogRow";
 import { WeekSummary } from "@/components/nutrition/WeekSummary";
 import { dayTotals } from "@/lib/nutrition/dayTotals";
 import { weekSummary } from "@/lib/nutrition/weekSummary";
-import { nutritionApi, type NutritionData, type WriteResult } from "@/lib/nutritionData";
+import type { NutritionData } from "@/lib/nutritionData";
 
 /** Food log: the day's totals and the week so far, one Add food button, and the day's entries. */
 export function FoodLogView({
-  data, date, today, onDate, targets, open, openAddFood, run, canScan,
+  data, date, today, onDate, targets, open, openAddFood, canScan,
 }: {
   data: NutritionData;
   date: string;
@@ -23,7 +23,6 @@ export function FoodLogView({
   targets: { cal: number; p: number } | null;
   open: (s: SheetState) => void;
   openAddFood: () => void;
-  run: (write: Promise<WriteResult>, ok?: string) => Promise<void>;
   canScan: boolean;
 }) {
   const { entries, days } = data;
@@ -53,7 +52,7 @@ export function FoodLogView({
         {/* The label scan reads the photo with Claude: not while the user's AI is off. */}
         {canScan && (
           <LabelCameraInput className="btn nl-scan" label="Scan a nutrition label" onPhoto={(file) => open({ kind: "label", file })}>
-            <IconCamera size={18} /> Scan label
+            <IconCamera size={18} /> Scan nutrition label
           </LabelCameraInput>
         )}
       </div>
@@ -71,8 +70,8 @@ export function FoodLogView({
             <FoodLogRow
               key={e.id}
               entry={e}
-              onOpen={() => open(e.portions != null ? { kind: "portions", row: e } : { kind: "typed", row: e })}
-              onDelete={() => run(nutritionApi.removeEntry(e.id))}
+              onOpen={() => open({ kind: "entryDetails", row: e })}
+              onOptions={() => open({ kind: "entryOptions", row: e })}
             />
           ))}
         </ul>

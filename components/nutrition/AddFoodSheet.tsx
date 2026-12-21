@@ -20,7 +20,7 @@ import styles from "./AddFoodSheet.module.css";
 /**
  * Add food: one search over the user's foods, saved meals and one-offs logged before, plus the
  * USDA catalog, with recent and frequent items before anything is typed. Picking hands the item
- * to the shell, which opens its quantity sheet. Enter manually and Scan label stay in reach.
+ * to the shell, which opens its quantity sheet. Enter manually and Scan nutrition label stay in reach.
  */
 export function AddFoodSheet({
   foods, meals, library, oneOffs, canScan, onPick, onManual, onScan, onClose,
@@ -121,7 +121,7 @@ export function AddFoodSheet({
           <button type="button" className="btn" onClick={onManual}>Enter manually</button>
           {canScan && (
             <LabelCameraInput className="btn" label="Scan a nutrition label" onPhoto={onScan}>
-              <IconCamera size={18} /> Scan label
+              <IconCamera size={18} /> Scan nutrition label
             </LabelCameraInput>
           )}
         </div>

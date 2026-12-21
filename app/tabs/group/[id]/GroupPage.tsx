@@ -105,7 +105,7 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
           </Suspense>
         </GroupHostContext.Provider>
       ) : (
-        <main className="screen"><EmptyState text="Every tracker in this group is archived. Restore one from Hidden trackers on Home." /></main>
+        <main className="screen"><EmptyState text="Every tracker in this group is hidden. Show one from Hidden trackers on Home." /></main>
       )}
       {editing && (
         <GroupCardDataSource>

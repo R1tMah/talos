@@ -8,6 +8,7 @@ import { Reminders } from "@/components/Reminders";
 import { CurrentSeason } from "@/components/CurrentSeason";
 import { SeasonBanner } from "@/components/SeasonBanner";
 import { IconChat, IconChevron } from "@/components/Icons";
+import { useAiOff } from "@/lib/ai/useAiOff";
 import { pickKeyedRows } from "@/lib/homeCards";
 import { useDashboardCards } from "@/lib/useDashboardCards";
 import { useArrival } from "@/lib/onboarding/useArrival";
@@ -16,6 +17,7 @@ import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
 import { useSeasonSummary } from "@/lib/useSeasonSummary";
 
 export default function TabsPage() {
+  const aiOff = useAiOff() === true;
   const arrived = useArrival();
   const { archived, shown, cards, layout } = useDashboardCards();
   const seasonsRead = useSeasonSummary();
@@ -45,7 +47,7 @@ export default function TabsPage() {
       )}
       {showSeasonBanner && <SeasonBanner onDismissed={refreshOnboarding} />}
       <Link prefetch={false} className="btn btn-primary btn-block" href="/chat">
-        <IconChat size={20} /> Log with Chat
+        <IconChat size={20} /> {aiOff ? "Quick log" : "Log with Chat"}
       </Link>
       <Reminders />
       {shown("applications") && <ApplyReminders variant="banner" />}

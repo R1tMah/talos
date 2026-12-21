@@ -16,6 +16,7 @@ import { FoodLogView } from "@/components/nutrition/FoodLogView";
 import { NutritionTabs } from "@/components/nutrition/NutritionTabs";
 import { TrendsView } from "@/components/nutrition/TrendsView";
 import { PageSkeleton } from "@/components/Skeleton";
+import { LoadFailed } from "@/components/LoadFailed";
 import { ScreenHeader } from "@/components/ui";
 import { fmtDay, fmtNum, logicalToday, weekStart } from "@/lib/date";
 import { canScanLabel } from "@/lib/nutrition/canScanLabel";
@@ -231,12 +232,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
     return failed ? (
       <main className="screen">
         <ScreenHeader title="Nutrition" back="/tabs" />
-        <p role="alert" className="muted">
-          Couldn't load Nutrition.{" "}
-          <button type="button" className="btn btn-sm" onClick={reload}>
-            Retry
-          </button>
-        </p>
+        <LoadFailed message="Couldn’t load Nutrition." onRetry={reload} />
       </main>
     ) : (
       <PageSkeleton />
@@ -370,7 +366,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
 
   return (
     <main className="screen">
-      <ScreenHeader title="Nutrition" back="/tabs" right={<><ExportButton tab="nutrition" /><ArchiveButton tab="nutrition" /></>} />
+      <ScreenHeader title="Nutrition" back="/tabs" right={<><ArchiveButton tab="nutrition" /><ExportButton tab="nutrition" /></>} />
       <ArchivedBar tab="nutrition" />
       <NutritionTabs value={current} onChange={(to) => goTo(to)} />
       {notice && (

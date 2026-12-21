@@ -50,7 +50,7 @@ export default function ApiUsagePage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="API usage" back="/settings" />
+      <ScreenHeader title="API usage" back="/settings/advanced" />
       <ClaudeLimit />
       <div className="card pad" style={{ padding: "var(--s-2)" }}>
         <Segmented

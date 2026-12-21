@@ -11,8 +11,7 @@ export default function TermsPage() {
       <h1>Terms of service</h1>
       <p className="faint">Last updated October 23, 2026</p>
       <p>
-        TALOS is a personal app made for and used by its owner only. It isn&rsquo;t offered to the public, and there
-        is no way to sign up.
+        TALOS is a personal app that its owner also shares with invited users. You need an invitation to sign up.
       </p>
       <p>
         It is provided as is, without warranties of any kind. Information shown from outside sources (calendar

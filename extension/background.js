@@ -58,7 +58,7 @@ async function attachFrom(downloadId) {
   if (!target) return;
   const job = `${target.company}, ${target.role}`;
   const s = await settings();
-  if (!validToken(s.token)) return notify("Connect the extension in TALOS (Settings > Extension) to attach resumes.");
+  if (!validToken(s.token)) return notify("Connect the extension in TALOS (Settings > Integrations > Chrome add-on) to attach resumes.");
 
   let pdf;
   try {
@@ -79,7 +79,7 @@ async function attachFrom(downloadId) {
     return notify(`It isn't known whether the resume was attached to ${job}. Check it in TALOS.`);
   }
   const { http, data } = out;
-  if (http === 401) return notify("Token missing or revoked. Connect the extension again in TALOS Settings > Extension.");
+  if (http === 401) return notify("Token missing or revoked. Connect the extension again in TALOS Settings > Integrations > Chrome add-on.");
   switch (data.status) {
     case "saved":
       return notify(`Resume attached to ${job}${data.pdf_name ? ` as ${data.pdf_name}` : ""}.`, data.action_id || null);

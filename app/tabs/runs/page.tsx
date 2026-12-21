@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadFailed } from "@/components/LoadFailed";
 import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { useMemo, useState } from "react";
 import { DataTable } from "@/components/DataTable";
@@ -56,12 +57,7 @@ export default function RunsPage() {
     return failed ? (
       <main className="screen">
         <ScreenHeader title="Runs" back="/tabs" />
-        <p role="alert" className="muted">
-          Failed.{" "}
-          <button type="button" className="btn btn-sm" onClick={reload}>
-            Retry
-          </button>
-        </p>
+        <LoadFailed message="Couldn’t load Runs." onRetry={reload} />
       </main>
     ) : (
       <PageSkeleton />
@@ -83,7 +79,7 @@ export default function RunsPage() {
       <SummaryStrip
         items={[
           { label: "This week", value: mi(Math.round(weekMiles * 100) / 100), unit: "mi", sub: `${week.length} ${week.length === 1 ? "run" : "runs"}` },
-          { label: "Overall pace", value: totalMiles ? fmtDuration(totalSecs / totalMiles) : "–", unit: "/mi", sub: `${runs.length} runs` },
+          { label: "Overall pace", value: totalMiles ? fmtDuration(totalSecs / totalMiles) : "–", unit: totalMiles ? "/mi" : undefined, sub: `${runs.length} ${runs.length === 1 ? "run" : "runs"}` },
           { label: "Total", value: mi(Math.round(totalMiles * 100) / 100), unit: "mi" },
         ]}
       />

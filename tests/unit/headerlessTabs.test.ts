@@ -12,7 +12,7 @@ describe("Main tabs without a header", () => {
 
   it.each([
     ["app/tabs/page.tsx", "Home", 1],
-    ["app/settings/page.tsx", "Settings", 2],
+    ["app/settings/page.tsx", "Settings", 1],
     ["app/finances/page.tsx", "Finances", 2],
     ["app/watch/page.tsx", "Watch", 2],
   ])("%s keeps a screen-reader-only h1 and no ScreenHeader", (path, title, renders) => {

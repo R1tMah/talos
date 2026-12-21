@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadFailed } from "@/components/LoadFailed";
 import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { useMemo, useState } from "react";
 import { DataTable } from "@/components/DataTable";
@@ -119,12 +120,7 @@ export function LeetCodeScreen({ back = "/tabs" }: { back?: string }) {
     return failed ? (
       <main className="screen">
         <ScreenHeader title="LeetCode" back={back} />
-        <p role="alert" className="muted">
-          Failed.{" "}
-          <button type="button" className="btn btn-sm" onClick={reload}>
-            Retry
-          </button>
-        </p>
+        <LoadFailed message="Couldn’t load LeetCode." onRetry={reload} />
       </main>
     ) : (
       <PageSkeleton />

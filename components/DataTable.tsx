@@ -106,7 +106,11 @@ function SwipeRow({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onClick={handleClick}
-        onKeyDown={(e) => e.key === "Enter" && onClick?.()}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget || !onClick || (event.key !== "Enter" && event.key !== " ")) return;
+          event.preventDefault();
+          if (!event.repeat) onClick();
+        }}
       >
         {children}
       </div>

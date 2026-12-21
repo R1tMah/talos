@@ -5,7 +5,8 @@
 // add, edit and delete events here; nothing changes in Google until they press Save.
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { WatchTabs } from "./WatchTabs";
 import { FormSheet, Sheet, type Field } from "@/components/FormSheet";
 import { IconChevron, IconPlus } from "@/components/Icons";
 import { googleApi, loadSource, type GoogleStatus, type SourceInput, type WatchSource } from "@/lib/watch/data";
@@ -75,7 +76,11 @@ export function CalendarCard({ s: initial, full }: { s: WatchSource; full?: bool
   const week = Array.from({ length: snap?.days ?? 7 }, (_, i) => addDay(today, i));
   const events = snap?.events ?? [];
 
-  const go = (i: number) => pages.current?.scrollTo({ left: i * pages.current.clientWidth, behavior: "smooth" });
+  const tabsId = useId();
+  const go = (i: number, keyboard = false) => {
+    pages.current?.scrollTo({ left: i * pages.current.clientWidth, behavior: keyboard ? "instant" : "smooth" });
+    if (keyboard) setPage(i);
+  };
 
   return (
     <section className="card watch-card">
@@ -87,13 +92,7 @@ export function CalendarCard({ s: initial, full }: { s: WatchSource; full?: bool
           </Link>
         )}
         <div className="cal-head-right">
-          <div className="cal-tabs" role="tablist" aria-label="Calendar view">
-            {["Today", "Week"].map((label, i) => (
-              <button key={label} type="button" role="tab" aria-selected={page === i} onClick={() => go(i)}>
-                {label}
-              </button>
-            ))}
-          </div>
+          {snap && <WatchTabs id={tabsId} label="Calendar view" labels={["Today", "Week"]} current={page} onSelect={go} />}
           <button type="button" className="icon-btn" aria-label="Add event" onClick={() => setEditing("new")}>
             <IconPlus size={18} />
           </button>
@@ -110,13 +109,13 @@ export function CalendarCard({ s: initial, full }: { s: WatchSource; full?: bool
           data-no-swipe
           onScroll={(e) => setPage(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}
         >
-          <div className="cal-page" aria-label="Today" ref={fit.pageRef(0)} style={fit.pageStyle}>
+          <div className="cal-page" role="tabpanel" id={`${tabsId}-panel-0`} aria-labelledby={`${tabsId}-tab-0`} tabIndex={page === 0 ? 0 : -1} inert={page !== 0} ref={fit.pageRef(0)} style={fit.pageStyle}>
             <div className="cal-page-body">
               <span className="cal-day-label">{dayLabel(today)}</span>
               <DayList events={events.filter((e) => onDay(e, today, tz))} empty="Nothing on the calendar today." tz={tz} now={now} onOpen={setEditing} />
             </div>
           </div>
-          <div className="cal-page" aria-label="This week" ref={fit.pageRef(1)} style={fit.pageStyle}>
+          <div className="cal-page" role="tabpanel" id={`${tabsId}-panel-1`} aria-labelledby={`${tabsId}-tab-1`} tabIndex={page === 1 ? 0 : -1} inert={page !== 1} ref={fit.pageRef(1)} style={fit.pageStyle}>
             <div className="cal-page-body">
               {week.map((d) => {
                 const on = events.filter((e) => onDay(e, d, tz));

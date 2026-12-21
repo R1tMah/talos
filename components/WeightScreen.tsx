@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ChangeList } from "@/components/ChangeList";
 import { DataTable, type DividerRow } from "@/components/DataTable";
 import { ExportButton } from "@/components/ExportButton";
+import { LoadFailed } from "@/components/LoadFailed";
 import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { FormSheet, Sheet, type Field } from "@/components/FormSheet";
 import { PhasesSheet } from "@/components/PhasesSheet";
@@ -123,12 +124,7 @@ export function WeightScreen() {
     return failed ? (
       <main className="screen">
         <ScreenHeader title="Weight" back="/tabs" />
-        <p role="alert" className="muted">
-          Failed.{" "}
-          <button type="button" className="btn btn-sm" onClick={reload}>
-            Retry
-          </button>
-        </p>
+        <LoadFailed message="Couldn’t load Weight." onRetry={reload} />
       </main>
     ) : (
       <PageSkeleton />
@@ -140,15 +136,15 @@ export function WeightScreen() {
       <ScreenHeader
         title="Weight"
         back="/tabs"
-        right={<><ExportButton tab="weight" /><ArchiveButton tab="weight" /></>}
+        right={<><ArchiveButton tab="weight" /><ExportButton tab="weight" /></>}
       />
       <ArchivedBar tab="weight" />
 
       <SummaryStrip
         items={[
-          { label: "Latest", value: latest ? latest.lb.toFixed(1) : "–", unit: "lb", sub: latest ? fmtDay(latest.date) : "" },
-          { label: "This week", value: cur?.avg.toFixed(1) ?? "–", unit: "lb", sub: `${cur?.days ?? 0} of 7 days` },
-          { label: "Last week", value: prev?.avg.toFixed(1) ?? "–", unit: "lb", sub: `${prev?.days ?? 0} of 7 days` },
+          { label: "Latest", value: latest ? latest.lb.toFixed(1) : "–", unit: latest ? "lb" : undefined, sub: latest ? fmtDay(latest.date) : "" },
+          { label: "This week", value: cur?.avg.toFixed(1) ?? "–", unit: cur ? "lb" : undefined, sub: `${cur?.days ?? 0} of 7 days` },
+          { label: "Last week", value: prev?.avg.toFixed(1) ?? "–", unit: prev ? "lb" : undefined, sub: `${prev?.days ?? 0} of 7 days` },
         ]}
       />
 

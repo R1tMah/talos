@@ -55,7 +55,7 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
   seed: { ready: boolean; canHave: (card: string) => boolean; off?: boolean };
   ready: boolean;
   titleOf: (card: string) => string;
-  /** The tracker a card's Archive action archives, or null for a card that can't be archived. */
+  /** The tracker a card's Hide action hides, or null for a card that can't be archived. */
   archiveTabOf: (card: string) => { tab: string; label: string } | null;
   /** Archived trackers; while editing, each can go back to either section. */
   renderHidden: (menuOf: (tab: string) => CardMenuItem[], editing: boolean) => ReactNode;
@@ -123,7 +123,7 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
       moveToDashboard: () => ({ key: "moveToDashboard", label: "Move to Dashboard", onSelect: () => dash.moveTo(id, "main") }),
       archive: () => ({
         key: "archive",
-        label: archive && archive.label !== byId.get(id)?.props.title ? `Archive ${archive.label}` : "Archive",
+        label: archive && archive.label !== byId.get(id)?.props.title ? `Hide ${archive.label}` : "Hide",
         hint: "Chat stops logging here. Your history is kept.",
         danger: true,
         onSelect: () => archive && dash.setArchived(archive.tab, true),

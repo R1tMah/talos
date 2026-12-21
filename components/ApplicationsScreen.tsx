@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadFailed } from "@/components/LoadFailed";
 import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { useEffect, useMemo, useState } from "react";
 import { DataTable } from "@/components/DataTable";
@@ -77,12 +78,7 @@ export function ApplicationsScreen() {
     return failed ? (
       <main className="screen">
         <ScreenHeader title="Applications" back="/tabs" />
-        <p role="alert" className="muted">
-          Failed.{" "}
-          <button type="button" className="btn btn-sm" onClick={reload}>
-            Retry
-          </button>
-        </p>
+        <LoadFailed message="Couldn’t load Applications." onRetry={reload} />
       </main>
     ) : (
       <PageSkeleton />

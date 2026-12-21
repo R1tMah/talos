@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LoadFailed } from "@/components/LoadFailed";
 import { useState } from "react";
 import { FormSheet } from "@/components/FormSheet";
 import { IconChevron } from "@/components/Icons";
@@ -33,7 +34,7 @@ function CurriculumRow({ c, onRetry, onRemove }: { c: CurriculumView; onRetry: (
         <div className="cell-main">{name}</div>
         <div className="cell-sub" style={{ color: "var(--danger)" }}>{c.error ?? "Building it failed."}</div>
         <div className="learn-actions">
-          <button type="button" className="btn btn-sm" onClick={() => onRetry(c)}>Try again</button>
+          <button type="button" className="btn btn-sm" onClick={() => onRetry(c)}>Retry</button>
           <button type="button" className="btn btn-sm" onClick={() => onRemove(c)}>Remove</button>
         </div>
       </div>
@@ -68,10 +69,7 @@ export default function LearningPage() {
     return failed ? (
       <main className="screen">
         <ScreenHeader title="Learning" back="/tabs" />
-        <p role="alert" className="muted">
-          Failed.{" "}
-          <button type="button" className="btn btn-sm" onClick={reload}>Retry</button>
-        </p>
+        <LoadFailed message="Couldn’t load Learning." onRetry={reload} />
       </main>
     ) : (
       <PageSkeleton />

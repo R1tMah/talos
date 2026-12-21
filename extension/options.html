@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Send this job to TALOS: options</title>
+    <title>TALOS Chrome add-on settings</title>
     <link rel="stylesheet" href="popup.css" />
     <style>
       body { width: auto; max-width: 560px; min-height: 100vh; margin: 0 auto; padding: 24px 16px; }
@@ -10,16 +10,16 @@
     </style>
   </head>
   <body>
-    <h1>Send this job to TALOS</h1>
+    <h1>TALOS Chrome add-on settings</h1>
     <section id="connected" hidden>
       <p><strong id="connectedTo"></strong></p>
       <div class="buttons">
         <button type="button" id="disconnect">Disconnect</button>
       </div>
-      <p class="note">Disconnecting removes the token from this browser. Revoke it in TALOS (Settings › Extension) too if you won't use it again.</p>
+      <p class="note">Disconnecting removes the token from this browser. Revoke it in TALOS (Settings › Integrations › Chrome add-on) too if you won't use it again.</p>
     </section>
     <p class="note" id="howto">
-      The easy way: open TALOS, go to Settings › Extension and click Connect extension. Or create a token there and paste it below.
+      The easy way: open TALOS, go to Settings › Integrations › Chrome add-on and click Connect extension. Or create a token there and paste it below.
     </p>
     <form id="form">
       <label>
@@ -35,7 +35,7 @@
         Token
         <input id="token" type="password" placeholder="talos_ext_…" autocomplete="off" spellcheck="false" />
       </label>
-      <p class="note">Create it in TALOS: Settings › Extension. It's kept only in this browser's extension storage.</p>
+      <p class="note">Create it in TALOS: Settings › Integrations › Chrome add-on. It's kept only in this browser's extension storage.</p>
       <div class="buttons">
         <button type="submit" id="save">Save</button>
       </div>

@@ -24,8 +24,8 @@ export function ArchiveButton({ tab, parentLoadsTabs = false }: { tab: TabKey; p
 
   return (
     <>
-      <button type="button" className={inGroup ? "btn" : "icon-btn"} aria-label={`${inGroup ? "Archive" : "Hide"} ${label}`} onClick={() => setAsking(true)}>
-        <IconArchive />{inGroup && " Archive"}
+      <button type="button" className={inGroup ? "btn" : "icon-btn"} aria-label={`Hide ${label}`} onClick={() => setAsking(true)}>
+        <IconArchive />{inGroup && " Hide"}
       </button>
       {asking && (
         <Sheet portal={inGroup} title={`Hide ${label}?`} onClose={() => setAsking(false)}>

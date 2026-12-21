@@ -3,10 +3,10 @@
  * fails looks like "nothing to do", so it shows this instead. Retry appears only when the
  * caller can reload.
  */
-export function LoadFailed({ onRetry }: { onRetry?: () => void }) {
+export function LoadFailed({ onRetry, message = "Couldn’t load this data." }: { onRetry?: () => void; message?: string }) {
   return (
     <p role="alert" className="muted" style={{ margin: 0 }}>
-      Failed.
+      {message}
       {onRetry && (
         <>
           {" "}

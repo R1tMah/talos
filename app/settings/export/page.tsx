@@ -158,7 +158,7 @@ export default function ExportAllPage() {
                 <Fragment key={e.key}>
                   <div className="row" style={off ? { opacity: 0.5 } : undefined}>
                     <span className="row-label">{e.label}</span>
-                    {off && <span className="row-value">Archived</span>}
+                    {off && <span className="row-value">Hidden</span>}
                     <button
                       type="button"
                       role="switch"

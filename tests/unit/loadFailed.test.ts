@@ -1,4 +1,4 @@
-// A failed read says "Failed." instead of rendering nothing (components/LoadFailed.tsx), so a
+// A failed read reports the read error instead of rendering nothing (components/LoadFailed.tsx), so a
 // section never passes for "nothing to do". Rendered to markup: hooks are mocked, no browser.
 
 import { createElement } from "react";
@@ -26,16 +26,16 @@ beforeEach(() => {
 });
 
 describe("LoadFailed", () => {
-  it("is an alert that says Failed, with Retry when there's a reload", () => {
-    const out = html(createElement(LoadFailed, { onRetry: () => {} }));
+  it("is an alert that names the failed read, with Retry when there's a reload", () => {
+    const out = html(createElement(LoadFailed, { message: "Couldn’t load Runs.", onRetry: () => {} }));
     expect(out).toContain('role="alert"');
-    expect(out).toContain("Failed.");
+    expect(out).toContain("Couldn’t load Runs.");
     expect(out).toMatch(/<button[^>]*>Retry<\/button>/);
   });
 
   it("has no Retry when nothing can reload", () => {
     const out = html(createElement(LoadFailed));
-    expect(out).toContain("Failed.");
+    expect(out).toContain("Couldn’t load this data.");
     expect(out).not.toContain("Retry");
   });
 });
@@ -45,11 +45,11 @@ describe("Reminders on TALOS", () => {
     expect(html(createElement(Reminders))).toBe("");
   });
 
-  it("says Failed under its header when the read fails, not nothing", () => {
+  it("reports a read failure under its header", () => {
     g.general.failed = true;
     const out = html(createElement(Reminders));
     expect(out).toContain("Reminders");
-    expect(out).toContain("Failed.");
+    expect(out).toContain("Couldn’t load this data.");
     expect(out).toContain("Retry");
     expect(out).not.toContain("Nothing to remember");
   });
@@ -61,12 +61,12 @@ describe("Reminders on TALOS", () => {
 });
 
 describe("To apply", () => {
-  it("banner and list both say Failed when the read fails", () => {
+  it("banner and list both report read failures", () => {
     g.apply.failed = true;
     for (const variant of ["banner", "list"] as const) {
       const out = html(createElement(ApplyReminders, { variant }));
       expect(out).toContain("To apply");
-      expect(out).toContain("Failed.");
+      expect(out).toContain("Couldn’t load this data.");
     }
   });
 

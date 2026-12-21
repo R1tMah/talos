@@ -196,6 +196,6 @@ describe("first-time Chat", () => {
     const nav = readFileSync("components/TabBar.tsx", "utf8");
     const home = readFileSync("app/tabs/page.tsx", "utf8");
     expect(nav).toContain('href: "/chat", label: "Chat"');
-    expect(home).toMatch(/className="btn btn-primary btn-block" href="\/chat">\s*<IconChat[^>]*\/> Log with Chat/);
+    expect(home).toMatch(/className="btn btn-primary btn-block" href="\/chat">\s*<IconChat[^>]*\/> \{aiOff \? "Quick log" : "Log with Chat"\}/);
   });
 });

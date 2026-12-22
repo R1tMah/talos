@@ -85,7 +85,11 @@ function seed() {
     seasons: [{ id: "s1", position: 1, name: "Spring", plan: "Get strong", starts_on: "2026-03-01", ends_on: null, deleted_at: null }],
     season_notes: [{ id: "sn1", season_id: "s1", noted_on: "2026-03-15", label: null, body: "Halfway", position: 1, deleted_at: null }],
     chess_notes: [{ game_url: "https://www.chess.com/game/live/2", body: "Hung the queen", deleted_at: null }],
-    beta_candidates: [{ id: "bc1", created_at: at("2026-03-22"), updated_at: at("2026-03-22"), name: "Alex Chen", contact: "alex@example.com", notes: "Consistent tracker", updates: "Invited via iOS", feedback: "Loved chat logging", status: "candidate", deleted_at: null }],
+    beta_candidates: [{ id: "bc1", created_at: at("2026-03-22"), updated_at: at("2026-03-22"), name: "Alex Chen", contact: "alex@example.com", notes: "Consistent tracker", updates: "Invited via iOS", feedback: "Loved chat logging", status: "candidate", account_email: "alex@example.com", status_changed_at: null, deleted_at: null }],
+    beta_candidate_entries: [
+      { id: "be2", candidate_id: "bc1", kind: "feedback", body: "Wants bigger text", noted_on: "2026-03-25", date_approx: false, created_at: at("2026-03-25"), deleted_at: null },
+      { id: "be1", candidate_id: "bc1", kind: "feedback", body: "Loved chat logging", noted_on: "2026-03-22", date_approx: true, created_at: at("2026-03-26"), deleted_at: null },
+    ],
   };
   // /api/chess/export: January's game and one of December's are on or after
   // CHESS_EXPORT_FROM (2026-12-02); the Dec 1 game and November's are before it. Each

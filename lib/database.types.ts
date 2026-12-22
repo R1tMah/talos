@@ -1569,6 +1569,7 @@ export type Database = {
           journal_id: string | null
           kind: string
           logical_date: string
+          title: string | null
           user_id: string
         }
         Insert: {
@@ -1580,6 +1581,7 @@ export type Database = {
           journal_id?: string | null
           kind: string
           logical_date: string
+          title?: string | null
           user_id?: string
         }
         Update: {
@@ -1591,6 +1593,7 @@ export type Database = {
           journal_id?: string | null
           kind?: string
           logical_date?: string
+          title?: string | null
           user_id?: string
         }
         Relationships: []
@@ -3477,6 +3480,10 @@ export type Database = {
         Returns: Json
       }
       add_journal: { Args: { p_name: string; p_tool?: string }; Returns: Json }
+      add_journal_entry: {
+        Args: { p_kind: string; p_date: string; p_body: string; p_title: string; p_journal_id?: string }
+        Returns: Json
+      }
       add_note: {
         Args: {
           p_body: string
@@ -4051,6 +4058,7 @@ export type Database = {
         Args: { p_items: Json; p_meal_id: string; p_tool?: string }
         Returns: Json
       }
+      set_journal_entry: { Args: { p_id: string; p_body: string; p_title: string }; Returns: Json }
       set_note_body: {
         Args: { p_body: string; p_id: string; p_tool?: string }
         Returns: Json

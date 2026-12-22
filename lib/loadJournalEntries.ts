@@ -13,7 +13,7 @@ export async function loadJournalEntries(
   const kinds = owner ? ["personal", "custom", "journal", "content"] : ["personal", "custom"];
   for (;;) {
     let query = client.from("notes")
-      .select("id,journal_id,kind,title,body,logical_date,created_at")
+      .select("id,journal_id,kind,title,body,body_format,logical_date,created_at")
       .is("deleted_at", null);
     query = all ? query.in("kind", kinds) : query.eq("kind", kind);
     if (!all && journalId) query = query.eq("journal_id", journalId);

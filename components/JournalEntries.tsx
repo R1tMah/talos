@@ -149,7 +149,7 @@ export function JournalEntries({ kind, journalId, title, owner, journals, journa
         ))}
         {writeError && <p role="alert">Couldn’t delete the entry.</p>}
       </main>
-      {entry !== undefined && <JournalEntryOverlay entry={entry} kind={kind} journalId={journalId} onClose={close} />}
+      {entry !== undefined && <JournalEntryOverlay entry={entry} kind={kind} journalId={journalId} owner={owner} journals={journals} onClose={close} />}
     </>
   );
 }

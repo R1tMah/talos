@@ -1561,6 +1561,7 @@ export type Database = {
       }
       notes: {
         Row: {
+          body_format: string | null
           body: string
           created_at: string
           deleted_at: string | null
@@ -1573,6 +1574,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          body_format: string | null
           body: string
           created_at?: string
           deleted_at?: string | null
@@ -1585,6 +1587,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          body_format?: string | null
           body?: string
           created_at?: string
           deleted_at?: string | null
@@ -4126,6 +4129,30 @@ export type Database = {
             Args: { p_body: string; p_date: string; p_id: string; p_title: string }
             Returns: Json
           }
+      capture_journal_entry: {
+        Args: {
+          p_id: string
+          p_kind: string
+          p_date: string
+          p_body: string
+          p_title: string
+          p_journal_id: string | null
+          p_body_format: string | null
+        }
+        Returns: Json
+      }
+      update_journal_entry: {
+        Args: {
+          p_body_format: string | null
+          p_id: string
+          p_body: string
+          p_title: string
+          p_date: string
+          p_kind: string
+          p_journal_id: string | null
+        }
+        Returns: Json
+      }
       set_note_body: {
         Args: { p_body: string; p_id: string; p_tool?: string }
         Returns: Json

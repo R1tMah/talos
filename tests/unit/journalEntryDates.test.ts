@@ -5,11 +5,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
-  addJournalEntry: vi.fn(async () => ({ status: "saved", id: "new" })),
-  setJournalEntry: vi.fn(async () => ({ status: "saved" })),
+  captureJournalEntry: vi.fn(async () => ({ status: "saved", id: "new" })),
+  updateJournalEntry: vi.fn(async () => ({ status: "saved" })),
   remove: vi.fn(async () => ({ status: "saved" })),
 }));
 vi.mock("@/lib/notesData", () => ({ notesApi: api }));
+vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({ auth: { getClaims: async () => ({ data: null }), getSession: async () => ({ data: { session: null } }) } }) }));
 
 import { JournalEntryOverlay } from "@/components/JournalEntryOverlay";
 import type { JournalEntry } from "@/lib/JournalEntry";
@@ -33,7 +34,7 @@ afterEach(() => {
 });
 
 const render = (value: JournalEntry | null) =>
-  act(async () => root.render(createElement(JournalEntryOverlay, { entry: value, kind: "personal", onClose: () => {} })));
+  act(async () => root.render(createElement(JournalEntryOverlay, { entry: value, kind: "personal", owner: false, journals: null, onClose: () => {} })));
 const button = (name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === name)!;
 const dateInput = () => host.querySelector<HTMLInputElement>('input[type="date"]');
 const pick = (value: string) => act(async () => {
@@ -56,15 +57,15 @@ it("a date-only change on an existing entry is saved with its body and title", a
   await act(async () => button("Edit").click());
   await pick("2026-12-18");
   await act(async () => button("Done").click());
-  expect(api.setJournalEntry).toHaveBeenCalledExactlyOnceWith("e1", "Cold out.", "Walk", "2026-12-18");
+  expect(api.updateJournalEntry).toHaveBeenCalledExactlyOnceWith("e1", "Cold out.", "Walk", "2026-12-18", "personal", null, null);
 });
 
 it("Done with nothing changed writes nothing", async () => {
   await render(entry);
   await act(async () => button("Edit").click());
   await act(async () => button("Done").click());
-  expect(api.setJournalEntry).not.toHaveBeenCalled();
-  expect(api.addJournalEntry).not.toHaveBeenCalled();
+  expect(api.updateJournalEntry).not.toHaveBeenCalled();
+  expect(api.captureJournalEntry).not.toHaveBeenCalled();
 });
 
 it("a future date isn't taken", async () => {
@@ -73,7 +74,7 @@ it("a future date isn't taken", async () => {
   await pick("2026-12-24");
   expect(dateInput()?.value).toBe("2026-12-20");
   await act(async () => button("Done").click());
-  expect(api.setJournalEntry).not.toHaveBeenCalled();
+  expect(api.updateJournalEntry).not.toHaveBeenCalled();
 });
 
 it("a new entry can be backdated", async () => {
@@ -86,5 +87,5 @@ it("a new entry can be backdated", async () => {
     body.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await act(async () => button("Done").click());
-  expect(api.addJournalEntry).toHaveBeenCalledExactlyOnceWith("personal", "2026-12-22", "Late entry.", "", undefined);
+  expect(api.captureJournalEntry).toHaveBeenCalledExactlyOnceWith(expect.any(String), "personal", "2026-12-22", "Late entry.", "", null, null);
 });

@@ -67,6 +67,14 @@ export const notesApi = {
     })),
   setJournalEntry: async (id: string, body: string, title: string, date: string) =>
     parse("notes", await createClient().rpc("set_journal_entry", { p_id: id, p_body: body, p_title: title, p_date: date })),
+  captureJournalEntry: async (id: string, kind: string, date: string, body: string, title: string, journalId: string | null, format: string | null) =>
+    parse("notes", await createClient().rpc("capture_journal_entry", {
+      p_id: id, p_kind: kind, p_date: date, p_body: body, p_title: title, p_journal_id: journalId, p_body_format: format,
+    })),
+  updateJournalEntry: async (id: string, body: string, title: string, date: string, kind: string, journalId: string | null, format: string | null) =>
+    parse("notes", await createClient().rpc("update_journal_entry", {
+      p_id: id, p_body: body, p_title: title, p_date: date, p_kind: kind, p_journal_id: journalId, p_body_format: format,
+    })),
   /** "weight" notes live in the Weight tab's log, not a notepad screen. */
   add: async (kind: NoteKind | "weight", date: string, body: string, journalId?: string | null) =>
     parse("notes", await createClient().rpc("add_note", {

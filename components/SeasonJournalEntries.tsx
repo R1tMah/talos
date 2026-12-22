@@ -164,7 +164,7 @@ export function SeasonJournalEntries({ season, current, picks, picksFailed, relo
         </div>
       )}
       {entry && (
-        <JournalEntryOverlay key={entry.id} entry={entry} kind={entry.kind as NoteKind} journalId={entry.journal_id ?? undefined} onClose={() => {
+        <JournalEntryOverlay key={entry.id} entry={entry} kind={entry.kind as NoteKind} journalId={entry.journal_id ?? undefined} owner={owner} journals={journals} onClose={() => {
           setEntry(null);
           requestAnimationFrame(() => previousFocus.current?.focus({ preventScroll: true }));
           reload();

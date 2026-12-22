@@ -2,63 +2,74 @@
 
 import { useEffect, useRef, useState } from "react";
 import { fmtDay, fmtDow, logicalToday } from "@/lib/date";
+import type { CustomJournal } from "@/lib/journals";
 import type { JournalEntry } from "@/lib/JournalEntry";
 import { notesApi, type NoteKind } from "@/lib/notesData";
+import { useAiOff } from "@/lib/ai/useAiOff";
+import { useDictation } from "@/lib/useDictation";
+import { useJournalDraft } from "@/lib/useJournalDraft";
+import { JournalFormattedBody } from "./JournalFormattedBody";
+import { JournalPhotos } from "./JournalPhotos";
 import styles from "./JournalEntryOverlay.module.css";
 
-export function JournalEntryOverlay({ entry, kind, journalId, onClose }: {
+export function JournalEntryOverlay({ entry, kind, journalId, owner, journals, onClose }: {
   entry: JournalEntry | null;
   kind: NoteKind;
   journalId?: string;
+  owner: boolean;
+  journals: CustomJournal[] | null;
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState(!entry);
   const [title, setTitle] = useState(entry?.title ?? "");
   const [body, setBody] = useState(entry?.body ?? "");
+  const [formatted, setFormatted] = useState(entry?.body_format === "markdown");
   const [date, setDate] = useState(() => entry?.logical_date ?? logicalToday());
+  const [destination, setDestination] = useState(() => entry ? entry.journal_id ?? entry.kind : journalId ?? kind);
   const [feedback, setFeedback] = useState("");
   const [closing, setClosing] = useState(false);
+  const draft = useJournalDraft(entry?.id ?? JSON.stringify([kind, journalId]), (recovered) => {
+    setTitle(recovered.title);
+    setBody(recovered.body);
+    setDate(recovered.date);
+    setFormatted(recovered.formatted);
+    setDestination(recovered.destination);
+    setEditing(true);
+  });
+  const [transcript, setTranscript] = useState("");
+  const aiOff = useAiOff();
+  const dictation = useDictation(setTranscript, (message) => setFeedback(`${message}. You can type your entry below.`));
+  const cancelDictation = dictation.cancel;
+  useEffect(() => {
+    if (aiOff !== false) cancelDictation();
+  }, [aiOff, cancelDictation]);
+
   const heading = useRef<HTMLHeadingElement>(null);
   const bodyInput = useRef<HTMLTextAreaElement>(null);
-  const running = useRef(Promise.resolve(true));
   const closeRequested = useRef(false);
-  const saved = useRef({ id: entry?.id ?? null, title: entry?.title ?? "", body: entry?.body ?? "", date });
+  const saved = useRef({ id: entry?.id ?? null, title: entry?.title ?? "", body: entry?.body ?? "", date, destination, formatted });
 
   useEffect(() => {
     if (editing) bodyInput.current?.focus();
     else heading.current?.focus();
   }, [editing]);
 
-  async function save(removeEmpty: boolean) {
-    const next = { title: title.trim(), body, date };
-    const job = running.current.then(async () => {
-      const previous = saved.current;
-      if (next.title === previous.title && next.body === previous.body && next.date === previous.date) return true;
-      const empty = !next.title && !next.body.trim();
-      if (empty && (!previous.id || !removeEmpty)) return true;
-      const result = !previous.id
-        ? await notesApi.addJournalEntry(kind, next.date, next.body, next.title, journalId)
-        : empty ? await notesApi.remove(previous.id)
-          : await notesApi.setJournalEntry(previous.id, next.body, next.title, next.date);
-      if (result.status !== "saved") return false;
-      saved.current = { id: previous.id ?? result.id ?? null, ...next };
-      return true;
-    }).catch(() => false);
-    running.current = job;
-    return job;
+  async function save() {
+    const previous = saved.current;
+    const next = { title: title.trim(), body, date, destination, formatted };
+    if (next.title === previous.title && next.body === previous.body && next.date === previous.date &&
+      next.destination === previous.destination && next.formatted === previous.formatted) return true;
+    const empty = !next.title && !next.body.trim();
+    if (empty && !previous.id) return true;
+    const selectedKind = ["personal", "journal", "content"].includes(destination) ? destination as NoteKind : "custom";
+    const selectedId = selectedKind === "custom" ? destination : null;
+    const format = formatted ? "markdown" : null;
+    const result = !previous.id
+      ? await notesApi.captureJournalEntry(draft.id ?? crypto.randomUUID(), selectedKind, date, next.body, next.title, selectedId, format)
+      : empty ? await notesApi.remove(previous.id)
+        : await notesApi.updateJournalEntry(previous.id, next.body, next.title, date, selectedKind, selectedId, format);
+    return result.status === "saved";
   }
-
-  useEffect(() => {
-    if (!editing) return;
-    const hide = async () => {
-      if (document.visibilityState === "hidden" && !closeRequested.current) {
-        const ok = await save(false);
-        if (!closeRequested.current) setFeedback(ok ? "" : "Couldn’t save the entry.");
-      }
-    };
-    document.addEventListener("visibilitychange", hide);
-    return () => document.removeEventListener("visibilitychange", hide);
-  });
 
   async function done() {
     if (!editing) {
@@ -66,14 +77,17 @@ export function JournalEntryOverlay({ entry, kind, journalId, onClose }: {
       return;
     }
     if (closeRequested.current) return;
+    dictation.cancel();
     closeRequested.current = true;
     setClosing(true);
-    if (await save(true)) {
+    setFeedback("Saving entry…");
+    if (await save().catch(() => false)) {
+      draft.clear();
       onClose();
     } else {
       closeRequested.current = false;
       setClosing(false);
-      setFeedback("Couldn’t save the entry.");
+      setFeedback("Couldn’t save the entry. Try Done again.");
     }
   }
 
@@ -91,7 +105,7 @@ export function JournalEntryOverlay({ entry, kind, journalId, onClose }: {
       onKeyDown={(event) => {
         if (event.key === "Escape" && !editing) onClose();
         if (event.key !== "Tab") return;
-        const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), textarea:not(:disabled)")];
+        const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled)")];
         if (event.shiftKey && (document.activeElement === controls[0] || document.activeElement === heading.current)) {
           event.preventDefault();
           controls.at(-1)?.focus();
@@ -101,21 +115,10 @@ export function JournalEntryOverlay({ entry, kind, journalId, onClose }: {
         }
       }}>
       <div className={`editor-bar ${styles.bar}`}>
-        {editing ? (
-          <h1 ref={heading} tabIndex={-1}>
-            <input className={styles.date} type="date" aria-label="Entry date" value={date} max={logicalToday()} required
-              disabled={closing} onChange={(event) => {
-                // Typing on a desktop can get past max, and clearing the field gives "".
-                const picked = event.target.value;
-                if (picked && picked <= logicalToday()) setDate(picked);
-              }} />
-          </h1>
-        ) : (
-          <h1 ref={heading} tabIndex={-1}>{fmtDow(date)} {fmtDay(date)}</h1>
-        )}
+        <h1 ref={heading} tabIndex={-1}>{date ? `${fmtDow(date)} ${fmtDay(date)}` : "Journal entry"}</h1>
         <button type="button" className="btn btn-ghost btn-sm" disabled={!body} onClick={copy}>Copy</button>
         {editing ? (
-          <button type="button" className="btn btn-primary btn-sm" onClick={done} disabled={closing}>Done</button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={done} disabled={closing || dictation.listening || Boolean(transcript) || !date}>Done</button>
         ) : (
           <>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>Edit</button>
@@ -123,20 +126,75 @@ export function JournalEntryOverlay({ entry, kind, journalId, onClose }: {
           </>
         )}
       </div>
-      {feedback && <p className={styles.feedback} role="status">{feedback}</p>}
+      {(feedback || draft.status) && <p className={styles.feedback} role="status">{feedback || draft.status}</p>}
       {editing ? (
         <>
+          <div className={styles.options}>
+            <label>Entry date <input type="date" value={date} max={logicalToday()} required disabled={closing} onChange={(event) => {
+              const picked = event.target.value;
+              if (!picked || picked > logicalToday()) return;
+              setDate(picked);
+              draft.write({ title, body, destination, date: picked, formatted });
+            }} /></label>
+            <label>Journal <select value={destination} disabled={closing} onChange={(event) => {
+              setDestination(event.target.value);
+              draft.write({ title, body, date, destination: event.target.value, formatted });
+            }}>
+              <option value="personal">Personal</option>
+              {owner && <option value="journal">Work</option>}
+              {owner && <option value="content">Content</option>}
+              {journals?.map((journal) => <option key={journal.id} value={journal.id}>{journal.name}</option>)}
+            </select></label>
+            <label><input type="checkbox" checked={formatted} disabled={closing} onChange={(event) => {
+              setFormatted(event.target.checked);
+              draft.write({ title, body, date, destination, formatted: event.target.checked });
+            }} /> Enable formatting</label>
+            {formatted && <p>Use # for headings, - or 1. for lists, **bold** and *italics*.</p>}
+          </div>
           <input className={styles.title} type="text" aria-label="Title (optional)" placeholder="Title (optional)"
-            value={title} onChange={(event) => setTitle(event.target.value)} disabled={closing} />
+            value={title} onChange={(event) => {
+              setTitle(event.target.value);
+              draft.write({ title: event.target.value, body, date, destination, formatted });
+              setFeedback("");
+            }} disabled={closing} />
+          {aiOff === false && dictation.supported && (
+            <button type="button" className="btn btn-ghost btn-sm" disabled={closing || Boolean(transcript) && !dictation.listening}
+              onClick={() => dictation.listening ? dictation.stop() : dictation.start("")}>
+              {dictation.listening ? "Stop dictation" : "Dictate"}
+            </button>
+          )}
+          {transcript && (
+            <section aria-label="Dictation review">
+              <p>{transcript}</p>
+              <button type="button" className="btn btn-sm" disabled={dictation.listening} onClick={() => {
+                dictation.cancel();
+                const next = body ? `${body} ${transcript}` : transcript;
+                setBody(next);
+                draft.write({ title, body: next, date, destination, formatted });
+                setTranscript("");
+                bodyInput.current?.focus();
+              }}>Add dictation to entry</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
+                dictation.cancel();
+                setTranscript("");
+              }}>Discard dictation</button>
+            </section>
+          )}
           <textarea ref={bodyInput} className={styles.body} aria-label="Entry text" value={body} placeholder="Write here…"
-            onChange={(event) => setBody(event.target.value)} spellCheck autoCapitalize="sentences" disabled={closing} />
+            onChange={(event) => {
+              setBody(event.target.value);
+              draft.write({ title, body: event.target.value, date, destination, formatted });
+              setFeedback("");
+            }} spellCheck autoCapitalize="sentences" disabled={closing} />
         </>
       ) : (
         <article className={styles.reader}>
           {title && <h2>{title}</h2>}
-          <div>{body}</div>
+          {formatted ? <JournalFormattedBody body={body} /> : <div>{body}</div>}
         </article>
       )}
+      {entry ? <div className={styles.photos}><JournalPhotos entryId={entry.id} editing={editing && !closing} /></div>
+        : editing && <p className={styles.options}>Save the entry to add photos.</p>}
     </div>
   );
 }

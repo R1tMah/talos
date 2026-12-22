@@ -18,7 +18,7 @@ export async function loadSeasonJournalEntries(
   const kinds = [...new Set(sources.map((s) => s.kind))];
   for (;;) {
     const { data, error } = await client.from("notes")
-      .select("id,journal_id,kind,title,body,logical_date,created_at")
+      .select("id,journal_id,kind,title,body,body_format,logical_date,created_at")
       .is("deleted_at", null)
       .in("kind", kinds)
       .gte("logical_date", window.from)

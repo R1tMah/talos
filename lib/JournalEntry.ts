@@ -4,6 +4,7 @@ export interface JournalEntry {
   kind: string;
   title: string | null;
   body: string;
+  body_format?: string | null;
   logical_date: string;
   created_at: string;
 }

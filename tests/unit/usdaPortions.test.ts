@@ -1,3 +1,4 @@
+import { fakeNextCache } from "../helpers/fakeNextCache";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { catalogChatOptions } from "@/lib/foodCatalog/catalogChatOptions";
 import { catalogDetail } from "@/lib/foodCatalog/catalogDetail";
@@ -7,7 +8,10 @@ import { parseUsdaPortions } from "@/lib/foodCatalog/parseUsdaPortions";
 import { catalogPortionUnit } from "@/lib/nutrition/catalogPortionUnit";
 import { catalogServings } from "@/lib/nutrition/catalogServings";
 
+vi.mock("next/cache", () => import("../helpers/fakeNextCache").then((m) => m.fakeNextCache));
+
 afterEach(() => {
+  fakeNextCache.store.clear();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -114,7 +118,7 @@ describe("USDA portions", () => {
 
   it("gives no portions for a branded food's details", async () => {
     vi.stubEnv("USDA_FDC_API_KEY", "test-key");
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({ fdcId: 5, dataType: "Branded", foodPortions: srEggPortions })));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json([{ fdcId: 5, dataType: "Branded", foodPortions: srEggPortions }])));
     expect(await getCatalogPortions(5)).toBeNull();
   });
 
@@ -123,10 +127,11 @@ describe("USDA portions", () => {
     const request = vi.fn()
       .mockResolvedValueOnce(Response.json({ foods: [] }))
       .mockResolvedValueOnce(Response.json({ foods: [srEgg] }))
-      .mockResolvedValueOnce(Response.json({ fdcId: 171287, dataType: "SR Legacy", foodPortions: srEggPortions }));
+      .mockResolvedValueOnce(Response.json([{ fdcId: 171287, dataType: "SR Legacy", foodPortions: srEggPortions }]));
     vi.stubGlobal("fetch", request);
     const { generic } = await catalogChatOptions("egg whole raw fresh", "2026-12-22");
-    expect(request.mock.calls[2]?.[0].pathname).toBe("/fdc/v1/food/171287");
+    expect(request.mock.calls[2]?.[0].pathname).toBe("/fdc/v1/foods");
+    expect(request).toHaveBeenCalledTimes(3);
     expect(generic[0]?.resolved).toMatchObject({ calories_low: 72, protein_low: 6.3 });
     expect(generic[0]?.fields).toContainEqual(["Serving", "50 g (1 large)"]);
   });

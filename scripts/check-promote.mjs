@@ -1,6 +1,6 @@
 // Local throwaway origin only. Run with node scripts/check-promote.mjs.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,10 +35,36 @@ try {
   assert.match(promote(), /Nothing to promote/);
   mkdirSync(join(cwd, "supabase/migrations"), { recursive: true });
   writeFileSync(join(cwd, "supabase/migrations/20261221000000_test.sql"), "select 1;");
-  g("add", "supabase/migrations/20261221000000_test.sql");
+  // Stands in for the batch's db-push-staging.mjs: logs each call, and the apply (no --dry-run)
+  // fails while the batch's FAIL file exists.
+  mkdirSync(join(cwd, "scripts"), { recursive: true });
+  writeFileSync(join(cwd, "scripts/db-push-staging.mjs"), `import { appendFileSync, existsSync } from "node:fs";
+const dry = process.argv.includes("--dry-run");
+appendFileSync(${JSON.stringify(join(cwd, "db-push.log"))}, (dry ? "dry" : "apply") + "\\n");
+process.exit(!dry && existsSync(new URL("../FAIL", import.meta.url)) ? 1 : 0);
+`);
+  writeFileSync(join(cwd, "FAIL"), "");
+  g("add", "supabase/migrations/20261221000000_test.sql", "scripts/db-push-staging.mjs", "FAIL");
   g("commit", "-m", "migration");
-  assert.throws(() => promote(), /Migration acknowledgement required/);
+  const before = g("rev-parse", "origin/staging");
+  const log = () => readFileSync(join(cwd, "db-push.log"), "utf8").trim().split("\n");
+  assert.match(promote("--dry-run"), /Promote prestaging/);
+  assert.deepEqual(log(), ["dry"]);
+  assert.throws(() => promote(), /staging's code was NOT pushed/);
+  g("fetch", "origin");
+  assert.equal(g("rev-parse", "origin/staging"), before);
+  assert.deepEqual(log(), ["dry", "dry", "apply"]);
+  g("rm", "-q", "FAIL");
+  g("commit", "-m", "migration fixed");
+  assert.match(promote(), /Migrations applied to staging/);
+  assert.equal(g("rev-parse", "origin/staging"), g("rev-parse", "HEAD"));
+  assert.deepEqual(log(), ["dry", "dry", "apply", "dry", "apply"]);
+  writeFileSync(join(cwd, "supabase/migrations/20261222000000_test.sql"), "select 2;");
+  g("add", "supabase/migrations/20261222000000_test.sql");
+  g("commit", "-m", "applied by hand");
   promote("--migrations-applied=" + g("rev-parse", "HEAD"));
+  assert.equal(g("rev-parse", "origin/staging"), g("rev-parse", "HEAD"));
+  assert.equal(log().length, 5);
   g("branch", "-f", "prestaging-old", "main");
   g("switch", "prestaging-old");
   g("branch", "-f", "prestaging", "main");

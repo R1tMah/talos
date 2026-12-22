@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { FullScreenEditor } from "./Editor";
 import { FormSheet, Sheet } from "./FormSheet";
 import { IconChevron, IconPlus } from "@/components/Icons";
@@ -9,13 +9,11 @@ import { ScreenHeader } from "@/components/ui";
 import { ExportButton } from "./ExportButton";
 import { SeasonJournalEntries } from "./SeasonJournalEntries";
 import { useJournals } from "@/lib/journalsData";
-import type { SeasonJournalPick } from "@/lib/SeasonJournalPick";
 import { useIsOwner } from "@/lib/useIsOwner";
 import { useSeasonJournalPicks } from "@/lib/useSeasonJournalPicks";
 import { logicalToday } from "@/lib/date";
 import { dateOrNull, seasonProblem, seasonRange } from "@/lib/seasons";
 import { dataChanged, showToast } from "@/lib/undo";
-import type { CustomJournal } from "@/lib/journals";
 import { seasonsApi, useSeasons, type Season, type SeasonNote } from "@/lib/seasonsData";
 
 /** "Dec 16, 2023": seasons span years, so the year is always shown. */
@@ -51,7 +49,7 @@ const DATE_FIELDS = [
  */
 export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: { title?: string; switcher?: ReactNode; back?: string }) {
   const { rows, failed, reload } = useSeasons();
-  const { picks } = useSeasonJournalPicks();
+  const { picks, failed: picksFailed, reload: reloadPicks, savePick } = useSeasonJournalPicks();
   const { rows: journals } = useJournals();
   const owner = useIsOwner() === true;
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -179,7 +177,7 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
         </div>
       ) : (
         <>
-          <SeasonCard s={current} current journalProps={{ picks, owner, journals }} onEdit={setEditing} onEditSeason={(s) => openSheet({ kind: "edit", season: s })} />
+          <SeasonCard s={current} current journalProps={{ picks, picksFailed, reloadPicks, savePick, owner, journals }} onEdit={setEditing} onEditSeason={(s) => openSheet({ kind: "edit", season: s })} />
           <button type="button" className="btn btn-block season-start" onClick={startNewSeason}>
             <IconPlus size={14} /> Start a new season
           </button>
@@ -194,7 +192,7 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
                   <span className="faint season-meta">{[range, updates].filter(Boolean).join(" · ")}</span>
                   <IconChevron />
                 </summary>
-                <SeasonCard s={s} journalProps={{ picks, owner, journals }} onEdit={setEditing} onEditSeason={(x) => openSheet({ kind: "edit", season: x })} />
+                <SeasonCard s={s} journalProps={{ picks, picksFailed, reloadPicks, savePick, owner, journals }} onEdit={setEditing} onEditSeason={(x) => openSheet({ kind: "edit", season: x })} />
               </details>
             );
           })}
@@ -284,7 +282,7 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
 function SeasonCard({ s, current, journalProps, onEdit, onEditSeason }: {
   s: Season;
   current?: boolean;
-  journalProps: { picks: SeasonJournalPick[] | null; owner: boolean; journals: CustomJournal[] | null };
+  journalProps: Pick<ComponentProps<typeof SeasonJournalEntries>, "picks" | "picksFailed" | "reloadPicks" | "savePick" | "owner" | "journals">;
   onEdit: (e: Editing) => void;
   onEditSeason: (s: Season) => void;
 }) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { applySeasonJournalPick } from "@/lib/applySeasonJournalPick";
 import { logicalToday } from "@/lib/date";
 import type { CustomJournal } from "@/lib/journals";
 import type { JournalEntry } from "@/lib/JournalEntry";
@@ -11,7 +12,6 @@ import { seasonJournalChoices } from "@/lib/seasonJournalChoices";
 import { seasonJournalSources } from "@/lib/seasonJournalSources";
 import { seasonJournalWindow } from "@/lib/seasonJournalWindow";
 import type { Season } from "@/lib/seasonsData";
-import { setSeasonJournal } from "@/lib/setSeasonJournal";
 import { useDataChanged } from "@/lib/undo";
 import { IconChevron } from "./Icons";
 import { JournalEntryOverlay } from "./JournalEntryOverlay";
@@ -31,10 +31,13 @@ const MISSING = {
  * own reader, so nothing is copied or changed. Nothing loads until the section is opened, and
  * nothing shows until at least one journal is picked.
  */
-export function SeasonJournalEntries({ season, current, picks, owner, journals, onEditDates }: {
+export function SeasonJournalEntries({ season, current, picks, picksFailed, reloadPicks, savePick, owner, journals, onEditDates }: {
   season: Season;
   current: boolean;
   picks: SeasonJournalPick[] | null;
+  picksFailed: boolean;
+  reloadPicks: () => void;
+  savePick: (pick: SeasonJournalPick, on: boolean) => Promise<boolean>;
   owner: boolean;
   journals: CustomJournal[] | null;
   onEditDates: () => void;
@@ -43,14 +46,19 @@ export function SeasonJournalEntries({ season, current, picks, owner, journals, 
   const [result, setResult] = useState<{ key: string; rows: JournalEntry[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const [pickError, setPickError] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<Record<string, { pick: SeasonJournalPick; on: boolean }>>({});
   const [entry, setEntry] = useState<JournalEntry | null>(null);
   const request = useRef<AbortController | null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
 
   const span = seasonJournalWindow(season, current, logicalToday());
   const choices = useMemo(() => seasonJournalChoices(owner, journals ?? []), [owner, journals]);
-  const sources = useMemo(() => seasonJournalSources(season.id, picks ?? [], owner, journals ?? []), [season.id, picks, owner, journals]);
+  const sources = useMemo(() => {
+    const visiblePicks = Object.values(pending).reduce(
+      (selected, { pick, on }) => applySeasonJournalPick(selected, pick, on), picks ?? [],
+    );
+    return seasonJournalSources(season.id, visiblePicks, owner, journals ?? []);
+  }, [season.id, picks, pending, owner, journals]);
   const range = "from" in span ? span : null;
   const key = range ? `${range.from}|${range.through}|${sources.map((s) => `${s.kind}:${s.journalId}`).join(",")}` : "";
   const nameOf = (e: JournalEntry) => sources.find((s) => s.kind === e.kind && s.journalId === (e.journal_id ?? null))?.name ?? "";
@@ -76,9 +84,17 @@ export function SeasonJournalEntries({ season, current, picks, owner, journals, 
   }, [reload]);
 
   const toggle = async (choice: (typeof choices)[number], on: boolean) => {
-    setBusy(true);
-    setPickError(!(await setSeasonJournal({ seasonId: season.id, kind: choice.kind, journalId: choice.journalId }, on)));
-    setBusy(false);
+    const id = `${choice.kind}:${choice.journalId}`;
+    const pick = { seasonId: season.id, kind: choice.kind, journalId: choice.journalId };
+    setPending((current) => ({ ...current, [id]: { pick, on } }));
+    setPickError(false);
+    try {
+      if (!await savePick(pick, on)) setPickError(true);
+    } catch {
+      setPickError(true);
+    } finally {
+      setPending(({ [id]: _, ...remaining }) => remaining);
+    }
   };
 
   const rows = result?.key === key ? result.rows : null;
@@ -103,18 +119,20 @@ export function SeasonJournalEntries({ season, current, picks, owner, journals, 
             </p>
           )}
 
-          <fieldset className={styles.picker} disabled={busy || !picks || !journals}>
+          <fieldset className={styles.picker} disabled={!picks}>
             <legend>Journals to include</legend>
             {choices.map((c) => {
               const on = sources.some((s) => s.kind === c.kind && s.journalId === c.journalId);
               return (
                 <label key={`${c.kind}:${c.journalId}`}>
-                  <input type="checkbox" checked={on} onChange={(e) => void toggle(c, e.target.checked)} />
+                  <input type="checkbox" checked={on} disabled={Boolean(pending[`${c.kind}:${c.journalId}`])} onChange={(e) => void toggle(c, e.target.checked)} />
                   {c.name}
                 </label>
               );
             })}
           </fieldset>
+          {picksFailed && <p role="alert">Couldn’t load journal choices. <button type="button" className="btn btn-sm" onClick={reloadPicks}>Retry</button></p>}
+          {!picks && !picksFailed && <p role="status">Loading journal choices…</p>}
           {pickError && <p role="alert">Couldn’t save that choice. Try again.</p>}
 
           {range && (!sources.length ? (

@@ -3466,6 +3466,12 @@ button.cal-day:active {
   align-self: flex-start;
 }
 
+/* Plan, Updates, Closing review: the season's own text, each under its own heading. */
+.season-part {
+  margin: var(--s-2) 0 calc(-1 * var(--s-2));
+  font-size: var(--t-xs);
+}
+
 /* A season's dates (or "Add dates"): tap to change them. */
 .season-dates {
   align-self: flex-start;

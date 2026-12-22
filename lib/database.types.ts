@@ -2186,6 +2186,51 @@ export type Database = {
         }
         Relationships: []
       }
+      season_journals: {
+        Row: {
+          created_at: string
+          deleted_at: string | null
+          id: string
+          journal_id: string | null
+          kind: string
+          season_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          journal_id?: string | null
+          kind: string
+          season_id: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          journal_id?: string | null
+          kind?: string
+          season_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "season_journals_journal_id_fkey"
+            columns: ["journal_id"]
+            isOneToOne: false
+            referencedRelation: "journals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "season_journals_season_id_fkey"
+            columns: ["season_id"]
+            isOneToOne: false
+            referencedRelation: "seasons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       season_notes: {
         Row: {
           body: string
@@ -4074,6 +4119,10 @@ export type Database = {
           p_starts: string
           p_tool?: string
         }
+        Returns: Json
+      }
+      set_season_journal: {
+        Args: { p_journal_id: string; p_kind: string; p_on: boolean; p_season_id: string }
         Returns: Json
       }
       set_subscription_cancelled: {

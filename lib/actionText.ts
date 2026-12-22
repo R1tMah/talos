@@ -36,6 +36,8 @@ export function describeRow(table: string, r: Row | null): string {
       return { journal: "work journal entry", personal: "personal journal entry", talos: "Talos improvement", sysdesign: "system design mock summary", aiassisted: "AI-assisted mock summary", weight: "weight note", custom: "custom journal entry" }[str(r.kind)] ?? "content idea";
     case "journals":
       return `journal "${str(r.name)}"`;
+    case "season_journals":
+      return "season's journal choice";
     case "breaks":
       return `break "${str(r.label)}"`;
     case "applications":

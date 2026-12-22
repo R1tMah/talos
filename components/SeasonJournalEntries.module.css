@@ -1,0 +1,107 @@
+/* Set apart from the season's own plan, updates and review: these are journal entries, linked. */
+.section {
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--border);
+}
+
+.section > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  cursor: pointer;
+  list-style: none;
+}
+
+.section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.section[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+.body {
+  display: grid;
+  gap: var(--s-3);
+  padding-top: var(--s-3);
+  font-size: var(--t-sm);
+  min-width: 0;
+}
+
+.body p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.notice {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+}
+
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.picker legend {
+  width: 100%;
+  margin-bottom: var(--s-2);
+  padding: 0;
+  color: var(--text-2);
+  font-size: var(--t-xs);
+}
+
+.picker label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: 2rem;
+}
+
+.empty {
+  color: var(--text-2);
+}
+
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.entry {
+  display: grid;
+  gap: var(--s-1);
+  width: 100%;
+  padding: var(--s-2) 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.entry time {
+  color: var(--text-2);
+  font-size: var(--t-xs);
+}
+
+.preview {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+}

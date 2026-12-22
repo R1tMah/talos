@@ -17,7 +17,7 @@ export const BACKUP_TABLES = [
   "curriculums", "curriculum_modules", "module_messages",
   "mock_sessions", "mock_questions", "mock_answers", "mock_settings",
   "life_experiences", "experience_categories", "chess_notes",
-  "seasons", "season_notes", "eod_questions", "eod_answers",
+  "seasons", "season_notes", "season_journals", "eod_questions", "eod_answers",
   "resume_templates", "application_resumes", "resume_entries", "resume_bullets", "resume_skill_lines",
   "job_attachments",
   "custom_tools", "feedback", "beta_candidates",

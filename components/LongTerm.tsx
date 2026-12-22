@@ -7,9 +7,15 @@ import { IconChevron, IconPlus } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader } from "@/components/ui";
 import { ExportButton } from "./ExportButton";
+import { SeasonJournalEntries } from "./SeasonJournalEntries";
+import { useJournals } from "@/lib/journalsData";
+import type { SeasonJournalPick } from "@/lib/SeasonJournalPick";
+import { useIsOwner } from "@/lib/useIsOwner";
+import { useSeasonJournalPicks } from "@/lib/useSeasonJournalPicks";
 import { logicalToday } from "@/lib/date";
 import { dateOrNull, seasonProblem, seasonRange } from "@/lib/seasons";
 import { dataChanged, showToast } from "@/lib/undo";
+import type { CustomJournal } from "@/lib/journals";
 import { seasonsApi, useSeasons, type Season, type SeasonNote } from "@/lib/seasonsData";
 
 /** "Dec 16, 2023": seasons span years, so the year is always shown. */
@@ -45,6 +51,9 @@ const DATE_FIELDS = [
  */
 export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: { title?: string; switcher?: ReactNode; back?: string }) {
   const { rows, failed, reload } = useSeasons();
+  const { picks } = useSeasonJournalPicks();
+  const { rows: journals } = useJournals();
+  const owner = useIsOwner() === true;
   const [editing, setEditing] = useState<Editing | null>(null);
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [error, setError] = useState(false);
@@ -170,7 +179,7 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
         </div>
       ) : (
         <>
-          <SeasonCard s={current} current onEdit={setEditing} onEditSeason={(s) => openSheet({ kind: "edit", season: s })} />
+          <SeasonCard s={current} current journalProps={{ picks, owner, journals }} onEdit={setEditing} onEditSeason={(s) => openSheet({ kind: "edit", season: s })} />
           <button type="button" className="btn btn-block season-start" onClick={startNewSeason}>
             <IconPlus size={14} /> Start a new season
           </button>
@@ -185,7 +194,7 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
                   <span className="faint season-meta">{[range, updates].filter(Boolean).join(" · ")}</span>
                   <IconChevron />
                 </summary>
-                <SeasonCard s={s} onEdit={setEditing} onEditSeason={(x) => openSheet({ kind: "edit", season: x })} />
+                <SeasonCard s={s} journalProps={{ picks, owner, journals }} onEdit={setEditing} onEditSeason={(x) => openSheet({ kind: "edit", season: x })} />
               </details>
             );
           })}
@@ -270,8 +279,26 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
   );
 }
 
-function SeasonCard({ s, current, onEdit, onEditSeason }: { s: Season; current?: boolean; onEdit: (e: Editing) => void; onEditSeason: (s: Season) => void }) {
+// The plan, the dated updates, the closing review and the journal entries are kept apart, each
+// under its own heading: the first three are the season's own text, the last is read from journals.
+function SeasonCard({ s, current, journalProps, onEdit, onEditSeason }: {
+  s: Season;
+  current?: boolean;
+  journalProps: { picks: SeasonJournalPick[] | null; owner: boolean; journals: CustomJournal[] | null };
+  onEdit: (e: Editing) => void;
+  onEditSeason: (s: Season) => void;
+}) {
   const range = seasonRange(s.startsOn, s.endsOn);
+  const updates = s.notes.filter((n) => n.label !== REVIEW_LABEL);
+  const reviews = s.notes.filter((n) => n.label === REVIEW_LABEL);
+  const note = (n: SeasonNote) => (
+    <div key={n.id} className="season-note">
+      <span className="label num">{[n.date && fmtDate(n.date), n.label !== REVIEW_LABEL && n.label].filter(Boolean).join(" · ")}</span>
+      <button type="button" className="season-text" onClick={() => onEdit({ kind: "note", season: s, note: n, text: n.body })}>
+        {n.body}
+      </button>
+    </div>
+  );
   return (
     <section className={current ? "card season season-current" : "season"}>
       {current && (
@@ -285,20 +312,18 @@ function SeasonCard({ s, current, onEdit, onEditSeason }: { s: Season; current?:
       <button type="button" className={`season-dates${range ? "" : " faint"}`} onClick={() => onEditSeason(s)}>
         {range ? `${range} · Edit` : "Add dates · Rename"}
       </button>
+      <h3 className="label season-part">Plan</h3>
       <button type="button" className="season-text" onClick={() => onEdit({ kind: "plan", season: s, text: s.plan })}>
         {s.plan || <span className="faint">No plan written. Tap to add one.</span>}
       </button>
-      {s.notes.map((n) => (
-        <div key={n.id} className="season-note">
-          <span className="label num">{[n.date && fmtDate(n.date), n.label].filter(Boolean).join(" · ")}</span>
-          <button type="button" className="season-text" onClick={() => onEdit({ kind: "note", season: s, note: n, text: n.body })}>
-            {n.body}
-          </button>
-        </div>
-      ))}
+      {updates.length > 0 && <h3 className="label season-part">Updates</h3>}
+      {updates.map(note)}
       <button type="button" className="btn btn-sm season-add" onClick={() => onEdit({ kind: "note", season: s, note: null, text: "" })}>
         <IconPlus size={14} /> Add update
       </button>
+      {reviews.length > 0 && <h3 className="label season-part">Closing review</h3>}
+      {reviews.map(note)}
+      <SeasonJournalEntries season={s} current={Boolean(current)} {...journalProps} onEditDates={() => onEditSeason(s)} />
     </section>
   );
 }

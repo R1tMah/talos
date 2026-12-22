@@ -58,7 +58,10 @@ Next code.
   3100, outside `npm run dev`'s range. Check integrated work there. `--once` updates without
   serving; `--install-agent` writes a launchd agent that keeps it running. Cleanup always keeps
   that worktree. It uses the local `.env.local` database and has none of a branch's unapplied
-  migrations, so a feature that needs one fails there, as anywhere locally.
+  migrations, so a feature that needs one fails there, as anywhere locally. It has no sign-in
+  page: it binds to 127.0.0.1 and sets `TALOS_AUTO_SIGN_IN=1`, which signs a signed-out
+  loopback request in as the owner (`utils/supabase/autoSignInAllowed.ts`). Never set that
+  variable anywhere else.
 - **Builders are background Claude sessions (or Antigravity subagents), one per change.** Write a brief, then run
   `npm run builder -- start <name> <brief.md>` (or, inside Antigravity / when `claude` quota is unavailable, launch a `talos-builder` subagent per `.agents/skills/talos-builder/SKILL.md` in `.claude/worktrees/<name>`). Each builder gets its own worktree in
   `.claude/worktrees/<name>`, on branch `<name>`, with the env files copied and packages

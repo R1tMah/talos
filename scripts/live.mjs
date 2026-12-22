@@ -72,8 +72,10 @@ async function serve() {
 
   function start() {
     log(`Serving ${REF} (${describe("HEAD")}) from ${dir} → http://localhost:${port}`);
-    const child = spawn(join(dir, "node_modules", ".bin", "next"), ["dev", "-p", String(port)], {
+    const child = spawn(join(dir, "node_modules", ".bin", "next"), ["dev", "-p", String(port), "-H", "127.0.0.1"], {
       cwd: dir,
+      // Signs the owner in without the login page (utils/supabase/autoSignInAllowed.ts).
+      env: { ...process.env, TALOS_AUTO_SIGN_IN: "1" },
       stdio: "inherit",
       detached: true, // its own process group, so stop() takes next's workers down with it
     });

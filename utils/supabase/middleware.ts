@@ -1,5 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
+import { autoSignIn } from "./autoSignIn";
+import { autoSignInAllowed } from "./autoSignInAllowed";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -65,6 +67,18 @@ export const updateSession = async (request: NextRequest) => {
   // The Chrome extension (capture, undo): no session; the routes check its bearer token
   // (Settings > Extension) and answer the CORS preflight themselves.
   if (request.nextUrl.pathname.startsWith("/api/extension/")) return supabaseResponse;
+
+  // The prestaging server on 3100 (npm run live) signs its only user in instead of asking.
+  if (!data?.claims && autoSignInAllowed(request.nextUrl.hostname) && (await autoSignIn(supabase))) {
+    if (request.nextUrl.pathname !== "/login") return supabaseResponse;
+    const url = request.nextUrl.clone();
+    const next = request.nextUrl.searchParams.get("next");
+    url.pathname = next?.startsWith("/") && !next.startsWith("//") ? next : "/";
+    url.search = "";
+    const redirect = NextResponse.redirect(url);
+    supabaseResponse.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    return redirect;
+  }
 
   // Signed out: API calls get a plain 401; pages redirect to the login page.
   if (!data?.claims && request.nextUrl.pathname.startsWith("/api/")) {

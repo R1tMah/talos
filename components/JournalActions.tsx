@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { customJournalCard } from "@/lib/customJournalCard";
@@ -48,6 +49,7 @@ export function JournalActions({ journal }: { journal: CustomJournal | null }) {
         <button type="button" className="btn btn-sm" onClick={() => setModal({ kind: "new" })}>
           + New journal
         </button>
+        <Link className="btn btn-sm btn-ghost" href="/tabs/journals/import">Import entries</Link>
         {journal && (
           <>
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => setModal({ kind: "rename", journal })}>

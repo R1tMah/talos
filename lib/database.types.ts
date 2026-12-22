@@ -3395,6 +3395,10 @@ export type Database = {
       }
       import_resume_bank: { Args: { p_payload: Json; p_tool?: string }; Returns: Json }
       import_liftoff: { Args: { p_sets: Json; p_tool?: string }; Returns: Json }
+      import_journal_entries: {
+        Args: { p_entries: Json; p_journal_id: string; p_kind: string }
+        Returns: Json
+      }
       import_applications: { Args: { p_rows: Json; p_duplicates: string; p_tool?: string }; Returns: Json }
       import_status: { Args: { p_status: string; p_default: string }; Returns: string }
       owner_today: { Args: never; Returns: string }

@@ -34,10 +34,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **There are no pre-commit hooks, and no eslint.** Before committing a TypeScript change,
   run `npx tsc --noEmit` and `npm run test:unit`.
 - **Builder branches → `prestaging` → `staging` → `main`.** Start from local `prestaging`.
-  Merge finished branches into `prestaging` in a separate worktree with owner approval.
-  Accumulate changes locally. No push is needed. Vercel skips Git deployments for
-  `prestaging` via `vercel.json`. It has no app, credentials or database of its own.
-  Ask before each merge and push. Only promote a batch when the owner requests it.
+  After review and verification, always merge finished builder branches into local
+  `prestaging` in a separate worktree and push it to `origin/prestaging` without asking for
+  separate approval. Vercel skips Git deployments for `prestaging` via `vercel.json`. It has
+  no app, credentials or database of its own. Only promote a batch when the owner requests it.
   Never merge a feature straight into `staging` or `main`.
 - **New checkout.** Fetch origin. If local `prestaging` is missing, create it with
   `git branch --no-track prestaging origin/staging` (use `origin/prestaging` instead if
@@ -49,7 +49,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   (no changes but untracked `node_modules`), nothing is running in it, and `staging` has no
   commits of its own, run `git merge --ff-only origin/staging` there. Otherwise leave it and tell
   the owner.
-- **Ask the owner before each `git push`, `npm run promote`, `npm run ship` and `npx supabase db push`.**
+- **Local prestaging pushes have standing approval.** That
+  approval covers only pushing local `prestaging` to `origin/prestaging`. Ask before every
+  other `git push` and before running `npm run promote`, `npm run ship`, or `npx supabase db push`.
   Codex must check approval directly because Claude's permission settings apply only to Claude.
 
 ## Tools (scripts/)
@@ -81,10 +83,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Reviews are done by builders.** When a change needs another
   review round, brief a builder to do it.
 - **After a builder finishes**, review its branch: its log, `.builder/progress.md`, `git log`,
-  and `npx tsc --noEmit` plus `npm run test:unit` re-run in its worktree. Then, with the owner's
-  go-ahead, merge it into `prestaging`, and run `npm run cleanup`. Cleanup lists each worktree and whether it can go: no uncommitted
-  changes, no builder running, and all its work in main, whether merged, rebased or
-  squashed. `npm run cleanup -- --remove` removes those worktrees, and adding
+  and `npx tsc --noEmit` plus `npm run test:unit` re-run in its worktree. Then merge it into
+  `prestaging`, push to `origin/prestaging`, and run `npm run cleanup`. Cleanup lists each
+  worktree and whether it can go: no uncommitted changes, no builder running, and all its
+  work in main, whether merged, rebased or squashed. `npm run cleanup -- --remove` removes those worktrees, and adding
   `--delete-branches` deletes their branches too. Ask the owner before removing anything.
 
 ## Conventions

@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { fitTitleScale } from "@/lib/fitTitleScale";
 
 export interface StatRow {
+  id?: string;
   label: string;
   value: ReactNode;
   /** A made-up value (onboarding's examples), shown muted. */
@@ -91,7 +92,7 @@ export function StatCard({
       {rows.length > 0 && (
         <span className="stat-rows">
           {rows.map((r) => (
-            <span key={r.label} className={`stat-row num${r.example ? " example" : ""}`}>
+            <span key={r.id ?? r.label} className={`stat-row num${r.example ? " example" : ""}`}>
               <span>{r.label}</span>
               <span>{r.value}</span>
             </span>

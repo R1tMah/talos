@@ -25,10 +25,22 @@ export function GroupCard({ group, data, title: cardTitle, icon, compact }: {
   const title = (card: string) => data.titleOf(card) ?? card;
   const { head, rows } = groupCardFace(members, group.rows, data);
   const headUnit = head && [head.row.unit, head.row.label.toLowerCase()].filter(Boolean).join(" ");
+  // One selected stat can expand into multiple rows.
+
+  const statOccurrences = new Map<string, number>();
+  const visibleMembers = members.length > 4 ? members.slice(0, 3) : members;
   // Nothing to count: the card says what's inside, which is what a tap opens.
   const shownRows = head
-    ? rows.map(({ row }) => ({ label: row.label, value: rowValue(row), example: row.example }))
-    : (members.length > 4 ? [...members.slice(0, 3).map(title), `+${members.length - 3} more`] : members.map(title)).map((label) => ({ label, value: "" }));
+    ? rows.map(({ card, row }) => {
+        const stat = JSON.stringify([card, row.key]);
+        const occurrence = statOccurrences.get(stat) ?? 0;
+        statOccurrences.set(stat, occurrence + 1);
+        return { id: `${stat}:${occurrence}`, label: row.label, value: rowValue(row), example: row.example };
+      })
+    : [
+        ...visibleMembers.map((card) => ({ id: `member:${card}`, label: title(card), value: "" })),
+        ...(members.length > 4 ? [{ id: "more", label: `+${members.length - 3} more`, value: "" }] : []),
+      ];
   return (
     <StatCard
       title={cardTitle}

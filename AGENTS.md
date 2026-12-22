@@ -85,11 +85,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   and link to the nearest accessible screen with navigation steps when a direct link is
   unavailable. Review links before integrating. Follow the
   [talos-builder skill](.agents/skills/talos-builder/SKILL.md) for the complete handoff.
-- **Nothing tells you when a builder ends.** It's its own process, not a subagent. Right
-  after starting one, run `npm run builder -- wait <name>` as a **background** command, or
-  start it with `--wait`, also in the background. `wait` exits when the builder stops,
-  printing how it ended (exit 0 only if it finished without an error), and that exit wakes
-  you up.
+- **Keep the coordinator turn open while builders run.** Wait for each assigned builder
+  to finish or hit a blocker, then report the outcome to the owner without waiting for
+  a status request. For Codex subagents, wait for their completion or error notification.
+  For Claude CLI builders, immediately start `npm run builder -- wait <name>` in the
+  background, or launch `start --wait` in the background. The wait command reports how
+  the builder stopped and exits with code 0 only if it finished without an error.
 - **A good brief** gives:
   - the goal and why it matters;
   - the files and docs to read;

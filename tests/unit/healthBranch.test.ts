@@ -59,20 +59,17 @@ describe("health setup in onboarding", () => {
     await click("Weight");
     expect(step()).toBe("Health setup, step 1 of 2");
     await click("Nutrition");
-    expect(step()).toBe("Health setup, step 1 of 3");
+    expect(step()).toBe("Health setup, step 1 of 2");
     await click("Continue");
-    expect(heading()).toBe("Your weight");
+    expect(heading()).toBe("Weight & nutrition goals");
     await click("Pick lose");
-    await click("Continue");
-    expect(heading()).toBe("Daily targets");
     expect(onDone).not.toHaveBeenCalled();
     await click("Targets done");
     expect(onDone).toHaveBeenCalledOnce();
     expect(saved).toEqual([
       { status: "in_progress", screen: "focus" },
       { focus: ["weight", "nutrition"], status: "in_progress", screen: "weight_direction" },
-      { direction: "lose", pace: 1, status: "in_progress", screen: "nutrition_targets" },
-      { status: "done", screen: null },
+      { direction: "lose", pace: 1, status: "done", screen: null },
     ]);
   });
 
@@ -121,8 +118,8 @@ describe("health setup in onboarding", () => {
 
   it("resumes on the saved screen with the saved answers, saving nothing on the way in", async () => {
     const { saved } = await mount({ ...NO_HEALTH_SETUP, status: "in_progress", screen: "weight_direction", focus: ["weight", "nutrition"] });
-    expect(heading()).toBe("Your weight");
-    expect(step()).toBe("Health setup, step 2 of 3");
+    expect(heading()).toBe("Weight & nutrition goals");
+    expect(step()).toBe("Health setup, step 2 of 2");
     expect(saved).toEqual([]);
   });
 

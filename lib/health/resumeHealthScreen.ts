@@ -10,6 +10,10 @@ export function resumeHealthScreen<Screen extends HealthScreen>(setup: HealthSet
   if (setup.status === "in_progress") {
     const saved = screens.find((screen) => screen === setup.screen);
     if (saved) return saved;
+    if (setup.screen === "nutrition_targets") {
+      const combined = screens.find((screen) => screen === "weight_direction");
+      if (combined) return combined;
+    }
   }
   if (fromAfter && setup.status === "done") return screens[screens.length - 1];
   return screens[0];

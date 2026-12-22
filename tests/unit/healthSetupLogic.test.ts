@@ -22,18 +22,13 @@ describe("toggleFocus", () => {
 
 describe("healthScreens", () => {
   const on = ["weight", "nutrition", "lifts", "runs"];
-  it("drops targets that are there only for the weight direction once it's maintain or observe", () => {
-    for (const d of ["maintain", "observe"] as const) expect(healthScreens(["weight"], on, d)).toEqual(["focus", "weight_direction"]);
-    for (const d of ["lose", "gain", null] as const) expect(healthScreens(["weight"], on, d)).toEqual(["focus", "weight_direction", "nutrition_targets"]);
+  it("puts weight and nutrition on the same page when both are available", () => {
+    expect(healthScreens(["weight"], on)).toEqual(["focus", "weight_direction"]);
+    expect(healthScreens(["weight", "nutrition"], on)).toEqual(["focus", "weight_direction"]);
+    expect(healthScreens(["weight", "nutrition"], on, false)).toEqual(["weight_direction"]);
   });
-  it("keeps targets Nutrition asked for, whatever the direction", () => {
-    expect(healthScreens(["weight", "nutrition"], on, "observe")).toEqual(["focus", "weight_direction", "nutrition_targets"]);
-  });
-  it("starts with the focus, then each setting the focus asks for", () => {
-    expect(healthScreens(["weight", "nutrition"], on)).toEqual(["focus", "weight_direction", "nutrition_targets"]);
-  });
-  it("opens Settings straight on the focus", () => {
-    expect(healthScreens(["weight"], on)).toEqual(["focus", "weight_direction", "nutrition_targets"]);
+  it("keeps a standalone goals page for nutrition-only setup", () => {
+    expect(healthScreens(["nutrition"], on)).toEqual(["focus", "nutrition_targets"]);
   });
   it("ends after the focus when nothing is left to set up", () => {
     expect(healthScreens(["logging"], on)).toEqual(["focus"]);
@@ -45,7 +40,7 @@ describe("healthStepLabel", () => {
   it("counts only the screens this user sees, so it changes with the focus", () => {
     const on = ["weight", "nutrition"];
     expect(healthStepLabel("focus", healthScreens(["logging"], on))).toBe("Health setup, step 1 of 1");
-    expect(healthStepLabel("focus", healthScreens(["weight", "nutrition"], on))).toBe("Health setup, step 1 of 3");
+    expect(healthStepLabel("focus", healthScreens(["weight", "nutrition"], on))).toBe("Health setup, step 1 of 2");
     expect(healthStepLabel("nutrition_targets", healthScreens(["nutrition"], on))).toBe("Health setup, step 2 of 2");
   });
 });
@@ -54,6 +49,9 @@ describe("resumeHealthScreen", () => {
   const screens = ["focus", "weight_direction", "nutrition_targets"] as const;
   it("opens an in-progress setup on its own screen", () => {
     expect(resumeHealthScreen({ ...NO_HEALTH_SETUP, status: "in_progress", screen: "weight_direction" }, screens)).toBe("weight_direction");
+  });
+  it("resumes old nutrition targets on the combined page", () => {
+    expect(resumeHealthScreen({ ...NO_HEALTH_SETUP, status: "in_progress", screen: "nutrition_targets" }, ["focus", "weight_direction"])).toBe("weight_direction");
   });
   it("opens on the first screen when the saved one isn't among this user's any more", () => {
     expect(resumeHealthScreen({ ...NO_HEALTH_SETUP, status: "in_progress", screen: "lifts" }, screens)).toBe("focus");

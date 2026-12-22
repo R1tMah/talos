@@ -6046,6 +6046,28 @@ html.kb-open .letter-pics-note {
   color: var(--text);
 }
 
+.calc-estimator,
+.calc-estimates,
+.calc-goals {
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.calc-estimator > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.calc-estimator > .calc {
+  margin-top: var(--s-3);
+}
+
+.calc-goals > h3 {
+  margin: 0;
+  font-size: var(--t-md);
+}
+
 /* ============================================================
    Import applications (components/ApplicationsImport.tsx)
    ============================================================ */

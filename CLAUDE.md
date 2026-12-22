@@ -174,7 +174,10 @@ Next code.
 - **Promote a batch.**
   1. Run `npm run promote -- --dry-run` from a checkout containing the command. Review
      the whole local `prestaging` batch against `origin/staging`. Check TypeScript and
-     unit tests on the combined tree. Keep pending migrations in timestamp order.
+     unit tests on the combined tree. Keep pending migrations in timestamp order. When local
+     `prestaging` is only behind `origin/prestaging` (sessions push there), promote
+     fast-forwards it first, in the main checkout too if that is clean; it stops only on a
+     real divergence, naming the branches.
   2. If the batch adds migrations, the dry run also shows what's pending on staging's database
      (`db:push:staging -- --dry-run`, from a temporary worktree at that exact prestaging
      commit). Keep the currently deployed staging code working until the new deployment is

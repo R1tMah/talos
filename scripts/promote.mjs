@@ -37,6 +37,26 @@ function syncStaging(base, target) {
   git(["merge", "--ff-only", target], dir);
 }
 
+/**
+ * Moves local prestaging, only behind, up to origin/prestaging. Sessions push finished work
+ * straight there because the branch is checked out in the main checkout, which they must not
+ * touch. A fast-forward of a clean checkout overwrites nothing, so unlike staging's sync this
+ * allows the main checkout and the shells sitting in it. Throws with the reason it won't.
+ */
+function catchUpPrestaging(current, remote) {
+  const tree = worktrees().find((t) => t.branch === "prestaging");
+  if (!tree) {
+    git(["update-ref", "refs/heads/prestaging", remote, current]);
+    return;
+  }
+  const dir = tree.path;
+  const dirty = git(["status", "--porcelain", "--untracked-files=no"], dir);
+  if (tree.locked) throw new Error(dir + " is locked");
+  if (dirty) throw new Error(dir + " has uncommitted changes:\n" + dirty);
+  if (builderState(dir)?.running) throw new Error("a builder is running in " + dir);
+  git(["merge", "--ff-only", "--quiet", remote], dir);
+}
+
 /** The batch's own db-push-staging script, run in its worktree; false when it fails. */
 function pushStaging(extra) {
   const r = spawnSync("node", [join(tree, "scripts/db-push-staging.mjs"), ...extra], { cwd: tree, stdio: "inherit" });
@@ -56,16 +76,34 @@ const args = process.argv.slice(2);
 for (const arg of args) {
   if (!["--dry-run"].includes(arg) && !/^--migrations-applied=[a-f0-9]{40}$/.test(arg)) stop("Unknown argument " + arg);
 }
-const target = local("prestaging");
+let target = local("prestaging");
 if (!target) stop("Create local prestaging from origin/staging first.");
 git(["fetch", "--quiet", "origin"]);
 const base = git(["rev-parse", "refs/remotes/origin/staging"]);
 const remote = git(["for-each-ref", "--format=%(objectname)", "refs/remotes/origin/prestaging"]);
 const staging = local("staging");
-for (const [ref, tip] of [[base, target], [remote, target], [staging, base]]) {
-  if (!ref) continue;
-  if (git(["rev-list", "--count", tip + ".." + ref]) !== "0") stop("Branch drift. Reconcile staging and prestaging before promotion.");
+const missing = (tip, ref) => Number(git(["rev-list", "--count", tip + ".." + ref]));
+if (remote && missing(target, remote)) {
+  const behind = missing(target, remote);
+  if (missing(remote, target)) {
+    stop(`Branch drift: local prestaging and origin/prestaging have diverged (${missing(remote, target)} local commit(s) ` +
+      `not pushed, ${behind} pushed commit(s) not local). Reconcile them before promotion.`);
+  }
+  if (args.includes("--dry-run")) {
+    console.log(`Local prestaging is ${behind} commit(s) behind origin/prestaging; promote will fast-forward it.`);
+  } else {
+    try {
+      catchUpPrestaging(target, remote);
+    } catch (error) {
+      stop(`Local prestaging is ${behind} commit(s) behind origin/prestaging and couldn't be fast-forwarded: ` +
+        `${error.message}. Run git merge --ff-only origin/prestaging there, then promote again.`);
+    }
+    console.log(`Fast-forwarded local prestaging by ${behind} commit(s) to origin/prestaging.`);
+  }
+  target = remote;
 }
+if (missing(target, base)) stop(`Branch drift: origin/staging has ${missing(target, base)} commit(s) that prestaging lacks. Reconcile before promotion.`);
+if (staging && missing(base, staging)) stop(`Branch drift: local staging has ${missing(base, staging)} commit(s) that origin/staging lacks. Reconcile before promotion.`);
 if (base === target) {
   console.log("Nothing to promote.");
   process.exit(0);

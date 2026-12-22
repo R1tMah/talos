@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { JournalActions } from "@/components/JournalActions";
-import { NotepadScreen } from "@/components/Notepad";
+import { JournalEntries } from "@/components/JournalEntries";
 import { PageSkeleton } from "@/components/Skeleton";
 import { EmptyState, ScreenHeader } from "@/components/ui";
 import { customJournalExport } from "@/lib/customJournalExport";
@@ -26,19 +26,21 @@ export function JournalScreen({ journal }: { journal: "personal" | "journal" | "
   if (typeof journal === "object") {
     if (!rows) return failed ? gone("Couldn’t load this journal.") : <PageSkeleton />;
     if (!custom) return gone("This journal doesn’t exist any more.");
-    return <NotepadScreen key={custom.id} kind="custom" journalId={custom.id} exportDef={customJournalExport(custom)} title={custom.name} switcher={<JournalActions journal={custom} />} />;
+    return <JournalEntries owner={owner === true} journals={rows} journalsFailed={failed} key={custom.id} kind="custom" journalId={custom.id} exportDef={customJournalExport(custom)} title={custom.name} actions={<JournalActions journal={custom} />} />;
   }
   if (journal !== "personal") {
     if (owner === null) return <PageSkeleton />;
     if (!owner) return gone("This journal isn’t part of the beta yet.");
   }
   return (
-    <NotepadScreen
+    <JournalEntries
+      owner={owner === true}
+      journals={rows} journalsFailed={failed}
       key={journal}
       kind={journal}
       exportDef={journal === "journal" ? journalExport : journal === "content" ? contentExport : undefined}
       title={journal === "personal" ? "Personal" : journal === "journal" ? "Work" : "Content"}
-      switcher={<JournalActions journal={null} />}
+      actions={<JournalActions journal={null} />}
     />
   );
 }

@@ -60,6 +60,13 @@ function parse(table: string, res: { data: Json | null; error: unknown }): Write
 
 /** Bodies are saved exactly as given; the database functions also log an actions row. */
 export const notesApi = {
+  addJournalEntry: async (kind: NoteKind, date: string, body: string, title: string, journalId?: string) =>
+    parse("notes", await createClient().rpc("add_journal_entry", {
+      p_kind: kind, p_date: date, p_body: body, p_title: title,
+      ...(journalId ? { p_journal_id: journalId } : {}),
+    })),
+  setJournalEntry: async (id: string, body: string, title: string) =>
+    parse("notes", await createClient().rpc("set_journal_entry", { p_id: id, p_body: body, p_title: title })),
   /** "weight" notes live in the Weight tab's log, not a notepad screen. */
   add: async (kind: NoteKind | "weight", date: string, body: string, journalId?: string | null) =>
     parse("notes", await createClient().rpc("add_note", {

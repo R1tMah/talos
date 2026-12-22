@@ -7,9 +7,9 @@ const state = vi.hoisted(() => ({ owner: false as boolean | null }));
 vi.mock("@/lib/useIsOwner", () => ({ useIsOwner: () => state.owner }));
 vi.mock("@/lib/journalsData", () => ({ useJournals: () => ({ rows: [{ id: "j1", name: "Gratitude" }], failed: false, reload: () => {} }) }));
 vi.mock("@/components/JournalActions", () => ({ JournalActions: () => null }));
-vi.mock("@/components/Notepad", () => ({
-  NotepadScreen: ({ kind, title, switcher }: { kind: string; title: string; switcher?: ReactNode }) =>
-    createElement("div", { "data-kind": kind }, title, switcher),
+vi.mock("@/components/JournalEntries", () => ({
+  JournalEntries: ({ kind, title, actions, owner }: { kind: string; title: string; actions: ReactNode; owner: boolean }) =>
+    createElement("div", { "data-kind": kind, "data-owner": owner }, title, actions),
 }));
 
 const { JournalScreen } = await import("@/components/JournalScreen");
@@ -30,6 +30,7 @@ describe("Journal visibility for owner vs beta users", () => {
     for (const owner of [false, null, true]) {
       state.owner = owner;
       expect(render("personal")).toContain('data-kind="personal"');
+      expect(render("personal")).toContain(`data-owner="${owner === true}"`);
       expect(render({ id: "j1" })).toContain('data-kind="custom"');
       expect(render({ id: "j1" })).toContain("Gratitude");
     }

@@ -1,0 +1,147 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { fmtDay, fmtDow } from "@/lib/date";
+import type { CustomJournal } from "@/lib/journals";
+import type { JournalEntry } from "@/lib/JournalEntry";
+import type { ExportDef } from "@/lib/exports/ExportDef";
+import { filterJournalEntries } from "@/lib/filterJournalEntries";
+import { loadJournalEntries } from "@/lib/loadJournalEntries";
+import { notesApi } from "@/lib/notesData";
+import { useDataChanged } from "@/lib/undo";
+import { SwipeRow } from "./DataTable";
+import { ExportButton } from "./ExportButton";
+import { JournalEntryOverlay } from "./JournalEntryOverlay";
+import { ArchiveButton, ArchivedBar } from "./TabArchive";
+import { ScreenHeader } from "./ui";
+import styles from "./JournalEntries.module.css";
+
+export function JournalEntries({ kind, journalId, title, owner, journals, journalsFailed, exportDef, actions }: {
+  kind: "personal" | "journal" | "content" | "custom";
+  journalId?: string;
+  title: string;
+  owner: boolean;
+  journals: CustomJournal[] | null;
+  journalsFailed?: boolean;
+  exportDef?: ExportDef;
+  actions: ReactNode;
+}) {
+  const [result, setResult] = useState<{ all: boolean; owner: boolean; rows: JournalEntry[] } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [query, setQuery] = useState("");
+  const [from, setFrom] = useState("");
+  const [through, setThrough] = useState("");
+  const [all, setAll] = useState(false);
+  const [entry, setEntry] = useState<JournalEntry | null | undefined>(undefined);
+  const [writeError, setWriteError] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
+
+  const reload = useCallback(() => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setFailed(false);
+    void loadJournalEntries(kind, journalId, owner, all, controller.signal).then((rows) => {
+      if (!controller.signal.aborted) setResult({ all, owner, rows });
+    }, () => {
+      if (!controller.signal.aborted) setFailed(true);
+    });
+  }, [kind, journalId, owner, all]);
+
+  useDataChanged(reload);
+  useEffect(() => {
+    reload();
+    return () => request.current?.abort();
+  }, [reload]);
+
+  const rows = result?.all === all && (!all || result.owner === owner) ? result.rows : null;
+  const nameById = useMemo(() => new Map(journals?.map((journal) => [journal.id, journal.name])), [journals]);
+  const shown = useMemo(() => filterJournalEntries(
+    rows?.filter((row) => !all || !row.journal_id || nameById.has(row.journal_id)) ?? [],
+    query, from, through,
+  ), [rows, query, from, through, all, nameById]);
+  const filtered = Boolean(query.trim() || from || through || all);
+
+  const open = (selected: JournalEntry | null) => {
+    previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setEntry(selected);
+  };
+  const close = () => {
+    setEntry(undefined);
+    requestAnimationFrame(() => previousFocus.current?.focus({ preventScroll: true }));
+    reload();
+  };
+  const create = () => open(null);
+  const clear = () => {
+    setQuery("");
+    setFrom("");
+    setThrough("");
+    setAll(false);
+  };
+
+  return (
+    <>
+      <main className="screen" inert={entry !== undefined}>
+        <ScreenHeader title={title} back="/tabs" right={kind === "personal" ? (
+          <><ArchiveButton tab="personal" /><ExportButton tab="personal" /></>
+        ) : exportDef && <ExportButton def={exportDef} />} />
+        {kind === "personal" && <ArchivedBar tab="personal" />}
+        <div className={styles.actions}>
+          <button type="button" className="btn btn-primary" onClick={create}>New entry</button>
+          {actions}
+        </div>
+        <section className={styles.filters} aria-label="Filter entries">
+          <label className={styles.search}>Search entries
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search titles and entry text" />
+          </label>
+          <div className={styles.dates}>
+            <label>From<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
+            <label>Through<input type="date" value={through} onChange={(event) => setThrough(event.target.value)} /></label>
+          </div>
+          <label className={styles.scope}>
+            <input type="checkbox" checked={all} onChange={(event) => setAll(event.target.checked)} />
+            Search all journals
+          </label>
+          {filtered && <button type="button" className="btn btn-sm btn-ghost" onClick={clear}>Clear filters</button>}
+        </section>
+        {all && !journals && <p role={journalsFailed ? "alert" : "status"} className="muted">
+          {journalsFailed ? "Couldn’t load custom journals." : "Loading custom journals…"}
+        </p>}
+        {failed && <p role="alert">Couldn’t load entries. <button type="button" className="btn btn-sm" onClick={reload}>Retry</button></p>}
+        {!failed && !rows && <p role="status" className="muted">Loading entries…</p>}
+        {rows && !failed && (shown.length ? shown.map((row, index) => {
+          const month = row.logical_date.slice(0, 7);
+          const divider = month !== shown[index - 1]?.logical_date.slice(0, 7);
+          const source = row.journal_id ? nameById.get(row.journal_id) ?? "Custom journal"
+            : row.kind === "journal" ? "Work" : row.kind === "content" ? "Content" : "Personal";
+          return (
+            <div key={row.id} className={styles.entry}>
+              {divider && <h2 className={styles.month}>{new Date(month + "-01T12:00:00").toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2>}
+              <SwipeRow cols="minmax(0, 1fr)" onClick={() => open(row)} onDelete={async () => {
+                setWriteError((await notesApi.remove(row.id)).status !== "saved");
+                reload();
+              }}>
+                <div className={styles.summary}>
+                  <time dateTime={row.created_at}>
+                    {fmtDow(row.logical_date)} {fmtDay(row.logical_date)}, {new Date(row.created_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+                    {all && <> · {source}</>}
+                  </time>
+                  {row.title && <strong>{row.title}</strong>}
+                  <div className={styles.preview}>{row.body}</div>
+                </div>
+              </SwipeRow>
+            </div>
+          );
+        }) : (
+          <div className="card">
+            <p role="status">{filtered ? "No entries match those filters." : "This journal has no entries yet."}</p>
+            <button type="button" className="btn btn-sm" onClick={filtered ? clear : create}>{filtered ? "Clear filters" : "Write an entry"}</button>
+          </div>
+        ))}
+        {writeError && <p role="alert">Couldn’t delete the entry.</p>}
+      </main>
+      {entry !== undefined && <JournalEntryOverlay entry={entry} kind={kind} journalId={journalId} onClose={close} />}
+    </>
+  );
+}

@@ -1,3 +1,4 @@
+import { getCatalogPortions } from "@/lib/foodCatalog/getCatalogPortions";
 import { getCatalogServing } from "@/lib/foodCatalog/getCatalogServing";
 import { rateLimiter } from "@/lib/errors/rateLimiter";
 import { searchFoodCatalog } from "@/lib/foodCatalog/searchFoodCatalog";
@@ -11,6 +12,10 @@ export async function POST(request: Request) {
   if (!user) return Response.json({ error: "Sign in to search foods." }, { status: 401 });
   const input = await request.json().catch(() => null);
   if (!allowed(user.userId)) return Response.json({ error: "Too many searches. Try again in a minute." }, { status: 429 });
+  if (Number.isSafeInteger(input?.id) && input.id > 0 && input.generic === true) {
+    const portions = await getCatalogPortions(input.id).catch(() => null);
+    return Response.json({ portions });
+  }
   if (Number.isSafeInteger(input?.id) && input.id > 0) {
     const serving = await getCatalogServing(input.id).catch(() => null);
     return Response.json({ serving });

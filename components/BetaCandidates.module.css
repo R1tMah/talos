@@ -1,0 +1,136 @@
+.summary {
+  margin: 0 var(--s-1);
+  font-size: var(--t-sm);
+  color: var(--text-2);
+}
+
+.person {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: var(--s-3) var(--s-4);
+  color: inherit;
+  text-decoration: none;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.name {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.why {
+  font-size: var(--t-sm);
+  color: var(--text-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font-size: var(--t-xs);
+  color: var(--text-3);
+}
+
+.dayHead {
+  margin: var(--s-2) var(--s-1) calc(-1 * var(--s-1));
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: var(--s-3) var(--s-4);
+  text-align: left;
+  width: 100%;
+  background: var(--surface);
+}
+
+button.item:active {
+  background: var(--surface-2);
+}
+
+.item + .item {
+  border-top: 1px solid var(--border);
+}
+
+.itemHead {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-xs);
+  color: var(--text-3);
+  min-width: 0;
+}
+
+.who {
+  font-weight: 600;
+  font-size: var(--t-sm);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.event {
+  font-size: var(--t-sm);
+  color: var(--text-2);
+}
+
+.dates {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--s-2) var(--s-4);
+  font-size: var(--t-sm);
+}
+
+.dates dt {
+  color: var(--text-3);
+}
+
+.dates dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.composerRow {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+
+.composerRow .input {
+  width: auto;
+  flex: 1;
+  min-width: 140px;
+}
+
+.notice {
+  margin: 0 var(--s-1);
+  font-size: var(--t-sm);
+}

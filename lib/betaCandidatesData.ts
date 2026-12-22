@@ -6,6 +6,7 @@ import type { Database, Json } from "./database.types";
 import { dataChanged, useDataChanged } from "./undo";
 
 type Row = Database["public"]["Tables"]["beta_candidates"]["Row"];
+type EntryRow = Database["public"]["Tables"]["beta_candidate_entries"]["Row"];
 
 export type BetaCandidateStatus = "candidate" | "invited" | "active" | "passed";
 
@@ -23,15 +24,34 @@ export interface BetaCandidate {
   name: string;
   contact: string | null;
   notes: string;
-  updates: string;
-  feedback: string;
   status: BetaCandidateStatus;
+  accountEmail: string | null;
+  statusChangedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
+export type BetaEntryKind = "feedback" | "update" | "status";
+
+export interface BetaEntry {
+  id: string;
+  candidateId: string;
+  kind: BetaEntryKind;
+  body: string;
+  /** YYYY-MM-DD */
+  notedOn: string;
+  /** Split out of an old undated blob: the day is only roughly right. */
+  dateApprox: boolean;
+  createdAt: string;
+}
+
+export interface BetaData {
+  candidates: BetaCandidate[];
+  entries: BetaEntry[];
+}
+
 export type BetaCandidateWriteResult =
-  | { status: "saved" }
+  | { status: "saved"; id?: string }
   | { status: "invalid" | "refused" | "not_found"; detail: string }
   | { status: "failed" };
 
@@ -40,34 +60,49 @@ const toCandidate = (r: Row): BetaCandidate => ({
   name: r.name,
   contact: r.contact,
   notes: r.notes,
-  updates: r.updates ?? "",
-  feedback: r.feedback ?? "",
   status: (CANDIDATE_STATUSES.includes(r.status as BetaCandidateStatus) ? r.status : "candidate") as BetaCandidateStatus,
+  accountEmail: r.account_email,
+  statusChangedAt: r.status_changed_at,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
 
-/** All live beta candidates, newest first; null when the read fails. */
-export async function loadBetaCandidates(): Promise<BetaCandidate[] | null> {
-  const res = await createClient()
-    .from("beta_candidates")
-    .select("*")
-    .is("deleted_at", null)
-    .order("created_at", { ascending: false })
-    .order("name", { ascending: true });
-  return res.error ? null : res.data.map(toCandidate);
+const toEntry = (r: EntryRow): BetaEntry => ({
+  id: r.id,
+  candidateId: r.candidate_id,
+  kind: r.kind as BetaEntryKind,
+  body: r.body,
+  notedOn: r.noted_on,
+  dateApprox: r.date_approx,
+  createdAt: r.created_at,
+});
+
+/**
+ * Every live candidate (newest first) and every live entry, in two queries however many
+ * people there are. Entries of a removed candidate are dropped. Null when either read fails.
+ */
+export async function loadBetaData(): Promise<BetaData | null> {
+  const db = createClient();
+  const [c, e] = await Promise.all([
+    db.from("beta_candidates").select("*").is("deleted_at", null).order("created_at", { ascending: false }).order("name", { ascending: true }),
+    db.from("beta_candidate_entries").select("*").is("deleted_at", null).order("noted_on", { ascending: false }).order("created_at", { ascending: false }),
+  ]);
+  if (c.error || e.error) return null;
+  const candidates = c.data.map(toCandidate);
+  const live = new Set(candidates.map((x) => x.id));
+  return { candidates, entries: e.data.map(toEntry).filter((x) => live.has(x.candidateId)) };
 }
 
-/** Owner's list of potential beta testers. Reloads automatically on writes. */
+/** The owner's beta candidates and their entries. Reloads automatically on writes. */
 export function useBetaCandidates(enabled = true) {
-  const [data, setData] = useState<BetaCandidate[] | null>(null);
+  const [data, setData] = useState<BetaData | null>(null);
   const [failed, setFailed] = useState(false);
 
   const reload = useCallback(async () => {
     if (!enabled) return;
-    const rows = await loadBetaCandidates();
-    setFailed(!rows);
-    if (rows) setData(rows);
+    const next = await loadBetaData();
+    setFailed(!next);
+    if (next) setData(next);
   }, [enabled]);
 
   useDataChanged(reload);
@@ -79,11 +114,11 @@ export function useBetaCandidates(enabled = true) {
 }
 
 function parse(res: { data: Json | null; error: unknown }): BetaCandidateWriteResult {
-  const out = res.data as { status?: string; detail?: string } | null;
+  const out = res.data as { status?: string; detail?: string; row?: { id?: string } } | null;
   if (res.error || !out) return { status: "failed" };
   if (out.status === "saved") {
     dataChanged();
-    return { status: "saved" };
+    return { status: "saved", id: out.row?.id };
   }
   if (out.status === "invalid" || out.status === "refused" || out.status === "not_found") {
     return { status: out.status, detail: out.detail ?? "Failed." };
@@ -95,8 +130,6 @@ export interface BetaCandidateInput {
   name: string;
   contact: string | null;
   notes: string;
-  updates?: string;
-  feedback?: string;
   status: BetaCandidateStatus;
 }
 
@@ -108,10 +141,9 @@ export const betaCandidatesApi = {
         p_contact: c.contact ?? undefined,
         p_notes: c.notes,
         p_status: c.status,
-        p_updates: c.updates ?? "",
-        p_feedback: c.feedback ?? "",
       }),
     ),
+  // The legacy feedback/updates blobs go as null, which keeps them as they are.
   update: async (id: string, c: BetaCandidateInput) =>
     parse(
       await createClient().rpc("update_beta_candidate", {
@@ -120,9 +152,18 @@ export const betaCandidatesApi = {
         p_contact: c.contact ?? undefined,
         p_notes: c.notes,
         p_status: c.status,
-        p_updates: c.updates ?? "",
-        p_feedback: c.feedback ?? "",
+        p_updates: null,
+        p_feedback: null,
       }),
     ),
   remove: async (id: string) => parse(await createClient().rpc("remove_beta_candidate", { p_id: id })),
+  setStatus: async (id: string, status: BetaCandidateStatus) =>
+    parse(await createClient().rpc("set_beta_candidate_status", { p_id: id, p_status: status })),
+  setAccount: async (id: string, email: string) =>
+    parse(await createClient().rpc("set_beta_candidate_account", { p_id: id, p_email: email })),
+  addEntry: async (candidateId: string, kind: "feedback" | "update", body: string, notedOn: string) =>
+    parse(await createClient().rpc("add_beta_candidate_entry", { p_candidate_id: candidateId, p_kind: kind, p_body: body, p_noted_on: notedOn })),
+  updateEntry: async (id: string, body: string, notedOn: string) =>
+    parse(await createClient().rpc("update_beta_candidate_entry", { p_id: id, p_body: body, p_noted_on: notedOn })),
+  removeEntry: async (id: string) => parse(await createClient().rpc("remove_beta_candidate_entry", { p_id: id })),
 };

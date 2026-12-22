@@ -3025,8 +3025,15 @@ export type Database = {
         Update: { deleted_at?: string | null }
         Relationships: []
       }
+      beta_candidate_entries: {
+        Row: { body: string; candidate_id: string; created_at: string; date_approx: boolean; deleted_at: string | null; id: string; kind: string; noted_on: string; user_id: string }
+        Insert: { body: string; candidate_id: string; kind: string; noted_on?: string; user_id?: string }
+        Update: { body?: string; deleted_at?: string | null; noted_on?: string }
+        Relationships: []
+      }
       beta_candidates: {
         Row: {
+          account_email: string | null
           contact: string | null
           created_at: string
           deleted_at: string | null
@@ -3035,6 +3042,7 @@ export type Database = {
           name: string
           notes: string
           status: string
+          status_changed_at: string | null
           updated_at: string
           updates: string
           user_id: string
@@ -3748,6 +3756,11 @@ export type Database = {
       add_beta_candidate: { Args: { p_name: string; p_contact?: string | null; p_notes?: string; p_status?: string; p_updates?: string; p_feedback?: string }; Returns: Json }
       update_beta_candidate: { Args: { p_id: string; p_name: string; p_contact?: string | null; p_notes?: string; p_status?: string; p_updates?: string | null; p_feedback?: string | null }; Returns: Json }
       remove_beta_candidate: { Args: { p_id: string }; Returns: Json }
+      add_beta_candidate_entry: { Args: { p_candidate_id: string; p_kind: string; p_body: string; p_noted_on?: string | null }; Returns: Json }
+      update_beta_candidate_entry: { Args: { p_id: string; p_body: string; p_noted_on: string }; Returns: Json }
+      remove_beta_candidate_entry: { Args: { p_id: string }; Returns: Json }
+      set_beta_candidate_status: { Args: { p_id: string; p_status: string }; Returns: Json }
+      set_beta_candidate_account: { Args: { p_id: string; p_email: string }; Returns: Json }
       set_feature: {
         Args: { p_feature: string; p_on: boolean }
         Returns: Json

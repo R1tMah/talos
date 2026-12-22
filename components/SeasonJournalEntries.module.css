@@ -1,7 +1,7 @@
-/* Set apart from the season's own plan, updates and review: these are journal entries, linked. */
 .section {
-  padding-top: var(--s-3);
-  border-top: 1px solid var(--border);
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
 }
 
 .section > summary {
@@ -9,8 +9,16 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--s-2);
+  min-height: 2.75rem;
+  padding: var(--s-2) var(--s-3);
+  font-size: var(--t-sm);
+  font-weight: 600;
   cursor: pointer;
   list-style: none;
+}
+
+.section > summary svg {
+  flex-shrink: 0;
 }
 
 .section > summary::-webkit-details-marker {
@@ -24,7 +32,7 @@
 .body {
   display: grid;
   gap: var(--s-3);
-  padding-top: var(--s-3);
+  padding: var(--s-2) var(--s-3) var(--s-3);
   font-size: var(--t-sm);
   min-width: 0;
 }

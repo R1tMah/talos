@@ -11,6 +11,7 @@ import { notesApi } from "@/lib/notesData";
 import { useDataChanged } from "@/lib/undo";
 import { SwipeRow } from "./DataTable";
 import { ExportButton } from "./ExportButton";
+import { IconChevron } from "./Icons";
 import { JournalEntryOverlay } from "./JournalEntryOverlay";
 import { ArchiveButton, ArchivedBar } from "./TabArchive";
 import { ScreenHeader } from "./ui";
@@ -61,7 +62,8 @@ export function JournalEntries({ kind, journalId, title, owner, journals, journa
     rows?.filter((row) => !all || !row.journal_id || nameById.has(row.journal_id)) ?? [],
     query, from, through,
   ), [rows, query, from, through, all, nameById]);
-  const filtered = Boolean(query.trim() || from || through || all);
+  const filterCount = Number(Boolean(from || through)) + Number(all);
+  const filtered = Boolean(query.trim() || filterCount);
 
   const open = (selected: JournalEntry | null) => {
     previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -92,18 +94,24 @@ export function JournalEntries({ kind, journalId, title, owner, journals, journa
           {actions}
         </div>
         <section className={styles.filters} aria-label="Filter entries">
-          <label className={styles.search}>Search entries
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search titles and entry text" />
-          </label>
-          <div className={styles.dates}>
-            <label>From<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
-            <label>Through<input type="date" value={through} onChange={(event) => setThrough(event.target.value)} /></label>
-          </div>
-          <label className={styles.scope}>
-            <input type="checkbox" checked={all} onChange={(event) => setAll(event.target.checked)} />
-            Search all journals
-          </label>
-          {filtered && <button type="button" className="btn btn-sm btn-ghost" onClick={clear}>Clear filters</button>}
+          <input type="search" aria-label="Search entries" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search entries" />
+          <details className={styles.advanced}>
+            <summary>
+              Filters{filterCount > 0 && ` (${filterCount})`}
+              <IconChevron size={14} />
+            </summary>
+            <div className={styles.options}>
+              <label className={styles.scope}>
+                <input type="checkbox" checked={all} onChange={(event) => setAll(event.target.checked)} />
+                Search all journals
+              </label>
+              <div className={styles.dates}>
+                <label>From<input type="date" value={from} max={through || undefined} onChange={(event) => setFrom(event.target.value)} /></label>
+                <label>Through<input type="date" value={through} min={from || undefined} onChange={(event) => setThrough(event.target.value)} /></label>
+              </div>
+              {filtered && <button type="button" className="btn btn-sm btn-ghost" onClick={clear}>Clear filters</button>}
+            </div>
+          </details>
         </section>
         {all && !journals && <p role={journalsFailed ? "alert" : "status"} className="muted">
           {journalsFailed ? "Couldn’t load custom journals." : "Loading custom journals…"}

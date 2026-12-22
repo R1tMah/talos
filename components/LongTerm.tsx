@@ -312,6 +312,7 @@ function SeasonCard({ s, current, journalProps, onEdit, onEditSeason }: {
       <button type="button" className={`season-dates${range ? "" : " faint"}`} onClick={() => onEditSeason(s)}>
         {range ? `${range} · Edit` : "Add dates · Rename"}
       </button>
+      <SeasonJournalEntries season={s} current={Boolean(current)} {...journalProps} onEditDates={() => onEditSeason(s)} />
       <h3 className="label season-part">Plan</h3>
       <button type="button" className="season-text" onClick={() => onEdit({ kind: "plan", season: s, text: s.plan })}>
         {s.plan || <span className="faint">No plan written. Tap to add one.</span>}
@@ -323,7 +324,6 @@ function SeasonCard({ s, current, journalProps, onEdit, onEditSeason }: {
       </button>
       {reviews.length > 0 && <h3 className="label season-part">Closing review</h3>}
       {reviews.map(note)}
-      <SeasonJournalEntries season={s} current={Boolean(current)} {...journalProps} onEditDates={() => onEditSeason(s)} />
     </section>
   );
 }

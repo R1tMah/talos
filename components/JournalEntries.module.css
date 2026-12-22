@@ -5,19 +5,22 @@
   flex-wrap: wrap;
 }
 
-.filters, .summary {
+.filters, .summary, .options {
   display: grid;
   gap: 0.5rem;
 }
 
-.search, .dates label {
+.dates label {
   display: grid;
   gap: 0.25rem;
   min-width: 0;
 }
 
 .filters input:not([type="checkbox"]) {
+  box-sizing: border-box;
+  display: block;
   min-width: 0;
+  max-width: 100%;
   width: 100%;
   min-height: 2.5rem;
   padding: 0.375rem 0.625rem;
@@ -28,9 +31,37 @@
   font-size: 1rem;
 }
 
+/* Safari date controls can keep their intrinsic width inside a grid track. */
+.dates input::-webkit-date-and-time-value {
+  min-width: 0;
+  text-align: start;
+}
+
+.advanced > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  min-height: 2.75rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.advanced > summary::-webkit-details-marker {
+  display: none;
+}
+
+.advanced[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+.options {
+  padding-bottom: 0.5rem;
+}
+
 .dates {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
   gap: 0.5rem;
 }
 

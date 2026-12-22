@@ -1,7 +1,7 @@
 import type { AddFoodItem } from "./AddFoodItem";
 
 /**
- * Where an Add food result comes from, shown on its row. A USDA generic food is per 100 g from
+ * Where an Add food result comes from, shown on its row. A USDA generic food comes from
  * a reference table, not a package, so it says it's an estimate. Open Food Facts is a package's
  * values, like USDA Branded.
  */

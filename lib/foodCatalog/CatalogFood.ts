@@ -10,4 +10,11 @@ export interface CatalogFood {
   protein_g: number | null;
   basis: "Package label" | "Calculated from USDA values" | "Generic USDA estimate" | "Package label required" | "Calculated from Open Food Facts values";
   source: "USDA Branded Foods" | "USDA FoodData Central" | "Open Food Facts";
+  /** A generic USDA food's household portions, best first. The values above are for servingSize, so rescale by grams. */
+  portions?: CatalogPortion[];
+}
+
+export interface CatalogPortion {
+  label: string;
+  grams: number;
 }

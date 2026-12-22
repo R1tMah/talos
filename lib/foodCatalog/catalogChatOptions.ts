@@ -2,6 +2,8 @@ import type { Resolved } from "@/lib/agent/tools";
 import { fmtDay } from "@/lib/date";
 import { servingTotals } from "@/lib/labelScan/servingTotals";
 import { LIMITS } from "@/lib/validate";
+import { catalogFoodAtPortion } from "./catalogFoodAtPortion";
+import { getCatalogPortions } from "./getCatalogPortions";
 import { getCatalogServing } from "./getCatalogServing";
 import { searchFoodCatalog } from "./searchFoodCatalog";
 
@@ -39,8 +41,12 @@ export async function catalogChatOptions(query: string, date: string) {
     const packages = confirmed.filter((option) => option !== null);
     if (packages.length) return { branded: packages, generic: [] };
 
-    const generic = (await searchFoodCatalog(query, "generic")).find((food) =>
+    const match = (await searchFoodCatalog(query, "generic")).find((food) =>
       food.name.toLowerCase().match(/[a-z0-9]+/g)?.join(" ") === tokens.join(" "));
+    // FNDDS hits arrive at a portion; SR Legacy and Foundation ones need their details, else stay at 100 g.
+    const generic = match && !match.portions?.length
+      ? catalogFoodAtPortion(match, await getCatalogPortions(match.id).catch(() => null) ?? [])
+      : match;
     if (generic?.calories == null || generic.protein_g == null) return empty;
     const totals = servingTotals({ ...generic, calories: generic.calories, protein_g: generic.protein_g }, 1);
     const { calories, protein_g, carbs_g, fat_g } = totals;

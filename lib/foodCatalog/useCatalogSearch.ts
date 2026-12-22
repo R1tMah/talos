@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CatalogFood } from "./CatalogFood";
+import { catalogDetail } from "./catalogDetail";
 
 export type CatalogSearchState =
   | { status: "idle" }
@@ -12,7 +13,8 @@ export type CatalogSearchState =
 /**
  * The food catalog (USDA, or Open Food Facts when USDA's branded search fails) through /api/nutrition/catalog (no model call): `search` runs one query,
  * dropping any answer to an older one, and `detail` swaps a branded food's calculated values
- * for its package label when USDA has them (else it gives the food back as it was).
+ * for its package label, or serves a generic food at a household portion, when USDA has them
+ * (else it gives the food back as it was).
  */
 export function useCatalogSearch() {
   const [state, setState] = useState<CatalogSearchState>({ status: "idle" });
@@ -49,20 +51,7 @@ export function useCatalogSearch() {
     setState({ status: "idle" });
   }, []);
 
-  const detail = useCallback(async (food: CatalogFood): Promise<CatalogFood> => {
-    if (food.source !== "USDA Branded Foods") return food;
-    try {
-      const response = await fetch("/api/nutrition/catalog", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id: food.id }),
-      });
-      const data = response.ok ? await response.json() : null;
-      return data?.serving ? { ...food, ...data.serving, basis: "Package label" } : food;
-    } catch {
-      return food;
-    }
-  }, []);
+  const detail = useCallback((food: CatalogFood) => catalogDetail(food), []);
 
   return { state, search, reset, detail };
 }

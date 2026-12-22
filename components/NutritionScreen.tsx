@@ -21,6 +21,7 @@ import { ScreenHeader } from "@/components/ui";
 import { fmtDay, fmtNum, logicalToday, weekStart } from "@/lib/date";
 import { canScanLabel } from "@/lib/nutrition/canScanLabel";
 import { catalogFoodName } from "@/lib/nutrition/catalogFoodName";
+import { catalogPortionUnit } from "@/lib/nutrition/catalogPortionUnit";
 import { catalogServings } from "@/lib/nutrition/catalogServings";
 import { catalogServingWeight } from "@/lib/nutrition/catalogServingWeight";
 import { grams } from "@/lib/nutrition/grams";
@@ -421,11 +422,12 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
         const food = sheet.food;
         const weight = catalogServingWeight(food.servingSize);
         const generic = food.source === "USDA FoodData Central";
-        const servingsOf = (v: Record<string, unknown>) => catalogServings(Number(v.amount), String(v.unit), String(v.servingSize));
+        const portions = food.portions ?? [];
+        const servingsOf = (v: Record<string, unknown>) => catalogServings(Number(v.amount), String(v.unit), String(v.servingSize), portions);
         return (
           <FormSheet
             title="Review food"
-            intro={generic ? "USDA · Generic · Estimate: reference values per 100 g." : `${food.source === "Open Food Facts" ? "Open Food Facts" : "USDA · Branded"} · ${food.basis}.`}
+            intro={generic ? `USDA · Generic · Estimate: ${portions.length ? `values for ${portions[0].label} (${portions[0].grams} g)` : "reference values per 100 g"}.` : `${food.source === "Open Food Facts" ? "Open Food Facts" : "USDA · Branded"} · ${food.basis}.`}
             fields={[
               { name: "name", label: "Food", full: true },
               { name: "servingSize", label: "One serving is", full: true },
@@ -433,7 +435,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
               { name: "p", label: "Protein (g) per serving", type: "number", optional: true, step: "any" },
               ...OPTIONAL_MACROS.map((field) => ({ ...field, label: field.label + " per serving" })),
               { name: "amount", label: "Amount eaten", type: "number", step: "any" },
-              ...(weight ? [{ name: "unit", label: "In", type: "select", options: ["servings", weight.unit] } as Field] : []),
+              ...(weight ? [{ name: "unit", label: "In", type: "select", options: ["servings", ...(weight.unit === "g" ? portions.map(catalogPortionUnit) : []), weight.unit] } as Field] : []),
               { name: "date", label: "Date", type: "date" },
               { name: "save", label: "Save to my foods", type: "toggle" },
             ]}
@@ -452,7 +454,7 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
             validate={(v) =>
               checkTyped(v)
               ?? (!v.servingSize ? "Serving size is required." : null)
-              ?? (servingsOf(v) == null ? (v.unit === "servings" || !weight ? "Amount must be more than 0." : `One serving needs a weight in ${v.unit} to log by ${v.unit}.`) : null)
+              ?? (servingsOf(v) == null ? (v.unit === "servings" || !weight ? "Amount must be more than 0." : `One serving needs a weight in ${v.unit === "mL" ? "mL" : "g"} to log by ${v.unit}.`) : null)
             }
             submitLabel="Log food"
             extra={{

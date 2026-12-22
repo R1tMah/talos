@@ -1,4 +1,6 @@
 import type { CatalogFood } from "./CatalogFood";
+import { catalogFoodAtPortion } from "./catalogFoodAtPortion";
+import { parseUsdaPortions } from "./parseUsdaPortions";
 
 interface UsdaFood {
   fdcId: number;
@@ -10,6 +12,7 @@ interface UsdaFood {
   servingSizeUnit?: string;
   householdServingFullText?: string;
   foodNutrients?: { nutrientId: number; value: number; unitName: string }[];
+  foodMeasures?: Parameters<typeof parseUsdaPortions>[0]["foodMeasures"];
 }
 
 export function parseUsdaFoods(rows: UsdaFood[]): (CatalogFood & { id: number })[] {
@@ -34,7 +37,7 @@ export function parseUsdaFoods(rows: UsdaFood[]): (CatalogFood & { id: number })
       return scaled && nutrient && Number.isFinite(nutrient.value) && nutrient.value >= 0
         ? Number((nutrient.value * weight / 100).toFixed(2)) : null;
     };
-    return [{
+    const food: CatalogFood & { id: number } = {
       id: row.fdcId,
       name,
       brand: branded ? row.brandName?.trim() || row.brandOwner?.trim() || null : null,
@@ -45,6 +48,8 @@ export function parseUsdaFoods(rows: UsdaFood[]): (CatalogFood & { id: number })
       protein_g: scaled ? Number((protein.value * weight / 100).toFixed(2)) : null,
       basis: !scaled ? "Package label required" : branded ? "Calculated from USDA values" : "Generic USDA estimate",
       source: branded ? "USDA Branded Foods" : "USDA FoodData Central",
-    }];
+    };
+    // Only Survey (FNDDS) hits carry measures; SR Legacy and Foundation portions come with the food's details.
+    return [branded || !row.foodMeasures ? food : catalogFoodAtPortion(food, parseUsdaPortions({ foodMeasures: row.foodMeasures }))];
   });
 }

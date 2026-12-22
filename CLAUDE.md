@@ -28,11 +28,10 @@ Next code.
 - **There are no pre-commit hooks, and no eslint.** Before committing a TypeScript change,
   run `npx tsc --noEmit` and `npm run test:unit`.
 - **Builder branches → `prestaging` → `staging` → `main`.** Start from local `prestaging`.
-  Merge finished branches into `prestaging` in a separate worktree with owner approval.
-  Accumulate changes locally. No push is needed. Vercel skips Git deployments for
-  `prestaging` via `vercel.json`. It has no app, credentials or database of its own.
-  Ask before each merge and push. Only promote a batch when the owner requests it.
-  Never merge a feature straight into `staging` or `main`.
+  Follow the standing policy in `AGENTS.md`: after review and verification, always merge
+  finished builder branches into local `prestaging` in a separate worktree and push to
+  `origin/prestaging` without requesting separate owner approval. Only promote a batch when
+  the owner requests it. Never merge a feature straight into `staging` or `main`.
 - **New checkout.** Fetch origin. If local `prestaging` is missing, create it with
   `git branch --no-track prestaging origin/staging` (use `origin/prestaging` instead if
   published and up to date). Check for unpublished work on the original machine first.
@@ -43,8 +42,9 @@ Next code.
   (no changes but untracked `node_modules`), nothing is running in it, and `staging` has no
   commits of its own, run `git merge --ff-only origin/staging` there. Otherwise leave it and tell
   the owner.
-- **`.claude/settings.json` makes `git push`, `npm run promote`, `npm run ship` and `npx supabase db push` ask the
-  owner first** (permission `ask` rules), in every Claude session. Don't route around them.
+- **Follow the approval rules in `AGENTS.md`.** Standing approval covers only local
+  `prestaging` merges and pushes to `origin/prestaging`. Honor any tool permission prompts
+  in the active client.
 
 ## Tools (scripts/)
 
@@ -75,8 +75,9 @@ Next code.
 - **Reviews are done by builders.** The owner doesn't use Codex. When a change needs another
   review round, brief a builder to do it.
 - **After a builder finishes**, review its branch: its log, `.builder/progress.md`, `git log`,
-  and `npx tsc --noEmit` plus `npm run test:unit` re-run in its worktree. Then, with the owner's
-  go-ahead, merge it into `prestaging`, and run `npm run cleanup`. Cleanup lists each worktree and whether it can go: no uncommitted
+  and `npx tsc --noEmit` plus `npm run test:unit` re-run in its worktree. Then merge it into
+  `prestaging`, push to `origin/prestaging`, and run `npm run cleanup`. Cleanup lists each
+  worktree and whether it can go: no uncommitted
   changes, no builder running, and all its work in main, whether merged, rebased or
   squashed. `npm run cleanup -- --remove` removes those worktrees, and adding
   `--delete-branches` deletes their branches too. Ask the owner before removing anything.

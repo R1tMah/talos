@@ -58,6 +58,6 @@ Every builder (Antigravity subagent or Claude Code session) MUST follow these ru
 When builders finish:
 1. Inspect each worktree's `.builder/progress.md`, `git log prestaging..<name>`, and `git diff prestaging...<name>`.
 2. Re-run `npx tsc --noEmit` and `npm run test:unit` in the worktree (and on the combined prestaging tree).
-3. With owner approval for each merge, integrate branches into local `prestaging` in dependency/migration order, checking that migration timestamps are strictly increasing.
-4. Keep batches local. Follow AGENTS.md for migrations and approved `npm run promote` to staging. Only ship tested staging via separately approved `npm run ship`.
+3. Follow AGENTS.md: integrate verified branches into local `prestaging` in dependency/migration order, check that migration timestamps are strictly increasing, and push to `origin/prestaging` under the standing approval.
+4. Follow AGENTS.md for migrations and approved `npm run promote` to staging. Only ship tested staging via separately approved `npm run ship`.
 5. Run `npm run cleanup` (ask the owner before passing `--remove` / `--delete-branches`).

@@ -15,6 +15,7 @@ import type { RecentLibraryItem } from "@/lib/nutrition/recentLibraryItems";
 import type { RecentOneOff } from "@/lib/nutrition/recentOneOffs";
 import type { Food, Meal } from "@/lib/nutritionData";
 import { AddFoodRow } from "./AddFoodRow";
+import { CatalogResultList } from "./CatalogResultList";
 import styles from "./AddFoodSheet.module.css";
 
 /**
@@ -40,7 +41,7 @@ export function AddFoodSheet({
   const [type, setType] = useState<"branded" | "generic">("branded");
   const [choosing, setChoosing] = useState<CatalogFood["id"] | null>(null);
   const catalog = useCatalogSearch();
-  const { search, reset } = catalog;
+  const { search, reset, remembers } = catalog;
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const q = query.trim();
@@ -53,13 +54,13 @@ export function AddFoodSheet({
   // USDA after a pause in typing, so a word costs one search, not one per letter (24 a minute).
   useEffect(() => {
     if (q.length < 2) return void reset();
+    if (remembers(q, type)) return void search(q, type);
     const t = setTimeout(() => void search(q, type), 450);
     return () => clearTimeout(t);
-  }, [q, type, search, reset]);
+  }, [q, type, search, reset, remembers]);
 
   const suggestions = addFoodSuggestions(library, oneOffs, 8);
   const mine = addFoodSearch(q, foods, meals, library, oneOffs, 12);
-  const catalogFoods: AddFoodItem[] = catalog.state.status === "done" ? catalog.state.foods.map((food) => ({ kind: "catalog", food })) : [];
 
   const pick = async (item: AddFoodItem) => {
     if (item.kind !== "catalog") return onPick(item);
@@ -158,21 +159,16 @@ export function AddFoodSheet({
                   {q.length < 2 ? "Type at least 2 letters to search USDA."
                     : catalog.state.status === "loading" ? "Searching USDA…"
                     : catalog.state.status === "error" ? catalog.state.message
-                    : catalog.state.status === "done" && !catalogFoods.length ? "No USDA matches. Try other words, or enter it manually."
+                    : catalog.state.status === "done" && !catalog.state.foods.length ? "No USDA matches. Try other words, or enter it manually."
                     : ""}
                 </p>
-                {catalogFoods.length > 0 && (
-                  <ul className={`card ${styles.list}`}>
-                    {catalogFoods.map((item) => (
-                      <AddFoodRow
-                        key={addFoodKey(item)}
-                        item={item}
-                        onPick={() => void pick(item)}
-                        loading={item.kind === "catalog" && choosing === item.food.id}
-                        disabled={choosing != null}
-                      />
-                    ))}
-                  </ul>
+                {catalog.state.status === "done" && (
+                  <CatalogResultList
+                    key={catalog.state.key}
+                    foods={catalog.state.foods}
+                    choosing={choosing}
+                    onPick={(food) => void pick({ kind: "catalog", food })}
+                  />
                 )}
               </section>
             </>

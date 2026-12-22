@@ -66,6 +66,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   installed. Check on CLI builders with `npm run builder -- status`, and read one's work with
   `npm run builder -- log <name>`. After a stop, or to answer a question it left in
   `.builder/progress.md`, run `npm run builder -- resume <name> [message]`.
+  On completion, builders include the `Owner Verification` section in `.builder/progress.md`
+  using the [talos-builder skill](.agents/skills/talos-builder/SKILL.md).
   A builder commits but never pushes or merges. `claude` may not be on PATH (the VS Code
   extension ships its own copy): set `CLAUDE_BIN` to it if `start` can't find it.
 - **Nothing tells you when a builder ends.** It's its own process, not a subagent. Right
@@ -88,6 +90,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   worktree and whether it can go: no uncommitted changes, no builder running, and all its
   work in main, whether merged, rebased or squashed. `npm run cleanup -- --remove` removes those worktrees, and adding
   `--delete-branches` deletes their branches too. Ask the owner before removing anything.
+
+- **For a staging batch**, consolidate the builder handoffs by screen or flow and give the
+  owner one checklist with direct staging screen links for the deployed commit, following the
+  [talos-builder skill](.agents/skills/talos-builder/SKILL.md).
 
 ## Conventions
 

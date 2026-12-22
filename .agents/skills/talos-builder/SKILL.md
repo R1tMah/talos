@@ -44,6 +44,29 @@ Every builder (Antigravity subagent or Claude Code session) MUST follow these ru
   - `npm run test:db` runs against production in a rolled-back transaction, so tests depending on unapplied migrations belong in `tests/db/*.sql` (documented as passing after migration push) and should be verified locally with `scripts/check-*.mjs` when `PGLITE_DIR` is available.
 - **Progress & handoff:** Keep `.builder/progress.md` updated with what is done, decisions made, checks run, and any blockers. Commit in small steps on `<name>`, never push or merge.
 
+
+### Owner Verification in `.builder/progress.md`
+
+Before handing off a completed branch, include a section titled `## Owner Verification`.
+Use one short entry per manually verifiable change. Keep implementation notes elsewhere
+in the progress file. Each entry includes the following.
+
+- **Change** — What the owner should see or be able to do.
+- **Location** — The exact in-app navigation path and a clickable link when available.
+  For staging, give the app-relative route with any required query parameters so the
+  coordinator can build the link. If the target has no URL, link to the nearest screen
+  and name the tab, button, or other control to open.
+- **Prerequisites** — The account role, settings, permissions, and test data needed. Say when none are needed.
+- **Steps** — The actions to take, in order.
+- **Expected** — The observable result, including what should still work.
+- **Edge cases** — The relevant inputs, states, devices, or viewports to check and their expected behavior.
+- **Verification** — Record browser coverage with the browser, viewport, and state checked, or say that browser verification was not performed. Mark remaining manual checks as pending.
+
+For changes with no manual UI check, keep the section and state why manual UI verification
+is not applicable. List the automated or technical checks actually run and their outcomes.
+Distinguish passing, failing, pending, and inapplicable checks. Report a pass only for a
+check that was performed.
+
 ## 3. Worktree Scripts (`.mjs` Reference)
 
 - `scripts/dev.mjs` (`npm run dev`): Port `3000` on main checkout; `3001–3099` per worktree via `~/.talos/ports.json`.
@@ -61,3 +84,56 @@ When builders finish:
 3. Follow AGENTS.md: integrate verified branches into local `prestaging` in dependency/migration order, check that migration timestamps are strictly increasing, and push to `origin/prestaging` under the standing approval.
 4. Follow AGENTS.md for migrations and approved `npm run promote` to staging. Only ship tested staging via separately approved `npm run ship`.
 5. Run `npm run cleanup` (ask the owner before passing `--remove` / `--delete-branches`).
+
+### Consolidated staging verification
+
+While reviewing a batch of multiple builder branches, collect their `Owner Verification`
+sections and compare them with the changes being integrated. Ask the builder to fill gaps
+during the existing handoff when possible. Explicitly list any merged change whose
+instructions are still missing, with its source branch. An explicit explanation that UI
+verification is inapplicable counts as a handoff.
+
+After the approved staging promotion, confirm the full commit SHA deployed to staging.
+Present one checklist for that commit directly in the coordinator conversation when the
+batch is ready for the owner. Use the checks already recorded during the work and review.
+
+- Group all manual checks by screen or user flow. Include a clickable link to the exact
+  staging screen for each check or group, plus the navigation path, prerequisites, steps,
+  and expected results. For controls without a direct URL, link to the nearest screen and
+  give the remaining steps. Include the links needed for flows that span screens.
+- Combine duplicate setup and steps while retaining each distinct acceptance criterion and
+  relevant edge case. Cite the source branch or branches on each check or group.
+- Separate technical verification results and implementation summaries from the manual
+  checklist. Include the results of TypeScript, unit tests, and applicable migration checks.
+- Flag pending checks and their unverified conditions, including specific browsers, devices,
+  or account states where relevant. Keep missing instructions visible in that same plan.
+
+Use a compact format like this.
+
+```markdown
+# Staging Verification
+
+**Staging commit** `<full deployed SHA>`
+
+## Personal Journal
+
+**Location** Home > Personal Journal > Any existing entry
+**Test here** [Personal Journal on staging](https://talos-staging.vercel.app/tabs/personal)
+**Prerequisites** An existing entry. Use an empty journal for the empty-state check.
+**Source branches** `journal-layout`, `journal-editor`
+
+- [ ] Open an entry, edit it, and save. Verify the new layout, saved edit, and preserved entry content.
+- [ ] Open a long entry at a narrow viewport and verify that it fits without horizontal scrolling.
+- [ ] Open an empty journal and verify that the empty state offers a way to add an entry.
+
+## Technical Verification
+
+- TypeScript — <actual result>
+- Unit tests — <actual result>
+- Migration checks — <actual result or not applicable>
+
+## Outstanding Verification
+
+- <Pending browser, device, or account state>
+- <Merged change and source branch with missing instructions, or none>
+```

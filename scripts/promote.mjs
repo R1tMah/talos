@@ -1,4 +1,7 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { git } from "./lib/git.mjs";
 import { worktrees } from "./lib/worktrees.mjs";
@@ -34,6 +37,21 @@ function syncStaging(base, target) {
   git(["merge", "--ff-only", target], dir);
 }
 
+/** The batch's own db-push-staging script, run in its worktree; false when it fails. */
+function pushStaging(extra) {
+  const r = spawnSync("node", [join(tree, "scripts/db-push-staging.mjs"), ...extra], { cwd: tree, stdio: "inherit" });
+  return r.status === 0;
+}
+
+function removeTree() {
+  if (!tree) return;
+  try {
+    git(["worktree", "remove", "--force", tree]);
+  } catch {}
+  rmSync(tree, { recursive: true, force: true });
+  tree = null;
+}
+
 const args = process.argv.slice(2);
 for (const arg of args) {
   if (!["--dry-run"].includes(arg) && !/^--migrations-applied=[a-f0-9]{40}$/.test(arg)) stop("Unknown argument " + arg);
@@ -55,24 +73,42 @@ if (base === target) {
 const range = base + ".." + target;
 console.log(git(["log", "--oneline", range]));
 const files = git(["diff", "--name-status", "--no-renames", range, "--", "supabase/migrations"]);
-if (files) {
+const migrations = files ? files.split("\n") : [];
+if (migrations.length) {
   console.log(files);
-  if (files.split("\n").some(line => !line.startsWith("A\t"))) stop("Existing migrations changed. Fix forward.");
-  if (!args.includes("--migrations-applied=" + target)) {
-    console.log("After approval, run npm run db:push:staging from a clean checkout of " + target +
-      " and confirm with npm run promote -- --migrations-applied=" + target);
-    if (!args.includes("--dry-run")) stop("Migration acknowledgement required.");
-  }
+  if (migrations.some(line => !line.startsWith("A\t"))) stop("Existing migrations changed. Fix forward.");
+}
+// --migrations-applied=<target> says staging's database already has them, so promotion skips db push.
+const applyMigrations = migrations.length > 0 && !args.includes("--migrations-applied=" + target);
+let tree = null;
+if (applyMigrations) {
+  // db push runs from a temporary worktree of exactly this commit, so it can only apply the
+  // batch's migrations, never another session's uncommitted file in a shared checkout.
+  tree = mkdtempSync(join(tmpdir(), "talos-promote-"));
+  process.on("exit", removeTree);
+  git(["worktree", "add", "--detach", "--quiet", tree, target]);
+  const main = worktrees()[0].path;
+  if (existsSync(join(main, "node_modules"))) symlinkSync(join(main, "node_modules"), join(tree, "node_modules"), "dir");
+  if (!pushStaging(["--dry-run"])) stop("Couldn't list staging's pending migrations. Nothing was applied or pushed.");
 }
 console.log("Promote prestaging " + target + " to staging.");
 if (args.includes("--dry-run")) process.exit(0);
 {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const answer = await rl.question("Push this batch to staging? [y/N] ");
+  const answer = await rl.question(applyMigrations
+    ? `Apply ${migrations.length} migration(s) to staging's database, then push this batch to staging? [y/N] `
+    : "Push this batch to staging? [y/N] ");
   rl.close();
   if (!/^y(es)?$/i.test(answer.trim())) process.exit(0);
 }
 if (local("prestaging") !== target) stop("Prestaging changed. Review the batch again.");
+if (applyMigrations) {
+  if (!pushStaging([])) {
+    stop("Applying migrations to staging failed, so staging's code was NOT pushed. Staging's database may now have " +
+      "some of them. Fix the cause and run npm run promote again: db push skips what's already applied.");
+  }
+  console.log("Migrations applied to staging.");
+}
 git(["push", "origin", target + ":refs/heads/staging"]);
 console.log("Pushed staging " + target);
 try {

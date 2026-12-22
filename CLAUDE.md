@@ -175,13 +175,15 @@ Next code.
   1. Run `npm run promote -- --dry-run` from a checkout containing the command. Review
      the whole local `prestaging` batch against `origin/staging`. Check TypeScript and
      unit tests on the combined tree. Keep pending migrations in timestamp order.
-  2. If the batch adds migrations, review `npm run db:push:staging -- --dry-run` in a
-     clean worktree at that exact prestaging commit. With owner approval run
-     `npm run db:push:staging` there immediately before promotion. Keep the currently
-     deployed staging code working until the new deployment is ready.
-  3. With approval for the staging push, run `npm run promote` (for migrations append
-     `-- --migrations-applied=<full SHA>` only after successful application). This
-     fast-forwards remote staging in one push. Verify local staging is synced as above.
+  2. If the batch adds migrations, the dry run also shows what's pending on staging's database
+     (`db:push:staging -- --dry-run`, from a temporary worktree at that exact prestaging
+     commit). Keep the currently deployed staging code working until the new deployment is
+     ready.
+  3. With owner approval, run `npm run promote`. After one y/N it applies the batch's
+     migrations to staging (`db:push:staging` from that temporary worktree), and only if that
+     succeeds fast-forwards remote staging in one push. If the migrations fail, staging isn't
+     pushed: fix the cause and re-run. `-- --migrations-applied=<full SHA>` skips the database
+     step when staging already has them. Verify local staging is synced as above.
   4. The owner tests the batch on talos-staging. Only after explicit ship approval
      run `npm run ship`. Later work in prestaging waits for the next batch.
   A migration reaches beta users only after the owner has used it on staging, and just before

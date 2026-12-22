@@ -86,7 +86,7 @@ export function SeasonJournalEntries({ season, current, picks, owner, journals, 
   return (
     <details className={styles.section} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>
-        <span className="label">Journal entries from this season</span>
+        <span>Journal entries from this season</span>
         <IconChevron />
       </summary>
       {open && (

@@ -26,7 +26,7 @@ export function TargetsCalculatorSheet({ initial, onClose, onSave }: {
   };
 
   return (
-    <Sheet title="Work out maintenance" onClose={onClose}>
+    <Sheet title="Set daily nutrition goals" onClose={onClose}>
       <div className="calc">
         <WeightDirectionPanel
           value={direction}

@@ -18,7 +18,7 @@ import type { DeviceKind } from "./types";
  */
 export function onboardingScreens(kind: DeviceKind, picks: readonly string[], health?: { askFocus: boolean; focus: readonly HealthFocus[]; direction: WeightDirection | null; resumeLegacy?: boolean }): readonly OnboardingScreen[] {
   const screens = kind === "phone" ? PHONE : COMPUTER;
-  const setup = health && !health.resumeLegacy ? healthScreens(health.focus, picks, health.direction, false).length > 0 : healthBranchShown(picks);
+  const setup = health && !health.resumeLegacy ? healthScreens(health.focus, picks, false).length > 0 : healthBranchShown(picks);
   return screens.filter((s) => (s !== "health_focus" || health?.askFocus) && (s !== "health" || setup));
 }
 

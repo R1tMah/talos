@@ -1,7 +1,4 @@
 // @vitest-environment happy-dom
-// Health setup with the real healthPanels: Weight management alone brings the targets screen only
-// for a direction that changes calories, so Observe drops it from the count and finishes on the
-// weight screen, and Back from the screen after comes in on the weight screen, not on targets.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -33,17 +30,21 @@ const mount = async (setup: HealthSetup, fromAfter = false) => {
   await act(async () => root.render(createElement(HealthBranch, props)));
   return { saved, onDone };
 };
-const click = (text: string) => act(async () => [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(text))!.click());
+const button = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(text));
+const click = (text: string) => act(async () => button(text)!.click());
 const heading = () => document.querySelector("h2")!.textContent;
 const step = () => document.querySelector(".ob-health-step")!.textContent;
 
-describe("the weight direction and the targets step", () => {
-  it("Observe drops the targets step from the count and finishes on the weight screen", async () => {
+describe("the combined weight and nutrition page", () => {
+  it("Observe hides weight-only targets without changing the step count", async () => {
     const { saved, onDone } = await mount({ ...NO_HEALTH_SETUP, status: "in_progress", screen: "weight_direction", focus: ["weight"] });
-    expect(heading()).toBe("Your weight");
+    expect(heading()).toBe("Weight & nutrition goals");
     await click("Pick lose");
-    expect(step()).toBe("Health setup, step 2 of 3");
+    expect(button("Targets done")).toBeTruthy();
+    expect(step()).toBe("Health setup, step 2 of 2");
+    expect(button("Continue")).toBeUndefined();
     await click("Pick observe");
+    expect(button("Targets done")).toBeUndefined();
     expect(step()).toBe("Health setup, step 2 of 2");
     await click("Continue");
     expect(onDone).toHaveBeenCalledOnce();
@@ -52,15 +53,23 @@ describe("the weight direction and the targets step", () => {
 
   it("Back from the screen after an observed setup comes in on the weight screen", async () => {
     await mount({ ...NO_HEALTH_SETUP, status: "done", focus: ["weight"], direction: "observe" }, true);
-    expect(heading()).toBe("Your weight");
+    expect(heading()).toBe("Weight & nutrition goals");
     expect(step()).toBe("Health setup, step 2 of 2");
   });
 
-  it("Lose keeps the targets step, and Continue goes to it", async () => {
-    await mount({ ...NO_HEALTH_SETUP, status: "in_progress", screen: "weight_direction", focus: ["weight"] });
+  it("resumes legacy saved targets on the combined page and finishes with the updated direction", async () => {
+    const { saved, onDone } = await mount({ ...NO_HEALTH_SETUP, status: "in_progress", screen: "nutrition_targets", focus: ["weight"], direction: "gain", pace: 1 });
+    expect(heading()).toBe("Weight & nutrition goals");
+    expect(step()).toBe("Health setup, step 2 of 2");
     await click("Pick lose");
-    await click("Continue");
-    expect(heading()).toBe("Daily targets");
-    expect(step()).toBe("Health setup, step 3 of 3");
+    await click("Targets done");
+    expect(onDone).toHaveBeenCalledOnce();
+    expect(saved.at(-1)).toEqual({ direction: "lose", pace: 1, status: "done", screen: null });
+  });
+
+  it("keeps targets visible when Nutrition is a selected focus and the user observes weight", async () => {
+    await mount({ ...NO_HEALTH_SETUP, status: "in_progress", screen: "weight_direction", focus: ["weight", "nutrition"] });
+    await click("Pick observe");
+    expect(button("Targets done")).toBeTruthy();
   });
 });

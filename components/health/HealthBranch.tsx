@@ -6,6 +6,7 @@ import type { HealthFocus } from "@/lib/health/HealthFocus";
 import type { HealthNav } from "@/lib/health/HealthNav";
 import type { HealthScreen } from "@/lib/health/HealthScreen";
 import type { HealthSetup } from "@/lib/health/HealthSetup";
+import { healthPanels } from "@/lib/health/healthPanels";
 import { healthScreens } from "@/lib/health/healthScreens";
 import { healthStepLabel } from "@/lib/health/healthStepLabel";
 import { resumeHealthScreen } from "@/lib/health/resumeHealthScreen";
@@ -45,7 +46,9 @@ export function HealthBranch({ setup, tabsOn, save, onboarding, focusAnswered = 
   const [focus, setFocus] = useState<HealthFocus[]>(setup.focus);
   const [direction, setDirection] = useState<WeightDirection | null>(setup.direction);
   const [pace, setPace] = useState<number | null>(setup.pace);
-  const screens = healthScreens(focus, tabsOn, direction, !focusAnswered);
+  const screens = healthScreens(focus, tabsOn, !focusAnswered);
+  const hasTargets = healthPanels(focus, tabsOn).includes("nutrition_targets");
+  const showTargets = hasTargets && (focus.includes("nutrition") || (direction !== "maintain" && direction !== "observe"));
   const [at, setAt] = useState(() => resumeHealthScreen(setup, screens, fromAfter));
   const [dir, setDir] = useState<"next" | "prev">();
   const [busy, setBusy] = useState(false);
@@ -117,6 +120,9 @@ export function HealthBranch({ setup, tabsOn, save, onboarding, focusAnswered = 
     </button>
   );
 
+  const weightChanges = { direction, pace };
+  const doneLabel = onboarding || at !== screens[screens.length - 1] ? "Continue" : "Done";
+
   return (
     <div key={at} className="ob-step" data-dir={dir}>
       <section className="card ob-card ob-health" aria-labelledby="ob-health-title">
@@ -124,7 +130,7 @@ export function HealthBranch({ setup, tabsOn, save, onboarding, focusAnswered = 
           {healthStepLabel(at, screens)}
         </p>
         <h2 id="ob-health-title" ref={heading} tabIndex={-1}>
-          {TITLES[at]}
+          {at === "weight_direction" && hasTargets ? "Weight & nutrition goals" : TITLES[at]}
         </h2>
 
         {at === "focus" && (
@@ -137,9 +143,9 @@ export function HealthBranch({ setup, tabsOn, save, onboarding, focusAnswered = 
 
         {at === "weight_direction" && (
           <>
-            <p className="ob-note">Which way you want it to go, if anywhere. Observe just records it.</p>
+            <p className="ob-note">Choose a weight goal. Just observe lets you log weight and follow your trend.</p>
             <WeightDirectionPanel
-              labelledBy="ob-health-title"
+              labelledBy={hasTargets ? undefined : "ob-health-title"}
               value={direction}
               pace={pace}
               onChange={(d, p) => {
@@ -147,12 +153,17 @@ export function HealthBranch({ setup, tabsOn, save, onboarding, focusAnswered = 
                 setPace(p);
               }}
             />
-            {continueButton(() => forward({ direction, pace }))}
+            {!showTargets && continueButton(() => forward(weightChanges))}
           </>
         )}
 
-        {at === "nutrition_targets" && (
-          <NutritionTargetsPanel weight={tabsOn.includes("weight")} direction={direction} pace={pace} onDone={() => forward()} doneLabel={onboarding || at !== screens[screens.length - 1] ? "Continue" : "Done"} />
+        {(at === "nutrition_targets" || (at === "weight_direction" && showTargets)) && (
+          <NutritionTargetsPanel
+            direction={direction}
+            pace={pace}
+            onDone={() => forward(at === "weight_direction" ? weightChanges : {})}
+            doneLabel={doneLabel}
+          />
         )}
 
         {error && (

@@ -10,13 +10,11 @@ import { targetsProblem } from "@/lib/targetsProblem";
 /**
  * Nutrition's daily targets in health setup: the calculator's maintenance, moved by the weight
  * direction and pace if there is one, and editable. Saved only on Continue, and only if changed.
- * The body only: the host gives the card and heading. `weight` (Weight is on) adds a word on its unit.
  */
-export function NutritionTargetsPanel({ weight, direction, pace, onDone, doneLabel = "Continue" }: {
-  weight: boolean;
+export function NutritionTargetsPanel({ direction, pace, onDone, doneLabel = "Continue" }: {
   direction: WeightDirection | null;
   pace: number | null;
-  onDone: () => void;
+  onDone: () => Promise<void>;
   doneLabel?: string;
 }) {
   const { setTargets } = useOnboardingActions();
@@ -46,12 +44,12 @@ export function NutritionTargetsPanel({ weight, direction, pace, onDone, doneLab
         return setError("Couldn't save the targets. Try again.");
       }
     }
-    onDone();
+    await onDone();
+    setBusy(false);
   };
 
   return (
     <>
-      <p className="ob-note">Work out your maintenance calories, or type your own targets below.{weight && " Weight is logged in pounds."}</p>
       <SuggestedTargets
         direction={direction}
         pace={pace}

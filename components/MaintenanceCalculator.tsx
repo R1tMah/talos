@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Segmented } from "@/components/ui";
 import { ACTIVITY_LEVELS } from "@/lib/activityLevels";
 import { bodyStatsFrom, type BodyStatsForm } from "@/lib/bodyStatsFrom";
-import { fmtNum } from "@/lib/date";
 import { maintenanceCalories } from "@/lib/maintenanceCalories";
 import { suggestedProtein } from "@/lib/suggestedProtein";
 
@@ -15,19 +14,31 @@ const digits = (v: string) => v.replace(/[^\d.]/g, "");
  * protein target. Nothing typed here is saved: `onResult` hands the numbers, and the sex the
  * calorie floor depends on, to the host when the user calculates.
  */
-export function MaintenanceCalculator({ onResult }: { onResult: (t: { calories: number; protein: number; sex: "male" | "female" }) => void }) {
+interface Estimate {
+  calories: number;
+  protein: number;
+  sex: "male" | "female";
+  weightLb: number;
+}
+
+export function MaintenanceCalculator({ onResult, onEdit }: {
+  onResult: (estimate: Estimate) => void;
+  onEdit?: () => void;
+}) {
   const [form, setForm] = useState<BodyStatsForm>({ heightFt: "", heightIn: "", weightLb: "", age: "", sex: "", activity: "" });
-  const [result, setResult] = useState<{ calories: number; protein: number } | null>(null);
   const set = (change: Partial<BodyStatsForm>) => {
     setForm((f) => ({ ...f, ...change }));
-    setResult(null);
+    onEdit?.();
   };
   const stats = bodyStatsFrom(form);
   const calculate = () => {
     if (!stats) return;
-    const result = { calories: maintenanceCalories(stats), protein: suggestedProtein(stats.weightLb) };
-    setResult(result);
-    onResult({ ...result, sex: stats.sex });
+    onResult({
+      calories: maintenanceCalories(stats),
+      protein: suggestedProtein(stats.weightLb),
+      sex: stats.sex,
+      weightLb: stats.weightLb,
+    });
   };
 
   return (
@@ -71,18 +82,10 @@ export function MaintenanceCalculator({ onResult }: { onResult: (t: { calories: 
           ))}
         </select>
       </label>
-      <button type="button" className="btn btn-primary btn-block" onClick={calculate} disabled={!stats}>
-        Calculate maintenance
+      <button type="button" className="btn btn-block" onClick={calculate} disabled={!stats}>
+        Calculate and fill goals
       </button>
-      <p className="calc-result" role="status">
-        {result ? (
-          <>
-            Maintenance: <b className="num">{fmtNum(result.calories)} kcal</b> a day. Protein: <b className="num">{result.protein} g</b>.
-          </>
-        ) : (
-          !stats && "Fill in every field to calculate. Enter 0 for inches if needed."
-        )}
-      </p>
+      {!stats && <p className="calc-result">Fill in every field to calculate. Enter 0 for inches if needed.</p>}
     </div>
   );
 }

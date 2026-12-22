@@ -38,7 +38,7 @@ export function AddFoodSheet({
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const [type, setType] = useState<"branded" | "generic">("branded");
+  const [type, setType] = useState<"branded" | "generic">("generic");
   const [choosing, setChoosing] = useState<CatalogFood["id"] | null>(null);
   const catalog = useCatalogSearch();
   const { search, reset, remembers } = catalog;

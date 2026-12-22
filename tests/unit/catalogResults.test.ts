@@ -6,6 +6,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CatalogFood } from "@/lib/foodCatalog/CatalogFood";
+import { AddFoodSheet } from "@/components/nutrition/AddFoodSheet";
 import { CatalogPicker } from "@/components/nutrition/CatalogPicker";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -84,17 +85,40 @@ it("answers a query searched before this session at once, with no request", asyn
   expect(request).toHaveBeenCalledTimes(2);
 
   await type("Radish ");
-  expect(rows()[0]).toContain("branded radish 1");
+  expect(rows()[0]).toContain("generic radish 1");
   expect(request).toHaveBeenCalledTimes(2);
 
-  const generic = [...container.querySelectorAll("button")].find((b) => b.textContent === "Generic")!;
-  await act(async () => generic.click());
-  await pause();
-  expect(rows()[0]).toContain("generic Radish 1");
   const branded = [...container.querySelectorAll("button")].find((b) => b.textContent === "Branded")!;
   await act(async () => branded.click());
-  expect(rows()[0]).toContain("branded radish 1");
+  await pause();
+  expect(rows()[0]).toContain("branded Radish 1");
+  const generic = [...container.querySelectorAll("button")].find((b) => b.textContent === "Generic")!;
+  await act(async () => generic.click());
+  expect(rows()[0]).toContain("generic radish 1");
   expect(request).toHaveBeenCalledTimes(3);
+});
+
+it("searches Generic first, in Add food and in the ingredients picker", async () => {
+  const request = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ foods: [] }));
+  vi.stubGlobal("fetch", request);
+  window.matchMedia = (() => ({ matches: false })) as never;
+  await act(async () => root.render(createElement("div", null,
+    createElement(CatalogPicker, { onPick: async () => null }),
+    createElement(AddFoodSheet, {
+      foods: [], meals: [], library: [], oneOffs: [], canScan: false,
+      onPick() {}, onManual() {}, onScan() {}, onClose() {},
+    }),
+  )));
+  const inputs = [...container.querySelectorAll("input")];
+  expect(inputs).toHaveLength(2);
+  for (const input of inputs) {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "parsnip");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  await pause();
+  expect(request.mock.calls.map(([, init]) => JSON.parse(String(init.body)).type)).toEqual(["generic", "generic"]);
 });
 
 it("keeps fewer than 6 results without See more", async () => {

@@ -14,7 +14,7 @@ import styles from "./AddFoodSheet.module.css";
  */
 export function CatalogPicker({ onPick }: { onPick: (food: CatalogFood) => Promise<string | null> }) {
   const [query, setQuery] = useState("");
-  const [type, setType] = useState<"branded" | "generic">("branded");
+  const [type, setType] = useState<"branded" | "generic">("generic");
   const [choosing, setChoosing] = useState<CatalogFood["id"] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const catalog = useCatalogSearch();

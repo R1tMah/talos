@@ -70,6 +70,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   using the [talos-builder skill](.agents/skills/talos-builder/SKILL.md).
   A builder commits but never pushes or merges. `claude` may not be on PATH (the VS Code
   extension ships its own copy): set `CLAUDE_BIN` to it if `start` can't find it.
+- **Direct testing links are required for every user-facing verification item.** In the
+  builder's `Owner Verification` handoff and the coordinator's checklist, put a clickable
+  Markdown link next to the steps for that item. Before integration, use the assigned
+  worktree's localhost port. After staging promotion, use the deployed staging app.
+  Verify actual application routes, include a valid example for dynamic routes when available,
+  and link to the nearest accessible screen with navigation steps when a direct link is
+  unavailable. Review links before integrating. Follow the
+  [talos-builder skill](.agents/skills/talos-builder/SKILL.md) for the complete handoff.
 - **Nothing tells you when a builder ends.** It's its own process, not a subagent. Right
   after starting one, run `npm run builder -- wait <name>` as a **background** command, or
   start it with `--wait`, also in the background. `wait` exits when the builder stops,

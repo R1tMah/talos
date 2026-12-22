@@ -52,10 +52,13 @@ Use one short entry per manually verifiable change. Keep implementation notes el
 in the progress file. Each entry includes the following.
 
 - **Change** — What the owner should see or be able to do.
-- **Location** — The exact in-app navigation path and a clickable link when available.
-  For staging, give the app-relative route with any required query parameters so the
-  coordinator can build the link. If the target has no URL, link to the nearest screen
-  and name the tab, button, or other control to open.
+- **Location** — For every user-facing verification item, put a clickable Markdown link
+  to the exact affected page alongside its verification steps. Before integration, use the
+  assigned worktree's localhost port from `npm run dev -- --print-port` and use an actual
+  application route. Include a valid example for a dynamic route when available. If a
+  direct link is unavailable, link to the nearest accessible page and give concise
+  navigation instructions. Record the app-relative route and required query parameters
+  so the coordinator can use the correct route on staging after promotion.
 - **Prerequisites** — The account role, settings, permissions, and test data needed. Say when none are needed.
 - **Steps** — The actions to take, in order.
 - **Expected** — The observable result, including what should still work.
@@ -85,21 +88,25 @@ When builders finish:
 4. Follow AGENTS.md for migrations and approved `npm run promote` to staging. Only ship tested staging via separately approved `npm run ship`.
 5. Run `npm run cleanup` (ask the owner before passing `--remove` / `--delete-branches`).
 
-### Consolidated staging verification
+### Coordinator testing links and staging verification
 
-While reviewing a batch of multiple builder branches, collect their `Owner Verification`
-sections and compare them with the changes being integrated. Ask the builder to fill gaps
-during the existing handoff when possible. Explicitly list any merged change whose
-instructions are still missing, with its source branch. An explicit explanation that UI
-verification is inapplicable counts as a handoff.
+Before integrating a builder branch, check its `Owner Verification` against the changes
+and confirm each user-facing item has a link to a real route on the assigned worktree.
+Have the builder fill gaps during handoff. In the coordinator's pre-integration checklist,
+put each clickable localhost link alongside its steps so the owner can go straight to the
+affected page. Keep the worktree server available for the verification window when
+possible, and say when the local link is unavailable. An explicit explanation that UI
+verification is inapplicable counts as a handoff. Record any remaining verification gaps
+and their source branches.
 
 After the approved staging promotion, confirm the full commit SHA deployed to staging.
 Present one checklist for that commit directly in the coordinator conversation when the
 batch is ready for the owner. Use the checks already recorded during the work and review.
 
 - Group all manual checks by screen or user flow. Include a clickable link to the exact
-  staging screen for each check or group, plus the navigation path, prerequisites, steps,
-  and expected results. For controls without a direct URL, link to the nearest screen and
+  staging screen alongside each user-facing item, plus the navigation path, prerequisites, steps,
+  and expected results. Use valid example routes for dynamic pages when available.
+  For controls without a direct URL, link to the nearest accessible screen and
   give the remaining steps. Include the links needed for flows that span screens.
 - Combine duplicate setup and steps while retaining each distinct acceptance criterion and
   relevant edge case. Cite the source branch or branches on each check or group.
@@ -118,13 +125,12 @@ Use a compact format like this.
 ## Personal Journal
 
 **Location** Home > Personal Journal > Any existing entry
-**Test here** [Personal Journal on staging](https://talos-staging.vercel.app/tabs/personal)
 **Prerequisites** An existing entry. Use an empty journal for the empty-state check.
 **Source branches** `journal-layout`, `journal-editor`
 
-- [ ] Open an entry, edit it, and save. Verify the new layout, saved edit, and preserved entry content.
-- [ ] Open a long entry at a narrow viewport and verify that it fits without horizontal scrolling.
-- [ ] Open an empty journal and verify that the empty state offers a way to add an entry.
+- [ ] In [Personal Journal](https://talos-staging.vercel.app/tabs/personal), open an entry, edit it, and save. Verify the new layout, saved edit, and preserved entry content.
+- [ ] In [Personal Journal](https://talos-staging.vercel.app/tabs/personal), open a long entry at a narrow viewport and verify that it fits without horizontal scrolling.
+- [ ] With an empty [Personal Journal](https://talos-staging.vercel.app/tabs/personal), open the journal and verify that the empty state offers a way to add an entry.
 
 ## Technical Verification
 

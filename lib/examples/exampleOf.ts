@@ -18,5 +18,10 @@ export function exampleOf(card: string, reads: ReturnType<typeof useCardRows>, t
   if (cardHasOwnData(journalId !== null ? "custom-journal" : (key as ExampleCard), reads, journalId ?? undefined) !== false) return null;
   const ex = table[key as ExampleCard];
   const rows = Object.entries(ex.rows).flatMap(([k, r]) => (Array.isArray(r) ? r : [r]).map((row) => ({ key: k, ...row, example: true as const })));
+  if (journalId !== null || key === "personal" || key === "journal" || key === "content") {
+    for (const row of rows) {
+      row.label = reads.rowsByCard?.[card]?.find((actual) => actual.key === row.key)?.label ?? row.label;
+    }
+  }
   return { value: ex.value, unit: ex.unit, rows };
 }

@@ -9,7 +9,7 @@ import { customJournalCard } from "./customJournalCard";
 import { fmtDay, fmtNum, logicalToday, toISO, weekStart } from "./date";
 import { useExperiences } from "./experiencesData";
 import { useLongTermReminders } from "./generalReminders";
-import type { KeyedRow } from "./homeCards";
+import { cardDef, type KeyedRow } from "./homeCards";
 import { useHomeStats } from "./homeStats";
 import { useJournals } from "./journalsData";
 import { dueToday, useCurriculums } from "./learning/data";
@@ -136,15 +136,14 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
           { key: "mocks", label: "Mocks", value: mocks.rows ? mocks.rows.length : "–" },
           { key: "last", label: "Last", value: mocks.rows?.[0] ? fmtDay(mocks.rows[0].created.slice(0, 10)) : "–" },
         ];
-  /** A journal's rows (Personal, Work, Content, custom ones): lib/journalRows.ts. */
-  const journalStatRows = (s: { n: number; week: number; last: string | null } | undefined): KeyedRow<ReactNode>[] => [
-          { key: "count", label: "Entries", value: stats ? (s?.n ?? 0) : pending },
-          { key: "week", label: "This wk", value: stats ? (s?.week ?? 0) : "–" },
-          { key: "last", label: "Last entry", value: lastDay(s?.last) },
+  const journalStatRows = (s: { n: number; week: number; last: string | null } | undefined, name: string): KeyedRow<ReactNode>[] => [
+          { key: "count", label: `${name} entries`, value: stats ? (s?.n ?? 0) : pending },
+          { key: "week", label: `${name} entries this week`, value: stats ? (s?.week ?? 0) : "–" },
+          { key: "last", label: `Last ${name} entry`, value: lastDay(s?.last) },
         ];
-  const personalRows = journalStatRows(stats?.notes.personal);
-  const journalRows = journalStatRows(stats?.notes.journal);
-  const contentRows = journalStatRows(stats?.notes.content);
+  const personalRows = journalStatRows(stats?.notes.personal, cardDef("personal")!.title);
+  const journalRows = journalStatRows(stats?.notes.journal, cardDef("journal")!.title);
+  const contentRows = journalStatRows(stats?.notes.content, cardDef("content")!.title);
   const experiencesRows: KeyedRow<ReactNode>[] = [
           { key: "pending", label: "To try", value: recs.rows ? recPending : recs.failed ? "Failed" : "–" },
           { key: "latest", label: "Latest", value: recLatest?.title ?? "–" },
@@ -175,7 +174,7 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
     "portfolio-experience": portfolioExperienceRows,
   };
   for (const j of customJournals) {
-    rowsByCard[customJournalCard(j.id)] = journalStatRows(stats?.customNotes[j.id]);
+    rowsByCard[customJournalCard(j.id)] = journalStatRows(stats?.customNotes[j.id], j.name);
   }
 
 

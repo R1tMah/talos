@@ -81,6 +81,16 @@ describe("which cards show an example", () => {
     expect(exampleOf("resume-base", reads(), TODAY)).toBeNull();
   });
 
+  it("uses the journal's own labels on example rows", () => {
+    const rowsByCard = {
+      journal: [{ key: "count", label: "Work entries", value: 0 }],
+      "journal:abc": [{ key: "count", label: "Travel entries", value: 0 }],
+    };
+    const data = reads({ rowsByCard });
+    expect(exampleOf("journal", data, TODAY)?.rows[0]).toMatchObject({ label: "Work entries", value: 18 });
+    expect(exampleOf("journal:abc", data, TODAY)?.rows[0]).toMatchObject({ label: "Travel entries", value: 12 });
+  });
+
   it("follows the stat picker: the same keys pick the same rows", () => {
     const rows = exampleOf("weight", reads(), TODAY)!.rows;
     expect(pickRows("weight", { weight: ["lastWeek", "latest"] }, rows)).toEqual([

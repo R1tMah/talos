@@ -60,6 +60,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   extension expects. Each worktree gets its own port from 3001 up, remembered in
   `~/.talos/ports.json`, so several dev servers can run at once.
   `npm run dev -- --print-port` prints the port without starting the server.
+- **http://localhost:3100 always serves `origin/prestaging`.** `npm run live` keeps a detached
+  worktree in `.claude/worktrees/prestaging-live` at the latest `origin/prestaging` (fetched every
+  minute, hot-reloaded, `npm ci` and a restart when the lockfile changes) and runs `next dev` on
+  3100, outside `npm run dev`'s range. Check integrated work there. `--once` updates without
+  serving; `--install-agent` writes a launchd agent that keeps it running. Cleanup always keeps
+  that worktree. It uses the local `.env.local` database and has none of a branch's unapplied
+  migrations, so a feature that needs one fails there, as anywhere locally.
 - **Builders are background Claude sessions (or Codex subagents), one per change.** Write a brief, then run
   `npm run builder -- start <name> <brief.md>` (or, when using Codex with delegated work, launch a `talos-builder` subagent per `.agents/skills/talos-builder/SKILL.md` in `.claude/worktrees/<name>`). Each builder gets its own worktree in
   `.claude/worktrees/<name>`, on branch `<name>`, with the env files copied and packages

@@ -8,9 +8,9 @@
 //   npm run dev -- --turbo ...     anything else is passed to `next dev`
 
 import { spawn } from "node:child_process";
-import { createServer } from "node:net";
 import { join } from "node:path";
 import { git } from "./lib/git.mjs";
+import { isPortFree } from "./lib/isPortFree.mjs";
 import { portRegistry } from "./lib/portRegistry.mjs";
 import { worktrees } from "./lib/worktrees.mjs";
 
@@ -18,22 +18,13 @@ const MAIN_PORT = 3000;
 const FIRST = 3001;
 const LAST = 3099;
 
-function isFree(port) {
-  return new Promise((resolve) => {
-    const server = createServer()
-      .once("error", () => resolve(false))
-      .once("listening", () => server.close(() => resolve(true)))
-      .listen(port);
-  });
-}
-
 async function portFor(checkout) {
   if (checkout === worktrees(checkout)[0].path) return MAIN_PORT;
   const registry = portRegistry();
   if (registry.ports[checkout]) return registry.ports[checkout];
   const taken = new Set(Object.values(registry.ports));
   for (let port = FIRST; port <= LAST; port++) {
-    if (taken.has(port) || !(await isFree(port))) continue;
+    if (taken.has(port) || !(await isPortFree(port))) continue;
     registry.ports[checkout] = port;
     registry.save();
     return port;
@@ -50,7 +41,7 @@ if (args.includes("--print-port")) {
   process.exit(0);
 }
 
-if (!(await isFree(port))) {
+if (!(await isPortFree(port))) {
   console.error(`Port ${port} is in use. Is this checkout's dev server already running? It's at http://localhost:${port}`);
   process.exit(1);
 }

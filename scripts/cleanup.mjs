@@ -11,9 +11,10 @@
 // content in every file the branch touched). Branches are kept unless you ask, so you can
 // still check one out to test it.
 
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { builderState } from "./lib/builderState.mjs";
 import { git } from "./lib/git.mjs";
+import { liveWorktree } from "./lib/liveWorktree.mjs";
 import { portRegistry } from "./lib/portRegistry.mjs";
 import { worktrees } from "./lib/worktrees.mjs";
 
@@ -23,6 +24,7 @@ const deleteBranches = args.includes("--delete-branches");
 
 const [main, ...others] = worktrees();
 const registry = portRegistry();
+const live = realPath(liveWorktree(main.path).path);
 let removable = 0;
 
 for (const wt of others) {
@@ -61,6 +63,8 @@ else if (!remove && removable) console.log(`\n${removable} can go. Run \`npm run
 /** Why this worktree has to stay, or null when it can go. */
 function keepReason(wt) {
   if (!existsSync(wt.path)) return null; // folder already gone; prune tidies it
+  // Detached, clean and wholly in prestaging, so it would otherwise always "go".
+  if (realPath(wt.path) === live) return "always-on prestaging server (npm run live)";
   if (builderState(wt.path)?.running) return "a builder is still running in it";
   if (git(["status", "--porcelain"], wt.path)) return "it has uncommitted changes";
   if (!landed(wt.head)) {
@@ -80,6 +84,14 @@ function landed(commit) {
   const base = git(["merge-base", into, commit], main.path);
   const files = git(["diff", "--name-only", base, commit], main.path).split("\n").filter(Boolean);
   return files.length > 0 && succeeds(["diff", "--quiet", commit, into, "--", ...files]);
+}
+
+function realPath(path) {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
 }
 
 function succeeds(gitArgs) {

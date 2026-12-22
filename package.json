@@ -13,6 +13,7 @@
     "test:live": "LIVE=1 vitest run tests/live",
     "builder": "node scripts/builder.mjs",
     "cleanup": "node scripts/cleanup.mjs",
+    "live": "node scripts/live.mjs",
     "demo-seed": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/demo-seed.mjs",
     "vapid-keys": "node scripts/vapid-keys.mjs",
     "db:push:staging": "node scripts/db-push-staging.mjs",

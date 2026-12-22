@@ -21,9 +21,10 @@
 // Set CLAUDE_BIN if `claude` isn't on your PATH.
 
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { builderState } from "./lib/builderState.mjs";
+import { copyEnvFiles } from "./lib/copyEnvFiles.mjs";
 import { git } from "./lib/git.mjs";
 import { worktrees } from "./lib/worktrees.mjs";
 
@@ -66,10 +67,7 @@ function start(args) {
   claudeBin(); // before making anything, so a missing claude leaves nothing to clean up
 
   git(["worktree", "add", "-b", name, dir, from], main);
-  // Env files are gitignored, so a new worktree has none; the app and tests need them.
-  for (const file of readdirSync(main)) {
-    if (file.startsWith(".env") && statSync(join(main, file)).isFile()) copyFileSync(join(main, file), join(dir, file));
-  }
+  copyEnvFiles(main, dir);
   console.log("Installing packages…");
   const install = spawnSync("npm", ["ci", "--prefer-offline", "--no-audit", "--no-fund"], { cwd: dir, stdio: "inherit" });
   if (install.status !== 0) {

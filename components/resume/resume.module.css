@@ -198,3 +198,60 @@
   font-size: var(--t-sm);
   overflow-wrap: anywhere;
 }
+
+/* ---- The job page (9B): where it stands, what's next, what happened ---- */
+.stage {
+  font-size: var(--t-sm);
+  color: var(--text-2);
+}
+
+.nextRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.eventRow {
+  display: flex;
+  flex-direction: column;
+  min-height: 44px;
+  justify-content: center;
+  padding: var(--s-1) 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.list > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.historyRow {
+  display: grid;
+  grid-template-columns: 7.5em 1fr;
+  gap: var(--s-2);
+  padding: var(--s-2) 0;
+  font-size: var(--t-sm);
+}
+
+.historyDate {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.tools > summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.tools[open] > summary {
+  margin-bottom: var(--s-2);
+}

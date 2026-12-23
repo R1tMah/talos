@@ -286,7 +286,7 @@ describe("7. Applications", () => {
   });
 
   it("#55 / #61 filling the fields creates the row; the agent never fills a default", () => {
-    const draft = { company: "Stripe", position: null, applied_date: null, status: null, resume_name: null };
+    const draft = { company: "Stripe", position: null, applied_date: null, status: null };
     expect(TOOLS.add_application.fill!(draft, {})).toBe("Fill in position, date and status.");
     expect(TOOLS.add_application.fill!(draft, { position: "SWE", applied_date: "2026-10-11" })).toBe("Fill in position, date and status.");
     const filled = TOOLS.add_application.fill!(draft, { position: "SWE", applied_date: "2026-10-11", status: "Applied" });
@@ -295,7 +295,7 @@ describe("7. Applications", () => {
 
   it("#61 a commit with required fields missing is refused", async () => {
     const f = fakeDb();
-    const out = await TOOLS.add_application.commit({ company: "Stripe", position: null, applied_date: null, status: null, resume_name: null }, f.db);
+    const out = await TOOLS.add_application.commit({ company: "Stripe", position: null, applied_date: null, status: null }, f.db);
     expect(out.status).toBe("failed");
     expect(f.writes()).toEqual([]);
   });

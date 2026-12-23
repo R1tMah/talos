@@ -320,7 +320,7 @@ export function buildDemoData({ userId, today, seed = 20261210 }) {
   const apps = COMPANIES.map((company, k) => {
     const applied = days[Math.min(DEMO_DAYS - 2, Math.floor((k * (DEMO_DAYS - 4)) / COMPANIES.length) + rand.int(0, 2))];
     return { id: id(), company, position: rand.pick(POSITIONS), applied_date: applied, status: "Applied",
-      resume_name: rand.pick(["Resume - SWE", "Resume - Backend", "Resume - Data"]), job_description: null, posting_url: null, created_at: at(applied, 21, rand.int(0, 50)) };
+      job_description: null, posting_url: null, created_at: at(applied, 21, rand.int(0, 50)) };
   });
   // Later stages go to earlier applications: they've had time to move.
   const byAge = [...apps].sort((a, b) => a.applied_date.localeCompare(b.applied_date));

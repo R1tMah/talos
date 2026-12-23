@@ -32,6 +32,8 @@ closes. v1 adds no table for it: it is read over the records that already exist.
 | next action | uuid | no | `applications.reminder_id` ?? to-apply's → `reminders` | `reminder_id` |
 | `applicationId`, `toApplyId` | uuid | — | the two records behind it | |
 
+`applications.resume_name` is not in v1: since 2026-12-23 the app no longer collects or shows it, and updates pass its old value back unchanged.
+
 Related records and how they reach an opportunity:
 
 | Record | Table today | Reaches the opportunity by | v1 rule |

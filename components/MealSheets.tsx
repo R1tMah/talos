@@ -284,7 +284,9 @@ export function LogMealSheet({
   onLog: (mealId: string, portions: number, date: string, minus: MealItem[], extra: MealItem[]) => void;
 }) {
   const [mealId, setMealId] = useState(initialMealId ?? meals[0]?.id ?? "");
-  const [portions, setPortions] = useState(1);
+  const [portionInput, setPortionInput] = useState("1");
+  const portions = Number(portionInput);
+  const validPortions = Number.isFinite(portions) && portions > 0;
   const [date, setDate] = useState(initialDate);
   const [eaten, setEaten] = useState<Record<string, number>>({});
   // Foods that aren't in the meal, added on top: servings per portion.
@@ -334,10 +336,15 @@ export function LogMealSheet({
             ))}
           </select>
         </label>
-        <div className="field">
+        <label className="field">
           <span className="label">Portions ({meal.unit})</span>
-          <Stepper label="portions" value={portions} min={0.5} step={0.5} onChange={setPortions} />
-        </div>
+          <input
+            className="input num"
+            inputMode="decimal"
+            value={portionInput}
+            onChange={(e) => setPortionInput(e.target.value)}
+          />
+        </label>
         <label className="field">
           <span className="label">Date</span>
           <input className="input num" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -413,11 +420,11 @@ export function LogMealSheet({
       <div className="totals-line num" style={{ marginTop: "var(--s-2)" }}>
         <span className="muted">Logs</span>
         <span>
-          {fmtNum(cal)} cal · {g(p)} g
+          {validPortions ? `${fmtNum(cal)} cal · ${g(p)} g` : "Enter portions greater than 0."}
         </span>
       </div>
       <div className="sheet-actions">
-        <button type="button" className="btn btn-primary" disabled={!date} onClick={() => onLog(meal.id, portions, date, minus, extra)}>
+        <button type="button" className="btn btn-primary" disabled={!date || !validPortions} onClick={() => onLog(meal.id, portions, date, minus, extra)}>
           Log
         </button>
       </div>

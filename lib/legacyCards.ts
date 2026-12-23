@@ -7,7 +7,7 @@ import { customJournalCard } from "./customJournalCard";
  */
 const SPLIT: Record<string, readonly string[]> = {
   weight: ["weight", "lifts"],
-  recruiting: ["applications", "callbacks", "resume-base", "resume-bank", "resume-templates", "resume-files"],
+  recruiting: ["applications", "callbacks", "documents", "resume-base", "resume-bank", "resume-templates", "resume-files"],
   interviews: ["leetcode", "sysdesign", "aiassisted", "behavioral"],
   journals: ["personal", "journal", "content"],
   nutrition: ["nutrition", "meals", "foods"],

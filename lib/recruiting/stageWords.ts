@@ -1,11 +1,5 @@
 import type { ClosureReason, OpportunityStage } from "@/lib/opportunity/OpportunityV1";
-
-const CLOSED: Record<ClosureReason, string> = {
-  rejected: "Closed · not selected",
-  withdrawn: "Closed · withdrew",
-  accepted: "Closed · accepted",
-  no_response: "Closed · no response",
-};
+import { CLOSURE_LABELS } from "./CLOSURE_LABELS";
 
 const OPEN: Record<Exclude<OpportunityStage, "closed">, string> = {
   saved: "Saved · not applied yet",
@@ -18,6 +12,6 @@ const OPEN: Record<Exclude<OpportunityStage, "closed">, string> = {
 /** Where an opportunity stands, in plain, profession-neutral words. Null stage: the user hasn't given this status one. */
 export function stageWords(stage: OpportunityStage | null, reason: ClosureReason | null): string {
   if (stage === null) return "No stage set for this status";
-  if (stage === "closed") return reason ? CLOSED[reason] : "Closed";
+  if (stage === "closed") return reason ? `Closed · ${CLOSURE_LABELS[reason].toLowerCase()}` : "Closed";
   return OPEN[stage];
 }

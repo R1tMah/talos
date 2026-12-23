@@ -67,6 +67,12 @@ export function fmtDay(s: string) {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
+/** A date with its year, for records read later: "Dec 3, 2026". */
+export function fmtFullDay(s: string) {
+  const d = fromISO(s);
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+}
+
 export const fmtDow = (s: string) => DOWS[fromISO(s).getDay()];
 
 export function fmtClock(totalSec: number) {

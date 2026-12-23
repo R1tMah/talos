@@ -6,6 +6,8 @@ import { afterEach, expect, it, vi } from "vitest";
 // A stand-in database: each query records its table and filters, and resolves to what `answer` gives.
 type Query = { table: string; filters: Record<string, unknown>; single: boolean };
 let answer: (q: Query) => { data: unknown; error: unknown } = () => ({ data: [], error: null });
+// get_opportunity_details (9b-capture's migration): absent unless a test says otherwise.
+let details: () => { data: unknown; error: unknown } = () => ({ data: null, error: { code: "PGRST202" } });
 const query = (table: string) => {
   const q: Query = { table, filters: {}, single: false };
   const b: Record<string, unknown> = {};
@@ -17,7 +19,10 @@ const query = (table: string) => {
 };
 const client = {
   from: query,
-  rpc: async (fn: string) => (fn === "list_resume_files" || fn === "list_job_attachments" ? { data: [], error: null } : { data: null, error: null }),
+  rpc: async (fn: string) =>
+    fn === "get_opportunity_details" ? details()
+    : fn === "list_resume_files" || fn === "list_job_attachments" ? { data: [], error: null }
+    : { data: null, error: null },
   auth: { getClaims: async () => ({ data: null }), getSession: async () => ({ data: { session: null } }) },
 };
 vi.mock("@/utils/supabase/client", () => ({ createClient: () => client }));
@@ -106,4 +111,35 @@ it("a failed stage read offers Retry and hides the next action rather than invit
   expect(page.textContent).toContain("Couldn’t load its stage and history.");
   expect(page.querySelector('section[aria-label="Next action"]')).toBeNull();
   expect([...page.querySelectorAll("button")].some((b) => b.textContent === "Retry")).toBe(true);
+});
+
+const header = (page: HTMLElement) => page.querySelector('section[aria-label="Where it stands"]')!.textContent!;
+
+it("shows location and employment type when given, and nothing on a database without them", async () => {
+  answer = db;
+  details = () => ({ data: { location: "Springfield, IL", employment_type: "Part-time" }, error: null });
+  expect(header(await render())).toContain("Springfield, IL · Part-time");
+  await cleanup!();
+
+  details = () => ({ data: { location: null, employment_type: "Internship" }, error: null });
+  const one = header(await render());
+  expect(one).toContain("Internship");
+  expect(one).not.toContain(" · Internship");
+  await cleanup!();
+
+  details = () => ({ data: null, error: { code: "PGRST202" } });
+  expect(header(await render())).not.toMatch(/location|Try again/i);
+});
+
+it("a failed location read offers a quiet retry that brings the values in", async () => {
+  answer = db;
+  details = () => ({ data: null, error: { code: "500" } });
+  const page = await render();
+  expect(header(page)).toContain("Couldn’t load location and employment type.");
+  details = () => ({ data: { location: "Remote", employment_type: null }, error: null });
+  const retry = [...page.querySelectorAll("button")].find((b) => b.textContent === "Try again")!;
+  await act(async () => retry.click());
+  await act(async () => new Promise((r) => setTimeout(r, 0)));
+  expect(header(page)).toContain("Remote");
+  expect(header(page)).not.toContain("Couldn’t load location");
 });

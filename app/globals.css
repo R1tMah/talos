@@ -2627,6 +2627,11 @@ html.kb-open .composer {
   font-size: var(--t-lg);
 }
 
+.stepper .stepper-input {
+  width: 64px;
+  padding-inline: var(--s-1);
+}
+
 .stepper-value {
   min-width: 28px;
   text-align: center;

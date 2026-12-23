@@ -351,7 +351,7 @@ export function LogMealSheet({
         </label>
       </div>
 
-      {meal.items.length > 0 && (
+      {(meal.items.length > 0 || added.length > 0) && (
         <>
           <div className="section-title" style={{ margin: "var(--s-4) 0 var(--s-1)" }}>
             <span className="label">What you had</span>
@@ -374,6 +374,7 @@ export function LogMealSheet({
                     </span>
                   </span>
                   <Stepper
+                    editable
                     label={`servings of ${f?.name ?? "food"}`}
                     value={v}
                     step={i.servings % 1 === 0 ? 1 : 0.5}
@@ -391,6 +392,7 @@ export function LogMealSheet({
                     <span className="cell-sub num">extra{f ? `, ${fmtNum(f.cal)} cal per ${g(f.amount)} ${f.unit}` : ""}</span>
                   </span>
                   <Stepper
+                    editable
                     label={`servings of ${f?.name ?? "food"}`}
                     value={a.servings}
                     step={0.5}

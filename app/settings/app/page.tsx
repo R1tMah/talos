@@ -14,9 +14,9 @@ import { useIsOwner } from "@/lib/useIsOwner";
 export default function TalosAppSettingsPage() {
   const owner = useIsOwner();
   const features = useFeatures();
-  const [contextCopy, setContextCopy] = useState<{ part: "general" | "all"; label: "Copying…" | "Copied" | "Failed" } | null>(null);
+  const [contextCopy, setContextCopy] = useState<{ part: "users" | "all"; label: "Copying…" | "Copied" | "Failed" } | null>(null);
 
-  const copyAppContext = async (part: "general" | "all") => {
+  const copyAppContext = async (part: "users" | "all") => {
     setContextCopy({ part, label: "Copying…" });
     try {
       await copyPromise(buildAppContext(part));
@@ -27,7 +27,7 @@ export default function TalosAppSettingsPage() {
     setTimeout(() => setContextCopy(null), 2000);
   };
 
-  const copyRow = (part: "general" | "all", label: string, value: string) => {
+  const copyRow = (part: "users" | "all", label: string, value: string) => {
     const status = contextCopy?.part === part ? contextCopy.label : "";
     return (
       <button type="button" className="row" onClick={() => copyAppContext(part)}>
@@ -44,7 +44,7 @@ export default function TalosAppSettingsPage() {
       <ScreenHeader title="Talos" back="/settings" />
       <div className="card list">
         {FLAGS.onboarding && <SettingsRow label="Setup checklist" href="/settings/setup" />}
-        {owner && copyRow("general", "Copy general context", "For planning chats")}
+        {owner && copyRow("users", "Copy user context", "What beta users see")}
         {owner && copyRow("all", "Copy app context", "General + Technical")}
         <SettingsRow label="Dashboard cards" href="/settings/cards" />
         {owner && <SettingsRow label="Talos Improvements" href="/settings/talos" />}

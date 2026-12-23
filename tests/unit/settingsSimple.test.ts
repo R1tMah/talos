@@ -176,7 +176,7 @@ describe("1 & 2. Settings multi-page sections, Advanced, and About Talos", () =>
       expect(html).not.toContain("Copy full context");
       const talos = render(createElement(TalosAppPage));
       expect(talos).not.toContain("Copy app context");
-      expect(talos).not.toContain("Copy general context");
+      expect(talos).not.toContain("Copy user context");
     }
     state.owner = true;
     const ownerHtml = render(createElement(AboutPage));
@@ -185,7 +185,7 @@ describe("1 & 2. Settings multi-page sections, Advanced, and About Talos", () =>
     expect(ownerHtml).toContain("Copy full context");
     const ownerTalos = render(createElement(TalosAppPage));
     expect(ownerTalos).toContain("Copy app context");
-    expect(ownerTalos).toContain("Copy general context");
+    expect(ownerTalos).toContain("Copy user context");
   });
 });
 

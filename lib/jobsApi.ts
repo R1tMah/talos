@@ -32,7 +32,7 @@ const TABLE = { application: "applications", reminder: "application_reminders" }
 function result(res: { data: Json | null; error: unknown }, kind: JobTarget["kind"]): JobResult {
   const out = res.data as Out;
   if (res.error || !out) return { status: "failed" };
-  if (out.status === "saved" && out.row?.id) return { status: "saved", kind, id: out.row.id, row: out.row as Json, actionId: out.action_id ?? null };
+  if (out.status === "saved" && out.row?.id) return { status: "saved", kind, id: out.row.id };
   if (out.status === "conflict") return { status: "conflict", existingId: out.existing?.id ?? null };
   if (out.status === "invalid") return { status: "invalid", detail: out.detail ?? "Invalid" };
   if (out.status === "not_found") return { status: "not_found" };
@@ -60,7 +60,10 @@ export const jobsApi = {
       p_applied: j.applied, p_status: j.status,
     });
     const kind = (res.data as Out)?.kind === "application" ? "application" : "reminder";
-    return quiet ? result(res, kind) : finish(TABLE[kind], res, kind);
+    if (!quiet) return finish(TABLE[kind], res, kind);
+    const r = result(res, kind);
+    const out = res.data as Out;
+    return r.status === "saved" ? { ...r, row: out?.row as Json, actionId: out?.action_id ?? null } : r;
   },
 
   /**

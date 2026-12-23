@@ -8,7 +8,7 @@ import type { JobTarget } from "./resumeData";
 import { announceWrite, dataChanged } from "./undo";
 
 export type JobResult =
-  | { status: "saved"; kind: JobTarget["kind"]; id: string }
+  | { status: "saved"; kind: JobTarget["kind"]; id: string; row?: Json; actionId?: string | null }
   | { status: "conflict"; existingId: string | null }
   | { status: "invalid"; detail: string }
   | { status: "not_found" }
@@ -50,14 +50,20 @@ function finish(table: string, res: { data: Json | null; error: unknown }, kind:
 }
 
 export const jobsApi = {
-  /** One write (add_job), so one Undo takes back the role, its link and its job description. */
-  add: async (j: NewJob): Promise<JobResult> => {
+  /**
+   * One write (add_job), so one Undo takes back the role, its link and its job description.
+   * `quiet`: no Undo toast or reload, for a caller that writes more and announces them all at once.
+   */
+  add: async (j: NewJob, { quiet = false } = {}): Promise<JobResult> => {
     const res = await createClient().rpc("add_job", {
       p_company: j.company, p_position: j.position, p_url: j.link, p_jd: j.jobDescription, p_date: j.date,
       p_applied: j.applied, p_status: j.status,
     });
     const kind = (res.data as Out)?.kind === "application" ? "application" : "reminder";
-    return finish(TABLE[kind], res, kind);
+    if (!quiet) return finish(TABLE[kind], res, kind);
+    const r = result(res, kind);
+    const out = res.data as Out;
+    return r.status === "saved" ? { ...r, row: out?.row as Json, actionId: out?.action_id ?? null } : r;
   },
 
   /**
@@ -65,13 +71,18 @@ export const jobsApi = {
    * through update_application and its link through set_application_link, each only if it
    * changed; both under one Undo.
    */
-  edit: async (target: Pick<JobTarget, "kind" | "id">, before: JobDetails, after: JobDetails): Promise<JobResult> => {
+  edit: async (
+    target: Pick<JobTarget, "kind" | "id">, before: JobDetails, after: JobDetails, { quiet = false } = {},
+  ): Promise<JobResult & { actionIds?: string[] }> => {
     const db = createClient();
     if (target.kind === "reminder") {
       const res = await db.rpc("update_application_reminder", {
         p_id: target.id, p_company: after.company, p_position: after.position, p_noted_date: after.date, p_url: after.link,
       });
-      return finish(TABLE.reminder, res, "reminder");
+      if (!quiet) return finish(TABLE.reminder, res, "reminder");
+      const r = result(res, "reminder");
+      const out = res.data as Out;
+      return r.status === "saved" ? { ...r, row: out?.row as Json, actionIds: out?.action_id ? [out.action_id] : [] } : r;
     }
 
     const need = jobWrites(before, after);
@@ -91,6 +102,8 @@ export const jobsApi = {
       if (last.status === "saved") done.push(res.data as { row?: Json; action_id?: string | null });
     }
     const ids = done.map((d) => d.action_id).filter((x): x is string => !!x);
+    // Quiet: what did save is still the caller's to announce, even when a later write failed.
+    if (quiet) return last.status === "saved" ? { ...last, row: done[done.length - 1]?.row, actionIds: ids } : { ...last, actionIds: ids };
     if (ids.length) {
       announceWrite(TABLE.application, { row: done[done.length - 1].row, action_id: ids[ids.length - 1], action_ids: ids });
       dataChanged();

@@ -92,6 +92,8 @@ export function describeRow(table: string, r: Row | null): string {
     // Attachments by kind only: no label, note or link in a toast.
     case "job_attachments":
       return `job ${str(r.kind) || "attachment"}`; // "job file", "job note", "job link"
+    case "opportunity_details":
+      return "job location and type";
     default:
       return table;
   }

@@ -2156,6 +2156,36 @@ export type Database = {
           },
         ]
       }
+      opportunity_details: {
+        Row: {
+          created_at: string
+          deleted_at: string | null
+          employment_type: string | null
+          id: string
+          location: string | null
+          opportunity_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          deleted_at?: string | null
+          employment_type?: string | null
+          id?: string
+          location?: string | null
+          opportunity_id: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          deleted_at?: string | null
+          employment_type?: string | null
+          id?: string
+          location?: string | null
+          opportunity_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       application_statuses: {
         Row: { created_at: string; deleted_at: string | null; id: string; key: string | null; name: string; position: number; user_id: string }
         Insert: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name: string; position: number; user_id?: string }
@@ -3486,6 +3516,11 @@ export type Database = {
         Args: { p_status: string }
         Returns: { closure_reason: string; stage: string }[]
       }
+      set_opportunity_details: {
+        Args: { p_employment_type: string; p_location: string; p_record_id: string; p_tool?: string }
+        Returns: Json
+      }
+      get_opportunity_details: { Args: { p_record_id: string }; Returns: Json }
       add_callback_update: {
         Args: {
           p_body: string

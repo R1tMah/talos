@@ -9,6 +9,7 @@ import { callbacks } from "./callbacks";
 import { chess } from "./chess";
 import { content } from "./content";
 import { finances } from "./finances";
+import { journals } from "./journals";
 import { journal } from "./journal";
 import { leetcode } from "./leetcode";
 import { lifts } from "./lifts";
@@ -22,7 +23,7 @@ import { weight } from "./weight";
 
 export const EXPORTS = [
   weight, lifts, nutrition, runs, finances, applications, callbacks,
-  leetcode, sysdesign, aiassisted, personal, journal, content, longterm, chess, talos, beta_candidates,
+  leetcode, sysdesign, aiassisted, journals, personal, journal, content, longterm, chess, talos, beta_candidates,
 ] as const;
 
 export type ExportKey = (typeof EXPORTS)[number]["key"];

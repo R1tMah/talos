@@ -70,8 +70,8 @@ describe("seasonJournalSources", () => {
   ];
 
   it("lists Work and Content only for the owner", () => {
-    expect(seasonJournalChoices(false, journals).map((c) => c.name)).toEqual(["Personal", "Dreams"]);
-    expect(seasonJournalChoices(true, journals).map((c) => c.name)).toEqual(["Personal", "Work", "Content", "Dreams"]);
+    expect(seasonJournalChoices(false, journals).map((c) => c.name)).toEqual(["Uncategorized", "Personal", "Dreams"]);
+    expect(seasonJournalChoices(true, journals).map((c) => c.name)).toEqual(["Uncategorized", "Personal", "Work", "Content", "Dreams"]);
   });
 
   it("keeps a season's own picks that are still open to the user", () => {

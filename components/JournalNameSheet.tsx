@@ -48,7 +48,7 @@ export function JournalNameSheet({
   };
 
   return (
-    <Sheet title={journal ? "Rename journal" : "New journal"} onClose={onClose}>
+    <Sheet title={journal ? "Rename category" : "New category"} onClose={onClose}>
       <form
         onSubmit={(e) => {
           e.preventDefault();

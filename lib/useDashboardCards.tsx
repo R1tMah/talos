@@ -62,7 +62,7 @@ export function useDashboardCards() {
   const cbs = stats?.callbacks;
   const runs = stats?.runs;
 
-  const customJournalIds = useMemo(() => (customJournalRows ?? []).map((j) => j.id), [customJournalRows]);
+  const customJournalIds = useMemo(() => (customJournalRows ?? []).filter((j) => j.dashboard_pinned !== false).map((j) => j.id), [customJournalRows]);
   // While editing, the dashboard shows the edit's draft: its groups, archive and stat picks, not the saved ones.
   const dash = useDashboardDraft({ groups, groupsFresh, reloadGroups, archived, reloadArchived, homeCards: cardsFresh ? savedCards : null, replaceHomeCards: replaceCards, customJournalIds });
   const viewArchived = useMemo(() => (dash.view ? new Set(dash.view.archived) : archived), [dash.view, archived]);
@@ -94,6 +94,11 @@ export function useDashboardCards() {
   };
   const notes = (key: "personal" | "journal" | "content") => stats ? stats.notes[key].n : pending;
   const noteUnit = (count: number | string) => (typeof count === "number" ? plural(count, "entry", "entries") : undefined);
+  const allNotes = stats && (customJournalRows || journalsFailed)
+    ? stats.notes.personal.n + stats.notes.uncategorized.n
+      + (owner ? stats.notes.journal.n + stats.notes.content.n : 0)
+      + (customJournalRows ?? []).reduce((count, journal) => count + (stats.customNotes[journal.id]?.n ?? 0), 0)
+    : pending;
   const mockUnit = (count: number | string) => (typeof count === "number" ? plural(count, "mock", "mocks") : undefined);
 
   const occasionalCards = [
@@ -113,7 +118,7 @@ export function useDashboardCards() {
     return (
       <StatCard key={customJournalCard(j.id)}
         title={j.name}
-        icon={<GroupIcon name="book" />}
+        icon={<GroupIcon name={j.icon ?? "book"} />}
         href={`/tabs/journals/${j.id}`}
         value={count}
         unit={noteUnit(count)}
@@ -136,6 +141,7 @@ export function useDashboardCards() {
     cardShown("aiassisted") && card("aiassisted", stats ? stats.notes.aiassisted.n : pending, { unit: mockUnit(stats ? stats.notes.aiassisted.n : pending) }),
     cardShown("behavioral") && card("behavioral", mocks.rows ? (graded ? graded.avg! : "–") : mocks.failed ? "Failed" : "–", { unit: graded ? "/10 last" : undefined }),
     ...(["resume-base", "resume-bank", "resume-templates", "resume-files"] as const).map((id) => cardShown(id) && card(id, undefined)),
+    cardShown("journal-all") && card("journal-all", allNotes, { unit: noteUnit(allNotes) }),
     cardShown("personal") && card("personal", notes("personal"), { unit: noteUnit(notes("personal")) }),
     cardShown("journal") && card("journal", notes("journal"), { unit: noteUnit(notes("journal")) }),
     cardShown("content") && card("content", notes("content"), { unit: noteUnit(notes("content")) }),

@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
+import { JournalScreen } from "@/components/JournalScreen";
 import { legacyHref } from "@/lib/legacyHref";
 
-// Journals was one screen with a switch (?tab=personal|work|content|<custom id>); each is a page now.
 export default async function Page({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
-  redirect(legacyHref("journals", await searchParams));
+  const query = await searchParams;
+  if (typeof query.tab === "string" && query.tab) redirect(legacyHref("journals", query));
+  return <JournalScreen journal={query.category === "uncategorized" ? "uncategorized" : "all"} />;
 }

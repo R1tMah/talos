@@ -5,6 +5,7 @@ import type { NoteKind } from "../notesData";
 import { rowsOrThrow } from "./rowsOrThrow";
 
 const NOTE_LABELS: Record<Exclude<NoteKind, "custom">, string> = {
+  uncategorized: "Uncategorized",
   content: "Content",
   journal: "Work Journal",
   personal: "Personal Journal",

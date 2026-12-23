@@ -3,6 +3,7 @@
 import { useCallback, useEffect } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { addDays, logicalToday, weekStart } from "./date";
+import { pageAll } from "./pageAll";
 import { lastKnown } from "./lastKnown";
 import { countBy } from "./stats";
 import { useDataChanged } from "./undo";
@@ -27,7 +28,7 @@ export interface HomeStats {
   /** Live callbacks per kind, from the callback_counts view: { OA: 3, Interview: 1 }. */
   callbacks: Record<string, number>;
   /** Live notepad entries per kind: count, count this logical week and latest logical date. Talos counts only entries not checked off. */
-  notes: Record<"personal" | "content" | "journal" | "talos" | "sysdesign" | "aiassisted", { n: number; week: number; last: string | null }>;
+  notes: Record<"uncategorized" | "personal" | "content" | "journal" | "talos" | "sysdesign" | "aiassisted", { n: number; week: number; last: string | null }>;
   /** Live custom journal entries keyed by journal_id: count, count this logical week and latest logical date. */
   customNotes: Record<string, { n: number; week: number; last: string | null }>;
   /** Finished workouts this logical week, and the latest one. */
@@ -37,7 +38,7 @@ export interface HomeStats {
 }
 
 // Bump the version whenever HomeStats changes shape.
-const store = lastKnown<{ day: string; stats: HomeStats }>("talos.cache.homeStats", { version: 1 });
+const store = lastKnown<{ day: string; stats: HomeStats }>("talos.cache.homeStats", { version: 2 });
 
 /** HomeStats for the logical day, starting from the last known answer (lib/lastKnown.ts) when it's from today. */
 export function useHomeStats() {
@@ -61,7 +62,10 @@ export function useHomeStats() {
       db.from("redo_queue").select("id", { count: "exact", head: true }),
       db.from("applications").select("status").is("deleted_at", null),
       db.from("callback_counts").select("*"),
-      db.from("notes").select("kind, journal_id, logical_date, done_at").is("deleted_at", null),
+      pageAll((after, size) => {
+        const query = db.from("notes").select("id, kind, journal_id, logical_date, done_at").is("deleted_at", null).order("id").limit(size);
+        return after ? query.gt("id", after) : query;
+      }, (row) => row.id),
       db.from("workout_history").select("logical_date, plan_name").eq("status", "done")
         .order("logical_date", { ascending: false }).order("started_at", { ascending: false }).limit(30),
       db.from("runs").select("logical_date, distance_mi, duration_sec").is("deleted_at", null)
@@ -69,7 +73,7 @@ export function useHomeStats() {
       db.from("saved_meals").select("id", { count: "exact", head: true }).is("deleted_at", null),
       db.from("foods").select("id", { count: "exact", head: true }).is("deleted_at", null),
     ]);
-    if (w.error || wk.error || day.error || targets.error || lcWeek.error || lcAll.error || redo.error || apps.error || cbs.error || notes.error || lifts.error || runs.error || meals.error || foods.error) {
+    if (w.error || wk.error || day.error || targets.error || lcWeek.error || lcAll.error || redo.error || apps.error || cbs.error || !notes || lifts.error || runs.error || meals.error || foods.error) {
       throw new Error("home stats read failed");
     }
     const week = (start: string) => {
@@ -84,7 +88,7 @@ export function useHomeStats() {
       return { n: openOnly ? mine.filter((r) => r.done_at == null).length : dates.length, week: dates.filter(thisWeekOn).length, last: dates.at(-1) ?? null };
     };
     const customNotes: Record<string, { n: number; week: number; last: string | null }> = {};
-    for (const r of notes.data) {
+    for (const r of notes) {
       if (r.kind !== "custom" || !r.journal_id) continue;
       const cur = customNotes[r.journal_id];
       const last = !cur?.last || r.logical_date > cur.last ? r.logical_date : cur.last;
@@ -113,12 +117,13 @@ export function useHomeStats() {
       applications: { total: apps.data.length, byStatus: countBy(apps.data, (a) => a.status) },
       callbacks: Object.fromEntries(cbs.data.map((c) => [c.kind ?? "", c.n ?? 0])),
       notes: {
-        content: pad(notes.data, "content"),
-        journal: pad(notes.data, "journal"),
-        personal: pad(notes.data, "personal"),
-        talos: pad(notes.data, "talos", true),
-        sysdesign: pad(notes.data, "sysdesign"),
-        aiassisted: pad(notes.data, "aiassisted"),
+        content: pad(notes, "content"),
+        journal: pad(notes, "journal"),
+        uncategorized: pad(notes, "uncategorized"),
+        personal: pad(notes, "personal"),
+        talos: pad(notes, "talos", true),
+        sysdesign: pad(notes, "sysdesign"),
+        aiassisted: pad(notes, "aiassisted"),
       },
       customNotes,
       runs: (() => {

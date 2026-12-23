@@ -3,6 +3,8 @@ import { ARCHIVABLE, CHAT_TABS, ONCE_IN_A_WHILE } from "./tabs";
 export interface CustomJournal {
   id: string;
   name: string;
+  icon?: string | null;
+  dashboard_pinned?: boolean | null;
 }
 
 const EXTRA_RESERVED = [

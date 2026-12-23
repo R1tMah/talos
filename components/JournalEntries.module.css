@@ -1,4 +1,4 @@
-.actions, .scope {
+.actions {
   display: flex;
   align-items: center;
   gap: 0.65rem;
@@ -16,7 +16,7 @@
   min-width: 0;
 }
 
-.filters input:not([type="checkbox"]) {
+.filters input, .filters select {
   box-sizing: border-box;
   display: block;
   min-width: 0;

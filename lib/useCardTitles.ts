@@ -13,8 +13,9 @@ import { useJournals } from "./journalsData";
 export function useCardTitles() {
   const { rows } = useJournals();
   return useMemo(() => {
-    const names = new Map((rows ?? []).map((j) => [j.id, j.name]));
-    const customIds = (rows ?? []).map((j) => j.id);
+    const pinned = (rows ?? []).filter((j) => j.dashboard_pinned !== false);
+    const names = new Map(pinned.map((j) => [j.id, j.name]));
+    const customIds = pinned.map((j) => j.id);
     return {
       customJournalIds: customIds,
       allCards: [...GROUPABLE_CARDS.map((c) => c.id as string), ...customIds.map(customJournalCard)],

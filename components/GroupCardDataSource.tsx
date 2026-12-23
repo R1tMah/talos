@@ -30,7 +30,7 @@ export function GroupCardDataSource({ children }: { children: ReactNode }) {
   const ready = owner !== null && (chessKey !== undefined || archivedFailed) && (customJournalRows !== null || journalsFailed);
   const titleOf = (id: string) => {
     const journal = customJournalOf(id);
-    return journal ? customJournalRows?.find((j) => j.id === journal)?.name : groupableCard(id)?.title;
+    return journal ? customJournalRows?.find((j) => j.id === journal && j.dashboard_pinned !== false)?.name : groupableCard(id)?.title;
   };
   const picks = inheritLegacyPicks(config);
   const data: GroupCardData = {

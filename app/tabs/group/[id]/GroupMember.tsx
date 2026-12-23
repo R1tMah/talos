@@ -42,6 +42,7 @@ export function GroupMember({ card }: { card: string }) {
     case "resume-bank": return <ResumeTab section="bank" />;
     case "resume-templates": return <ResumeTab section="templates" />;
     case "resume-files": return <ResumeTab section="files" />;
+    case "journal-all": return <JournalScreen journal="all" />;
     case "personal": return <JournalScreen journal="personal" />;
     case "journal": return <JournalScreen journal="journal" />;
     case "content": return <JournalScreen journal="content" />;

@@ -34,6 +34,6 @@ export function legacyHref(screen: "recruiting" | "interviews" | "journals" | "r
   }
   if (screen === "interviews") return (tab && INTERVIEW_PAGES[tab]) || "/tabs";
   if (screen === "resume") return resumeHref(resumeSection(str(query.section) ?? tab), str(query.template));
-  if (!tab) return "/tabs/personal";
+  if (!tab) return "/tabs/journals";
   return JOURNAL_PAGES[tab] ?? `/tabs/journals/${encodeURIComponent(tab)}`;
 }

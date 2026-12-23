@@ -32,7 +32,7 @@ const stats = (latest: number): HomeStats => ({
   leetcode: { week: 0, days: 0, redo: 0, total: 0 },
   applications: { total: 0, byStatus: {} },
   callbacks: {},
-  notes: Object.fromEntries(["personal", "content", "journal", "talos", "sysdesign", "aiassisted"].map((k) => [k, { n: 0, week: 0, last: null }])) as HomeStats["notes"],
+  notes: Object.fromEntries(["uncategorized", "personal", "content", "journal", "talos", "sysdesign", "aiassisted"].map((k) => [k, { n: 0, week: 0, last: null }])) as HomeStats["notes"],
   customNotes: {},
   lifts: { week: 0, last: null },
   runs: { week: 0, miles: 0, last: null },
@@ -46,7 +46,7 @@ let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.resetModules();
   localStorage.clear();
-  localStorage.setItem(KEY, JSON.stringify({ v: 1, at: Date.now(), data: { day: logicalToday(), stats: stats(180) } }));
+  localStorage.setItem(KEY, JSON.stringify({ v: 2, at: Date.now(), data: { day: logicalToday(), stats: stats(180) } }));
   db.gate = new Promise((r) => (open = r));
   db.error = false;
   container = document.body.appendChild(document.createElement("div"));
@@ -84,7 +84,7 @@ it("keeps the remembered stats when the read fails, says so, and doesn't overwri
 });
 
 it("ignores stats remembered on another day", async () => {
-  localStorage.setItem(KEY, JSON.stringify({ v: 1, at: Date.now(), data: { day: "2000-01-01", stats: stats(180) } }));
+  localStorage.setItem(KEY, JSON.stringify({ v: 2, at: Date.now(), data: { day: "2000-01-01", stats: stats(180) } }));
   await mount();
   expect(container.textContent).toBe("none ok");
 });

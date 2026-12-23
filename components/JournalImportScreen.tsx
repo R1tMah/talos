@@ -18,7 +18,7 @@ import styles from "./JournalImportScreen.module.css";
 const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 const keyOf = (c: Pick<SeasonJournalSource, "kind" | "journalId">) => `${c.kind}:${c.journalId ?? ""}`;
 const hrefOf = (c: SeasonJournalSource) =>
-  c.kind === "custom" ? `/tabs/journals/${c.journalId}` : c.kind === "journal" ? "/tabs/journal" : `/tabs/${c.kind}`;
+  c.kind === "custom" ? `/tabs/journals/${c.journalId}` : c.kind === "journal" ? "/tabs/journal" : c.kind === "uncategorized" ? "/tabs/journals?category=uncategorized" : `/tabs/${c.kind}`;
 
 const MARKDOWN_EXAMPLE = `## 2025-03-04 21:15 — A title
 The entry, exactly as written.

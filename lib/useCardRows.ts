@@ -48,7 +48,7 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
   // The next long-term reminder still waiting to show up on TALOS.
   const nextUp = longTerm.rows?.find((r) => !r.surfaced);
   const { rows: customJournalRows, failed: journalsFailed } = useJournals();
-  const customJournals = customJournalRows ?? [];
+  const customJournals = (customJournalRows ?? []).filter((j) => j.dashboard_pinned !== false);
   const lettersRead = useLettersSummary();
   const letters = lettersRead === "failed" ? null : lettersRead;
   // Learning: lessons due today across curriculums, and the soonest one coming up.
@@ -168,7 +168,7 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
     weight: weightRows, lifts: liftsRows, nutrition: nutritionRows, meals: mealsRows, foods: foodsRows, runs: runsRows,
     applications: applicationsRows, callbacks: callbacksRows, leetcode: leetcodeRows, sysdesign: sysdesignRows, aiassisted: aiassistedRows,
     behavioral: behavioralRows, "resume-base": [], "resume-bank": [], "resume-templates": [],
-    "resume-files": [], personal: personalRows, journal: journalRows, content: contentRows,
+    "resume-files": [], "journal-all": [], personal: personalRows, journal: journalRows, content: contentRows,
     experiences: experiencesRows, "experiences-done": experiencesDoneRows, chess: chessRows, learning: learningRows, reminders: remindersRows,
     letters: lettersRows, "letters-opened": lettersOpenedRows, portfolio: portfolioRows, "portfolio-timeline": portfolioTimelineRows,
     "portfolio-experience": portfolioExperienceRows,

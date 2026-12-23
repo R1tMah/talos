@@ -61,7 +61,7 @@ export function JournalEntryOverlay({ entry, kind, journalId, owner, journals, o
       next.destination === previous.destination && next.formatted === previous.formatted) return true;
     const empty = !next.title && !next.body.trim();
     if (empty && !previous.id) return true;
-    const selectedKind = ["personal", "journal", "content"].includes(destination) ? destination as NoteKind : "custom";
+    const selectedKind = ["personal", "journal", "content", "uncategorized"].includes(destination) ? destination as NoteKind : "custom";
     const selectedId = selectedKind === "custom" ? destination : null;
     const format = formatted ? "markdown" : null;
     const result = !previous.id
@@ -136,10 +136,11 @@ export function JournalEntryOverlay({ entry, kind, journalId, owner, journals, o
               setDate(picked);
               draft.write({ title, body, destination, date: picked, formatted });
             }} /></label>
-            <label>Journal <select value={destination} disabled={closing} onChange={(event) => {
+            <label>Category <select value={destination} disabled={closing} onChange={(event) => {
               setDestination(event.target.value);
               draft.write({ title, body, date, destination: event.target.value, formatted });
             }}>
+              <option value="uncategorized">Uncategorized</option>
               <option value="personal">Personal</option>
               {owner && <option value="journal">Work</option>}
               {owner && <option value="content">Content</option>}

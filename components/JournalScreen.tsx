@@ -12,7 +12,7 @@ import { useJournals } from "@/lib/journalsData";
 import { useIsOwner } from "@/lib/useIsOwner";
 
 /** One journal as its own screen: Personal, the owner's Work and Content, or a custom journal by id. */
-export function JournalScreen({ journal }: { journal: "personal" | "journal" | "content" | { id: string } }) {
+export function JournalScreen({ journal }: { journal: "all" | "uncategorized" | "personal" | "journal" | "content" | { id: string } }) {
   const owner = useIsOwner();
   const { rows, failed } = useJournals();
   const custom = typeof journal === "object" ? (rows?.find((j) => j.id === journal.id) ?? null) : null;
@@ -27,6 +27,9 @@ export function JournalScreen({ journal }: { journal: "personal" | "journal" | "
     if (!rows) return failed ? gone("Couldn’t load this journal.") : <PageSkeleton />;
     if (!custom) return gone("This journal doesn’t exist any more.");
     return <JournalEntries owner={owner === true} journals={rows} journalsFailed={failed} key={custom.id} kind="custom" journalId={custom.id} exportDef={customJournalExport(custom)} title={custom.name} actions={<JournalActions journal={custom} />} />;
+  }
+  if (journal === "all" || journal === "uncategorized") {
+    return <JournalEntries key={journal} owner={owner === true} journals={rows} journalsFailed={failed} kind="uncategorized" allEntries={journal === "all"} title={journal === "all" ? "Journals" : "Uncategorized"} actions={<JournalActions journal={null} />} />;
   }
   if (journal !== "personal") {
     if (owner === null) return <PageSkeleton />;

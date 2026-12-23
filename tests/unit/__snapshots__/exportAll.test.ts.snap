@@ -119,6 +119,30 @@ exports[`output snapshot > journal > csv 1`] = `
 2026-03-21,10:30,Shipped exports"
 `;
 
+exports[`output snapshot > journals > copy 1`] = `
+"# All journal entries, 3 entries
+
+### Mar 20 · 2026-03-20T14:30:00Z · Content
+Video idea | with a pipe
+
+### Mar 21 · 2026-03-21T14:30:00Z · Work
+Shipped exports
+
+### Mar 22 · 2026-03-22T14:30:00Z · Personal
+Long walk
+---
+second part"
+`;
+
+exports[`output snapshot > journals > csv 1`] = `
+"Date,Created,Category,Title,Text
+2026-03-20,2026-03-20T14:30:00Z,Content,,Video idea | with a pipe
+2026-03-21,2026-03-21T14:30:00Z,Work,,Shipped exports
+2026-03-22,2026-03-22T14:30:00Z,Personal,,"Long walk
+---
+second part""
+`;
+
 exports[`output snapshot > leetcode > copy 1`] = `
 "# LeetCode, 1 entries
 
@@ -297,9 +321,9 @@ exports[`output snapshot > talos > csv 1`] = `
 exports[`output snapshot > the Settings document > every option on 1`] = `
 {
   "entries": 24,
-  "sections": 16,
+  "sections": 14,
   "status": "ready",
-  "text": "TALOS export, 2026-12-08, 17 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications with job descriptions, Callbacks, LeetCode, System Design Mocks, AI-Assisted Mocks, Personal Journal, Work Journal, Content, Seasons, Chess with PGN, Talos Improvements, Beta candidates
+  "text": "TALOS export, 2026-12-08, 15 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications with job descriptions, Callbacks, LeetCode, System Design Mocks, AI-Assisted Mocks, All journal entries, Seasons, Chess with PGN, Talos Improvements, Beta candidates
 
 ---
 
@@ -400,32 +424,20 @@ Paired on a parser
 
 ---
 
-_Personal Journal, newest first._
+_All journal entries, newest first._
 
-# Personal Journal, 1 entries
+# All journal entries, 3 entries
 
-### Mar 22
+### Mar 20 · 2026-03-20T14:30:00Z · Content
+Video idea | with a pipe
+
+### Mar 21 · 2026-03-21T14:30:00Z · Work
+Shipped exports
+
+### Mar 22 · 2026-03-22T14:30:00Z · Personal
 Long walk
 ---
 second part
-
----
-
-_Work Journal, newest first._
-
-# Work Journal, 1 entries
-
-### Mar 21
-Shipped exports
-
----
-
-_Content, newest first._
-
-# Content, 1 entries
-
-### Mar 20
-Video idea | with a pipe
 
 ---
 
@@ -498,9 +510,9 @@ Consistent tracker
 exports[`output snapshot > the Settings document > options off 1`] = `
 {
   "entries": 24,
-  "sections": 16,
+  "sections": 14,
   "status": "ready",
-  "text": "TALOS export, 2026-12-08, 17 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications, Callbacks, LeetCode, System Design Mocks, AI-Assisted Mocks, Personal Journal, Work Journal, Content, Seasons, Chess, Talos Improvements, Beta candidates
+  "text": "TALOS export, 2026-12-08, 15 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications, Callbacks, LeetCode, System Design Mocks, AI-Assisted Mocks, All journal entries, Seasons, Chess, Talos Improvements, Beta candidates
 
 ---
 
@@ -601,32 +613,20 @@ Paired on a parser
 
 ---
 
-_Personal Journal, newest first._
+_All journal entries, newest first._
 
-# Personal Journal, 1 entries
+# All journal entries, 3 entries
 
-### Mar 22
+### Mar 20 · 2026-03-20T14:30:00Z · Content
+Video idea | with a pipe
+
+### Mar 21 · 2026-03-21T14:30:00Z · Work
+Shipped exports
+
+### Mar 22 · 2026-03-22T14:30:00Z · Personal
 Long walk
 ---
 second part
-
----
-
-_Work Journal, newest first._
-
-# Work Journal, 1 entries
-
-### Mar 21
-Shipped exports
-
----
-
-_Content, newest first._
-
-# Content, 1 entries
-
-### Mar 20
-Video idea | with a pipe
 
 ---
 

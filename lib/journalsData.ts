@@ -5,7 +5,7 @@ import { createClient } from "@/utils/supabase/client";
 import type { Json } from "./database.types";
 import type { CustomJournal } from "./journals";
 import { lastKnown } from "./lastKnown";
-import { announceWrite, dataChanged, useDataChanged } from "./undo";
+import { announceWrite, dataChanged, revertAll, showToast, useDataChanged } from "./undo";
 import { useLastKnownRead } from "./useLastKnownRead";
 
 export type JournalWrite =
@@ -14,7 +14,7 @@ export type JournalWrite =
   | { status: "conflict" | "reserved" | "invalid"; detail: string }
   | { status: "not_found" | "failed" };
 
-const store = lastKnown<CustomJournal[]>("talos.cache.journals", { version: 1 });
+const store = lastKnown<CustomJournal[]>("talos.cache.journals", { version: 2 });
 
 /** Live custom journals for the signed-in user, in position order, starting from the last known list (lib/lastKnown.ts). */
 export function useJournals() {
@@ -24,7 +24,7 @@ export function useJournals() {
     await run(async () => {
       const { data, error } = await createClient()
         .from("journals")
-        .select("id, name")
+        .select("id, name, icon, dashboard_pinned")
         .is("deleted_at", null)
         .order("position")
         .order("id");
@@ -61,5 +61,32 @@ function parse(res: { data: Json | null; error: unknown }): JournalWrite {
 export const journalsApi = {
   add: async (name: string) => parse(await createClient().rpc("add_journal", { p_name: name })),
   rename: async (id: string, name: string) => parse(await createClient().rpc("rename_journal", { p_id: id, p_name: name })),
+  updateCategory: async (id: string, patch: { p_icon?: string; p_pinned?: boolean; p_before?: string }) => {
+    const { data, error } = await createClient().rpc("update_journal_category", { p_id: id, ...patch });
+    const result = data as { status: string; action_id: string; action_ids: string[] } | null;
+    if (error || !result || result.status !== "saved") return false;
+    dataChanged();
+    showToast({
+      text: "Category updated",
+      action: { label: "Undo", run: () => void revertAll(result.action_ids, result.action_id, "category update") },
+    });
+    return true;
+  },
+  refileAndRemove: async (id: string, destination: string) => {
+    const builtIn = ["uncategorized", "personal", "journal", "content"].includes(destination);
+    const { data, error } = await createClient().rpc("refile_deleted_journal", {
+      p_id: id,
+      p_kind: builtIn ? destination : "custom",
+      ...(!builtIn && { p_journal_id: destination }),
+    });
+    const result = data as { status: string; action_id: string; action_ids: string[] } | null;
+    if (error || !result || result.status !== "saved") return false;
+    dataChanged();
+    showToast({
+      text: "Category deleted",
+      action: { label: "Undo", run: () => void revertAll(result.action_ids, result.action_id, "category deletion") },
+    });
+    return true;
+  },
   remove: async (id: string) => parse(await createClient().rpc("remove_journal", { p_id: id })),
 };

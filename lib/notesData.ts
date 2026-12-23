@@ -6,7 +6,7 @@ import type { Json } from "./database.types";
 import { announceWrite, useDataChanged } from "./undo";
 import { toHM } from "./date";
 
-export type NoteKind = "content" | "journal" | "personal" | "talos" | "sysdesign" | "aiassisted" | "custom";
+export type NoteKind = "content" | "journal" | "personal" | "talos" | "sysdesign" | "aiassisted" | "custom" | "uncategorized";
 
 export interface NoteEntry {
   id: string;

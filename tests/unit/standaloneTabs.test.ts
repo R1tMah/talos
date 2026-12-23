@@ -39,8 +39,8 @@ describe("pages", () => {
     expect(ids.filter((id) => id.startsWith("group:") || id.startsWith("journal:") || id.startsWith("@"))).toEqual([]);
   });
 
-  it("the owner has the 25 trackers the split made, plus Runs, Chess, Learning and Long-Term Reminders", () => {
-    expect(GROUPABLE_CARDS).toHaveLength(29);
+  it("the owner has the 25 trackers the split made, plus Runs, Journals, Chess, Learning and Long-Term Reminders", () => {
+    expect(GROUPABLE_CARDS).toHaveLength(30);
   });
 });
 
@@ -73,7 +73,7 @@ describe("old addresses", () => {
   });
 
   it("Journals goes to the journal that was picked, a custom one by id", () => {
-    expect(legacyHref("journals", {})).toBe("/tabs/personal");
+    expect(legacyHref("journals", {})).toBe("/tabs/journals");
     expect(legacyHref("journals", { tab: "personal" })).toBe("/tabs/personal");
     expect(legacyHref("journals", { tab: "work" })).toBe("/tabs/journal");
     expect(legacyHref("journals", { tab: "content" })).toBe("/tabs/content");

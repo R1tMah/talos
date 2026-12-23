@@ -1156,6 +1156,8 @@ export type Database = {
       journals: {
         Row: {
           created_at: string
+          icon: string | null
+          dashboard_pinned: boolean | null
           deleted_at: string | null
           id: string
           name: string
@@ -1164,6 +1166,8 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          icon?: string | null
+          dashboard_pinned?: boolean | null
           deleted_at?: string | null
           id?: string
           name: string
@@ -1172,6 +1176,8 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          icon?: string | null
+          dashboard_pinned?: boolean | null
           deleted_at?: string | null
           id?: string
           name?: string
@@ -3465,6 +3471,7 @@ export type Database = {
       move_spend_category: { Args: { p_id: string; p_by: number; p_tool?: string }; Returns: Json }
       spend_category_for: { Args: { p_key: string }; Returns: string }
       add_application_status: { Args: { p_name: string; p_tool?: string }; Returns: Json }
+      refile_deleted_journal: { Args: { p_id: string; p_kind: string; p_journal_id?: string }; Returns: Json }
       remove_journal: { Args: { p_id: string; p_tool?: string }; Returns: Json }
       rename_application_status: { Args: { p_id: string; p_name: string; p_tool?: string }; Returns: Json }
       rename_journal: { Args: { p_id: string; p_name: string; p_tool?: string }; Returns: Json }
@@ -4141,6 +4148,7 @@ export type Database = {
         }
         Returns: Json
       }
+      update_journal_category: { Args: { p_id: string; p_icon?: string; p_pinned?: boolean; p_before?: string }; Returns: Json }
       update_journal_entry: {
         Args: {
           p_body_format: string | null

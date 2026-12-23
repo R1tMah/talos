@@ -11,6 +11,7 @@ import { useGroupActions } from "@/lib/useGroupActions";
 import { useJournals } from "@/lib/journalsData";
 import { useTrackerGroupList } from "@/lib/useTrackerGroupList";
 import { DeleteJournalSheet } from "./DeleteJournalSheet";
+import { JournalCategorySettings } from "./JournalCategorySettings";
 import { JournalNameSheet } from "./JournalNameSheet";
 
 type Modal =
@@ -47,11 +48,12 @@ export function JournalActions({ journal }: { journal: CustomJournal | null }) {
     <>
       <div className="journals-actions">
         <button type="button" className="btn btn-sm" onClick={() => setModal({ kind: "new" })}>
-          + New journal
+          + New category
         </button>
         <Link className="btn btn-sm btn-ghost" href="/tabs/journals/import">Import entries</Link>
         {journal && (
           <>
+            <JournalCategorySettings journal={journal} categories={rows ?? []} />
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => setModal({ kind: "rename", journal })}>
               Rename
             </button>
@@ -64,7 +66,7 @@ export function JournalActions({ journal }: { journal: CustomJournal | null }) {
       {modal?.kind === "new" && <JournalNameSheet existing={rows ?? []} onClose={() => setModal(null)} onDone={(saved) => void created(saved)} />}
       {modal?.kind === "rename" && <JournalNameSheet existing={rows ?? []} journal={modal.journal} onClose={() => setModal(null)} onDone={() => setModal(null)} />}
       {modal?.kind === "delete" && (
-        <DeleteJournalSheet journal={modal.journal} onClose={() => setModal(null)} onDeleted={() => { setModal(null); router.push("/tabs"); }} />
+        <DeleteJournalSheet journal={modal.journal} onClose={() => setModal(null)} onDeleted={() => { setModal(null); router.push("/tabs/journals"); }} />
       )}
     </>
   );

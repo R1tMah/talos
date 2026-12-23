@@ -10,7 +10,7 @@ export async function loadJournalEntries(
 ): Promise<JournalEntry[]> {
   const client = createClient();
   const rows: JournalEntry[] = [];
-  const kinds = owner ? ["personal", "custom", "journal", "content"] : ["personal", "custom"];
+  const kinds = owner ? ["personal", "custom", "journal", "content", "uncategorized"] : ["personal", "custom", "uncategorized"];
   for (;;) {
     let query = client.from("notes")
       .select("id,journal_id,kind,title,body,body_format,logical_date,created_at")

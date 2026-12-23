@@ -44,6 +44,12 @@ export interface Job {
 export function planExport(picked: ReadonlySet<string>, options: ReadonlySet<string>, entries: readonly ExportDef[] = EXPORTS): Job[] {
   const joined = (e: ExportDef) => !!e.addon && picked.has(e.key) && picked.has(e.addon.key) && entries.some((x) => x.key === e.addon!.key);
   const absorbed = new Set(entries.filter(joined).map((e) => e.addon!.key));
+  if (picked.has("journals") && entries.some((entry) => entry.key === "journals")) {
+    for (const key of ["personal", "journal", "content"]) absorbed.add(key);
+    for (const entry of entries) {
+      if (entry.key.startsWith("journal-")) absorbed.add(entry.key);
+    }
+  }
   const jobs: Job[] = [];
   for (const entry of entries) {
     if (!picked.has(entry.key) || absorbed.has(entry.key)) continue;

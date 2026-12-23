@@ -40,6 +40,7 @@ export const GROUPABLE_CARDS = [
   { id: "resume-bank", icon: "list", title: "Bullet Bank", follows: "applications", href: "/tabs/resume/bank" },
   { id: "resume-templates", icon: "list", title: "Templates", follows: "applications", href: "/tabs/resume/templates" },
   { id: "resume-files", icon: "list", title: "Files & prompt", follows: "applications", href: "/tabs/resume/files" },
+  { id: "journal-all", icon: "book", title: "Journals", href: "/tabs/journals" },
   { id: "personal", icon: "book", title: "Personal", tab: "personal", href: "/tabs/personal" },
   { id: "journal", icon: "book", title: "Work", ownerOnly: true, href: "/tabs/journal" },
   { id: "content", icon: "book", title: "Content", ownerOnly: true, href: "/tabs/content" },

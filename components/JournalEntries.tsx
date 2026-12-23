@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { fmtDay, fmtDow } from "@/lib/date";
 import type { CustomJournal } from "@/lib/journals";
@@ -17,8 +18,9 @@ import { ArchiveButton, ArchivedBar } from "./TabArchive";
 import { ScreenHeader } from "./ui";
 import styles from "./JournalEntries.module.css";
 
-export function JournalEntries({ kind, journalId, title, owner, journals, journalsFailed, exportDef, actions }: {
-  kind: "personal" | "journal" | "content" | "custom";
+export function JournalEntries({ kind, journalId, title, owner, journals, journalsFailed, exportDef, actions, allEntries = false }: {
+  kind: "personal" | "journal" | "content" | "custom" | "uncategorized";
+  allEntries?: boolean;
   journalId?: string;
   title: string;
   owner: boolean;
@@ -32,7 +34,8 @@ export function JournalEntries({ kind, journalId, title, owner, journals, journa
   const [query, setQuery] = useState("");
   const [from, setFrom] = useState("");
   const [through, setThrough] = useState("");
-  const [all, setAll] = useState(false);
+  const all = allEntries;
+  const router = useRouter();
   const [entry, setEntry] = useState<JournalEntry | null | undefined>(undefined);
   const [writeError, setWriteError] = useState(false);
   const request = useRef<AbortController | null>(null);
@@ -62,7 +65,7 @@ export function JournalEntries({ kind, journalId, title, owner, journals, journa
     rows?.filter((row) => !all || !row.journal_id || nameById.has(row.journal_id)) ?? [],
     query, from, through,
   ), [rows, query, from, through, all, nameById]);
-  const filterCount = Number(Boolean(from || through)) + Number(all);
+  const filterCount = Number(Boolean(from || through));
   const filtered = Boolean(query.trim() || filterCount);
 
   const open = (selected: JournalEntry | null) => {
@@ -79,7 +82,6 @@ export function JournalEntries({ kind, journalId, title, owner, journals, journa
     setQuery("");
     setFrom("");
     setThrough("");
-    setAll(false);
   };
 
   return (
@@ -87,13 +89,23 @@ export function JournalEntries({ kind, journalId, title, owner, journals, journa
       <main className="screen" inert={entry !== undefined}>
         <ScreenHeader title={title} back="/tabs" right={kind === "personal" ? (
           <><ArchiveButton tab="personal" /><ExportButton tab="personal" /></>
-        ) : exportDef && <ExportButton def={exportDef} />} />
+        ) : all ? <ExportButton tab="journals" /> : exportDef && <ExportButton def={exportDef} />} />
         {kind === "personal" && <ArchivedBar tab="personal" />}
         <div className={styles.actions}>
           <button type="button" className="btn btn-primary" onClick={create}>New entry</button>
           {actions}
         </div>
         <section className={styles.filters} aria-label="Filter entries">
+          <select aria-label="Category filter" value={all ? "/tabs/journals" : journalId ? `/tabs/journals/${journalId}`
+            : kind === "uncategorized" ? "/tabs/journals?category=uncategorized" : `/tabs/${kind}`}
+            onChange={(event) => router.push(event.target.value)}>
+            <option value="/tabs/journals">All entries</option>
+            <option value="/tabs/journals?category=uncategorized">Uncategorized</option>
+            <option value="/tabs/personal">Personal</option>
+            {owner && <option value="/tabs/journal">Work</option>}
+            {owner && <option value="/tabs/content">Content</option>}
+            {journals?.map((journal) => <option key={journal.id} value={`/tabs/journals/${journal.id}`}>{journal.name}</option>)}
+          </select>
           <input type="search" aria-label="Search entries" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search entries" />
           <details className={styles.advanced}>
             <summary>
@@ -101,10 +113,6 @@ export function JournalEntries({ kind, journalId, title, owner, journals, journa
               <IconChevron size={14} />
             </summary>
             <div className={styles.options}>
-              <label className={styles.scope}>
-                <input type="checkbox" checked={all} onChange={(event) => setAll(event.target.checked)} />
-                Search all journals
-              </label>
               <div className={styles.dates}>
                 <label>From<input type="date" value={from} max={through || undefined} onChange={(event) => setFrom(event.target.value)} /></label>
                 <label>Through<input type="date" value={through} min={from || undefined} onChange={(event) => setThrough(event.target.value)} /></label>
@@ -122,7 +130,7 @@ export function JournalEntries({ kind, journalId, title, owner, journals, journa
           const month = row.logical_date.slice(0, 7);
           const divider = month !== shown[index - 1]?.logical_date.slice(0, 7);
           const source = row.journal_id ? nameById.get(row.journal_id) ?? "Custom journal"
-            : row.kind === "journal" ? "Work" : row.kind === "content" ? "Content" : "Personal";
+            : row.kind === "journal" ? "Work" : row.kind === "content" ? "Content" : row.kind === "uncategorized" ? "Uncategorized" : "Personal";
           return (
             <div key={row.id} className={styles.entry}>
               {divider && <h2 className={styles.month}>{new Date(month + "-01T12:00:00").toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2>}

@@ -9,18 +9,19 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { ExportGame } from "@/lib/chessExport";
 
 type Row = Record<string, unknown>;
-const db = vi.hoisted(() => ({ tables: {} as Record<string, Row[]>, failing: new Set<string>() }));
+const db = vi.hoisted(() => ({ tables: {} as Record<string, Row[]>, failing: new Set<string>(), owner: true }));
 
 vi.mock("@/utils/supabase/client", () => ({
   createClient: () => ({
-    rpc: async () => ({ data: [], error: null }),
+    rpc: async (fn: string) => ({ data: fn === "is_owner" ? db.owner : [], error: null }),
     from(table: string) {
       const steps: [string, ...unknown[]][] = [];
       const b: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "is", "order", "gt", "limit", "range"]) b[m] = (...args: unknown[]) => (steps.push([m, ...args]), b);
+      for (const m of ["select", "eq", "is", "order", "gt", "limit", "range", "in", "abortSignal"]) b[m] = (...args: unknown[]) => (steps.push([m, ...args]), b);
       b.then = (ok: (v: unknown) => void) => {
         let rows = db.tables[table] ?? [];
         for (const [m, c, v] of steps) {
+          if (m === "in") rows = rows.filter((r) => (v as string[]).includes(r[c as string] as string));
           if (m === "eq") rows = rows.filter((r) => r[c as string] === v);
           if (m === "is" && v === null) rows = rows.filter((r) => r[c as string] == null);
           if (m === "gt") rows = rows.filter((r) => String(r[c as string]) > String(v));
@@ -50,6 +51,7 @@ const at = (d: string) => `${d}T14:30:00Z`;
 const note = (id: string, kind: string, d: string, body: string) => ({ id, kind, logical_date: d, created_at: at(d), body, deleted_at: null });
 
 function seed() {
+  db.owner = true;
   db.failing = new Set();
   db.tables = {
     weights: [
@@ -255,6 +257,25 @@ describe("each tab's section", () => {
 
     db.failing.add("notes");
     await expect(def.load({})).rejects.toThrow();
+  });
+
+  it("exports accessible filing categories once and preserves the original entry", async () => {
+    db.owner = false;
+    db.tables.journals = [{ id: "custom-id", name: "Notebook", deleted_at: null }];
+    db.tables.notes.push(
+      { ...note("filed", "custom", "2026-03-23", "  **Unchanged**\n"), journal_id: "custom-id", title: "Title" },
+      { ...note("hidden", "custom", "2026-03-23", "Hidden category"), journal_id: "deleted-id" },
+      note("unfiled", "uncategorized", "2026-03-24", "Unfiled"),
+    );
+    const { table } = await entry("journals").load({});
+    expect(table.rows.map((row) => row.category).sort()).toEqual(["Notebook", "Personal", "Uncategorized"]);
+    expect(table.rows.find((row) => row.category === "Notebook")).toMatchObject({
+      title: "Title", text: "  **Unchanged**\n", created: at("2026-03-23"),
+    });
+
+    const custom = customJournalExport({ id: "custom-id", name: "Notebook" });
+    const jobs = planExport(new Set(["journals", "personal", custom.key]), new Set(), [...EXPORTS, custom]);
+    expect(jobs.map((job) => job.id)).toEqual(["journals"]);
   });
 
   it("a failed read rejects instead of giving an empty section", async () => {

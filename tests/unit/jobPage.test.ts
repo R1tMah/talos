@@ -94,7 +94,7 @@ it("reads top to bottom: where it stands, next action, events, history, then the
   expect(text).toContain("Due Dec 29, 2026");
   expect(page.querySelector('a[href="/tabs/callbacks/cb1"]')).not.toBeNull();
   const history = [...page.querySelectorAll('section[aria-label="Status history"] li')].map((li) => li.textContent);
-  expect(history).toEqual(["Nov 28, 2026Saved", "Dec 2, 2026Applied · Applied", "Dec 8, 2026Applied → Interview", "Dec 15, 2026Interview → Interview 2"]);
+  expect(history).toEqual(["Nov 28, 2026Saved", "Dec 2, 2026Applied", "Dec 8, 2026Applied → Interview", "Dec 15, 2026Interview → Interview 2"]);
   // Tailor resume is tucked away, not the primary button.
   expect(page.querySelector(".btn-primary")?.textContent).toBe("Change status");
   expect(text).not.toMatch(/\bOA\b|LeetCode/);

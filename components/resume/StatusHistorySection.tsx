@@ -6,7 +6,8 @@ import s from "./resume.module.css";
 
 const line = (e: HistoryEntry) =>
   e.kind === "saved" ? { date: e.date, text: "Saved" }
-  : e.kind === "applied" ? { date: e.date, text: e.status ? `Applied · ${e.status}` : "Applied" }
+  // The status it was logged as, when that says more than "Applied".
+  : e.kind === "applied" ? { date: e.date, text: e.status && e.status.toLowerCase() !== "applied" ? `Applied · ${e.status}` : "Applied" }
   : { date: toISO(new Date(e.at)), text: `${e.from} → ${e.to}` };
 
 /** Every status change, oldest first, with its date. Read-only: it's what the actions log recorded. */

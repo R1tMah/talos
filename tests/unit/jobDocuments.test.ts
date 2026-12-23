@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultDocumentUse } from "@/lib/documents/defaultDocumentUse";
 import { documentLinkPlan } from "@/lib/documents/documentLinkPlan";
+import { documentWriteError } from "@/lib/documents/documentWriteError";
 import type { DocumentVersion, LibraryDocument, OpportunityDocument } from "@/lib/documents/LibraryDocument";
 import { libraryNote } from "@/lib/documents/libraryNote";
 import { linkedDocumentText } from "@/lib/documents/linkedDocumentText";
@@ -146,5 +147,13 @@ describe("mergeDocumentWrites", () => {
   it("skips writes that changed nothing", () => {
     expect(mergeDocumentWrites(saved([]), saved(["b1"])).actionId).toBe("b1");
     expect(mergeDocumentWrites(saved([])).actionId).toBeNull();
+  });
+});
+
+describe("documentWriteError", () => {
+  it("shows the database's sentence for an invalid write, and a plain line otherwise", () => {
+    expect(documentWriteError({ status: "invalid", detail: "Name is too long." })).toBe("Name is too long.");
+    expect(documentWriteError({ status: "not_found" })).toBe("It was removed. Reload and try again.");
+    expect(documentWriteError({ status: "failed" })).toBe("Couldn't save. Try again.");
   });
 });

@@ -1417,6 +1417,35 @@ html.kb-open .tabbar {
   opacity: 0.45;
 }
 
+/* The status editor: each status's stage on its own line under its name and buttons. */
+.status-list-row {
+  flex-wrap: wrap;
+  padding-block: var(--s-2);
+}
+
+.status-stage {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-sm);
+}
+
+.status-stage .row-select {
+  text-align: left;
+  padding: var(--s-1) 0;
+  color: var(--text);
+}
+
+.status-stage-unset .row-select {
+  color: var(--accent);
+}
+
+.status-stage-note {
+  font-size: var(--t-sm);
+  margin: 0 0 var(--s-3);
+}
+
 /* The weekly email's own HTML, shown in a sheet. Light like the email itself. */
 .email-preview {
   width: 100%;

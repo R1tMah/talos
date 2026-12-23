@@ -2,8 +2,14 @@
 
 import { useState } from "react";
 import { Sheet } from "@/components/FormSheet";
+import { StatusStageNote } from "@/components/StatusStageNote";
+import { StatusStageSelect } from "@/components/StatusStageSelect";
 import { ownerListApi, type ListWrite } from "@/lib/ownerListApi";
 import type { ListKind, ListRow } from "@/lib/ownerLists";
+import type { StageOption } from "@/lib/recruiting/STAGE_OPTIONS";
+import { setStatusStage } from "@/lib/recruiting/setStatusStage";
+import { statusStageOf } from "@/lib/recruiting/statusStageOf";
+import { useStageChoices } from "@/lib/recruiting/useStageChoices";
 
 // Each list's words, and which rows stay put. The database refuses the same ones ('protected').
 const TEXT: Record<ListKind, {
@@ -18,7 +24,7 @@ const TEXT: Record<ListKind, {
   status: {
     title: "Application statuses", noun: "status",
     protectedText: "Applied stays: it's where new applications start. You can rename it.",
-    footer: "Renaming moves its applications along. A removed status leaves the picker; applications in it keep it.",
+    footer: "Renaming moves its applications along and keeps its stage. A removed status leaves the picker; applications in it keep it. A status's stage decides where its applications count.",
     canRename: () => true, canRemove: (r) => r.key !== "applied",
   },
   experience: {
@@ -32,7 +38,8 @@ const TEXT: Record<ListKind, {
 /**
  * Edit one of the owner's lists: add, rename, reorder and remove. Renaming moves the rows
  * under it along; removing takes it out of the pickers, and rows under it keep it. Every
- * change has its own Undo.
+ * change has its own Undo. Statuses also get a stage each (contract §2), keyed by status id
+ * so a rename keeps it.
  */
 export function OwnerListSheet({ kind, list, onClose }: { kind: ListKind; list: ListRow[]; onClose: () => void }) {
   const text = TEXT[kind];
@@ -42,6 +49,7 @@ export function OwnerListSheet({ kind, list, onClose }: { kind: ListKind; list: 
   const [newName, setNewName] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const stages = useStageChoices(kind === "status");
 
   const run = async (write: Promise<ListWrite>, done?: () => void) => {
     if (busy) return;
@@ -63,14 +71,27 @@ export function OwnerListSheet({ kind, list, onClose }: { kind: ListKind; list: 
     if (!newName.trim()) return setNotice("Give it a name.");
     run(api.add(newName), () => setNewName(""));
   };
+  const pickStage = async (row: ListRow, option: StageOption) => {
+    if (busy) return;
+    setBusy(true);
+    setNotice(null);
+    const out = await setStatusStage(row.id, option);
+    setBusy(false);
+    if (out === "not_found") setNotice(`That ${text.noun} was removed meanwhile.`);
+    if (out === "failed") setNotice("Failed to save the stage.");
+  };
   const rename = () => renaming && run(api.rename(renaming.id, renaming.name), () => setRenaming(null));
   const label = `New ${text.noun}`;
 
   return (
     <Sheet title={text.title} onClose={onClose}>
+      {kind === "status" && (
+        <StatusStageNote status={stages.status} onRetry={stages.retry}
+          unclassified={live.filter((c) => statusStageOf(c, list, stages.choices).stage === null).length} />
+      )}
       <div className="card list" aria-label={text.title}>
         {live.map((c, i) => (
-          <div key={c.id} className="row" style={{ gap: "var(--s-2)" }}>
+          <div key={c.id} className={kind === "status" ? "row status-list-row" : "row"} style={{ gap: "var(--s-2)" }}>
             {renaming?.id === c.id ? (
               <>
                 <input
@@ -102,6 +123,10 @@ export function OwnerListSheet({ kind, list, onClose }: { kind: ListKind; list: 
                 {text.canRemove(c, live.length) && (
                   <button type="button" className="btn btn-sm btn-ghost" style={{ color: "var(--danger)" }} disabled={busy}
                     aria-label={`Remove ${c.name}`} onClick={() => run(api.remove(c.id))}>Remove</button>
+                )}
+                {kind === "status" && (
+                  <StatusStageSelect row={c} list={list} choices={stages.choices} disabled={busy || stages.status !== "ready"}
+                    onPick={(o) => pickStage(c, o)} />
                 )}
               </>
             )}

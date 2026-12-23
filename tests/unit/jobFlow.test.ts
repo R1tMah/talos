@@ -117,6 +117,27 @@ describe("jobsApi.edit", () => {
     expect(announceWrite).not.toHaveBeenCalled();
   });
 
+  it("quiet: no toast or reload, and every action id handed back for the caller's one Undo", async () => {
+    rpc.mockResolvedValueOnce(saved({ id: "p1" }, "a1")).mockResolvedValueOnce(saved({ id: "p1", posting_url: "https://x.com" }, "a2"));
+    const r = await jobsApi.edit({ kind: "application", id: "p1" }, app, { ...app, status: "Interview", link: "https://x.com" }, { quiet: true });
+    expect(r).toEqual({ status: "saved", kind: "application", id: "p1", row: { id: "p1", posting_url: "https://x.com" }, actionIds: ["a1", "a2"] });
+    expect(announceWrite).not.toHaveBeenCalled();
+    expect(dataChanged).not.toHaveBeenCalled();
+  });
+
+  it("quiet, with the link write failing: the field write's action still comes back", async () => {
+    rpc.mockResolvedValueOnce(saved({ id: "p1" }, "a1")).mockResolvedValueOnce({ data: { status: "invalid", detail: "Bad link" }, error: null });
+    const r = await jobsApi.edit({ kind: "application", id: "p1" }, app, { ...app, status: "Interview", link: "https://x.com" }, { quiet: true });
+    expect(r).toEqual({ status: "invalid", detail: "Bad link", actionIds: ["a1"] });
+  });
+
+  it("quiet, a to-apply item: its one action", async () => {
+    rpc.mockResolvedValue(saved({ id: "r1" }, "a1"));
+    const r = await jobsApi.edit({ kind: "reminder", id: "r1" }, { ...app, status: null }, { ...app, status: null, position: "X" }, { quiet: true });
+    expect(r).toEqual({ status: "saved", kind: "reminder", id: "r1", row: { id: "r1" }, actionIds: ["a1"] });
+    expect(announceWrite).not.toHaveBeenCalled();
+  });
+
   it("a failed field write skips the link and reports it", async () => {
     rpc.mockResolvedValue({ data: { status: "not_found" }, error: null });
     expect(await jobsApi.edit({ kind: "application", id: "p1" }, app, { ...app, company: "X", link: "https://x.com" })).toEqual({ status: "not_found" });

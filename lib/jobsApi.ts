@@ -71,13 +71,18 @@ export const jobsApi = {
    * through update_application and its link through set_application_link, each only if it
    * changed; both under one Undo.
    */
-  edit: async (target: Pick<JobTarget, "kind" | "id">, before: JobDetails, after: JobDetails): Promise<JobResult> => {
+  edit: async (
+    target: Pick<JobTarget, "kind" | "id">, before: JobDetails, after: JobDetails, { quiet = false } = {},
+  ): Promise<JobResult & { actionIds?: string[] }> => {
     const db = createClient();
     if (target.kind === "reminder") {
       const res = await db.rpc("update_application_reminder", {
         p_id: target.id, p_company: after.company, p_position: after.position, p_noted_date: after.date, p_url: after.link,
       });
-      return finish(TABLE.reminder, res, "reminder");
+      if (!quiet) return finish(TABLE.reminder, res, "reminder");
+      const r = result(res, "reminder");
+      const out = res.data as Out;
+      return r.status === "saved" ? { ...r, row: out?.row as Json, actionIds: out?.action_id ? [out.action_id] : [] } : r;
     }
 
     const need = jobWrites(before, after);
@@ -97,6 +102,8 @@ export const jobsApi = {
       if (last.status === "saved") done.push(res.data as { row?: Json; action_id?: string | null });
     }
     const ids = done.map((d) => d.action_id).filter((x): x is string => !!x);
+    // Quiet: what did save is still the caller's to announce, even when a later write failed.
+    if (quiet) return last.status === "saved" ? { ...last, row: done[done.length - 1]?.row, actionIds: ids } : { ...last, actionIds: ids };
     if (ids.length) {
       announceWrite(TABLE.application, { row: done[done.length - 1].row, action_id: ids[ids.length - 1], action_ids: ids });
       dataChanged();

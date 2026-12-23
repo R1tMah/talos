@@ -27,6 +27,8 @@ export interface Field {
    * picks it. `add` gives back the name to pick, or a message to show.
    */
   addOption?: { label: string; placeholder?: string; add: (name: string) => Promise<{ name: string } | { error: string }> };
+  /** Text fields: choices offered as you type. Anything typed is still kept. */
+  suggestions?: readonly string[];
 }
 
 // The "New…" option's value. Names are stored trimmed, so none starts with a space.
@@ -242,8 +244,16 @@ export function FormSheet({
                     step={f.step}
                     value={vals[f.name] as string}
                     placeholder={f.placeholder}
+                    list={f.suggestions ? `${f.name}-suggestions` : undefined}
                     onChange={(e) => setVals({ ...vals, [f.name]: e.target.value })}
                   />
+                )}
+                {f.suggestions && (
+                  <datalist id={`${f.name}-suggestions`}>
+                    {f.suggestions.map((o) => (
+                      <option key={o} value={o} />
+                    ))}
+                  </datalist>
                 )}
               </label>
             ))}

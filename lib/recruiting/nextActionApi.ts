@@ -23,8 +23,8 @@ export const nextActionApi = {
     const out = added.data as { status?: string; row?: { id?: string }; action_id?: string } | null;
     if (added.error || out?.status !== "saved" || !out.row?.id || !out.action_id) return { status: "failed" };
     // Not in the generated types (they leave out the extension's functions); granted to authenticated.
-    const rpc = db.rpc as unknown as (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>;
-    const linked = await rpc("extension_link_job", {
+    // Called in place: rpc read off the client into a variable loses its `this`.
+    const linked = await (db.rpc as unknown as (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>)("extension_link_job", {
       p_kind: job.kind === "application" ? "application" : "to_apply", p_id: job.id, p_url: null, p_reminder_id: out.row.id, p_tool: "manual",
     });
     if (linked.error || typeof linked.data !== "string") {

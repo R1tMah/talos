@@ -1,0 +1,90 @@
+// @vitest-environment happy-dom
+// The journal entry overlay saves an entry's date with its body and title.
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+const api = vi.hoisted(() => ({
+  addJournalEntry: vi.fn(async () => ({ status: "saved", id: "new" })),
+  setJournalEntry: vi.fn(async () => ({ status: "saved" })),
+  remove: vi.fn(async () => ({ status: "saved" })),
+}));
+vi.mock("@/lib/notesData", () => ({ notesApi: api }));
+
+import { JournalEntryOverlay } from "@/components/JournalEntryOverlay";
+import type { JournalEntry } from "@/lib/JournalEntry";
+
+const entry = { id: "e1", kind: "personal", logical_date: "2026-12-20", title: "Walk", body: "Cold out." } as JournalEntry;
+let root: Root;
+let host: HTMLElement;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 23, 12));
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  document.body.replaceChildren();
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+const render = (value: JournalEntry | null) =>
+  act(async () => root.render(createElement(JournalEntryOverlay, { entry: value, kind: "personal", onClose: () => {} })));
+const button = (name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === name)!;
+const dateInput = () => host.querySelector<HTMLInputElement>('input[type="date"]');
+const pick = (value: string) => act(async () => {
+  const input = dateInput()!;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+});
+
+it("reading shows the date as a heading; Edit makes it a date input that stops at today", async () => {
+  await render(entry);
+  expect(dateInput()).toBeNull();
+  expect(host.querySelector("h1")?.textContent).toMatch(/Dec 20/);
+  await act(async () => button("Edit").click());
+  expect(dateInput()?.value).toBe("2026-12-20");
+  expect(dateInput()?.max).toBe("2026-12-23");
+});
+
+it("a date-only change on an existing entry is saved with its body and title", async () => {
+  await render(entry);
+  await act(async () => button("Edit").click());
+  await pick("2026-12-18");
+  await act(async () => button("Done").click());
+  expect(api.setJournalEntry).toHaveBeenCalledExactlyOnceWith("e1", "Cold out.", "Walk", "2026-12-18");
+});
+
+it("Done with nothing changed writes nothing", async () => {
+  await render(entry);
+  await act(async () => button("Edit").click());
+  await act(async () => button("Done").click());
+  expect(api.setJournalEntry).not.toHaveBeenCalled();
+  expect(api.addJournalEntry).not.toHaveBeenCalled();
+});
+
+it("a future date isn't taken", async () => {
+  await render(entry);
+  await act(async () => button("Edit").click());
+  await pick("2026-12-24");
+  expect(dateInput()?.value).toBe("2026-12-20");
+  await act(async () => button("Done").click());
+  expect(api.setJournalEntry).not.toHaveBeenCalled();
+});
+
+it("a new entry can be backdated", async () => {
+  await render(null);
+  expect(dateInput()?.value).toBe("2026-12-23");
+  await pick("2026-12-22");
+  await act(async () => {
+    const body = host.querySelector("textarea")!;
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(body, "Late entry.");
+    body.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => button("Done").click());
+  expect(api.addJournalEntry).toHaveBeenCalledExactlyOnceWith("personal", "2026-12-22", "Late entry.", "", undefined);
+});

@@ -4120,7 +4120,12 @@ export type Database = {
         Args: { p_items: Json; p_meal_id: string; p_tool?: string }
         Returns: Json
       }
-      set_journal_entry: { Args: { p_id: string; p_body: string; p_title: string }; Returns: Json }
+      set_journal_entry:
+        | { Args: { p_body: string; p_id: string; p_title: string }; Returns: Json }
+        | {
+            Args: { p_body: string; p_date: string; p_id: string; p_title: string }
+            Returns: Json
+          }
       set_note_body: {
         Args: { p_body: string; p_id: string; p_tool?: string }
         Returns: Json

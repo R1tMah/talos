@@ -94,6 +94,13 @@ export function describeRow(table: string, r: Row | null): string {
       return `job ${str(r.kind) || "attachment"}`; // "job file", "job note", "job link"
     case "opportunity_details":
       return "job location and type";
+    // Library documents by kind only: no document name, label or file name in a toast.
+    case "documents":
+      return "library document";
+    case "document_versions":
+      return `document ${r.format === "link" ? "link" : "version"}`;
+    case "opportunity_documents":
+      return "job's document";
     default:
       return table;
   }

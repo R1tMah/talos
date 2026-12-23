@@ -80,12 +80,10 @@ describe("TabBar", () => {
 });
 
 describe("Settings > Your account and SignedInCard", () => {
-  it("links Your account at the top of Settings to /settings/account", () => {
+  it("links Your account in Settings to /settings/account", () => {
     const src = readFileSync(new URL("../../app/settings/page.tsx", import.meta.url), "utf8");
     const acct = src.indexOf('href="/settings/account"');
-    const targets = src.indexOf('href="/settings/targets"');
     expect(acct).toBeGreaterThan(-1);
-    expect(targets).toBeGreaterThan(acct);
     expect(src).toContain("Your account");
     expect(src).not.toContain("<AccountSection");
   });

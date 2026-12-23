@@ -39,11 +39,11 @@ export function useAdvancedSettingsRows(owner: boolean | null, data: SettingsDat
     ? `${pickable.filter((k) => !archived.has(k)).length} shown · ${pickable.filter((k) => archived.has(k)).length} hidden`
     : archivedFailed ? "Failed" : undefined;
 
-  const trackerRows = [
-    { label: "Logging", value: data ? `${data.savedMeals} ${data.savedMeals === 1 ? "meal" : "meals"}` : undefined, href: "/settings/logging" },
-    { label: "Trackers", value: tabsValue, href: "/settings/tabs" },
-    { label: "End of day", value: data ? hourLabel(data.eodFromHour) : undefined, href: "/settings/eod" },
-  ];
+  const trackerRows = {
+    logging: { label: "Logging", value: data ? `${data.savedMeals} ${data.savedMeals === 1 ? "meal" : "meals"}` : undefined, href: "/settings/logging" },
+    trackers: { label: "Trackers", value: tabsValue, href: "/settings/tabs" },
+    endOfDay: { label: "End of day", value: data ? hourLabel(data.eodFromHour) : undefined, href: "/settings/eod" },
+  };
   const appearance = {
     label: "Appearance",
     value: textSize === "normal" ? settingsTheme.label(theme) : `${settingsTheme.label(theme)} · ${settingsTextSize.label(textSize)}`,

@@ -14,7 +14,7 @@ export function OwnerAdvancedSettingsRows({ data }: { data: SettingsData | null 
         {appRows.map((row) => <SettingsRow key={row.href} {...row} />)}
       </div>
       <div className="card list">
-        {trackerRows.map((row) => <SettingsRow key={row.href} {...row} />)}
+        {Object.values(trackerRows).map((row) => <SettingsRow key={row.href} {...row} />)}
       </div>
     </>
   );

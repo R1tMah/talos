@@ -30,6 +30,20 @@ export default function SettingsPage() {
     }
   }, []);
 
+  const { logging, trackers, endOfDay } = trackerRows;
+  const targets = <SettingsRow label="Targets" value={data ? `${fmtNum(data.targets.calories)} kcal · ${data.targets.protein} g` : undefined} href="/settings/targets" />;
+  const health = <SettingsRow label="Health setup" href="/settings/health" />;
+  const workout = FLAGS.workout && <SettingsRow label="Workout" value={data ? `${data.restSeconds} s` : undefined} href="/settings/workout" />;
+  const notifications = <SettingsRow label="Notifications" href="/settings/notifications" />;
+  const help = (
+    <SettingsRow
+      label="Help"
+      badge={typeof unread === "number" && unread > 0 ? `${unread} new` : undefined}
+      value={unread === "Failed" ? "Failed" : undefined}
+      href="/settings/help"
+    />
+  );
+
   return (
     <main className="screen">
       <h1 className="visually-hidden">Settings</h1>
@@ -62,27 +76,42 @@ export default function SettingsPage() {
         </p>
       )}
 
-      <div className="card list">
-        <SettingsRow label="Targets" value={data ? `${fmtNum(data.targets.calories)} kcal · ${data.targets.protein} g` : undefined} href="/settings/targets" />
-        <SettingsRow label="Health setup" href="/settings/health" />
-        {FLAGS.workout && <SettingsRow label="Workout" value={data ? `${data.restSeconds} s` : undefined} href="/settings/workout" />}
-        {owner === false && trackerRows.map((row) => <SettingsRow key={row.href} {...row} />)}
-      </div>
+      {owner === false ? (
+        <>
+          <div className="card list">
+            <SettingsRow {...trackers} />
+            <SettingsRow label="Dashboard cards" href="/settings/cards" />
+            {health}
+            {targets}
+          </div>
+
+          <div className="card list">
+            {notifications}
+            <SettingsRow {...appearance} />
+            {help}
+          </div>
+
+          <div className="card list">
+            {workout}
+            <SettingsRow {...logging} />
+            <SettingsRow {...endOfDay} />
+          </div>
+        </>
+      ) : (
+        <div className="card list">
+          {targets}
+          {health}
+          {workout}
+        </div>
+      )}
 
       <div className="card list">
-        {owner === false && <SettingsRow {...appearance} />}
-        <SettingsRow label="Notifications" href="/settings/notifications" />
-        {owner === false && appRows.map((row) => <SettingsRow key={row.href} {...row} />)}
+        {owner === false ? appRows.map((row) => <SettingsRow key={row.href} {...row} />) : notifications}
         <SettingsRow label="Talos" href="/settings/app" />
       </div>
 
       <div className="card list">
-        <SettingsRow
-          label="Help"
-          badge={typeof unread === "number" && unread > 0 ? `${unread} new` : undefined}
-          value={unread === "Failed" ? "Failed" : undefined}
-          href="/settings/help"
-        />
+        {owner !== false && help}
         {owner === false && <SettingsRow label="Data" href="/settings/data" />}
         <SettingsRow label="Advanced" href="/settings/advanced" />
       </div>

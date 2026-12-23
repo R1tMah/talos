@@ -22,10 +22,12 @@ import { SeasonExampleSheet } from "./SeasonExampleSheet";
  * "Define your season.": a name, the dates, and the user's intentions, written to future-you.
  * Free text by default, or as goals (each a box whose first line is the goal and the rest why it
  * matters). Saved into the season's plan exactly as typed, and never sent to a model; nothing
- * here writes, suggests or rewrites any of it. A user who already has a season sees it filled in,
- * and Continue edits it rather than adding another. Onboarding passes `draft`, so the typing
- * outlives a trip Back to the intro; the Long Term page lets the form keep its own. `intents`
- * picks the goal placeholders.
+ * here writes, suggests or rewrites any of it. In onboarding a user who already has a season sees
+ * it filled in, and Continue edits it rather than adding another. `adds` is for starting a new
+ * season beside the ones there: the form opens empty and the first save adds one (a retry after
+ * that edits the one it added). Onboarding passes `draft`, so the typing outlives a trip Back to
+ * the intro; the standalone page lets the form keep its own. Either way the form looks the same.
+ * `intents` picks the goal placeholders.
  */
 export function SeasonStep({
   onDone,
@@ -34,6 +36,7 @@ export function SeasonStep({
   onDraft,
   intents = [],
   submitLabel = "Continue",
+  adds = false,
 }: {
   onDone: () => void;
   onCancel?: () => void;
@@ -41,9 +44,10 @@ export function SeasonStep({
   onDraft?: Dispatch<SetStateAction<SeasonDraft>>;
   intents?: string[];
   submitLabel?: string;
+  adds?: boolean;
 }) {
   const { store, loadSeasons, seasons } = useOnboardingActions();
-  const [own, setOwn] = useState(() => emptySeasonDraft(logicalToday()));
+  const [own, setOwn] = useState((): SeasonDraft => ({ ...emptySeasonDraft(logicalToday()), ...(adds && { existing: null }) }));
   const d = draft ?? own;
   const setDraft = onDraft ?? setOwn;
   const patch = (p: Partial<SeasonDraft>) => setDraft((x) => ({ ...x, ...p }));
@@ -150,21 +154,19 @@ export function SeasonStep({
           )}
           <span className="ob-season-optional">Optional</span>
         </div>
-        {draft && (
-          <div className="ob-season-writing-controls">
-            <Segmented
-              value={d.mode}
-              onChange={switchMode}
-              options={[
-                { value: "free", label: "Free text" },
-                { value: "goals", label: "Goals" },
-              ]}
-            />
-            <button type="button" className="btn" onClick={() => setExample(true)}>
-              See an example
-            </button>
-          </div>
-        )}
+        <div className="ob-season-writing-controls">
+          <Segmented
+            value={d.mode}
+            onChange={switchMode}
+            options={[
+              { value: "free", label: "Free text" },
+              { value: "goals", label: "Goals" },
+            ]}
+          />
+          <button type="button" className="btn" onClick={() => setExample(true)}>
+            See an example
+          </button>
+        </div>
         {d.mode === "free" ? (
           <textarea
             id="ob-intentions"
@@ -207,16 +209,6 @@ export function SeasonStep({
         )}
       </div>
 
-      {!draft && (
-        <div className="ob-season-links">
-          <button type="button" className="ob-link" onClick={() => switchMode(d.mode === "free" ? "goals" : "free")}>
-            {d.mode === "free" ? "Write it as goals instead" : "Write it as free text instead"}
-          </button>
-          <button type="button" className="ob-link" onClick={() => setExample(true)}>
-            See an example
-          </button>
-        </div>
-      )}
       {example && <SeasonExampleSheet onClose={() => setExample(false)} />}
 
       {loadFailed && (

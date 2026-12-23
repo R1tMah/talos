@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { FullScreenEditor } from "./Editor";
 import { FormSheet, Sheet } from "./FormSheet";
@@ -25,18 +26,12 @@ const REVIEW_LABEL = "Review";
 type Editing =
   | { kind: "plan"; season: Season; text: string }
   | { kind: "note"; season: Season; note: SeasonNote | null; text: string }
-  // The closing review written before starting the next season; Done goes on to New season.
+  // The closing review written before starting the next season; Done goes on to the season form.
   | { kind: "review"; season: Season; text: string };
 
 type SheetState =
   | { kind: "wrapup"; season: Season } // offer a closing review of the current season
-  | { kind: "new" }
   | { kind: "edit"; season: Season }; // name and dates
-
-const DATE_FIELDS = [
-  { name: "starts", label: "Starts", type: "date" as const },
-  { name: "ends", label: "Ends", type: "date" as const },
-];
 
 /**
  * Long Term: every season the owner planned (a semester, a summer, a winter break),
@@ -44,10 +39,11 @@ const DATE_FIELDS = [
  * the way. All of it is the owner's own text, shown and saved exactly as written.
  *
  * The newest season is the current one. "Start a new season" first offers a closing
- * review of the current season, then asks for the new one's name and optional dates,
- * then opens its plan. Any season's name and dates can be changed, and any season can get updates.
+ * review of the current season, then opens onboarding's season form (name, dates and plan) on
+ * its own page. Any season's name and dates can be changed, and any season can get updates.
  */
 export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: { title?: string; switcher?: ReactNode; back?: string }) {
+  const router = useRouter();
   const { rows, failed, reload } = useSeasons();
   const { picks, failed: picksFailed, reload: reloadPicks, savePick } = useSeasonJournalPicks();
   const { rows: journals } = useJournals();
@@ -81,7 +77,8 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
 
   const [current, ...past] = rows;
 
-  const startNewSeason = () => openSheet(current ? { kind: "wrapup", season: current } : { kind: "new" });
+  const newSeason = () => router.push("/tabs/long-term/new?from=seasons");
+  const startNewSeason = () => (current ? openSheet({ kind: "wrapup", season: current }) : newSeason());
 
   const done = async () => {
     if (!editing) return;
@@ -102,19 +99,8 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
     setError(false);
     setEditing(null);
     reload();
-    // The review is the first step of starting a season: on to naming it.
-    if (e.kind === "review") openSheet({ kind: "new" });
-  };
-
-  const addSeason = async (v: Record<string, unknown>) => {
-    const name = String(v.name);
-    const startsOn = dateOrNull(v.starts), endsOn = dateOrNull(v.ends);
-    const res = await seasonsApi.add(name, "", startsOn, endsOn);
-    if (res.status !== "saved") return setSheetError(true); // keep the sheet (and what's typed) open
-    openSheet(null);
-    reload();
-    // Straight into the new season's plan.
-    if (res.id) setEditing({ kind: "plan", season: { id: res.id, position: 0, name, plan: "", startsOn, endsOn, notes: [] }, text: "" });
+    // The review is the first step of starting a season: on to the form.
+    if (e.kind === "review") newSeason();
   };
 
   // Only what changed is written: the name (with the plan as it is) and the dates are each one undoable action.
@@ -170,7 +156,7 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
         <div className="card">
           <div className="empty">
             <span>No seasons yet.</span>
-            <button type="button" className="btn btn-sm btn-primary" onClick={startNewSeason}>
+            <button type="button" className="btn btn-sm btn-primary" onClick={newSeason}>
               <IconPlus size={14} /> Start a season
             </button>
           </div>
@@ -230,7 +216,7 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
             &ldquo;{REVIEW_LABEL}&rdquo; update, and {sheet.season.name} moves to Past seasons.
           </p>
           <div className="sheet-actions">
-            <button type="button" className="btn" onClick={() => openSheet({ kind: "new" })}>
+            <button type="button" className="btn" onClick={newSeason}>
               Skip
             </button>
             <button
@@ -249,22 +235,14 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
         </Sheet>
       )}
 
-      {sheet?.kind === "new" && (
-        <FormSheet
-          title={sheetError ? "New season: couldn't save, try again" : "New season"}
-          fields={[{ name: "name", label: "Name", type: "text", placeholder: "Spring 2027" }, ...DATE_FIELDS]}
-          initial={{ name: "", starts: logicalToday(), ends: "" }}
-          submitLabel="Start season"
-          validate={(v) => seasonProblem(v)}
-          onSubmit={addSeason}
-          onClose={() => openSheet(null)}
-        />
-      )}
-
       {sheet?.kind === "edit" && (
         <FormSheet
           title={sheetError ? "Edit season: couldn't save, try again" : "Edit season"}
-          fields={[{ name: "name", label: "Name", type: "text" }, ...DATE_FIELDS]}
+          fields={[
+            { name: "name", label: "Name", type: "text" },
+            { name: "starts", label: "Starts", type: "date" },
+            { name: "ends", label: "Ends", type: "date" },
+          ]}
           initial={{ name: sheet.season.name, starts: sheet.season.startsOn ?? "", ends: sheet.season.endsOn ?? "" }}
           validate={(v) => seasonProblem(v)}
           onSubmit={(v) => saveSeason(sheet.season, v)}

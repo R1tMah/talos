@@ -100,7 +100,7 @@ describe("SeasonBanner and SeasonStep UI", () => {
       createElement(SeasonStep, { intents: ["job"], submitLabel: "Create season", onCancel: () => {}, onDone: () => {} }),
     );
     expect(html).toContain("Define your <em>season.</em>");
-    expect(html).toContain(">Write it as goals instead</button>");
+    expect(html).toContain('aria-pressed="false">Goals</button>');
     expect(html).toContain(">Create season</button>");
     expect(html).toContain(">Cancel</button>");
   });
@@ -111,7 +111,8 @@ describe("SeasonBanner and SeasonStep UI", () => {
     expect(header).toContain('aria-label="Back to Home"');
     expect(header).not.toContain("<h1");
     const src = readFileSync(new URL("../../app/tabs/long-term/new/page.tsx", import.meta.url), "utf8");
-    expect(src).toContain('<ScreenHeader back="/tabs" />');
+    expect(src).toContain("<ScreenHeader back={back} />");
+    expect(src).toContain('use(searchParams).from === "seasons" ? "/tabs/long-term" : "/tabs"');
     expect(src).not.toContain("Create your season");
   });
 

@@ -835,15 +835,21 @@ body:has(.ob-preview-bar) .ob-dash[data-wide] .ob-dash-pick {
   line-height: 1.6;
 }
 
-.ob-season-example :is(h3, p, ul) {
+.ob-season-example :is(h3, h4, p, ul, ol) {
   margin: 0;
 }
 
-.ob-season-example ul {
+.ob-season-example :is(ul, ol) {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
   padding-left: 1.2em;
+}
+
+.ob-season-example h4 {
+  margin-top: var(--s-3);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--border);
 }
 
 .ob-season-example-dates {

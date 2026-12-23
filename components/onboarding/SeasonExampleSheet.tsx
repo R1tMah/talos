@@ -4,38 +4,48 @@ import { Sheet } from "@/components/FormSheet";
 
 /**
  * One season someone might write, to read and close. Only to show the shape of one: nothing in it
- * goes into the form, so the user's season stays theirs alone.
+ * goes into the form, so the user's season stays theirs alone. Written the way people actually
+ * write these (casual, specific numbers, a check-in at the end), because a polished one reads as
+ * generated and sets the wrong bar.
  */
 export function SeasonExampleSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="An example season" onClose={onClose}>
       <article className="ob-season-example">
-        <h3>Finding My Rhythm Again</h3>
-        <p className="ob-season-example-dates">January 1 – March 31, 2027</p>
+        <h3>Spring 2027</h3>
+        <p className="ob-season-example-dates">January 25 – May 14, 2027</p>
         <p>
-          I feel like I&rsquo;ve spent the last few months reacting to everything instead of actually deciding how I want to spend
-          my time. Hopefully, by the time I&rsquo;m reading this again, things feel a little more intentional.
+          Okay last semester was a lot. I said yes to way too many things and sleep and the gym were the first things to go.
+          Keeping it simpler this time.
         </p>
-        <p>Here&rsquo;s what I want to focus on:</p>
+        <ol>
+          <li>Sleep 7&ndash;8 hours. Late is fine, just get the hours in. No phone in bed.</li>
+          <li>Gym 4x a week, and hoop on weekends when I can. Trying to be around 175 by May.</li>
+          <li>Recruiting: 10 leetcode problems a week, keep applying, follow up with people instead of waiting.</li>
+          <li>Cook at least twice a week. Ordering every night is killing my wallet too.</li>
+          <li>Go to class, at least the ones I actually like.</li>
+          <li>Less screen time. Mostly just instagram honestly.</li>
+          <li>Have fun. Everyone&rsquo;s back this semester so don&rsquo;t spend it all in my room.</li>
+        </ol>
+        <p>
+          7 goals, all doable if I don&rsquo;t overload myself again. If I get the first 3 down the rest kind of follow. See you
+          in May.
+        </p>
+        <h4>Update, May 14</h4>
+        <p>Pretty good semester honestly. Not perfect but way better than the last one.</p>
+        <p>Pros:</p>
         <ul>
-          <li>Get back into a consistent workout routine and pay more attention to what I&rsquo;m eating.</li>
-          <li>Cook at home more often instead of ordering food whenever I&rsquo;m tired.</li>
-          <li>Start applying for new jobs and keep track of the applications and interviews.</li>
-          <li>Spend enough time preparing for technical interviews without letting recruiting consume my entire life.</li>
-          <li>Get better at managing my spending, especially random purchases.</li>
-          <li>Journal occasionally, particularly when something meaningful happens.</li>
-          <li>Make more time for friends and get back into playing basketball.</li>
-          <li>Develop a healthier, more consistent sleep schedule.</li>
+          <li>Sleep was actually consistent and I can tell how much it helped</li>
+          <li>Gym 4x most weeks, down 9 lbs</li>
+          <li>Made two final rounds, got one offer</li>
+          <li>Spent a lot of time with friends</li>
         </ul>
-        <p>
-          I don&rsquo;t expect everything to go perfectly. I just want to feel like I&rsquo;m making decisions deliberately rather
-          than letting each week happen to me.
-        </p>
-        <p>
-          To the version of myself reading this in March, I hope you&rsquo;re proud of how you spent these three months. Even if
-          things didn&rsquo;t work out exactly as planned, I hope you learned something and actually enjoyed yourself along the way.
-        </p>
-        <p>See you in March.</p>
+        <p>Cons:</p>
+        <ul>
+          <li>Cooking happened like twice total lol</li>
+          <li>Screen time crept back up around finals</li>
+        </ul>
+        <p>I&rsquo;d give it an 8/10. Next season: actually learn to cook.</p>
       </article>
     </Sheet>
   );

@@ -92,7 +92,7 @@ export function DocumentLibraryScreen() {
       <LegacyFilesSection documents={documents} onCopied={reload} />
 
       <p className={s.note}>
-        Optional: build a tailored resume from a bullet bank in <Link href="/tabs/resume">Resume Base</Link>.
+        Optional: build a tailored resume from a bullet bank in <Link href="/tabs/resume" className={s.link}>Resume Base</Link>.
       </p>
 
       {uploading && (

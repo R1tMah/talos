@@ -55,7 +55,7 @@ export function LegacyFilesSection({ documents, onCopied }: { documents: Library
             <div className={s.itemTitle}>
               <span className={s.itemName}>{f.fileName}</span>
               <span className={s.meta}>
-                {job.href ? <Link href={job.href}>{job.title}</Link> : job.title}
+                {job.href ? <Link href={job.href} className={s.link}>{job.title}</Link> : job.title}
                 {" · "}
                 {[typeWord(f.fileType), f.bytes != null ? fmtBytes(f.bytes) : "", fmtFullDay(toISO(new Date(f.created)))].filter(Boolean).join(" · ")}
               </span>

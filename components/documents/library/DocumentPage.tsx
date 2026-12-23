@@ -66,7 +66,7 @@ export function DocumentPage({ id }: { id: string }) {
         {result.status === "failed" ? (
           <LoadFailed message="Couldn’t load this document." onRetry={reload} />
         ) : result.status === "not_found" ? (
-          <p className="muted">This document was removed, or isn’t yours. <Link href="/tabs/documents">All documents</Link></p>
+          <p className="muted">This document was removed, or isn’t yours. <Link href="/tabs/documents" className={s.link}>All documents</Link></p>
         ) : (
           <p className="muted">Documents aren’t available yet.</p>
         )}
@@ -104,7 +104,7 @@ export function DocumentPage({ id }: { id: string }) {
   const setLabel = async (v: DocumentVersion, label: string) => {
     const res = await documentsApi.setVersionLabel(v.id, label);
     if (res.status !== "saved") return failedText(res);
-    announceDocumentWrite(label.trim() ? `label ${label.trim()}` : "label cleared", res);
+    announceDocumentWrite(label.trim() ? `label “${label.trim()}”` : "label cleared", res);
     await reload();
     return null;
   };
@@ -134,8 +134,8 @@ export function DocumentPage({ id }: { id: string }) {
         </button>
         <button type="button" className="btn btn-ghost btn-sm" style={{ color: "var(--danger)" }} onClick={() => setConfirm({ what: "document" })}>Remove</button>
       </div>
-      {doc.archived && <p className={s.note} style={{ marginBottom: "var(--s-3)" }}>Archived documents aren’t offered when choosing documents for an application.</p>}
-      {error && <p className={s.error} role="alert" style={{ marginBottom: "var(--s-3)" }}>{error}</p>}
+      {doc.archived && <p className={s.note}>Archived documents aren’t offered when choosing documents for an application.</p>}
+      {error && <p className={s.error} role="alert">{error}</p>}
 
       <section className={s.section} aria-label="Working copy">
         <span className="label">Working copy</span>

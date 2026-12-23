@@ -61,7 +61,7 @@ export function VersionItem({ doc, version: v, used, onCommand, onLabel }: {
           <ul className={s.used}>
             {used.map((u) => (
               <li key={u.id}>
-                {u.href ? <Link href={u.href}>{u.title}</Link> : u.title}
+                {u.href ? <Link href={u.href} className={s.link}>{u.title}</Link> : u.title}
                 {u.submitted ? " · submitted" : " · intended"}
               </li>
             ))}
@@ -96,11 +96,11 @@ export function VersionItem({ doc, version: v, used, onCommand, onLabel }: {
 
       {more && !editing && (
         <div id={menuId} className={s.actions}>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>Edit label</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onCommand("duplicate", v)}>Duplicate</button>
-          {has("archive") && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onCommand("archive", v)}>Archive</button>}
-          {has("unarchive") && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onCommand("unarchive", v)}>Unarchive</button>}
-          <button type="button" className="btn btn-ghost btn-sm" style={{ color: "var(--danger)" }} onClick={() => onCommand("remove", v)}>Remove</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => (setMore(false), setEditing(true))}>Edit label</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => (setMore(false), onCommand("duplicate", v))}>Duplicate</button>
+          {has("archive") && <button type="button" className="btn btn-ghost btn-sm" onClick={() => (setMore(false), onCommand("archive", v))}>Archive</button>}
+          {has("unarchive") && <button type="button" className="btn btn-ghost btn-sm" onClick={() => (setMore(false), onCommand("unarchive", v))}>Unarchive</button>}
+          <button type="button" className="btn btn-ghost btn-sm" style={{ color: "var(--danger)" }} onClick={() => (setMore(false), onCommand("remove", v))}>Remove</button>
         </div>
       )}
       {error && <p className={s.error} role="alert">{error}</p>}

@@ -145,8 +145,30 @@ One to three plain sentences on what the owner can now do or see, in the app's w
   and the git log, for when the owner asks.
 - **Plain words, short.** Aim for under 15 lines. Name things the way the owner sees them on
   screen. If a term only makes sense in the code, rephrase it.
-- **Several branches at once:** one **What I built** line per change, then one **Try it** list
-  grouped by screen.
+- **Running several builders.** Builders finish at different times. If each finish gets its
+  own long message, the owner has to scroll back and piece the batch together. So the latest
+  message alone must say where everything stands:
+  - Every coordinator message while a batch is running starts with the same board, one row per
+    builder, in the same order each time:
+
+    ```markdown
+    | Change | Status |
+    |---|---|
+    | New journal layout | ✅ Merged, try it below |
+    | Applications pipeline | ⏳ Building |
+    | Resume library | 🔍 Reviewing |
+    | Interview prep | ❓ Needs you (see below) |
+    ```
+
+    Name each change in plain words, not by its branch. The only statuses are Building,
+    Reviewing, Merged, Needs you and Failed.
+  - When a builder finishes while others are still running, send the board plus at most one
+    line about it. Hold its full report until the batch is done, unless it needs the owner now.
+  - When the last builder finishes, send one combined report in the format above: one **What I
+    built** line per change, one **Try it** list grouped by screen, and one **Needs you** list
+    for the whole batch.
+  - Anything the owner has to answer goes at the bottom under **Needs you**, never in the
+    middle of a message.
 
 ## Conventions
 

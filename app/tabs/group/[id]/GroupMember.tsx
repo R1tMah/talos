@@ -4,6 +4,7 @@ import { AiAssistedScreen } from "@/components/AiAssistedScreen";
 import { ApplicationsScreen } from "@/components/ApplicationsScreen";
 import { BehavioralScreen } from "@/components/BehavioralScreen";
 import { CallbacksScreen } from "@/components/CallbacksScreen";
+import { DocumentLibraryScreen } from "@/components/documents/library/DocumentLibraryScreen";
 import { ExperiencesScreen } from "@/components/ExperiencesScreen";
 import { JournalScreen } from "@/components/JournalScreen";
 import { LeetCodeScreen } from "@/components/LeetCodeScreen";
@@ -38,6 +39,7 @@ export function GroupMember({ card }: { card: string }) {
     case "sysdesign": return <SystemDesignScreen />;
     case "aiassisted": return <AiAssistedScreen />;
     case "behavioral": return <OwnerOnly tab="behavioral" back="/tabs"><BehavioralScreen /></OwnerOnly>;
+    case "documents": return <DocumentLibraryScreen />;
     case "resume-base": return <ResumeTab section="base" />;
     case "resume-bank": return <ResumeTab section="bank" />;
     case "resume-templates": return <ResumeTab section="templates" />;

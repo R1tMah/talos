@@ -140,7 +140,7 @@ export function useDashboardCards() {
     cardShown("sysdesign") && card("sysdesign", stats ? stats.notes.sysdesign.n : pending, { unit: mockUnit(stats ? stats.notes.sysdesign.n : pending) }),
     cardShown("aiassisted") && card("aiassisted", stats ? stats.notes.aiassisted.n : pending, { unit: mockUnit(stats ? stats.notes.aiassisted.n : pending) }),
     cardShown("behavioral") && card("behavioral", mocks.rows ? (graded ? graded.avg! : "–") : mocks.failed ? "Failed" : "–", { unit: graded ? "/10 last" : undefined }),
-    ...(["resume-base", "resume-bank", "resume-templates", "resume-files"] as const).map((id) => cardShown(id) && card(id, undefined)),
+    ...(["documents", "resume-base", "resume-bank", "resume-templates", "resume-files"] as const).map((id) => cardShown(id) && card(id, undefined)),
     cardShown("journal-all") && card("journal-all", allNotes, { unit: noteUnit(allNotes) }),
     cardShown("personal") && card("personal", notes("personal"), { unit: noteUnit(notes("personal")) }),
     cardShown("journal") && card("journal", notes("journal"), { unit: noteUnit(notes("journal")) }),

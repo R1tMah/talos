@@ -55,3 +55,12 @@
 .overlay textarea.body {
   min-height: 0;
 }
+
+.date {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0.25rem 0;
+  min-height: 2.25rem;
+}

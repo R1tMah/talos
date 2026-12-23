@@ -15,14 +15,14 @@ export function JournalEntryOverlay({ entry, kind, journalId, onClose }: {
   const [editing, setEditing] = useState(!entry);
   const [title, setTitle] = useState(entry?.title ?? "");
   const [body, setBody] = useState(entry?.body ?? "");
-  const [date] = useState(() => entry?.logical_date ?? logicalToday());
+  const [date, setDate] = useState(() => entry?.logical_date ?? logicalToday());
   const [feedback, setFeedback] = useState("");
   const [closing, setClosing] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const bodyInput = useRef<HTMLTextAreaElement>(null);
   const running = useRef(Promise.resolve(true));
   const closeRequested = useRef(false);
-  const saved = useRef({ id: entry?.id ?? null, title: entry?.title ?? "", body: entry?.body ?? "" });
+  const saved = useRef({ id: entry?.id ?? null, title: entry?.title ?? "", body: entry?.body ?? "", date });
 
   useEffect(() => {
     if (editing) bodyInput.current?.focus();
@@ -30,16 +30,16 @@ export function JournalEntryOverlay({ entry, kind, journalId, onClose }: {
   }, [editing]);
 
   async function save(removeEmpty: boolean) {
-    const next = { title: title.trim(), body };
+    const next = { title: title.trim(), body, date };
     const job = running.current.then(async () => {
       const previous = saved.current;
-      if (next.title === previous.title && next.body === previous.body) return true;
+      if (next.title === previous.title && next.body === previous.body && next.date === previous.date) return true;
       const empty = !next.title && !next.body.trim();
       if (empty && (!previous.id || !removeEmpty)) return true;
       const result = !previous.id
-        ? await notesApi.addJournalEntry(kind, date, next.body, next.title, journalId)
+        ? await notesApi.addJournalEntry(kind, next.date, next.body, next.title, journalId)
         : empty ? await notesApi.remove(previous.id)
-          : await notesApi.setJournalEntry(previous.id, next.body, next.title);
+          : await notesApi.setJournalEntry(previous.id, next.body, next.title, next.date);
       if (result.status !== "saved") return false;
       saved.current = { id: previous.id ?? result.id ?? null, ...next };
       return true;
@@ -101,7 +101,18 @@ export function JournalEntryOverlay({ entry, kind, journalId, onClose }: {
         }
       }}>
       <div className={`editor-bar ${styles.bar}`}>
-        <h1 ref={heading} tabIndex={-1}>{fmtDow(date)} {fmtDay(date)}</h1>
+        {editing ? (
+          <h1 ref={heading} tabIndex={-1}>
+            <input className={styles.date} type="date" aria-label="Entry date" value={date} max={logicalToday()} required
+              disabled={closing} onChange={(event) => {
+                // Typing on a desktop can get past max, and clearing the field gives "".
+                const picked = event.target.value;
+                if (picked && picked <= logicalToday()) setDate(picked);
+              }} />
+          </h1>
+        ) : (
+          <h1 ref={heading} tabIndex={-1}>{fmtDow(date)} {fmtDay(date)}</h1>
+        )}
         <button type="button" className="btn btn-ghost btn-sm" disabled={!body} onClick={copy}>Copy</button>
         {editing ? (
           <button type="button" className="btn btn-primary btn-sm" onClick={done} disabled={closing}>Done</button>

@@ -110,9 +110,11 @@ export function ApplicationsScreen() {
       {failed && <LoadFailed message="Couldn’t refresh Applications; showing what was loaded." onRetry={reload} />}
 
       <div className={css.toolbar}>
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}>
-          <IconPlus size={14} /> Add opportunity
-        </button>
+        {rows.length > 0 && (
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}>
+            <IconPlus size={14} /> Add opportunity
+          </button>
+        )}
         {rows.length > 0 && (
           <Segmented value={layout} onChange={setLayout} options={[{ value: "list", label: "List" }, { value: "pipeline", label: "Pipeline" }]} />
         )}

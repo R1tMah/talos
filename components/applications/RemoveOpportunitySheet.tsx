@@ -23,7 +23,7 @@ export function RemoveOpportunitySheet({ o, onRemove, onClose }: {
           ? "leaves your list."
           : o.toApplyId
             ? "goes back to Saved, as it was before you applied."
-            : "leaves your list, with its notes and files."}{" "}
+            : "is deleted, with its notes and files."}{" "}
         Undo brings it back.
       </p>
       <div className="sheet-actions">

@@ -7,7 +7,12 @@
   flex-wrap: wrap;
 }
 
-.toolbar > :first-child {
+/* Add opportunity on the left, the rest on the right (all of it, when the list is empty). */
+.toolbar {
+  justify-content: flex-end;
+}
+
+.toolbar > :first-child:not(:last-child) {
   margin-right: auto;
 }
 
@@ -68,11 +73,14 @@
   gap: var(--s-3);
 }
 
+/* Wider than the screen's column on a desktop, so the groups sit side by side. */
 @media (min-width: 900px) {
   .pipeline {
+    align-self: center;
+    width: min(calc(100vw - 48px), 1280px);
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: minmax(220px, 1fr);
+    grid-auto-columns: minmax(200px, 1fr);
     align-items: start;
     overflow-x: auto;
   }
@@ -99,6 +107,8 @@
 }
 
 .cardTitle {
+  display: flex;
+  flex-direction: column;
   color: inherit;
   text-decoration: none;
   min-width: 0;
@@ -109,6 +119,8 @@
   justify-content: space-between;
   align-items: center;
   gap: var(--s-2);
+  font-size: var(--t-sm);
+  white-space: nowrap;
 }
 
 .groups {

@@ -42,7 +42,7 @@ export function OpportunityPipeline({ rows, shown, counts, statuses, attachments
             {mine.map((o) => (
               <div key={o.id} className={`card ${css.card}`}>
                 <Link href={opportunityHref(o)} className={css.cardTitle}>
-                  <span style={{ display: "flex", alignItems: "center" }}>
+                  <span style={{ display: "flex", alignItems: "center", minWidth: 0 }}>
                     <span className="cell-main">{o.organization}</span>
                     <AttachmentCount n={attachmentsOf(o, attachments)} />
                   </span>

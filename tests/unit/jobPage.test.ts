@@ -95,7 +95,7 @@ it("reads top to bottom: where it stands, next action, events, history, then the
   const text = page.textContent!;
   // The user's own status as typed; a custom status with no stage yet says so plainly.
   expect(text).toContain("Interview 2");
-  expect(text).toContain("No stage set for this status");
+  expect(text).toContain("Unclassified · no stage set for this status");
   expect(text).toContain("Saved on Nov 28, 2026 · Applied on Dec 2, 2026");
   expect(text).toContain("Send references to Ana");
   expect(text).toContain("Due Dec 29, 2026");

@@ -2186,6 +2186,24 @@ export type Database = {
         }
         Relationships: []
       }
+      documents: {
+        Row: { id: string; user_id: string; kind: string; name: string; current_version_id: string | null; archived_at: string | null; deleted_at: string | null; created_at: string; updated_at: string }
+        Insert: { id?: string; user_id?: string; kind: string; name: string; current_version_id?: string | null; archived_at?: string | null; deleted_at?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; user_id?: string; kind?: string; name?: string; current_version_id?: string | null; archived_at?: string | null; deleted_at?: string | null; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
+      document_versions: {
+        Row: { id: string; user_id: string; document_id: string; format: string; source: string; label: string | null; file_path: string | null; file_name: string | null; file_type: string | null; file_bytes: number | null; url: string | null; duplicated_from_id: string | null; copied_from_table: string | null; copied_from_id: string | null; archived_at: string | null; deleted_at: string | null; created_at: string; updated_at: string }
+        Insert: { id?: string; user_id?: string; document_id: string; format: string; source: string; label?: string | null; file_path?: string | null; file_name?: string | null; file_type?: string | null; file_bytes?: number | null; url?: string | null; duplicated_from_id?: string | null; copied_from_table?: string | null; copied_from_id?: string | null; archived_at?: string | null; deleted_at?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; user_id?: string; document_id?: string; format?: string; source?: string; label?: string | null; file_path?: string | null; file_name?: string | null; file_type?: string | null; file_bytes?: number | null; url?: string | null; duplicated_from_id?: string | null; copied_from_table?: string | null; copied_from_id?: string | null; archived_at?: string | null; deleted_at?: string | null; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
+      opportunity_documents: {
+        Row: { id: string; user_id: string; opportunity_id: string; version_id: string; document_id: string; use: string; submitted_at: string | null; document_name: string; document_kind: string; version_label: string | null; format: string; file_path: string | null; file_name: string | null; file_type: string | null; file_bytes: number | null; url: string | null; created_at: string; updated_at: string; deleted_at: string | null }
+        Insert: { id?: string; user_id?: string; opportunity_id: string; version_id: string; document_id: string; use: string; submitted_at?: string | null; document_name: string; document_kind: string; version_label?: string | null; format: string; file_path?: string | null; file_name?: string | null; file_type?: string | null; file_bytes?: number | null; url?: string | null; created_at?: string; updated_at?: string; deleted_at?: string | null }
+        Update: { id?: string; user_id?: string; opportunity_id?: string; version_id?: string; document_id?: string; use?: string; submitted_at?: string | null; document_name?: string; document_kind?: string; version_label?: string | null; format?: string; file_path?: string | null; file_name?: string | null; file_type?: string | null; file_bytes?: number | null; url?: string | null; created_at?: string; updated_at?: string; deleted_at?: string | null }
+        Relationships: []
+      }
       application_statuses: {
         Row: { created_at: string; deleted_at: string | null; id: string; key: string | null; name: string; position: number; user_id: string }
         Insert: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name: string; position: number; user_id?: string }
@@ -3907,6 +3925,44 @@ export type Database = {
       job_attachment_purge_status: { Args: never; Returns: Json }
       job_attachment_row_version: { Args: { p_id: string }; Returns: number }
       job_attachment_types: { Args: never; Returns: string[] }
+      create_document: {
+        Args: {
+          p_kind: string; p_name: string; p_document_id?: string | null; p_path?: string | null; p_file_name?: string | null
+          p_url?: string | null; p_from_version_id?: string | null; p_label?: string | null
+          p_copied_from_table?: string | null; p_copied_from_id?: string | null; p_tool?: string
+        }
+        Returns: Json
+      }
+      add_document_version: {
+        Args: {
+          p_document_id: string; p_path?: string | null; p_file_name?: string | null; p_url?: string | null
+          p_from_version_id?: string | null; p_label?: string | null; p_make_current?: boolean
+          p_copied_from_table?: string | null; p_copied_from_id?: string | null; p_tool?: string
+        }
+        Returns: Json
+      }
+      update_document: { Args: { p_document_id: string; p_name?: string | null; p_kind?: string | null; p_tool?: string }; Returns: Json }
+      set_document_working_copy: { Args: { p_document_id: string; p_version_id: string | null; p_tool?: string }; Returns: Json }
+      set_document_version_label: { Args: { p_version_id: string; p_label: string | null; p_tool?: string }; Returns: Json }
+      archive_document: { Args: { p_document_id: string; p_archived?: boolean; p_tool?: string }; Returns: Json }
+      remove_document: { Args: { p_document_id: string; p_tool?: string }; Returns: Json }
+      change_document_version: { Args: { p_version_id: string; p_change: string; p_tool?: string }; Returns: Json }
+      link_document_version: { Args: { p_record_id: string; p_version_id: string; p_use?: string; p_tool?: string }; Returns: Json }
+      set_opportunity_document_use: { Args: { p_id: string; p_use: string; p_tool?: string }; Returns: Json }
+      unlink_opportunity_document: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      list_opportunity_documents: {
+        Args: { p_record_id: string }
+        Returns: Database["public"]["Tables"]["opportunity_documents"]["Row"][]
+      }
+      document_path_state: { Args: { p_path: string }; Returns: string }
+      list_legacy_document_files: {
+        Args: never
+        Returns: {
+          source_table: string; source_id: string; bucket: string; path: string; file_name: string; file_type: string | null
+          file_bytes: number | null; created_at: string; opportunity_id: string | null; application_id: string | null
+          to_apply_id: string | null; company: string | null; position: string | null; copied_version_id: string | null
+        }[]
+      }
       list_job_attachments: {
         Args: { p_application_id: string | null; p_reminder_id: string | null }
         Returns: Database["public"]["Tables"]["job_attachments"]["Row"][]

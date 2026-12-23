@@ -61,18 +61,15 @@ describe("Reminders on TALOS", () => {
 });
 
 describe("To apply", () => {
-  it("banner and list both report read failures", () => {
+  it("the banner reports a read failure", () => {
     g.apply.failed = true;
-    for (const variant of ["banner", "list"] as const) {
-      const out = html(createElement(ApplyReminders, { variant }));
-      expect(out).toContain("To apply");
-      expect(out).toContain("Couldn’t load this data.");
-    }
+    const out = html(createElement(ApplyReminders));
+    expect(out).toContain("To apply");
+    expect(out).toContain("Couldn’t load this data.");
   });
 
-  it("the banner hides when there's nothing to apply to; the list says so", () => {
+  it("the banner hides when there's nothing to apply to", () => {
     g.apply.rows = [];
-    expect(html(createElement(ApplyReminders, { variant: "banner" }))).toBe("");
-    expect(html(createElement(ApplyReminders, { variant: "list" }))).toContain("Nothing to apply to.");
+    expect(html(createElement(ApplyReminders))).toBe("");
   });
 });

@@ -311,7 +311,7 @@ describe("Review fixes", () => {
 
   it("search reruns whenever the Applications list reloads (a delete or an Undo)", () => {
     expect(read("components/resume/JdSearch.tsx")).toMatch(/\}, \[q, refresh\]\);/);
-    expect(read("components/ApplicationsScreen.tsx")).toContain("<JdSearch refresh={data} />");
+    expect(read("components/ApplicationsScreen.tsx")).toContain("<JdSearch q={filter.q} refresh={data} />");
   });
 
   it("an applied reminder's page goes to its application, and the database refuses edits to its old copy", () => {

@@ -25,12 +25,11 @@ export function Snippet({ text }: { text: string }) {
 }
 
 /**
- * Keyword search over saved job descriptions: company, role, date and the matching
- * snippet, plus "n of m applications mention …". Nothing is summarized or ranked; the
- * newest come first.
+ * Keyword search over saved job descriptions, for the term typed in the Applications search
+ * box: company, role, date and the matching snippet, plus "n of m applications mention …".
+ * Nothing is summarized or ranked; the newest come first.
  */
-export function JdSearch({ refresh }: { refresh?: unknown }) {
-  const [q, setQ] = useState("");
+export function JdSearch({ q, refresh }: { q: string; refresh?: unknown }) {
   const [result, setResult] = useState<{ q: string; out: SearchResult } | null>(null);
   const seq = useRef(0);
 
@@ -50,44 +49,35 @@ export function JdSearch({ refresh }: { refresh?: unknown }) {
     return () => clearTimeout(t);
   }, [q, refresh]);
 
+  if (!result || !q.trim()) return null;
   return (
-    <section className={s.section} aria-label="Search job descriptions">
-      <input
-        className="input"
-        type="search"
-        placeholder="Search job descriptions"
-        aria-label="Search job descriptions"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-      />
-      {result && q.trim() && (
-        result.out.status === "failed" ? (
-          <p className={s.error} role="alert">
-            Search failed.
+    <section className={s.section} aria-label="Job descriptions">
+      {result.out.status === "failed" ? (
+        <p className={s.error} role="alert">
+          Job description search failed.
+        </p>
+      ) : (
+        <>
+          <p className={s.note} role="status">
+            {countLine(result.out.matches, result.out.total, result.q)}
+            {result.out.matches > result.out.hits.length && ` · newest ${result.out.hits.length} shown`}
           </p>
-        ) : (
-          <>
-            <p className={s.note} role="status">
-              {countLine(result.out.matches, result.out.total, result.q)}
-              {result.out.matches > result.out.hits.length && ` · newest ${result.out.hits.length} shown`}
-            </p>
-            {result.out.hits.length > 0 && (
-              <div className="card">
-                {result.out.hits.map((h) => (
-                  <Link key={h.applicationId} href={`/tabs/applications/${h.applicationId}`} className={s.hit}>
-                    <div className={s.hitHead}>
-                      <span>
-                        <span className="cell-main">{h.company}</span> <span className="cell-sub">{h.position}</span>
-                      </span>
-                      <span className="faint num">{h.date ? fmtDay(h.date) : ""}</span>
-                    </div>
-                    <Snippet text={h.snippet} />
-                  </Link>
-                ))}
-              </div>
-            )}
-          </>
-        )
+          {result.out.hits.length > 0 && (
+            <div className="card">
+              {result.out.hits.map((h) => (
+                <Link key={h.applicationId} href={`/tabs/applications/${h.applicationId}`} className={s.hit}>
+                  <div className={s.hitHead}>
+                    <span>
+                      <span className="cell-main">{h.company}</span> <span className="cell-sub">{h.position}</span>
+                    </span>
+                    <span className="faint num">{h.date ? fmtDay(h.date) : ""}</span>
+                  </div>
+                  <Snippet text={h.snippet} />
+                </Link>
+              ))}
+            </div>
+          )}
+        </>
       )}
     </section>
   );

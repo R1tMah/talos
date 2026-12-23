@@ -50,7 +50,7 @@ export default function TabsPage() {
         <IconChat size={20} /> {aiOff ? "Quick log" : "Log with Chat"}
       </Link>
       <Reminders />
-      {shown("applications") && <ApplyReminders variant="banner" />}
+      {shown("applications") && <ApplyReminders />}
       <DashboardLayout {...layout} />
     </main>
   );

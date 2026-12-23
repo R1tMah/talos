@@ -827,19 +827,6 @@ body:has(.ob-preview-bar) .ob-dash[data-wide] .ob-dash-pick {
   flex: 1 1 12rem;
 }
 
-.ob-season-links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--s-2) var(--s-4);
-  margin-top: calc(-1 * var(--s-3));
-}
-
-.ob-season-links .ob-link {
-  color: var(--text-2);
-  text-align: left;
-}
-
 .ob-season-example {
   display: flex;
   flex-direction: column;

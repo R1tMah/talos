@@ -2,16 +2,18 @@
 
 import "@/app/onboarding/onboarding.css";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { use, useEffect } from "react";
 import { SeasonStep } from "@/components/onboarding/SeasonStep";
 import { ScreenHeader } from "@/components/ui";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
 
 /**
- * Opens the onboarding SeasonStep UI from the TALOS page banner, returning to /tabs on save or
- * cancel. The header is only the back arrow: the form's own "Define your season." heads the page.
+ * Starts a new season with onboarding's season form, beside any seasons already there. Seasons
+ * opens it with `?from=seasons` and gets the user back there; Home's banner and link get /tabs.
+ * The header is only the back arrow: the form's own "Define your season." heads the page.
  */
-export default function NewSeasonPage() {
+export default function NewSeasonPage({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
+  const back = use(searchParams).from === "seasons" ? "/tabs/long-term" : "/tabs";
   const router = useRouter();
   const { state, refresh } = useOnboardingState();
   useEffect(() => {
@@ -20,12 +22,13 @@ export default function NewSeasonPage() {
 
   return (
     <main className="screen ob">
-      <ScreenHeader back="/tabs" />
+      <ScreenHeader back={back} />
       <SeasonStep
+        adds
         intents={state?.intents ?? []}
         submitLabel="Create season"
-        onCancel={() => router.push("/tabs")}
-        onDone={() => router.replace("/tabs")}
+        onCancel={() => router.push(back)}
+        onDone={() => router.replace(back)}
       />
     </main>
   );

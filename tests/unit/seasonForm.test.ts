@@ -50,8 +50,13 @@ describe("Define your season.", () => {
     expect(blank).toContain('placeholder="What do you want this chapter of your life to look like?"');
     expect(blank).toMatch(/Your intentions<\/label><span class="ob-season-optional">Optional<\/span>/);
     expect(blank).toMatch(/<textarea id="ob-intentions"[^>]*><\/textarea>/);
-    expect(blank).toContain(">Write it as goals instead</button>");
     expect(blank).not.toContain("Goal 1");
+  });
+  it("shows onboarding's Free text / Goals control and See an example button without a draft too", () => {
+    expect(blank).toContain('aria-pressed="true">Free text</button>');
+    expect(blank).toContain('aria-pressed="false">Goals</button>');
+    expect(blank).toMatch(/class="btn">See an example<\/button>.*<textarea id="ob-intentions"/);
+    expect(blank).not.toContain("instead</button>");
   });
   it("offers no starting-point prompts or other suggestions", () => {
     expect(blank).not.toContain("<details");

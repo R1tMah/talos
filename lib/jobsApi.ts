@@ -8,7 +8,7 @@ import type { JobTarget } from "./resumeData";
 import { announceWrite, dataChanged } from "./undo";
 
 export type JobResult =
-  | { status: "saved"; kind: JobTarget["kind"]; id: string }
+  | { status: "saved"; kind: JobTarget["kind"]; id: string; row?: Json; actionId?: string | null }
   | { status: "conflict"; existingId: string | null }
   | { status: "invalid"; detail: string }
   | { status: "not_found" }
@@ -32,7 +32,7 @@ const TABLE = { application: "applications", reminder: "application_reminders" }
 function result(res: { data: Json | null; error: unknown }, kind: JobTarget["kind"]): JobResult {
   const out = res.data as Out;
   if (res.error || !out) return { status: "failed" };
-  if (out.status === "saved" && out.row?.id) return { status: "saved", kind, id: out.row.id };
+  if (out.status === "saved" && out.row?.id) return { status: "saved", kind, id: out.row.id, row: out.row as Json, actionId: out.action_id ?? null };
   if (out.status === "conflict") return { status: "conflict", existingId: out.existing?.id ?? null };
   if (out.status === "invalid") return { status: "invalid", detail: out.detail ?? "Invalid" };
   if (out.status === "not_found") return { status: "not_found" };
@@ -50,14 +50,17 @@ function finish(table: string, res: { data: Json | null; error: unknown }, kind:
 }
 
 export const jobsApi = {
-  /** One write (add_job), so one Undo takes back the role, its link and its job description. */
-  add: async (j: NewJob): Promise<JobResult> => {
+  /**
+   * One write (add_job), so one Undo takes back the role, its link and its job description.
+   * `quiet`: no Undo toast or reload, for a caller that writes more and announces them all at once.
+   */
+  add: async (j: NewJob, { quiet = false } = {}): Promise<JobResult> => {
     const res = await createClient().rpc("add_job", {
       p_company: j.company, p_position: j.position, p_url: j.link, p_jd: j.jobDescription, p_date: j.date,
       p_applied: j.applied, p_status: j.status,
     });
     const kind = (res.data as Out)?.kind === "application" ? "application" : "reminder";
-    return finish(TABLE[kind], res, kind);
+    return quiet ? result(res, kind) : finish(TABLE[kind], res, kind);
   },
 
   /**

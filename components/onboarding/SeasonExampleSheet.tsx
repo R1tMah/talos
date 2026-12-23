@@ -15,37 +15,34 @@ export function SeasonExampleSheet({ onClose }: { onClose: () => void }) {
         <h3>Spring 2027</h3>
         <p className="ob-season-example-dates">January 25 – May 14, 2027</p>
         <p>
-          Okay last semester was a lot. I said yes to way too many things and sleep and the gym were the first things to go.
-          Keeping it simpler this time.
+          New semester. The last one went by way too fast and I don&rsquo;t feel like I paid much attention to how I was spending
+          my time. Want to be a little more intentional this time.
         </p>
         <ol>
-          <li>Sleep 7&ndash;8 hours. Late is fine, just get the hours in. No phone in bed.</li>
-          <li>Gym 4x a week, and hoop on weekends when I can. Trying to be around 175 by May.</li>
-          <li>Recruiting: 10 leetcode problems a week, keep applying, follow up with people instead of waiting.</li>
-          <li>Cook at least twice a week. Ordering every night is killing my wallet too.</li>
-          <li>Go to class, at least the ones I actually like.</li>
-          <li>Less screen time. Mostly just instagram honestly.</li>
-          <li>Have fun. Everyone&rsquo;s back this semester so don&rsquo;t spend it all in my room.</li>
+          <li>Sleep by 1 most nights, 7+ hours.</li>
+          <li>Work out 3x a week. Running counts.</li>
+          <li>Start assignments the week they come out instead of the night before.</li>
+          <li>Read more. Try to finish 3 books.</li>
+          <li>Call home once a week.</li>
+          <li>Spend less on food. Set a budget and actually check it.</li>
+          <li>Have fun, say yes to plans more.</li>
         </ol>
-        <p>
-          7 goals, all doable if I don&rsquo;t overload myself again. If I get the first 3 down the rest kind of follow. See you
-          in May.
-        </p>
+        <p>Nothing crazy. Hope these stuck. See you in May.</p>
         <h4>Update, May 14</h4>
-        <p>Pretty good semester honestly. Not perfect but way better than the last one.</p>
+        <p>Solid semester. Not everything stuck but most of it did.</p>
         <p>Pros:</p>
         <ul>
-          <li>Sleep was actually consistent and I can tell how much it helped</li>
-          <li>Gym 4x most weeks, down 9 lbs</li>
-          <li>Made two final rounds, got one offer</li>
-          <li>Spent a lot of time with friends</li>
+          <li>Sleep was way better</li>
+          <li>Worked out most weeks, and started running</li>
+          <li>Grades went up</li>
+          <li>Called home pretty much every week</li>
         </ul>
         <p>Cons:</p>
         <ul>
-          <li>Cooking happened like twice total lol</li>
-          <li>Screen time crept back up around finals</li>
+          <li>Finished 1 book, not 3 lol</li>
+          <li>The budget lasted about a month</li>
         </ul>
-        <p>I&rsquo;d give it an 8/10. Next season: actually learn to cook.</p>
+        <p>I&rsquo;d give it a 7.5/10. Next season: actually stick to a budget.</p>
       </article>
     </Sheet>
   );

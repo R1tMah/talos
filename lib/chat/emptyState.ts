@@ -10,7 +10,9 @@ export interface EmptyStateInput {
   aiOff: boolean;
   isNewUser: boolean;
   savedMeals: readonly { name: string }[];
-  customJournals: readonly { name: string }[];
+  customJournals: readonly { name: string; lastUsed?: string }[];
+  personalLastUsed?: string;
+  messages?: Partial<Record<ChatTab, string>>;
 }
 
 export interface EmptyStateResult {
@@ -34,7 +36,7 @@ function pushUnique(out: EmptyStatePill[], pill: EmptyStatePill | null) {
  * enabled trackers, AI kill switch, onboarding state, saved meals, and journals.
  */
 export function emptyState(input: EmptyStateInput): EmptyStateResult {
-  const { enabledTrackers, aiOff, isNewUser, savedMeals, customJournals } = input;
+  const { enabledTrackers, aiOff, isNewUser, savedMeals, customJournals, personalLastUsed, messages = {} } = input;
   const hasWeight = enabledTrackers.has("weight");
   const hasNutrition = enabledTrackers.has("nutrition");
   const hasSpending = enabledTrackers.has("spending");
@@ -42,10 +44,13 @@ export function emptyState(input: EmptyStateInput): EmptyStateResult {
   const hasTotals = hasWeight || hasNutrition || hasSpending;
   const totalsPill = hasTotals ? { text: "today", label: "Today's totals" } : null;
 
-  const journalPill: EmptyStatePill | null = enabledTrackers.has("personal")
+  const custom = customJournals[0];
+  const usePersonal = enabledTrackers.has("personal") &&
+    (!custom?.lastUsed || Date.parse(personalLastUsed ?? "1970-01-01") >= Date.parse(custom.lastUsed));
+  const journalPill: EmptyStatePill | null = usePersonal
     ? { text: "personal journal: ", label: "Personal Journal" }
-    : customJournals[0]?.name.trim()
-      ? { text: `${customJournals[0].name.trim()}: `, label: customJournals[0].name.trim() }
+    : custom?.name.trim()
+      ? { text: `${custom.name.trim()}: `, label: custom.name.trim() }
       : null;
 
   const placeholder = "Type an entry…";
@@ -53,7 +58,7 @@ export function emptyState(input: EmptyStateInput): EmptyStateResult {
 
   if (aiOff) {
     const pills: EmptyStatePill[] = [];
-    if (hasWeight) pushUnique(pills, { text: "168.4", label: "Weight" });
+    if (hasWeight) pushUnique(pills, { text: messages.weight ?? "168.4", label: "Weight" });
     if (hasNutrition) {
       for (const m of savedMeals.slice(0, 2)) {
         if (m.name.trim()) pushUnique(pills, { text: m.name.trim(), label: "Saved meal" });
@@ -71,12 +76,12 @@ export function emptyState(input: EmptyStateInput): EmptyStateResult {
   }
 
   const nonFoodTabPills: EmptyStatePill[] = [];
-  if (hasWeight) nonFoodTabPills.push({ text: "168.4", label: "Weigh-in" });
-  if (enabledTrackers.has("applications")) nonFoodTabPills.push({ text: "applied to Stripe", label: "Application" });
-  if (enabledTrackers.has("leetcode")) nonFoodTabPills.push({ text: "two sum 15 min solved", label: "LeetCode" });
+  if (hasWeight) nonFoodTabPills.push({ text: messages.weight ?? "168.4", label: "Weigh-in" });
+  if (enabledTrackers.has("applications")) nonFoodTabPills.push({ text: messages.applications ?? "applied to Stripe", label: "Application" });
+  if (enabledTrackers.has("leetcode")) nonFoodTabPills.push({ text: messages.leetcode ?? "two sum 15 min solved", label: "LeetCode" });
   if (journalPill) nonFoodTabPills.push(journalPill);
-  if (enabledTrackers.has("experiences")) nonFoodTabPills.push({ text: "add Atomic Habits to books", label: "Recommendation" });
-  if (hasSpending) nonFoodTabPills.push({ text: "$14.50 lunch", label: "Spending" });
+  if (enabledTrackers.has("experiences")) nonFoodTabPills.push({ text: messages.experiences ?? "add Atomic Habits to books", label: "Recommendation" });
+  if (hasSpending) nonFoodTabPills.push({ text: messages.spending ?? "$14.50 lunch", label: "Spending" });
 
   const pills: EmptyStatePill[] = [];
 
@@ -89,14 +94,14 @@ export function emptyState(input: EmptyStateInput): EmptyStateResult {
     pushUnique(pills, totalsPill);
     for (const p of nonFoodTabPills) pushUnique(pills, p);
     if (hasNutrition && savedMeals.length === 0) {
-      pushUnique(pills, { text: "chipotle chicken bowl", label: "Estimate" });
+      pushUnique(pills, { text: messages.nutrition ?? "chipotle chicken bowl", label: messages.nutrition ? "Food" : "Estimate" });
     }
     return { subtext, placeholder, pills };
   }
 
   // New user (AI on): pick at most 1 pill per active tab first (putting Nutrition right after Weight).
-  if (hasWeight) pushUnique(pills, { text: "168.4", label: "Weigh-in" });
-  if (hasNutrition) pushUnique(pills, { text: "chipotle chicken bowl", label: "Estimate" });
+  if (hasWeight) pushUnique(pills, { text: messages.weight ?? "168.4", label: "Weigh-in" });
+  if (hasNutrition) pushUnique(pills, { text: messages.nutrition ?? "chipotle chicken bowl", label: messages.nutrition ? "Food" : "Estimate" });
   for (const p of nonFoodTabPills) {
     if (p.label !== "Weigh-in") pushUnique(pills, p);
   }

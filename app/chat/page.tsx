@@ -66,16 +66,28 @@ export default function ChatPage() {
   // AI switched off by the owner: chat is Quick log, its rules only, and the + sheet logs the rest.
   const aiOffRaw = useAiOff();
   const aiOff = aiOffRaw === true;
-  const emptyData = useChatEmptyData(msgs.length === 0 && !busy && archived !== null, chips.some((c) => c.key === "nutrition"));
+  const enabledTrackers = new Set(chips.map((c) => c.key));
+  const emptyData = useChatEmptyData(msgs.length === 0 && !busy && archived !== null && aiOffRaw !== null, {
+    weight: enabledTrackers.has("weight"),
+    applications: enabledTrackers.has("applications"),
+    leetcode: enabledTrackers.has("leetcode"),
+    experiences: enabledTrackers.has("experiences"),
+    spending: enabledTrackers.has("spending"),
+    nutrition: enabledTrackers.has("nutrition"),
+    personal: enabledTrackers.has("personal"),
+    aiOff,
+  });
   const emptyReady = archived !== null && aiOffRaw !== null && emptyData.isNewUser !== null;
   const empty =
     archived !== null && aiOffRaw !== null
       ? emptyState({
-          enabledTrackers: new Set(chips.map((c) => c.key)),
+          enabledTrackers,
           aiOff,
           isNewUser: emptyData.isNewUser ?? false,
           savedMeals: emptyData.savedMeals,
           customJournals: emptyData.customJournals,
+          messages: emptyData.messages,
+          personalLastUsed: emptyData.personalLastUsed,
         })
       : null;
 
@@ -378,7 +390,7 @@ export default function ChatPage() {
       <main className="chat">
         {msgs.length === 0 && !busy && (
           emptyReady && empty ? (
-            <ChatEmptyState heading={empty.heading} subtext={empty.subtext} pills={empty.pills} onPick={prefill} />
+            <ChatEmptyState heading={empty.heading} subtext={empty.subtext} pills={emptyData.ready ? empty.pills : []} onPick={prefill} />
           ) : (
             <div className="talos-hello">
               <TalosAvatar size={80} />

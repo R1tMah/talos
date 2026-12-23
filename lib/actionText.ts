@@ -66,6 +66,8 @@ export function describeRow(table: string, r: Row | null): string {
       return `spending category ${str(r.name)}`;
     case "application_statuses":
       return `application status ${str(r.name)}`;
+    case "application_status_stages":
+      return "status's stage";
     case "experience_categories":
       return `Recommendations category ${str(r.name)}`;
     case "life_experiences":

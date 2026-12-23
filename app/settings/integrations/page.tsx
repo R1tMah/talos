@@ -20,7 +20,7 @@ export default function IntegrationsSettingsPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Integrations" back="/settings" />
+      <ScreenHeader title="Integrations" back={owner ? "/settings/advanced" : "/settings"} />
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: "0 var(--s-4)" }}>
         All optional. Everything works in Talos on its own.
       </p>

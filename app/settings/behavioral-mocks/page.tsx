@@ -13,7 +13,7 @@ export default function BehavioralMocksSettingsPage() {
   if (!owner) {
     return (
       <main className="screen">
-        <ScreenHeader title="Behavioral mocks" back="/settings" />
+        <ScreenHeader title="Behavioral mocks" back={owner ? "/settings/advanced" : "/settings"} />
         <EmptyState text="This page is only for the owner." />
       </main>
     );
@@ -21,7 +21,7 @@ export default function BehavioralMocksSettingsPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Behavioral mocks" back="/settings" />
+      <ScreenHeader title="Behavioral mocks" back={owner ? "/settings/advanced" : "/settings"} />
       <MockModelSettings heading={null} />
     </main>
   );

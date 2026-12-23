@@ -5,14 +5,16 @@ import { FeatureSwitches } from "@/components/FeatureSwitches";
 import { FormSheet } from "@/components/FormSheet";
 import { SettingsRow } from "@/components/SettingsRow";
 import { SettingsScreen } from "@/components/SettingsScreen";
+import { useIsOwner } from "@/lib/useIsOwner";
 import { settingsApi } from "@/lib/settingsData";
 
 /** Settings > Features: Portfolio and Custom tools (owner), and Chess.com username. Google and Plaid are in Integrations. */
 export default function FeaturesSettingsPage() {
   const [editing, setEditing] = useState(false);
 
+  const owner = useIsOwner();
   return (
-    <SettingsScreen title="Features" onBeforeSave={() => setEditing(false)}>
+    <SettingsScreen title="Features" back={owner ? "/settings/advanced" : "/settings"} onBeforeSave={() => setEditing(false)}>
       {({ data, run }) => (
         <>
           <div className="card list">

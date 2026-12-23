@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Sheet } from "@/components/FormSheet";
 import { LoadFailed } from "@/components/LoadFailed";
-import { ScreenHeader } from "@/components/ui";
+import { AdvancedSettingsHeader } from "@/components/AdvancedSettingsHeader";
 import { setTabArchived, useArchivedTabs } from "@/lib/archivedTabs";
 import { tabLabel, type TabKey } from "@/lib/tabs";
 import { TabSections } from "@/components/TabSections";
@@ -17,7 +17,7 @@ export default function TabsSettingsPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Trackers" back="/settings" />
+      <AdvancedSettingsHeader title="Trackers" />
       {notice && (
         <p role="status" style={{ color: notice.ok ? "var(--accent)" : "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>
           {notice.text}

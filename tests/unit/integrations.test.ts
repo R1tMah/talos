@@ -77,7 +77,7 @@ describe("Settings > Integrations", () => {
 
   it("is a row in Settings, and the old suggestion card is gone", () => {
     const settings = readFileSync("app/settings/page.tsx", "utf8");
-    expect(settings).toContain('<SettingsRow label="Integrations" href="/settings/integrations" />');
+    expect(readFileSync("lib/useAdvancedSettingsRows.ts", "utf8")).toContain('{ label: "Integrations", href: "/settings/integrations" }');
     expect(settings).not.toContain("DesktopSetupSuggestion");
     const features = readFileSync("app/settings/features/page.tsx", "utf8");
     expect(features).toContain('<FeatureSwitches only={["portfolio", "custom_tools"]} />');

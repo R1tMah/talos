@@ -128,12 +128,23 @@ export default function ExportAllPage() {
 
   const groups = [...new Set(shown.map((e) => e.group))];
 
+  const copyRow = (
+    <button type="button" className="row" onClick={copyAll} disabled={!ready}>
+      <span className="row-label">Copy as markdown</span>
+      <span className="row-value" style={{ color: copy === "Failed" ? "var(--danger)" : copy ? "var(--accent)" : undefined }}>
+        {copy || "Clipboard"}
+      </span>
+    </button>
+  );
+
   return (
     <main className="screen">
       <ScreenHeader title="Export" back="/settings/data" />
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
         Pick trackers to copy as one markdown document. Each tracker reads the same as its own Export.
       </p>
+
+      {owner === true && <div className="card list">{copyRow}</div>}
 
       <div className="card list">
         <div className="row">
@@ -190,12 +201,7 @@ export default function ExportAllPage() {
       ))}
 
       <div className="card list">
-        <button type="button" className="row" onClick={copyAll} disabled={!ready}>
-          <span className="row-label">Copy as markdown</span>
-          <span className="row-value" style={{ color: copy === "Failed" ? "var(--danger)" : copy ? "var(--accent)" : undefined }}>
-            {copy || "Clipboard"}
-          </span>
-        </button>
+        {owner === false && copyRow}
         <button type="button" className="row" onClick={download} disabled={!ready}>
           <span className="row-label">Download</span>
           <span className="row-value">talos-export-{date}.md</span>

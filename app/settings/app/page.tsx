@@ -32,7 +32,6 @@ export default function TalosAppSettingsPage() {
       <ScreenHeader title="Talos" back="/settings" />
       <div className="card list">
         {FLAGS.onboarding && <SettingsRow label="Setup checklist" href="/settings/setup" />}
-        {owner && <SettingsRow label="About Talos" href="/settings/about" />}
         {owner && (
           <button type="button" className="row" onClick={copyAppContext}>
             <span className="row-label">Copy app context</span>

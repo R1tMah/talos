@@ -1,4 +1,4 @@
-import { ScreenHeader } from "@/components/ui";
+import { AdvancedSettingsHeader } from "@/components/AdvancedSettingsHeader";
 import { EodSettings } from "@/components/EodSettings";
 import { EodStartHour } from "@/components/EodStartHour";
 
@@ -6,7 +6,7 @@ import { EodStartHour } from "@/components/EodStartHour";
 export default function EodSettingsPage() {
   return (
     <main className="screen">
-      <ScreenHeader title="End of day" back="/settings" />
+      <AdvancedSettingsHeader title="End of day" />
       <EodStartHour />
       <EodSettings />
     </main>

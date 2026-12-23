@@ -123,7 +123,7 @@ export default function AboutPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="About" back={owner === false ? "/settings/advanced" : owner === true ? "/settings/app" : "/settings"} stickyBack right={right} />
+      <ScreenHeader title="About" back={owner === false ? "/settings/advanced" : "/settings"} stickyBack right={right} />
       {!draft && canSeeTechnical && (
         <>
           <Segmented options={[{ value: "general", label: "General" }, { value: "technical", label: "Technical" }]} value={view} onChange={pickView} />

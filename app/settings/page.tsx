@@ -5,45 +5,23 @@ import { useEffect, useState } from "react";
 import { IconChevron } from "@/components/Icons";
 import { SettingsRow } from "@/components/SettingsRow";
 import { accountFromClaims, type AccountInfo } from "@/lib/account/accountFromClaims";
-import { useArchivedTabs } from "@/lib/archivedTabs";
 import { fmtNum } from "@/lib/date";
-import { DAYS, hourLabel } from "@/lib/email/weekly";
 import { useFeedbackUnread } from "@/lib/feedback/useFeedbackUnread";
 import { FLAGS } from "@/lib/flags";
 import { useSettings } from "@/lib/settingsData";
-import { settingsTextSize, type TextSizeChoice } from "@/lib/settingsTextSize";
-import { settingsTheme, type ThemeChoice } from "@/lib/settingsTheme";
+import { useAdvancedSettingsRows } from "@/lib/useAdvancedSettingsRows";
 import { useIsOwner } from "@/lib/useIsOwner";
-import { visibleTabSections } from "@/lib/visibleTabSections";
-import { canHaveWatch } from "@/lib/watch/canHaveWatch";
 import { createClient } from "@/utils/supabase/client";
-
-/** The weekly email's row value ("Sun · 1 PM", "Off" or "Failed"); null while loading. */
-function useWeeklyEmailOn() {
-  const [on, setOn] = useState<string | null>(null);
-  useEffect(() => {
-    createClient().from("weekly_email").select("enabled, send_day, send_hour").eq("id", 1).maybeSingle()
-      .then(({ data }) => setOn(!data ? "Failed" : data.enabled ? `${DAYS[data.send_day].slice(0, 3)} · ${hourLabel(data.send_hour)}` : "Off"));
-  }, []);
-  return on;
-}
 
 /** Settings directory: grouped Apple-style rows opening a dedicated page per section. */
 export default function SettingsPage() {
   const { data, failed, reload } = useSettings();
-  const [theme, setTheme] = useState<ThemeChoice>("dark");
-  const [textSize, setTextSize] = useState<TextSizeChoice>("normal");
   const [account, setAccount] = useState<AccountInfo | null>(null);
-  const { archived, failed: archivedFailed } = useArchivedTabs();
-  const weeklyOn = useWeeklyEmailOn();
   const unread = useFeedbackUnread();
   const owner = useIsOwner();
-  // The tabs Settings > Tabs lists for this user: not the owner's own, which are always archived for anyone else.
-  const pickable = visibleTabSections(owner).flatMap((s) => s.keys);
+  const { trackerRows, appearance, appRows } = useAdvancedSettingsRows(owner, data, owner === false);
 
   useEffect(() => {
-    setTheme(settingsTheme.read());
-    setTextSize(settingsTextSize.read());
     const auth = createClient().auth;
     if (auth?.getClaims) {
       auth.getClaims()
@@ -51,12 +29,6 @@ export default function SettingsPage() {
         .catch(() => {});
     }
   }, []);
-
-  const tabsValue = archived
-    ? `${pickable.filter((k) => !archived.has(k)).length} shown · ${pickable.filter((k) => archived.has(k)).length} hidden`
-    : archivedFailed
-      ? "Failed"
-      : undefined;
 
   return (
     <main className="screen">
@@ -76,6 +48,13 @@ export default function SettingsPage() {
         </Link>
       </div>
 
+      {owner === true && (
+        <div className="card list">
+          <SettingsRow label="Data" href="/settings/data" />
+          <SettingsRow label="About Talos" href="/settings/about" />
+        </div>
+      )}
+
       {failed && (
         <p role="alert" className="muted">
           Some settings values couldn’t load.{" "}
@@ -87,24 +66,13 @@ export default function SettingsPage() {
         <SettingsRow label="Targets" value={data ? `${fmtNum(data.targets.calories)} kcal · ${data.targets.protein} g` : undefined} href="/settings/targets" />
         <SettingsRow label="Health setup" href="/settings/health" />
         {FLAGS.workout && <SettingsRow label="Workout" value={data ? `${data.restSeconds} s` : undefined} href="/settings/workout" />}
-        <SettingsRow label="Logging" value={data ? `${data.savedMeals} ${data.savedMeals === 1 ? "meal" : "meals"}` : undefined} href="/settings/logging" />
-        <SettingsRow label="Trackers" value={tabsValue} href="/settings/tabs" />
-        <SettingsRow label="End of day" value={data ? hourLabel(data.eodFromHour) : undefined} href="/settings/eod" />
+        {owner === false && trackerRows.map((row) => <SettingsRow key={row.href} {...row} />)}
       </div>
 
       <div className="card list">
-        <SettingsRow
-          label="Appearance"
-          value={textSize === "normal" ? settingsTheme.label(theme) : `${settingsTheme.label(theme)} · ${settingsTextSize.label(textSize)}`}
-          href="/settings/appearance"
-        />
+        {owner === false && <SettingsRow {...appearance} />}
         <SettingsRow label="Notifications" href="/settings/notifications" />
-        <SettingsRow label="Weekly email" value={weeklyOn ?? undefined} href="/settings/weekly-email" />
-        <SettingsRow label="Features" value={data?.chessUsername || undefined} href="/settings/features" />
-        {canHaveWatch(owner, FLAGS.betaWatch) && <SettingsRow label="Watch" href="/settings/watch" />}
-        <SettingsRow label="Integrations" href="/settings/integrations" />
-        <SettingsRow label="Applications" href="/settings/applications" />
-        {owner && <SettingsRow label="Behavioral mocks" href="/settings/behavioral-mocks" />}
+        {owner === false && appRows.map((row) => <SettingsRow key={row.href} {...row} />)}
         <SettingsRow label="Talos" href="/settings/app" />
       </div>
 
@@ -115,7 +83,7 @@ export default function SettingsPage() {
           value={unread === "Failed" ? "Failed" : undefined}
           href="/settings/help"
         />
-        <SettingsRow label="Data" href="/settings/data" />
+        {owner === false && <SettingsRow label="Data" href="/settings/data" />}
         <SettingsRow label="Advanced" href="/settings/advanced" />
       </div>
     </main>

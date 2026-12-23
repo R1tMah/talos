@@ -33,7 +33,7 @@ vi.mock("@/components/FeedbackRows", () => ({ FeedbackRows: () => null }));
 vi.mock("@/components/MockModelSettings", () => ({ MockModelSettings: () => "MOCK-MODEL-SETTINGS" }));
 vi.mock("@/lib/agent/server", () => ({ sessionUser: async () => state.session, userDb: async () => null }));
 
-const { default: SettingsPage } = await import("@/app/settings/page");
+const { default: SettingsPage } = await import("@/app/settings/advanced/page");
 const { default: BehavioralMocksSettingsPage } = await import("@/app/settings/behavioral-mocks/page");
 const { default: HomeCardsPage } = await import("@/app/settings/cards/page");
 const { TabSections } = await import("@/components/TabSections");

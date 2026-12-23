@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { OwnerAdvancedSettingsRows } from "@/components/OwnerAdvancedSettingsRows";
 import { FormSheet } from "@/components/FormSheet";
 import { SettingsRow } from "@/components/SettingsRow";
 import { SettingsScreen } from "@/components/SettingsScreen";
@@ -13,7 +14,11 @@ export default function AdvancedSettingsPage() {
   const owner = useIsOwner();
 
   return (
-    <SettingsScreen title="Advanced" onBeforeSave={() => setEdit(null)}>
+    <SettingsScreen
+      title="Advanced"
+      onBeforeSave={() => setEdit(null)}
+      directory={owner === true ? (data) => <OwnerAdvancedSettingsRows data={data} /> : undefined}
+    >
       {({ data, run }) => (
         <>
           <div className="card list">
@@ -21,7 +26,7 @@ export default function AdvancedSettingsPage() {
             <SettingsRow label="Timezone" value={data.timezone} onClick={() => setEdit("timezone")} />
             <SettingsRow label="Chat history" href="/settings/chat-history" />
             <SettingsRow label="API usage" href="/settings/api-usage" />
-            {!owner && <SettingsRow label="About Talos" href="/settings/about" />}
+            {owner === false && <SettingsRow label="About Talos" href="/settings/about" />}
           </div>
 
           {edit === "confidence" && (

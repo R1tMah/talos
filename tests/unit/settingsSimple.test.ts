@@ -53,6 +53,7 @@ vi.mock("@/components/InboxSettings", () => ({ InboxSettings: () => "INBOX-SETTI
 vi.mock("@/components/WeeklyEmailSettings", () => ({ WeeklyEmailSettings: () => "WEEKLY-SETTINGS" }));
 vi.mock("@/components/ExportButton", () => ({ ExportButton: () => null }));
 
+const { default: ExportAllPage } = await import("@/app/settings/export/page");
 const { default: SettingsPage } = await import("@/app/settings/page");
 const { default: AdvancedSettingsPage } = await import("@/app/settings/advanced/page");
 const { default: ApplicationsSettingsPage } = await import("@/app/settings/applications/page");
@@ -121,14 +122,44 @@ describe("1 & 2. Settings multi-page sections, Advanced, and About Talos", () =>
     expect(html.includes(">Retry<")).toBe(read === "failed");
   });
 
-  it("puts About Talos inside Advanced for non-owners, and keeps it in Talos for the owner", () => {
-    state.owner = false;
+  it("puts About Talos and Data near the top for the owner", () => {
     expect(render(createElement(AdvancedSettingsPage))).toContain("/settings/about");
-    expect(render(createElement(TalosAppPage))).not.toContain("/settings/about");
+    expect(render(createElement(SettingsPage))).not.toContain("/settings/about");
 
     state.owner = true;
     expect(render(createElement(AdvancedSettingsPage))).not.toContain("/settings/about");
-    expect(render(createElement(TalosAppPage))).toContain("/settings/about");
+    const html = render(createElement(SettingsPage));
+    expect(html.indexOf('href="/settings/account"')).toBeLessThan(html.indexOf('href="/settings/data"'));
+    expect(html.indexOf('href="/settings/data"')).toBeLessThan(html.indexOf('href="/settings/about"'));
+    expect(html.indexOf('href="/settings/about"')).toBeLessThan(html.indexOf('href="/settings/targets"'));
+  });
+
+  it.each(["loaded", "loading", "failed"] as const)("keeps owner sections in Advanced when values are %s", (read) => {
+    state.owner = true;
+    state.directoryRead = read;
+    const index = render(createElement(SettingsPage));
+    const advanced = render(createElement(AdvancedSettingsPage));
+    for (const section of [
+      "appearance", "weekly-email", "features", "watch", "integrations",
+      "applications", "behavioral-mocks", "eod", "tabs", "logging",
+    ]) {
+      const link = `href="/settings/${section}"`;
+      expect(index).not.toContain(link);
+      expect(advanced).toContain(link);
+    }
+  });
+
+  it("puts Copy as markdown ahead of tracker selection for the owner", () => {
+    for (const owner of [true, false]) {
+      state.owner = owner;
+      const html = render(createElement(ExportAllPage));
+      const copy = html.indexOf(">Copy as markdown<");
+      const selection = html.indexOf(">Select all<");
+      expect(copy).toBeGreaterThan(0);
+      expect(selection).toBeGreaterThan(0);
+      expect(copy < selection).toBe(owner);
+      expect(html.indexOf(">Download<")).toBeGreaterThan(selection);
+    }
   });
 
   it("hides the Technical view toggle and full context copy on About Talos from non-owners, and keeps them for the owner", () => {
@@ -170,7 +201,7 @@ describe("3. Google is owner-only and degrades cleanly", () => {
     expect(intHtml).toContain("Google (Inbox scan, Calendar)");
     expect(intHtml).not.toContain("Google (Inbox scan, Calendar, emails)");
     expect(render(createElement(ApplicationsSettingsPage))).toContain("/settings/inbox");
-    expect(render(createElement(SettingsPage))).toContain("/settings/weekly-email");
+    expect(render(createElement(AdvancedSettingsPage))).toContain("/settings/weekly-email");
   });
 
   it("degrades Inbox settings cleanly when google is off, while Weekly email stays open", () => {

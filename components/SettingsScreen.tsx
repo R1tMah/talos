@@ -18,10 +18,12 @@ export function SettingsScreen({
   back = "/settings",
   children,
   onBeforeSave,
+  directory,
 }: {
   title: string;
   back?: string;
   onBeforeSave?: () => void;
+  directory?: (data: SettingsData | null) => ReactNode;
   children: (ctx: SettingsScreenContext) => ReactNode;
 }) {
   const { data, failed, reload } = useSettings();
@@ -38,15 +40,16 @@ export function SettingsScreen({
   };
 
   if (!data) {
-    return failed ? (
+    return failed || directory ? (
       <main className="screen">
         <ScreenHeader title={title} back={back} />
-        <p role="alert" className="muted">
+        {directory?.(null)}
+        {failed && <p role="alert" className="muted">
           Failed.{" "}
           <button type="button" className="btn btn-sm" onClick={reload}>
             Retry
           </button>
-        </p>
+        </p>}
       </main>
     ) : (
       <PageSkeleton />
@@ -56,6 +59,7 @@ export function SettingsScreen({
   return (
     <main className="screen">
       <ScreenHeader title={title} back={back} />
+      {directory?.(data)}
       {notice && (
         <p role={notice.ok ? "status" : "alert"} style={{ color: notice.ok ? "var(--text-2)" : "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>
           {notice.text}

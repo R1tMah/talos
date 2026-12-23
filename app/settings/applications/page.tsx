@@ -1,7 +1,7 @@
 "use client";
 
 import { SettingsRow } from "@/components/SettingsRow";
-import { ScreenHeader } from "@/components/ui";
+import { AdvancedSettingsHeader } from "@/components/AdvancedSettingsHeader";
 import { useAiOff } from "@/lib/ai/useAiOff";
 import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
 import { useFeatures } from "@/lib/features/useFeatures";
@@ -13,7 +13,7 @@ export default function ApplicationsSettingsPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Applications" back="/settings" />
+      <AdvancedSettingsHeader title="Applications" />
       <div className="card list">
         {!aiOff && shownUnlessOff(features, "google") && <SettingsRow label="Inbox updates" href="/settings/inbox" />}
         <SettingsRow label="Resumes" href="/settings/resumes" />

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { SettingsRow } from "@/components/SettingsRow";
-import { ScreenHeader } from "@/components/ui";
+import { AdvancedSettingsHeader } from "@/components/AdvancedSettingsHeader";
 import { setWatchOn } from "@/lib/watch/setWatchOn";
 import { useWatchOn } from "@/lib/watch/useWatchOn";
 import { WATCH_ABOUT } from "@/lib/watch/WATCH_ABOUT";
@@ -43,7 +43,7 @@ export default function WatchSettingsPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Watch" back="/settings" />
+      <AdvancedSettingsHeader title="Watch" />
       <div className="card pad">
         <p style={{ margin: 0 }}>{WATCH_ABOUT.what}</p>
         <p className="muted" style={{ margin: "var(--s-2) 0 0" }}>{WATCH_ABOUT.yours}</p>

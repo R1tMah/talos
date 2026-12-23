@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ScreenHeader, SectionTitle, Segmented } from "@/components/ui";
+import { AdvancedSettingsHeader } from "@/components/AdvancedSettingsHeader";
+import { SectionTitle, Segmented } from "@/components/ui";
 import { settingsTextSize, type TextSizeChoice } from "@/lib/settingsTextSize";
 import { settingsTheme, type ThemeChoice } from "@/lib/settingsTheme";
 
@@ -27,7 +28,7 @@ export default function AppearanceSettingsPage() {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Appearance" back="/settings" />
+      <AdvancedSettingsHeader title="Appearance" />
       <SectionTitle>Theme</SectionTitle>
       <div className="card pad" style={{ padding: "var(--s-2)" }}>
         <Segmented options={settingsTheme.options} value={theme} onChange={pick} />

@@ -1,0 +1,61 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useArchivedTabs } from "@/lib/archivedTabs";
+import { DAYS, hourLabel } from "@/lib/email/weekly";
+import { FLAGS } from "@/lib/flags";
+import type { SettingsData } from "@/lib/settingsData";
+import { settingsTextSize, type TextSizeChoice } from "@/lib/settingsTextSize";
+import { settingsTheme, type ThemeChoice } from "@/lib/settingsTheme";
+import { visibleTabSections } from "@/lib/visibleTabSections";
+import { canHaveWatch } from "@/lib/watch/canHaveWatch";
+import { createClient } from "@/utils/supabase/client";
+
+/** The weekly email's row value ("Sun · 1 PM", "Off" or "Failed"); null while loading. */
+function useWeeklyEmailOn(enabled: boolean) {
+  const [on, setOn] = useState<string | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    createClient().from("weekly_email").select("enabled, send_day, send_hour").eq("id", 1).maybeSingle()
+      .then(({ data }) => setOn(!data ? "Failed" : data.enabled ? `${DAYS[data.send_day].slice(0, 3)} · ${hourLabel(data.send_hour)}` : "Off"));
+  }, [enabled]);
+  return on;
+}
+
+export function useAdvancedSettingsRows(owner: boolean | null, data: SettingsData | null, enabled: boolean) {
+  const [theme, setTheme] = useState<ThemeChoice>("dark");
+  const [textSize, setTextSize] = useState<TextSizeChoice>("normal");
+  const { archived, failed: archivedFailed } = useArchivedTabs();
+  const weeklyOn = useWeeklyEmailOn(enabled);
+
+  useEffect(() => {
+    if (!enabled) return;
+    setTheme(settingsTheme.read());
+    setTextSize(settingsTextSize.read());
+  }, [enabled]);
+
+  const pickable = visibleTabSections(owner).flatMap((s) => s.keys);
+  const tabsValue = archived
+    ? `${pickable.filter((k) => !archived.has(k)).length} shown · ${pickable.filter((k) => archived.has(k)).length} hidden`
+    : archivedFailed ? "Failed" : undefined;
+
+  const trackerRows = [
+    { label: "Logging", value: data ? `${data.savedMeals} ${data.savedMeals === 1 ? "meal" : "meals"}` : undefined, href: "/settings/logging" },
+    { label: "Trackers", value: tabsValue, href: "/settings/tabs" },
+    { label: "End of day", value: data ? hourLabel(data.eodFromHour) : undefined, href: "/settings/eod" },
+  ];
+  const appearance = {
+    label: "Appearance",
+    value: textSize === "normal" ? settingsTheme.label(theme) : `${settingsTheme.label(theme)} · ${settingsTextSize.label(textSize)}`,
+    href: "/settings/appearance",
+  };
+  const appRows = [
+    { label: "Weekly email", value: weeklyOn ?? undefined, href: "/settings/weekly-email" },
+    { label: "Features", value: data?.chessUsername || undefined, href: "/settings/features" },
+    ...(canHaveWatch(owner, FLAGS.betaWatch) ? [{ label: "Watch", href: "/settings/watch" }] : []),
+    { label: "Integrations", href: "/settings/integrations" },
+    { label: "Applications", href: "/settings/applications" },
+    ...(owner ? [{ label: "Behavioral mocks", href: "/settings/behavioral-mocks" }] : []),
+  ];
+  return { trackerRows, appearance, appRows };
+}

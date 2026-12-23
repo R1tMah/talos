@@ -29,8 +29,8 @@ describe("Watch in Settings", () => {
   });
 
   it("Settings lists Watch only for someone who can have it", () => {
-    expect(readFileSync("app/settings/page.tsx", "utf8")).toContain(
-      'canHaveWatch(owner, FLAGS.betaWatch) && <SettingsRow label="Watch" href="/settings/watch" />',
+    expect(readFileSync("lib/useAdvancedSettingsRows.ts", "utf8")).toContain(
+      'canHaveWatch(owner, FLAGS.betaWatch) ? [{ label: "Watch", href: "/settings/watch" }] : []',
     );
   });
 

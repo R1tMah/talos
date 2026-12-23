@@ -29,6 +29,7 @@ vi.mock("@/components/FeatureSwitches", () => ({ FeatureSwitches: () => null }))
 vi.mock("@/components/FeedbackRows", () => ({ FeedbackRows: () => null }));
 vi.mock("@/components/MockModelSettings", () => ({ MockModelSettings: () => null }));
 
+const { default: AdvancedSettingsPage } = await import("@/app/settings/advanced/page");
 const { default: SettingsPage } = await import("@/app/settings/page");
 const { default: TalosAppPage } = await import("@/app/settings/app/page");
 const { TabSections } = await import("@/components/TabSections");
@@ -50,7 +51,7 @@ describe("Talos Improvements, the owner's alone", () => {
     expect(as(false, createElement(TalosAppPage))).not.toContain("/settings/talos");
     expect(as(null, createElement(TalosAppPage))).not.toContain("/settings/talos");
     expect(as(true, createElement(TalosAppPage))).toContain("/settings/talos");
-    expect(as(true, createElement(SettingsPage))).toContain(`${ARCHIVABLE.length - 1} shown · 1 hidden`);
+    expect(as(true, createElement(AdvancedSettingsPage))).toContain(`${ARCHIVABLE.length - 1} shown · 1 hidden`);
     expect(as(false, createElement(SettingsPage))).toContain(`${OTHERS} shown · 0 hidden`);
   });
 

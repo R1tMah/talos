@@ -2118,6 +2118,44 @@ export type Database = {
           },
         ]
       }
+      application_status_stages: {
+        Row: {
+          closure_reason: string | null
+          created_at: string
+          deleted_at: string | null
+          id: string
+          stage: string | null
+          status_id: string
+          user_id: string
+        }
+        Insert: {
+          closure_reason?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          stage?: string | null
+          status_id: string
+          user_id?: string
+        }
+        Update: {
+          closure_reason?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          stage?: string | null
+          status_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_status_stages_status_id_fkey"
+            columns: ["status_id"]
+            isOneToOne: false
+            referencedRelation: "application_statuses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       application_statuses: {
         Row: { created_at: string; deleted_at: string | null; id: string; key: string | null; name: string; position: number; user_id: string }
         Insert: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name: string; position: number; user_id?: string }
@@ -3303,6 +3341,26 @@ export type Database = {
         }
         Relationships: []
       }
+      opportunities_v1: {
+        Row: {
+          application_id: string | null
+          applied_on: string | null
+          captured_on: string | null
+          closure_reason: string | null
+          created_at: string | null
+          description: string | null
+          id: string | null
+          link: string | null
+          next_action_reminder_id: string | null
+          organization: string | null
+          role: string | null
+          stage: string | null
+          status_label: string | null
+          to_apply_id: string | null
+          user_id: string | null
+        }
+        Relationships: []
+      }
       redo_queue: {
         Row: {
           catalog_id: string | null
@@ -3419,6 +3477,15 @@ export type Database = {
       import_applications: { Args: { p_rows: Json; p_duplicates: string; p_tool?: string }; Returns: Json }
       import_status: { Args: { p_status: string; p_default: string }; Returns: string }
       owner_today: { Args: never; Returns: string }
+      opportunity_id: { Args: { p_record_id: string }; Returns: string }
+      set_application_status_stage: {
+        Args: { p_closure_reason?: string; p_stage: string; p_status_id: string; p_tool?: string }
+        Returns: Json
+      }
+      status_stage: {
+        Args: { p_status: string }
+        Returns: { closure_reason: string; stage: string }[]
+      }
       add_callback_update: {
         Args: {
           p_body: string

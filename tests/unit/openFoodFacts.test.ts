@@ -2,8 +2,10 @@
 // catalogs faked (USDA failing or answering, OFF answering or failing).
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { fakeNextCache } from "../helpers/fakeNextCache";
 import { parseOpenFoodFacts } from "@/lib/foodCatalog/parseOpenFoodFacts";
 
+vi.mock("next/cache", () => import("../helpers/fakeNextCache").then((m) => m.fakeNextCache));
 vi.mock("@/lib/sessionUser", () => ({ sessionUser: async () => ({ userId: crypto.randomUUID() }) }));
 
 const yogurt = {
@@ -28,6 +30,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  fakeNextCache.store.clear();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();

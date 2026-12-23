@@ -1,3 +1,4 @@
+import { fakeNextCache } from "../helpers/fakeNextCache";
 import { afterEach, expect, it, vi } from "vitest";
 import { parseUsdaFoods } from "@/lib/foodCatalog/parseUsdaFoods";
 import { catalogChatOptions } from "@/lib/foodCatalog/catalogChatOptions";
@@ -18,7 +19,10 @@ const product = {
   foodNutrients: nutrients,
 };
 
+vi.mock("next/cache", () => import("../helpers/fakeNextCache").then((m) => m.fakeNextCache));
+
 afterEach(() => {
+  fakeNextCache.store.clear();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });

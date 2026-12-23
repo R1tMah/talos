@@ -4,8 +4,7 @@ import { useEffect, useState } from "react";
 import { Segmented } from "@/components/ui";
 import type { CatalogFood } from "@/lib/foodCatalog/CatalogFood";
 import { useCatalogSearch } from "@/lib/foodCatalog/useCatalogSearch";
-import { addFoodKey } from "@/lib/nutrition/addFoodKey";
-import { AddFoodRow } from "./AddFoodRow";
+import { CatalogResultList } from "./CatalogResultList";
 import styles from "./AddFoodSheet.module.css";
 
 /**
@@ -15,19 +14,20 @@ import styles from "./AddFoodSheet.module.css";
  */
 export function CatalogPicker({ onPick }: { onPick: (food: CatalogFood) => Promise<string | null> }) {
   const [query, setQuery] = useState("");
-  const [type, setType] = useState<"branded" | "generic">("branded");
+  const [type, setType] = useState<"branded" | "generic">("generic");
   const [choosing, setChoosing] = useState<CatalogFood["id"] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const catalog = useCatalogSearch();
-  const { search, reset } = catalog;
+  const { search, reset, remembers } = catalog;
   const q = query.trim();
 
   // Same pause as Add food: one search per word, not per letter.
   useEffect(() => {
     if (q.length < 2) return void reset();
+    if (remembers(q, type)) return void search(q, type);
     const t = setTimeout(() => void search(q, type), 450);
     return () => clearTimeout(t);
-  }, [q, type, search, reset]);
+  }, [q, type, search, reset, remembers]);
 
   const foods = catalog.state.status === "done" ? catalog.state.foods : [];
   const pick = async (food: CatalogFood) => {
@@ -66,15 +66,8 @@ export function CatalogPicker({ onPick }: { onPick: (food: CatalogFood) => Promi
           {problem}
         </p>
       )}
-      {foods.length > 0 && (
-        <ul className={`card ${styles.list}`}>
-          {foods.map((food) => {
-            const item = { kind: "catalog" as const, food };
-            return (
-              <AddFoodRow key={addFoodKey(item)} item={item} onPick={() => void pick(food)} loading={choosing === food.id} disabled={choosing != null} />
-            );
-          })}
-        </ul>
+      {catalog.state.status === "done" && (
+        <CatalogResultList key={catalog.state.key} foods={foods} choosing={choosing} onPick={(food) => void pick(food)} />
       )}
     </section>
   );

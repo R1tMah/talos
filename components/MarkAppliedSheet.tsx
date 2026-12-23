@@ -18,16 +18,13 @@ export function MarkAppliedSheet({ item, onClose, onDone }: {
     <FormSheet
       title={`Applied to ${item.company}`}
       submitLabel="Mark applied"
-      fields={[
-        { name: "date", label: "Date applied", type: "date" },
-        { name: "resume", label: "Resume", placeholder: "Optional", full: true },
-      ]}
+      fields={[{ name: "date", label: "Date applied", type: "date" }]}
       validate={(v) => (!v.date ? "Date is required." : null)}
-      initial={{ date: logicalToday(), resume: "" }}
+      initial={{ date: logicalToday() }}
       onClose={onClose}
       onSubmit={async (v) => {
         onClose();
-        const r = await remindersApi.apply(item.id, v.date as string, (v.resume as string) || null);
+        const r = await remindersApi.apply(item.id, v.date as string);
         if (r.status !== "saved") showToast({ text: "Failed", tone: "error" });
         onDone?.(r);
       }}

@@ -34,7 +34,7 @@ const count = (n: number) => (n > 0 ? n : NONE);
 const appOption = (a: Row) =>
   `${a.company}, ${a.position} (${a.status}, applied ${fmtDay(String(a.applied_date))}) [application_id ${a.id}]`;
 
-const APP_COLS = "id, company, position, status, applied_date, resume_name, job_description";
+const APP_COLS = "id, company, position, status, applied_date, job_description";
 const CALLBACK_COLS = "id, company, logical_date, kind, score, outcome, debrief, created_at";
 
 // ---- interview_day_sheet -------------------------------------------------------------------
@@ -125,7 +125,7 @@ const interviewDaySheet: ConnectorTool = {
 
     // The resume files saved with the application (list_resume_files), newest first, each as what it is:
     // an attached PDF, or a LaTeX snapshot saved from the builder. TALOS keeps no "sent" mark, so they
-    // aren't called sent; the application's resume_name is the name the owner recorded for it.
+    // aren't called sent.
     const resumes = ((files.data ?? []) as Row[]).map((f) => ({
       type: f.pdf_name ? "PDF" : "LaTeX snapshot",
       file_name: f.pdf_name ? String(f.pdf_name) : NONE,
@@ -181,7 +181,7 @@ const interviewDaySheet: ConnectorTool = {
       company: companyName,
       ...(next ? { next_interview: { callback_id: String(next.id), date: next.logical_date, kind: next.kind } } : {}),
       application: app
-        ? { application_id: String(app.id), talos_page: `/tabs/applications/${app.id}`, position: app.position, status: app.status, applied_date: app.applied_date, resume_name: orNone(app.resume_name) }
+        ? { application_id: String(app.id), talos_page: `/tabs/applications/${app.id}`, position: app.position, status: app.status, applied_date: app.applied_date }
         : NONE,
       job_description: app ? orNone(app.job_description) : NONE,
       resume_files: resumes.length ? resumes : NONE,

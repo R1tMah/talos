@@ -13,7 +13,7 @@ import type { JobTarget } from "@/lib/resumeData";
 
 const job = (over: Partial<JobTarget> = {}): JobTarget => ({
   kind: "application", id: "app1", company: "Northwind", position: "Nurse", status: "Applied", date: "2026-12-02",
-  jobDescription: "", jobDescriptionUpdatedAt: null, postingUrl: "", resume: null, applicationId: "app1", ...over,
+  jobDescription: "", jobDescriptionUpdatedAt: null, postingUrl: "", resumeName: null, applicationId: "app1", ...over,
 });
 const statuses: OpportunityDetail["statuses"] = [
   { name: "Applied", stage: "applied" }, { name: "Interview", stage: "interview" }, { name: "Interview 2", stage: null },
@@ -57,8 +57,8 @@ it("applied, in progress and unclassified: Change status, which says what closes
   expect(document.body.textContent).toContain("Rejected, Withdrawn close it.");
 });
 
-it("closed: Reopen offers only open statuses and saves the pick", async () => {
-  const { container, primary } = await render(job({ status: "Rejected" }), detail("closed"));
+it("closed: Reopen offers only open statuses and saves the pick, keeping the resume name it was logged with", async () => {
+  const { container, primary } = await render(job({ status: "Rejected", resumeName: "cv-2024.pdf" }), detail("closed"));
   expect(primary()).toBe("Reopen");
   await act(async () => container.querySelector<HTMLButtonElement>(".btn-primary")!.click());
   const select = document.body.querySelector<HTMLSelectElement>(".sheet select")!;
@@ -69,7 +69,7 @@ it("closed: Reopen offers only open statuses and saves the pick", async () => {
     select.dispatchEvent(new Event("change", { bubbles: true }));
   });
   await act(async () => document.body.querySelector<HTMLFormElement>(".sheet form")!.requestSubmit());
-  expect(rpc).toHaveBeenCalledWith("update_application", expect.objectContaining({ p_id: "app1", p_status: "Interview", p_applied_date: "2026-12-02" }));
+  expect(rpc).toHaveBeenCalledWith("update_application", expect.objectContaining({ p_id: "app1", p_status: "Interview", p_applied_date: "2026-12-02", p_resume_name: "cv-2024.pdf" }));
 });
 
 it("stage words stay profession-neutral", () => {

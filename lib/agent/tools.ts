@@ -1805,23 +1805,26 @@ async function appsFor(db: Db, company: string) {
 // Claude connector (lib/connector/recruiting.ts, leetcode.ts). `tool` is what the actions
 // log records as the writer ("add_application" for chat, "mcp:add_application" for the connector).
 
-export type ApplicationWrite = { company: Json; position: Json; applied_date: Json; status: Json; resume_name: Json };
+export type ApplicationWrite = { company: Json; position: Json; applied_date: Json; status: Json };
 
 /** save_application: a new application row. */
 export const saveApplication = (db: Db, a: ApplicationWrite, tool: string) =>
   rpc(db, "save_application", {
-    p_company: a.company, p_position: a.position, p_applied_date: a.applied_date, p_status: a.status, p_resume_name: a.resume_name, p_tool: tool,
+    p_company: a.company, p_position: a.position, p_applied_date: a.applied_date, p_status: a.status, p_tool: tool,
   });
 
 /** apply_application_reminder: checks a "to apply" entry off by recording its application. not_found when it closed meanwhile. */
-export const applyReminder = (db: Db, a: { id: Json; date: Json; resume_name: Json }, tool: string) =>
-  rpc(db, "apply_application_reminder", { p_id: a.id, p_date: a.date, p_resume_name: a.resume_name, p_tool: tool });
+export const applyReminder = (db: Db, a: { id: Json; date: Json }, tool: string) =>
+  rpc(db, "apply_application_reminder", { p_id: a.id, p_date: a.date, p_tool: tool });
 
-/** update_application: replaces an application's fields, logged as an edit. */
-export const writeApplicationUpdate = (db: Db, a: ApplicationWrite & { id: Json }, tool: string) =>
+/**
+ * update_application: replaces an application's fields, logged as an edit. The resume name is
+ * no longer collected, but the function overwrites it, so callers pass the row's current one.
+ */
+export const writeApplicationUpdate = (db: Db, a: ApplicationWrite & { id: Json; resume_name: Json }, tool: string) =>
   rpc(db, "update_application", {
     p_id: a.id, p_company: a.company, p_position: a.position, p_applied_date: a.applied_date, p_status: a.status,
-    p_resume_name: a.resume_name, p_tool: tool,
+    p_resume_name: a.resume_name ?? null, p_tool: tool,
   });
 
 /** log_callback: an OA, interview or recruiter call. Its result says whether the company has an application. */
@@ -1884,7 +1887,6 @@ function missingAppFields(r: Resolved, statuses: string[] = []): MissingField[] 
   if (!r.position) m.push({ name: "position", label: "Position", type: "text" });
   if (!r.applied_date) m.push({ name: "applied_date", label: "Date applied", type: "date" });
   if (!r.status) m.push({ name: "status", label: "Status", type: "select", options: statuses });
-  // Not the resume name: it's kept if said, but never worth a card of its own.
   return m;
 }
 
@@ -1902,13 +1904,12 @@ const addApplication: ToolDef = {
     input_schema: {
       type: "object",
       additionalProperties: false,
-      required: ["company", "position", "applied_days_ago", "status", "resume_name", "confidence"],
+      required: ["company", "position", "applied_days_ago", "status", "confidence"],
       properties: {
         company: { type: "string" },
         position: { type: ["string", "null"], description: "Role as the owner wrote it. Null if not said." },
         applied_days_ago: { type: ["integer", "null"], description: "0 if the owner said today, 1 for yesterday, and so on. Null if they didn't say when." },
         status: { type: ["string", "null"], description: "Only if the owner said one. Null otherwise." },
-        resume_name: { type: ["string", "null"], description: "Resume file name, copied exactly. Null if not said." },
         confidence,
       },
     },
@@ -1926,7 +1927,6 @@ const addApplication: ToolDef = {
       applied_date: typeof days === "number" && Number.isInteger(days) && days >= 0 && days <= 365 ? addDays(ctx.today, -days) : ctx.today,
       // A status that isn't one of the owner's is asked for, from their list.
       status: typeof input.status === "string" && input.status.trim() ? statusOf(input.status, statuses) : appliedStatus(statuses),
-      resume_name: verbatim(input.resume_name, ctx.text),
       // Their name for Applied: only an application recorded as applied checks a "to apply" entry off.
       applied_status: appliedStatus(statuses),
     };
@@ -1959,14 +1959,13 @@ const addApplication: ToolDef = {
       if (k === "applied_date" && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return "Date must be a date.";
       out[k] = v;
     }
-    if (out.resume_name == null) out.resume_name = String(values.resume_name ?? "").trim() || null;
     return out;
   },
   async commit(r, db) {
     if (missingAppFields(r).some((m) => !m.optional)) return { status: "failed", detail: "Position, date and status are required." };
     // A card made before statuses were the owner's has no applied_status: Applied, as then.
     if (typeof r.reminder_id === "string" && r.status === (r.applied_status ?? "Applied")) {
-      const done = await applyReminder(db, { id: r.reminder_id, date: r.applied_date, resume_name: r.resume_name }, "add_application");
+      const done = await applyReminder(db, { id: r.reminder_id, date: r.applied_date }, "add_application");
       if (done?.status === "saved" && done.row) {
         const row = done.row;
         return { status: "saved", label: `Application: ${row.company}, ${row.position} (${row.status}, ${fmtDay(String(row.applied_date))})`, actionId: done.action_id ?? null };
@@ -1974,7 +1973,7 @@ const addApplication: ToolDef = {
       // The reminder was closed meanwhile: fall through and record it normally.
     }
     const out = await saveApplication(db, {
-      company: r.company, position: r.position, applied_date: r.applied_date, status: r.status, resume_name: r.resume_name,
+      company: r.company, position: r.position, applied_date: r.applied_date, status: r.status,
     }, "add_application");
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     const row = out.row;
@@ -2046,7 +2045,7 @@ const updateApplication: ToolDef = {
     input_schema: {
       type: "object",
       additionalProperties: false,
-      required: ["company", "which", "status", "position", "resume_name", "confidence"],
+      required: ["company", "which", "status", "position", "confidence"],
       properties: {
         company: { type: "string" },
         which: {
@@ -2055,7 +2054,6 @@ const updateApplication: ToolDef = {
         },
         status: { type: ["string", "null"], description: "New status, in the owner's word (e.g. 'rejected'). Null if unchanged." },
         position: { type: ["string", "null"], description: "New position, only if the owner is changing it. Null otherwise." },
-        resume_name: { type: ["string", "null"], description: "New resume name, copied exactly, only if changing it. Null otherwise." },
         confidence,
       },
     },
@@ -2070,13 +2068,12 @@ const updateApplication: ToolDef = {
       return { status: "invalid", detail: `"${String(input.status).trim()}" isn't one of your statuses (${liveNames(statuses).join(", ")}). Add it in Applications first.` };
     }
     const position = typeof input.position === "string" && input.position.trim() ? input.position.trim() : null;
-    const resume = verbatim(input.resume_name, ctx.text);
-    if (!status && !position && !resume) return { status: "invalid", detail: "Nothing to change." };
+    if (!status && !position) return { status: "invalid", detail: "Nothing to change." };
     const toOption = (a: AppRow) => ({
       resolved: {
         id: a.id, company: a.company, applied_date: a.applied_date,
-        position: position ?? a.position, status: status ?? a.status, resume_name: resume ?? a.resume_name,
-        before: { position: a.position, status: a.status, resume_name: a.resume_name },
+        position: position ?? a.position, status: status ?? a.status, resume_name: a.resume_name,
+        before: { position: a.position, status: a.status },
       } as Resolved,
       fields: [["Company", a.company], ...appFields(a), ...(status ? [["New status", status] as [string, string]] : [])] as [string, string][],
     });
@@ -2087,11 +2084,10 @@ const updateApplication: ToolDef = {
     return { status: "ready", ...toOption(candidates[0]), warnings: [] };
   },
   async commit(r) {
-    const b = r.before as { position: string; status: string; resume_name: string | null };
+    const b = r.before as { position: string; status: string };
     const changes: Change[] = [];
     if (r.status !== b.status) changes.push({ field: "Status", from: b.status, to: String(r.status) });
     if (r.position !== b.position) changes.push({ field: "Position", from: b.position, to: String(r.position) });
-    if (r.resume_name !== b.resume_name) changes.push({ field: "Resume", from: b.resume_name ?? "–", to: String(r.resume_name) });
     if (!changes.length) return { status: "failed", detail: "Nothing changes." };
     // Edits are always confirmed, whatever the confidence.
     return { status: "confirm", title: `Update ${r.company} application?`, changes, tool: "apply_application_update", resolved: r };
@@ -2164,7 +2160,7 @@ const logCallback: ToolDef = {
     };
     // No application for this company: offer to add one. Nothing is created automatically.
     if ((out as { has_application?: boolean }).has_application === false) {
-      const draft: Resolved = { company: String(row.company), position: null, applied_date: null, status: null, resume_name: null };
+      const draft: Resolved = { company: String(row.company), position: null, applied_date: null, status: null };
       saved.offer = { tool: "add_application", resolved: draft, title: `No application for ${row.company} yet. Add one?`, missing: missingAppFields(draft) };
     }
     return saved;

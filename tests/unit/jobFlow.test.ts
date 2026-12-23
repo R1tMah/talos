@@ -40,11 +40,11 @@ describe("hrefs", () => {
   });
 });
 
-const app: JobDetails = { company: "MongoDB", position: "SWE", date: "2026-12-08", status: "Applied", resume: null, link: "" };
+const app: JobDetails = { company: "MongoDB", position: "SWE", date: "2026-12-08", status: "Applied", resumeName: null, link: "" };
 
 describe("jobWrites", () => {
-  it("nothing changed, nothing written", () => expect(jobWrites(app, { ...app, resume: "" })).toEqual({ details: false, link: false }));
-  it.each(["company", "position", "date", "status", "resume"] as const)("%s is update_application's", (k) => {
+  it("nothing changed, nothing written", () => expect(jobWrites(app, { ...app })).toEqual({ details: false, link: false }));
+  it.each(["company", "position", "date", "status"] as const)("%s is update_application's", (k) => {
     expect(jobWrites(app, { ...app, [k]: "x" })).toEqual({ details: true, link: false });
   });
   it("the link alone is set_application_link's", () => expect(jobWrites(app, { ...app, link: "https://x.com" })).toEqual({ details: false, link: true }));
@@ -103,6 +103,13 @@ describe("jobsApi.edit", () => {
     });
     expect(announceWrite).toHaveBeenCalledTimes(1);
     expect(announceWrite).toHaveBeenCalledWith("applications", { row: { id: "p1", posting_url: "https://x.com" }, action_id: "a2", action_ids: ["a1", "a2"] });
+  });
+
+  it("the resume name, no longer edited, goes back as the row had it, so saving doesn't clear it", async () => {
+    rpc.mockResolvedValue(saved({ id: "p1" }, "a1"));
+    const before = { ...app, resumeName: "cv-2024.pdf" };
+    await jobsApi.edit({ kind: "application", id: "p1" }, before, { ...before, status: "Interview", resumeName: null });
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_status: "Interview", p_resume_name: "cv-2024.pdf" });
   });
 
   it("only the link: one write", async () => {

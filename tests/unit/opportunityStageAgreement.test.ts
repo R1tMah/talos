@@ -55,7 +55,7 @@ const toApply: ToApplyRow[] = [
 ];
 
 const rows: OpportunityRow[] = opportunitiesFrom({ applications, toApply, statuses: STATUSES, stages: STAGES })
-  .map((o) => ({ ...o, resume: null, created: "" }));
+  .map((o) => ({ ...o, resumeName: null, created: "" }));
 const label = (o: OpportunityRow) => OPPORTUNITY_GROUPS.find((g) => g.key === groupOf(o.stage))!.label;
 
 describe("an opportunity's stage on the list, the pipeline and its own page", () => {

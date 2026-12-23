@@ -134,7 +134,7 @@ function retense(name: string, input: Record<string, unknown>, text: string): Ca
   if (name === "plan_application" && applyTense(text, input.company) === "done") {
     return {
       name: "add_application",
-      input: { company: input.company, position: input.position ?? null, applied_days_ago: null, status: null, resume_name: null, confidence },
+      input: { company: input.company, position: input.position ?? null, applied_days_ago: null, status: null, confidence },
     };
   }
   // "add a long term reminder to ..." is always long-term, whatever the model picked.

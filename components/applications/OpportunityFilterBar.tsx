@@ -35,7 +35,7 @@ export function OpportunityFilterBar({ filter, onChange, view, organizations }: 
         <input
           className="input"
           type="search"
-          placeholder={filter.jd ? "Search everything, job descriptions too" : "Search organization, role, status or resume"}
+          placeholder={filter.jd ? "Search everything, job descriptions too" : "Search organization, role or status"}
           aria-label="Search opportunities"
           value={filter.q}
           onChange={(e) => set({ q: e.target.value })}

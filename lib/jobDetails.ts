@@ -1,12 +1,13 @@
 import type { JobTarget } from "./resumeData";
 
-/** What the job page's Edit sheet edits. Reminders have no status or resume (null). */
+/** What the job page's Edit sheet edits. Reminders have no status (null). */
 export interface JobDetails {
   company: string;
   position: string;
   date: string;
   status: string | null;
-  resume: string | null;
+  /** Not edited: carried so saving the sheet keeps it (see JobTarget.resumeName). */
+  resumeName: string | null;
   link: string;
 }
 
@@ -15,6 +16,6 @@ export const jobDetails = (t: JobTarget): JobDetails => ({
   position: t.position,
   date: t.date ?? "",
   status: t.status,
-  resume: t.resume,
+  resumeName: t.resumeName,
   link: t.postingUrl,
 });

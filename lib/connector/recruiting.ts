@@ -73,7 +73,7 @@ const addApplication: ConnectorTool = {
     "Record a job application the owner has already sent ('applied to Stripe for SWE today'). Not for one they plan to send: that's a to-apply reminder. " +
     "company and position as the owner wrote them (position defaults to SWE, status to Applied, as in TALOS chat). " +
     "applied_date only when they named a day: turn 'yesterday' into YYYY-MM-DD by the 4am logical day; leave out for today. " +
-    "resume_name only if they named the file. If the company and role are on the to-apply list, that entry is checked off. " +
+    "If the company and role are on the to-apply list, that entry is checked off. " +
     "source_text is every message the owner sent about it, exactly as written. Returns saved (with a receipt), needs_input (ask its question; " +
     "call again with confirmed true and the question's confirm_token only if they say yes), or refused (say why). Never say it was saved unless the result is saved.",
   annotations: { readOnlyHint: false, destructiveHint: false },
@@ -86,7 +86,6 @@ const addApplication: ConnectorTool = {
       position: { type: "string", description: "The role, as the owner wrote it. Leave out if they didn't say (SWE)." },
       applied_date: { type: "string", description: "YYYY-MM-DD, only when the owner named a day. Leave out for today." },
       status: { type: "string", description: "Only if the owner said one: one of their statuses (Applied, OA Stage, Interview, Offer, Rejected to start; they can rename these and add their own, and an unknown one is refused with the list). Defaults to Applied." },
-      resume_name: { type: "string", description: "The resume file name, exactly as the owner wrote it. Leave out if not said." },
       confirmed: { type: "boolean", description: "True only after the owner said yes to a question this tool asked." },
       confirm_token: CONFIRM_TOKEN_PROP,
       source_text: { type: "string", description: "Every message the owner sent about this, exactly as written, in order, one per line." },
@@ -105,11 +104,6 @@ const addApplication: ConnectorTool = {
     const applied = appliedStatus(statuses);
     const status = statusArg(input.status, text, statuses) ?? applied;
     if (isOutcome(status)) return status;
-    let resume: string | null = null;
-    if (str(input.resume_name)) {
-      resume = ownWords(str(input.resume_name)!, text);
-      if (!resume) return notInText("resume name", str(input.resume_name)!);
-    }
 
     const { today } = await ownerDay(db, now);
     const date = dayArg(input.applied_date, today, 365, 0, "applied_date");
@@ -150,15 +144,15 @@ const addApplication: ConnectorTool = {
     if (questions.length && reminder) questions.push(`It checks off "apply to ${reminder.company} ${reminder.position}" on the to-apply list.`);
     const checkOff = reminder ? `It checks off "apply to ${reminder.company} ${reminder.position}" on the to-apply list. ` : "";
     const gate = confirmGate(input, "add_application", questions.length ? `${questions.join(" ")} Save ${company} ${position} anyway?` : null, {
-      company, position, date, status, resume, duplicate: same?.id ?? null, checks_off: reminder?.id ?? null, closes: closes.map((r) => r.id).sort(),
+      company, position, date, status, duplicate: same?.id ?? null, checks_off: reminder?.id ?? null, closes: closes.map((r) => r.id).sort(),
     }, `${checkOff}Save ${company} ${position} (${status}), applied ${dayLabel(date)}?`);
     if (gate) return gate;
 
-    let out = reminder ? await applyReminder(db, { id: reminder.id!, date, resume_name: resume }, ADD_APPLICATION_TOOL) : null;
+    let out = reminder ? await applyReminder(db, { id: reminder.id!, date }, ADD_APPLICATION_TOOL) : null;
     const checkedOff = out?.status === "saved" && !!out.row;
     // The entry closed meanwhile (or there's none): record it normally.
     if (!checkedOff) {
-      out = await saveApplication(db, { company, position, applied_date: date, status, resume_name: resume }, ADD_APPLICATION_TOOL);
+      out = await saveApplication(db, { company, position, applied_date: date, status }, ADD_APPLICATION_TOOL);
     }
     if (out?.status !== "saved" || !out.row) throw new Error("save_application failed");
     const row = out.row;
@@ -179,7 +173,6 @@ const addApplication: ConnectorTool = {
         position: String(row.position),
         status: String(row.status),
         applied_date: day,
-        resume_name: (row.resume_name as string | null) ?? null,
         checked_off_reminder: checkedOff ? reminder!.id : null,
       },
     };

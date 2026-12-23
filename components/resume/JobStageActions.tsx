@@ -29,7 +29,7 @@ export function JobStageActions({ job, detail, statuses, onEdit }: {
 
   const save = async (status: string) => {
     if (status === job.status || !job.date) return;
-    const r = await applicationsApi.update(job.id, { company: job.company, position: job.position, date: job.date, status, resume: job.resume });
+    const r = await applicationsApi.update(job.id, { company: job.company, position: job.position, date: job.date, status, resumeName: job.resumeName });
     if (r.status !== "saved") return showToast({ text: "Failed", tone: "error" });
     dataChanged();
   };

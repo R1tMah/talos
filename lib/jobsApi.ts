@@ -91,7 +91,7 @@ export const jobsApi = {
     if (need.details) {
       const res = await db.rpc("update_application", {
         p_id: target.id, p_company: after.company, p_position: after.position, p_applied_date: after.date,
-        p_status: after.status ?? "", p_resume_name: (after.resume || null) as string,
+        p_status: after.status ?? "", p_resume_name: before.resumeName as string,
       });
       last = result(res, "application");
       if (last.status === "saved") done.push(res.data as { row?: Json; action_id?: string | null });

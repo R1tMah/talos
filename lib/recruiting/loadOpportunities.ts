@@ -57,7 +57,7 @@ export async function loadOpportunities(): Promise<LoadedOpportunities | null> {
       const app = o.applicationId ? apps.get(o.applicationId) : undefined;
       return {
         ...o,
-        resume: app?.resume_name ?? null,
+        resumeName: app?.resume_name ?? null,
         created: app?.created_at ?? toApplyById.get(o.toApplyId!)?.created_at ?? "",
       };
     }),

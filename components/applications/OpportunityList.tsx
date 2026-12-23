@@ -47,7 +47,7 @@ export function OpportunityList({ rows, counts, statuses, attachments, onGroup, 
           render: (o) => <span className="faint" title={o.appliedOn ? "Applied" : "Saved"}>{fmtDay(o.appliedOn ?? o.capturedOn)}</span>,
         },
         {
-          key: "company", label: "Company", width: "1fr",
+          key: "company", label: "Organization", width: "1fr",
           render: (o) => (
             <>
               <div style={{ display: "flex", alignItems: "center", minWidth: 0 }}>

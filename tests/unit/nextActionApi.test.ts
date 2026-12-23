@@ -4,7 +4,16 @@ import { afterEach, expect, it, vi } from "vitest";
 type Call = [string, Record<string, unknown>];
 let replies: Record<string, { data: unknown; error: unknown }> = {};
 const rpc = vi.fn(async (fn: string, _args: Record<string, unknown>) => replies[fn] ?? { data: null, error: { code: "x" } });
-vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({ rpc }) }));
+// Like supabase-js, rpc needs its client as `this`: an unbound call throws, as it did in the browser.
+vi.mock("@/utils/supabase/client", () => ({
+  createClient: () => ({
+    marker: true,
+    rpc(this: { marker?: boolean } | undefined, fn: string, args: Record<string, unknown>) {
+      if (!this?.marker) throw new TypeError("Cannot read properties of undefined (reading 'rest')");
+      return rpc(fn, args);
+    },
+  }),
+}));
 
 const { nextActionApi } = await import("@/lib/recruiting/nextActionApi");
 const { onToast } = await import("@/lib/undo");

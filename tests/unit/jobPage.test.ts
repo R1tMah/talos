@@ -6,10 +6,13 @@ import { afterEach, expect, it, vi } from "vitest";
 // A stand-in database: each query records its table and filters, and resolves to what `answer` gives.
 type Query = { table: string; filters: Record<string, unknown>; single: boolean };
 let answer: (q: Query) => { data: unknown; error: unknown } = () => ({ data: [], error: null });
+// get_opportunity_details (9b-capture's migration): absent unless a test says otherwise.
+let details: () => { data: unknown; error: unknown } = () => ({ data: null, error: { code: "PGRST202" } });
 const query = (table: string) => {
   const q: Query = { table, filters: {}, single: false };
   const b: Record<string, unknown> = {};
-  for (const m of ["select", "order", "limit", "is", "gte", "lte", "in", "not", "gt"]) b[m] = () => b;
+  for (const m of ["select", "order", "limit", "gte", "lte", "in", "not", "gt"]) b[m] = () => b;
+  b.is = (k: string, v: unknown) => ((q.filters[`${k} is`] = v), b);
   b.eq = (k: string, v: unknown) => ((q.filters[k] = v), b);
   b.maybeSingle = b.single = () => ((q.single = true), b);
   b.then = (ok: (v: unknown) => unknown, bad: (e: unknown) => unknown) => Promise.resolve(answer(q)).then(ok, bad);
@@ -17,11 +20,15 @@ const query = (table: string) => {
 };
 const client = {
   from: query,
-  rpc: async (fn: string) => (fn === "list_resume_files" || fn === "list_job_attachments" ? { data: [], error: null } : { data: null, error: null }),
+  rpc: async (fn: string) =>
+    fn === "get_opportunity_details" ? details()
+    : fn === "list_resume_files" || fn === "list_job_attachments" ? { data: [], error: null }
+    : { data: null, error: null },
   auth: { getClaims: async () => ({ data: null }), getSession: async () => ({ data: { session: null } }) },
 };
 vi.mock("@/utils/supabase/client", () => ({ createClient: () => client }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, push() {} }) }));
 vi.mock("next/link", async () => {
   const { createElement } = await import("react");
   return { default: ({ href, children, ...rest }: { href: string; children: unknown }) => createElement("a", { href, ...rest }, children as never) };
@@ -65,10 +72,10 @@ afterEach(async () => {
   cleanup = null;
 });
 
-async function render() {
+async function render(kind: "application" | "reminder" = "application", id = "app1") {
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
-  await act(async () => root.render(createElement(JobPage, { kind: "application", id: "app1" })));
+  await act(async () => root.render(createElement(JobPage, { kind, id })));
   await act(async () => new Promise((r) => setTimeout(r, 0)));
   cleanup = async () => {
     await act(async () => root.unmount());
@@ -88,7 +95,7 @@ it("reads top to bottom: where it stands, next action, events, history, then the
   const text = page.textContent!;
   // The user's own status as typed; a custom status with no stage yet says so plainly.
   expect(text).toContain("Interview 2");
-  expect(text).toContain("No stage set for this status");
+  expect(text).toContain("Unclassified · no stage set for this status");
   expect(text).toContain("Saved on Nov 28, 2026 · Applied on Dec 2, 2026");
   expect(text).toContain("Send references to Ana");
   expect(text).toContain("Due Dec 29, 2026");
@@ -106,4 +113,66 @@ it("a failed stage read offers Retry and hides the next action rather than invit
   expect(page.textContent).toContain("Couldn’t load its stage and history.");
   expect(page.querySelector('section[aria-label="Next action"]')).toBeNull();
   expect([...page.querySelectorAll("button")].some((b) => b.textContent === "Retry")).toBe(true);
+});
+
+const header = (page: HTMLElement) => page.querySelector('section[aria-label="Where it stands"]')!.textContent!;
+
+it("shows location and employment type when given, and nothing on a database without them", async () => {
+  answer = db;
+  details = () => ({ data: { location: "Springfield, IL", employment_type: "Part-time" }, error: null });
+  expect(header(await render())).toContain("Springfield, IL · Part-time");
+  await cleanup!();
+
+  details = () => ({ data: { location: null, employment_type: "Internship" }, error: null });
+  const one = header(await render());
+  expect(one).toContain("Internship");
+  expect(one).not.toContain(" · Internship");
+  await cleanup!();
+
+  details = () => ({ data: null, error: { code: "PGRST202" } });
+  expect(header(await render())).not.toMatch(/location|Try again/i);
+});
+
+it("a failed location read offers a quiet retry that brings the values in", async () => {
+  answer = db;
+  details = () => ({ data: null, error: { code: "500" } });
+  const page = await render();
+  expect(header(page)).toContain("Couldn’t load location and employment type.");
+  details = () => ({ data: { location: "Remote", employment_type: null }, error: null });
+  const retry = [...page.querySelectorAll("button")].find((b) => b.textContent === "Try again")!;
+  await act(async () => retry.click());
+  await act(async () => new Promise((r) => setTimeout(r, 0)));
+  expect(header(page)).toContain("Remote");
+  expect(header(page)).not.toContain("Couldn’t load location");
+});
+
+it("deleting an application that began as a saved role says it goes back to Saved, as the list does", async () => {
+  answer = db;
+  const page = await render();
+  const del = [...page.querySelectorAll("button")].find((b) => b.textContent === "Delete application")!;
+  await act(async () => del.click());
+  expect(document.body.querySelector(".sheet")!.textContent).toContain("Northwind Clinic · Charge Nurse goes back to Saved");
+  await act(async () => [...document.body.querySelectorAll<HTMLButtonElement>(".sheet button")].find((b) => b.textContent === "Cancel")!.click());
+});
+
+it("an old to-apply link goes to its application, even after that saved role was removed", async () => {
+  const toApply = (deleted_at: string | null, app: { deleted_at: string | null } | null) => (q: Query) =>
+    q.table === "application_reminders" && q.filters.id === "ta1"
+      ? deleted_at && "deleted_at is" in q.filters ? { data: null, error: null } : { data: { id: "ta1", company: "City Library", position: "Library Assistant", noted_date: "2026-12-01", deleted_at, application_id: app ? "app1" : null,
+          posting_url: null, job_description: null, job_description_updated_at: null, applications: app }, error: null }
+      : db(q);
+  replace.mockClear();
+  answer = toApply("2026-12-05T00:00:00Z", { deleted_at: null });
+  await render("reminder", "ta1");
+  expect(replace).toHaveBeenCalledWith("/tabs/applications/app1");
+  await cleanup!();
+
+  replace.mockClear();
+  answer = toApply("2026-12-05T00:00:00Z", null);
+  expect((await render("reminder", "ta1")).textContent).toContain("Not found");
+  expect(replace).not.toHaveBeenCalled();
+  await cleanup!();
+
+  answer = toApply("2026-12-05T00:00:00Z", { deleted_at: "2026-12-06T00:00:00Z" });
+  expect((await render("reminder", "ta1")).textContent).toContain("Not found");
 });

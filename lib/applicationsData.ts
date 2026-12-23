@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Database, Json } from "./database.types";
-import { announceWrite, useDataChanged } from "./undo";
+import { announceWrite } from "./undo";
 import { toHM } from "./date";
 import { pageAll } from "./pageAll";
 
@@ -43,26 +42,6 @@ export async function loadApplications(): Promise<AppEntry[] | null> {
     .order("applied_date", { ascending: false })
     .order("created_at", { ascending: false });
   return res.error ? null : res.data.map(toEntry);
-}
-
-/** All live applications, newest first. Call `reload` after a write. */
-export function useApplicationsData() {
-  const [data, setData] = useState<AppEntry[] | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  const reload = useCallback(async () => {
-    const d = await loadApplications();
-    setFailed(!d);
-    if (d) setData(d);
-  }, []);
-
-  useDataChanged(reload);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
-
-  return { data, failed, reload };
 }
 
 /**

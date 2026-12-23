@@ -5,6 +5,7 @@ import { fmtFullDay } from "@/lib/date";
 import { linkHost } from "@/lib/linkHost";
 import type { OpportunityDetail } from "@/lib/recruiting/useOpportunityDetail";
 import { stageWords } from "@/lib/recruiting/stageWords";
+import { LocationAndType } from "./LocationAndType";
 import type { JobTarget } from "@/lib/resumeData";
 import type { ListRow } from "@/lib/ownerLists";
 import { statusColor } from "@/lib/statusColor";
@@ -27,7 +28,7 @@ export function JobHeader({ job, detail, statuses }: { job: JobTarget; detail: O
       {detail && <span className={s.stage}>{stageWords(detail.stage, detail.closureReason)}</span>}
       {dates.length > 0 && <span className="cell-sub">{dates.join(" · ")}</span>}
       {job.resume && <span className="cell-sub">Resume: {job.resume}</span>}
-      {/* Location and employment type go here once 9b-capture's loadOpportunityDetails lands. */}
+      <LocationAndType recordId={job.id} />
       {job.postingUrl && (
         <a className={s.link} href={job.postingUrl} target="_blank" rel="noopener noreferrer">
           {linkHost(job.postingUrl)}

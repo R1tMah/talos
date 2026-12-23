@@ -77,3 +77,13 @@ it("stage words stay profession-neutral", () => {
   for (const r of ["rejected", "withdrawn", "accepted", "no_response"] as const) all.push(stageWords("closed", r));
   expect(all.join(" ")).not.toMatch(/\bOA\b|leetcode|online assessment|coding/i);
 });
+
+it("a closure reason reads the same on the job page, in the stage picker and in Closed's counts", async () => {
+  const { STAGE_OPTIONS } = await import("@/lib/recruiting/STAGE_OPTIONS");
+  const { CLOSURE_LABELS } = await import("@/lib/recruiting/CLOSURE_LABELS");
+  for (const r of ["rejected", "withdrawn", "accepted", "no_response"] as const) {
+    const word = CLOSURE_LABELS[r].toLowerCase();
+    expect(stageWords("closed", r)).toBe(`Closed · ${word}`);
+    expect(STAGE_OPTIONS.find((o) => o.closureReason === r)!.label).toBe(`Closed — ${word}`);
+  }
+});

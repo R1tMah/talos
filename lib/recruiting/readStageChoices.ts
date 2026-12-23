@@ -1,5 +1,6 @@
 import { createClient } from "@/utils/supabase/client";
 import type { StageRow } from "../opportunity/OpportunityV1";
+import { isMissingDbObject } from "./isMissingDbObject";
 
 /**
  * The user's stage choices, every row (cleared and removed ones too, as the adapter expects).
@@ -9,6 +10,6 @@ import type { StageRow } from "../opportunity/OpportunityV1";
  */
 export async function readStageChoices(): Promise<{ choices: StageRow[]; available: boolean } | null> {
   const { data, error } = await createClient().from("application_status_stages").select("status_id, stage, closure_reason, deleted_at");
-  if (error) return error.code === "PGRST205" || error.code === "42P01" ? { choices: [], available: false } : null;
+  if (error) return isMissingDbObject(error) ? { choices: [], available: false } : null;
   return data ? { choices: data, available: true } : null;
 }

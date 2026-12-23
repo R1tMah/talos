@@ -22,7 +22,7 @@ const LIST = "/tabs/applications";
 type DetailsLoad = Awaited<ReturnType<typeof loadOpportunityDetails>> | { status: "loading" };
 
 /**
- * Everything about a job but its job description, from its page: company, position, date,
+ * Everything about a job but its job description, from its page: organization, role, date,
  * link, location and employment type, and for an application its status and resume. Delete
  * removes an application or dismisses a to-apply item, with Undo. Location and employment type
  * live in opportunity_details: on a database without it they're left out, and when they fail
@@ -54,8 +54,8 @@ export function JobDetailsSheet({ target, onClose }: { target: JobTarget; onClos
   const shown = details.status === "ready" ? details.details : null;
 
   const fields: Field[] = [
-    { name: "company", label: "Company" },
-    { name: "position", label: "Position" },
+    { name: "company", label: "Organization" },
+    { name: "position", label: "Role" },
     ...(app ? [ownerListField("status", statuses, { name: "status", label: "Status" })] : []),
     { name: "date", label: app ? "Date applied" : "Date noted", type: "date" },
     { name: "link", label: "Link", placeholder: "Optional", full: true },
@@ -86,8 +86,8 @@ export function JobDetailsSheet({ target, onClose }: { target: JobTarget; onClos
       }
       confirmDelete
       validate={(v) => {
-        if (!String(v.company ?? "")) return "Company is required.";
-        if (!String(v.position ?? "")) return "Position is required.";
+        if (!String(v.company ?? "")) return "Organization is required.";
+        if (!String(v.position ?? "")) return "Role is required.";
         if (!v.date) return "Date is required.";
         if (String(v.location ?? "").length > 200) return "Location is over 200 characters.";
         if (String(v.employmentType ?? "").length > 100) return "Employment type is over 100 characters.";

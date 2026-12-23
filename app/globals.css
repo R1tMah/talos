@@ -1418,7 +1418,7 @@ html.kb-open .tabbar {
 }
 
 /* The status editor: each status's stage on its own line under its name and buttons. */
-.status-row {
+.status-list-row {
   flex-wrap: wrap;
   padding-block: var(--s-2);
 }

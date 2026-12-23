@@ -91,7 +91,7 @@ export function OwnerListSheet({ kind, list, onClose }: { kind: ListKind; list: 
       )}
       <div className="card list" aria-label={text.title}>
         {live.map((c, i) => (
-          <div key={c.id} className={kind === "status" ? "row status-row" : "row"} style={{ gap: "var(--s-2)" }}>
+          <div key={c.id} className={kind === "status" ? "row status-list-row" : "row"} style={{ gap: "var(--s-2)" }}>
             {renaming?.id === c.id ? (
               <>
                 <input

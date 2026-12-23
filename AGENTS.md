@@ -49,6 +49,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   (no changes but untracked `node_modules`), nothing is running in it, and `staging` has no
   commits of its own, run `git merge --ff-only origin/staging` there. Otherwise leave it and tell
   the owner.
+- **After pushing `origin/prestaging` from a temporary worktree, fast-forward local
+  `prestaging`.** A push from a detached or temporary checkout moves GitHub but not the local
+  branch, so the next session that merges into local `prestaging` starts from a stale tip, and
+  a push in between splits the two (then `npm run promote` stops). Find where `prestaging` is
+  checked out with `git worktree list`. If that worktree is clean (no changes but untracked
+  `node_modules`), nothing is running in it, and local `prestaging` has no unpushed commits, run
+  `git merge --ff-only origin/prestaging` there. Otherwise leave it and tell the owner. Before
+  merging into local `prestaging`, fast-forward it from `origin/prestaging` the same way.
 - **Local prestaging pushes have standing approval.** That
   approval covers only pushing local `prestaging` to `origin/prestaging`. Ask before every
   other `git push` and before running `npm run promote`, `npm run ship`, or `npx supabase db push`.

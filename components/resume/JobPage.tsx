@@ -1,33 +1,36 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { LoadFailed } from "@/components/LoadFailed";
 import { PageSkeleton } from "@/components/Skeleton";
-import { ScreenHeader, StatusPill } from "@/components/ui";
-import { MarkApplied } from "@/components/MarkApplied";
-import { fmtDay } from "@/lib/date";
-import { linkHost } from "@/lib/linkHost";
+import { ScreenHeader } from "@/components/ui";
+import { useOpportunityDetail } from "@/lib/recruiting/useOpportunityDetail";
 import { useJobTarget, type JobTarget } from "@/lib/resumeData";
-import { statusColor } from "@/lib/statusColor";
-import { tailorHref } from "@/lib/tailorHref";
 import { useOwnerList } from "@/lib/useOwnerList";
-import { CopyPrompt } from "./CopyPrompt";
 import { JobAttachmentsSection } from "./JobAttachments";
 import { JobDescriptionEditor, JobDescriptionSection } from "./JobDescription";
 import { JobDetailsSheet } from "./JobDetailsSheet";
+import { JobEventsSection } from "./JobEventsSection";
+import { JobHeader } from "./JobHeader";
+import { JobStageActions } from "./JobStageActions";
+import { NextActionSection } from "./NextActionSection";
+import { RemoveJobButton } from "./RemoveJobButton";
 import { ResumeFilesSection } from "./ResumeFiles";
+import { ResumeToolsSection } from "./ResumeToolsSection";
+import { StatusHistorySection } from "./StatusHistorySection";
 import s from "./resume.module.css";
 
 const LIST = "/tabs/applications";
 
 /**
- * One application or "to apply" item: its details (Edit changes any of them), Tailor resume,
- * the job description, Copy as prompt, resume files and attachments. A to-apply item's files
- * and attachments move to the application when it's marked applied. Works on a phone.
+ * One opportunity, saved or applied: where it stands and what to do next first, then what
+ * happened, then the posting and materials, with resume tools folded away at the end. A
+ * to-apply item's files and attachments move to the application when it's marked applied.
  */
 export function JobPage({ kind, id }: { kind: JobTarget["kind"]; id: string }) {
   const { data, state, reload } = useJobTarget(kind, id);
+  const detail = useOpportunityDetail(data);
   const [editing, setEditing] = useState(false);
   const [details, setDetails] = useState(false);
   const { list: statuses } = useOwnerList("status");
@@ -42,8 +45,8 @@ export function JobPage({ kind, id }: { kind: JobTarget["kind"]; id: string }) {
   if (state === "missing" || state === "failed") {
     return (
       <main className="screen">
-        <ScreenHeader title={kind === "application" ? "Application" : "To apply"} back={LIST} />
-        <p className="faint">{state === "missing" ? "Not found." : "Failed."}</p>
+        <ScreenHeader title={kind === "application" ? "Application" : "Saved role"} back={LIST} />
+        {state === "missing" ? <p className="faint">Not found. It may have been deleted.</p> : <LoadFailed onRetry={reload} />}
       </main>
     );
   }
@@ -54,40 +57,24 @@ export function JobPage({ kind, id }: { kind: JobTarget["kind"]; id: string }) {
   return (
     <main className="screen">
       <ScreenHeader title={data.company} back={LIST} />
-      <section className={`card pad ${s.section}`} aria-label="Job">
-        <div className={s.head}>
-          <span style={{ minWidth: 0 }}>
-            <span className="cell-main">{data.position}</span>
-            <span className="cell-sub" style={{ display: "block" }}>
-              {kind === "application" ? `Applied ${data.date ? fmtDay(data.date) : ""}` : `To apply · noted ${data.date ? fmtDay(data.date) : ""}`}
-              {data.resume ? ` · ${data.resume}` : ""}
-            </span>
-          </span>
-          {data.status && <StatusPill status={data.status} color={statusColor(statuses, data.status)} />}
-        </div>
-        {data.postingUrl && (
-          <a className={s.link} href={data.postingUrl} target="_blank" rel="noopener noreferrer">
-            {linkHost(data.postingUrl)}
-          </a>
-        )}
-        <div className={s.actions}>
-          <Link className="btn btn-sm btn-primary" href={tailorHref(data)}>
-            Tailor resume
-          </Link>
-          {/* Once applied, the page follows the item to its application (appliedAs above). */}
-          {kind === "reminder" && <MarkApplied item={data} />}
-          <button type="button" className="btn btn-sm" onClick={() => setDetails(true)}>
-            Edit
-          </button>
-        </div>
+      <section className={`card pad ${s.section}`} aria-label="Where it stands">
+        <JobHeader job={data} detail={detail.data} statuses={statuses} />
+        {detail.failed && <LoadFailed message="Couldn’t load its stage and history." onRetry={detail.reload} />}
+        <JobStageActions job={data} detail={detail.data} statuses={statuses} onEdit={() => setDetails(true)} />
       </section>
       {details && <JobDetailsSheet target={data} onClose={() => setDetails(false)} />}
 
+      {/* Not while its link is unknown: "None set" there would invite a second next action. */}
+      {!detail.failed && <NextActionSection job={data} reminderId={detail.data ? detail.data.nextActionId : undefined} />}
+      {kind === "application" && <JobEventsSection applicationId={data.id} />}
+      {detail.data && <StatusHistorySection history={detail.data.history} />}
+
       <JobDescriptionSection target={data} onEdit={() => setEditing(true)} />
-      {/* Near the top: the quick place for an interview packet, a photo, a note or a link. */}
+      {/* Contacts (9E) go here, between the posting and the materials. */}
       <JobAttachmentsSection owner={data} />
-      <CopyPrompt target={data} />
       <ResumeFilesSection owner={data} />
+      <ResumeToolsSection job={data} />
+      <RemoveJobButton job={data} />
     </main>
   );
 }

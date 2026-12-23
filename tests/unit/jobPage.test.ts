@@ -1,0 +1,109 @@
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+
+// A stand-in database: each query records its table and filters, and resolves to what `answer` gives.
+type Query = { table: string; filters: Record<string, unknown>; single: boolean };
+let answer: (q: Query) => { data: unknown; error: unknown } = () => ({ data: [], error: null });
+const query = (table: string) => {
+  const q: Query = { table, filters: {}, single: false };
+  const b: Record<string, unknown> = {};
+  for (const m of ["select", "order", "limit", "is", "gte", "lte", "in", "not", "gt"]) b[m] = () => b;
+  b.eq = (k: string, v: unknown) => ((q.filters[k] = v), b);
+  b.maybeSingle = b.single = () => ((q.single = true), b);
+  b.then = (ok: (v: unknown) => unknown, bad: (e: unknown) => unknown) => Promise.resolve(answer(q)).then(ok, bad);
+  return b;
+};
+const client = {
+  from: query,
+  rpc: async (fn: string) => (fn === "list_resume_files" || fn === "list_job_attachments" ? { data: [], error: null } : { data: null, error: null }),
+  auth: { getClaims: async () => ({ data: null }), getSession: async () => ({ data: { session: null } }) },
+};
+vi.mock("@/utils/supabase/client", () => ({ createClient: () => client }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
+vi.mock("next/link", async () => {
+  const { createElement } = await import("react");
+  return { default: ({ href, children, ...rest }: { href: string; children: unknown }) => createElement("a", { href, ...rest }, children as never) };
+});
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const { JobPage } = await import("@/components/resume/JobPage");
+
+const APP = {
+  id: "app1", company: "Northwind Clinic", position: "Charge Nurse", status: "Interview 2", applied_date: "2026-12-02",
+  resume_name: null, posting_url: "https://jobs.example.org/123", job_description: "Lead the night shift.", job_description_updated_at: null, reminder_id: null,
+};
+const STATUSES = [
+  { id: "s1", name: "Applied", key: "applied", deleted_at: null },
+  { id: "s2", name: "Interview", key: "interview", deleted_at: null },
+  { id: "s3", name: "Interview 2", key: null, deleted_at: null },
+  { id: "s4", name: "Rejected", key: "rejected", deleted_at: null },
+];
+const ACTIONS = [
+  { created_at: "2026-12-02T15:00:00+00:00", tool: "manual", undone_at: null, before_status: null, after_status: "Applied" },
+  { created_at: "2026-12-08T15:00:00+00:00", tool: "manual", undone_at: null, before_status: "Applied", after_status: "Interview" },
+  { created_at: "2026-12-15T15:00:00+00:00", tool: "manual", undone_at: null, before_status: "Interview", after_status: "Interview 2" },
+];
+
+const db = (q: Query): { data: unknown; error: unknown } => {
+  if (q.table === "applications") return { data: APP, error: null };
+  if (q.table === "application_statuses") return { data: STATUSES, error: null };
+  // The 9A table isn't on the database yet: stages fall back to status keys.
+  if (q.table === "application_status_stages") return { data: null, error: { code: "PGRST205" } };
+  if (q.table === "application_reminders") return { data: { noted_date: "2026-11-28", reminder_id: "rem1" }, error: null };
+  if (q.table === "actions") return { data: q.filters.table_name === "applications" ? ACTIONS : [], error: null };
+  if (q.table === "reminders") return { data: { id: "rem1", body: "Send references to Ana", due_date: "2026-12-29", surface_date: null, done_at: null, deleted_at: null }, error: null };
+  if (q.table === "callbacks") return { data: [{ id: "cb1", logical_date: "2026-12-14", kind: "Interview", outcome: null }], error: null };
+  if (q.table === "settings") return { data: { resume_prompt: null }, error: null };
+  return { data: [], error: null };
+};
+
+let cleanup: (() => Promise<void>) | null = null;
+afterEach(async () => {
+  await cleanup?.();
+  cleanup = null;
+});
+
+async function render() {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  await act(async () => root.render(createElement(JobPage, { kind: "application", id: "app1" })));
+  await act(async () => new Promise((r) => setTimeout(r, 0)));
+  cleanup = async () => {
+    await act(async () => root.unmount());
+    container.remove();
+  };
+  return container;
+}
+
+it("reads top to bottom: where it stands, next action, events, history, then the posting and tools", async () => {
+  answer = db;
+  const page = await render();
+  const sections = [...page.querySelectorAll("section[aria-label], details > summary")].map((e) => e.getAttribute("aria-label") ?? e.textContent);
+  expect(sections.slice(0, 5)).toEqual(["Where it stands", "Next action", "Events", "Status history", "Job description"]);
+  expect(sections.slice(-3)).toEqual(["Resume tools", "Tailor resume", "Copy as prompt"]);
+  expect(page.querySelector("details")!.open).toBe(false);
+
+  const text = page.textContent!;
+  // The user's own status as typed; a custom status with no stage yet says so plainly.
+  expect(text).toContain("Interview 2");
+  expect(text).toContain("No stage set for this status");
+  expect(text).toContain("Saved on Nov 28, 2026 · Applied on Dec 2, 2026");
+  expect(text).toContain("Send references to Ana");
+  expect(text).toContain("Due Dec 29, 2026");
+  expect(page.querySelector('a[href="/tabs/callbacks/cb1"]')).not.toBeNull();
+  const history = [...page.querySelectorAll('section[aria-label="Status history"] li')].map((li) => li.textContent);
+  expect(history).toEqual(["Nov 28, 2026Saved", "Dec 2, 2026Applied", "Dec 8, 2026Applied → Interview", "Dec 15, 2026Interview → Interview 2"]);
+  // Tailor resume is tucked away, not the primary button.
+  expect(page.querySelector(".btn-primary")?.textContent).toBe("Change status");
+  expect(text).not.toMatch(/\bOA\b|LeetCode/);
+});
+
+it("a failed stage read offers Retry and hides the next action rather than inviting a second one", async () => {
+  answer = (q) => (q.table === "application_status_stages" ? { data: null, error: { code: "500" } } : db(q));
+  const page = await render();
+  expect(page.textContent).toContain("Couldn’t load its stage and history.");
+  expect(page.querySelector('section[aria-label="Next action"]')).toBeNull();
+  expect([...page.querySelectorAll("button")].some((b) => b.textContent === "Retry")).toBe(true);
+});

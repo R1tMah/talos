@@ -143,3 +143,12 @@ it("a failed location read offers a quiet retry that brings the values in", asyn
   expect(header(page)).toContain("Remote");
   expect(header(page)).not.toContain("Couldn’t load location");
 });
+
+it("deleting an application that began as a saved role says it goes back to Saved, as the list does", async () => {
+  answer = db;
+  const page = await render();
+  const del = [...page.querySelectorAll("button")].find((b) => b.textContent === "Delete application")!;
+  await act(async () => del.click());
+  expect(document.body.querySelector(".sheet")!.textContent).toContain("Northwind Clinic · Charge Nurse goes back to Saved");
+  await act(async () => [...document.body.querySelectorAll<HTMLButtonElement>(".sheet button")].find((b) => b.textContent === "Cancel")!.click());
+});

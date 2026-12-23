@@ -11,7 +11,8 @@ let details: () => { data: unknown; error: unknown } = () => ({ data: null, erro
 const query = (table: string) => {
   const q: Query = { table, filters: {}, single: false };
   const b: Record<string, unknown> = {};
-  for (const m of ["select", "order", "limit", "is", "gte", "lte", "in", "not", "gt"]) b[m] = () => b;
+  for (const m of ["select", "order", "limit", "gte", "lte", "in", "not", "gt"]) b[m] = () => b;
+  b.is = (k: string, v: unknown) => ((q.filters[`${k} is`] = v), b);
   b.eq = (k: string, v: unknown) => ((q.filters[k] = v), b);
   b.maybeSingle = b.single = () => ((q.single = true), b);
   b.then = (ok: (v: unknown) => unknown, bad: (e: unknown) => unknown) => Promise.resolve(answer(q)).then(ok, bad);
@@ -26,7 +27,8 @@ const client = {
   auth: { getClaims: async () => ({ data: null }), getSession: async () => ({ data: { session: null } }) },
 };
 vi.mock("@/utils/supabase/client", () => ({ createClient: () => client }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, push() {} }) }));
 vi.mock("next/link", async () => {
   const { createElement } = await import("react");
   return { default: ({ href, children, ...rest }: { href: string; children: unknown }) => createElement("a", { href, ...rest }, children as never) };
@@ -70,10 +72,10 @@ afterEach(async () => {
   cleanup = null;
 });
 
-async function render() {
+async function render(kind: "application" | "reminder" = "application", id = "app1") {
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
-  await act(async () => root.render(createElement(JobPage, { kind: "application", id: "app1" })));
+  await act(async () => root.render(createElement(JobPage, { kind, id })));
   await act(async () => new Promise((r) => setTimeout(r, 0)));
   cleanup = async () => {
     await act(async () => root.unmount());
@@ -151,4 +153,26 @@ it("deleting an application that began as a saved role says it goes back to Save
   await act(async () => del.click());
   expect(document.body.querySelector(".sheet")!.textContent).toContain("Northwind Clinic · Charge Nurse goes back to Saved");
   await act(async () => [...document.body.querySelectorAll<HTMLButtonElement>(".sheet button")].find((b) => b.textContent === "Cancel")!.click());
+});
+
+it("an old to-apply link goes to its application, even after that saved role was removed", async () => {
+  const toApply = (deleted_at: string | null, app: { deleted_at: string | null } | null) => (q: Query) =>
+    q.table === "application_reminders" && q.filters.id === "ta1"
+      ? deleted_at && "deleted_at is" in q.filters ? { data: null, error: null } : { data: { id: "ta1", company: "City Library", position: "Library Assistant", noted_date: "2026-12-01", deleted_at, application_id: app ? "app1" : null,
+          posting_url: null, job_description: null, job_description_updated_at: null, applications: app }, error: null }
+      : db(q);
+  replace.mockClear();
+  answer = toApply("2026-12-05T00:00:00Z", { deleted_at: null });
+  await render("reminder", "ta1");
+  expect(replace).toHaveBeenCalledWith("/tabs/applications/app1");
+  await cleanup!();
+
+  replace.mockClear();
+  answer = toApply("2026-12-05T00:00:00Z", null);
+  expect((await render("reminder", "ta1")).textContent).toContain("Not found");
+  expect(replace).not.toHaveBeenCalled();
+  await cleanup!();
+
+  answer = toApply("2026-12-05T00:00:00Z", { deleted_at: "2026-12-06T00:00:00Z" });
+  expect((await render("reminder", "ta1")).textContent).toContain("Not found");
 });

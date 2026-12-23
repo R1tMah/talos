@@ -87,11 +87,13 @@ export function useJobTarget(kind: JobTarget["kind"], id: string): Load<JobTarge
     } else {
       const { data: r, error } = await db.from("application_reminders")
         // Named foreign key: application_resumes links the two tables as well.
-        .select("id, company, position, noted_date, application_id, posting_url, job_description, job_description_updated_at, applications!application_reminders_application_id_fkey(deleted_at)")
-        .eq("id", id).is("deleted_at", null).maybeSingle();
+        .select("id, company, position, noted_date, deleted_at, application_id, posting_url, job_description, job_description_updated_at, applications!application_reminders_application_id_fkey(deleted_at)")
+        .eq("id", id).maybeSingle();
       if (error) return setState("failed");
-      if (!r) return setState("missing");
-      const app = r.applications as { deleted_at: string | null } | null;
+      const app = r?.applications as { deleted_at: string | null } | null;
+      // A removed to-apply row that was applied is still its opportunity's ID (contract §4): its
+      // old links go to the application, so only a removed row with no live application is gone.
+      if (!r || (r.deleted_at && !(app && !app.deleted_at))) return setState("missing");
       setData({
         kind, id: r.id, company: r.company, position: r.position, status: null, date: r.noted_date,
         jobDescription: r.job_description ?? "", jobDescriptionUpdatedAt: r.job_description_updated_at,

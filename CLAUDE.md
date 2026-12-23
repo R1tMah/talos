@@ -114,6 +114,40 @@ Next code.
   owner one checklist with direct staging screen links for the deployed commit, following the
   [talos-builder skill](.agents/skills/talos-builder/SKILL.md).
 
+## Reporting a build to the owner
+
+The owner usually hands over a brief and comes back to the last message. They read it to learn
+what changed and where to look. Lead with that, not with how the work went. This applies to
+every agent's last message after building: a builder run straight from a chat, or a
+coordinator reporting a merged branch.
+
+```markdown
+**What I built**
+One to three plain sentences on what the owner can now do or see, in the app's words
+(screens, buttons, fields), not the code's.
+
+**Try it**
+- [Screen name](http://localhost:3100/route): what to tap, and what should happen.
+
+**Needs you** (leave this out when nothing does)
+- <a decision, a migration that has to go to staging first, a part not built, a failed check>
+```
+
+- **Links go to the screen.** After the merge, use http://localhost:3100, which serves
+  `origin/prestaging` and picks up a push within about a minute. Before the merge, use the
+  worktree's port and say it isn't on prestaging yet. If the change needs a migration it won't
+  work on 3100 or any local port, so say so under **Needs you** and don't send a link that
+  breaks. A change with nothing on screen (a script, a cron, the database) gets one line
+  saying how it shows up, or that it doesn't.
+- **No noise.** Leave out test and type-check results, file and function names, branch names,
+  SHAs, commit lists and how the work went. Mention a check only when it failed or was
+  skipped, under **Needs you**, in one line. The full record stays in `.builder/progress.md`
+  and the git log, for when the owner asks.
+- **Plain words, short.** Aim for under 15 lines. Name things the way the owner sees them on
+  screen. If a term only makes sense in the code, rephrase it.
+- **Several branches at once:** one **What I built** line per change, then one **Try it** list
+  grouped by screen.
+
 ## Conventions
 
 - **Adding an export is three steps.** Write `lib/exports/<key>.ts`, one `defineExport({…})`

@@ -43,6 +43,10 @@ Every builder (Antigravity subagent or Claude Code session) MUST follow these ru
   - Copy the latest `public.undoable_table()` / `public.provision_user()` definitions from `supabase/migrations/` rather than rewriting from memory.
   - `npm run test:db` runs against production in a rolled-back transaction, so tests depending on unapplied migrations belong in `tests/db/*.sql` (documented as passing after migration push) and should be verified locally with `scripts/check-*.mjs` when `PGLITE_DIR` is available.
 - **Progress & handoff:** Keep `.builder/progress.md` updated with what is done, decisions made, checks run, and any blockers. Commit in small steps on `<name>`, never push or merge.
+- **Last message to the owner:** when the run ends, reply in the short format in
+  `CLAUDE.md` / `AGENTS.md` under "Reporting a build to the owner" (what you built, where to
+  try it, what needs them). Owner Verification below is the full record in `progress.md`, not
+  the chat reply.
 
 
 ### Owner Verification in `.builder/progress.md`
@@ -87,6 +91,9 @@ When builders finish:
 3. Follow AGENTS.md: integrate verified branches into local `prestaging` in dependency/migration order, check that migration timestamps are strictly increasing, and push to `origin/prestaging` under the standing approval.
 4. Follow AGENTS.md for migrations and approved `npm run promote` to staging. Only ship tested staging via separately approved `npm run ship`.
 5. Run `npm run cleanup` (ask the owner before passing `--remove` / `--delete-branches`).
+6. Tell the owner in the format under "Reporting a build to the owner" in `CLAUDE.md` /
+   `AGENTS.md`, with links to http://localhost:3100. Test results and branch details stay out
+   of that message unless something failed.
 
 ### Coordinator testing links and staging verification
 

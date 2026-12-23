@@ -1,44 +1,64 @@
 "use client";
 
-import { LoadFailed } from "@/components/LoadFailed";
-import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { useEffect, useMemo, useState } from "react";
-import { DataTable } from "@/components/DataTable";
 import { ApplicationsImport } from "@/components/ApplicationsImport";
-import { ApplyReminders } from "@/components/ApplyReminders";
+import { CardMenu } from "@/components/CardMenu";
 import { ExportButton } from "@/components/ExportButton";
 import { ExtensionOffer } from "@/components/ExtensionOffer";
-import { JdSearch } from "@/components/resume/JdSearch";
-import { AttachmentCount } from "@/components/resume/JobAttachments";
-import { useRouter } from "next/navigation";
 import { FormSheet } from "@/components/FormSheet";
+import { IconPlus } from "@/components/Icons";
+import { LoadFailed } from "@/components/LoadFailed";
+import { MarkAppliedSheet } from "@/components/MarkAppliedSheet";
 import { NewJobSheet } from "@/components/NewJobSheet";
 import { OwnerListSheet } from "@/components/OwnerListSheet";
 import { ownerListField } from "@/components/ownerListField";
+import { JdSearch } from "@/components/resume/JdSearch";
 import { PageSkeleton } from "@/components/Skeleton";
-import { SummaryStrip } from "@/components/StatCard";
-import { Fab, ScreenHeader, StatusPill } from "@/components/ui";
-import { applicationsApi, useApplicationsData, type AppEntry, type WriteResult } from "@/lib/applicationsData";
-import { shownStatuses } from "@/lib/applicationStatuses";
-import { fmtDay } from "@/lib/date";
-import { jobHref } from "@/lib/jobHref";
+import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
+import { Fab, ScreenHeader, Segmented } from "@/components/ui";
+import { applicationsApi } from "@/lib/applicationsData";
 import { useAttachmentCounts } from "@/lib/jobAttachmentsData";
-import { countBy } from "@/lib/stats";
-import { statusColor } from "@/lib/statusColor";
-import { useOwnerList } from "@/lib/useOwnerList";
+import { filterFromQuery } from "@/lib/recruiting/filterFromQuery";
+import { filterToQuery } from "@/lib/recruiting/filterToQuery";
+import { NO_FILTER } from "@/lib/recruiting/NO_FILTER";
+import { OPPORTUNITY_GROUPS } from "@/lib/recruiting/OPPORTUNITY_GROUPS";
+import type { OpportunityFilter } from "@/lib/recruiting/OpportunityFilter";
+import type { OpportunityRow } from "@/lib/recruiting/OpportunityRow";
+import { opportunityView } from "@/lib/recruiting/opportunityView";
+import { useApplicationsLayout } from "@/lib/recruiting/useApplicationsLayout";
+import { useOpportunities } from "@/lib/recruiting/useOpportunities";
+import { remindersApi } from "@/lib/remindersData";
+import { showToast } from "@/lib/undo";
+import { OpportunitiesEmpty } from "./applications/OpportunitiesEmpty";
+import { OpportunityFilterBar } from "./applications/OpportunityFilterBar";
+import { OpportunityList } from "./applications/OpportunityList";
+import { OpportunityPipeline } from "./applications/OpportunityPipeline";
+import { RemoveOpportunitySheet } from "./applications/RemoveOpportunitySheet";
+import css from "./applications/Opportunities.module.css";
 
+/**
+ * The Applications workspace: every opportunity, saved to closed, in one list (or pipeline),
+ * with one filter bar. Open ones by default; the filter lives in the URL, so a filtered view
+ * can be linked to.
+ */
 export function ApplicationsScreen() {
-  const { data, failed, reload } = useApplicationsData();
+  const { data, failed, reload } = useOpportunities();
   // The paperclip on rows with attachments; read again whenever the list reloads.
   const attachments = useAttachmentCounts(data);
-  const router = useRouter();
+  const [layout, setLayout] = useApplicationsLayout();
+  const [filter, setFilter] = useState<OpportunityFilter>(NO_FILTER);
   const [adding, setAdding] = useState(false);
-  // The status pill's quick change, so a status update needn't open the job.
-  const [restatus, setRestatus] = useState<AppEntry | null>(null);
+  const [applying, setApplying] = useState<OpportunityRow | null>(null);
+  const [restatus, setRestatus] = useState<OpportunityRow | null>(null);
+  const [removing, setRemoving] = useState<OpportunityRow | null>(null);
+  const [editStatuses, setEditStatuses] = useState(false);
+  const [importing, setImporting] = useState(false);
   // Watch's job postings link here with ?add=1&company=…&position=… to open the form prefilled.
   const [prefill, setPrefill] = useState<{ company?: string; position?: string }>({});
+
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
+    setFilter(filterFromQuery(q));
     if (q.get("add") !== "1") return;
     setPrefill({ company: q.get("company") ?? undefined, position: q.get("position") ?? undefined });
     setAdding(true);
@@ -46,33 +66,18 @@ export function ApplicationsScreen() {
     for (const k of ["add", "company", "position"]) q.delete(k);
     window.history.replaceState(null, "", `${window.location.pathname}${q.size ? `?${q}` : ""}`);
   }, []);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const { list: statusList } = useOwnerList("status");
-  const [editStatuses, setEditStatuses] = useState(false);
-  const [importing, setImporting] = useState(false);
 
-  const rows = useMemo(() => data ?? [], [data]);
-  const counts = countBy(rows, (a) => a.status);
-  // The owner's statuses in their order, then any other status in use.
-  const statuses = shownStatuses(statusList, Object.keys(counts));
-  // Every word must appear somewhere in company, position, status or resume.
-  const visible = useMemo(() => {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length) return rows;
-    return rows.filter((a) => {
-      const hay = [a.company, a.position, a.status, a.resume ?? ""].join(" ").toLowerCase();
-      return words.every((w) => hay.includes(w));
-    });
-  }, [rows, query]);
-
-  /** Runs a write, reloads, and turns anything but success into a plain message. */
-  const run = async (write: Promise<WriteResult>) => {
-    setNotice(null);
-    const r = await write;
-    if (r.status !== "saved") setNotice("Failed");
-    await reload();
+  // Each change goes into the URL, so a filtered view can be linked to and survives a refresh.
+  const changeFilter = (f: OpportunityFilter) => {
+    setFilter(f);
+    const q = filterToQuery(f, new URLSearchParams(window.location.search));
+    window.history.replaceState(null, "", `${window.location.pathname}${q.size ? `?${q}` : ""}`);
   };
+
+  const rows = useMemo(() => data?.rows ?? [], [data]);
+  const view = useMemo(() => opportunityView(rows, filter), [rows, filter]);
+  const organizations = useMemo(() => [...new Set(rows.map((o) => o.organization))].sort((a, b) => a.localeCompare(b)), [rows]);
+  const statuses = data?.statuses ?? [];
 
   if (!data) {
     return failed ? (
@@ -85,95 +90,88 @@ export function ApplicationsScreen() {
     );
   }
 
+  const failedToast = () => showToast({ text: "Failed", tone: "error" });
+  const remove = async (o: OpportunityRow) => {
+    const r = o.applicationId ? await applicationsApi.remove(o.applicationId) : await remindersApi.dismiss(o.toApplyId!);
+    if (r.status !== "saved") failedToast();
+    await reload();
+  };
+  const shownGroups = OPPORTUNITY_GROUPS.map((g) => g.key).filter((g) =>
+    filter.view === "all" ? g !== "unclassified" || view.counts.unclassified > 0
+      : filter.view === "open" ? g !== "closed" && (g !== "unclassified" || view.counts.unclassified > 0)
+        : g === filter.view,
+  );
+
   return (
     <main className="screen">
       <ScreenHeader title="Applications" back="/tabs" right={<><ArchiveButton tab="applications" /><ExportButton tab="applications" /></>} />
       <ArchivedBar tab="applications" />
       <ExtensionOffer />
-      <ApplyReminders variant="list" />
-      <JdSearch refresh={data} />
-      <SummaryStrip
-        items={[
-          { label: "Total", value: rows.length },
-          ...statuses.map((s) => ({ label: s, value: counts[s] ?? 0 })),
-        ]}
-      />
-      <p style={{ margin: 0, display: "flex", justifyContent: "flex-end", gap: "var(--s-2)" }}>
-        <button type="button" className="btn btn-sm" onClick={() => setImporting(true)}>Import CSV</button>
-        <button type="button" className="btn btn-sm" onClick={() => setEditStatuses(true)}>Edit statuses</button>
-      </p>
-      {editStatuses && <OwnerListSheet kind="status" list={statusList} onClose={() => setEditStatuses(false)} />}
-      {importing && <ApplicationsImport onClose={() => setImporting(false)} />}
+      {failed && <LoadFailed message="Couldn’t refresh Applications; showing what was loaded." onRetry={reload} />}
 
-      {notice && (
-        <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>
-          {notice}
-        </p>
-      )}
-
-      {rows.length > 0 && (
-        <input
-          className="input"
-          type="search"
-          placeholder="Search company, role, status or resume"
-          aria-label="Search applications"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
+      <div className={css.toolbar}>
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}>
+          <IconPlus size={14} /> Add opportunity
+        </button>
+        {rows.length > 0 && (
+          <Segmented value={layout} onChange={setLayout} options={[{ value: "list", label: "List" }, { value: "pipeline", label: "Pipeline" }]} />
+        )}
+        <CardMenu
+          title="Applications"
+          items={[
+            { key: "import", label: "Import CSV", onSelect: () => setImporting(true) },
+            { key: "statuses", label: "Edit statuses", onSelect: () => setEditStatuses(true) },
+          ]}
         />
+      </div>
+
+      {rows.length > 0 && <OpportunityFilterBar filter={filter} onChange={changeFilter} view={view} organizations={organizations} />}
+      {filter.jd && <JdSearch q={filter.q} refresh={data} />}
+
+      {view.rows.length === 0 ? (
+        <OpportunitiesEmpty
+          total={rows.length}
+          filter={filter}
+          view={view}
+          onAdd={() => setAdding(true)}
+          onImport={() => setImporting(true)}
+          onClear={() => changeFilter({ ...NO_FILTER, view: filter.view })}
+          onView={(v) => changeFilter({ ...filter, view: v })}
+        />
+      ) : layout === "pipeline" ? (
+        <OpportunityPipeline rows={view.rows} shown={shownGroups} counts={view.counts} statuses={statuses} attachments={attachments}
+          onApply={setApplying} onRestatus={setRestatus} />
+      ) : (
+        <OpportunityList rows={view.rows} counts={view.counts} statuses={statuses} attachments={attachments}
+          onGroup={(g) => changeFilter({ ...filter, view: g })} onApply={setApplying} onRestatus={setRestatus} onRemove={setRemoving} />
       )}
 
-      <DataTable
-        rows={visible}
-        empty={query.trim() ? `No applications match “${query.trim()}”.` : "No applications."}
-        onAdd={query.trim() ? undefined : () => setAdding(true)}
-        // The job's page: its details (all editable), job description and Tailor resume.
-        onRowClick={(r) => router.push(jobHref({ kind: "application", id: r.id }))}
-        onDelete={(r) => run(applicationsApi.remove(r.id))}
-        columns={[
-          { key: "date", label: "Date", width: "46px", render: (r) => <span className="faint">{fmtDay(r.date)}</span> },
-          {
-            key: "company", label: "Company", width: "1fr",
-            render: (r) => (
-              <>
-                <div style={{ display: "flex", alignItems: "center", minWidth: 0 }}>
-                  <div className="cell-main">{r.company}</div>
-                  <AttachmentCount n={attachments?.applications[r.id]} />
-                </div>
-                <div className="cell-sub">{r.position}</div>
-              </>
-            ),
-          },
-          {
-            key: "status", label: "Status", width: "auto", align: "right",
-            render: (r) => (
-              <button
-                type="button"
-                className="pill-btn"
-                aria-label={`Change status of ${r.company} ${r.position}, now ${r.status}`}
-                onClick={(e) => (e.stopPropagation(), setRestatus(r))}
-                onKeyDown={(e) => e.stopPropagation()}
-              >
-                <StatusPill status={r.status} color={statusColor(statusList, r.status)} />
-              </button>
-            ),
-          },
-        ]}
-      />
-      <Fab onClick={() => setAdding(true)} />
+      <Fab label="Add opportunity" onClick={() => setAdding(true)} />
       {adding && <NewJobSheet prefill={prefill} onClose={() => (setAdding(false), setPrefill({}))} />}
+      {editStatuses && <OwnerListSheet kind="status" list={statuses} onClose={() => setEditStatuses(false)} />}
+      {importing && <ApplicationsImport onClose={() => setImporting(false)} />}
+      {applying && <MarkAppliedSheet item={{ id: applying.toApplyId!, company: applying.organization }} onClose={() => setApplying(null)} />}
+      {removing && <RemoveOpportunitySheet o={removing} onRemove={remove} onClose={() => setRemoving(null)} />}
       {restatus && (
         <FormSheet
-          title={`${restatus.company} · ${restatus.position}`}
+          title={`${restatus.organization} · ${restatus.role}`}
           submitLabel="Save status"
-          fields={[ownerListField("status", statusList, { name: "status", label: "Status", full: true })]}
-          initial={{ status: restatus.status }}
+          fields={[ownerListField("status", statuses, { name: "status", label: "Status", full: true })]}
+          initial={{ status: restatus.statusLabel }}
           onClose={() => setRestatus(null)}
-          onSubmit={(v) => {
-            if (v.status !== restatus.status) run(applicationsApi.update(restatus.id, { ...restatus, status: v.status as string }));
+          onSubmit={async (v) => {
+            const o = restatus;
             setRestatus(null);
+            if (v.status === o.statusLabel) return;
+            const r = await applicationsApi.update(o.applicationId!, {
+              company: o.organization, position: o.role, date: o.appliedOn!, status: v.status as string, resume: o.resume,
+            });
+            if (r.status !== "saved") failedToast();
+            await reload();
           }}
         />
       )}
     </main>
   );
 }
+

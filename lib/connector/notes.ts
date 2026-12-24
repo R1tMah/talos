@@ -1,7 +1,7 @@
 // add_talos_improvement for the Claude connector (spec: tmp/builders/connector-spec-v2.md, slice 2):
 // an idea, fix or feature for TALOS, saved as chat's add_note saves one with the Talos
 // Improvements kind (notes.kind = 'talos'), through the same function (saveNote). The text
-// is the owner's, byte for byte. Only this kind: the connector never writes or reads journals.
+// is the owner's, byte for byte. Only this kind here: journal entries go through add_journal_entry and write_journal_entry, and no connector tool reads journals.
 
 import { saveNote } from "@/lib/agent/tools";
 import { fmtDay } from "@/lib/date";

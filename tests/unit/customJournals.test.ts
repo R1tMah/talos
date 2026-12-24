@@ -62,7 +62,7 @@ import { tabOf } from "@/lib/agent/archive";
 import { preRoute, run } from "@/lib/agent/run";
 import { withOwnerLists } from "@/lib/agent/withOwnerLists";
 import { MODEL_TOOLS } from "@/lib/agent/tools";
-import { readJournalEntriesTool, writeJournalEntryTool } from "@/lib/connector/customJournals";
+import { writeJournalEntryTool } from "@/lib/connector/customJournals";
 import { addJournalEntryTool } from "@/lib/connector/journal";
 import { toolsFor } from "@/lib/connector/toolsFor";
 import { undoLastTool } from "@/lib/connector/undo";
@@ -347,7 +347,7 @@ describe("connector custom journal tools", () => {
     return { db, tables };
   }
 
-  it("toolsFor attaches the user's live custom journal names to write_journal_entry and read_journal_entries", async () => {
+  it("toolsFor attaches the user's live custom journal names to write_journal_entry, and offers no journal reader", async () => {
     const svc = {
       from: (table: string) => {
         const b: Record<string, unknown> = {
@@ -365,13 +365,14 @@ describe("connector custom journal tools", () => {
     };
     const tools = await toolsFor(OWNER_ID, () => svc as never);
     const w = tools.find((t) => t.name === "write_journal_entry")!;
-    const r = tools.find((t) => t.name === "read_journal_entries")!;
     expect((w.inputSchema.properties as Record<string, { enum?: string[] }>).journal.enum).toEqual(["Gratitude", "Book", "Book notes"]);
-    expect((r.inputSchema.properties as Record<string, { enum?: string[] }>).journal.enum).toEqual(["Gratitude", "Book", "Book notes"]);
     expect(w.description).toContain("Available custom journals: Gratitude, Book, Book notes.");
+    const journalTools = tools.filter((t) => /journal/i.test(`${t.name} ${t.title}`));
+    expect(journalTools.map((t) => t.name).sort()).toEqual(["add_journal_entry", "write_journal_entry"]);
+    for (const t of journalTools) expect(t.annotations.readOnlyHint, t.name).toBe(false);
   });
 
-  it("write_journal_entry saves verbatim words, read_journal_entries reads them back, and undo_last undoes by action_id only", async () => {
+  it("write_journal_entry saves verbatim words without echoing them, and undo_last undoes by action_id only", async () => {
     const m = connectorModel();
     const writeOut = await writeJournalEntryTool.run(
       m.db,
@@ -381,16 +382,14 @@ describe("connector custom journal tools", () => {
     expect(writeOut).toMatchObject({ status: "saved", receipt: { table: "notes", journal: "Gratitude" } });
     expect(JSON.stringify(writeOut)).not.toContain("quiet morning coffee");
     if (writeOut.status !== "saved") throw new Error("expected saved");
+    expect(writeOut.receipt.summary).toContain("can't be read back");
+    expect(m.tables.notes.find((n) => n.id === writeOut.receipt.row_id)).toMatchObject({ body: "quiet morning coffee", logical_date: "2026-12-13" });
 
-    const readOut = await readJournalEntriesTool.run(m.db, { journal: "Gratitude" }, { now: NOW });
-    expect(readOut).toMatchObject({
-      status: "ok",
-      data: {
-        journal: "Gratitude",
-        count: 1,
-        entries: [{ text: "quiet morning coffee", date: "2026-12-13" }],
-      },
-    });
+    const workOut = await addJournalEntryTool.run(m.db, { journal: "work", text: "shipped the parser", source_text: "work journal: shipped the parser" }, { now: NOW });
+    expect(workOut).toMatchObject({ status: "saved", receipt: { journal: "work" } });
+    expect(JSON.stringify(workOut)).not.toContain("shipped the parser");
+    if (workOut.status !== "saved") throw new Error("expected saved");
+    expect(workOut.receipt.summary).toContain("can't be read back");
 
     // 'last' skips custom journal entries; by action_id undoes it without exposing text.
     const lastUndo = await undoLastTool.run(m.db, { which: "last", source_text: "undo" }, { now: NOW });
@@ -411,11 +410,7 @@ describe("connector custom journal tools", () => {
       status: "refused",
       code: "use_add_journal_entry",
     });
-    expect(await readJournalEntriesTool.run(m.db, { journal: "personal" }, { now: NOW })).toMatchObject({
-      status: "refused",
-      code: "built_in_journal_write_only",
-    });
-    expect(await readJournalEntriesTool.run(m.db, { journal: "Missing" }, { now: NOW })).toMatchObject({
+    expect(await writeJournalEntryTool.run(m.db, { journal: "Missing", text: "hello", source_text: "hello" }, { now: NOW })).toMatchObject({
       status: "refused",
       code: "unknown_journal",
     });
@@ -425,7 +420,7 @@ describe("connector custom journal tools", () => {
     });
 
     const empty = connectorModel({ journals: [] });
-    expect(await readJournalEntriesTool.run(empty.db, {}, { now: NOW })).toMatchObject({
+    expect(await writeJournalEntryTool.run(empty.db, { text: "hello", source_text: "hello" }, { now: NOW })).toMatchObject({
       status: "refused",
       code: "no_custom_journals",
     });

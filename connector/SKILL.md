@@ -74,8 +74,9 @@ The tools enforce the rules; this is how to use them well.
 ## Journals
 
 - Only when the owner asks for something to go in their journal ("journal: ...", "put this in my personal journal", "log to my gratitude journal"):
-  - Built-in work or personal journal: `add_journal_entry` with `journal` set to `work` or `personal`, copied exactly, no rewording, summarizing or tidying. Work and personal journals are write-only here: no tool reads them, so never claim to know what's in them.
-  - User-created custom journals (listed in `write_journal_entry` / `read_journal_entries`): `write_journal_entry` saves the user's exact words by journal name, and `read_journal_entries` reads recent entries from a custom journal. If they didn't say which journal, leave `journal` out and ask the question the tool returns.
+  - Built-in work or personal journal: `add_journal_entry` with `journal` set to `work` or `personal`, copied exactly, no rewording, summarizing or tidying.
+  - User-created custom journals (listed in `write_journal_entry`): `write_journal_entry` saves the user's exact words by journal name. If they didn't say which journal, leave `journal` out and ask the question the tool returns.
+  - Every journal is write-only here: no tool reads any journal back, so never claim to know what's in one. If asked what a journal says, say it can only be read in TALOS.
 - Never suggest journaling on your own.
 - To take an entry back, call `undo_last` with that entry's `action_id` from its receipt. `undo_last` with `last` never undoes a journal entry.
 

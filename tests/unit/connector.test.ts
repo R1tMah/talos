@@ -622,7 +622,7 @@ describe("the MCP endpoint", () => {
       "week_overview", "period_overview", "day_rows", "lift_history",
       "list_saved_foods", "save_saved_food", "log_spending", "update_spending", "spending_totals", "add_talos_improvement", "add_journal_entry", "add_reminder", "list_reminders", "complete_reminder",
       "add_application", "update_application_status", "log_callback", "log_leetcode", "list_redo_queue", "add_to_redo_queue", "clear_redo_item",
-      "interview_day_sheet", "add_callback_note", "recent_chess_games", "chess_game_moves", "write_chess_note", "write_journal_entry", "read_journal_entries", "propose_tool", "list_custom_tools", "talos_schema",
+      "interview_day_sheet", "add_callback_note", "recent_chess_games", "chess_game_moves", "write_chess_note", "write_journal_entry", "propose_tool", "list_custom_tools", "talos_schema",
     ]);
     const food = tools.find((tool: Row) => tool.name === "log_food");
     expect(food.description).toContain("Report the food, calories, protein, and estimate status from the receipt");
@@ -636,7 +636,7 @@ describe("the MCP endpoint", () => {
       add_application: false, update_application_status: false, log_callback: false, log_leetcode: false, list_redo_queue: true,
       add_to_redo_queue: false, clear_redo_item: false, interview_day_sheet: true, add_callback_note: false,
       recent_chess_games: true, chess_game_moves: true, write_chess_note: false,
-      write_journal_entry: false, read_journal_entries: true,
+      write_journal_entry: false,
       propose_tool: false, list_custom_tools: true, talos_schema: true,
     });
     for (const t of tools) {
@@ -646,6 +646,13 @@ describe("the MCP endpoint", () => {
       expect(t.inputSchema.type).toBe("object");
     }
     for (const t of CONNECTOR_TOOLS) expect(t.title.trim()).not.toBe("");
+  });
+
+  it("offers no tool that reads a journal: every journal tool is a write", async () => {
+    const { tools } = (await (await call("tools/list")).json()).result;
+    const journalTools = tools.filter((t: Row) => /journal/i.test(`${t.name} ${t.title}`));
+    expect(journalTools.map((t: Row) => t.name).sort()).toEqual(["add_journal_entry", "write_journal_entry"]);
+    for (const t of journalTools) expect(t.annotations.readOnlyHint, t.name).toBe(false);
   });
 
   it("calls a tool: the outcome comes back as structured content and as JSON text", async () => {

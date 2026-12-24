@@ -1,4 +1,7 @@
-/* Resume Studio, slice 3: the builder (a laptop layout). Colors come from globals.css tokens. */
+/* The tailoring workspace. Desktop (>= 1024px): the draft, and beside it a switchable panel that
+   scrolls on its own. Narrower: one column, the panel below the draft (jump buttons reach it).
+   Phone (<= 600px): 44px tap targets, tools under the text, nothing wider than the screen.
+   Colors come from globals.css tokens. */
 
 .wide {
   max-width: 1180px;
@@ -6,14 +9,15 @@
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-4);
   align-items: start;
+  min-width: 0;
 }
 
-@media (max-width: 860px) {
+@media (min-width: 1024px) {
   .layout {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 380px;
   }
 }
 
@@ -28,11 +32,167 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
-  position: sticky;
-  top: var(--s-2);
-  max-height: calc(100vh - var(--s-4));
-  overflow-y: auto;
+  min-width: 0;
+  scroll-margin-top: var(--s-2);
 }
+
+@media (min-width: 1024px) {
+  .side {
+    position: sticky;
+    top: var(--s-2);
+    max-height: calc(100dvh - var(--s-4));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .jump {
+    display: none !important;
+  }
+}
+
+.basePick {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.basePick select {
+  width: auto;
+  max-width: 100%;
+}
+
+.baseName {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.where {
+  margin: 0;
+  padding: 0 var(--s-4) var(--s-3);
+  font-size: var(--t-sm);
+  color: var(--text-2);
+}
+
+.toolRow,
+.jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s-2);
+  padding: 0 var(--s-4) var(--s-3);
+}
+
+.toolRow > * {
+  min-width: 0;
+}
+
+.latex {
+  border-top: 1px solid var(--border);
+  padding: var(--s-3) var(--s-4);
+}
+
+.latex > summary {
+  cursor: pointer;
+}
+
+.latexBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
+
+.groupTitle {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1, 4px);
+}
+
+.versions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.version {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1, 4px);
+  padding: var(--s-2) 0;
+  border-top: 1px solid var(--border);
+}
+
+.version:first-child {
+  border-top: 0;
+}
+
+.versionHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s-2);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.plain {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.paper {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  padding: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  font-size: var(--t-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.paperHeading {
+  margin: 0 0 var(--s-2);
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--t-xs);
+  letter-spacing: 0.06em;
+}
+
+.paperEntry + .paperEntry {
+  margin-top: var(--s-2);
+}
+
+.paperTitle {
+  margin: 0;
+  font-weight: 600;
+}
+
+.paperLine {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.paperBullets {
+  margin: 2px 0 0;
+  padding-left: 1.2em;
+}
+
 
 .bar {
   display: flex;
@@ -196,4 +356,46 @@ textarea.mono {
   font-size: 13px;
   line-height: 1.5;
   color: var(--text);
+}
+
+@media (max-width: 600px) {
+  .workspace :global(.btn),
+  .workspace :global(.input),
+  .workspace summary {
+    min-height: 44px;
+  }
+  .workspace :global(.btn) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .bulletRow {
+    flex-wrap: wrap;
+  }
+  .bulletRow .bulletTools {
+    max-width: none;
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .entryHead {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .entryTools {
+    flex-wrap: wrap;
+  }
+  .skill {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .paper {
+    padding: var(--s-3);
+  }
+  .bar,
+  .where,
+  .toolRow,
+  .jump,
+  .latex {
+    padding-left: var(--s-3);
+    padding-right: var(--s-3);
+  }
 }

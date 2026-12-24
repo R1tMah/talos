@@ -255,3 +255,11 @@
 .tools[open] > summary {
   margin-bottom: var(--s-2);
 }
+
+/* Copy as prompt's list of what goes into the prompt. */
+.included {
+  margin: var(--s-1) 0 0;
+  padding-left: 1.2em;
+  font-size: var(--t-sm);
+  color: var(--text-2);
+}

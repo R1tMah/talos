@@ -1,8 +1,17 @@
 // Resume Studio, slice 1: the pure parts (no React, no Supabase), so they can be unit tested.
 // Nothing here calls a model or the network.
 
-/** The Copy as prompt wording until the owner writes their own in Settings > Resumes. */
-export const STARTER_PROMPT = `Here is a job description and my current resume. Make a table of the changes I should consider to tailor my resume to this role. Columns: the section, the current bullet, why it may not match this job, and a suggested change. Also list the keywords in the job description that my resume does not mention. Do not invent experience.
+/**
+ * The Copy as prompt wording for anyone who hasn't written their own (saving it unchanged keeps
+ * following it, so a user's own saved wording is never replaced). Any profession: it asks for
+ * edits to review, from the given resume only, and names what it must not make up.
+ */
+export const STARTER_PROMPT = `Here is a job description and my current resume. Suggest edits that would tailor my resume to this role, for me to review before I use any of them. For each edit, give the section, the current text, the suggested text, and why it fits this job better.
+
+Use only what is already in my resume. Do not add achievements, numbers, employers, job titles, skills, qualifications or dates that are not there. If the job asks for something my resume does not show, list it separately as a gap instead of writing it in. Also list important words from the job description that my resume does not mention.
+
+Company: {{company}}
+Role: {{role}}
 
 JOB DESCRIPTION
 {{job_description}}

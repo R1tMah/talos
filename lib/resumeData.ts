@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Database, Json } from "./database.types";
-import { checkPdf, isSubstringSearch, pdfPath, STARTER_PROMPT } from "./resume";
+import { checkPdf, isSubstringSearch, pdfPath } from "./resume";
 import { pageAll } from "./pageAll";
 import { sessionUserId } from "./sessionUserId";
 import type { ZipSource } from "./resumeZip";
@@ -130,34 +130,6 @@ export function useResumeFiles({ kind, id }: ResumeOwner): Load<ResumeFile[]> {
     setData(rows.map(toFile));
     setState("ready");
   }, [kind, id]);
-
-  useDataChanged(reload);
-  useEffect(() => {
-    reload();
-  }, [reload]);
-
-  return { data, state, reload };
-}
-
-/** The base resumes (SWE, AI/ML) and the prompt wording, for Copy as prompt and Settings. */
-export function usePromptSources(): Load<{ prompt: string; custom: boolean; bases: BaseResume[] }> {
-  const [data, setData] = useState<{ prompt: string; custom: boolean; bases: BaseResume[] } | null>(null);
-  const [state, setState] = useState<Load<unknown>["state"]>("loading");
-
-  const reload = useCallback(async () => {
-    const db = createClient();
-    const [s, t] = await Promise.all([
-      db.from("settings").select("resume_prompt").eq("id", 1).single(),
-      db.from("resume_templates").select("id, name, base_text").is("deleted_at", null).order("created_at").order("name"),
-    ]);
-    if (s.error || t.error) return setState("failed");
-    setData({
-      prompt: s.data.resume_prompt ?? STARTER_PROMPT,
-      custom: s.data.resume_prompt != null,
-      bases: t.data.map((r) => ({ id: r.id, name: r.name, text: r.base_text ?? "" })),
-    });
-    setState("ready");
-  }, []);
 
   useDataChanged(reload);
   useEffect(() => {

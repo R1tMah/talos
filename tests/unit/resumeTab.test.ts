@@ -101,7 +101,7 @@ describe("The Resume tab", () => {
   });
 
   it("(R1 #5) Copy as prompt's empty-base warning opens Base on the template it names", () => {
-    expect(read("components/resume/CopyPrompt.tsx")).toMatch(/<Link href=\{baseHref\(chosen\.id\)\}>Resume › Base<\/Link>/);
+    expect(read("components/resume/CopyPrompt.tsx")).toMatch(/<Link href=\{baseHref\(chosenBase\.id\)\}>Resume › Base<\/Link>/);
   });
 
   it("Base's template lives in the URL, and links between sections go through it", () => {

@@ -3855,6 +3855,10 @@ export type Database = {
         Args: { p_user: string; p_on: boolean }
         Returns: Database["public"]["Tables"]["account_access"]["Row"]
       }
+      set_my_ai: {
+        Args: { p_on: boolean; p_tool?: string }
+        Returns: Json
+      }
       set_api_caps: {
         Args: { p_user: string; p_daily: number | null; p_monthly: number | null }
         Returns: Database["public"]["Tables"]["api_caps"]["Row"]

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useAiOff } from "@/lib/ai/useAiOff";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { DAYS, hourLabel } from "@/lib/email/weekly";
 import { FLAGS } from "@/lib/flags";
@@ -27,6 +28,7 @@ export function useAdvancedSettingsRows(owner: boolean | null, data: SettingsDat
   const [textSize, setTextSize] = useState<TextSizeChoice>("normal");
   const { archived, failed: archivedFailed } = useArchivedTabs();
   const weeklyOn = useWeeklyEmailOn(enabled);
+  const aiOff = useAiOff();
 
   useEffect(() => {
     if (!enabled) return;
@@ -52,6 +54,7 @@ export function useAdvancedSettingsRows(owner: boolean | null, data: SettingsDat
   const appRows = [
     { label: "Weekly email", value: weeklyOn ?? undefined, href: "/settings/weekly-email" },
     { label: "Features", value: data?.chessUsername || undefined, href: "/settings/features" },
+    ...(owner === false ? [{ label: "AI", value: aiOff === null ? undefined : aiOff ? "Off" : "On", href: "/settings/ai" }] : []),
     ...(canHaveWatch(owner, FLAGS.betaWatch) ? [{ label: "Watch", href: "/settings/watch" }] : []),
     { label: "Integrations", href: "/settings/integrations" },
     { label: "Applications", href: "/settings/applications" },

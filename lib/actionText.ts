@@ -101,6 +101,13 @@ export function describeRow(table: string, r: Row | null): string {
       return `document ${r.format === "link" ? "link" : "version"}`;
     case "opportunity_documents":
       return "job's document";
+    // Contacts by kind only: no name, note or summary in a toast.
+    case "contacts":
+      return "contact";
+    case "contact_opportunities":
+      return "contact's job link";
+    case "contact_interactions":
+      return "contact conversation";
     default:
       return table;
   }

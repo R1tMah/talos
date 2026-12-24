@@ -7,6 +7,7 @@ import { applications } from "./applications";
 import { beta_candidates } from "./beta_candidates";
 import { callbacks } from "./callbacks";
 import { chess } from "./chess";
+import { contacts } from "./contacts";
 import { content } from "./content";
 import { finances } from "./finances";
 import { journals } from "./journals";
@@ -22,7 +23,7 @@ import { talos } from "./talos";
 import { weight } from "./weight";
 
 export const EXPORTS = [
-  weight, lifts, nutrition, runs, finances, applications, callbacks,
+  weight, lifts, nutrition, runs, finances, applications, callbacks, contacts,
   leetcode, sysdesign, aiassisted, journals, personal, journal, content, longterm, chess, talos, beta_candidates,
 ] as const;
 

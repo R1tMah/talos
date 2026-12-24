@@ -20,6 +20,7 @@ export const BACKUP_TABLES = [
   "seasons", "season_notes", "season_journals", "eod_questions", "eod_answers",
   "resume_templates", "application_resumes", "resume_entries", "resume_bullets", "resume_skill_lines",
   "job_attachments", "documents", "document_versions", "opportunity_documents",
+  "contacts", "contact_opportunities", "contact_interactions",
   "custom_tools", "feedback", "beta_candidates", "beta_candidate_entries",
   "watch_sources", "weekly_email", "push_settings", "inbox_scan",
   "health_setup",

@@ -82,6 +82,31 @@ exports[`output snapshot > chess > csv 1`] = `
 2026-12-04,07:00,Blitz,3 min,White,someone,1790,1802,Win,resignation,yes,B20,Sicilian Defense,,30,https://www.chess.com/game/live/2,Hung the queen"
 `;
 
+exports[`output snapshot > contacts > copy 1`] = `
+"# Contacts, 2 entries
+
+## Sam Rivera (Acme, Talent partner, Recruiter)
+Email: sam@acme.test
+Phone: +1 555 0100
+Link: linkedin.com/in/sam
+Last contact: 2026-03-18
+Follow-up: Send thank-you note (due 2026-03-28)
+
+Met at the fair | likes mornings
+
+- 2026-03-18 Coffee chat: Team is hiring in May
+- 2026-03-12 Message sent
+
+## Zoë Park (Referral) [archived]"
+`;
+
+exports[`output snapshot > contacts > csv 1`] = `
+"Name,Organization,Role,Kind,Email,Phone,Link,Last contact,Follow-up,Jobs,Archived,Conversations,Notes
+Sam Rivera,Acme,Talent partner,Recruiter,sam@acme.test,+1 555 0100,linkedin.com/in/sam,2026-03-18,Send thank-you note (due 2026-03-28),,,"2026-03-18 Coffee chat: Team is hiring in May
+2026-03-12 Message sent",Met at the fair | likes mornings
+Zoë Park,,,Referral,,,,,,,yes,,"
+`;
+
 exports[`output snapshot > content > copy 1`] = `
 "# Content, 1 entries
 
@@ -320,10 +345,10 @@ exports[`output snapshot > talos > csv 1`] = `
 
 exports[`output snapshot > the Settings document > every option on 1`] = `
 {
-  "entries": 24,
-  "sections": 14,
+  "entries": 26,
+  "sections": 15,
   "status": "ready",
-  "text": "TALOS export, 2026-12-08, 15 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications with job descriptions, Callbacks, LeetCode, System Design Mocks, AI-Assisted Mocks, All journal entries, Seasons, Chess with PGN, Talos Improvements, Beta candidates
+  "text": "TALOS export, 2026-12-08, 16 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications with job descriptions, Callbacks, Contacts, LeetCode, System Design Mocks, AI-Assisted Mocks, All journal entries, Seasons, Chess with PGN, Talos Improvements, Beta candidates
 
 ---
 
@@ -394,6 +419,26 @@ _Callbacks, newest first._
 
 ### Mar 22 · Acme · Interview · 4
 Went well
+
+---
+
+_Contacts, by name._
+
+# Contacts, 2 entries
+
+## Sam Rivera (Acme, Talent partner, Recruiter)
+Email: sam@acme.test
+Phone: +1 555 0100
+Link: linkedin.com/in/sam
+Last contact: 2026-03-18
+Follow-up: Send thank-you note (due 2026-03-28)
+
+Met at the fair | likes mornings
+
+- 2026-03-18 Coffee chat: Team is hiring in May
+- 2026-03-12 Message sent
+
+## Zoë Park (Referral) [archived]
 
 ---
 
@@ -509,10 +554,10 @@ Consistent tracker
 
 exports[`output snapshot > the Settings document > options off 1`] = `
 {
-  "entries": 24,
-  "sections": 14,
+  "entries": 26,
+  "sections": 15,
   "status": "ready",
-  "text": "TALOS export, 2026-12-08, 15 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications, Callbacks, LeetCode, System Design Mocks, AI-Assisted Mocks, All journal entries, Seasons, Chess, Talos Improvements, Beta candidates
+  "text": "TALOS export, 2026-12-08, 16 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications, Callbacks, Contacts, LeetCode, System Design Mocks, AI-Assisted Mocks, All journal entries, Seasons, Chess, Talos Improvements, Beta candidates
 
 ---
 
@@ -583,6 +628,26 @@ _Callbacks, newest first._
 
 ### Mar 22 · Acme · Interview · 4
 Went well
+
+---
+
+_Contacts, by name._
+
+# Contacts, 2 entries
+
+## Sam Rivera (Acme, Talent partner, Recruiter)
+Email: sam@acme.test
+Phone: +1 555 0100
+Link: linkedin.com/in/sam
+Last contact: 2026-03-18
+Follow-up: Send thank-you note (due 2026-03-28)
+
+Met at the fair | likes mornings
+
+- 2026-03-18 Coffee chat: Team is hiring in May
+- 2026-03-12 Message sent
+
+## Zoë Park (Referral) [archived]
 
 ---
 

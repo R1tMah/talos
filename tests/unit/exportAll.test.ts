@@ -87,6 +87,18 @@ function seed() {
     seasons: [{ id: "s1", position: 1, name: "Spring", plan: "Get strong", starts_on: "2026-03-01", ends_on: null, deleted_at: null }],
     season_notes: [{ id: "sn1", season_id: "s1", noted_on: "2026-03-15", label: null, body: "Halfway", position: 1, deleted_at: null }],
     chess_notes: [{ game_url: "https://www.chess.com/game/live/2", body: "Hung the queen", deleted_at: null }],
+    contacts: [
+      { id: "c2", name: "Zoë Park", organization: null, role: null, kind: "referral", email: null, phone: null, link: null, notes: null, reminder_id: null, archived_at: at("2026-03-20"), deleted_at: null, created_at: at("2026-03-10"), updated_at: at("2026-03-20") },
+      { id: "c1", name: "Sam Rivera", organization: "Acme", role: "Talent partner", kind: "recruiter", email: "sam@acme.test", phone: "+1 555 0100", link: "linkedin.com/in/sam", notes: "Met at the fair | likes mornings", reminder_id: "rem1", archived_at: null, deleted_at: null, created_at: at("2026-03-01"), updated_at: at("2026-03-01") },
+      { id: "c3", name: "Removed Person", organization: null, role: null, kind: null, email: null, phone: null, link: null, notes: null, reminder_id: null, archived_at: null, deleted_at: at("2026-03-02"), created_at: at("2026-03-01"), updated_at: at("2026-03-02") },
+    ],
+    contact_interactions: [
+      { id: "ci2", contact_id: "c1", occurred_on: "2026-03-18", kind: "coffee_chat", summary: "Team is hiring in May", opportunity_id: null, created_at: at("2026-03-18"), deleted_at: null },
+      { id: "ci1", contact_id: "c1", occurred_on: "2026-03-12", kind: "message_sent", summary: null, opportunity_id: null, created_at: at("2026-03-12"), deleted_at: null },
+      { id: "ci3", contact_id: "c1", occurred_on: "2026-03-25", kind: "call", summary: "removed", opportunity_id: null, created_at: at("2026-03-25"), deleted_at: at("2026-03-25") },
+    ],
+    contact_opportunities: [],
+    reminders: [{ id: "rem1", body: "Send thank-you note", due_date: "2026-03-28", done_at: null, deleted_at: null }],
     beta_candidates: [{ id: "bc1", created_at: at("2026-03-22"), updated_at: at("2026-03-22"), name: "Alex Chen", contact: "alex@example.com", notes: "Consistent tracker", updates: "Invited via iOS", feedback: "Loved chat logging", status: "candidate", account_email: "alex@example.com", status_changed_at: null, deleted_at: null }],
     beta_candidate_entries: [
       { id: "be2", candidate_id: "bc1", kind: "feedback", body: "Wants bigger text", noted_on: "2026-03-25", date_approx: false, created_at: at("2026-03-25"), deleted_at: null },

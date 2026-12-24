@@ -30,6 +30,8 @@ export interface SkillLineRow {
 export interface TemplateRow {
   id: string;
   name: string;
+  /** resume_templates.tag_key; null for a template from before it (baseKey() then falls back). */
+  tagKey: string | null;
   preambleTex: string;
   headerTex: string;
   /** The skills block's opening; '' means the default (SKILLS_OPEN). */
@@ -60,7 +62,9 @@ export async function loadBank(): Promise<Bank | null> {
     db.from("resume_entries").select("id, kind, title, org, tech, dates_text, url, raw_tex, tags, created_at").is("deleted_at", null).order("created_at").order("id"),
     db.from("resume_bullets").select("id, entry_id, body, format, tags, source, created_at").is("deleted_at", null).order("created_at").order("id"),
     db.from("resume_skill_lines").select("id, category, body, tags, created_at").is("deleted_at", null).order("created_at").order("id"),
-    db.from("resume_templates").select("id, name, preamble_tex, header_tex, skills_open_tex, section_order, base_selection, base_text, line_fit").is("deleted_at", null).order("created_at").order("name"),
+    // Every column, not a list: before 20261224100000 is applied there's no tag_key, and naming it
+    // would fail the whole read (baseKey() falls back to the old rule meanwhile).
+    db.from("resume_templates").select("*").is("deleted_at", null).order("created_at").order("name"),
   ]);
   if (e.error || b.error || s.error || t.error) return null;
   const live = new Set(e.data.map((x) => x.id));
@@ -71,6 +75,7 @@ export async function loadBank(): Promise<Bank | null> {
     templates: t.data.map((r) => ({
       id: r.id,
       name: r.name,
+      tagKey: r.tag_key ?? null,
       preambleTex: r.preamble_tex,
       headerTex: r.header_tex,
       skillsOpenTex: r.skills_open_tex,
@@ -198,9 +203,13 @@ export const bankApi = {
     parse(await db().rpc("set_resume_template_line_fit", { p_id: t.id, p_line_fit: (lineFit ?? null) as Json | null }),
       lineFit ? `Saved: ${t.name} line width` : `Reset: ${t.name} line width`),
 
-  /** Add template: a copy of an existing one under a new name. */
-  addTemplate: async (sourceId: string, name: string) =>
+  /** Add template: a copy of an existing one under a new name, or a blank one (sourceId null). It gets its own tag key. */
+  addTemplate: async (sourceId: string | null, name: string) =>
     parse(await db().rpc("add_resume_template", { p_source_id: sourceId, p_name: name }), `Added: ${name.trim()} template`),
+
+  /** Remove a template (a soft delete, with Undo). Bank items keep its tag; its toggle goes. */
+  removeTemplate: async (t: Pick<TemplateRow, "id" | "name">) =>
+    parse(await db().rpc("remove_resume_template", { p_id: t.id }), `Removed: ${t.name} template`),
 
   searchBullets: async (q: string): Promise<BulletSearch> => {
     const { data, error } = await db().rpc("search_resume_bullets", { p_q: q, p_substring: isSubstringSearch(q) });

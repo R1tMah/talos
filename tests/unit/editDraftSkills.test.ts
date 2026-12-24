@@ -56,7 +56,7 @@ describe("editDraftSkills", () => {
 });
 
 describe("DraftSkills", () => {
-  const bank = { skillLines: [{ id: "l0", category: "Languages", body: "Go, Python", tags: [] }] } as unknown as Bank;
+  const bank = { skillLines: [{ id: "l0", category: "Languages", body: "Go, Python", tags: [] }], templates: [] } as unknown as Bank;
   const render = (d: Draft, hasSection = true) =>
     renderToStaticMarkup(createElement(DraftSkills, { draft: d, bank, tag: null, change: () => {}, hasSection }));
 

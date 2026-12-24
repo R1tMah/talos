@@ -15,7 +15,7 @@ import {
   readBaseSelection,
   templateChanges,
   toggleTag,
-  unknownSections,
+  emptySections,
   type BankBulletRow,
   type BankEntryRow,
 } from "@/lib/resumeBank";
@@ -209,7 +209,7 @@ describe("Bank screen helpers", () => {
       [e("p1", "project", "2"), e("x2", "experience", "3"), e("x1", "experience", "1"), e("ed", "education", "4")],
       [b("b2", "x1", "6"), b("b1", "x1", "5"), b("b3", "p1", "7")],
     );
-    expect(g.map((x) => x.kind)).toEqual(["experience", "project", "education"]);
+    expect(g.map((x) => x.kind)).toEqual(["experience", "project", "education", "certification"]);
     expect(g[0].entries.map((x) => x.id)).toEqual(["x1", "x2"]);
     expect(g[0].entries[0].bullets.map((x) => x.id)).toEqual(["b1", "b2"]);
     expect(g[1].entries[0].bullets.map((x) => x.id)).toEqual(["b3"]);
@@ -221,10 +221,12 @@ describe("Bank screen helpers", () => {
     expect(entryLabel({ kind: "education", title: null, org: null })).toBe("Education");
   });
 
-  it("toggles tags in the bank's order", () => {
-    expect(toggleTag([], "aiml")).toEqual(["aiml"]);
-    expect(toggleTag(["aiml"], "swe")).toEqual(["swe", "aiml"]);
-    expect(toggleTag(["swe", "aiml"], "swe")).toEqual(["aiml"]);
+  it("toggles tags in the bases' order, keeping a removed base's tag", () => {
+    const order = ["swe", "aiml"];
+    expect(toggleTag([], "aiml", order)).toEqual(["aiml"]);
+    expect(toggleTag(["aiml"], "swe", order)).toEqual(["swe", "aiml"]);
+    expect(toggleTag(["swe", "aiml"], "swe", order)).toEqual(["aiml"]);
+    expect(toggleTag(["gone", "aiml"], "swe", order)).toEqual(["swe", "aiml", "gone"]);
   });
 
   it("warns on raw LaTeX problems and on characters outside ASCII", () => {
@@ -239,7 +241,7 @@ describe("Bank screen helpers", () => {
     expect(moveItem(["Education", "Work\nHistory", "Skills"], 1, -1)).toEqual(["Work\nHistory", "Education", "Skills"]);
     expect(moveItem(["a", "b"], 1, 1)).toEqual(["a", "b"]);
     expect(moveItem(["a", "b"], 0, -1)).toEqual(["a", "b"]);
-    expect(unknownSections(["Education", "Publications"])).toEqual(["Publications"]);
+    expect(emptySections(["Education", "Publications", "Volunteering", "Certifications"], [{ kind: "custom:volunteering" }])).toEqual(["Publications"]);
   });
 
   it("reads a stored base selection defensively", () => {
@@ -426,7 +428,7 @@ describe("Review fixes (slice 2)", () => {
     // Compared with what the form opened with, not the latest props (a reload while it is open).
     expect(read("components/resume/ResumeBank.tsx")).toContain("bankApi.updateTemplate(t, templateChanges(opened, {");
     // Keyed by id: a rename in another tab must not remount an open editor and drop its draft.
-    expect(read("components/resume/ResumeBank.tsx")).toContain("<TemplateCard key={t.id} t={t} />");
+    expect(read("components/resume/ResumeBank.tsx")).toContain("<TemplateCard key={t.id} t={t} entries={entries} suggestions={suggestions} />");
   });
 
   it("the bank reloads after every write, and a failed removal says so", () => {

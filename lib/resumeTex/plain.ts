@@ -2,6 +2,7 @@
 // Undoes the known escapes and strips macros. Never includes the header (contact details):
 // it doesn't even take the header as input.
 
+import { entrySection } from "./entrySection";
 import { resolveSection } from "./generate";
 import { stripCommentsTeX } from "./scan";
 import type { Selection, SelectionEntry } from "./types";
@@ -155,7 +156,7 @@ function bulletText(b: { body: string; format: string }): string {
 
 function entryText(e: SelectionEntry): string {
   if (e.kind === "education") return tidy(texToText(e.rawTex ?? ""));
-  const head = [e.title, e.kind === "experience" ? e.org : e.tech, e.datesText].filter((x): x is string => !!x && x.trim() !== "").join(" | ");
+  const head = [e.title, e.kind === "project" ? e.tech : e.org, e.datesText].filter((x): x is string => !!x && x.trim() !== "").join(" | ");
   return [head, ...e.bullets.map((b) => "- " + bulletText(b))].filter((l) => l !== "").join("\n");
 }
 
@@ -170,14 +171,13 @@ export function toPlainText(template: { sectionOrder: string[] }, selection: Sel
   const done = new Set<string>();
   for (const item of order) {
     const s = resolveSection(item);
-    if (!s || done.has(s.kind)) continue;
-    done.add(s.kind);
+    if (!s || done.has(s.key)) continue;
+    done.add(s.key);
     let body: string[];
     if (s.kind === "skills") {
       body = selection.skillLines.length ? [selection.skillLines.map((l) => `${l.category}: ${l.body}`).join("\n")] : [];
     } else {
-      const kind = s.kind === "projects" ? "project" : s.kind;
-      body = selection.entries.filter((e) => e.kind === kind).map(entryText).filter((t) => t !== "");
+      body = selection.entries.filter((e) => entrySection(e.kind) === s.key).map(entryText).filter((t) => t !== "");
     }
     if (body.length) blocks.push(tidy(texToText(s.title)).toUpperCase() + "\n" + body.join("\n\n"));
   }

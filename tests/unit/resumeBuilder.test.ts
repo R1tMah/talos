@@ -27,7 +27,6 @@ import {
   pickKey,
   readStoredDraft,
   sameProposal,
-  templateTag,
   toggleMode,
   toSelection,
   type BuilderBank,
@@ -143,9 +142,6 @@ describe("Builder (B45-B53)", () => {
     const gamma = entry("gamma", "experience", "SRE", "Gamma");
     const withGamma = addEntry(withAiml, gamma, bank, "swe");
     expect(withGamma.entries.map((e) => e.entryId)).toEqual(["edu", "acme", "beta", "gamma", "talos"]);
-    expect(templateTag("SWE")).toBe("swe");
-    expect(templateTag("AI/ML")).toBe("aiml");
-    expect(templateTag("Startup")).toBeNull();
   });
 
   it("#B49 reordering entries changes the output order", () => {

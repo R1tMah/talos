@@ -1,19 +1,15 @@
 // Resume Studio, slice 2: pure helpers for the bullet bank screen. No database or React here.
 
-import { latexWarnings, nonAsciiWarnings, sectionKind } from "./resumeTex/index";
+import { customTitle, entrySection, latexWarnings, nonAsciiWarnings, resolveSection, type EntryKind } from "./resumeTex/index";
 
-export type BankTag = "swe" | "aiml";
-export const BANK_TAGS: readonly { tag: BankTag; label: string }[] = [
-  { tag: "swe", label: "SWE" },
-  { tag: "aiml", label: "AI/ML" },
-];
-export const tagLabel = (t: string) => BANK_TAGS.find((x) => x.tag === t)?.label ?? t;
+export type { EntryKind };
 
-export type EntryKind = "experience" | "project" | "education";
+/** The bank's fixed groups, in order; custom sections follow them. */
 export const ENTRY_KINDS: readonly { kind: EntryKind; label: string }[] = [
   { kind: "experience", label: "Experience" },
   { kind: "project", label: "Projects" },
   { kind: "education", label: "Education" },
+  { kind: "certification", label: "Certifications" },
 ];
 
 export interface BankEntryRow {
@@ -43,26 +39,46 @@ export interface BankEntryWithBullets extends BankEntryRow {
   bullets: BankBulletRow[];
 }
 
-/** Entries grouped by kind (experience, projects, education), each with its bullets, in bank order. */
-export function groupBank(entries: BankEntryRow[], bullets: BankBulletRow[]): { kind: EntryKind; label: string; entries: BankEntryWithBullets[] }[] {
+export interface BankGroup {
+  /** The section's key (entrySection), unique per group. */
+  key: string;
+  /** The kind a new entry in this group gets. */
+  kind: EntryKind;
+  label: string;
+  entries: BankEntryWithBullets[];
+}
+
+/**
+ * Entries grouped by section, each with its bullets, in bank order: Experience, Projects,
+ * Education, Certifications (always, even empty), then one group per custom section that has an
+ * entry, in the order its first entry was added, labelled with that entry's title as written.
+ */
+export function groupBank(entries: BankEntryRow[], bullets: BankBulletRow[]): BankGroup[] {
   const byEntry = new Map<string, BankBulletRow[]>();
   for (const b of [...bullets].sort(byCreated)) {
     const list = byEntry.get(b.entry_id) ?? [];
     list.push(b);
     byEntry.set(b.entry_id, list);
   }
-  return ENTRY_KINDS.map(({ kind, label }) => ({
-    kind,
-    label,
-    entries: entries.filter((e) => e.kind === kind).sort(byCreated).map((e) => ({ ...e, bullets: byEntry.get(e.id) ?? [] })),
-  }));
+  const groups: BankGroup[] = ENTRY_KINDS.map(({ kind, label }) => ({ key: entrySection(kind)!, kind, label, entries: [] }));
+  for (const e of [...entries].sort(byCreated)) {
+    const key = entrySection(e.kind);
+    if (!key) continue;
+    let g = groups.find((x) => x.key === key);
+    if (!g) {
+      g = { key, kind: e.kind as EntryKind, label: customTitle(e.kind) ?? e.kind, entries: [] };
+      groups.push(g);
+    }
+    g.entries.push({ ...e, bullets: byEntry.get(e.id) ?? [] });
+  }
+  return groups;
 }
 
 function byCreated(a: { created_at: string; id: string }, b: { created_at: string; id: string }) {
   return a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-/** "Software Engineer Intern · Northwind", "Talos", "Education" — the entry's own words, as plain text. */
+/** "Software Engineer Intern · Northwind", "Talos", "Education" — the entry's own words, as plain text. A certification or custom entry reads like an experience (name · issuer). */
 export function entryLabel(e: Pick<BankEntryRow, "kind" | "title" | "org">): string {
   if (e.kind === "education") return e.title ? `Education (${e.title})` : "Education";
   return [e.title, e.org].filter((x) => x && x.trim()).join(" · ") || "Untitled";
@@ -96,17 +112,27 @@ export function moveItem<T>(list: T[], i: number, dir: -1 | 1): T[] {
   return out;
 }
 
-/** Titles the generator wouldn't recognize as a section (so they'd be left out of the output). */
-export function unknownSections(order: string[]): string[] {
-  return order.filter((s) => !sectionKind(s));
+/**
+ * Custom section titles in an order that no live bank entry belongs to, so they'd print nothing
+ * yet (the built-in sections are always known).
+ */
+export function emptySections(order: string[], entries: Pick<BankEntryRow, "kind">[]): string[] {
+  const used = new Set(entries.map((e) => entrySection(e.kind)));
+  return order.filter((t) => {
+    const s = resolveSection(t);
+    return s?.kind === "custom" && !used.has(s.key);
+  });
 }
 
-/** Tags toggled: adds or removes one, keeping the bank's order (swe, aiml). */
-export function toggleTag(tags: string[], tag: BankTag): BankTag[] {
+/**
+ * Tags toggled: adds or removes one. The bases' keys come first, in the bases' order; any other
+ * tag the item has (a removed base's key) is kept, after them.
+ */
+export function toggleTag(tags: string[], tag: string, order: readonly string[]): string[] {
   const set = new Set(tags);
   if (set.has(tag)) set.delete(tag);
   else set.add(tag);
-  return BANK_TAGS.map((t) => t.tag).filter((t) => set.has(t));
+  return [...order.filter((t) => set.has(t)), ...tags.filter((t) => set.has(t) && !order.includes(t))];
 }
 
 /** A template's base selection as stored: entry and bullet ids in order, plus skill line ids. */

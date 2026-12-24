@@ -4,7 +4,7 @@
 // edits made in the builder. It lives on the device only (see draft storage below); Copy LaTeX
 // turns it into a frozen Selection, which is what an application keeps.
 
-import { latexToPlain, plainToLatex, resolveSection, toPlainText, type BulletFormat, type EntryKind, type Selection, type SelectionEntry } from "./resumeTex/index";
+import { entrySection, isEntryKind, latexToPlain, plainToLatex, resolveSection, sectionName, toPlainText, type BulletFormat, type EntryKind, type Selection, type SelectionEntry } from "./resumeTex/index";
 import type { BankBulletRow, BankEntryRow, BaseSelection } from "./resumeBank";
 
 /** The bank rows the builder reads (lib/resumeBankData's Bank, minus templates). */
@@ -208,17 +208,9 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 /** "14 bullets · 410 words" */
 export const countText = (c: Counts) => `${plural(c.bullets, "bullet")} · ${plural(c.words, "word")}`;
 
-/** The tag a template's bullets carry: SWE → swe, AI/ML → aiml; other names have none. */
-export function templateTag(name: string): "swe" | "aiml" | null {
-  const n = name.trim().toLowerCase().replace(/[^a-z]/g, "");
-  if (n === "swe") return "swe";
-  if (n === "aiml" || n === "ml" || n === "ai") return "aiml";
-  return null;
-}
-
 /**
- * Adds a bank entry with its bullets tagged for the current base, or all of them when none
- * carry that tag. It goes after the last entry of the same kind, else at the end.
+ * Adds a bank entry with its bullets tagged for the current base (its key, baseKey()), or all of
+ * them when none carry that tag. It goes after the last entry of the same kind, else at the end.
  */
 export function addEntry(draft: Draft, entry: BankEntryRow, bank: Pick<BuilderBank, "bullets">, tag: string | null): Draft {
   const all = bank.bullets.filter((b) => b.entry_id === entry.id);
@@ -227,7 +219,7 @@ export function addEntry(draft: Draft, entry: BankEntryRow, bank: Pick<BuilderBa
   const added: DraftEntry = { key: newKey("e"), entryId: entry.id, fields: entryFields(entry), bullets: chosen.map((b) => fromBankBullet(b, false)) };
   let at = draft.entries.length;
   for (let i = draft.entries.length - 1; i >= 0; i--) {
-    if (draft.entries[i].fields.kind === entry.kind) {
+    if (entrySection(draft.entries[i].fields.kind) === entrySection(entry.kind)) {
       at = i + 1;
       break;
     }
@@ -243,15 +235,15 @@ export function addEntry(draft: Draft, entry: BankEntryRow, bank: Pick<BuilderBa
  * one group (Copy LaTeX is blocked while there are any).
  */
 export function sectionGroups(draft: Pick<Draft, "entries">, sectionOrder: string[]): { kind: string; title: string; indexes: number[] }[] {
-  const kindOf = { experience: "experience", projects: "project", education: "education" } as const;
   const out: { kind: string; title: string; indexes: number[] }[] = [];
   const placed = new Set<number>();
   for (const item of sectionOrder) {
     const sec = resolveSection(item);
     if (!sec || sec.kind === "skills") continue;
-    const kind = kindOf[sec.kind];
+    // kind is the section's key ("projects", "custom:publications"), unique per group.
+    const kind = sec.key;
     if (out.some((g) => g.kind === kind)) continue;
-    const indexes = draft.entries.flatMap((e, i) => (e.fields.kind === kind ? [i] : []));
+    const indexes = draft.entries.flatMap((e, i) => (entrySection(e.fields.kind) === kind ? [i] : []));
     indexes.forEach((i) => placed.add(i));
     if (indexes.length) out.push({ kind, title: sec.title, indexes });
   }
@@ -260,9 +252,10 @@ export function sectionGroups(draft: Pick<Draft, "entries">, sectionOrder: strin
   return out;
 }
 
-/** The nearest entry of the same kind before (-1) or after (+1) entry i, or -1. */
+/** The nearest entry in the same section before (-1) or after (+1) entry i, or -1. */
 export function entryNeighbour(entries: Pick<DraftEntry, "fields">[], i: number, dir: -1 | 1): number {
-  for (let j = i + dir; j >= 0 && j < entries.length; j += dir) if (entries[j].fields.kind === entries[i].fields.kind) return j;
+  const own = entrySection(entries[i].fields.kind);
+  for (let j = i + dir; j >= 0 && j < entries.length; j += dir) if (entrySection(entries[j].fields.kind) === own) return j;
   return -1;
 }
 
@@ -347,8 +340,7 @@ export function baseFromDraft(draft: Draft, bank: BuilderBank, sectionOrder: str
   const leftOut: LeftOut[] = [];
   const base: BaseSelection = { entries: [], skill_lines: [] };
   const selection: Selection = { sectionOrder: [...sectionOrder], entries: [], skillLines: [] };
-  const sectionOf = { experience: "experience", project: "projects", education: "education" } as const;
-  const kinds = new Set(sectionOrder.map((t) => resolveSection(t)?.kind));
+  const keys = new Set(sectionOrder.map((t) => resolveSection(t)?.key));
   for (const e of draft.entries) {
     const row = bank.entries.find((x) => x.id === e.entryId);
     if (!row) {
@@ -356,8 +348,9 @@ export function baseFromDraft(draft: Draft, bank: BuilderBank, sectionOrder: str
       continue;
     }
     // The generator would leave it out (Copy LaTeX blocks it), so a base can't hold it either.
-    if (!kinds.has(sectionOf[e.fields.kind])) {
-      leftOut.push({ kind: "section", where: `No ${sectionOf[e.fields.kind]} section`, text: label(entryFields(row)) });
+    const key = entrySection(e.fields.kind);
+    if (!key || !keys.has(key)) {
+      leftOut.push({ kind: "section", where: `No ${sectionName(e.fields.kind)} section`, text: label(entryFields(row)) });
       continue;
     }
     const ids: string[] = [];
@@ -440,7 +433,7 @@ function readBullet(v: unknown): DraftBullet | null {
 function readEntry(v: unknown): DraftEntry | null {
   const e = v as Partial<DraftEntry> | null;
   const f = e?.fields as Partial<EntryFieldsTex> | undefined;
-  if (!e || !isStr(e.key) || !isStr(e.entryId) || !f || !["experience", "project", "education"].includes(f.kind as string)) return null;
+  if (!e || !isStr(e.key) || !isStr(e.entryId) || !f || !isEntryKind(f.kind)) return null;
   if (![f.title, f.org, f.tech, f.datesText, f.url, f.rawTex].every(optStr) || !Array.isArray(e.bullets)) return null;
   const fields: EntryFieldsTex = { kind: f.kind as EntryKind };
   for (const k of ["title", "org", "tech", "datesText", "url", "rawTex"] as const) if (isStr(f[k])) fields[k] = f[k];

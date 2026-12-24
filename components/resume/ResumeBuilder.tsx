@@ -11,11 +11,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
 import { MarkApplied } from "@/components/MarkApplied";
 import { ScreenHeader, Segmented } from "@/components/ui";
-import { BANK_TAGS, bulletWarnings, entryLabel, toggleTag, type BankBulletRow, type BankEntryRow } from "@/lib/resumeBank";
+import { bulletWarnings, entryLabel, type BankBulletRow, type BankEntryRow } from "@/lib/resumeBank";
+import { baseKey } from "@/lib/resumeBaseKey";
+import { baseTags } from "@/lib/resumeBaseTags";
+import { tagNames } from "@/lib/resumeTagNames";
 import {
   addEntry,
   adoptDraft,
@@ -37,7 +40,6 @@ import {
   newKey,
   readStoredDraft,
   sectionGroups,
-  templateTag,
   toggleMode,
   toSelection,
   type BuilderTemplate,
@@ -56,10 +58,12 @@ import { copyLatexBlockers, generate, latexToPlain, resolveSection, type CopyBlo
 import { dataChanged, showToast, undo } from "@/lib/undo";
 import { fitTarget } from "@/lib/bulletFit/fitTarget";
 import { BulletFit } from "./BulletFit";
+import { BaseTagsContext } from "./BaseTagsContext";
 import { BulletFitContext } from "./BulletFitContext";
 import { CopyPrompt } from "./CopyPrompt";
 import { DraftSkills } from "./DraftSkills";
 import { EntryForm } from "./EntryForm";
+import { TagToggles } from "./TagToggles";
 import { bankProblem } from "./bankProblem";
 import { fieldsLabel, LatestTailorDraft, UseAsBase, type BaseSaved } from "./UseAsBase";
 import b from "./builder.module.css";
@@ -218,13 +222,7 @@ function SaveToBank({ bullet, entryId, bank, tag, onSaved, onClose }: {
           ))}
         </select>
       </label>
-      <div className={k.row} role="group" aria-label="Tags">
-        {BANK_TAGS.map((t) => (
-          <button key={t.tag} type="button" className={`btn btn-sm ${k.toggle}`} aria-pressed={tags.includes(t.tag)} onClick={() => setTags(toggleTag(tags, t.tag))}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <TagToggles tags={tags} onChange={setTags} />
       {message && (
         <p className={message.error ? r.error : r.note} role={message.error ? "alert" : "status"}>
           {message.text}
@@ -275,6 +273,7 @@ function BulletCard({ entry, bullet, bank, tag, problems, open, setOpen, edit, c
   /** Updates this bullet from its latest version (null removes it). */
   change: (f: (b: DraftBullet) => DraftBullet | null) => void;
 }) {
+  const bases = useContext(BaseTagsContext);
   const edited = bulletEdited(bullet);
   const saveable = canSaveToBank(bullet, entry.entryId, bank);
   const current = bankBulletFor(bullet, entry.entryId, bank);
@@ -332,7 +331,7 @@ function BulletCard({ entry, bullet, bank, tag, problems, open, setOpen, edit, c
               >
                 <BulletLine x={{ body: o.body, format: o.format === "latex" ? "latex" : "plain" }} />
                 <span className={b.pickMeta}>
-                  <BulletFit bullet={o} mode="still" /> {o.tags.map((t) => BANK_TAGS.find((x) => x.tag === t)?.label ?? t).join(", ") || "untagged"}
+                  <BulletFit bullet={o} mode="still" /> {tagNames(o.tags, bases) || "untagged"}
                 </span>
               </button>
             ))
@@ -374,6 +373,7 @@ function EntryCard({ entry, canUp, canDown, bank, tag, blockers, open, setOpen, 
   remove: () => void;
   editBullet: (bulletKey: string | null) => void;
 }) {
+  const bases = useContext(BaseTagsContext);
   const row = bank.entries.find((x) => x.id === entry.entryId);
   const f = row ? { kind: row.kind, title: row.title, org: row.org } : { kind: entry.fields.kind, title: entry.fields.title ?? null, org: entry.fields.org ?? null };
   const dates = row ? row.dates_text : entry.fields.datesText;
@@ -484,7 +484,7 @@ function EntryCard({ entry, canUp, canDown, bank, tag, blockers, open, setOpen, 
                   >
                     <BulletLine x={{ body: o.body, format: o.format === "latex" ? "latex" : "plain" }} />
                     <span className={b.pickMeta}>
-                      <BulletFit bullet={o} mode="still" /> {o.tags.map((t) => BANK_TAGS.find((x) => x.tag === t)?.label ?? t).join(", ") || "untagged"}
+                      <BulletFit bullet={o} mode="still" /> {tagNames(o.tags, bases) || "untagged"}
                     </span>
                   </button>
                 ))
@@ -610,7 +610,13 @@ export function BaseBuilder({ templateId, onFullScreen }: { templateId: string |
     );
   }
   if (!bankLoad.data) return <PageSkeleton />;
-  if (bankLoad.data.templates.length === 0) return <p className="faint">No templates yet. Import your resumes into the bank first.</p>;
+  if (bankLoad.data.templates.length === 0) {
+    return (
+      <p className="faint">
+        No templates yet. Add one in <Link href={resumeHref("templates")}>Templates</Link>.
+      </p>
+    );
+  }
   // Keyed by the template in the URL, so a link to another template's base opens it (picking
   // one here updates the URL too, and its draft is already stored, so nothing is lost).
   return <Builder key={templateId ?? ""} owner={BASE_OWNER} job={null} bank={bankLoad.data} initialTemplate={templateId} onFullScreen={onFullScreen} />;
@@ -648,7 +654,8 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
   // A job's builder always keeps its own draft.
   const [startsLocal] = useState(() => isJobOwner(owner) || !!loadDraft(owner, template.id));
   const local = useRef(startsLocal);
-  const tag = templateTag(template.name);
+  const tag = baseKey(template);
+  const bases = useMemo(() => baseTags(bank.templates), [bank.templates]);
 
   // Every change is made from the latest draft (so a slow Save to bank can't undo a newer edit).
   const change = useCallback((f: (d: Draft) => Draft) => {
@@ -856,6 +863,7 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
   };
 
   const layout = (
+    <BaseTagsContext.Provider value={bases}>
     <BulletFitContext.Provider value={fit}>
       <div className={b.layout}>
         <div className={b.main}>
@@ -980,6 +988,7 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
         </aside>
       </div>
     </BulletFitContext.Provider>
+    </BaseTagsContext.Provider>
   );
 
   if (!job) return layout;

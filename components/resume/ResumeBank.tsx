@@ -6,32 +6,32 @@
 // here changes the bank only, never an application's saved resume.
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
 import {
-  BANK_TAGS,
   bulletCountLine,
   bulletWarnings,
+  emptySections,
   entryLabel,
   groupBank,
   moveItem,
-  tagLabel,
   templateChanges,
-  toggleTag,
-  unknownSections,
   type BankBulletRow,
   type BankEntryWithBullets,
-  type EntryKind,
+  type BankGroup,
   type TemplateText,
 } from "@/lib/resumeBank";
+import { baseTags } from "@/lib/resumeBaseTags";
 import { bankApi, useResumeBank, type BankWrite, type BulletSearch, type EntryFields, type SkillLineRow, type TemplateRow } from "@/lib/resumeBankData";
 import { SKILLS_OPEN } from "@/lib/resumeTex";
+import { addSectionTitle } from "@/lib/addSectionTitle";
 import { showToast } from "@/lib/undo";
 import { fitTarget } from "@/lib/bulletFit/fitTarget";
 import { BulletFit } from "./BulletFit";
 import { bankProblem as problemOf } from "./bankProblem";
 import { EntryForm, emptyFields } from "./EntryForm";
 import { TagToggles } from "./TagToggles";
+import { BaseTagsContext } from "./BaseTagsContext";
 import { BulletFitContext } from "./BulletFitContext";
 import { Snippet } from "./JdSearch";
 import { BaseLink } from "./UseAsBase";
@@ -45,13 +45,15 @@ async function removing(p: Promise<BankWrite>) {
   if (problem) showToast({ text: problem, tone: "error" });
 }
 
+/** The live bases an item is tagged for, by name. A removed base's tag isn't shown. */
 function TagChips({ tags }: { tags: string[] }) {
-  if (!tags.length) return null;
+  const shown = useContext(BaseTagsContext).filter((b) => tags.includes(b.key));
+  if (!shown.length) return null;
   return (
     <span className={s.tags}>
-      {tags.map((t) => (
-        <span key={t} className="tag tag-accent">
-          {tagLabel(t)}
+      {shown.map((b) => (
+        <span key={b.key} className="tag tag-accent">
+          {b.label}
         </span>
       ))}
     </span>
@@ -175,7 +177,7 @@ function BulletItem({ b }: { b: BankBulletRow }) {
 function EntryCard({ e }: { e: BankEntryWithBullets }) {
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
-  const meta = [e.kind === "project" ? e.tech : null, e.dates_text, e.kind === "project" ? e.url : null].filter(Boolean).join(" · ");
+  const meta = [e.kind === "project" ? e.tech : null, e.dates_text, e.kind !== "experience" && e.kind !== "education" ? e.url : null].filter(Boolean).join(" · ");
   return (
     <div className={`card ${s.entry}`}>
       {editing ? (
@@ -240,7 +242,9 @@ function EntryCard({ e }: { e: BankEntryWithBullets }) {
   );
 }
 
-function EntryGroup({ kind, label, entries }: { kind: EntryKind; label: string; entries: BankEntryWithBullets[] }) {
+const ADD_LABEL: Record<string, string> = { experience: "Add experience", project: "Add project", education: "Add education", certification: "Add certification" };
+
+function EntryGroup({ group: { kind, label, entries } }: { group: BankGroup }) {
   const [adding, setAdding] = useState(false);
   return (
     <section className={s.group} aria-label={label}>
@@ -248,7 +252,7 @@ function EntryGroup({ kind, label, entries }: { kind: EntryKind; label: string; 
         <span className="label group-title">{label}</span>
         {!adding && (
           <button type="button" className="btn btn-sm" onClick={() => setAdding(true)}>
-            Add {kind === "education" ? "education" : kind}
+            {ADD_LABEL[kind] ?? "Add entry"}
           </button>
         )}
       </div>
@@ -259,7 +263,7 @@ function EntryGroup({ kind, label, entries }: { kind: EntryKind; label: string; 
           initial={emptyFields}
           onCancel={() => setAdding(false)}
           onSave={async (f) => {
-            const p = problemOf(await bankApi.addEntry(kind, f), "An entry with that role, company and dates is already in the bank.");
+            const p = problemOf(await bankApi.addEntry(kind, f), "An entry with that title, organization and dates is already in this section.");
             if (!p) setAdding(false);
             return p;
           }}
@@ -269,6 +273,38 @@ function EntryGroup({ kind, label, entries }: { kind: EntryKind; label: string; 
       {entries.map((e) => (
         <EntryCard key={e.id} e={e} />
       ))}
+    </section>
+  );
+}
+
+/** A custom section ("Publications", "Clinical rotations") starts with its first entry. */
+function AddSection() {
+  const [adding, setAdding] = useState(false);
+  return (
+    <section className={s.group} aria-label="Add a section">
+      {adding ? (
+        <EntryForm
+          kind="custom:"
+          newSection
+          saveLabel="Add section"
+          initial={emptyFields}
+          onCancel={() => setAdding(false)}
+          onSave={async (f, kind) => {
+            const p = problemOf(await bankApi.addEntry(kind, f), "That entry is already in this section.");
+            if (!p) setAdding(false);
+            return p;
+          }}
+        />
+      ) : (
+        <div>
+          <button type="button" className="btn btn-sm" onClick={() => setAdding(true)}>
+            Add a section
+          </button>
+          <span className="faint" style={{ marginLeft: "var(--s-2)", fontSize: "var(--t-sm)" }}>
+            Publications, clinical rotations, volunteering: any section your resumes need.
+          </span>
+        </div>
+      )}
     </section>
   );
 }
@@ -384,7 +420,7 @@ function SkillLines({ lines }: { lines: SkillLineRow[] }) {
 
 // ---- Templates ------------------------------------------------------------------------------
 
-function TemplateCard({ t }: { t: TemplateRow }) {
+function TemplateCard({ t, entries, suggestions }: { t: TemplateRow; entries: BankEntryWithBullets[]; suggestions: string[] }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(t.name);
   const [preamble, setPreamble] = useState(t.preambleTex);
@@ -394,7 +430,16 @@ function TemplateCard({ t }: { t: TemplateRow }) {
   // What the form opened with: a save sends only what changed since, even if the bank reloads meanwhile.
   const [opened, setOpened] = useState<TemplateText>(t);
   const [error, setError] = useState<string | null>(null);
-  const unknown = unknownSections(order);
+  const [newSection, setNewSection] = useState("");
+  const [removing, setRemoving] = useState(false);
+  const empty = emptySections(order, entries);
+  const addSection = () => {
+    const out = addSectionTitle(order, newSection);
+    if ("problem" in out) return setError(out.problem);
+    setOrder(out.order);
+    setNewSection("");
+    setError(null);
+  };
   const reset = () => {
     setOpened({ name: t.name, preambleTex: t.preambleTex, headerTex: t.headerTex, skillsOpenTex: t.skillsOpenTex, sectionOrder: [...t.sectionOrder] });
     setName(t.name);
@@ -402,6 +447,7 @@ function TemplateCard({ t }: { t: TemplateRow }) {
     setHeader(t.headerTex);
     setSkillsOpen(t.skillsOpenTex);
     setOrder([...t.sectionOrder]);
+    setNewSection("");
     setError(null);
   };
   return (
@@ -413,12 +459,40 @@ function TemplateCard({ t }: { t: TemplateRow }) {
             Sections: {t.sectionOrder.join(", ")}
           </div>
         </div>
-        {!open && (
-          <button type="button" className="btn btn-sm btn-ghost" onClick={() => (reset(), setOpen(true))}>
-            Edit
-          </button>
+        {!open && !removing && (
+          <div className={s.row}>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => (reset(), setOpen(true))}>
+              Edit
+            </button>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setRemoving(true)}>
+              Remove
+            </button>
+          </div>
         )}
       </div>
+      {removing && (
+        <div className={s.form} role="alertdialog" aria-label={`Remove ${t.name}`}>
+          <p style={{ margin: 0 }}>
+            Remove the {t.name} template? Resumes already saved with applications keep it. Bank items stay as they are; its toggle goes away. Undo brings it back.
+          </p>
+          <div className={s.row}>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={async () => {
+                const p = problemOf(await bankApi.removeTemplate(t));
+                if (p) showToast({ text: p, tone: "error" });
+                setRemoving(false);
+              }}
+            >
+              Remove
+            </button>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setRemoving(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       <BaseLink t={t} />
       {open && (
         <div className={s.form}>
@@ -449,12 +523,34 @@ function TemplateCard({ t }: { t: TemplateRow }) {
                 <button type="button" className="btn btn-sm btn-ghost" aria-label={`Move ${title} down`} disabled={i === order.length - 1} onClick={() => setOrder(moveItem(order, i, 1))}>
                   Down
                 </button>
+                <button type="button" className="btn btn-sm btn-ghost" aria-label={`Remove ${title}`} onClick={() => setOrder(order.filter((_, j) => j !== i))}>
+                  Remove
+                </button>
               </div>
             ))}
+            <div className={s.row}>
+              <input
+                className="input"
+                aria-label="New section title"
+                placeholder="Certifications"
+                list={`sections-${t.id}`}
+                value={newSection}
+                onChange={(e) => setNewSection(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && addSection()}
+              />
+              <datalist id={`sections-${t.id}`}>
+                {suggestions.map((x) => (
+                  <option key={x} value={x} />
+                ))}
+              </datalist>
+              <button type="button" className="btn btn-sm" disabled={!newSection.trim()} onClick={addSection}>
+                Add section
+              </button>
+            </div>
           </div>
-          {unknown.length > 0 && (
+          {empty.length > 0 && (
             <p className={r.warn} role="status">
-              Not a known section, so it would be left out: {unknown.join(", ")}
+              Nothing in the bank is in this section yet, so it prints nothing: {empty.join(", ")}
             </p>
           )}
           {error && (
@@ -485,17 +581,19 @@ function TemplateCard({ t }: { t: TemplateRow }) {
   );
 }
 
-function Templates({ templates }: { templates: TemplateRow[] }) {
+function Templates({ templates, entries }: { templates: TemplateRow[]; entries: BankEntryWithBullets[] }) {
   const [adding, setAdding] = useState(false);
   const [source, setSource] = useState(templates[0]?.id ?? "");
+  // Titles worth offering: Certifications and every custom section the bank has.
+  const suggestions = ["Certifications", ...groupBank(entries, []).filter((g) => g.kind.startsWith("custom:")).map((g) => g.label)];
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   return (
     <section className={s.group} aria-label="Templates">
       <div className={s.groupHead}>
         <span className="label group-title">Templates</span>
-        {!adding && templates.length > 0 && (
-          <button type="button" className="btn btn-sm" onClick={() => (setAdding(true), setSource(templates[0].id), setName(""), setError(null))}>
+        {!adding && (
+          <button type="button" className="btn btn-sm" onClick={() => (setAdding(true), setSource(templates[0]?.id ?? ""), setName(""), setError(null))}>
             Add template
           </button>
         )}
@@ -506,6 +604,7 @@ function Templates({ templates }: { templates: TemplateRow[] }) {
             <label className="field">
               <span className="label">Copy of</span>
               <select className="input" value={source} onChange={(e) => setSource(e.target.value)}>
+                <option value="">Nothing: start blank</option>
                 {templates.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
@@ -515,11 +614,14 @@ function Templates({ templates }: { templates: TemplateRow[] }) {
             </label>
             <label className="field">
               <span className="label">New name</span>
-              <input className="input" value={name} placeholder="Startup" onChange={(e) => setName(e.target.value)} />
+              <input className="input" value={name} placeholder="Clinical" onChange={(e) => setName(e.target.value)} />
             </label>
           </div>
           <p className="faint" style={{ margin: 0, fontSize: "var(--t-sm)" }}>
-            The copy starts with the same preamble, header, section order and base. Editing it never changes the original.
+            {source
+              ? "The copy starts with the same preamble, header, section order and base. Editing it never changes the original."
+              : "A blank template has no LaTeX yet: paste your preamble and header after adding it."}{" "}
+            Its name becomes a toggle in the bank, to mark bullets meant for it.
           </p>
           {error && (
             <p className={r.error} role="alert">
@@ -530,9 +632,9 @@ function Templates({ templates }: { templates: TemplateRow[] }) {
             <button
               type="button"
               className="btn btn-sm btn-primary"
-              disabled={!name.trim() || !source}
+              disabled={!name.trim()}
               onClick={async () => {
-                const p = problemOf(await bankApi.addTemplate(source, name));
+                const p = problemOf(await bankApi.addTemplate(source || null, name));
                 setError(p);
                 if (!p) setAdding(false);
               }}
@@ -546,7 +648,7 @@ function Templates({ templates }: { templates: TemplateRow[] }) {
         </div>
       )}
       {templates.map((t) => (
-        <TemplateCard key={t.id} t={t} />
+        <TemplateCard key={t.id} t={t} entries={entries} suggestions={suggestions} />
       ))}
     </section>
   );
@@ -612,6 +714,7 @@ function BankSearch({ refresh }: { refresh: unknown }) {
 export function ResumeBank({ part }: { part: "bank" | "templates" }) {
   const { data, state, reload } = useResumeBank();
   const fit = useMemo(() => (data ? fitTarget(data.templates) : null), [data]);
+  const bases = useMemo(() => (data ? baseTags(data.templates) : []), [data]);
   if (state === "failed" && !data) {
     return (
       <p role="alert" className="muted">
@@ -629,12 +732,13 @@ export function ResumeBank({ part }: { part: "bank" | "templates" }) {
         <p className="faint" style={{ margin: 0, fontSize: "var(--t-sm)" }}>
           The LaTeX around your bullets, per template. The base resume itself is edited in <Link href={resumeHref("base")}>Base</Link>.
         </p>
-        <Templates templates={data.templates} />
+        <Templates templates={data.templates} entries={groupBank(data.entries, data.bullets).flatMap((g) => g.entries)} />
       </>
     );
   }
   const groups = groupBank(data.entries, data.bullets);
   return (
+    <BaseTagsContext.Provider value={bases}>
     <BulletFitContext.Provider value={fit}>
       <p className="faint" style={{ margin: 0, fontSize: "var(--t-sm)" }}>
         Your own bullets, by entry. Editing here changes the bank only; a resume already saved with an application never changes. To change a base
@@ -646,10 +750,17 @@ export function ResumeBank({ part }: { part: "bank" | "templates" }) {
         </p>
       )}
       <BankSearch refresh={data} />
+      {bases.length > 0 && (
+        <p className="faint" style={{ margin: 0, fontSize: "var(--t-sm)" }}>
+          The template names under an item ({bases.map((b) => b.label).join(", ")}) mark which resumes it&apos;s meant for. Tailor resume adds those bullets first.
+        </p>
+      )}
       {groups.map((g) => (
-        <EntryGroup key={g.kind} kind={g.kind} label={g.label} entries={g.entries} />
+        <EntryGroup key={g.key} group={g} />
       ))}
+      <AddSection />
       <SkillLines lines={data.skillLines} />
     </BulletFitContext.Provider>
+    </BaseTagsContext.Provider>
   );
 }

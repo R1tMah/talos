@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { BANK_TAGS } from "@/lib/resumeBank";
+import { baseTags } from "@/lib/resumeBaseTags";
+import { tagNames } from "@/lib/resumeTagNames";
 import { bankSkillFor, skillEdited, type Draft } from "@/lib/resumeBuilder";
 import { bankApi, type Bank } from "@/lib/resumeBankData";
 import { editDraftSkills, type SkillEdit } from "@/lib/editDraftSkills";
@@ -12,7 +13,6 @@ import k from "./bank.module.css";
 import r from "./resume.module.css";
 
 const same = (a: string, c: string) => a.trim().toLowerCase() === c.trim().toLowerCase();
-const tagNames = (tags: string[]) => tags.map((t) => BANK_TAGS.find((x) => x.tag === t)?.label ?? t).join(", ") || "untagged";
 
 /**
  * The draft's skill lines, all of it editable for this resume: category and list, order, removal,
@@ -31,6 +31,7 @@ export function DraftSkills({ draft, bank, tag, change, hasSection }: {
   const [saving, setSaving] = useState<string | null>(null);
   if (draft.skills.length === 0 && !hasSection) return null;
   const edit = (e: SkillEdit) => change((d) => editDraftSkills(d, e));
+  const bases = baseTags(bank.templates);
   const unused = bank.skillLines.filter((x) => !draft.skills.some((l) => bankSkillFor(l, bank)?.id === x.id));
 
   const saveToBank = async (key: string, category: string, body: string) => {
@@ -103,7 +104,7 @@ export function DraftSkills({ draft, bank, tag, change, hasSection }: {
                   others.map((o) => (
                     <button key={o.id} type="button" className={b.pick} onClick={() => (edit({ op: "set", key: l.key, category: o.category, body: o.body, bankId: o.id }), setSwap(null))}>
                       {o.body}
-                      <span className={b.pickMeta}>{tagNames(o.tags)}</span>
+                      <span className={b.pickMeta}>{tagNames(o.tags, bases) || "untagged"}</span>
                     </button>
                   ))
                 )}
@@ -131,7 +132,7 @@ export function DraftSkills({ draft, bank, tag, change, hasSection }: {
             unused.map((o) => (
               <button key={o.id} type="button" className={b.pick} onClick={() => edit({ op: "add", category: o.category, body: o.body, bankId: o.id })}>
                 <b>{o.category}:</b> {o.body}
-                <span className={b.pickMeta}>{tagNames(o.tags)}</span>
+                <span className={b.pickMeta}>{tagNames(o.tags, bases) || "untagged"}</span>
               </button>
             ))
           )}

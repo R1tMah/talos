@@ -69,8 +69,9 @@ select pg_temp.ok('cancel keeps the callback, records the cancellation and remov
   pg_temp.get('c'));
 select pg_temp.ok('a canceled event can''t be marked held',
   public.set_interview_event_status(pg_temp.get('cb')::uuid, 'completed')->>'status' = 'invalid');
-select pg_temp.ok('Undo of the cancel', pg_temp.undo_all(pg_temp.get('c')) = 'done'
-  and (select status = 'scheduled' from public.interview_events where callback_id::text = pg_temp.get('cb'))
+select pg_temp.ok('Undo of the cancel', pg_temp.undo_all(pg_temp.get('c')) = 'done');
+select pg_temp.ok('after Undo: scheduled, the reminder back',
+  (select status = 'scheduled' from public.interview_events where callback_id::text = pg_temp.get('cb'))
   and (select deleted_at is null from public.reminders where id::text = pg_temp.get('rem')));
 select pg_temp.ok('history can''t be rewritten',
   pg_temp.err(format('update public.interview_event_changes set note = %L where callback_id = %L', 'x', pg_temp.get('cb'))) = '23514');
@@ -84,11 +85,13 @@ select pg_temp.ok('an event on a saved opportunity takes its organization and id
 select pg_temp.put('app', public.apply_application_reminder(pg_temp.get('saved')::uuid, '2026-12-11')->'row'->>'id');
 select pg_temp.ok('after applying, the event keeps the same opportunity id',
   (select opportunity_id::text = pg_temp.get('saved') from public.interview_event_opportunities() where callback_id::text = pg_temp.get('cb2')));
-select pg_temp.ok('link to the application then unlink: callbacks.application_id follows',
-  public.link_interview_event(pg_temp.get('cb')::uuid, pg_temp.get('app')::uuid)->>'status' = 'saved'
-  and (select application_id::text = pg_temp.get('app') from public.callbacks where id::text = pg_temp.get('cb'))
-  and public.link_interview_event(pg_temp.get('cb')::uuid, null)->>'status' = 'saved'
-  and (select application_id is null from public.callbacks where id::text = pg_temp.get('cb'))
+select pg_temp.ok('link to the application',
+  public.link_interview_event(pg_temp.get('cb')::uuid, pg_temp.get('app')::uuid)->>'status' = 'saved');
+select pg_temp.ok('callbacks.application_id follows the link',
+  (select application_id::text = pg_temp.get('app') from public.callbacks where id::text = pg_temp.get('cb')));
+select pg_temp.ok('unlink', public.link_interview_event(pg_temp.get('cb')::uuid, null)->>'status' = 'saved');
+select pg_temp.ok('after unlink: no application, no opportunity',
+  (select application_id is null from public.callbacks where id::text = pg_temp.get('cb'))
   and (select opportunity_id is null from public.interview_event_opportunities() where callback_id::text = pg_temp.get('cb')));
 
 -- ---- Preparation -----------------------------------------------------------------------------
@@ -97,21 +100,21 @@ select pg_temp.put('p', public.log_prep_entry('2026-12-20', p_activity_name => '
 select pg_temp.put('type', pg_temp.get('p')::jsonb->'activity_type'->>'id');
 select pg_temp.ok('logging with a new activity name makes the type in the same call, notes verbatim',
   jsonb_array_length(pg_temp.get('p')::jsonb->'action_ids') = 2 and pg_temp.get('p')::jsonb->'row'->>'notes' = E'  verbatim\n');
-select pg_temp.ok('rename: the entry reads the new name by id',
-  public.rename_prep_activity_type(pg_temp.get('type')::uuid, 'ZZ Mock interviews')->>'status' = 'saved'
-  and (select t.name = 'ZZ Mock interviews' from public.prep_entries e join public.prep_activity_types t on t.id = e.activity_type_id
+select pg_temp.ok('rename', public.rename_prep_activity_type(pg_temp.get('type')::uuid, 'ZZ Mock interviews')->>'status' = 'saved');
+select pg_temp.ok('the entry reads the new name by id',
+  (select t.name = 'ZZ Mock interviews' from public.prep_entries e join public.prep_activity_types t on t.id = e.activity_type_id
        where e.id::text = pg_temp.get('p')::jsonb->'row'->>'id'));
-select pg_temp.ok('archive keeps the entry; logging the name again unarchives it',
-  public.archive_prep_activity_type(pg_temp.get('type')::uuid)->>'status' = 'saved'
-  and exists (select 1 from public.prep_entries where activity_type_id::text = pg_temp.get('type') and deleted_at is null)
-  and public.log_prep_entry('2026-12-21', p_activity_name => 'zz mock INTERVIEWS')->'activity_type'->>'id' = pg_temp.get('type')
-  and (select archived_at is null from public.prep_activity_types where id::text = pg_temp.get('type')));
+select pg_temp.ok('archive', public.archive_prep_activity_type(pg_temp.get('type')::uuid)->>'status' = 'saved');
+select pg_temp.ok('archive keeps the entry; logging the name again finds the type',
+  exists (select 1 from public.prep_entries where activity_type_id::text = pg_temp.get('type') and deleted_at is null)
+  and public.log_prep_entry('2026-12-21', p_activity_name => 'zz mock INTERVIEWS')->'activity_type'->>'id' = pg_temp.get('type'));
+select pg_temp.ok('and unarchives it', (select archived_at is null from public.prep_activity_types where id::text = pg_temp.get('type')));
 select pg_temp.ok('a unit without an amount is refused',
   public.log_prep_entry('2026-12-21', pg_temp.get('type')::uuid, p_unit => 'pages')->>'status' = 'invalid');
 select pg_temp.put('rm', public.remove_prep_entry((pg_temp.get('p')::jsonb->'row'->>'id')::uuid)::text);
-select pg_temp.ok('remove and Undo an entry',
-  public.undo_action((pg_temp.get('rm')::jsonb->>'action_id')::uuid)->>'status' = 'done'
-  and (select deleted_at is null from public.prep_entries where id::text = pg_temp.get('p')::jsonb->'row'->>'id'));
+select pg_temp.ok('Undo of removing an entry', public.undo_action((pg_temp.get('rm')::jsonb->>'action_id')::uuid)->>'status' = 'done');
+select pg_temp.ok('the entry is back',
+  (select deleted_at is null from public.prep_entries where id::text = pg_temp.get('p')::jsonb->'row'->>'id'));
 
 -- ---- Another user ----------------------------------------------------------------------------
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.get('b'), 'role', 'authenticated')::text, true);

@@ -242,8 +242,6 @@ function EntryCard({ e }: { e: BankEntryWithBullets }) {
   );
 }
 
-const ADD_LABEL: Record<string, string> = { experience: "Add experience", project: "Add project", education: "Add education", certification: "Add certification" };
-
 function EntryGroup({ group: { kind, label, entries } }: { group: BankGroup }) {
   const [adding, setAdding] = useState(false);
   return (
@@ -252,7 +250,7 @@ function EntryGroup({ group: { kind, label, entries } }: { group: BankGroup }) {
         <span className="label group-title">{label}</span>
         {!adding && (
           <button type="button" className="btn btn-sm" onClick={() => setAdding(true)}>
-            {ADD_LABEL[kind] ?? "Add entry"}
+            {({ experience: "Add experience", project: "Add project", education: "Add education", certification: "Add certification" } as Record<string, string>)[kind] ?? "Add entry"}
           </button>
         )}
       </div>

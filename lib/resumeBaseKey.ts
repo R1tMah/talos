@@ -1,6 +1,6 @@
 /**
  * A base's key: the tag bank items carry to say they're meant for it. Its tag_key; else, for a
- * template from before tag_key (20261224100000_resume_bases), the name's letters, lowercased
+ * template from before tag_key (20261224130000_resume_bases), the name's letters, lowercased
  * (swe → swe; aiml, ai or ml → aiml, the rule the builder always used); else its id. The same
  * rule as the database's resume_template_key().
  */

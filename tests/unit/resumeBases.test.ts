@@ -259,7 +259,7 @@ describe("bases: keys and labels", () => {
   });
 
   it("matches the database's resume_template_key rule", () => {
-    const sql = readFileSync(`${ROOT}supabase/migrations/20261224100000_resume_bases.sql`, "utf8");
+    const sql = readFileSync(`${ROOT}supabase/migrations/20261224130000_resume_bases.sql`, "utf8");
     expect(sql).toContain("case regexp_replace(lower(t.name), '[^a-z]', '', 'g') when 'swe' then 'swe' when 'aiml' then 'aiml' when 'ai' then 'aiml' when 'ml' then 'aiml' end");
     expect(sql).toContain("coalesce(\n    t.tag_key,");
   });

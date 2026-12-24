@@ -1,6 +1,6 @@
 # Resume bases and sections — contract (9D-02)
 
-What `9d-editor` (and anything later) builds on. Schema: `supabase/migrations/20261224100000_resume_bases.sql`.
+What `9d-editor` (and anything later) builds on. Schema: `supabase/migrations/20261224130000_resume_bases.sql`.
 Behaviour today and its overwrite risks: `docs/recruiting/9d-resume-audit.md`.
 
 ## 1. A base
@@ -159,7 +159,7 @@ May not (without a new decision):
 - Undo of a `resume_templates` action logged **before** the migration reports "conflict" (the live
   row now has `tag_key`, the logged one doesn't). Prior migrations fixed this with an `actions`
   backfill (category 4), which is the owner's call and not in this branch. If wanted, as its own
-  migration after `20261224100000`:
+  migration after `20261224130000`:
 
   ```sql
   update public.actions

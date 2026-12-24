@@ -62,7 +62,7 @@ export async function loadBank(): Promise<Bank | null> {
     db.from("resume_entries").select("id, kind, title, org, tech, dates_text, url, raw_tex, tags, created_at").is("deleted_at", null).order("created_at").order("id"),
     db.from("resume_bullets").select("id, entry_id, body, format, tags, source, created_at").is("deleted_at", null).order("created_at").order("id"),
     db.from("resume_skill_lines").select("id, category, body, tags, created_at").is("deleted_at", null).order("created_at").order("id"),
-    // Every column, not a list: before 20261224100000 is applied there's no tag_key, and naming it
+    // Every column, not a list: before 20261224130000 is applied there's no tag_key, and naming it
     // would fail the whole read (baseKey() falls back to the old rule meanwhile).
     db.from("resume_templates").select("*").is("deleted_at", null).order("created_at").order("name"),
   ]);

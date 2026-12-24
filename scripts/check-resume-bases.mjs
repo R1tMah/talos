@@ -1,4 +1,4 @@
-// Checks 20261224100000_resume_bases on a local copy of the schema: no production access.
+// Checks 20261224130000_resume_bases on a local copy of the schema: no production access.
 //
 //   PGLITE_DIR=/path/outside/repo node scripts/check-resume-bases.mjs
 //
@@ -12,7 +12,7 @@
 
 import { applyMigrations, openLocalDb } from "./db-local/localDb.mjs";
 
-const MIGRATION = "20261224100000_resume_bases.sql";
+const MIGRATION = "20261224130000_resume_bases.sql";
 const ME = "0e0e0e0e-0e0e-4e0e-8e0e-0e0e0e0e0e0e";
 const OTHER = "0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f";
 

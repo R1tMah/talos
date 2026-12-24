@@ -51,7 +51,7 @@ export const addJournalEntryTool: ConnectorTool = {
     return {
       status: "saved",
       receipt: {
-        summary: `Saved to your ${input.journal} journal for ${fmtDay(String(row.logical_date))}.`,
+        summary: `Saved to your ${input.journal} journal for ${fmtDay(String(row.logical_date))}. Journals can't be read back through this connector.`,
         table: "notes",
         row_id: String(row.id),
         logical_date: String(row.logical_date),

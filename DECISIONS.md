@@ -9,9 +9,9 @@ the repo and its commits.
 
 | Date | Decision | Reason | Status |
 |---|---|---|---|
-| 2026-12-24 | The Claude connector can't read any journal. It can still save what the user asks it to. | No AI reads journals. | active. Being built (`connector-no-journal-reads`). |
-| 2026-12-24 | Users can turn AI off and on themselves, as a setting. | A person who chooses not to use AI is a fully legitimate user. | active. Being built (`ai-off-setting`). |
-| 2026-12-24 | Applications don't ask for a resume name. The resume itself is saved with the application. | The user shouldn't have to write that down; it should be saved. | active (`no-resume-name`, not yet merged) |
+| 2026-12-24 | The Claude connector can't read any journal. It can still save what the user asks it to. | No AI reads journals. | active. On `prestaging`. |
+| 2026-12-24 | Users can turn AI off and on themselves, as a setting. | A person who chooses not to use AI is a fully legitimate user. | active. On `prestaging`, with a migration. |
+| 2026-12-24 | Applications don't ask for a resume name. The resume itself is saved with the application. | The user shouldn't have to write that down; it should be saved. | active. On `prestaging`. |
 | 2026-12-24 | The development hub's phase letters (9A–9I) are the ones to use. | unknown | active |
 | 2026-12-24 | The coordinator updates NOW.md after merging; builders don't edit it. | Avoid merge conflicts between parallel builders. | active |
 | 2026-12-24 | The owner works with both Claude Code and Codex. Reviews are still done by builders. | unknown | active |

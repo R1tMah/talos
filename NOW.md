@@ -8,14 +8,9 @@ letters are the ones to use.
 
 ## In progress
 
-- **9D: optional power-user resume building.** Almost done, per the owner. Worktrees
-  `9d-bases` and `9d-prompt-discovery`, driven from another session. (?) No commits on them yet
-  on this machine.
-- **`connector-no-journal-reads`** (builder): removes `read_journal_entries`, so the Claude
-  connector can't read any journal.
-- **`ai-off-setting`** (builder): lets users turn AI off and on themselves in Settings. Needs
-  a migration, so it goes to staging before it can be tried.
-- 9A, 9B and 9C are merged into `prestaging` and on staging.
+- **9D: optional power-user resume building.** Almost done, per the owner, driven from another
+  session. `9d-prompt-discovery` is merged into `prestaging`; `9d-bases` isn't yet. (?)
+- 9A, 9B and 9C are on staging.
 
 ## Next (proposed order)
 
@@ -32,8 +27,9 @@ letters are the ones to use.
   (6F) and journal capture, editable journal entry dates, the Season example rewrite, Copy user
   context, everyday-settings priority for non-owner accounts. It has migrations. Ship only
   when you say so. (?) Whether you've tested it on staging yet.
-- **`no-resume-name`**: finished; you confirmed the direction. Applications stop asking for a
-  resume name. Next: review and merge into `prestaging`.
+- **On `prestaging`, waiting for you to promote it**: applications stop asking for a resume
+  name; the Claude connector can't read any journal; Settings > AI lets users turn AI off
+  themselves (has a migration); 9D's Copy as prompt changes.
 - **Older unmerged branches**: `6d-journal-capture`, `recruiting-adaptive`,
   `user-settings-priority`, `weight-export-no-lifts`, `lifts-export-button`, `group-export`,
   `protein-factor` (suggests 0.8 g protein per lb; the app says 0.7), `consistent-tracker-menus`,

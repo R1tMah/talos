@@ -2207,6 +2207,30 @@ export type Database = {
         Update: { id?: string; user_id?: string; opportunity_id?: string; version_id?: string; document_id?: string; use?: string; submitted_at?: string | null; document_name?: string; document_kind?: string; version_label?: string | null; format?: string; file_path?: string | null; file_name?: string | null; file_type?: string | null; file_bytes?: number | null; url?: string | null; created_at?: string; updated_at?: string; deleted_at?: string | null }
         Relationships: []
       }
+      interview_events: {
+        Row: { id: string; user_id: string; callback_id: string; opportunity_id: string | null; status: string; starts_at: string | null; time_zone: string | null; duration_minutes: number | null; round_label: string | null; meeting_details: string | null; contact_details: string | null; prep_notes: string | null; reminder_id: string | null; created_at: string; updated_at: string; deleted_at: string | null }
+        Insert: { id?: string; user_id?: string; callback_id: string; opportunity_id?: string | null; status?: string; starts_at?: string | null; time_zone?: string | null; duration_minutes?: number | null; round_label?: string | null; meeting_details?: string | null; contact_details?: string | null; prep_notes?: string | null; reminder_id?: string | null; created_at?: string; updated_at?: string; deleted_at?: string | null }
+        Update: { id?: string; user_id?: string; callback_id?: string; opportunity_id?: string | null; status?: string; starts_at?: string | null; time_zone?: string | null; duration_minutes?: number | null; round_label?: string | null; meeting_details?: string | null; contact_details?: string | null; prep_notes?: string | null; reminder_id?: string | null; created_at?: string; updated_at?: string; deleted_at?: string | null }
+        Relationships: []
+      }
+      interview_event_changes: {
+        Row: { id: string; user_id: string; event_id: string; callback_id: string; change: string; from_date: string | null; from_starts_at: string | null; from_time_zone: string | null; to_date: string | null; to_starts_at: string | null; to_time_zone: string | null; note: string | null; created_at: string; deleted_at: string | null }
+        Insert: { id?: string; user_id?: string; event_id: string; callback_id: string; change: string; from_date?: string | null; from_starts_at?: string | null; from_time_zone?: string | null; to_date?: string | null; to_starts_at?: string | null; to_time_zone?: string | null; note?: string | null; created_at?: string; deleted_at?: string | null }
+        Update: { id?: string; user_id?: string; event_id?: string; callback_id?: string; change?: string; from_date?: string | null; from_starts_at?: string | null; from_time_zone?: string | null; to_date?: string | null; to_starts_at?: string | null; to_time_zone?: string | null; note?: string | null; created_at?: string; deleted_at?: string | null }
+        Relationships: []
+      }
+      prep_activity_types: {
+        Row: { id: string; user_id: string; name: string; position: number; archived_at: string | null; created_at: string; updated_at: string; deleted_at: string | null }
+        Insert: { id?: string; user_id?: string; name: string; position: number; archived_at?: string | null; created_at?: string; updated_at?: string; deleted_at?: string | null }
+        Update: { id?: string; user_id?: string; name?: string; position?: number; archived_at?: string | null; created_at?: string; updated_at?: string; deleted_at?: string | null }
+        Relationships: []
+      }
+      prep_entries: {
+        Row: { id: string; user_id: string; logical_date: string; activity_type_id: string; duration_minutes: number | null; quantity: number | null; unit: string | null; notes: string | null; resources: string | null; opportunity_id: string | null; created_at: string; updated_at: string; deleted_at: string | null }
+        Insert: { id?: string; user_id?: string; logical_date: string; activity_type_id: string; duration_minutes?: number | null; quantity?: number | null; unit?: string | null; notes?: string | null; resources?: string | null; opportunity_id?: string | null; created_at?: string; updated_at?: string; deleted_at?: string | null }
+        Update: { id?: string; user_id?: string; logical_date?: string; activity_type_id?: string; duration_minutes?: number | null; quantity?: number | null; unit?: string | null; notes?: string | null; resources?: string | null; opportunity_id?: string | null; created_at?: string; updated_at?: string; deleted_at?: string | null }
+        Relationships: []
+      }
       application_statuses: {
         Row: { created_at: string; deleted_at: string | null; id: string; key: string | null; name: string; position: number; user_id: string }
         Insert: { created_at?: string; deleted_at?: string | null; id?: string; key?: string | null; name: string; position: number; user_id?: string }
@@ -3961,6 +3985,50 @@ export type Database = {
       link_document_version: { Args: { p_record_id: string; p_version_id: string; p_use?: string; p_tool?: string }; Returns: Json }
       set_opportunity_document_use: { Args: { p_id: string; p_use: string; p_tool?: string }; Returns: Json }
       unlink_opportunity_document: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      schedule_interview_event: {
+        Args: {
+          p_company: string; p_kind: string; p_date: string; p_time?: string | null; p_time_zone?: string | null
+          p_duration_minutes?: number | null; p_round_label?: string | null; p_meeting_details?: string | null
+          p_contact_details?: string | null; p_prep_notes?: string | null; p_record_id?: string | null; p_tool?: string
+        }
+        Returns: Json
+      }
+      update_interview_event: {
+        Args: {
+          p_callback_id: string; p_duration_minutes: number | null; p_round_label: string | null; p_meeting_details: string | null
+          p_contact_details: string | null; p_prep_notes: string | null; p_tool?: string
+        }
+        Returns: Json
+      }
+      reschedule_interview_event: {
+        Args: { p_callback_id: string; p_date: string; p_time?: string | null; p_time_zone?: string | null; p_note?: string | null; p_tool?: string }
+        Returns: Json
+      }
+      set_interview_event_status: { Args: { p_callback_id: string; p_status: string; p_note?: string | null; p_tool?: string }; Returns: Json }
+      link_interview_event: { Args: { p_callback_id: string; p_record_id: string | null; p_tool?: string }; Returns: Json }
+      set_interview_event_reminder: { Args: { p_callback_id: string; p_body: string | null; p_tool?: string }; Returns: Json }
+      interview_event_opportunities: { Args: never; Returns: { callback_id: string; opportunity_id: string | null }[] }
+      add_prep_activity_type: { Args: { p_name: string; p_tool?: string }; Returns: Json }
+      rename_prep_activity_type: { Args: { p_id: string; p_name: string; p_tool?: string }; Returns: Json }
+      archive_prep_activity_type: { Args: { p_id: string; p_archived?: boolean; p_tool?: string }; Returns: Json }
+      reorder_prep_activity_types: { Args: { p_ids: string[]; p_tool?: string }; Returns: Json }
+      log_prep_entry: {
+        Args: {
+          p_date: string; p_activity_type_id?: string | null; p_activity_name?: string | null; p_duration_minutes?: number | null
+          p_quantity?: number | null; p_unit?: string | null; p_notes?: string | null; p_resources?: string | null
+          p_record_id?: string | null; p_tool?: string
+        }
+        Returns: Json
+      }
+      update_prep_entry: {
+        Args: {
+          p_id: string; p_date: string; p_activity_type_id: string; p_duration_minutes: number | null; p_quantity: number | null
+          p_unit: string | null; p_notes: string | null; p_resources: string | null; p_record_id: string | null
+          p_keep_link?: boolean; p_tool?: string
+        }
+        Returns: Json
+      }
+      remove_prep_entry: { Args: { p_id: string; p_tool?: string }; Returns: Json }
       list_opportunity_documents: {
         Args: { p_record_id: string }
         Returns: Database["public"]["Tables"]["opportunity_documents"]["Row"][]

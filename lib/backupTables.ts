@@ -11,6 +11,7 @@ export const BACKUP_TABLES = [
   "food_log", "foods", "saved_meals", "saved_meal_items",
   "leetcode_log", "prep_completions",
   "applications", "application_statuses", "application_status_stages", "opportunity_details", "application_reminders", "reminders", "callbacks", "callback_updates", "notes", "journals",
+  "interview_events", "interview_event_changes", "prep_activity_types", "prep_entries",
   "runs", "workouts", "sets", "exercises", "plans", "plan_exercises", "workout_log",
   "finance_transactions", "checking_balances", "vanguard_holdings", "net_worth_snapshots",
   "spending", "spend_categories", "saved_spends", "subscriptions",

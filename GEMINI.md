@@ -4,6 +4,23 @@ Committed on purpose, so builders in worktrees read it too. Next.js-specific gui
 in `AGENTS.md`: this is Next.js 16, so read `node_modules/next/dist/docs/` before writing
 Next code.
 
+## Product context
+
+Four short docs at the repo root. Read them when:
+
+- [NOW.md](NOW.md): at the start of every task. What's in progress, next, and waiting on the
+  owner's review.
+- [PRODUCT.md](PRODUCT.md): before product, design or copy work, and before anything that
+  touches journals, Seasons or what reaches a model. What TALOS is, its principles, privacy
+  boundaries and what we won't build.
+- [DECISIONS.md](DECISIONS.md): before changing direction on something, so you don't undo a
+  choice. Newest first.
+- [ROADMAP.md](ROADMAP.md): when choosing what to work on next. Its priorities are proposed
+  until the owner confirms them.
+
+**Finishing a task means updating NOW.md**, and DECISIONS.md if a decision changed. The code
+wins on what exists; these docs win on what the owner intends.
+
 ## How to work
 
 - **Measure, don't reason.** When the question is "can that happen in real data?", check

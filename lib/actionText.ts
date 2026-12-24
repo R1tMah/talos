@@ -101,6 +101,15 @@ export function describeRow(table: string, r: Row | null): string {
       return `document ${r.format === "link" ? "link" : "version"}`;
     case "opportunity_documents":
       return "job's document";
+    // Neutral words only: no meeting, contact or note text in a toast.
+    case "interview_events":
+      return "event details";
+    case "interview_event_changes":
+      return `event ${{ scheduled: "scheduling", rescheduled: "reschedule", canceled: "cancellation", completed: "marked as held" }[str(r.change)] ?? "change"}`;
+    case "prep_activity_types":
+      return `preparation activity "${str(r.name)}"`;
+    case "prep_entries":
+      return `preparation entry, ${fmtDay(str(r.logical_date))}`;
     default:
       return table;
   }

@@ -187,7 +187,7 @@ select pg_temp.ok('... and keeps nothing it did before failing',
   and (select count(*)::text from public.actions) = pg_temp.get('actions2'));
 select pg_temp.ok('an unknown tag fails the import',
   pg_temp.err(format($$select public.import_resume_bank(%L::jsonb)$$,
-    jsonb_set(pg_temp.get('payload')::jsonb, '{entries,0,tags}', '["startup"]'))) is not null);
+    jsonb_set(pg_temp.get('payload')::jsonb, '{entries,0,tags}', '["not a key!"]'))) is not null);
 select pg_temp.ok('a payload without its arrays fails',
   pg_temp.err($$select public.import_resume_bank('{"entries": []}'::jsonb)$$) is not null);
 
@@ -217,7 +217,7 @@ select pg_temp.ok('after Undo the same text can be saved again',
 select pg_temp.ok('Save to bank refuses an empty bullet, a bad format and an unknown tag',
   (public.save_bullet_to_bank(pg_temp.get('acme')::uuid, '   ', 'plain', '{}')->>'status') = 'invalid'
   and (public.save_bullet_to_bank(pg_temp.get('acme')::uuid, 'x', 'html', '{}')->>'status') = 'invalid'
-  and (public.save_bullet_to_bank(pg_temp.get('acme')::uuid, 'x', 'plain', '{startup}')->>'status') = 'invalid');
+  and (public.save_bullet_to_bank(pg_temp.get('acme')::uuid, 'x', 'plain', '{"not a key!"}')->>'status') = 'invalid');
 select pg_temp.ok('Save to bank on a removed or unknown entry is not_found',
   (public.save_bullet_to_bank(gen_random_uuid(), 'x', 'plain', '{}')->>'status') = 'not_found');
 

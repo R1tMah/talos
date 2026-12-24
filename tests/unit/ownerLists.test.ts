@@ -81,7 +81,7 @@ describe("Recommendations categories", () => {
 describe("chat", () => {
   const ctx = (text: string) => ctxFor(text, fakeDb().db, { statuses: STATUSES, experienceCategories: CATEGORIES });
   const addApp = (input: Record<string, unknown>, text = "applied to Stripe") =>
-    TOOLS.add_application.check!({ company: "Stripe", applied_days_ago: 0, resume_name: null, confidence: 0.95, position: null, ...input }, ctx(text));
+    TOOLS.add_application.check!({ company: "Stripe", applied_days_ago: 0, confidence: 0.95, position: null, ...input }, ctx(text));
 
   it("add_application: no status is the owner's Applied; their word maps onto their list", async () => {
     expect(await addApp({ status: null })).toMatchObject({ resolved: { status: "Submitted" } });
@@ -99,8 +99,8 @@ describe("chat", () => {
   it("add_application: their renamed Applied still checks off a to-apply entry", async () => {
     const db = fakeDb({ tables: { open_application_reminders: [{ id: "rem1", company: "Stripe", position: "SWE" }] } });
     const r = await TOOLS.add_application.check!(
-      { company: "Stripe", applied_days_ago: 0, resume_name: "r.pdf", confidence: 0.95, position: "SWE", status: null },
-      ctxFor("applied to Stripe SWE with r.pdf", db.db, { statuses: STATUSES }),
+      { company: "Stripe", applied_days_ago: 0, confidence: 0.95, position: "SWE", status: null },
+      ctxFor("applied to Stripe SWE", db.db, { statuses: STATUSES }),
     );
     expect(r).toMatchObject({ status: "ready", resolved: { status: "Submitted", reminder_id: "rem1" } });
     if (r.status !== "ready") throw new Error("expected ready");
@@ -110,9 +110,9 @@ describe("chat", () => {
   });
 
   it("update_application: a status that isn't theirs is refused, naming their list", async () => {
-    const db = fakeDb({ tables: { applications: [{ id: "a1", company: "Stripe", position: "SWE", applied_date: "2026-10-01", status: "Interview", resume_name: null, created_at: "x", deleted_at: null }] } });
+    const db = fakeDb({ tables: { applications: [{ id: "a1", company: "Stripe", position: "SWE", applied_date: "2026-10-01", status: "Interview", created_at: "x", deleted_at: null }] } });
     const check = (status: string) =>
-      TOOLS.update_application.check!({ company: "Stripe", which: null, status, position: null, resume_name: null, confidence: 0.95 }, ctxFor(`Stripe ${status}`, db.db, { statuses: STATUSES }));
+      TOOLS.update_application.check!({ company: "Stripe", which: null, status, position: null, confidence: 0.95 }, ctxFor(`Stripe ${status}`, db.db, { statuses: STATUSES }));
     expect(await check("ghosted")).toMatchObject({ status: "ready", resolved: { status: "Ghosted" } });
     const r = await check("withdrawn");
     expect(r).toMatchObject({ status: "invalid" });

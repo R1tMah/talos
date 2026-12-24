@@ -75,25 +75,22 @@ export interface AppInput {
   position: string;
   date: string;
   status: string;
-  resume: string | null;
 }
-
-// Generated arg types mark optional text args as `string`; null is what we mean by "none".
-const orNull = (v: string | null) => (v || null) as string;
 
 /** Writes go through the database functions, which also log an actions row. */
 export const applicationsApi = {
   save: async (a: AppInput) =>
     parse("applications", 
       await createClient().rpc("save_application", {
-        p_company: a.company, p_position: a.position, p_applied_date: a.date, p_status: a.status, p_resume_name: orNull(a.resume),
+        p_company: a.company, p_position: a.position, p_applied_date: a.date, p_status: a.status,
       }),
     ),
-  update: async (id: string, a: AppInput) =>
+  /** `resumeName` is the row's current one: no longer collected, but update_application overwrites it. */
+  update: async (id: string, a: AppInput & { resumeName: string | null }) =>
     parse("applications", 
       await createClient().rpc("update_application", {
         p_id: id, p_company: a.company, p_position: a.position, p_applied_date: a.date, p_status: a.status,
-        p_resume_name: orNull(a.resume),
+        p_resume_name: a.resumeName as string,
       }),
     ),
   remove: async (id: string) => parse("applications", await createClient().rpc("delete_application", { p_id: id })),

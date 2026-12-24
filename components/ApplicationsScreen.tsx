@@ -166,7 +166,7 @@ export function ApplicationsScreen() {
             setRestatus(null);
             if (v.status === o.statusLabel) return;
             const r = await applicationsApi.update(o.applicationId!, {
-              company: o.organization, position: o.role, date: o.appliedOn!, status: v.status as string, resume: o.resume,
+              company: o.organization, position: o.role, date: o.appliedOn!, status: v.status as string, resumeName: o.resumeName,
             });
             if (r.status !== "saved") failedToast();
             await reload();

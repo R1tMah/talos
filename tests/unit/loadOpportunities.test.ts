@@ -45,7 +45,7 @@ describe("loadStageChoices", () => {
 describe("loadOpportunities", () => {
   it("one row per opportunity, the applied to-apply row under its first ID", async () => {
     const out = await loadOpportunities();
-    expect(out?.rows.map((o) => [o.id, o.applicationId, o.stage, o.resume])).toEqual([
+    expect(out?.rows.map((o) => [o.id, o.applicationId, o.stage, o.resumeName])).toEqual([
       ["r1", "a1", "interview", "cv.pdf"],
       ["r2", null, "saved", null],
     ]);

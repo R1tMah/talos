@@ -152,7 +152,7 @@ describe("matchStatusQuery", () => {
     model.reset();
     model.toolCalls({
       name: "add_application",
-      input: { company: "Stripe", position: null, applied_days_ago: null, status: null, resume_name: null, confidence: 0.95 },
+      input: { company: "Stripe", position: null, applied_days_ago: null, status: null, confidence: 0.95 },
     });
     const f3 = fakeDb();
     const p3 = proposals();

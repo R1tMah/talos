@@ -315,12 +315,12 @@ const fullSeed = () => ({
 // ---- interview_day_sheet (spec 5.10 tests 1-5, 7) -------------------------------------------
 
 describe("interview_day_sheet", () => {
-  it("#1 a matching company returns the application, the job description verbatim and the resume file name", async () => {
+  it("#1 a matching company returns the application, the job description verbatim and the resume files", async () => {
     const m = model(fullSeed());
     const d = sheet(await run(m, "interview_day_sheet", { company: "stripe" }));
     expect(d.company).toBe("Stripe");
     expect(d.application).toEqual({
-      application_id: STRIPE_APP, talos_page: `/tabs/applications/${STRIPE_APP}`, position: "SWE, New Grad", status: "Interview", applied_date: "2026-11-02", resume_name: "resume_stripe.pdf",
+      application_id: STRIPE_APP, talos_page: `/tabs/applications/${STRIPE_APP}`, position: "SWE, New Grad", status: "Interview", applied_date: "2026-11-02",
     });
     // Byte for byte, whitespace and all.
     expect(d.job_description).toBe(JD);
@@ -381,7 +381,6 @@ describe("interview_day_sheet", () => {
     const d = sheet(await run(m, "interview_day_sheet", { company: "Figma" }));
     expect(d).toMatchObject({
       job_description: "none saved", resume_files: "none saved", callbacks: "none saved", apply_reminders: "none saved", calendar: "none saved",
-      application: { resume_name: "none saved" },
       practice_last_7_days: { leetcode_attempts: "none saved", leetcode_problems: "none saved", mocks: { behavioral: "none saved", system_design: "none saved", ai_assisted: "none saved" } },
     });
     // An emptied job description ('' after clearing it) is missing too, never blank.
@@ -520,11 +519,11 @@ describe("add_application", () => {
     expect(m.live("applications")).toEqual([]);
   });
 
-  it("a company, role, status or resume name not in the owner's words is refused, and nothing is written", async () => {
+  it("a company, role or status not in the owner's words is refused, and nothing is written", async () => {
     const m = model();
     const text = "applied to Ramp for backend";
     for (const input of [
-      { company: "Stripe" }, { company: "Ramp", position: "Frontend" }, { company: "Ramp", status: "Ghosted" }, { company: "Ramp", resume_name: "r.pdf" },
+      { company: "Stripe" }, { company: "Ramp", position: "Frontend" }, { company: "Ramp", status: "Ghosted" },
     ]) expect(await run(m, "add_application", { ...input, source_text: text })).toMatchObject({ status: "refused", code: "not_in_source_text" });
     expect(m.writes()).toEqual([]);
     // A known status in the owner's word is mapped the way chat maps it.
@@ -1011,15 +1010,15 @@ describe("review round 4 fixes", () => {
 describe("chat's job-search commits make the same database calls", () => {
   it("add_application, apply_application_update, log_callback and log_leetcode", async () => {
     const f = fakeDb({ rpc: { log_callback: (a) => ({ status: "saved", row: { id: "c1", company: a.p_company, kind: a.p_kind, score: a.p_score, logical_date: a.p_date }, action_id: "a1", has_application: false }) } });
-    await TOOLS.add_application.commit({ company: "Ramp", position: "SWE", applied_date: "2026-10-11", status: "Applied", resume_name: null, reminder_id: null }, f.db);
-    await TOOLS.add_application.commit({ company: "Figma", position: "SWE", applied_date: "2026-10-11", status: "Applied", resume_name: "r.pdf", reminder_id: "rem1" }, f.db);
-    await TOOLS.apply_application_update.commit({ id: "app1", company: "Ramp", position: "SWE", applied_date: "2026-10-01", status: "Rejected", resume_name: null }, f.db);
+    await TOOLS.add_application.commit({ company: "Ramp", position: "SWE", applied_date: "2026-10-11", status: "Applied", reminder_id: null }, f.db);
+    await TOOLS.add_application.commit({ company: "Figma", position: "SWE", applied_date: "2026-10-11", status: "Applied", reminder_id: "rem1" }, f.db);
+    await TOOLS.apply_application_update.commit({ id: "app1", company: "Ramp", position: "SWE", applied_date: "2026-10-01", status: "Rejected", resume_name: "cv.pdf" }, f.db);
     const cb = await TOOLS.log_callback.commit({ date: "2026-10-11", company: "Ramp", kind: "OA", score: "5/6", outcome: null, debrief: "ok" }, f.db);
     await TOOLS.log_leetcode.commit({ date: "2026-10-11", title: "Two Sum", minutes: 10, hints: "none", result: "solved", redo: false, notes: null, difficulty: null, topic: null }, f.db);
     expect(f.rpcs).toEqual([
-      { fn: "save_application", args: { p_company: "Ramp", p_position: "SWE", p_applied_date: "2026-10-11", p_status: "Applied", p_resume_name: null, p_tool: "add_application" } },
-      { fn: "apply_application_reminder", args: { p_id: "rem1", p_date: "2026-10-11", p_resume_name: "r.pdf", p_tool: "add_application" } },
-      { fn: "update_application", args: { p_id: "app1", p_company: "Ramp", p_position: "SWE", p_applied_date: "2026-10-01", p_status: "Rejected", p_resume_name: null, p_tool: "update_application" } },
+      { fn: "save_application", args: { p_company: "Ramp", p_position: "SWE", p_applied_date: "2026-10-11", p_status: "Applied", p_tool: "add_application" } },
+      { fn: "apply_application_reminder", args: { p_id: "rem1", p_date: "2026-10-11", p_tool: "add_application" } },
+      { fn: "update_application", args: { p_id: "app1", p_company: "Ramp", p_position: "SWE", p_applied_date: "2026-10-01", p_status: "Rejected", p_resume_name: "cv.pdf", p_tool: "update_application" } },
       { fn: "log_callback", args: { p_date: "2026-10-11", p_company: "Ramp", p_kind: "OA", p_score: "5/6", p_outcome: null, p_debrief: "ok", p_tool: "log_callback" } },
       { fn: "log_leetcode", args: { p_date: "2026-10-11", p_title: "Two Sum", p_minutes: 10, p_hints: "none", p_result: "solved", p_redo: false, p_notes: null, p_difficulty: null, p_topic: null, p_inferred: true, p_tool: "log_leetcode" } },
     ]);

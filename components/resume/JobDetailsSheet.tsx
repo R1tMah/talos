@@ -65,7 +65,6 @@ export function JobDetailsSheet({ target, onClose }: { target: JobTarget; onClos
           { name: "employmentType", label: "Employment type", placeholder: "Optional", suggestions: EMPLOYMENT_TYPES },
         ]
       : []),
-    ...(app ? [{ name: "resume", label: "Resume", placeholder: "Optional", full: true }] : []),
   ];
 
   return (
@@ -73,7 +72,7 @@ export function JobDetailsSheet({ target, onClose }: { target: JobTarget; onClos
       key={details.status}
       title={title}
       fields={fields}
-      initial={{ ...before, resume: before.resume ?? "", location: shown?.location ?? "", employmentType: shown?.employmentType ?? "" }}
+      initial={{ ...before, location: shown?.location ?? "", employmentType: shown?.employmentType ?? "" }}
       intro={
         details.status === "failed" ? (
           <>
@@ -106,7 +105,7 @@ export function JobDetailsSheet({ target, onClose }: { target: JobTarget; onClos
         const link = jobLink(String(v.link ?? ""));
         const after = {
           company: String(v.company), position: String(v.position), date: String(v.date),
-          status: app ? String(v.status) : null, resume: app ? String(v.resume ?? "") || null : null,
+          status: app ? String(v.status) : null, resumeName: before.resumeName,
           link: "url" in link ? link.url : before.link,
         };
         const r = await jobsApi.edit(target, before, after, { quiet: true });

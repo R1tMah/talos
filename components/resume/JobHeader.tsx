@@ -27,7 +27,6 @@ export function JobHeader({ job, detail, statuses }: { job: JobTarget; detail: O
       </div>
       {detail && <span className={s.stage}>{stageWords(detail.stage, detail.closureReason)}</span>}
       {dates.length > 0 && <span className="cell-sub">{dates.join(" · ")}</span>}
-      {job.resume && <span className="cell-sub">Resume: {job.resume}</span>}
       <LocationAndType recordId={job.id} />
       {job.postingUrl && (
         <a className={s.link} href={job.postingUrl} target="_blank" rel="noopener noreferrer">

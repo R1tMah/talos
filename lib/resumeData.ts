@@ -31,8 +31,8 @@ export interface JobTarget {
   jobDescriptionUpdatedAt: string | null;
   /** The posting's link, or ''. */
   postingUrl: string;
-  /** Applications: the resume name typed when it was logged. Reminders: null. */
-  resume: string | null;
+  /** Applications: the resume name once typed when it was logged (no longer shown or asked for, but update_application overwrites it, so updates pass it back unchanged). Reminders: null. */
+  resumeName: string | null;
   /** A reminder that's been applied: the application it became. */
   applicationId: string | null;
 }
@@ -82,7 +82,7 @@ export function useJobTarget(kind: JobTarget["kind"], id: string): Load<JobTarge
       setData({
         kind, id: r.id, company: r.company, position: r.position, status: r.status, date: r.applied_date,
         jobDescription: r.job_description ?? "", jobDescriptionUpdatedAt: r.job_description_updated_at, applicationId: r.id,
-        postingUrl: r.posting_url ?? "", resume: r.resume_name,
+        postingUrl: r.posting_url ?? "", resumeName: r.resume_name,
       });
     } else {
       const { data: r, error } = await db.from("application_reminders")
@@ -97,7 +97,7 @@ export function useJobTarget(kind: JobTarget["kind"], id: string): Load<JobTarge
       setData({
         kind, id: r.id, company: r.company, position: r.position, status: null, date: r.noted_date,
         jobDescription: r.job_description ?? "", jobDescriptionUpdatedAt: r.job_description_updated_at,
-        postingUrl: r.posting_url ?? "", resume: null,
+        postingUrl: r.posting_url ?? "", resumeName: null,
         applicationId: r.application_id && app && !app.deleted_at ? r.application_id : null,
       });
     }

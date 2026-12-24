@@ -42,7 +42,7 @@ describe("chat", () => {
   it("'apply to' the model read as an application becomes a To apply reminder", async () => {
     const r = await send("apply to Ramp for SWE", {
       name: "add_application",
-      input: { company: "Ramp", position: "SWE", applied_days_ago: 0, status: null, resume_name: null, confidence: 0.9 },
+      input: { company: "Ramp", position: "SWE", applied_days_ago: 0, status: null, confidence: 0.9 },
     });
     expect(r.cards[0].kind).toBe("saved");
     expect(r.writes[0]).toMatchObject({ fn: "add_application_reminder", args: { p_company: "Ramp", p_position: "SWE" } });

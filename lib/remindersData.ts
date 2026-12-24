@@ -58,10 +58,10 @@ export const remindersApi = {
       await createClient().rpc("add_application_reminder", { p_company: company, p_position: position, p_date: date }),
     ),
   /** Creates the application and closes the reminder, in one database step. */
-  apply: async (id: string, date: string, resume: string | null) =>
+  apply: async (id: string, date: string) =>
     parse(
       "applications",
-      await createClient().rpc("apply_application_reminder", { p_id: id, p_date: date, p_resume_name: (resume || null) as string }),
+      await createClient().rpc("apply_application_reminder", { p_id: id, p_date: date }),
     ),
   dismiss: async (id: string) => parse("application_reminders", await createClient().rpc("dismiss_application_reminder", { p_id: id })),
 };

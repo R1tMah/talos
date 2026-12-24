@@ -15,9 +15,9 @@ import { model } from "../helpers/model";
 const THRESHOLD = 0.85;
 const weights = (lb: number) => ({ weights: [{ weight_lb: lb, logical_date: "2026-10-10", deleted_at: null }] });
 const apps = [
-  { id: "app-roblox", company: "Roblox", position: "SWE", applied_date: "2026-08-02", status: "Applied", resume_name: null, deleted_at: null },
-  { id: "app-g1", company: "Google", position: "SWE II", applied_date: "2026-07-08", status: "Applied", resume_name: null, deleted_at: null },
-  { id: "app-g2", company: "Google", position: "SWE III", applied_date: "2026-08-20", status: "Applied", resume_name: null, deleted_at: null },
+  { id: "app-roblox", company: "Roblox", position: "SWE", applied_date: "2026-08-02", status: "Applied", deleted_at: null },
+  { id: "app-g1", company: "Google", position: "SWE II", applied_date: "2026-07-08", status: "Applied", deleted_at: null },
+  { id: "app-g2", company: "Google", position: "SWE III", applied_date: "2026-08-20", status: "Applied", deleted_at: null },
 ];
 
 /** Runs one message through the pipeline. */
@@ -259,7 +259,7 @@ describe("6. LeetCode", () => {
 
 describe("7. Applications", () => {
   const app = (company: string, extra: Record<string, unknown> = {}) =>
-    call("add_application", { company, position: null, applied_days_ago: null, status: null, resume_name: null, confidence: 0.95, ...extra });
+    call("add_application", { company, position: null, applied_days_ago: null, status: null, confidence: 0.95, ...extra });
 
   it('#54 "applied to Stripe" defaults to SWE, Applied and today and saves, without asking for a resume name', async () => {
     model.toolCalls(app("Stripe"));
@@ -267,55 +267,64 @@ describe("7. Applications", () => {
     expect(kinds(r.cards)).toEqual(["saved"]);
     const [w] = r.writes();
     expect(w.fn).toBe("save_application");
-    expect(w.args).toMatchObject({ p_company: "Stripe", p_position: "SWE", p_status: "Applied", p_applied_date: TODAY, p_resume_name: null });
+    expect(w.args).toMatchObject({ p_company: "Stripe", p_position: "SWE", p_status: "Applied", p_applied_date: TODAY });
+    expect(w.args).not.toHaveProperty("p_resume_name");
   });
 
   it("a day the owner names wins over today", async () => {
     const check = (days: number | null) =>
-      TOOLS.add_application.check!({ company: "Stripe", position: null, status: null, resume_name: null, confidence: 0.95, applied_days_ago: days }, ctxFor("applied to Stripe", fakeDb().db));
+      TOOLS.add_application.check!({ company: "Stripe", position: null, status: null, confidence: 0.95, applied_days_ago: days }, ctxFor("applied to Stripe", fakeDb().db));
     expect(await check(null)).toMatchObject({ resolved: { applied_date: TODAY } });
     expect(await check(1)).toMatchObject({ resolved: { applied_date: addDays(TODAY, -1) } });
   });
 
   it("a role or status the owner names wins over the defaults", async () => {
     const check = (input: Record<string, unknown>) =>
-      TOOLS.add_application.check!({ company: "Stripe", applied_days_ago: 0, resume_name: null, confidence: 0.95, position: null, status: null, ...input }, ctxFor("applied to Stripe", fakeDb().db));
+      TOOLS.add_application.check!({ company: "Stripe", applied_days_ago: 0, confidence: 0.95, position: null, status: null, ...input }, ctxFor("applied to Stripe", fakeDb().db));
     expect(await check({})).toMatchObject({ resolved: { position: "SWE", status: "Applied" } });
     expect(await check({ position: "ML Engineer", status: "OA" })).toMatchObject({ resolved: { position: "ML Engineer", status: "OA Stage" } });
   });
 
   it("#55 / #61 filling the fields creates the row; the agent never fills a default", () => {
-    const draft = { company: "Stripe", position: null, applied_date: null, status: null, resume_name: null };
+    const draft = { company: "Stripe", position: null, applied_date: null, status: null };
     expect(TOOLS.add_application.fill!(draft, {})).toBe("Fill in position, date and status.");
     expect(TOOLS.add_application.fill!(draft, { position: "SWE", applied_date: "2026-10-11" })).toBe("Fill in position, date and status.");
     const filled = TOOLS.add_application.fill!(draft, { position: "SWE", applied_date: "2026-10-11", status: "Applied" });
-    expect(filled).toMatchObject({ position: "SWE", applied_date: "2026-10-11", status: "Applied", resume_name: null });
+    expect(filled).toMatchObject({ position: "SWE", applied_date: "2026-10-11", status: "Applied" });
   });
 
   it("#61 a commit with required fields missing is refused", async () => {
     const f = fakeDb();
-    const out = await TOOLS.add_application.commit({ company: "Stripe", position: null, applied_date: null, status: null, resume_name: null }, f.db);
+    const out = await TOOLS.add_application.commit({ company: "Stripe", position: null, applied_date: null, status: null }, f.db);
     expect(out.status).toBe("failed");
     expect(f.writes()).toEqual([]);
   });
 
   it('#56 "Roblox rejected" shows old to new status and needs Confirm', async () => {
-    model.toolCalls(call("update_application", { company: "Roblox", status: "rejected", position: null, resume_name: null, confidence: 0.95 }));
+    model.toolCalls(call("update_application", { company: "Roblox", status: "rejected", position: null, confidence: 0.95 }));
     const r = await send("Roblox rejected");
     expect(kinds(r.cards)).toEqual(["confirm"]);
     expect((r.cards[0] as Extract<ChatCard, { kind: "confirm" }>).changes).toEqual([{ field: "Status", from: "Applied", to: "Rejected" }]);
     expect(r.writes()).toEqual([]);
   });
 
+  it("a status change keeps the resume name the application was logged with", async () => {
+    const f = fakeDb({ tables: { applications: [{ ...apps[0], resume_name: "cv-2024.pdf", created_at: "x" }] } });
+    const r = await TOOLS.update_application.check!({ company: "Roblox", which: null, status: "rejected", position: null, confidence: 0.95 }, ctxFor("Roblox rejected", f.db));
+    if (r.status !== "ready") throw new Error("expected ready");
+    await TOOLS.apply_application_update.commit(r.resolved, f.db);
+    expect(f.rpcs).toEqual([expect.objectContaining({ fn: "update_application", args: expect.objectContaining({ p_status: "Rejected", p_resume_name: "cv-2024.pdf" }) })]);
+  });
+
   it("#58 a company with two applications shows the picker", async () => {
-    model.toolCalls(call("update_application", { company: "Google", status: "rejected", position: null, resume_name: null, confidence: 0.95 }));
+    model.toolCalls(call("update_application", { company: "Google", status: "rejected", position: null, confidence: 0.95 }));
     const r = await send("google rejected me");
     expect(kinds(r.cards)).toEqual(["unsure"]);
     expect((r.cards[0] as Extract<ChatCard, { kind: "unsure" }>).options).toHaveLength(2);
   });
 
   it("#112 an edit shows Confirm even at confidence 1.0", async () => {
-    model.toolCalls(call("update_application", { company: "Roblox", status: "rejected", position: null, resume_name: null, confidence: 1 }));
+    model.toolCalls(call("update_application", { company: "Roblox", status: "rejected", position: null, confidence: 1 }));
     const r = await send("Roblox rejected");
     expect(kinds(r.cards)).toEqual(["confirm"]);
   });

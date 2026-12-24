@@ -34,7 +34,7 @@ export function opportunityView(all: readonly OpportunityRow[], f: OpportunityFi
     if (f.from && day! < f.from) return false;
     if (f.to && day! > f.to) return false;
     if (!words.length) return true;
-    const hay = [o.organization, o.role, o.statusLabel ?? "", o.resume ?? ""].join(" ").toLowerCase();
+    const hay = [o.organization, o.role, o.statusLabel ?? ""].join(" ").toLowerCase();
     return words.every((w) => hay.includes(w));
   });
 

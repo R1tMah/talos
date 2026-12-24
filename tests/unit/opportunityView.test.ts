@@ -26,9 +26,9 @@ const STATUSES = [
 ];
 const STAGES = [{ status_id: "s7", stage: "closed", closure_reason: "withdrawn", deleted_at: null }];
 
-/** The rows as the screen gets them: the adapter's output plus resume and created. */
+/** The rows as the screen gets them: the adapter's output plus resumeName and created. */
 const list = (r: Partial<RecruitingRows>): OpportunityRow[] =>
-  opportunitiesFrom({ applications: [], toApply: [], statuses: STATUSES, stages: STAGES, ...r }).map((o) => ({ ...o, resume: null, created: "" }));
+  opportunitiesFrom({ applications: [], toApply: [], statuses: STATUSES, stages: STAGES, ...r }).map((o) => ({ ...o, resumeName: null, created: "" }));
 const f = (over: Partial<OpportunityFilter> = {}): OpportunityFilter => ({ ...NO_FILTER, ...over });
 
 // Owner-like: every group, several rounds of one company, custom statuses, one unclassified.
@@ -109,9 +109,9 @@ describe("opportunityView: counts match the rows shown", () => {
     expect(v.rows.map((o) => o.role).sort()).toEqual(["Analyst", "Senior Analyst"]);
   });
 
-  it("free text matches organization, role, status and resume; every word must appear", () => {
-    const rows = OWNER.map((o) => (o.applicationId === "a3" ? { ...o, resume: "resume-v2.pdf" } : o));
-    expect(opportunityView(rows, f({ q: "resume-v2" })).rows.map((o) => o.applicationId)).toEqual(["a3"]);
+  it("free text matches organization, role and status, not the old resume name; every word must appear", () => {
+    const rows = OWNER.map((o) => (o.applicationId === "a3" ? { ...o, resumeName: "resume-v2.pdf" } : o));
+    expect(opportunityView(rows, f({ q: "resume-v2" })).rows).toEqual([]);
     expect(opportunityView(rows, f({ q: "acme oa" })).rows.map((o) => o.applicationId)).toEqual(["a2"]);
     expect(opportunityView(rows, f({ q: "ghost", view: "all" })).counts.unclassified).toBe(1);
   });

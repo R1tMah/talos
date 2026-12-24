@@ -113,7 +113,7 @@ describe("initialArrangement", () => {
   });
 
   it("many trackers without Lifts: the Weight group is left as seeded", () => {
-    const on = startingPicks([], ["shape", "job"]).filter((k) => k !== "lifts");
+    const on = startingPicks([], ["shape", "job", "journal"]).filter((k) => k !== "lifts");
     expect(on.length).toBeGreaterThan(4);
     expect(names(arranged(on))).toContain("Weight");
   });

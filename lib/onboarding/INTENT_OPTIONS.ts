@@ -1,4 +1,5 @@
 import type { GroupIconName } from "@/lib/groupIconNames";
+import { CAREER_INTENT_TABS } from "./CAREER_INTENT_TABS";
 import type { Intent } from "./types";
 
 /**
@@ -15,8 +16,8 @@ export const INTENT_OPTIONS: readonly { key: Intent; label: string; icon: GroupI
     description: "Choose from Weight, Nutrition, Lifts, and Runs.",
   },
   {
-    key: "job", label: "Career", icon: "briefcase", tabs: ["applications", "callbacks", "leetcode"],
-    description: "Applications, Callbacks and LeetCode: jobs applied to, interviews, and practice problems.",
+    key: "job", label: "Career", icon: "briefcase", tabs: CAREER_INTENT_TABS,
+    description: "Applications and Callbacks: jobs applied to, and the calls, assessments and interviews that follow.",
   },
   {
     key: "journal", label: "Personal life", icon: "book", tabs: ["personal"],

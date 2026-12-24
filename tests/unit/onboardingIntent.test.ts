@@ -13,14 +13,30 @@ import { startingPicks } from "@/lib/onboarding/startingPicks";
 import { suggestedFor } from "@/lib/onboarding/suggestedFor";
 import { readFileSync } from "node:fs";
 import { visibleTabSections } from "@/lib/visibleTabSections";
+import { SPECIALIST_TABS } from "@/lib/SPECIALIST_TABS";
 import type { Intent } from "@/lib/onboarding/types";
 import { ARCHIVABLE, tabLabel, type TabKey } from "@/lib/tabs";
 
 const store = () => ({ setIntents: vi.fn(async (..._: unknown[]) => {}), logEvent: vi.fn(async (..._: unknown[]) => {}) });
 
 describe("intentTabs", () => {
-  it("turns on exactly Weight, Nutrition, Lifts, Applications, Callbacks and LeetCode for shape and job", () => {
-    expect(intentTabs(["shape", "job"])).toEqual(["weight", "nutrition", "lifts", "applications", "callbacks", "leetcode"]);
+  it("turns on exactly Weight, Nutrition, Lifts, Applications and Callbacks for shape and job", () => {
+    expect(intentTabs(["shape", "job"])).toEqual(["weight", "nutrition", "lifts", "applications", "callbacks"]);
+  });
+  it("never turns on a software-engineering tracker, from any area or any mix of them", () => {
+    const all = INTENT_OPTIONS.map((o) => o.key);
+    for (let mask = 1; mask < 1 << all.length; mask++) {
+      const intents = all.filter((_, i) => mask & (1 << i));
+      for (const t of SPECIALIST_TABS) {
+        expect(intentTabs(intents), intents.join(",")).not.toContain(t);
+        expect(startingPicks([], intents), intents.join(",")).not.toContain(t);
+        expect(suggestedFor(t, intents), intents.join(",")).toBeNull();
+      }
+    }
+  });
+  it("Career says nothing technical: no LeetCode, mocks or OAs in its words", () => {
+    const career = INTENT_OPTIONS.find((o) => o.key === "job")!;
+    expect(career.description).not.toMatch(/leetcode|system design|mock|\bOA\b|coding/i);
   });
   it("turns on nothing for Something else alone", () => {
     expect(intentTabs(["other"])).toEqual([]);
@@ -55,7 +71,7 @@ describe("the areas", () => {
 describe("suggestedFor", () => {
   it("names the chosen area that turned a tracker on", () => {
     expect(suggestedFor("lifts", ["job", "shape"])).toBe("Suggested for Health & fitness");
-    expect(suggestedFor("leetcode", ["job", "shape"])).toBe("Suggested for Career");
+    expect(suggestedFor("callbacks", ["job", "shape"])).toBe("Suggested for Career");
     expect(suggestedFor("personal", ["journal"])).toBe("Suggested for Personal life");
   });
   it("says nothing for a tracker no chosen area turns on", () => {
@@ -102,9 +118,9 @@ describe("startingPicks with answers", () => {
       for (const k of startingPicks([], intents)) expect(beta, `${intents.join(",")}: ${k}`).toContain(k);
     }
   });
-  it("pre-checks Weight, Nutrition, Lifts, Applications, Callbacks and LeetCode for shape and job (Long Term is always on)", () => {
+  it("pre-checks Weight, Nutrition, Lifts, Applications and Callbacks for shape and job (Long Term is always on)", () => {
     expect(startingPicks([], ["shape", "job"]).map((k) => tabLabel(k as TabKey)).sort()).toEqual([
-      "Applications", "Callbacks", "LeetCode", "Lifts", "Nutrition", "Weight",
+      "Applications", "Callbacks", "Lifts", "Nutrition", "Weight",
     ]);
   });
   it("pre-checks Personal Journal for journal", () => {
@@ -159,7 +175,7 @@ describe("saveIntents", () => {
 describe("logExamples with answers", () => {
   it("leads with Weight's for shape and Applications' for job", () => {
     expect(logExamples([], ["shape"])[0]).toBe("168.4 this morning");
-    expect(logExamples([], ["job"])[0]).toBe("applied to Stripe, new grad SWE");
+    expect(logExamples([], ["job"])[0]).toBe("applied to Stripe, account manager");
     expect(logExamples(["leetcode", "weight", "nutrition"], ["journal"])).toEqual([
       "personal: good day, long walk after dinner", "did Two Sum, easy, 12 min", "168.4 this morning",
     ]);

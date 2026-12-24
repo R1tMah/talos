@@ -2468,6 +2468,15 @@ html.kb-open .composer {
   cursor: pointer;
 }
 
+/* A section title with a line under it: the line wraps beside the count instead of pushing it off. */
+.tab-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--s-2) 0;
+}
+
 .archived-acc > summary::-webkit-details-marker {
   display: none;
 }

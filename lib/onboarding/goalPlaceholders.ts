@@ -3,7 +3,7 @@ import { MAX_GOALS } from "./maxGoals";
 // Things to do, not results to reach: a habit can be logged every day, a result only at the end.
 const BY_INTENT: Record<string, string[]> = {
   shape: ["Log what I eat every day", "Lift three times a week", "Weigh in every morning"],
-  job: ["Apply to 5 jobs a week", "Do a LeetCode problem every day", "Reach out to one person a week"],
+  job: ["Apply to 5 jobs a week", "Practice for interviews twice a week", "Reach out to one person a week"],
   journal: ["Journal for 10 minutes before bed", "Write down one thing that went well each day"],
   habits: ["Be in bed by 11 on weeknights", "Walk 8,000 steps a day", "Read 20 pages a day"],
   other: ["Spend an hour a week on the thing I keep putting off", "Read 20 pages a day"],

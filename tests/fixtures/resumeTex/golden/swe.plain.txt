@@ -1,0 +1,21 @@
+EDUCATION
+Example State University | Springfield, USA | Bachelor of Science in Computer Science | Aug. 2022 – May 2026
+
+EXPERIENCE
+Software Engineer Intern | Northwind Logistics | May 2025 – Aug. 2025
+- Built a TypeScript service that routed ~500 daily shipments, cutting manual dispatch by 40%
+- Moved the nightly batch job from cron to a queue → failed runs now retry within 5 minutes
+- Wrote a parser for config blocks like {key: value} used by 12 internal teams
+
+Research Assistant | Example State University Robotics Lab | Sept. 2024 – Apr. 2025
+- Ran 200+ simulation trials & summarized results for the weekly lab meeting
+- Cut sensor_log parsing time from 9 minutes to 40 seconds
+
+PROJECTS
+Habit Tracker | Next.js, PostgreSQL | Jan. 2025
+- Shipped a habit tracker with streaks and reminders used by 30 friends
+
+TECHNICAL SKILLS
+Languages: Python, TypeScript, C#, SQL
+Frameworks: React, Next.js, FastAPI
+Tools: Git, Docker, AWS

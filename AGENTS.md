@@ -24,8 +24,10 @@ Four short docs at the repo root. Read them when:
 - [ROADMAP.md](ROADMAP.md): when choosing what to work on next. Its priorities are proposed
   until the owner confirms them.
 
-**Finishing a task means updating NOW.md**, and DECISIONS.md if a decision changed. The code
-wins on what exists; these docs win on what the owner intends.
+**Finishing a task means updating NOW.md**, and DECISIONS.md if a decision changed. The
+coordinator does this after merging; builders don't edit either file, and put a changed
+decision in `.builder/progress.md` instead. If NOW.md conflicts in a merge, resolve it by hand.
+The code wins on what exists; these docs win on what the owner intends.
 
 ## How to work
 

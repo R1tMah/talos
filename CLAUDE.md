@@ -18,8 +18,10 @@ Four short docs at the repo root. Read them when:
 - [ROADMAP.md](ROADMAP.md): when choosing what to work on next. Its priorities are proposed
   until the owner confirms them.
 
-**Finishing a task means updating NOW.md**, and DECISIONS.md if a decision changed. The code
-wins on what exists; these docs win on what the owner intends.
+**Finishing a task means updating NOW.md**, and DECISIONS.md if a decision changed. The
+coordinator does this after merging; builders don't edit either file, and put a changed
+decision in `.builder/progress.md` instead. If NOW.md conflicts in a merge, resolve it by hand.
+The code wins on what exists; these docs win on what the owner intends.
 
 ## How to work
 
@@ -117,8 +119,8 @@ wins on what exists; these docs win on what the owner intends.
   - what's out of scope;
   - how to check the work is done.
   The builder knows only what the brief, `CLAUDE.md` and the code tell it.
-- **Reviews are done by builders.** The owner doesn't use Codex. When a change needs another
-  review round, brief a builder to do it.
+- **Reviews are done by builders.** The owner works with both Claude Code and Codex. When a
+  change needs another review round, brief a builder to do it.
 - **After a builder finishes**, review its branch: its log, `.builder/progress.md`, `git log`,
   and `npx tsc --noEmit` plus `npm run test:unit` re-run in its worktree. Then merge it into
   `prestaging`, push to `origin/prestaging`, and run `npm run cleanup`. Cleanup lists each

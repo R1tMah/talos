@@ -9,12 +9,18 @@ the repo and its commits.
 
 | Date | Decision | Reason | Status |
 |---|---|---|---|
+| 2026-12-24 | The Claude connector can't read any journal. It can still save what the user asks it to. | No AI reads journals. | active. Being built (`connector-no-journal-reads`). |
+| 2026-12-24 | Users can turn AI off and on themselves, as a setting. | A person who chooses not to use AI is a fully legitimate user. | active. Being built (`ai-off-setting`). |
+| 2026-12-24 | Applications don't ask for a resume name. The resume itself is saved with the application. | The user shouldn't have to write that down; it should be saved. | active (`no-resume-name`, not yet merged) |
+| 2026-12-24 | The development hub's phase letters (9A–9I) are the ones to use. | unknown | active |
+| 2026-12-24 | The coordinator updates NOW.md after merging; builders don't edit it. | Avoid merge conflicts between parallel builders. | active |
+| 2026-12-24 | The owner works with both Claude Code and Codex. Reviews are still done by builders. | unknown | active |
 | 2026-12-23 | Recruiting (Phase 9) gets a physical, UI and product overhaul: usable by anyone running a job search, including nontech users, with the owner's power features kept and progressively available. | The existing tools are powerful but fitted to the owner's own software-engineering process. | active |
 | 2026-12-23 | Phase 9 order: 9A (one profession-neutral opportunity model) first; 9B, 9C, 9E, 9F in parallel after it; 9D after 9C; 9G and 9H on the shared foundation; 9I last for migration and QA. | Avoid parallel, overlapping schema and shared-component edits. | active |
 | 2026-12-23 | A saved job, an applied job and its later stages are one opportunity with history. Controllable actions are kept separate from outcomes. | One model every recruiting piece can link to; honest counts of inputs vs outcomes. | active (contract v1, `docs/recruiting/opportunity-contract.md`) |
 | 2026-12-23 (built) | Document library: keep the exact version submitted with each application; no LaTeX requirement. | Make recruiting usable by anyone, including nontech job seekers. | active |
 | 2026-12-23 (built) | Journals are one filing system: All entries, an optional user-made category, Uncategorized always usable. Categories are filtered views, not copies. Deleting a category never deletes entries. | Replace a set of isolated journal mini-apps. | active |
-| 2026-12-13 (built) | Per-account no-AI mode: Chat becomes Quick log, and the connector, label scan and Inbox updates go away. | A person who chooses not to use AI is a fully legitimate user. | active. Open: users can't switch it themselves. |
+| 2026-12-13 (built) | Per-account no-AI mode: Chat becomes Quick log, and the connector, label scan and Inbox updates go away. | A person who chooses not to use AI is a fully legitimate user. | active. Who can switch it: see 2026-12-24. |
 | 2026-12-11 (built) | Every row belongs to a user, enforced by RLS. | unknown | active |
 | unknown | Automate the administration of life, not the experience of living it. | Resolves most tradeoffs; users should spend less time in the app. | active |
 | unknown | No AI in journals or Seasons: not read, summarized, interpreted, or used to configure a dashboard. | The owner wants no AI in his journals at all. | active. Not fully met in code: see PRODUCT.md. |

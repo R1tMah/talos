@@ -68,7 +68,7 @@ or an AI chat. Some don't want AI at all. All are legitimate users.
 
 | Path | Today | Meets boundary? |
 |---|---|---|
-| Claude connector `read_journal_entries` | Returns the text of entries in any user-made journal category (`lib/connector/customJournals.ts`). Work and personal can't be read. | **No** |
+| Claude connector `read_journal_entries` | Returns the text of entries in any user-made journal category (`lib/connector/customJournals.ts`). Work and personal can't be read. | **No.** Being removed: the owner decided on 2026-12-24 that the connector reads no journals. |
 | Claude connector `period_overview` with a season | Returns the season's plan and dated updates verbatim (`lib/connector/overview.ts`). | **No** |
 | Claude connector journal writes | The text passes through Claude because the user typed it there. Saved byte for byte. | By the user's choice |
 | Chat with a journal chip or `journal:` prefix | Saved as typed, no model. | Yes |
@@ -78,7 +78,7 @@ or an AI chat. Some don't want AI at all. All are legitimate users.
 | Chat context | Sends custom journal *names*, not entries. No Season data. | Yes |
 | Exports | Journal and Season exports are user-started copies; no model. The review packet and weekly email leave both out. | Yes |
 | Onboarding | Tracker suggestions come from the areas the user picks, not Season text. | Yes |
-| AI off | Stops every path above. Only the owner can switch it, per account (Settings > Talos > Users, Invites). Users can't choose it themselves. | Partly |
+| AI off | Stops every path above. Only the owner can switch it, per account (Settings > Talos > Users, Invites). Users can't choose it themselves yet; a setting for that is being built. | Partly |
 
 ## What we won't build
 

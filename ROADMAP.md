@@ -1,7 +1,8 @@
 # TALOS — roadmap
 
 **Status: Proposed. The owner hasn't confirmed these priorities.** Read this when choosing what
-to work on next. Outcomes and bets only; tasks live in the development hub and in NOW.md.
+to work on next. Outcomes and bets only; tasks and builder briefs live in the [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/)
+and in NOW.md.
 
 ## This season — Proposed
 

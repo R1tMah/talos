@@ -89,7 +89,8 @@ it("reads top to bottom: where it stands, next action, events, history, then the
   const page = await render();
   const sections = [...page.querySelectorAll("section[aria-label], details > summary")].map((e) => e.getAttribute("aria-label") ?? e.textContent);
   expect(sections.slice(0, 5)).toEqual(["Where it stands", "Next action", "Events", "Status history", "Job description"]);
-  expect(sections.slice(-3)).toEqual(["Resume tools", "Tailor resume", "Copy as prompt"]);
+  // An account with no base resume: the tools offer Copy as prompt and the optional builder, not Tailor resume.
+  expect(sections.slice(-2)).toEqual(["Resume tools", "Copy as prompt"]);
   expect(page.querySelector("details")!.open).toBe(false);
 
   const text = page.textContent!;

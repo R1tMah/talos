@@ -2,51 +2,57 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Segmented } from "@/components/ui";
-import { fillPrompt, hasJobDescription } from "@/lib/resume";
+import { buildPrompt } from "@/lib/buildPrompt";
+import { pickPromptMaterial, SAVED_CHOICE } from "@/lib/pickPromptMaterial";
+import { promptMaterials } from "@/lib/promptMaterials";
+import { hasJobDescription } from "@/lib/resume";
 import { resumeHref } from "@/lib/resumeTab";
-import { lastBase, rememberBase, usePromptSources, type JobTarget } from "@/lib/resumeData";
+import { lastBase, rememberBase, type JobTarget } from "@/lib/resumeData";
+import { usePromptSources } from "@/lib/usePromptSources";
+import { useSavedResumeTexts } from "@/lib/useSavedResumeTexts";
 import { PromptEditor } from "./PromptEditor";
 import { baseHref } from "./UseAsBase";
 import s from "./resume.module.css";
 
 /**
- * Copy as prompt: the saved wording with the job description, the chosen base resume,
- * company and role filled in, put on the clipboard on the tap. It makes no network
- * request and calls no model; everything it needs is loaded beforehand. If the clipboard
- * is blocked, the text appears in a pre-selected box to copy by hand. Edit prompt opens the
- * wording itself (the one every job uses), right here.
+ * Copy as prompt: the saved wording with the job description, the chosen resume (a base, or one
+ * already saved for this job), company and role filled in, put on the clipboard on the tap, for
+ * the assistant of the user's choice. It makes no network request and calls no model; everything
+ * it needs is loaded beforehand, and the list above the button names everything that goes in. If
+ * the clipboard is blocked, the text appears in a pre-selected box to copy by hand. Edit prompt
+ * opens the wording itself (the one every job uses), right here.
  */
 export function CopyPrompt({ target }: { target: JobTarget }) {
   const { data, state, reload } = usePromptSources();
-  const [base, setBase] = useState<string | null>(null);
+  const { saved, failed: savedFailed } = useSavedResumeTexts(target);
+  const [choice, setChoice] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [fallback, setFallback] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
-
-  // The switch remembers the last choice on this device.
-  useEffect(() => {
-    if (!data || base) return;
-    const saved = lastBase();
-    setBase(data.bases.find((b) => b.name === saved)?.name ?? data.bases[0]?.name ?? null);
-  }, [data, base]);
 
   useEffect(() => {
     if (fallback !== null) box.current?.select();
   }, [fallback]);
 
   const ready = hasJobDescription(target.jobDescription);
-  const chosen = data?.bases.find((b) => b.name === base) ?? null;
+  // Waits for the saved resumes too (or their failure), so a remembered "saved" choice can land.
+  const loaded = !!data && (saved !== null || savedFailed);
+  const options = loaded ? promptMaterials(data.bases, saved ?? []) : [];
+  const value = options.some((o) => o.value === choice) ? choice : loaded ? pickPromptMaterial(data.bases, saved ?? [], lastBase()) : null;
+  const chosen = options.find((o) => o.value === value) ?? null;
+  const prompt = loaded ? buildPrompt(data.prompt, target, chosen) : null;
+  const chosenBase = chosen?.kind === "base" ? data?.bases.find((b) => `base:${b.id}` === chosen.value) : null;
+
+  const pick = (v: string) => {
+    setChoice(v);
+    const o = options.find((x) => x.value === v);
+    if (o) rememberBase(o.kind === "saved" ? SAVED_CHOICE : data!.bases.find((b) => `base:${b.id}` === v)!.name);
+  };
 
   const copy = () => {
-    if (!data || !ready) return;
-    const text = fillPrompt(data.prompt, {
-      job_description: target.jobDescription,
-      resume: chosen?.text ?? "",
-      company: target.company,
-      role: target.position,
-    });
+    if (!prompt || !ready) return;
+    const text = prompt.text;
     setFallback(null);
     setCopied(false);
     // Called during the tap, with the text already built, so Safari allows it.
@@ -82,28 +88,42 @@ export function CopyPrompt({ target }: { target: JobTarget }) {
         </p>
       ) : (
         <>
-          {data && data.bases.length > 1 && base && (
-            <Segmented
-              options={data.bases.map((b) => ({ value: b.name, label: b.name }))}
-              value={base}
-              onChange={(v) => {
-                setBase(v);
-                rememberBase(v);
-              }}
-            />
+          <p className={s.note}>Copies a prompt to paste into the AI assistant you use. Nothing is sent from here.</p>
+          {options.length > 1 && value && (
+            <label className="field">
+              <span className="label">Resume to include</span>
+              <select className="input" value={value} onChange={(e) => pick(e.target.value)}>
+                {options.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {savedFailed && <p className={s.note}>Couldn’t load the resumes saved for this job, so only base resumes are offered.</p>}
+          {prompt && ready && (
+            <div>
+              <span className="label">What goes in</span>
+              <ul className={s.included}>
+                {prompt.included.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
           )}
           <div className={s.actions}>
-            <button type="button" className="btn btn-primary btn-sm" disabled={!ready || !data} onClick={copy}>
+            <button type="button" className="btn btn-primary btn-sm" disabled={!ready || !prompt} onClick={copy}>
               {copied ? "Copied" : "Copy as prompt"}
             </button>
           </div>
           {!ready ? (
             <p className={s.note}>Save a job description first: the prompt is built around it.</p>
           ) : (
-            data && chosen && !chosen.text.trim() && (
+            chosenBase && !chosenBase.text.trim() && (
               <p className={s.warn}>
-                No {chosen.name} base resume yet, so the resume part will be empty. Save one in{" "}
-                <Link href={baseHref(chosen.id)}>Resume › Base</Link>, or paste it in <Link href={resumeHref("files")}>Resume › Files &amp; prompt</Link>.
+                The {chosenBase.name} base resume has no text yet, so the resume part will be blank. Save one in{" "}
+                <Link href={baseHref(chosenBase.id)}>Resume › Base</Link>, or paste it in <Link href={resumeHref("files")}>Resume › Files &amp; prompt</Link>.
               </p>
             )
           )}

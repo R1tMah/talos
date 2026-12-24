@@ -35,7 +35,7 @@ describe("Copy as prompt (P)", () => {
   it("the starter wording carries the job description and the resume", () => {
     expect(STARTER_PROMPT).toContain("{{job_description}}");
     expect(STARTER_PROMPT).toContain("{{resume}}");
-    expect(STARTER_PROMPT).toContain("Do not invent experience.");
+    expect(STARTER_PROMPT).toContain("Use only what is already in my resume.");
   });
 
   it("#P1 needs a job description with text in it", () => {

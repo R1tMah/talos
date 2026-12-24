@@ -92,7 +92,8 @@ export function DocumentLibraryScreen() {
       <LegacyFilesSection documents={documents} onCopied={reload} />
 
       <p className={s.note}>
-        Optional: build a tailored resume from a bullet bank in <Link href="/tabs/resume" className={s.link}>Resume Base</Link>.
+        Uploading is all you need. You can also build a resume from reusable sections:{" "}
+        <Link href="/tabs/resume" className={s.link}>Build from sections (advanced)</Link>.
       </p>
 
       {uploading && (

@@ -29,7 +29,7 @@ export const HOW_TALOS_WORKS: HowSection[] = [
     body: [
       "Tap Chat in the bottom bar (or Log with Chat at the top of Home), type what happened, and send. Talos picks the tracker and fills in the details. If it isn't sure, it asks you to confirm or pick first. Nothing saves silently wrong.",
       "The empty Chat shows example messages for the trackers you use. Tap one to edit it before sending.",
-      "Every save has Undo in the bar that appears right after. Typing today, totals or week shows a summary straight from your data. If Chat is called Quick log, AI is switched off for your account: it saves weigh-ins, saved meals and journal: notes, and the + button opens Log by hand.",
+      "Every save has Undo in the bar that appears right after. Typing today, totals or week shows a summary straight from your data. If Chat is called Quick log, AI is switched off for your account (Settings > AI): it saves weigh-ins, saved meals and journal: notes, and the + button opens Log by hand.",
     ],
     examples: ["168.4", "chipotle chicken bowl", "ran 3 mi in 27:30", "applied to Stripe", "remind me to call dentist tomorrow"],
   },
@@ -87,6 +87,7 @@ export const HOW_TALOS_WORKS: HowSection[] = [
     body: [
       "Your data is private to you. Other people with accounts can't see it, and the owner has promised not to look unless you ask (see the privacy page).",
       "It's yours to take: Settings > Data > Export trackers copies your history as text, Export review packet copies a summary, and the JSON backup downloads everything. The same Data page imports applications from a CSV file.",
+      "You can use Talos without AI: turn it off in Settings > AI. Then nothing you write goes to an AI model, Chat becomes Quick log, and the Claude connector, label scan and Inbox updates go away. Your entries stay as they are, and you can turn AI back on there any time.",
       "Hiding a tracker (Settings > Trackers) keeps all its history. Deleting an entry removes it from the app, and Undo brings it back right away. Deleting your whole account is the only thing that erases data for good: Settings > Your account > Delete account asks you to type DELETE first.",
     ],
   },

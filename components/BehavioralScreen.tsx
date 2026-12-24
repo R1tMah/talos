@@ -16,6 +16,7 @@ import { IconChevron, IconMic, IconStop } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { ScreenHeader, Tag } from "@/components/ui";
+import { useAiOff } from "@/lib/ai/useAiOff";
 import { fmtDay } from "@/lib/date";
 import { lastAnswer, mockApi, readPdf, useMockHistory, type MockQuestion, type MockSession, type PdfFile } from "@/lib/mock/data";
 import { areasFor, externalPrompt, fmtClock, mockName, mockScorecard, overall, scorecard, yapPenalty, YAP_STEP_SECONDS } from "@/lib/mock/score";
@@ -35,6 +36,7 @@ const overallOf = (s: MockSession) => overall(s.questions.map(lastAnswer).filter
 
 export function BehavioralScreen({ back = "/tabs" }: { back?: string }) {
   const history = useMockHistory();
+  const aiOff = useAiOff();
   const [stage, setStage] = useState<Stage>({ kind: "setup" });
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,21 +81,27 @@ export function BehavioralScreen({ back = "/tabs" }: { back?: string }) {
         </div>
       ) : view.kind === "setup" || !session ? (
         <>
-          <Setup
-            onError={setError}
-            onStart={async (m) => {
-              setBusy(`The hiring manager is reading the role and writing your ${areasFor(m.includeFit).length} questions. This takes a minute…`);
-              setError(null);
-              const r = await mockApi.start(m);
-              if (!r.ok) {
+          {aiOff ? (
+            <p className="card pad muted" style={{ margin: 0, fontSize: "var(--t-sm)" }}>
+              A model writes and grades each round, so new mocks wait until AI is back on. Your past rounds stay below.
+            </p>
+          ) : (
+            <Setup
+              onError={setError}
+              onStart={async (m) => {
+                setBusy(`The hiring manager is reading the role and writing your ${areasFor(m.includeFit).length} questions. This takes a minute…`);
+                setError(null);
+                const r = await mockApi.start(m);
+                if (!r.ok) {
+                  setBusy(null);
+                  return setError(r.error);
+                }
+                await history.reload();
                 setBusy(null);
-                return setError(r.error);
-              }
-              await history.reload();
-              setBusy(null);
-              go({ kind: "question", sessionId: r.value.sessionId, index: 0, view: "answer" });
-            }}
-          />
+                go({ kind: "question", sessionId: r.value.sessionId, index: 0, view: "answer" });
+              }}
+            />
+          )}
           {history.failed && <p className="muted">Couldn&rsquo;t load past mocks.</p>}
           {history.rows && history.rows.length > 0 && (
             <Past

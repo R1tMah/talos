@@ -154,7 +154,7 @@ describe("season goals and first-log examples", () => {
     expect(goalsPlan(["\n\n", "  \n Read more"])).toBe("- Read more");
   });
   it("picks examples for the chosen tabs first, then fills with Weight and Nutrition", () => {
-    expect(logExamples(["applications"])).toEqual(["applied to Stripe, new grad SWE", "168.4 this morning", "2 eggs and toast with butter"]);
+    expect(logExamples(["applications"])).toEqual(["applied to Stripe, account manager", "168.4 this morning", "2 eggs and toast with butter"]);
     expect(logExamples(["runs", "leetcode", "applications", "weight"])).toHaveLength(3);
   });
 });

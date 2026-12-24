@@ -9,6 +9,7 @@ vi.mock("@/lib/useIsOwner", () => ({ useIsOwner: () => true }));
 import { TabSections } from "@/components/TabSections";
 import { TAB_SECTIONS } from "@/lib/tabSections";
 import { ARCHIVABLE } from "@/lib/tabs";
+import { SPECIALIST_TABS } from "@/lib/SPECIALIST_TABS";
 
 describe("tab sections", () => {
   it("put every hideable tab in exactly one section", () => {
@@ -19,12 +20,22 @@ describe("tab sections", () => {
   it("render a switch per tab and count what's on in each section", () => {
     const html = renderToStaticMarkup(createElement(TabSections, { isOn: (k) => k === "leetcode" || k === "behavioral", onToggle: () => {} }));
     expect(html.match(/role="switch"/g)).toHaveLength(ARCHIVABLE.length);
-    expect(html).not.toContain("Interview prep");
-    expect(html).toContain("2 of 6 on");
+    expect(html).toContain("2 of 4 on");
   });
 
-  it("put the interview-prep trackers in Recruiting, after Applications and Callbacks", () => {
-    expect(TAB_SECTIONS.find((s) => s.title === "Recruiting")!.keys).toEqual(["applications", "callbacks", "leetcode", "sysdesign", "aiassisted", "behavioral"]);
+  it("keep Recruiting to what any job search uses", () => {
+    expect(TAB_SECTIONS.find((s) => s.title === "Recruiting")!.keys).toEqual(["applications", "callbacks"]);
+  });
+
+  it("put every software-engineering tracker together in one section, right after Recruiting, saying they're optional", () => {
+    const i = TAB_SECTIONS.findIndex((s) => s.title === "Software engineering prep");
+    expect(TAB_SECTIONS[i - 1].title).toBe("Recruiting");
+    expect(TAB_SECTIONS[i].keys).toEqual([...SPECIALIST_TABS]);
+    expect(TAB_SECTIONS[i].note).toMatch(/^Optional/);
+    for (const s of TAB_SECTIONS) if (s !== TAB_SECTIONS[i]) for (const t of SPECIALIST_TABS) expect(s.keys, s.title).not.toContain(t);
+    const html = renderToStaticMarkup(createElement(TabSections, { isOn: () => false, onToggle: () => {} }));
+    const summary = html.split("<summary>").find((x) => x.includes("Software engineering prep"))!.split("</summary>")[0];
+    expect(summary).toContain(TAB_SECTIONS[i].note);
   });
 
   it("give Lifts its own switch in Health, apart from Weight", () => {

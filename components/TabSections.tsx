@@ -13,7 +13,8 @@ import { visibleTabSections } from "@/lib/visibleTabSections";
  * of its tabs are on. `extra` adds rows to a section by title (onboarding's always-on Weight and
  * Nutrition under Health). Each row shows the tracker's icon and what it keeps (TRACKER_INFO), and
  * `needs` can add what it still needs (Chess's username), and `note` a line under that (onboarding's
- * "Suggested for …"). The caller decides what a switch
+ * "Suggested for …"). A section's own note (lib/tabSections.ts) shows under its title, closed or
+ * open. The caller decides what a switch
  * does. The owner's own tabs (lib/ownerOnlyTabs.ts) are listed for the owner alone.
  */
 export function TabSections({
@@ -46,8 +47,11 @@ export function TabSections({
         return (
           <details key={s.title} className={className}>
             <summary>
-              <span className="label">{s.title}</span>
-              <span className="row-value" style={{ marginLeft: "auto", marginRight: "var(--s-2)" }}>
+              <span className="tab-section-head">
+                <span className="label">{s.title}</span>
+                {s.note && <span className="tracker-row-desc">{s.note}</span>}
+              </span>
+              <span className="row-value" style={{ marginLeft: "auto", marginRight: "var(--s-2)", paddingLeft: "var(--s-2)", flexShrink: 0, whiteSpace: "nowrap" }}>
                 {on} of {total} on
               </span>
               <IconChevron />

@@ -924,6 +924,11 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
           {groups.map((g) => (
             <div key={g.kind} className={b.main} role="group" aria-label={g.title}>
               <span className="label group-title">{g.title}</span>
+              {g.kind === "none" && (
+                <p className={r.note} style={{ margin: 0 }}>
+                  To print these, add their sections to the {template.name} template in <Link href={resumeHref("templates")}>Templates</Link>.
+                </p>
+              )}
               {g.indexes.map((i) => {
                 const e = draft.entries[i];
                 return (

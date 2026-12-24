@@ -139,7 +139,7 @@ export function useResumeFiles({ kind, id }: ResumeOwner): Load<ResumeFile[]> {
   return { data, state, reload };
 }
 
-/** The base resumes (SWE, AI/ML) and the prompt wording, for Copy as prompt and Settings. */
+/** The base resumes (every live template) and the prompt wording, for Copy as prompt and Settings. */
 export function usePromptSources(): Load<{ prompt: string; custom: boolean; bases: BaseResume[] }> {
   const [data, setData] = useState<{ prompt: string; custom: boolean; bases: BaseResume[] } | null>(null);
   const [state, setState] = useState<Load<unknown>["state"]>("loading");

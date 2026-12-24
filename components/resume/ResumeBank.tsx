@@ -23,7 +23,7 @@ import {
 } from "@/lib/resumeBank";
 import { baseTags } from "@/lib/resumeBaseTags";
 import { bankApi, useResumeBank, type BankWrite, type BulletSearch, type EntryFields, type SkillLineRow, type TemplateRow } from "@/lib/resumeBankData";
-import { SKILLS_OPEN } from "@/lib/resumeTex";
+import { SKILLS_OPEN, texToText } from "@/lib/resumeTex";
 import { addSectionTitle } from "@/lib/addSectionTitle";
 import { showToast } from "@/lib/undo";
 import { fitTarget } from "@/lib/bulletFit/fitTarget";
@@ -456,7 +456,7 @@ function TemplateCard({ t, entries, suggestions }: { t: TemplateRow; entries: Ba
         <div>
           <div className={s.entryTitle}>{t.name}</div>
           <div className={s.entryMeta}>
-            Sections: {t.sectionOrder.join(", ")}
+            Sections: {t.sectionOrder.map((x) => texToText(x).trim()).join(", ")}
           </div>
         </div>
         {!open && !removing && (
@@ -516,7 +516,7 @@ function TemplateCard({ t, entries, suggestions }: { t: TemplateRow; entries: Ba
             <span className="label">Section order</span>
             {order.map((title, i) => (
               <div key={`${i}:${title}`} className={s.row}>
-                <span className={s.bulletBody}>{title}</span>
+                <span className={s.bulletBody}>{texToText(title).trim()}</span>
                 <button type="button" className="btn btn-sm btn-ghost" aria-label={`Move ${title} up`} disabled={i === 0} onClick={() => setOrder(moveItem(order, i, -1))}>
                   Up
                 </button>
@@ -550,7 +550,7 @@ function TemplateCard({ t, entries, suggestions }: { t: TemplateRow; entries: Ba
           </div>
           {empty.length > 0 && (
             <p className={r.warn} role="status">
-              Nothing in the bank is in this section yet, so it prints nothing: {empty.join(", ")}
+              Nothing in the bank is in this section yet, so it prints nothing: {empty.map((x) => texToText(x).trim()).join(", ")}
             </p>
           )}
           {error && (

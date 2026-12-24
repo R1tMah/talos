@@ -1,0 +1,19 @@
+EDUCATION
+Example State University | Springfield, USA | Bachelor of Science in Computer Science | Aug. 2022 – May 2026
+
+EXPERIENCE
+Software Engineer Intern | Northwind Logistics | May 2025 – Aug. 2025
+- Built a TypeScript service that routed ~500 daily shipments, cutting manual dispatch by 40%
+- Trained a demand-forecasting model on shipment history to pre-stage trucks before peak hours
+
+Machine Learning Intern | Contoso Vision | Jan. 2024 – Apr. 2024
+- Fine-tuned a vision model on 10k labeled images, raising recall from 0.81 to 0.88
+
+PROJECTS
+Study Buddy | Python, PyTorch, FastAPI | Mar. 2025
+- Built a retrieval tool over course notes whose answers cite the source page → fewer wrong answers
+
+TECHNICAL SKILLS
+Languages: Python, TypeScript, C#, SQL
+AI/ML: PyTorch, scikit-learn, Hugging Face
+Tools: Git, Docker, Weights & Biases

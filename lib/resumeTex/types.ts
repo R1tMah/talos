@@ -1,8 +1,14 @@
 // Types for Resume Studio's LaTeX core. Pure data: no database ids are required anywhere,
 // though a Selection may carry them so a frozen snapshot can point back at bank rows.
 
-/** The three entry kinds, matching resume_entries.kind. */
-export type EntryKind = "experience" | "project" | "education";
+/** A user-titled section's entry kind: `custom:` then the title, tidied by customKind(). */
+export type CustomKind = `custom:${string}`;
+
+/**
+ * The entry kinds, matching resume_entries.kind (resume_kind_ok): the three a .tex import knows,
+ * certification, and a custom section per title. Only the first three ever come from parse().
+ */
+export type EntryKind = "experience" | "project" | "education" | "certification" | CustomKind;
 
 /**
  * How a bullet body is stored, matching resume_bullets.format.
@@ -24,6 +30,8 @@ export interface Bullet {
  * - project: title = project name, url = link, tech = the tech list after `$|$`, datesText = date.
  * - education: rawTex = the whole section block, verbatim and output verbatim; the other
  *   fields are unused on output (title may hold a disambiguating label, see merge()).
+ * - certification: title = name, org = issuer, datesText = date, url = link.
+ * - custom (`custom:<Section title>`): title, org = subtitle, datesText, url.
  * datesText stores an en dash (–) where the .tex had `--`; the generator writes `--` back.
  */
 export interface Entry {
@@ -47,8 +55,14 @@ export interface SkillLine {
   body: string;
 }
 
-/** Section keys used to group entries. `sectionKind()` maps a section title to one of these. */
+/** Section keys the .tex parser knows. `sectionKind()` maps a section title to one of these. */
 export type SectionKey = "education" | "experience" | "projects" | "skills";
+
+/**
+ * What a section order item renders (resolveSection): a parser section, certifications, or a
+ * custom section, which shows the custom entries whose title matches it.
+ */
+export type OutputSectionKind = SectionKey | "certifications" | "custom";
 
 export type WarningCode =
   | "no-document" // no \begin{document}: no preamble or header in this file

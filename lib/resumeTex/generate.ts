@@ -1,9 +1,12 @@
 // generate(): plain string substitution into the template. The same input always gives the
 // same output, byte for byte. Only the macros shown in the spec's Output section are written.
 
+import { entrySection } from "./entrySection";
 import { endsInComment, escapePlain, latexArgumentProblem, urlProblem } from "./escape";
 import { sectionKind } from "./parse";
-import type { ParsedTemplate, SectionKey, Selection, SelectionBullet, SelectionEntry, TemplateTex } from "./types";
+import { sectionName } from "./sectionName";
+import { sectionTitleKey } from "./sectionTitleKey";
+import type { OutputSectionKind, ParsedTemplate, Selection, SelectionBullet, SelectionEntry, TemplateTex } from "./types";
 
 /**
  * The itemize wrapper around the skills lines (Jake's Resume template). A template's own
@@ -18,15 +21,27 @@ export function skillsOpen(skillsOpenTex?: string): string {
   return own || SKILLS_OPEN;
 }
 
+/** Titles that mean the certifications section. Not parser aliases: a .tex import never reads one. */
+const CERTIFICATION_TITLES = new Set([
+  "certifications", "certification", "certificates", "licenses", "licensure",
+  "licenses & certifications", "licenses and certifications", "certifications & licenses", "certifications and licenses",
+]);
+
 /**
- * Resolve one sectionOrder item, a section title as written, to its kind (by sectionKind's
- * exact aliases). The title is written back verbatim, so `\section{experience}` stays lowercase.
- * The DB column's default keys ('education', 'experience', 'projects', 'skills') are titles
- * too, so a template made without an import writes them as they are.
+ * Resolve one sectionOrder item, a section title as written: a parser section (by sectionKind's
+ * exact aliases), certifications, or else a custom section, which shows the custom entries whose
+ * title matches it (sectionTitleKey). `key` is what entries are matched by (entrySection()). The
+ * title is written back verbatim, so `\section{experience}` stays lowercase. The DB column's
+ * default keys ('education', 'experience', 'projects', 'skills') are titles too, so a template made
+ * without an import writes them as they are. Null only for a blank item.
  */
-export function resolveSection(item: string): { kind: SectionKey; title: string } | null {
+export function resolveSection(item: string): { kind: OutputSectionKind; title: string; key: string } | null {
+  const t = sectionTitleKey(item);
+  if (!t) return null;
   const kind = sectionKind(item);
-  return kind ? { kind, title: item } : null;
+  if (kind) return { kind, title: item, key: kind };
+  if (CERTIFICATION_TITLES.has(t)) return { kind: "certifications", title: item, key: "certifications" };
+  return { kind: "custom", title: item, key: `custom:${t}` };
 }
 
 const MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\.?";
@@ -71,6 +86,29 @@ function projectTex(e: SelectionEntry): string {
   return `\\resumeProjectHeading{\\textbf{${named}}${tech}}{${d}}` + itemList(e.bullets);
 }
 
+/** One line, project-shaped: the name (a link when there is one), then ` $|$ ` and the second field. */
+function oneLineTex(e: SelectionEntry, second: string | undefined): string {
+  const name = escapePlain(e.title ?? "");
+  const named = e.url ? `\\href{${e.url}}{\\underline{${name}}}` : name;
+  const after = second ? ` $|$ ${escapePlain(second)}` : "";
+  const d = e.datesText ? `\\textbf{${datesToTex(e.datesText)}}` : "";
+  return `\\resumeProjectHeading{\\textbf{${named}}${after}}{${d}}` + itemList(e.bullets);
+}
+
+/** A certification: name and issuer on one line, with its date. */
+function certificationTex(e: SelectionEntry): string {
+  return oneLineTex(e, e.org);
+}
+
+/** A custom section's entry: with a subtitle, two lines like an experience; without, one line. */
+function customTex(e: SelectionEntry): string {
+  if (!e.org) return oneLineTex(e, undefined);
+  const name = escapePlain(e.title ?? "");
+  const named = e.url ? `\\href{${e.url}}{\\underline{${name}}}` : name;
+  const d = e.datesText ? `\\textbf{${datesToTex(e.datesText)}}` : "";
+  return `\\resumeSubheading\n{${named}}{${d}}\n{${escapePlain(e.org)}}{}` + itemList(e.bullets);
+}
+
 function listSection(blocks: string[]): string {
   return "\\resumeSubHeadingListStart\n\n" + blocks.join("\n\n") + "\n\n\\resumeSubHeadingListEnd";
 }
@@ -82,11 +120,11 @@ function listSection(blocks: string[]): string {
 export function generateSections(sectionOrder: string[], selection: Selection, skillsOpenTex?: string): string {
   const order = selection.sectionOrder && selection.sectionOrder.length ? selection.sectionOrder : sectionOrder;
   const out: string[] = [];
-  const done = new Set<SectionKey>();
+  const done = new Set<string>();
   for (const item of order) {
     const s = resolveSection(item);
-    if (!s || done.has(s.kind)) continue;
-    done.add(s.kind);
+    if (!s || done.has(s.key)) continue;
+    done.add(s.key);
     const head = `\\section{${s.title}}\n`;
     if (s.kind === "skills") {
       if (!selection.skillLines.length) continue;
@@ -97,10 +135,10 @@ export function generateSections(sectionOrder: string[], selection: Selection, s
       if (!raws.length) continue;
       out.push(head + raws.join("\n\n"));
     } else {
-      const kind = s.kind === "experience" ? "experience" : "project";
-      const entries = selection.entries.filter((e) => e.kind === kind);
+      const entries = selection.entries.filter((e) => entrySection(e.kind) === s.key);
       if (!entries.length) continue;
-      out.push(head + listSection(entries.map(kind === "experience" ? experienceTex : projectTex)));
+      const tex = s.kind === "experience" ? experienceTex : s.kind === "projects" ? projectTex : s.kind === "certifications" ? certificationTex : customTex;
+      out.push(head + listSection(entries.map(tex)));
     }
   }
   return out.join("\n\n");
@@ -158,13 +196,13 @@ export interface CopyBlocker {
 export function copyLatexBlockers(selection: Selection, templateSectionOrder?: string[]): CopyBlocker[] {
   const out: CopyBlocker[] = [];
   const order = selection.sectionOrder && selection.sectionOrder.length ? selection.sectionOrder : templateSectionOrder;
-  const kinds = order ? new Set(order.map((t) => resolveSection(t)?.kind).filter(Boolean)) : null;
-  const sectionOf = { experience: "experience", project: "projects", education: "education" } as const;
+  const keys = order ? new Set(order.map((t) => resolveSection(t)?.key)) : null;
   selection.entries.forEach((e, entryIndex) => {
-    if (kinds && !kinds.has(sectionOf[e.kind])) {
-      out.push({ entryIndex, bulletIndex: null, message: `This resume has no ${sectionOf[e.kind]} section, so this entry would be left out. Add the section first.` });
+    const key = entrySection(e.kind);
+    if (keys && (!key || !keys.has(key))) {
+      out.push({ entryIndex, bulletIndex: null, message: `This resume has no ${sectionName(e.kind)} section, so this entry would be left out. Add the section first.` });
     }
-    const u = e.kind === "project" && e.url ? urlProblem(e.url) : null;
+    const u = e.url && e.kind !== "experience" && e.kind !== "education" ? urlProblem(e.url) : null;
     if (u) out.push({ entryIndex, bulletIndex: null, message: u });
     e.bullets.forEach((b, bulletIndex) => {
       const p = b.format === "latex" ? latexArgumentProblem(b.body) : null;

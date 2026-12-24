@@ -1999,6 +1999,7 @@ export type Database = {
           preamble_tex: string
           skills_open_tex: string
           section_order: string[]
+          tag_key: string | null
           updated_at: string
           user_id: string
         }
@@ -2014,6 +2015,7 @@ export type Database = {
           preamble_tex?: string
           skills_open_tex?: string
           section_order?: string[]
+          tag_key?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -2029,6 +2031,7 @@ export type Database = {
           preamble_tex?: string
           skills_open_tex?: string
           section_order?: string[]
+          tag_key?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -3507,7 +3510,11 @@ export type Database = {
         }
         Returns: Json
       }
-      add_resume_template: { Args: { p_source_id: string; p_name: string; p_tool?: string }; Returns: Json }
+      add_resume_template: { Args: { p_source_id: string | null; p_name: string; p_tool?: string }; Returns: Json }
+      remove_resume_template: { Args: { p_id: string; p_tool?: string }; Returns: Json }
+      resume_kind: { Args: { p: string }; Returns: string }
+      resume_kind_ok: { Args: { p: string }; Returns: boolean }
+      resume_tag_keys_ok: { Args: { p: string[] }; Returns: boolean }
       search_resume_bullets: { Args: { p_q: string; p_substring?: boolean }; Returns: Json }
       save_resume_snapshot: {
         Args: {

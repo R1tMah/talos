@@ -212,7 +212,7 @@ describe("Resume files on to-apply items (D67)", () => {
 
   it("#D67 a to-apply item's page shows the Resume row", () => {
     const page = read("components/resume/JobPage.tsx");
-    expect(page).toContain("<ResumeFilesSection owner={data} />");
+    expect(page).toContain("<ResumeFilesSection owner={data} folded />");
     expect(page).not.toMatch(/kind === "application" \? \(\s*<ResumeFilesSection/);
   });
 

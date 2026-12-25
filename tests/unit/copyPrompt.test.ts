@@ -38,6 +38,7 @@ vi.mock("next/link", async () => {
 const { CopyPrompt } = await import("@/components/resume/CopyPrompt");
 const { ResumeToolsSection } = await import("@/components/resume/ResumeToolsSection");
 const { STARTER_PROMPT } = await import("@/lib/resume");
+const { aiOffStore } = await import("@/lib/ai/aiOffStore");
 
 const JOB: JobTarget = {
   kind: "application", id: "app1", company: "Northwind Clinic", position: "Charge Nurse", status: "Applied", date: "2026-12-02",
@@ -150,6 +151,41 @@ it("an account with a base keeps Tailor resume where it was", async () => {
   const page = await render(createElement(ResumeToolsSection, { job: JOB }));
   expect(page.querySelector('section[aria-label="Tailor resume"] a')?.getAttribute("href")).toBe("/tabs/applications/app1/resume");
   expect(page.textContent).not.toContain("Build from sections");
+});
+
+const fold = (page: HTMLElement) => page.querySelector("details.fold") as HTMLDetailsElement;
+const closedRow = (page: HTMLElement) => [...fold(page).querySelectorAll(":scope > summary .fold-title, :scope > summary .fold-summary")].map((e) => e.textContent);
+
+it("Resume tools is one closed row saying what's inside; opening it shows Tailor resume and Copy as prompt as rows", async () => {
+  templates = [{ id: "t1", name: "General", base_text: "BASE TEXT" }];
+  const page = await render(createElement(ResumeToolsSection, { job: JOB }));
+  expect(fold(page).open).toBe(false);
+  expect(closedRow(page)).toEqual(["Resume tools", "Tailor, Copy as prompt"]);
+  await act(async () => (fold(page).querySelector("summary") as HTMLElement).click());
+  expect(fold(page).open).toBe(true);
+  const body = fold(page).querySelector(":scope > .fold-body")!;
+  expect([...body.querySelectorAll(":scope > section")].map((e) => e.getAttribute("aria-label"))).toEqual(["Tailor resume", "Copy as prompt"]);
+});
+
+it("in no-AI mode Resume tools leaves out Copy as prompt, row and summary both", async () => {
+  templates = [{ id: "t1", name: "General", base_text: "BASE TEXT" }];
+  aiOffStore.set(true);
+  try {
+    const page = await render(createElement(ResumeToolsSection, { job: JOB }));
+    expect(closedRow(page)).toEqual(["Resume tools", "Tailor"]);
+    expect(page.querySelector('section[aria-label="Copy as prompt"]')).toBeNull();
+  } finally {
+    aiOffStore.set(false);
+  }
+});
+
+it("What’s included is folded under the button, closed, yet holds the whole list", async () => {
+  templates = [{ id: "t1", name: "General", base_text: "BASE TEXT" }];
+  const page = await render(createElement(CopyPrompt, { target: JOB }));
+  const what = page.querySelector('section[aria-label="Copy as prompt"] details') as HTMLDetailsElement;
+  expect(what.querySelector("summary")!.textContent).toBe("What’s included ");
+  expect(what.open).toBe(false);
+  expect([...what.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["The job description", "General base resume", "Company: Northwind Clinic", "Role: Charge Nurse"]);
 });
 
 it("the starter wording keeps to the given resume, asks for edits to review, and fills all four", () => {

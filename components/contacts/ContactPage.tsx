@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useState, type ReactNode } from "react";
 import { ConfirmSheet } from "@/components/ConfirmSheet";
+import { Disclosure } from "@/components/Disclosure";
+import { IconIdCard, IconNote } from "@/components/Icons";
 import { LoadFailed } from "@/components/LoadFailed";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader } from "@/components/ui";
@@ -11,6 +13,8 @@ import { CONTACT_KINDS } from "@/lib/contacts/CONTACT_KINDS";
 import { contactLinkHref } from "@/lib/contacts/contactLinkHref";
 import { contactsApi } from "@/lib/contacts/contactsApi";
 import { contactWriteProblem } from "@/lib/contacts/contactWriteProblem";
+import { contactDetailsSummary } from "@/lib/contactFolds/contactDetailsSummary";
+import { firstLine } from "@/lib/jobFolds/firstLine";
 import type { ContactWrite } from "@/lib/contacts/parseContactWrite";
 import { lastContactText } from "@/lib/contacts/lastContactText";
 import { loadContact } from "@/lib/contacts/loadContact";
@@ -87,23 +91,24 @@ export function ContactPage({ id }: { id: string }) {
       {c.archived && <p className={s.note}>Archived: off the Contacts list and job pickers. Everything below stays as it is.</p>}
       {error && <p className={s.error} role="alert">{error}</p>}
 
-      <section className={`card pad ${s.section}`} aria-label="Details">
-        <span className="label">Details</span>
-        {details.length ? (
+      <Disclosure icon={<IconIdCard size={18} />} title="Details" label="Details" summary={contactDetailsSummary(c)}>
+        {details.length > 0 && (
           <dl className={s.details}>
             {details.map(([k, v]) => <div key={k} style={{ display: "contents" }}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>
-        ) : (
-          <p className={s.note}>No details. Edit to add an organization, role or a way to reach them.</p>
         )}
-      </section>
-      <section className={`card pad ${s.section}`} aria-label="Notes">
-        <div className={s.head}>
-          <span className="label">Notes</span>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>{c.notes ? "Edit" : "Add"}</button>
+        <div className={s.foldActions}>
+          <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>Edit</button>
+          {!details.length && <span className={s.note}>Add an organization, role or a way to reach them</span>}
         </div>
-        {c.notes ? <p className={s.notes}>{c.notes}</p> : <p className={s.note}>None. Notes are private and optional.</p>}
-      </section>
+      </Disclosure>
+      <Disclosure icon={<IconNote size={18} />} title="Notes" label="Notes" summary={c.notes ? firstLine(c.notes) : "None"}>
+        {c.notes && <p className={s.notes}>{c.notes}</p>}
+        <div className={s.foldActions}>
+          <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>{c.notes ? "Edit" : "Add"}</button>
+          {!c.notes && <span className={s.note}>Private and optional</span>}
+        </div>
+      </Disclosure>
       <FollowUpSection contactId={c.id} followUp={followUp} jobs={opportunities} />
       <InteractionsSection contactId={c.id} interactions={interactions} jobs={opportunities} />
       <LinkedJobsSection contactId={c.id} jobs={opportunities} />

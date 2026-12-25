@@ -109,6 +109,7 @@ export function JobDescriptionSection({ target, onEdit, folded = false }: { targ
     return (
       <Disclosure icon={<IconText size={18} />} title="Job description" label="Job description" summary={has ? firstLine(target.jobDescription) : "None saved"}>
         {has && <ClampedText text={target.jobDescription} onTap={onEdit} />}
+        {!has && !onEdit && <p className={s.note}>Add it on the application.</p>}
         {onEdit && (
           <div className={s.actions}>
             <button type="button" className="btn btn-sm" onClick={onEdit}>

@@ -339,6 +339,7 @@ export function JobAttachmentsSection({ owner, readOnly = false, folded = false 
       <Disclosure icon={<IconPaperclip size={18} />} title="Attachments" label="Attachments" summary={summary}
         className={dragging ? s.dropping : undefined} {...drop}>
         {loadFailed || items}
+        {readOnly && data?.length === 0 && <p className={s.note}>Add them on the application.</p>}
         {problems}
         {compose}
         {controls && (

@@ -145,7 +145,7 @@ export function ResumeFilesSection({ owner, readOnly = false, folded = false }: 
     ) : !data ? (
       <p className={s.note}>Loading…</p>
     ) : data.length === 0 ? (
-      <p className={s.note}>{readOnly ? "No resume saved." : folded ? "Nothing saved. Attach the PDF you sent." : "No resume saved yet. Attach the PDF you sent."}</p>
+      <p className={s.note}>{readOnly ? (folded ? "Attach it on the application." : "No resume saved.") : folded ? "Nothing saved. Attach the PDF you sent." : "No resume saved yet. Attach the PDF you sent."}</p>
     ) : (
       <div>
         {data.map((f) => (

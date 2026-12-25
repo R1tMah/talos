@@ -77,8 +77,8 @@ it("for the same period, both screens give the same outcome lines", async () => 
   const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
   await settle();
 
-  const callbacks = container.querySelector('section[aria-label="Events in a period"]')!;
-  const prep = container.querySelector('section[aria-label="Summary"]')!;
+  const callbacks = container.querySelector('details[aria-label="Events in a period"]')!;
+  const prep = container.querySelector('details[aria-label="Summary"]')!;
   const month = (s: Element) => [...s.querySelectorAll("button")].find((b) => b.textContent === "This month")!;
   await act(async () => month(prep).click());
   await act(async () => month(callbacks).click());
@@ -96,6 +96,12 @@ it("for the same period, both screens give the same outcome lines", async () => 
   expect(lines(group(), "li")).toEqual(fromCallbacks);
   // The OA counts as an assessment; canceled stays apart; the unmarked screen and the November one aren't counted.
   expect(fromCallbacks).toEqual(["Assessments: 1", "Interviews: 1", "Canceled: 1", "Offers now: 1"]);
+  // Both are closed folds whose row carries the period and its lines.
+  const row = (s: Element) => s.querySelector(".fold-summary")!.textContent;
+  expect((callbacks as HTMLDetailsElement).open).toBe(false);
+  expect((prep as HTMLDetailsElement).open).toBe(false);
+  expect(row(callbacks)).toBe("This month · Assessments: 1 · Interviews: 1 · Canceled: 1 · Offers now: 1");
+  expect(row(prep)).toBe("This month · Nothing logged · Assessments: 1 · Interviews: 1 · Canceled: 1 · Offers now: 1");
 
   // This week (Mon Dec 21 – Sun Dec 27) holds only the unmarked screen: nothing counted on either.
   const week = (s: Element) => [...s.querySelectorAll("button")].find((b) => b.textContent === "This week")!;
@@ -105,4 +111,6 @@ it("for the same period, both screens give the same outcome lines", async () => 
   expect(callbacks.textContent).toContain("Dec 21, 2026 – Dec 27, 2026");
   expect(lines(callbacks, "[aria-live] span")).toEqual(["Nothing logged", "Offers now: 1"]);
   expect(lines(group(), "li")).toEqual(["Nothing logged", "Offers now: 1"]);
+  expect(row(callbacks)).toBe("This week · Nothing logged · Offers now: 1");
+  expect(row(prep)).toBe("This week · Nothing logged · Offers now: 1");
 });

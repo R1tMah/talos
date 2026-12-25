@@ -138,7 +138,7 @@ it("lists entries newest first with their job, and this week's totals apart from
   expect(names).toEqual(["Interview practice", "Interview practice", "Role research", "Portfolio work"]);
   expect(page.textContent).toContain("For City Library · Library Assistant");
   // Notes stay folded away, exactly as written.
-  expect(page.querySelector("details p")!.textContent).toBe("  Practised answers\n  out loud ");
+  expect(page.querySelector(`section[aria-label="Entries"] details p`)!.textContent).toBe("  Practised answers\n  out loud ");
 
   const logged = group(page, "What you logged");
   expect(logged).toContain("4 entries logged · 2 h");
@@ -151,6 +151,10 @@ it("lists entries newest first with their job, and this week's totals apart from
   expect(back).toContain("Interviews: 1");
   expect(back).not.toContain("entries");
   expect(page.textContent).not.toMatch(/\bratio|\brate\b|streak|target|keep it up|great job|%/i);
+  // The summary is a closed fold above the entries, its row carrying the week's gist.
+  const summary = page.querySelector<HTMLDetailsElement>('details[aria-label="Summary"]')!;
+  expect(summary.open).toBe(false);
+  expect(summary.querySelector(".fold-summary")!.textContent).toBe("This week · 4 entries logged · 2 h · Assessments: 0 · Interviews: 1 · Offers now: 0");
 });
 
 it("an owner-like account with LeetCode on sees its count on its own; with it off, no specialist line", async () => {
@@ -171,10 +175,11 @@ it("an empty period reads Nothing logged, never no effort", async () => {
   const page = await render();
   const custom = [...page.querySelectorAll("button")].find((b) => b.textContent === "Pick dates")!;
   await act(async () => custom.click());
-  const [from, to] = [...page.querySelectorAll<HTMLInputElement>('section[aria-label="Summary"] input[type="date"]')];
+  const [from, to] = [...page.querySelectorAll<HTMLInputElement>('details[aria-label="Summary"] input[type="date"]')];
   await typeDate(from, "2026-11-01");
   await typeDate(to, "2026-11-30");
   expect(page.textContent).toContain("Nov 1, 2026 – Nov 30, 2026");
+  expect(page.querySelector('details[aria-label="Summary"] .fold-summary')!.textContent).toMatch(/^Nov 1 – Nov 30 · Nothing logged/);
   expect(group(page, "What you logged")).toContain("Nothing logged");
   expect(page.textContent).not.toMatch(/no effort|no work/i);
 });

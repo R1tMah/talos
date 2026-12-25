@@ -8,6 +8,7 @@ import { documentChoices } from "@/lib/documents/documentChoices";
 import { documentsApi } from "@/lib/documents/documentsApi";
 import { legacyCopyDefaults } from "@/lib/documents/legacyCopyDefaults";
 import type { DocumentKind, LegacyDocumentFile, LibraryDocument } from "@/lib/documents/LibraryDocument";
+import type { DocumentWriteSaved } from "@/lib/documents/parseDocumentWrite";
 import s from "./library.module.css";
 
 /**
@@ -19,7 +20,8 @@ export function CopyLegacyFileSheet({ file, documents, onClose, onSaved }: {
   file: LegacyDocumentFile;
   documents: LibraryDocument[];
   onClose: () => void;
-  onSaved: () => void;
+  /** Gets the copy's write (its version), so a caller can also link it to a job. */
+  onSaved: (write: DocumentWriteSaved) => void;
 }) {
   const choices = documentChoices(documents);
   const defaults = legacyCopyDefaults(file);
@@ -44,7 +46,7 @@ export function CopyLegacyFileSheet({ file, documents, onClose, onSaved }: {
     if (res.status === "saved") {
       const doc = choices.find((d) => d.id === documentId);
       announceDocumentWrite("name" in target ? `${target.name} added` : `new version of ${doc?.name ?? "a document"}`, res.write);
-      return onSaved();
+      return onSaved(res.write);
     }
     if (res.status === "refused") {
       setFailed(false);

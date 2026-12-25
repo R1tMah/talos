@@ -463,8 +463,11 @@ describe("Review fixes (slice 3, round 1)", () => {
 describe("Review fixes (slice 3, round 2)", () => {
   it("(7) Start over saves the base as the draft, so a carried to-apply draft can't come back", () => {
     const ui = read("components/resume/ResumeBuilder.tsx");
-    const fn = ui.slice(ui.indexOf("const startOver = () => {"), ui.indexOf("const startOver = () => {") + 200);
-    expect(fn).toMatch(/change\(\(\) => draftFromBase\(template, bank\)\)/);
+    const fn = ui.slice(ui.indexOf("const startOver = () => {"), ui.indexOf("const startFrom = "));
+    // 9D-03: the reset draft is put in place (and so stored) through replaceWithUndo, which marks it changed.
+    expect(fn).toMatch(/const \{ draft: next, previous \} = resetDraftToBase\(draft, template, bank\);\n\s+if \(isJobOwner\(owner\)\) return replaceWithUndo\(next, previous,/);
+    const replace = ui.slice(ui.indexOf("const replaceWithUndo = "), ui.indexOf("const startOver = "));
+    expect(replace).toMatch(/dirty\.current = true;\n\s+local\.current = true;\n\s+setDraft\(next\);/);
     expect(ui).not.toMatch(/clearDraft/);
   });
 
@@ -513,7 +516,7 @@ describe("Review fixes (slice 3, round 3): Use current resume as base as one rul
     expect(start).toMatch(/setConfirm\(p\);/);
     expect(start).not.toMatch(/apply\(/);
     expect(apply).toMatch(/if \(!sameProposal\(p, shown\)\) \{\n\s+setBusy\(false\);\n\s+setConfirm\(p\);/);
-    expect(ui).toMatch(/: "Set base"\}/);
+    expect(ui).toMatch(/: "Update base"\}/);
   });
 
   it("(13) the proposal uses the template's section order from the fresh read, and a new order counts as a change", () => {

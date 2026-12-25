@@ -5,6 +5,8 @@ import { IconX } from "@/components/Icons";
 import { fmtDay, toISO } from "@/lib/date";
 import { fmtBytes, reuseUpload } from "@/lib/resume";
 import { resumeApi, useResumeFiles, type ResumeFile, type ResumeOwner } from "@/lib/resumeData";
+import { useLegacyResumeCopies } from "@/lib/useLegacyResumeCopies";
+import { AddPdfToDocuments } from "./AddPdfToDocuments";
 import { TexView } from "./TexView";
 import s from "./resume.module.css";
 
@@ -54,6 +56,7 @@ export function ResumeFilesSection({ owner, readOnly = false }: { owner: ResumeO
   // before a purge may take an unattached upload as a stray one (over a day old).
   const [pending, setPending] = useState<{ file: File; uploaded: string | null; at: number } | null>(null);
   const [viewing, setViewing] = useState<ResumeFile | null>(null);
+  const copies = useLegacyResumeCopies();
 
   // Retry. An upload over an hour old isn't reused (reuseUpload); but if its attach did go
   // through (only the response was lost), it's recorded already, live or since removed, and
@@ -165,6 +168,13 @@ export function ResumeFilesSection({ owner, readOnly = false }: { owner: ResumeO
                 <button type="button" className="btn btn-ghost btn-sm" aria-label={`Download ${f.name}`} onClick={() => download(f)}>
                   Download
                 </button>
+              )}
+              {!readOnly && f.path && copies.byId?.get(f.id) && (
+                copies.byId.get(f.id)!.copiedVersionId ? (
+                  <span className="tag tag-outline">In Documents</span>
+                ) : (
+                  <AddPdfToDocuments owner={owner} file={copies.byId.get(f.id)!} onDone={copies.reload} />
+                )
               )}
               {!readOnly && (
                 <button type="button" className="icon-btn" aria-label={`Remove ${f.name}`} onClick={() => remove(f)}>

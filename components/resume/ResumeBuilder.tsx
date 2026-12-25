@@ -1,13 +1,15 @@
 "use client";
 
-// The builder (laptop layout): pick a base, retype the bullets you want to change, pull in an
-// entry from the bank, then Copy LaTeX. The working draft lives on this device only; Copy
-// LaTeX is the one server write (plus Save to bank and Use current resume as base, which you
-// tap for). Everything is shown as plain text; nothing is set as HTML. No model is called.
+// The tailoring workspace: base (a template's saved selection) → this job's draft (edits, on this
+// device only) → saved versions (what Copy LaTeX copied, frozen). Pick a base, retype the bullets
+// you want to change, pull in entries from your bank, read the preview, then Copy LaTeX. Every
+// server write is one you tap for: Copy LaTeX (a new saved version), Save to bank (a new bank
+// row), Update <base> or Save as a new base. The workspace never edits a bank row in place (the
+// Bullet Bank does). Everything is shown as plain text; nothing is set as HTML. No model is called.
 //
 // The same builder runs in base mode (BaseBuilder, the Resume tab's Base section): owner kind
-// 'base', no job. It edits a template's base resume, saves it with Save as base, and its Copy
-// LaTeX copies without saving a snapshot; Copy as prompt and the job header are left out.
+// 'base', no job. It edits a template's base resume, and its Copy LaTeX copies without saving a
+// version; Copy as prompt, saved versions and the job header are left out.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,6 +17,12 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "r
 import { PageSkeleton } from "@/components/Skeleton";
 import { MarkApplied } from "@/components/MarkApplied";
 import { ScreenHeader, Segmented } from "@/components/ui";
+import { draftFromSnapshot } from "@/lib/draftFromSnapshot";
+import { draftTex } from "@/lib/draftTex";
+import { resetDraftToBase } from "@/lib/resetDraftToBase";
+import { undoDraftReset } from "@/lib/undoDraftReset";
+import type { SavedVersion } from "@/lib/useSavedVersions";
+import { fmtFullDay, toISO } from "@/lib/date";
 import { bulletWarnings, entryLabel, type BankBulletRow, type BankEntryRow } from "@/lib/resumeBank";
 import { baseKey } from "@/lib/resumeBaseKey";
 import { baseTags } from "@/lib/resumeBaseTags";
@@ -54,17 +62,17 @@ import {
 import { bankBullet, carryReminderDrafts, forgetBaseDraft, lastPick, loadDraft, rememberPick, saveSnapshot, storeDraft } from "@/lib/resumeBuilderData";
 import { bankApi, useResumeBank, type Bank } from "@/lib/resumeBankData";
 import { useJobTarget, type JobTarget } from "@/lib/resumeData";
-import { copyLatexBlockers, generate, latexToPlain, resolveSection, type CopyBlocker } from "@/lib/resumeTex/index";
+import { copyLatexBlockers, latexToPlain, resolveSection, type CopyBlocker } from "@/lib/resumeTex/index";
 import { dataChanged, showToast, undo } from "@/lib/undo";
 import { fitTarget } from "@/lib/bulletFit/fitTarget";
 import { BulletFit } from "./BulletFit";
 import { BaseTagsContext } from "./BaseTagsContext";
 import { BulletFitContext } from "./BulletFitContext";
 import { CopyPrompt } from "./CopyPrompt";
+import { DraftPreview } from "./DraftPreview";
 import { DraftSkills } from "./DraftSkills";
-import { EntryForm } from "./EntryForm";
+import { SavedVersions } from "./SavedVersions";
 import { TagToggles } from "./TagToggles";
-import { bankProblem } from "./bankProblem";
 import { fieldsLabel, LatestTailorDraft, UseAsBase, type BaseSaved } from "./UseAsBase";
 import b from "./builder.module.css";
 import { jobHref } from "@/lib/jobHref";
@@ -282,7 +290,7 @@ function BulletCard({ entry, bullet, bank, tag, problems, open, setOpen, edit, c
   const saveOpen = open?.kind === "save" && open.key === bullet.key;
   return (
     <li className={k.bullet} style={{ flexDirection: "column", alignItems: "stretch" }}>
-      <div style={{ display: "flex", gap: "var(--s-2)", alignItems: "flex-start" }}>
+      <div className={b.bulletRow} style={{ display: "flex", gap: "var(--s-2)", alignItems: "flex-start" }}>
         <p className={b.bulletText}>
           <BulletLine x={bullet} />
           {edited && <span className={b.badge}>{bullet.origin ? "edited" : "added"}</span>}
@@ -384,11 +392,10 @@ function EntryCard({ entry, canUp, canDown, bank, tag, blockers, open, setOpen, 
   const setBullet = (key: string, f: (b: DraftBullet) => DraftBullet | null) =>
     update((e) => ({ ...e, bullets: e.bullets.flatMap((x) => (x.key === key ? (f(x) ?? []) : [x])) }));
   const isEdu = entry.fields.kind === "education";
-  const [details, setDetails] = useState(false);
 
   return (
     <div className={`card ${k.entry}`} aria-label={entryLabel(f)}>
-      <div className={k.entryHead}>
+      <div className={`${k.entryHead} ${b.entryHead}`}>
         <div>
           <div className={k.entryTitle}>{entryLabel(f)}</div>
           <div className={k.entryMeta}>
@@ -396,7 +403,7 @@ function EntryCard({ entry, canUp, canDown, bank, tag, blockers, open, setOpen, 
             {!row && " · removed from the bank (its saved copy is used)"}
           </div>
         </div>
-        <span className={k.row}>
+        <span className={`${k.row} ${b.entryTools}`}>
           <button type="button" className="btn btn-sm btn-ghost" aria-label={`Move ${entryLabel(f)} up`} disabled={!canUp} onClick={() => move(-1)}>
             Up
           </button>
@@ -404,33 +411,16 @@ function EntryCard({ entry, canUp, canDown, bank, tag, blockers, open, setOpen, 
             Down
           </button>
           {row && (
-            <button type="button" className="btn btn-sm btn-ghost" aria-expanded={details} onClick={() => setDetails(!details)}>
-              Edit details
-            </button>
+            // Its fields belong to the bank and every resume shows them, so they're edited there, never from a job's draft.
+            <Link className="btn btn-sm btn-ghost" href={BANK_HREF} title="Changes every resume that uses it" aria-label={`Edit ${entryLabel(f)} in the Bullet Bank`}>
+              Edit in bank
+            </Link>
           )}
           <button type="button" className="btn btn-sm btn-ghost" aria-label={`Remove ${entryLabel(f)} from this resume`} onClick={remove}>
             Remove
           </button>
         </span>
       </div>
-      {details && row && (
-        <>
-          <p className={r.note} style={{ margin: 0 }}>
-            Saved to the bank, so every resume using {entryLabel(f)} shows the change.
-          </p>
-          <EntryForm
-            kind={row.kind}
-            saveLabel="Save"
-            initial={{ title: row.title ?? "", org: row.org ?? "", tech: row.tech ?? "", dates_text: row.dates_text ?? "", url: row.url ?? "", raw_tex: row.raw_tex ?? "", tags: row.tags }}
-            onCancel={() => setDetails(false)}
-            onSave={async (v) => {
-              const p = bankProblem(await bankApi.updateEntry(row.id, v), "Another entry already has that role, company and dates.");
-              if (!p) setDetails(false);
-              return p;
-            }}
-          />
-        </>
-      )}
       {entryProblems.map((p, i) => (
         <p key={i} className={b.problem} role="alert">
           {p}
@@ -460,7 +450,7 @@ function EntryCard({ entry, canUp, canDown, bank, tag, blockers, open, setOpen, 
           </ul>
           <div className={k.row}>
             <button type="button" className="btn btn-sm btn-ghost" aria-expanded={addOpen} onClick={() => setOpen(addOpen ? null : { kind: "add", key: entry.key })}>
-              Add from bank
+              Add from your bank
             </button>
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => editBullet(null)}>
               New bullet
@@ -511,8 +501,8 @@ function BankSearch({ bank, draft, tag, add }: { bank: Bank; draft: Draft; tag: 
   const inDraft = new Set(draft.entries.map((e) => e.entryId));
   const hits = bank.entries.filter((e) => matches(e, bank.bullets, q));
   return (
-    <section className={`card pad ${r.section}`} aria-label="Search the bank">
-      <span className="label">Bank</span>
+    <section className={`card pad ${r.section}`} aria-label="Add from your bank">
+      <span className="label">Add from your bank</span>
       <input className="input" type="search" placeholder="Search entries and bullets" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the bank" />
       <div className={b.picker}>
         {hits.length === 0 ? (
@@ -542,7 +532,7 @@ function BankSearch({ bank, draft, tag, add }: { bank: Bank; draft: Draft; tag: 
         )}
       </div>
       <Link className="btn btn-sm btn-ghost" href={BANK_HREF}>
-        Open the bank
+        Open the Bullet Bank
       </Link>
     </section>
   );
@@ -644,6 +634,10 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
   const [fallback, setFallback] = useState<string | null>(null);
   const [copying, setCopying] = useState(false);
   const [stored, setStored] = useState(true);
+  const [panel, setPanel] = useState<"bank" | "preview" | "saved">("bank");
+  const [resetting, setResetting] = useState(false);
+  const [made, setMade] = useState<{ id: string; name: string } | null>(null);
+  const side = useRef<HTMLElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const dirty = useRef(false);
   const draftNow = useRef(draft);
@@ -749,13 +743,62 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
     setFallback(null);
   };
 
-  // Saved as this item's draft (not just cleared), so a draft carried over from its to-apply
-  // item can't come back on the next visit.
-  // In the Base section it goes back to following the saved base instead.
-  const startOver = () => {
-    if (isJobOwner(owner)) change(() => draftFromBase(template, bank));
-    else followBase(template, bank);
+  /**
+   * Puts `next` in place of the draft, with an Undo toast that brings `previous` back while `next`
+   * is untouched. Drafts live on this device only, so this in-memory copy is the only way back.
+   */
+  const replaceWithUndo = (next: Draft, previous: Draft, text: string) => {
+    dirty.current = true;
+    local.current = true;
+    setDraft(next);
     setOpen(null);
+    showToast({
+      text,
+      action: {
+        label: "Undo",
+        run: () => {
+          const back = undoDraftReset(draftNow.current, next, previous);
+          if (!back) return showToast({ text: "The draft changed since, so it wasn't undone.", tone: "error" });
+          dirty.current = true;
+          local.current = true;
+          setDraft(back);
+        },
+      },
+    });
+  };
+
+  // Reset to base, after a confirm. A job's reset is saved as its draft (not just cleared), so a
+  // draft carried over from its to-apply item can't come back on the next visit. In the Base
+  // section it goes back to following the saved base instead; Undo works while it still follows.
+  const startOver = () => {
+    setResetting(false);
+    const { draft: next, previous } = resetDraftToBase(draft, template, bank);
+    if (isJobOwner(owner)) return replaceWithUndo(next, previous, `Draft reset to ${template.name}`);
+    followBase(template, bank);
+    setOpen(null);
+    showToast({
+      text: `Draft reset to ${template.name}`,
+      action: { label: "Undo", run: () => (local.current ? showToast({ text: "The draft changed since, so it wasn't undone.", tone: "error" }) : change(() => previous)) },
+    });
+  };
+
+  /** Start from this version: the saved version's text as this job's draft, on its own base when that base is still here. */
+  const startFrom = (v: SavedVersion) => {
+    const t = bank.templates.find((x) => x.id === v.templateId) ?? template;
+    const next = draftFromSnapshot(v.selection, t, bank);
+    if (!next) return showToast({ text: "That version has no text to start from.", tone: "error" });
+    let previous = draft;
+    if (t.id !== template.id) {
+      previous = loadDraft(owner, t.id)?.draft ?? draftFromBase(t, bank);
+      pick(t.id);
+    }
+    replaceWithUndo(next, previous, `Draft replaced with the ${fmtFullDay(toISO(new Date(v.created)))} version${t.id !== template.id ? ` (base ${t.name})` : ""}`);
+  };
+
+  /** On a narrow screen the panel sits below the draft: open a tab there and scroll to it. */
+  const show = (p: "bank" | "preview" | "saved") => {
+    setPanel(p);
+    side.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   useEffect(() => {
@@ -766,7 +809,7 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
   const fit = useMemo(() => fitTarget([template]), [template]);
   const blockers = useMemo(() => copyLatexBlockers(selection, template.sectionOrder), [selection, template.sectionOrder]);
   const texNow = useMemo(
-    () => (fallback === null ? null : generate({ preambleTex: template.preambleTex, headerTex: template.headerTex, skillsOpenTex: template.skillsOpenTex, sectionOrder: template.sectionOrder }, selection)),
+    () => (fallback === null ? null : draftTex(template, selection)),
     [fallback, selection, template],
   );
   // Only while nothing blocks Copy LaTeX: a blocked draft can still generate the same bytes
@@ -777,7 +820,7 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
 
   const copy = () => {
     if (blockers.length || unconfigured) return;
-    const tex = generate({ preambleTex: template.preambleTex, headerTex: template.headerTex, skillsOpenTex: template.skillsOpenTex, sectionOrder: template.sectionOrder }, selection);
+    const tex = draftTex(template, selection);
     const frozen = selection;
     setFallback(null);
     setCopying(true);
@@ -862,36 +905,117 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
     followBase({ ...s.template, baseSelection: s.base }, s.bank);
   };
 
+  const tabs: { value: "bank" | "preview" | "saved"; label: string }[] = [
+    { value: "bank", label: "Bank" },
+    { value: "preview", label: "Preview" },
+    ...(job ? [{ value: "saved" as const, label: "Saved versions" }] : []),
+  ];
+  const switchTo = made && made.id !== template.id ? bank.templates.find((t) => t.id === made.id) : undefined;
+
   const layout = (
     <BaseTagsContext.Provider value={bases}>
     <BulletFitContext.Provider value={fit}>
-      <div className={b.layout}>
+      <div className={`${b.layout} ${b.workspace}`}>
         <div className={b.main}>
-          <section className="card">
+          <section className="card" aria-label={job ? "This job's draft" : "Base draft"}>
             <div className={b.bar}>
-              {bank.templates.length > 1 ? (
-                <Segmented options={bank.templates.map((t) => ({ value: t.id, label: t.name }))} value={template.id} onChange={pick} />
-              ) : (
-                <span className="label">{template.name}</span>
-              )}
+              <label className={b.basePick}>
+                <span className="label">Base</span>
+                {bank.templates.length > 1 ? (
+                  <select className="input" value={template.id} onChange={(e) => pick(e.target.value)} aria-label="Base">
+                    {bank.templates.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className={b.baseName}>{template.name}</span>
+                )}
+              </label>
               <span className={b.counts} aria-label="Counts">
                 {countText(now)} <span className={b.base}>· base {countText(base)}</span>
               </span>
-              <span className={k.row}>
-                <button type="button" className="btn btn-sm btn-ghost" onClick={startOver}>
-                  Start over from base
-                </button>
-                <button type="button" className="btn btn-sm btn-primary" disabled={copying || blockers.length > 0 || unconfigured} onClick={copy}>
-                  {copying ? "Copying…" : "Copy LaTeX"}
-                </button>
-              </span>
             </div>
-            {unconfigured && (
+            <p className={b.where} role="note">
+              {job
+                ? `This job's draft, started from ${template.name}. It's kept on this device only until you copy it (which saves a version with the job) or save it as a base.`
+                : `The ${template.name} base. Changes here stay on this device only until you update the base.`}
+            </p>
+            {!stored && (
               <p className={r.warn} style={{ margin: 0, padding: "0 var(--s-4) var(--s-3)" }}>
-                The {template.name} template has no preamble yet, so Copy LaTeX is off. Import your resumes, or add the preamble in the{" "}
-                <Link href={TEMPLATES_HREF}>templates</Link>.
+                This browser isn&apos;t saving the draft, so a refresh starts over from the base.
               </p>
             )}
+            <div className={b.toolRow}>
+              {resetting ? (
+                <div className={k.form} role="alertdialog" aria-label="Reset to base">
+                  <p className={r.warn} style={{ margin: 0 }}>
+                    Replace this draft with the {template.name} base? You can undo it right after.
+                  </p>
+                  <span className={k.row}>
+                    <button type="button" className="btn btn-sm btn-primary" onClick={startOver}>
+                      Reset to base
+                    </button>
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => setResetting(false)}>
+                      Cancel
+                    </button>
+                  </span>
+                </div>
+              ) : (
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setResetting(true)}>
+                  Reset to base
+                </button>
+              )}
+              <UseAsBase template={template} draft={draft} onSaved={job ? undefined : rebase} />
+              <UseAsBase template={template} draft={draft} mode="new" onNew={(id, name) => setMade({ id, name })} />
+              {switchTo && (
+                <button type="button" className="btn btn-sm" onClick={() => (pick(switchTo.id), setMade(null))}>
+                  Switch to {switchTo.name}
+                </button>
+              )}
+            </div>
+            <div className={b.jump}>
+              {tabs.map((t) => (
+                <button key={t.value} type="button" className="btn btn-sm btn-ghost" onClick={() => show(t.value)}>
+                  {t.value === "bank" ? "Add from your bank" : t.label}
+                </button>
+              ))}
+            </div>
+            <details className={b.latex} open={!unconfigured || undefined}>
+              <summary className="label">LaTeX (advanced)</summary>
+              <div className={b.latexBody}>
+                <span className={k.row}>
+                  <button type="button" className="btn btn-sm btn-primary" disabled={copying || blockers.length > 0 || unconfigured} onClick={copy}>
+                    {copying ? "Copying…" : "Copy LaTeX"}
+                  </button>
+                  <Link className="btn btn-sm btn-ghost" href={TEMPLATES_HREF}>
+                    Preamble &amp; header
+                  </Link>
+                </span>
+                <p className={r.note} style={{ margin: 0 }}>
+                  {job ? "Copies the .tex for Overleaf and saves it with this job as a version that never changes." : "Copies the .tex for Overleaf. Nothing is saved with any job."}{" "}
+                  A bullet can be written in raw LaTeX from its editor.
+                </p>
+                {unconfigured && (
+                  <p className={r.warn} style={{ margin: 0 }}>
+                    The {template.name} template has no preamble yet, so Copy LaTeX is off. Import your resumes, or add the preamble in the{" "}
+                    <Link href={TEMPLATES_HREF}>templates</Link>.
+                  </p>
+                )}
+                {fallback !== null && !showFallback && (
+                  <p className={r.note} style={{ margin: 0 }}>
+                    Changed since the last copy. Copy LaTeX again for the new version.
+                  </p>
+                )}
+                {showFallback && (
+                  <div>
+                    <p className={r.note}>The clipboard is blocked here. The LaTeX is selected below; copy it from there.</p>
+                    <textarea ref={box} className={`input ${r.fallback} ${b.raw}`} readOnly value={fallback ?? ""} onFocus={(e) => e.target.select()} />
+                  </div>
+                )}
+              </div>
+            </details>
             {blockers.length > 0 && (
               <ul className={b.blockers} role="alert">
                 {blockers.map((x, i) => (
@@ -902,28 +1026,12 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
                 ))}
               </ul>
             )}
-            {!stored && (
-              <p className={r.warn} style={{ margin: 0, padding: "0 var(--s-4) var(--s-3)" }}>
-                This browser isn&apos;t saving the draft, so a refresh starts over from the base.
-              </p>
-            )}
-            {fallback !== null && !showFallback && (
-              <p className={r.note} style={{ margin: 0, padding: "0 var(--s-4) var(--s-3)" }}>
-                Changed since the last copy. Copy LaTeX again for the new version.
-              </p>
-            )}
-            {showFallback && (
-              <div style={{ padding: "0 var(--s-4) var(--s-3)" }}>
-                <p className={r.note}>The clipboard is blocked here. The LaTeX is selected below; copy it from there.</p>
-                <textarea ref={box} className={`input ${r.fallback} ${b.raw}`} readOnly value={fallback ?? ""} onFocus={(e) => e.target.select()} />
-              </div>
-            )}
           </section>
 
-          {draft.entries.length === 0 && <p className="faint">No entries. Add one from the bank on the right.</p>}
+          {draft.entries.length === 0 && <p className="faint">No entries. Add one from your bank.</p>}
           {groups.map((g) => (
             <div key={g.kind} className={b.main} role="group" aria-label={g.title}>
-              <span className="label group-title">{g.title}</span>
+              <h2 className={`label group-title ${b.groupTitle}`}>{g.title}</h2>
               {g.kind === "none" && (
                 <p className={r.note} style={{ margin: 0 }}>
                   To print these, add their sections to the {template.name} template in <Link href={resumeHref("templates")}>Templates</Link>.
@@ -955,38 +1063,43 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
           <DraftSkills draft={draft} bank={bank} tag={tag} change={change} hasSection={skillsSection} />
         </div>
 
-        <aside className={b.side}>
-          <BankSearch bank={bank} draft={draft} tag={tag} add={(e) => change((d) => (d.entries.some((x) => x.entryId === e.id) ? d : addEntry(d, e, bank, tag)))} />
+        <aside ref={side} className={b.side} aria-label="Bank, preview and saved versions">
+          <Segmented options={tabs} value={panel} onChange={setPanel} />
+          {panel === "bank" && (
+            <BankSearch bank={bank} draft={draft} tag={tag} add={(e) => change((d) => (d.entries.some((x) => x.entryId === e.id) ? d : addEntry(d, e, bank, tag)))} />
+          )}
+          {panel === "preview" && (
+            <section className={`card pad ${r.section}`} aria-label="Preview">
+              <span className="label">Preview</span>
+              <DraftPreview template={template} selection={selection} company={job?.company ?? null} texReady={blockers.length === 0 && !unconfigured} />
+            </section>
+          )}
+          {panel === "saved" && job && isJobOwner(owner) && (
+            <section className={`card pad ${r.section}`} aria-label="Saved versions">
+              <span className="label">Saved versions</span>
+              <SavedVersions owner={owner} templates={bank.templates} onStart={startFrom} />
+            </section>
+          )}
           {job ? (
-            <>
-              <section className={`card pad ${r.section}`} aria-label="Base resume">
-                <span className="label">{template.name} base</span>
-                <p className={r.note} style={{ margin: 0 }}>
-                  Makes this resume the {template.name} base (its bank bullets, in this order) and its plain text the one Copy as prompt uses.
-                </p>
-                <UseAsBase template={template} draft={draft} />
-              </section>
-              <CopyPrompt target={job} />
-            </>
+            <CopyPrompt target={job} />
           ) : (
-            <section className={`card pad ${r.section}`} aria-label="Save as base">
+            <section className={`card pad ${r.section}`} aria-label="Base status">
               <span className="label">{template.name} base</span>
               <p className={r.note} role="status" style={{ margin: 0 }}>
                 {saved?.saved
                   ? `This is the saved ${template.name} base.`
-                  : `Not saved as the ${template.name} base yet. Until you save it, this draft stays on this device only.`}
+                  : `Not saved as the ${template.name} base yet. Until you update it, this draft stays on this device only.`}
               </p>
               {!!saved?.duplicates && (
                 <p className={r.warn} role="status" style={{ margin: 0 }}>
                   {saved.duplicates === 1 ? "There's an extra copy of a bullet or skill line here." : `There are ${saved.duplicates} extra copies of bullets or skill lines here.`} A
-                  base keeps each once, so Save as base saves one copy.
+                  base keeps each once, so Update {template.name} saves one copy.
                 </p>
               )}
               <p className={r.note} style={{ margin: 0 }}>
-                Save as base makes this the {template.name} base (its bank bullets, in this order) and its plain text the one Copy as prompt uses. Every new
-                Tailor resume starts from it; resumes already saved with an application never change.
+                Update {template.name} makes this the base (its bank bullets, in this order) and its plain text the one Copy as prompt uses. Every new
+                Tailor resume starts from it; versions already saved with an application never change.
               </p>
-              <UseAsBase template={template} draft={draft} label="Save as base" onSaved={rebase} />
               <LatestTailorDraft t={template} unsaved={!saved?.saved} onUse={(d) => (change(() => adoptDraft(d, template, bank)), setOpen(null))} />
             </section>
           )}

@@ -195,8 +195,8 @@ describe("Base mode (owner kind 'base')", () => {
     expect(ui).toMatch(/if \(isJobOwner\(owner\) \|\| local\.current \|\| editing\) return;/);
     expect(ui).toMatch(/setDraft\(\(d\) => \(same\(d\) \? d : next\)\);\n\s+\}, \[owner, template, bank, editing\]\);/);
     // Start over in Base follows again (R2 #10); a job's start over still saves its draft.
-    const start = ui.slice(ui.indexOf("const startOver = () => {"), ui.indexOf("const startOver = () => {") + 200);
-    expect(start).toMatch(/if \(isJobOwner\(owner\)\) change\(\(\) => draftFromBase\(template, bank\)\);\n\s+else followBase\(template, bank\);/);
+    const start = ui.slice(ui.indexOf("const startOver = () => {"), ui.indexOf("const startFrom = "));
+    expect(start).toMatch(/if \(isJobOwner\(owner\)\) return replaceWithUndo\(next, previous, `Draft reset to \$\{template\.name\}`\);\n\s+followBase\(template, bank\);/);
     // Another tab dropping its Base draft makes this one follow too, after re-reading the bank and
     // templates (R2 #7, R3 #7), and only if the key is still gone (R3 robustness); an older event changes nothing.
     expect(ui).toMatch(/if \(e\.key === key && e\.newValue === null && !isJobOwner\(owner\)\) \{\n\s+if \(loadDraft\(owner, template\.id\)\) return;\n\s+dirty\.current = false;\n\s+local\.current = false;\n[\s\S]{0,300}?if \(!editingNow\.current\) setDraft\(draftFromBase\(template, bank\)\);\n\s+dataChanged\(\);/);
@@ -271,7 +271,8 @@ describe("Base mode (owner kind 'base')", () => {
     expect(guard).toBeGreaterThan(-1);
     expect(guard).toBeLessThan(copy.indexOf("saveSnapshot("));
     expect(copy.slice(guard, copy.indexOf("saveSnapshot("))).toMatch(/showToast\(\{ text: baseCopyToast\(clipboard\) \}\);\n\s+return;/);
-    expect(copy).toMatch(/skillsOpenTex: template\.skillsOpenTex/);
+    expect(copy).toMatch(/const tex = draftTex\(template, selection\);/);
+    expect(read("lib/draftTex.ts")).toMatch(/skillsOpenTex: t\.skillsOpenTex/);
     expect(baseCopyToast(true)).toBe("Copied · the base resume, not saved with any application");
     expect(baseCopyToast(false)).toBe("Ready to copy · the base resume, not saved with any application");
     // saveSnapshot only takes a job, so base mode can't reach it.
@@ -285,13 +286,15 @@ describe("Base mode (owner kind 'base')", () => {
 
   it("Save as base writes base_selection and base_text through the same confirm, and the job-only parts are left out", () => {
     const ui = read("components/resume/ResumeBuilder.tsx");
-    expect(ui).toMatch(/<UseAsBase template=\{template\} draft=\{draft\} label="Save as base" onSaved=\{rebase\} \/>/);
+    // 9D-03: Update <base> (rebuilds the Base draft) and Save as a new base, on both screens.
+    expect(ui).toMatch(/<UseAsBase template=\{template\} draft=\{draft\} onSaved=\{job \? undefined : rebase\} \/>/);
+    expect(ui).toMatch(/<UseAsBase template=\{template\} draft=\{draft\} mode="new" onNew=/);
     // The rebuild happens only when nothing was left out, for the template saved, and on the draft that was saved.
     const rebase = ui.slice(ui.indexOf("const rebase = "), ui.indexOf("const layout = "));
     expect(rebase).toMatch(/s\.leftOut \|\| s\.template\.id !== template\.id \|\| draftNow\.current !== s\.draft\) return;/);
     expect(rebase).toMatch(/followBase\(\{ \.\.\.s\.template, baseSelection: s\.base \}, s\.bank\);/);
     // Copy as prompt and the job header only render with a job.
-    expect(ui).toMatch(/\{job \? \(\n\s+<>[\s\S]*<CopyPrompt target=\{job\} \/>/);
+    expect(ui).toMatch(/\{job \? \(\n\s+<CopyPrompt target=\{job\} \/>/);
     expect(ui).toMatch(/if \(!job\) return layout;/);
     // The Base section's builder is given no job and the base owner.
     expect(ui).toMatch(/const BASE_OWNER: DraftOwner = \{ kind: "base" \};/);

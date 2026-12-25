@@ -83,11 +83,11 @@ describe("which cards show an example", () => {
 
   it("uses the journal's own labels on example rows", () => {
     const rowsByCard = {
-      journal: [{ key: "count", label: "Work entries", value: 0 }],
+      personal: [{ key: "count", label: "Personal entries", value: 0 }],
       "journal:abc": [{ key: "count", label: "Travel entries", value: 0 }],
     };
     const data = reads({ rowsByCard });
-    expect(exampleOf("journal", data, TODAY)?.rows[0]).toMatchObject({ label: "Work entries", value: 18 });
+    expect(exampleOf("personal", data, TODAY)?.rows[0]).toMatchObject({ label: "Personal entries", value: 12 });
     expect(exampleOf("journal:abc", data, TODAY)?.rows[0]).toMatchObject({ label: "Travel entries", value: 12 });
   });
 

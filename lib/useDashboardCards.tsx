@@ -92,7 +92,7 @@ export function useDashboardCards() {
       />
     );
   };
-  const notes = (key: "personal" | "journal" | "content") => stats ? stats.notes[key].n : pending;
+  const notes = (key: "personal") => stats ? stats.notes[key].n : pending;
   const noteUnit = (count: number | string) => (typeof count === "number" ? plural(count, "entry", "entries") : undefined);
   const allNotes = stats && (customJournalRows || journalsFailed)
     ? stats.notes.personal.n + stats.notes.uncategorized.n
@@ -143,8 +143,6 @@ export function useDashboardCards() {
     ...(["prep", "contacts", "documents", "resume-base", "resume-bank", "resume-templates", "resume-files"] as const).map((id) => cardShown(id) && card(id, undefined)),
     cardShown("journal-all") && card("journal-all", allNotes, { unit: noteUnit(allNotes) }),
     cardShown("personal") && card("personal", notes("personal"), { unit: noteUnit(notes("personal")) }),
-    cardShown("journal") && card("journal", notes("journal"), { unit: noteUnit(notes("journal")) }),
-    cardShown("content") && card("content", notes("content"), { unit: noteUnit(notes("content")) }),
     ...customJournalCards,
     cardShown("experiences") && card("experiences", recs.rows ? recPending : recs.failed ? "Failed" : "–", { unit: recs.rows ? "to try" : undefined }),
     cardShown("experiences-done") && card("experiences-done", recDone ?? (recs.failed ? "Failed" : "–"), { unit: recDone != null ? "done" : undefined }),

@@ -25,7 +25,7 @@ describe("old card ids in saved orders", () => {
     expect(expandLegacyOrder(["runs", "recruiting", "chess"])).toEqual(["runs", "applications", "callbacks", "prep", "contacts", "documents", "resume-base", "resume-bank", "resume-templates", "resume-files", "chess"]);
     expect(expandLegacyOrder(["interviews"])).toEqual(["leetcode", "sysdesign", "aiassisted", "behavioral"]);
     expect(expandLegacyOrder(["weight", "letters"])).toEqual(["weight", "lifts", "letters", "letters-opened"]);
-    expect(expandLegacyOrder(["journals"], ["j1", "j2"])).toEqual(["personal", "journal", "content", "journal:j1", "journal:j2"]);
+    expect(expandLegacyOrder(["journals"], ["j1", "j2"])).toEqual(["personal", "journal:j1", "journal:j2"]);
     expect(expandLegacyOrder(["nutrition", "experiences", "portfolio"])).toEqual([
       "nutrition", "meals", "foods", "experiences", "experiences-done", "portfolio", "portfolio-timeline", "portfolio-experience",
     ]);
@@ -56,14 +56,15 @@ describe("old card ids in saved orders", () => {
 
 describe("seeding groups on the first load", () => {
   it("makes the seven groups, each flat, with the old titles and cards", () => {
-    const p = plan([]);
+    const p = plan([], { customJournalIds: ["j1"] });
     expect(p.steps.map((s) => s.values.name)).toEqual(["Weight", "Recruiting", "Journals", "Nutrition", "Recommendations", "Future Letters", "Portfolio"]);
     expect(members(p, "Weight")).toEqual(["weight", "lifts"]);
     expect(members(p, "Recruiting")).toEqual([
       "applications", "callbacks", "prep", "leetcode", "sysdesign", "aiassisted", "behavioral",
       "contacts", "documents", "resume-base", "resume-bank", "resume-templates", "resume-files",
     ]);
-    expect(members(p, "Journals")).toEqual(["personal", "journal", "content"]);
+    // Work and Content are categories inside Journals now, not cards.
+    expect(members(p, "Journals")).toEqual(["personal", "journal:j1"]);
     expect(members(p, "Nutrition")).toEqual(["nutrition", "meals", "foods"]);
     expect(members(p, "Recommendations")).toEqual(["experiences", "experiences-done"]);
     expect(members(p, "Future Letters")).toEqual(["letters", "letters-opened"]);
@@ -84,9 +85,9 @@ describe("seeding groups on the first load", () => {
 
   it("each group sits where its old card sat, in that card's section", () => {
     const order = ["runs", "nutrition", "weight", "chess", "journals", "recruiting", "@swap/letters"];
-    const p = plan(order);
+    const p = plan(order, { customJournalIds: ["j1"] });
     const groups = p.steps.map((s) => g(s.id, s.values.memberIds, s.values.name));
-    const { main, once } = sectionsWith(p.order, groups);
+    const { main, once } = sectionsWith(p.order, groups, ["j1"]);
     const name = (id: string) => groups.find((x) => `group:${x.id}` === id)?.name ?? id;
     // Nutrition, Weight, Journals and Recruiting keep their relative order; Runs and Chess stay between them.
     expect(main.map(name).filter((x) => ["Nutrition", "Weight", "Journals", "Recruiting", "runs", "chess"].includes(x))).toEqual(["runs", "Nutrition", "Weight", "chess", "Journals", "Recruiting"]);

@@ -22,7 +22,7 @@ describe("each card's defaults", () => {
     expect([big("nutrition"), ...shownRows("nutrition", null)]).toEqual(["calories", "protein", "target"]);
     expect(big("applications")).toBe("total");
     expect(big("callbacks")).toBe("interviews");
-    for (const j of ["personal", "journal", "content", customJournalCard("j1")]) {
+    for (const j of ["personal", customJournalCard("j1")]) {
       expect([big(j), ...defaultsOf(j)], j).toEqual(["count", "week", "last"]);
     }
   });

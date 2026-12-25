@@ -10,7 +10,7 @@ export const SEEDS: readonly { name: string; icon: string; members: readonly str
       "contacts", "documents", "resume-base", "resume-bank", "resume-templates", "resume-files",
     ],
   },
-  { name: "Journals", icon: "book", members: ["personal", "journal", "content"], customJournals: true },
+  { name: "Journals", icon: "book", members: ["personal"], customJournals: true },
   { name: "Nutrition", icon: "utensils", members: ["nutrition", "meals", "foods"] },
   { name: "Recommendations", icon: "star", members: ["experiences", "experiences-done"] },
   { name: "Future Letters", icon: "mail", members: ["letters", "letters-opened"] },

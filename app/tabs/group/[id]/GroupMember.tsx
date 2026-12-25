@@ -50,8 +50,6 @@ export function GroupMember({ card }: { card: string }) {
     case "resume-files": return <ResumeTab section="files" />;
     case "journal-all": return <JournalScreen journal="all" />;
     case "personal": return <JournalScreen journal="personal" />;
-    case "journal": return <JournalScreen journal="journal" />;
-    case "content": return <JournalScreen journal="content" />;
     case "experiences": return <ExperiencesScreen view="recs" />;
     case "experiences-done": return <ExperiencesScreen view="done" />;
     case "chess": return <ChessPage />;

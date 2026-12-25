@@ -142,8 +142,6 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
           { key: "last", label: `Last ${name} entry`, value: lastDay(s?.last) },
         ];
   const personalRows = journalStatRows(stats?.notes.personal, cardDef("personal")!.title);
-  const journalRows = journalStatRows(stats?.notes.journal, cardDef("journal")!.title);
-  const contentRows = journalStatRows(stats?.notes.content, cardDef("content")!.title);
   const experiencesRows: KeyedRow<ReactNode>[] = [
           { key: "pending", label: "To try", value: recs.rows ? recPending : recs.failed ? "Failed" : "–" },
           { key: "latest", label: "Latest", value: recLatest?.title ?? "–" },
@@ -168,7 +166,7 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
     weight: weightRows, lifts: liftsRows, nutrition: nutritionRows, meals: mealsRows, foods: foodsRows, runs: runsRows,
     applications: applicationsRows, callbacks: callbacksRows, leetcode: leetcodeRows, sysdesign: sysdesignRows, aiassisted: aiassistedRows,
     behavioral: behavioralRows, prep: [], documents: [], contacts: [], "resume-base": [], "resume-bank": [], "resume-templates": [],
-    "resume-files": [], "journal-all": [], personal: personalRows, journal: journalRows, content: contentRows,
+    "resume-files": [], "journal-all": [], personal: personalRows,
     experiences: experiencesRows, "experiences-done": experiencesDoneRows, chess: chessRows, learning: learningRows, reminders: remindersRows,
     letters: lettersRows, "letters-opened": lettersOpenedRows, portfolio: portfolioRows, "portfolio-timeline": portfolioTimelineRows,
     "portfolio-experience": portfolioExperienceRows,

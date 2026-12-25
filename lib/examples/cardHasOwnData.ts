@@ -26,7 +26,7 @@ export function cardHasOwnData(card: ExampleCard | "custom-journal", r: Reads, j
     case "leetcode": return fromStats((st) => st.leetcode.total > 0 || st.leetcode.redo > 0);
     case "sysdesign": return fromStats((st) => st.notes.sysdesign.n > 0);
     case "aiassisted": return fromStats((st) => st.notes.aiassisted.n > 0);
-    case "personal": case "journal": case "content": return fromStats((st) => st.notes[card].n > 0);
+    case "personal": return fromStats((st) => st.notes[card].n > 0);
     case "custom-journal": return fromStats((st) => (st.customNotes[journalId ?? ""]?.n ?? 0) > 0);
     case "behavioral": return fromRows(r.mocks);
     case "learning": return fromRows(r.learning);

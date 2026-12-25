@@ -39,8 +39,8 @@ describe("pages", () => {
     expect(ids.filter((id) => id.startsWith("group:") || id.startsWith("journal:") || id.startsWith("@"))).toEqual([]);
   });
 
-  it("the owner has the 25 trackers the split made, plus Runs, Journals, Preparation, Documents, Contacts, Chess, Learning and Long-Term Reminders", () => {
-    expect(GROUPABLE_CARDS).toHaveLength(33);
+  it("the owner has the 23 trackers the split made (Work and Content are categories in Journals now), plus Runs, Journals, Preparation, Documents, Contacts, Chess, Learning and Long-Term Reminders", () => {
+    expect(GROUPABLE_CARDS).toHaveLength(31);
   });
 });
 

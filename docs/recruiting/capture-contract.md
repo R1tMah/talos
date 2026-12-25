@@ -37,8 +37,9 @@ applied date and status, a reminder date, a note) outside the capture.
 | Link | same sheet, `url` alone is enough to start; employer and role still typed | same |
 | CSV | `employer`, `role`, `url` | `import_applications` |
 | Extension capture | `employer`, `role`, `url`, `description`, `location`, `employmentType` (from 0.4.0) | `extension_*` + `set_opportunity_details` (tool `extension`) |
-| Chat, MCP | `employer`, `role` | `save_application` / `add_application_reminder` (unchanged in wave 1; 9G-04) |
-| Inbox | `employer`, `role` (from the email, checked to appear in it) | `apply_inbox_update` after a tap (9G-04) |
+| Chat | `employer`, `role` (Chat asks for a role not named; no default) | `save_application` / `apply_application_reminder` / `add_application_reminder` |
+| MCP | `employer`, `role` (a role not named is still "SWE" until the owner decides; see 9G-04 notes) | `save_application` / `apply_application_reminder` |
+| Inbox | `employer`, `role` (from the email, checked to appear in it; editable before Yes) | `apply_inbox_update` after a tap |
 
 ## 2. Normalization
 
@@ -77,8 +78,15 @@ Rules for every path:
    second *open to-apply* row with the same name); CSV asks Skip all / Replace all for rows
    that match an application by employer+role (as `import_applications` matches them) and shows
    every other flag on its row; the extension answers "already saved" and never creates a second.
+   Chat shows a warning card ("You may already have this one in Applications: …. Save another?")
+   that saves only on a tap; MCP answers `needs_input` naming each match (status and applied day),
+   and the receipt's `possible_duplicate_of` lists the ids the user said yes past; the inbox banner
+   says "May already be tracked: …" before Yes. For Chat and MCP an application capture's to-apply
+   match is not a duplicate: it's the entry the save checks off (as before). Chat's to-apply card
+   flags a job already on the list (`add_application_reminder` still refuses an exact second one).
 3. A failed duplicate read never saves silently: the sheet asks to try again, CSV waits, the
-   extension refuses with "nothing was saved".
+   extension refuses with "nothing was saved", Chat turns the card into a warning to tap through,
+   MCP errors with nothing saved, and the inbox banner says it couldn't check.
 
 ## 4. Review before save, per path
 
@@ -87,16 +95,17 @@ Rules for every path:
 | Manual / link | The form is the review; duplicate flags appear before the write. |
 | CSV | Every row shown with its error or flag, counts, the duplicate choice, then one Import. |
 | Extension | Editable preview of every captured field; nothing is sent until a save button is pressed. An unsupported or unreadable page falls back to the URL with blank fields. |
-| Chat | A card with every field; tap to save (9G-04 adds link and duplicate flags). |
-| MCP | `needs_input` with a `confirm_token` for anything beyond the plain save. |
-| Inbox | A pending update the user confirms or dismisses; nothing changes before. |
+| Chat | Deterministic checks first (normalizer, statuses, dates); a missing role is asked on the card; a confident, warning-free save goes through with Undo on its card, and any duplicate flag makes it a warning card that saves only on a tap. |
+| MCP | `needs_input` with a `confirm_token` before every save; duplicates and closed to-apply entries are in that one question. |
+| Inbox | A pending update the user confirms (**Yes**), corrects (**Edit**: what happened, and organization and role when it would add an application, through `normalizeCapture`; then back to the question) or dismisses (**No**); nothing changes before Yes. An email the model isn't sure of never becomes a proposal. |
 
 ## 5. Undo
 
 Every capture is undoable by one action: the sheet's toast (`undo_actions` over every id), the
 CSV import's toast (all rows), the extension's `action_id` (`extension_undo`, which also takes
 back the location/employment type it saved, linked through `extension_capture_actions`), chat's
-card, MCP `undo_last`, the inbox's `apply_inbox_update` actions.
+card, MCP `undo_last`, the inbox banner's toast (the status or new application and the callback,
+together, through `undo_actions`).
 
 ## 6. What integrations may and may not do
 
@@ -104,7 +113,7 @@ card, MCP `undo_last`, the inbox's `apply_inbox_update` actions.
 |---|---|---|
 | Extension | Read the active tab once, on click; prefill; save what the user approved; attach the next Overleaf PDF within 2 h of a save (9G-05 generalizes) | Read pages in the background, read LinkedIn, scrape behind a login, add permissions, auto-apply, change a status by itself |
 | Chat / MCP | Save what the user said, after their confirmation | Invent values not in the user's words, auto-apply, send messages |
-| Inbox | Propose an update from an email | Change a status or create an application without a tap; act on an uncertain label; send mail |
+| Inbox | Search and read Gmail after the user turned on Scan my inbox (Settings > Inbox; `opted_in_at`); propose an update from an email | Scan because Google is connected or the old default is on; change a status or create an application without a tap; act on an uncertain label; send, label, change or delete mail; keep scanning after Google is disconnected |
 | All | — | Read journals or Season writing, put them in AI context, or require AI for manual/CSV/extension capture |
 
 ## 7. Versioning
@@ -120,7 +129,9 @@ card, MCP `undo_last`, the inbox's `apply_inbox_update` actions.
 
 ## 8. Data and migrations
 
-v1 needs **no migration**. Location and employment type go to the existing
+The capture itself needs **no migration**. 9G-04's `20261225120000_inbox_opt_in_review.sql` adds
+`inbox_scan.opted_in_at` (nullable) and `set_inbox_scan(p_enabled)`, and opens `company`, `role`,
+`kind`, `proposed_status` of the user's own pending inbox updates to Edit. Wave 1: Location and employment type go to the existing
 `opportunity_details` (9B); the extension's link of that action to its capture uses the existing
 `extension_capture_actions` insert grant. `extension_find_matches` stays in the database for prod's
 current code but is no longer called by the app.
@@ -155,3 +166,23 @@ current code but is no longer called by the app.
   version. No permission changes.
 - Tests: `tests/unit/captureContract.test.ts` (new), `findCaptureDuplicates.test.ts` (moved),
   `extensionServer.test.ts`, `extension.test.ts`, `applicationsImport.test.ts`, `jobFlow.test.ts`.
+
+## 11. Touched in wave 2 (9G-04: Chat, MCP, inbox)
+
+- Shared: `lib/capture/readCaptureDuplicates.ts` (load + find in one step, null on a failed read).
+- Chat (`lib/agent/tools.ts`): `add_application` and `plan_application` check employer and role
+  with `normalizeCapture` (at check, fill and commit), flag duplicates with the finder, and ask for
+  a role instead of defaulting to "SWE"; neutral examples. AI off: the Quick log card for
+  Applications says Chat can't read job details and the rest of Recruiting works.
+- MCP (`lib/connector/recruiting.ts`): `add_application` through the normalizer (a 301-character
+  name is `refused`/`bad_input`) and the finder (same employer and role on any day asks, was
+  same-day only); receipt adds `possible_duplicate_of`. Names, arguments and other keys unchanged.
+- Inbox: neutral Gmail query and classifier wording (`lib/inbox.ts`, `lib/agent/inbox.ts`; no
+  vendor names, "assessment"), a `sure` flag (unsure → no proposal), `MODEL` in its own file so
+  the inbox reaches no chat code; `scanInbox` needs `opted_in_at`; Google disconnect turns the scan
+  off; banner Edit (`lib/inboxEdit.ts`), duplicate line (`lib/inboxDuplicateText.ts`,
+  `lib/readInbox.ts`), one Undo; Settings > Inbox explicit switch and plain AI-off text.
+- Tests: `captureContract.test.ts` (Chat/MCP/inbox same job, same flag, never merged, failed read,
+  journal/Season walk and the inbox's exact prompt), `agent`, `connectorSlice3`, `inbox`,
+  `readInbox`, `spendCap`; `scripts/check-inbox-opt-in.mjs` (PGlite).
+

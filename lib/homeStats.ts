@@ -5,14 +5,17 @@ import { createClient } from "@/utils/supabase/client";
 import { addDays, logicalToday, weekStart } from "./date";
 import { pageAll } from "./pageAll";
 import { lastKnown } from "./lastKnown";
+import { loadRecruitingCounts } from "./recruiting/metrics/loadRecruitingCounts";
+import type { RecruitingCounts } from "./recruiting/metrics/RecruitingCounts";
 import { countBy } from "./stats";
 import { useDataChanged } from "./undo";
 import { useLastKnownRead } from "./useLastKnownRead";
 
 /**
- * Numbers for the Weight, Food log, Saved meals, Foods, LeetCode, Applications, Callbacks and journal stat cards on the Tabs page.
+ * Numbers for the Weight, Food log, Saved meals, Foods, LeetCode, Applications, Callbacks, Preparation and journal stat cards on the Tabs page.
  * Same sources as those tabs (latest weigh-in, weekly_weights, daily_totals,
- * targets_for, leetcode_counts, redo_queue) so the cards always match the tabs.
+ * targets_for, leetcode_counts, redo_queue, and for recruiting opportunities_v1, events and the
+ * preparation log through the 9E metric rules) so the cards always match the tabs.
  */
 export interface HomeStats {
   weight: {
@@ -23,10 +26,10 @@ export interface HomeStats {
   nutrition: { cal: number; p: number; calTarget: number; pTarget: number; meals: number; foods: number };
   /** Distinct problems this week and all time, days practiced this week, redo queue size. */
   leetcode: { week: number; days: number; redo: number; total: number };
-  /** Live applications: total and count per status. */
+  /** Live applications: total and count per status (the user's words). */
   applications: { total: number; byStatus: Record<string, number> };
-  /** Live callbacks per kind, from the callback_counts view: { OA: 3, Interview: 1 }. */
-  callbacks: Record<string, number>;
+  /** Applied per period, open opportunities by stage, held events, offers and preparation (lib/recruiting/metrics). */
+  recruiting: RecruitingCounts;
   /** Live notepad entries per kind: count, count this logical week and latest logical date. Talos counts only entries not checked off. */
   notes: Record<"uncategorized" | "personal" | "content" | "journal" | "talos" | "sysdesign" | "aiassisted", { n: number; week: number; last: string | null }>;
   /** Live custom journal entries keyed by journal_id: count, count this logical week and latest logical date. */
@@ -38,7 +41,7 @@ export interface HomeStats {
 }
 
 // Bump the version whenever HomeStats changes shape.
-const store = lastKnown<{ day: string; stats: HomeStats }>("talos.cache.homeStats", { version: 2 });
+const store = lastKnown<{ day: string; stats: HomeStats }>("talos.cache.homeStats", { version: 3 });
 
 /** HomeStats for the logical day, starting from the last known answer (lib/lastKnown.ts) when it's from today. */
 export function useHomeStats() {
@@ -51,7 +54,7 @@ export function useHomeStats() {
     const lastWeek = addDays(thisWeek, -7);
     const db = createClient();
 
-    const [w, wk, day, targets, lcWeek, lcAll, redo, apps, cbs, notes, lifts, runs, meals, foods] = await Promise.all([
+    const [w, wk, day, targets, lcWeek, lcAll, redo, recruiting, notes, lifts, runs, meals, foods] = await Promise.all([
       db.from("weights").select("weight_lb").is("deleted_at", null)
         .order("logical_date", { ascending: false }).order("created_at", { ascending: false }).limit(1),
       db.from("weekly_weights").select("*").in("week_start", [thisWeek, lastWeek]),
@@ -60,8 +63,7 @@ export function useHomeStats() {
       db.rpc("leetcode_counts", { p_from: thisWeek, p_to: today }),
       db.rpc("leetcode_counts", { p_from: "2000-01-01", p_to: today }),
       db.from("redo_queue").select("id", { count: "exact", head: true }),
-      db.from("applications").select("status").is("deleted_at", null),
-      db.from("callback_counts").select("*"),
+      loadRecruitingCounts(today, db),
       pageAll((after, size) => {
         const query = db.from("notes").select("id, kind, journal_id, logical_date, done_at").is("deleted_at", null).order("id").limit(size);
         return after ? query.gt("id", after) : query;
@@ -73,7 +75,7 @@ export function useHomeStats() {
       db.from("saved_meals").select("id", { count: "exact", head: true }).is("deleted_at", null),
       db.from("foods").select("id", { count: "exact", head: true }).is("deleted_at", null),
     ]);
-    if (w.error || wk.error || day.error || targets.error || lcWeek.error || lcAll.error || redo.error || apps.error || cbs.error || !notes || lifts.error || runs.error || meals.error || foods.error) {
+    if (w.error || wk.error || day.error || targets.error || lcWeek.error || lcAll.error || redo.error || !notes || lifts.error || runs.error || meals.error || foods.error) {
       throw new Error("home stats read failed");
     }
     const week = (start: string) => {
@@ -114,8 +116,8 @@ export function useHomeStats() {
         redo: redo.count ?? 0,
         total: count(lcAll.data, "problems"),
       },
-      applications: { total: apps.data.length, byStatus: countBy(apps.data, (a) => a.status) },
-      callbacks: Object.fromEntries(cbs.data.map((c) => [c.kind ?? "", c.n ?? 0])),
+      applications: { total: recruiting.counts.applied.allTime, byStatus: countBy(recruiting.statuses, (s) => s) },
+      recruiting: recruiting.counts,
       notes: {
         content: pad(notes, "content"),
         journal: pad(notes, "journal"),

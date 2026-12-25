@@ -59,7 +59,7 @@ export function useDashboardCards() {
   const w = stats?.weight;
   const n = stats?.nutrition;
   const ap = stats?.applications;
-  const cbs = stats?.callbacks;
+  const rc = stats?.recruiting;
   const runs = stats?.runs;
 
   const customJournalIds = useMemo(() => (customJournalRows ?? []).filter((j) => j.dashboard_pinned !== false).map((j) => j.id), [customJournalRows]);
@@ -134,13 +134,14 @@ export function useDashboardCards() {
     cardShown("meals") && card("meals", n ? n.meals : pending, { unit: n ? plural(n.meals, "meal", "meals") : undefined }),
     cardShown("foods") && card("foods", n ? n.foods : pending, { unit: n ? plural(n.foods, "food", "foods") : undefined }),
     cardShown("runs") && card("runs", runs ? runs.miles : pending, { unit: runs ? "mi this wk" : undefined }),
-    cardShown("applications") && card("applications", ap ? ap.total : pending, { unit: ap ? "applications" : undefined }),
-    cardShown("callbacks") && card("callbacks", cbs ? (cbs.Interview ?? 0) : pending, { unit: cbs ? "interviews" : undefined }),
+    cardShown("applications") && card("applications", ap ? ap.total : pending, { unit: ap ? `${plural(ap.total, "application", "applications")} sent` : undefined }),
+    cardShown("callbacks") && card("callbacks", rc ? rc.held.allTime.interviews : pending, { unit: rc ? `${plural(rc.held.allTime.interviews, "interview", "interviews")} held` : undefined }),
     cardShown("leetcode") && card("leetcode", stats ? stats.leetcode.week : pending, { unit: stats ? "this wk" : undefined, accent: true }),
     cardShown("sysdesign") && card("sysdesign", stats ? stats.notes.sysdesign.n : pending, { unit: mockUnit(stats ? stats.notes.sysdesign.n : pending) }),
     cardShown("aiassisted") && card("aiassisted", stats ? stats.notes.aiassisted.n : pending, { unit: mockUnit(stats ? stats.notes.aiassisted.n : pending) }),
     cardShown("behavioral") && card("behavioral", mocks.rows ? (graded ? graded.avg! : "–") : mocks.failed ? "Failed" : "–", { unit: graded ? "/10 last" : undefined }),
-    ...(["prep", "contacts", "resume"] as const).map((id) => cardShown(id) && card(id, undefined)),
+    cardShown("prep") && card("prep", rc?.prep ? rc.prep.week.entries : rc ? undefined : pending, { unit: rc?.prep ? `${plural(rc.prep.week.entries, "entry", "entries")} this wk` : undefined }),
+    ...(["contacts", "resume"] as const).map((id) => cardShown(id) && card(id, undefined)),
     cardShown("journal-all") && card("journal-all", allNotes, { unit: noteUnit(allNotes) }),
     cardShown("personal") && card("personal", notes("personal"), { unit: noteUnit(notes("personal")) }),
     ...customJournalCards,

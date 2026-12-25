@@ -1015,7 +1015,10 @@ html.kb-open .tabbar {
   min-width: 0;
 }
 
+/* The label wraps before the value does, so a number never breaks digit by digit on a phone. */
 .stat-row span:last-child {
+  flex-shrink: 0;
+  max-width: 60%;
   color: var(--stat-row-val);
   text-align: right;
   overflow-wrap: anywhere;

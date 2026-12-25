@@ -225,7 +225,8 @@ number, ratio, rate, score, streak or target** (a unit test checks the result's 
   excluded and 'OA' reads as an assessment. `callback_counts` (and so the dashboard card, the
   Callbacks summary strip, the weekly email and MCP's "next interview") still count every live
   callback by kind, canceled included: **display seam for 9H**, which should switch them to these
-  definitions. Nothing here changes those readers.
+  definitions. Nothing here changes those readers. (9H: Home's cards now count by these rules, see
+  [home-metrics.md](home-metrics.md); the email, MCP and the strip without events still don't.)
 
 ## 8. TypeScript (`lib/interviews/`, `lib/prep/`)
 

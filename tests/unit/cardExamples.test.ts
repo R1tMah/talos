@@ -12,6 +12,7 @@ import { useCardExamples } from "@/lib/examples/useCardExamples";
 import type { GroupCardData } from "@/lib/GroupCardData";
 import { HOME_CARDS, pickRows, type KeyedRow } from "@/lib/homeCards";
 import type { HomeStats } from "@/lib/homeStats";
+import { countRecruiting } from "@/lib/recruiting/metrics/countRecruiting";
 import type { useCardRows } from "@/lib/useCardRows";
 
 type Reads = ReturnType<typeof useCardRows>;
@@ -22,7 +23,7 @@ const emptyStats: HomeStats = {
   nutrition: { cal: 0, p: 0, calTarget: 2000, pTarget: 150, meals: 0, foods: 0 },
   leetcode: { week: 0, days: 0, redo: 0, total: 0 },
   applications: { total: 0, byStatus: {} },
-  callbacks: {},
+  recruiting: countRecruiting({ today: TODAY, opportunities: [], events: [], prepEntries: [] }),
   notes: Object.fromEntries(["personal", "content", "journal", "talos", "sysdesign", "aiassisted"].map((k) => [k, { n: 0, week: 0, last: null }])) as HomeStats["notes"],
   customNotes: {},
   lifts: { week: 0, last: null },
@@ -67,6 +68,17 @@ describe("which cards show an example", () => {
     expect(exampleOf("nutrition", reads({ stats: { ...emptyStats, nutrition: { ...emptyStats.nutrition, foods: 3 } } }), TODAY)).toBeNull();
     expect(exampleOf("lifts", reads({ liftoff: { data: { week: 0, last: { workout: "Push", date: "2026-12-01" } }, failed: false } as Reads["liftoff"] }), TODAY)).toBeNull();
     expect(exampleOf("experiences", reads({ recs: { rows: [{}], failed: false } as unknown as Reads["recs"] }), TODAY)).toBeNull();
+  });
+
+  it("recruiting cards: an example only while nothing is logged, and none for Preparation without its log", () => {
+    const rec = emptyStats.recruiting;
+    expect(exampleOf("applications", reads(), TODAY)?.rows.map((r) => r.key)).toContain("appliedWeek");
+    expect(exampleOf("callbacks", reads(), TODAY)?.value).toBe(1);
+    expect(exampleOf("prep", reads(), TODAY)?.value).toBe(4);
+    // A saved job alone is the user's own: Applications shows it, not an example.
+    expect(exampleOf("applications", reads({ stats: { ...emptyStats, recruiting: { ...rec, active: { ...rec.active, total: 1 } } } }), TODAY)).toBeNull();
+    expect(exampleOf("callbacks", reads({ stats: { ...emptyStats, recruiting: { ...rec, eventsLogged: 1 } } }), TODAY)).toBeNull();
+    expect(exampleOf("prep", reads({ stats: { ...emptyStats, recruiting: { ...rec, prep: null } } }), TODAY)).toBeNull();
   });
 
   it("none while loading, or when a read failed (it says Failed instead)", () => {

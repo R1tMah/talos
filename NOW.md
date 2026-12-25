@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-25 (after the group sheet drag-to-reorder merge) from
+it. Last updated 2026-12-25 (after 9H's module switches merge) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -10,9 +10,9 @@ letters are the ones to use.
 ## In progress
 
 - **9H** (default workspace, onboarding, Home cards): setup, overview and metrics are on
-  `prestaging`. Two builders running: `9h-review` (the overview reachable without the Recruiting
-  group, one set of counts for the overview and Home) and `9h-module-switches` (own on/off
-  switches for Preparation, Contacts and Resume; adds a migration).
+  `prestaging`, and so are own on/off switches for Preparation, Contacts and Resume (two
+  migrations). One builder running: `9h-review` (the overview reachable without the Recruiting
+  group, one set of counts for the overview and Home).
 - **9G** (capture and integrations): the capture foundation is on `prestaging`. (?) Whether
   more 9G waves are planned.
 - 9A–9C are on prod. 9D (resume building), 9E (interviews and preparation) and 9F (contacts
@@ -44,7 +44,11 @@ letters are the ones to use.
   optional Career setup (onboarding and Settings > Career setup), the Recruiting overview, and
   Home's recruiting numbers (applied per period, active by stage, held interviews; the Callbacks
   card now counts held events only); in New group / Edit group, picked trackers reorder by
-  dragging their grip, × removes, and the Order in the group fold is gone.
+  dragging their grip, × removes, and the Order in the group fold is gone; **with migrations**
+  `20261225180000` and `20261225180100`: Preparation, Contacts and Resume get their own on/off
+  switches (Settings > Trackers, Career setup, a Hide button on each screen). Accounts with
+  Applications hidden get all three hidden so their Home doesn't change. They only work once the
+  migrations reach that database (staging after promote).
 - **Older unmerged branches**: `6d-journal-capture`, `recruiting-adaptive` (superseded by 9H's Career setup layout),
   `weight-export-no-lifts`, `lifts-export-button`, `group-export`, `protein-factor` (suggests
   0.8 g protein per lb; the app says 0.7), `consistent-tracker-menus`, `watch-card-refresh`,

@@ -5,6 +5,7 @@ import { ExportButton } from "@/components/ExportButton";
 import { IconPlus } from "@/components/Icons";
 import { LoadFailed } from "@/components/LoadFailed";
 import { PageSkeleton } from "@/components/Skeleton";
+import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { ScreenHeader, SectionTitle } from "@/components/ui";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { logicalToday } from "@/lib/date";
@@ -39,7 +40,7 @@ export function PrepScreen() {
 
   if (!result) return <PageSkeleton />;
 
-  const header = <ScreenHeader title="Preparation" back="/tabs" right={result.status === "ready" ? <ExportButton tab="prep" /> : undefined} />;
+  const header = <ScreenHeader title="Preparation" back="/tabs" right={result.status === "ready" ? <><ArchiveButton tab="prep" /><ExportButton tab="prep" /></> : undefined} />;
   if (result.status !== "ready") {
     return (
       <main className="screen">
@@ -57,6 +58,7 @@ export function PrepScreen() {
   return (
     <main className="screen">
       {header}
+      <ArchivedBar tab="prep" />
       {stale && <LoadFailed message="Couldn’t refresh Preparation; showing what was loaded." onRetry={reload} />}
 
       <div className={s.toolbar}>

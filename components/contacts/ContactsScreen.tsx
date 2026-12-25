@@ -6,6 +6,7 @@ import { ExportButton } from "@/components/ExportButton";
 import { IconPlus } from "@/components/Icons";
 import { LoadFailed } from "@/components/LoadFailed";
 import { PageSkeleton } from "@/components/Skeleton";
+import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { ScreenHeader, Segmented } from "@/components/ui";
 import { filterContacts } from "@/lib/contacts/filterContacts";
 import { loadContacts } from "@/lib/contacts/loadContacts";
@@ -30,7 +31,7 @@ export function ContactsScreen() {
 
   if (!result) return <PageSkeleton />;
 
-  const header = <ScreenHeader title="Contacts" back="/tabs" right={result.status === "ready" ? <ExportButton tab="contacts" /> : undefined} />;
+  const header = <ScreenHeader title="Contacts" back="/tabs" right={result.status === "ready" ? <><ArchiveButton tab="contacts" /><ExportButton tab="contacts" /></> : undefined} />;
   if (result.status !== "ready") {
     return (
       <main className="screen">
@@ -53,6 +54,7 @@ export function ContactsScreen() {
   return (
     <main className="screen">
       {header}
+      <ArchivedBar tab="contacts" />
       {stale && <LoadFailed message="Couldn’t refresh Contacts; showing what was loaded." onRetry={reload} />}
 
       {items.length === 0 ? (

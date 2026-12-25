@@ -1,6 +1,7 @@
 // Preparation, Contacts and Resume have archive switches of their own (9H). Their cards used to
 // show exactly while Applications did; 20261225180100 archives all three for an account with
 // Applications archived, so no existing account's Home changes.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CHAT_TABS, ARCHIVABLE } from "../../lib/tabs";
 import { GROUPABLE_CARDS, groupableCard } from "../../lib/groupableCards";
@@ -43,6 +44,16 @@ describe("the three switches", () => {
       expect(groupCardShown(key, new Set([key]), false), key).toBe(false);
       expect(groupCardShown(key, new Set(["applications"]), false), key).toBe(true);
       for (const other of MODULES.filter((m) => m !== key)) expect(groupCardShown(other, new Set([key]), false), other).toBe(true);
+    }
+  });
+
+  it("each screen has the Hide button and the hidden bar, like every other tracker's", () => {
+    const root = new URL("../../", import.meta.url).pathname;
+    const screens = { prep: "components/prep/PrepScreen.tsx", contacts: "components/contacts/ContactsScreen.tsx", resume: "components/resume/ResumePage.tsx" };
+    for (const [key, file] of Object.entries(screens)) {
+      const src = readFileSync(`${root}${file}`, "utf8");
+      expect(src, key).toContain(`<ArchiveButton tab="${key}" />`);
+      expect(src, key).toContain(`<ArchivedBar tab="${key}" />`);
     }
   });
 

@@ -2,7 +2,6 @@
 
 import type { ReactNode } from "react";
 import { FLAGS } from "@/lib/flags";
-import { shownStatuses } from "./applicationStatuses";
 import { dayBounds, dayRecord, daySummary, fmtChange, fmtRecord } from "./chess";
 import { useChess } from "./chessData";
 import { customJournalCard } from "./customJournalCard";
@@ -19,8 +18,7 @@ import { overall } from "./mock/score";
 import type { TabKey } from "./tabs";
 import { useLettersSummary } from "./useLettersSummary";
 import { useOwnerList } from "./useOwnerList";
-import { fmtMinutes } from "./prep/fmtMinutes";
-import { ACTIVE_STAGES } from "./recruiting/metrics/ACTIVE_STAGES";
+import { recruitingCardRows } from "./recruitingCardRows";
 
 /** What a card that only opens a screen says instead of a number. */
 const about = (text: string): KeyedRow<ReactNode>[] => [{ key: "about", label: text, value: "" }];
@@ -38,11 +36,9 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
   const { data: stats, failed, fresh: statsFresh } = useHomeStats();
   const w = stats?.weight;
   const n = stats?.nutrition;
-  const ap = stats?.applications;
-  // Statuses in use, in the owner's order (Applications > Edit statuses), at most four rows on the card.
   const { list: statusList } = useOwnerList("status");
-  const apStatuses = ap ? shownStatuses(statusList, Object.keys(ap.byStatus)).filter((s) => ap.byStatus[s]).slice(0, 4) : [];
   const pending = failed ? "Failed" : "–";
+  const recruiting = recruitingCardRows(stats, statusList, pending);
   const runs = stats?.runs;
   const liftoff = useLiftsSummary(weekStart(logicalToday()));
   const longTerm = useLongTermReminders(owner === true);
@@ -110,31 +106,6 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
           { key: "count", label: "Runs this wk", value: runs ? runs.week : "–" },
           { key: "last", label: "Last", value: runs?.last ? `${runs.last.miles} mi, ${fmtDay(runs.last.date)}` : "–" },
         ];
-  const rc = stats?.recruiting;
-  const count = (n: number | undefined, one: string, many: string, wait = "–") => ({ value: n ?? wait, unit: n != null ? plural(n, one, many) : undefined });
-  const applicationsRows: KeyedRow<ReactNode>[] = [
-          { key: "total", label: "Sent, all time", ...count(ap?.total, "application", "applications", pending) },
-          { key: "appliedWeek", label: "Applied this wk", value: rc ? rc.applied.week : "–" },
-          ...(ap ? apStatuses.map((st) => ({ key: "statuses", label: st, value: ap.byStatus[st] })) : []),
-          { key: "applied30", label: "Applied, last 30 days", value: rc ? rc.applied.last30 : "–" },
-          { key: "active", label: "Active opportunities", value: rc ? rc.active.total : "–" },
-          ...(rc ? ACTIVE_STAGES.filter(([s]) => rc.active.byStage[s]).map(([s, word]) => ({ key: "stages", label: `Active, ${word}`, value: rc.active.byStage[s] })) : []),
-          { key: "offers", label: "Offers now", value: rc ? rc.offersNow : "–" },
-        ];
-  const callbacksRows: KeyedRow<ReactNode>[] = [
-          { key: "interviews", label: "Held, all time", ...count(rc?.held.allTime.interviews, "interview", "interviews", pending) },
-          { key: "interviewsMonth", label: "Held this month", ...count(rc?.held.month.interviews, "interview", "interviews") },
-          { key: "oas", label: "Taken, all time", ...count(rc?.held.allTime.assessments, "assessment", "assessments") },
-          { key: "recruiter", label: "Held, all time", ...count(rc?.held.allTime.screens, "recruiter screen", "recruiter screens") },
-          { key: "assessmentsMonth", label: "Taken this month", ...count(rc?.held.month.assessments, "assessment", "assessments") },
-          { key: "canceledMonth", label: "Canceled this month", ...count(rc?.held.month.canceled, "event", "events") },
-        ];
-  // No preparation log on this database (9E not applied): the card stays one that only opens its screen.
-  const prepRows: KeyedRow<ReactNode>[] = rc && !rc.prep ? [] : [
-          { key: "week", label: "Logged this wk", ...count(rc?.prep?.week.entries, "prep entry", "prep entries", pending) },
-          { key: "minutesWeek", label: "Prep time this wk", value: rc?.prep ? fmtMinutes(rc.prep.week.minutes) : "–" },
-          { key: "month", label: "Logged this month", ...count(rc?.prep?.month.entries, "prep entry", "prep entries") },
-        ];
   const leetcodeRows: KeyedRow<ReactNode>[] = [
           { key: "week", label: "This wk", value: stats ? stats.leetcode.week : pending, unit: stats ? plural(stats.leetcode.week, "problem", "problems") : undefined },
           { key: "days", label: "Days this wk", value: stats ? stats.leetcode.days : "–" },
@@ -181,8 +152,8 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
   /** A card's rows as its screen builds them, by card id. */
   const rowsByCard: Record<string, KeyedRow<ReactNode>[]> = {
     weight: weightRows, lifts: liftsRows, nutrition: nutritionRows, meals: mealsRows, foods: foodsRows, runs: runsRows,
-    applications: applicationsRows, callbacks: callbacksRows, leetcode: leetcodeRows, sysdesign: sysdesignRows, aiassisted: aiassistedRows,
-    behavioral: behavioralRows, prep: prepRows, contacts: [], resume: [], "journal-all": [], personal: personalRows,
+    applications: recruiting.applications, callbacks: recruiting.callbacks, leetcode: leetcodeRows, sysdesign: sysdesignRows, aiassisted: aiassistedRows,
+    behavioral: behavioralRows, prep: recruiting.prep, contacts: [], resume: [], "journal-all": [], personal: personalRows,
     experiences: experiencesRows, "experiences-done": experiencesDoneRows, chess: chessRows, learning: learningRows, reminders: remindersRows,
     letters: lettersRows, "letters-opened": lettersOpenedRows, portfolio: portfolioRows, "portfolio-timeline": portfolioTimelineRows,
     "portfolio-experience": portfolioExperienceRows,

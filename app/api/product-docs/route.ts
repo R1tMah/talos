@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ownerDb } from "@/lib/access/ownerDb";
 import { readProductDocs } from "@/lib/readProductDocs";
 
-/** Settings > Talos > Copy app context: NOW, PRODUCT, DECISIONS and ROADMAP as markdown. Owner only. */
+/** Settings > Data > Copy app context: NOW, PRODUCT, DECISIONS and ROADMAP as markdown. Owner only. */
 export async function GET() {
   const owner = await ownerDb();
   if (owner instanceof NextResponse) return owner;

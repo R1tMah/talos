@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-25 (after 9G's capture foundation and the copy rows' move) from
+it. Last updated 2026-12-25 (after the connector's Season privacy fix, 9G's capture foundation and the copy rows' move) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -18,13 +18,17 @@ letters are the ones to use.
 
 ## Next (proposed order)
 
-1. Decide the remaining privacy gaps in PRODUCT.md: Season text in the connector's
-   `period_overview`, journal text in unprefixed Chat messages and one-shot `EOD:` messages.
+1. Decide the remaining privacy gaps in PRODUCT.md: journal text in unprefixed Chat messages
+   and one-shot `EOD:` messages.
 2. Finish 9G and 9H.
 3. 9I: migration, QA and independent beta testing.
 
 ## Waiting on my review
 
+- **Connector Season privacy fix, to ship on its own** (no migration): asking Claude for a
+  season gives its name, dates and figures, never its plan or updates. On `prestaging`, and on
+  branch `connector-no-season-text`, which sits directly on prod's `main`, so it can go to prod
+  ahead of the staging batch once you say so.
 - **The staging batch** (64 commits on staging, not on prod): 9D's bases and editor, 9E's
   interviews and preparation log, 9F's contacts, and their reviews. It has three migrations
   (resume bases, interview events and preparation log, contacts). Ship only when you say so.

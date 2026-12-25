@@ -68,8 +68,9 @@ or an AI chat. Some don't want AI at all. All are legitimate users.
 
 | Path | Today | Meets boundary? |
 |---|---|---|
-| Claude connector `read_journal_entries` | Returned the text of entries in any user-made journal category (`lib/connector/customJournals.ts`). Work and personal can't be read. | Fixed on `prestaging` (2026-12-24): the tool is removed. Not on staging or prod yet. |
-| Claude connector `period_overview` with a season | Returns the season's plan and dated updates verbatim (`lib/connector/overview.ts`). | **No** |
+| Claude connector `read_journal_entries` | Removed (2026-12-24). No connector tool reads any journal. | Yes, on prod |
+| Claude connector `period_overview` with a season | A season, by name or id, only sets the dates: Claude gets its name, dates and the figures, never its plan, updates or reviews (`lib/connector/overview.ts`). | Fixed on `prestaging` (2026-12-25), ready to ship to prod on its own. Not on staging or prod yet. |
+| Every other connector tool, custom tools included | None returns Season, journal or Future letter text. `tests/unit/connectorPrivateText.test.ts` fails if a code tool does. Custom tools are SQL the owner enables, so the test can't see them: the two live ones (`fix_food_entry`, `beta_candidate_feedback`) read none of it. | Yes, but check each custom tool by hand before enabling it |
 | Claude connector journal writes | The text passes through Claude because the user typed it there. Saved byte for byte. | By the user's choice |
 | Chat with a journal chip or `journal:` prefix | Saved as typed, no model. | Yes |
 | Chat, journal text with no chip or prefix | Sent to Claude to classify; the prompt lists journal entries as a target (`lib/agent/run.ts`). | **No** |

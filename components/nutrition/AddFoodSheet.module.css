@@ -124,3 +124,14 @@
   vertical-align: middle;
   border-radius: var(--r-sm);
 }
+
+/* A real detail wraps to a second line beside the tag only on a phone-width sheet. */
+.phoneLine {
+  display: none;
+}
+
+@media (max-width: 500px) {
+  .phoneLine {
+    display: block;
+  }
+}

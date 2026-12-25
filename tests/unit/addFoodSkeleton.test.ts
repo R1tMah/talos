@@ -23,7 +23,7 @@ it("holds five placeholder rows while USDA searches, then swaps in the results",
       setValue.call(input, "zucchini");
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    const skeletonRows = () => document.body.querySelectorAll('ul[aria-hidden="true"] li').length;
+    const skeletonRows = () => document.body.querySelectorAll('[aria-hidden="true"] ul li').length;
     expect(skeletonRows()).toBe(5);
     await act(async () => vi.advanceTimersByTime(500));
     expect(skeletonRows()).toBe(5);

@@ -36,7 +36,7 @@ letters are the ones to use.
   interviews and preparation log, 9F's contacts, and their reviews. It has three migrations
   (resume bases, interview events and preparation log, contacts). Ship only when you say so.
   (?) Whether you've tested it on staging.
-- **On `prestaging`, waiting for you to promote it** (no migrations): a fast scroll no longer flashes the red Delete square behind journal entries and other swipe rows; Resume tools and Resume
+- **On `prestaging`, waiting for you to promote it** (no migrations): tapping a logged food now shows a servings stepper right in that sheet, with the new calories and protein as you change it and a Save (Bruce's report); a fast scroll no longer flashes the red Delete square behind journal entries and other swipe rows; Resume tools and Resume
   files as folds, then every job page section as a fold with a one-line summary; the contact
   page, the interview page's job sections, the Preparation, Recruiting overview and Callbacks
   period summaries and LeetCode's breakdown as folds; Finances' bank Connections and Saved

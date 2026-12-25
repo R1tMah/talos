@@ -76,8 +76,8 @@
   gap: 0.25rem;
 }
 
-.options select {
-  max-width: 12rem;
+.options > [role="group"] {
+  flex-basis: 100%;
 }
 
 .options p {

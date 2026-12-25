@@ -106,8 +106,6 @@ export function cardExamples(today: string): { [C in ExampleCard]: CardExample<C
       },
     },
     personal: journal(12, 3, 1),
-    journal: journal(18, 4, 0),
-    content: journal(5, 1, 4),
     learning: {
       value: 2,
       unit: "lessons today",

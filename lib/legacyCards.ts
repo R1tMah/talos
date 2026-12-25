@@ -9,7 +9,7 @@ const SPLIT: Record<string, readonly string[]> = {
   weight: ["weight", "lifts"],
   recruiting: ["applications", "callbacks", "prep", "contacts", "documents", "resume-base", "resume-bank", "resume-templates", "resume-files"],
   interviews: ["leetcode", "sysdesign", "aiassisted", "behavioral"],
-  journals: ["personal", "journal", "content"],
+  journals: ["personal"],
   nutrition: ["nutrition", "meals", "foods"],
   experiences: ["experiences", "experiences-done"],
   letters: ["letters", "letters-opened"],

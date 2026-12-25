@@ -71,8 +71,6 @@ export const HOME_CARDS = [
     { key: "last", label: "Last mock", on: true },
   ] },
   { key: "personal", title: "Personal", rows: JOURNAL_ROWS },
-  { key: "journal", title: "Work", rows: JOURNAL_ROWS },
-  { key: "content", title: "Content", rows: JOURNAL_ROWS },
   { key: "learning", title: "Learning", rows: [
     { key: "today", label: "Lessons today", on: false, headline: true },
     { key: "next", label: "Next lesson", on: true },

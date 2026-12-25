@@ -34,11 +34,18 @@ describe("which cards a group shows", () => {
   });
 
   it("drops the owner's cards for anyone else, and a feature that's off", () => {
-    for (const card of ["journal", "content", "behavioral", "learning", "reminders", "portfolio"]) expect(groupCardShown(card, new Set(), false), card).toBe(false);
-    for (const card of ["journal", "content", "behavioral", "reminders", "portfolio"]) expect(groupCardShown(card, new Set(), true, new Set(["portfolio"])), card).toBe(true);
+    for (const card of ["behavioral", "learning", "reminders", "portfolio"]) expect(groupCardShown(card, new Set(), false), card).toBe(false);
+    for (const card of ["behavioral", "reminders", "portfolio"]) expect(groupCardShown(card, new Set(), true, new Set(["portfolio"])), card).toBe(true);
     expect(groupCardShown("portfolio", new Set(), true, new Set())).toBe(false);
     expect(groupCardShown("portfolio-timeline", new Set(), true, null)).toBe(true);
-    expect(groupCardShown("journal", new Set(["journal"]), true)).toBe(false);
+    expect(groupCardShown("personal", new Set(["personal"]), true)).toBe(false);
+  });
+
+  it("drops Work and Content for everyone, owner included: a saved group naming them shows the rest", () => {
+    for (const card of ["journal", "content"]) {
+      expect(groupCardShown(card, new Set(), true), card).toBe(false);
+      expect(groupCardShown(card, new Set(), false), card).toBe(false);
+    }
   });
 
   it("hides Lifts only by its own switch: an archived Weight leaves it (existing users who hid Weight keep seeing Lifts, as before)", () => {

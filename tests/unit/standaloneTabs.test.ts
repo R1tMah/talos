@@ -39,8 +39,8 @@ describe("pages", () => {
     expect(ids.filter((id) => id.startsWith("group:") || id.startsWith("journal:") || id.startsWith("@"))).toEqual([]);
   });
 
-  it("the owner has the 25 trackers the split made, plus Runs, Journals, Preparation, Documents, Contacts, Chess, Learning and Long-Term Reminders", () => {
-    expect(GROUPABLE_CARDS).toHaveLength(33);
+  it("the owner has the 23 trackers the split made (Work and Content are categories in Journals now), plus Runs, Journals, Preparation, Documents, Contacts, Chess, Learning and Long-Term Reminders", () => {
+    expect(GROUPABLE_CARDS).toHaveLength(31);
   });
 });
 
@@ -75,15 +75,17 @@ describe("old addresses", () => {
   it("Journals goes to the journal that was picked, a custom one by id", () => {
     expect(legacyHref("journals", {})).toBe("/tabs/journals");
     expect(legacyHref("journals", { tab: "personal" })).toBe("/tabs/personal");
-    expect(legacyHref("journals", { tab: "work" })).toBe("/tabs/journal");
-    expect(legacyHref("journals", { tab: "content" })).toBe("/tabs/content");
+    expect(legacyHref("journals", { tab: "work" })).toBe("/tabs/journals?category=work");
+    expect(legacyHref("journals", { tab: "content" })).toBe("/tabs/journals?category=content");
     expect(legacyHref("journals", { tab: "0d7e9c1a-1111-4222-8333-444455556666" })).toBe("/tabs/journals/0d7e9c1a-1111-4222-8333-444455556666");
   });
 
   it("the old pages redirect, and a redirect never points at another redirect", async () => {
     expect(await lands("@/app/tabs/recruiting/page", { tab: "callbacks" })).toBe("/tabs/callbacks");
     expect(await lands("@/app/tabs/interviews/page", { tab: "ai-assisted" })).toBe("/tabs/aiassisted");
-    expect(await lands("@/app/tabs/journals/page", { tab: "work" })).toBe("/tabs/journal");
+    expect(await lands("@/app/tabs/journals/page", { tab: "work" })).toBe("/tabs/journals?category=work");
+    expect(await lands("@/app/tabs/journal/page")).toBe("/tabs/journals?category=work");
+    expect(await lands("@/app/tabs/content/page")).toBe("/tabs/journals?category=content");
     expect(await lands("@/app/tabs/resume/page", { tab: "bank", template: "t1" })).toBe("/tabs/resume/bank");
     expect(await lands("@/app/tabs/weight/page", { tab: "lifts" })).toBe("/tabs/lifts");
     expect(await lands("@/app/tabs/nutrition/page", { tab: "lifts" })).toBe("/tabs/lifts");
@@ -94,7 +96,7 @@ describe("old addresses", () => {
     expect(await lands("@/app/tabs/letters/page", { tab: "opened" })).toBe("/tabs/letters/opened");
     expect(await lands("@/app/tabs/applications/resume-bank/page")).toBe("/tabs/resume/bank");
     expect(await lands("@/app/tabs/talos/page")).toBe("/settings/talos");
-    for (const to of [legacyHref("recruiting", { tab: "resume", section: "bank" }), legacyHref("journals", { tab: "work" })]) {
+    for (const to of [legacyHref("recruiting", { tab: "resume", section: "bank" }), legacyHref("journals", { tab: "work" }), legacyHref("journals", { tab: "content" })]) {
       expect(() => readFileSync(`app${to.split("?")[0]}/page.tsx`)).not.toThrow();
     }
   });
@@ -116,6 +118,9 @@ describe("server pages only call server-safe code", () => {
   const isClient = (file: string) => /^\s*["']use client["']/.test(readFileSync(file, "utf8"));
   it.each([
     ["app/tabs/journals/page.tsx", "lib/legacyHref.ts"],
+    ["app/tabs/journals/page.tsx", "lib/journalScreenCategory.ts"],
+    ["app/tabs/journal/page.tsx", "lib/journalCategoryHref.ts"],
+    ["app/tabs/content/page.tsx", "lib/journalCategoryHref.ts"],
     ["app/tabs/recruiting/page.tsx", "lib/legacyHref.ts"],
     ["app/tabs/interviews/page.tsx", "lib/resumeTab.ts"],
     ["app/finances/layout.tsx", "lib/flags.ts"],

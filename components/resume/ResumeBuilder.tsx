@@ -743,6 +743,17 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
     setFallback(null);
   };
 
+  // The base this draft is on was removed (on Templates, or by Undo of Save as a new base): the
+  // screen already shows another base, so load that base's own draft too, or the removed base's
+  // draft would sit under its name and Copy LaTeX would save it as that base's. The removed
+  // base's draft stays stored on this device and comes back with the base on Undo.
+  useEffect(() => {
+    if (bank.templates.some((t) => t.id === templateId)) return;
+    setEditing(null);
+    pick(bank.templates[0].id);
+    showToast({ text: `That base was removed, so this shows ${bank.templates[0].name}.` });
+  }, [bank.templates, templateId]);
+
   /**
    * Puts `next` in place of the draft, with an Undo toast that brings `previous` back while `next`
    * is untouched. Drafts live on this device only, so this in-memory copy is the only way back.

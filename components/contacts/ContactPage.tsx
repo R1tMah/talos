@@ -23,7 +23,7 @@ import s from "./contacts.module.css";
 
 /**
  * One contact (/tabs/contacts/[id]): details and private notes, the follow-up, conversations and
- * linked jobs. Two columns on a wide screen, one on a phone. Every change shows Undo.
+ * linked jobs. Every change shows Undo.
  */
 export function ContactPage({ id }: { id: string }) {
   const router = useRouter();
@@ -87,32 +87,26 @@ export function ContactPage({ id }: { id: string }) {
       {c.archived && <p className={s.note}>Archived: off the Contacts list and job pickers. Everything below stays as it is.</p>}
       {error && <p className={s.error} role="alert">{error}</p>}
 
-      <div className={s.page}>
-        <div className={s.column}>
-          <section className={`card pad ${s.section}`} aria-label="Details">
-            <span className="label">Details</span>
-            {details.length ? (
-              <dl className={s.details}>
-                {details.map(([k, v]) => <div key={k} style={{ display: "contents" }}><dt>{k}</dt><dd>{v}</dd></div>)}
-              </dl>
-            ) : (
-              <p className={s.note}>No details. Edit to add an organization, role or a way to reach them.</p>
-            )}
-          </section>
-          <section className={`card pad ${s.section}`} aria-label="Notes">
-            <div className={s.head}>
-              <span className="label">Notes</span>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>{c.notes ? "Edit" : "Add"}</button>
-            </div>
-            {c.notes ? <p className={s.notes}>{c.notes}</p> : <p className={s.note}>None. Notes are private and optional.</p>}
-          </section>
-          <FollowUpSection contactId={c.id} followUp={followUp} jobs={opportunities} />
+      <section className={`card pad ${s.section}`} aria-label="Details">
+        <span className="label">Details</span>
+        {details.length ? (
+          <dl className={s.details}>
+            {details.map(([k, v]) => <div key={k} style={{ display: "contents" }}><dt>{k}</dt><dd>{v}</dd></div>)}
+          </dl>
+        ) : (
+          <p className={s.note}>No details. Edit to add an organization, role or a way to reach them.</p>
+        )}
+      </section>
+      <section className={`card pad ${s.section}`} aria-label="Notes">
+        <div className={s.head}>
+          <span className="label">Notes</span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>{c.notes ? "Edit" : "Add"}</button>
         </div>
-        <div className={s.column}>
-          <InteractionsSection contactId={c.id} interactions={interactions} jobs={opportunities} />
-          <LinkedJobsSection contactId={c.id} jobs={opportunities} />
-        </div>
-      </div>
+        {c.notes ? <p className={s.notes}>{c.notes}</p> : <p className={s.note}>None. Notes are private and optional.</p>}
+      </section>
+      <FollowUpSection contactId={c.id} followUp={followUp} jobs={opportunities} />
+      <InteractionsSection contactId={c.id} interactions={interactions} jobs={opportunities} />
+      <LinkedJobsSection contactId={c.id} jobs={opportunities} />
 
       {editing && <ContactSheet contact={c} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />}
       {confirm === "archive" && (

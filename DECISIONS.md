@@ -9,6 +9,8 @@ the repo and its commits.
 
 | Date | Decision | Reason | Status |
 |---|---|---|---|
+| 2026-12-25 | Preparation, Contacts and Resume get their own on/off switches instead of following Applications. | The owner's call during 9H: Career setup should be able to turn each module on or off. | active. Being built (`9h-module-switches`, migration). |
+| 2026-12-25 | Home's Callbacks card counts held events only (interviews, assessments, recruiter screens marked held), and Applications leads with applied this week; labels name the period. | Honest counts, effort apart from outcomes (9H-05). | active. On `prestaging`. |
 | 2026-12-24 | The Claude connector can't read any journal. It can still save what the user asks it to. | No AI reads journals. | active. On `prestaging`. |
 | 2026-12-24 | Users can turn AI off and on themselves, as a setting. | A person who chooses not to use AI is a fully legitimate user. | active. On `prestaging`, with a migration. |
 | 2026-12-24 | Applications don't ask for a resume name. The resume itself is saved with the application. | The user shouldn't have to write that down; it should be saved. | active. On `prestaging`. |

@@ -2,15 +2,17 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-25 (after the connector's Season privacy fix, 9G's capture foundation and the copy rows' move) from
+it. Last updated 2026-12-25 (after 9H's setup, overview and metrics merges) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
 
 ## In progress
 
-- **9H** (default workspace, onboarding, Home cards): three builders running from another
-  session: setup, overview and metrics.
+- **9H** (default workspace, onboarding, Home cards): setup, overview and metrics are on
+  `prestaging`. Two builders running: `9h-review` (the overview reachable without the Recruiting
+  group, one set of counts for the overview and Home) and `9h-module-switches` (own on/off
+  switches for Preparation, Contacts and Resume; adds a migration).
 - **9G** (capture and integrations): the capture foundation is on `prestaging`. (?) Whether
   more 9G waves are planned.
 - 9A–9C are on prod. 9D (resume building), 9E (interviews and preparation) and 9F (contacts
@@ -38,8 +40,11 @@ letters are the ones to use.
   Documents inside it; Add debrief inside the + sheet; the Journals card follows Personal;
   Copy user context and Copy app context move to Settings > Data, and Copy app context now
   carries NOW, PRODUCT, DECISIONS and ROADMAP; 9G's capture foundation (typed jobs, CSV import
-  and the Chrome extension save the same way and flag duplicates; extension 0.4.0).
-- **Older unmerged branches**: `6d-journal-capture`, `recruiting-adaptive`,
+  and the Chrome extension save the same way and flag duplicates; extension 0.4.0); 9H's
+  optional Career setup (onboarding and Settings > Career setup), the Recruiting overview, and
+  Home's recruiting numbers (applied per period, active by stage, held interviews; the Callbacks
+  card now counts held events only).
+- **Older unmerged branches**: `6d-journal-capture`, `recruiting-adaptive` (superseded by 9H's Career setup layout),
   `weight-export-no-lifts`, `lifts-export-button`, `group-export`, `protein-factor` (suggests
   0.8 g protein per lb; the app says 0.7), `consistent-tracker-menus`, `watch-card-refresh`,
   `home-stat-labels`. Each has 1–2 commits not in `prestaging`. (?) Some may be superseded by

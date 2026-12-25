@@ -16,7 +16,7 @@ export function ContactRow({ item, today }: { item: ContactListItem; today: stri
         <span className={s.name}>{contact.name}</span>
         {sub && <span className={s.meta}>{sub}</span>}
         <span className={s.meta}>{lastContactText(lastContactOn)}</span>
-        {followUp && <span className={s.followUp}>Follow up: {followUp.body} · {followUpDue(followUp.due, today)}</span>}
+        {followUp && <span className={s.followUp}>Follow-up: {followUp.body} · {followUpDue(followUp.due, today)}</span>}
       </span>
       <IconChevron size={16} className={s.chev} />
     </Link>

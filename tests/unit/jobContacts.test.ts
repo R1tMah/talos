@@ -134,13 +134,16 @@ const writes = () => rpcs.filter(([fn]) => fn !== "list_opportunity_contacts");
 
 describe("the section", () => {
   it("lists each linked contact: name, role and organization, last contact, its own follow-up, archived flagged, linked to its page", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T12:00:00") });
     const page = await render(createElement(JobContactsSection, { job: job("application", "app-1") }));
+    vi.useRealTimers();
     const section = page.querySelector('section[aria-label="Contacts"]')!;
     expect(section.textContent).toContain("Sam Rivera");
     expect(section.textContent).toContain("Recruiter · Mercy General");
     expect(section.textContent).toContain("Last contact Dec 3, 2026");
     expect(section.textContent).toContain("Follow-up: Send thank-you note");
-    expect(section.textContent).toContain("Due Dec 30, 2026");
+    // Worded as on the Contacts list and Reminders: plain, no count of days.
+    expect(section.textContent).toContain("Overdue, Dec 30");
     expect(section.textContent).toContain("Jo Park");
     expect(section.textContent).toContain("No conversations logged");
     expect(section.textContent).toContain("Archived");

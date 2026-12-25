@@ -76,6 +76,20 @@ select pg_temp.ok('one Undo restores the contact and the reminder',
   and (select deleted_at is null from public.contacts where id = pg_temp.get('c')::uuid)
   and (select deleted_at is null and done_at is null from public.reminders where id = pg_temp.get('f2_rem')::uuid));
 
+-- ---- A job's own next action (9F-06) ----------------------------------------------------------
+select pg_temp.put('job_rem', public.add_reminder('ZZ send portfolio', '2027-01-02', '2026-12-24')->'row'->>'id');
+select public.extension_link_job('application', pg_temp.get('app')::uuid, null, pg_temp.get('job_rem')::uuid, 'manual');
+select pg_temp.put('job_before', (select to_jsonb(r) from public.reminders r where id = pg_temp.get('job_rem')::uuid)::text);
+select pg_temp.put('k', public.add_contact('ZZ Kim')->'row'->>'id');
+select pg_temp.put('k_rem', public.set_contact_follow_up(pg_temp.get('k')::uuid, 'ZZ thank Kim', null, '2026-12-24')->'reminder'->>'id');
+select public.complete_reminder(pg_temp.get('k_rem')::uuid);
+select public.set_contact_follow_up(pg_temp.get('k')::uuid, 'ZZ ask Kim', null, '2026-12-24');
+select public.clear_contact_follow_up(pg_temp.get('k')::uuid);
+select public.remove_contact(pg_temp.get('k')::uuid);
+select pg_temp.ok('a contact''s follow-up writes leave the job''s next action as it was',
+  (select to_jsonb(r)::text from public.reminders r where id = pg_temp.get('job_rem')::uuid) = pg_temp.get('job_before')
+  and (select reminder_id::text from public.applications where id = pg_temp.get('app')::uuid) = pg_temp.get('job_rem'));
+
 -- ---- Another user --------------------------------------------------------------------------
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.get('b'), 'role', 'authenticated')::text, true);
 select pg_temp.put('b_app', public.save_application('ZZ Bistro', 'Cook', '2026-12-11', 'Applied', null)->'row'->>'id');

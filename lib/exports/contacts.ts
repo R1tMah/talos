@@ -3,6 +3,8 @@ import { CONTACT_KINDS } from "../contacts/CONTACT_KINDS";
 import { INTERACTION_KINDS } from "../contacts/INTERACTION_KINDS";
 import { foldText } from "../contacts/foldText";
 import { lastContactOn } from "../contacts/lastContactOn";
+import { readFollowUpReminders } from "../contacts/readFollowUpReminders";
+import { pageAll } from "../pageAll";
 import { isMissingDbObject } from "../recruiting/isMissingDbObject";
 import { defineExport } from "./defineExport";
 import { rowsOrThrow } from "./rowsOrThrow";
@@ -23,21 +25,28 @@ export const contacts = defineExport({
     const people = await db.from("contacts").select("*").is("deleted_at", null);
     if (isMissingDbObject(people.error)) return { table: { title: "Contacts", columns: [], rows: [] } };
     const list = rowsOrThrow(people);
-    const [talkRes, linkRes, reminderRes] = await Promise.all([
-      db.from("contact_interactions").select("*").is("deleted_at", null).order("occurred_on", { ascending: false }).order("created_at", { ascending: false }),
+    const [talkRows, linkRes, reminders] = await Promise.all([
+      pageAll(
+        (after, size) => {
+          const q = db.from("contact_interactions").select("*").is("deleted_at", null).order("id").limit(size);
+          return after ? q.gt("id", after) : q;
+        },
+        (r) => r.id,
+      ),
       db.from("contact_opportunities").select("*").is("deleted_at", null).order("created_at"),
-      db.from("reminders").select("id, body, due_date, done_at, deleted_at").in("id", list.map((c) => c.reminder_id).filter((id): id is string => !!id)),
+      readFollowUpReminders(db, list.map((c) => c.reminder_id)),
     ]);
-    const talks = rowsOrThrow(talkRes);
+    if (!talkRows) throw new Error("Couldn't read contact_interactions.");
+    if (!reminders) throw new Error("Couldn't read reminders.");
+    const talks = talkRows.sort((a, b) => b.occurred_on.localeCompare(a.occurred_on) || b.created_at.localeCompare(a.created_at));
     const links = rowsOrThrow(linkRes);
-    const reminders = rowsOrThrow(reminderRes);
     const stored = [...new Set(links.map((l) => l.opportunity_id))];
     const resolved = stored.length ? await db.rpc("resolve_opportunity_ids", { p_ids: stored }) : { data: [], error: null };
     const now = new Map(rowsOrThrow(resolved).map((x) => [x.stored_id, x.opportunity_id]));
     const ids = [...new Set(now.values())];
     const opps = ids.length ? rowsOrThrow(await db.from("opportunities_v1").select("id, organization, role").in("id", ids)) : [];
     const oppName = new Map(opps.map((o) => [o.id, `${s(o.organization)}, ${s(o.role)}`]));
-    const openReminder = new Map(reminders.filter((r) => !r.done_at && !r.deleted_at).map((r) => [r.id, r]));
+    const openReminder = new Map([...reminders].filter(([, r]) => !r.done_at && !r.deleted_at));
 
     const rows = [...list]
       .sort((a, b) => foldText(a.name).localeCompare(foldText(b.name)) || a.id.localeCompare(b.id))

@@ -2,7 +2,7 @@
 
 **SQL** `supabase/migrations/20261224220000_contacts.sql`. **TypeScript** `lib/contacts/`.
 **Checks** `scripts/check-contacts.mjs` (PGlite), `tests/db/contacts.sql` (prod, after the
-migration ships), `tests/unit/contacts.test.ts`. **Audit** [9f-audit.md](9f-audit.md).
+migration ships), `tests/unit/contacts.test.ts`. **Audit** [9f-audit.md](9f-audit.md). **Review (9F-06)** [9f-review.md](9f-review.md).
 
 Builds on the [opportunity contract](opportunity-contract.md) (§4 IDs, §8 scoping). That file's
 §1 lists Contacts as "9E"; in the current plan **Contacts is 9F**.

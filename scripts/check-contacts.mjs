@@ -285,6 +285,47 @@ await check("remove with no open follow-up writes one action", async () => {
   return [out.action_ids.length === 1, JSON.stringify(out)];
 });
 
+// ---- 9F-06: alongside the jobs' own next actions ----
+await check("a contact's follow-up writes never touch a job's next action, and the job's never touch the contact's", async () => {
+  const jobRem = (await r(ME, "public.add_reminder('Send portfolio', '2027-01-02', $1)", [TODAY])).row;
+  await one(ME, "select public.extension_link_job('application', $1, null, $2, 'manual')", [applied.id, jobRem.id]);
+  const job = async () => JSON.stringify([await one(ME, "select * from public.applications where id = $1", [applied.id]), await reminder(ME, jobRem.id)]);
+  const before = await job();
+  const kim = (await add(ME, "Kim Park", { organization: "Globex" })).row;
+  await r(ME, "public.link_contact_opportunity($1, $2)", [kim.id, applied.id]);
+  const set1 = await r(ME, "public.set_contact_follow_up($1, 'Ask Kim about the team', '2027-01-03', $2)", [kim.id, TODAY]);
+  await r(ME, "public.update_reminder($1, 'Ask Kim about the team lead', '2027-01-05')", [set1.reminder.id]);
+  await r(ME, "public.complete_reminder($1)", [set1.reminder.id]);
+  const set2 = await r(ME, "public.set_contact_follow_up($1, 'Thank Kim', null, $2)", [kim.id, TODAY]);
+  const cleared = await r(ME, "public.clear_contact_follow_up($1)", [kim.id]);
+  await undoAll(ME, cleared);
+  const removed = await r(ME, "public.remove_contact($1)", [kim.id]);
+  await undoAll(ME, removed);
+  const afterContactWrites = await job();
+  const kimBefore = JSON.stringify(await contact(ME, kim.id));
+  const jobDone = await r(ME, "public.complete_reminder($1)", [jobRem.id]);
+  const kimOpen = (await nextAction(ME, kim.id))?.id === set2.reminder.id;
+  const kimAfter = JSON.stringify(await contact(ME, kim.id));
+  return [before === afterContactWrites && jobDone.status === "saved" && kimOpen && kimBefore === kimAfter,
+    JSON.stringify({ same: before === afterContactWrites, kimOpen })];
+});
+
+await check("two saved roles one application absorbed are one job: linking from the second is already_linked", async () => {
+  const a = (await r(ME, "public.add_application_reminder('Umbrella', 'Analyst', '2026-12-01')")).row;
+  // add_application_reminder refuses a second open one, so the second is inserted directly.
+  const b = await one(ME, "insert into public.application_reminders (noted_date, company, position) values ('2026-12-02', 'Umbrella', 'Analyst') returning *");
+  const app = (await r(ME, "public.save_application('Umbrella', 'Analyst', '2026-12-10', 'Applied', null)")).row;
+  const ids = await one(ME, "select public.opportunity_id($1) a, public.opportunity_id($2) b, public.opportunity_id($3) app", [a.id, b.id, app.id]);
+  const lee = (await add(ME, "Lee")).row;
+  const first = await r(ME, "public.link_contact_opportunity($1, $2)", [lee.id, a.id]);
+  const second = await r(ME, "public.link_contact_opportunity($1, $2)", [lee.id, b.id]);
+  const third = await r(ME, "public.link_contact_opportunity($1, $2)", [lee.id, app.id]);
+  const listed = await as(ME, "select * from public.list_opportunity_contacts($1)", [app.id]);
+  const rows = (await one(ME, "select count(*)::int as n from public.contact_opportunities where contact_id = $1", [lee.id])).n;
+  return [ids.a === ids.b && ids.b === ids.app && first.status === "saved" && second.status === "already_linked" && third.status === "already_linked"
+    && listed.length === 1 && rows === 1, JSON.stringify({ ids, first: first.status, second: second.status, third: third.status, rows })];
+});
+
 // ---- Isolation ----
 await check("another user can't read any contact row", async () => {
   const n = await one(OTHER, `select (select count(*) from public.contacts)::int as c, (select count(*) from public.contact_opportunities)::int as l,

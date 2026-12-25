@@ -8,7 +8,7 @@ import { rowsOrThrow } from "./rowsOrThrow";
 const s = (v: unknown) => (v == null ? "" : String(v));
 
 export const prep = defineExport({
-  key: "prep", label: "Preparation", group: "Recruiting", order: "newest first",
+  key: "prep", label: "Preparation", group: "Recruiting", order: "newest first", archive: "prep",
   load: async () => {
     const db = createClient();
     const [types, entries, jobs] = await Promise.all([

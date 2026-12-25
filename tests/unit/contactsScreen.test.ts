@@ -131,9 +131,9 @@ describe("linked jobs", () => {
 });
 
 describe("the Contacts card", () => {
-  it("follows Applications, sits in Recruiting just before Resume, and opens inside a group", () => {
+  it("has its own switch, sits in Recruiting just before Resume, and opens inside a group", () => {
     const ids = GROUPABLE_CARDS.map((c) => c.id as string);
-    expect(GROUPABLE_CARDS.find((c) => c.id === "contacts")).toMatchObject({ follows: "applications", href: "/tabs/contacts" });
+    expect(GROUPABLE_CARDS.find((c) => c.id === "contacts")).toMatchObject({ tab: "contacts", href: "/tabs/contacts" });
     expect(ids.indexOf("contacts")).toBe(ids.indexOf("resume") - 1);
     const recruiting = SEEDS.find((g) => g.name === "Recruiting")!.members;
     expect(recruiting.indexOf("contacts")).toBe(recruiting.indexOf("resume") - 1);

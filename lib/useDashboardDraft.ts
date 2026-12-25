@@ -19,6 +19,7 @@ import type { TrackerGroup } from "./trackerGroup";
 import { ungroupDraftGroup } from "./ungroupDraftGroup";
 import { useDashboardOrder } from "./useDashboardOrder";
 import type { GroupValues } from "./useGroupActions";
+import { withoutUnknownTab } from "./withoutUnknownTab";
 
 /**
  * One dashboard edit session. `edit()` copies the saved layout (order, groups, stat picks, archived
@@ -83,8 +84,14 @@ export function useDashboardDraft({ groups, groupsFresh, reloadGroups, archived,
     setSaving(true);
     setError(false);
     try {
-      const { error } = await createClient().rpc("save_dashboard_layout", args);
-      if (error) throw error;
+      let sent = args;
+      for (;;) {
+        const { error } = await createClient().rpc("save_dashboard_layout", sent);
+        if (!error) break;
+        const retry = withoutUnknownTab(sent, error.message);
+        if (!retry) throw error;
+        sent = retry;
+      }
       replaceOrder(session.draft.order);
       if (session.draft.homeCards) replaceHomeCards(session.draft.homeCards);
       // Shown from the draft until the saved groups and archive are read back, so nothing flickers.

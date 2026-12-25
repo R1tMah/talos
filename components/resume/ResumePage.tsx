@@ -5,6 +5,7 @@ import { useCallback, type SyntheticEvent } from "react";
 import { DocumentLibrary } from "@/components/documents/library/DocumentLibrary";
 import { IconChevron } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
+import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { ScreenHeader, SectionTitle } from "@/components/ui";
 import { loadDocumentLibrary } from "@/lib/documents/loadDocumentLibrary";
 import { useDocumentLoad } from "@/lib/documents/useDocumentLoad";
@@ -42,7 +43,8 @@ export function ResumePage({ documentsOpen }: { documentsOpen: boolean }) {
 
   return (
     <main className="screen">
-      <ScreenHeader title="Resume" back="/tabs" />
+      <ScreenHeader title="Resume" back="/tabs" right={<ArchiveButton tab="resume" />} />
+      <ArchivedBar tab="resume" />
 
       <details className={s.compartment} open={documentsOpen} onToggle={onToggle}>
         <summary className={`card ${s.row}`}>

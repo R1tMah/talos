@@ -552,7 +552,7 @@
   color: var(--text-2);
 }
 
-/* Career setup: a heading per question, and modules that come with Applications, ticked but fixed. */
+/* Career setup: a heading per question, and Applications, ticked but fixed. */
 .ob-question {
   margin: var(--s-2) 0 0;
   font-size: var(--t-md);

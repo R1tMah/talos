@@ -68,8 +68,8 @@ describe("The Resume tab", () => {
     expect(RESUME_SECTIONS.map((s) => s.tab)).toEqual(["base", "bank", "templates", "files"]);
   });
 
-  it("is one card, always on: not archivable; each tool has its page under the Resume page", () => {
-    expect(ARCHIVABLE.map((t) => t.key as string)).not.toContain("resume");
+  it("is one card with its own switch; each tool has its page under the Resume page", () => {
+    expect(ARCHIVABLE.find((t) => t.key === "resume")?.href).toBe("/tabs/resume");
     expect(groupableCard("resume")?.href).toBe("/tabs/resume");
     for (const section of RESUME_SECTIONS) {
       expect(section.href.startsWith("/tabs/resume/")).toBe(true);

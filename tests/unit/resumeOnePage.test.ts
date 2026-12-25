@@ -40,7 +40,7 @@ const group = (id: string, memberIds: string[], rows: TrackerGroup["rows"] = {})
 describe("old card ids read as the Resume card", () => {
   it("none of the old cards exists any more, and Resume does", () => {
     for (const id of OLD) expect(groupableCard(id), id).toBeUndefined();
-    expect(groupableCard("resume")).toMatchObject({ title: "Resume", follows: "applications", href: "/tabs/resume" });
+    expect(groupableCard("resume")).toMatchObject({ title: "Resume", tab: "resume", href: "/tabs/resume" });
   });
 
   it("an order: each old card becomes Resume, once, where the first of them was; markers follow", () => {

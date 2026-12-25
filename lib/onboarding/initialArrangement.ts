@@ -20,7 +20,7 @@ import { arrangeRecruiting } from "./arrangeRecruiting";
  * one card alone, or when everything it shows is the user's own picks from different trackers (Weight
  * with Weight and Lifts on). A group whose shown cards all come from one tracker stays, so a tracker's
  * own cards are never split (Food log, Saved meals and Foods are all Nutrition), and so does one holding
- * cards that aren't picks, such as Recruiting's resume cards or the letters, which would otherwise
+ * cards that aren't picks, such as the letters, which would otherwise
  * crowd a short dashboard with cards nobody asked for.
  *
  * With Career picked in onboarding (`career`, its setup's answers) and Applications on, Recruiting
@@ -53,7 +53,7 @@ export function initialArrangement(draft: DashboardDraft, among: readonly string
     .filter((g) => g !== recruiting && seeded(g) && apart(g))
     .reduce((d, g) => ungroupDraftGroup(d, g.id, customJournalIds), draft);
   return recruiting && career
-    ? arrangeRecruiting(arranged, recruiting, career, careerFocused(picks, career), shown, customJournalIds)
+    ? arrangeRecruiting(arranged, recruiting, careerFocused(picks), shown, customJournalIds)
     : arranged;
 }
 

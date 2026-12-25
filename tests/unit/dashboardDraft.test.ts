@@ -129,7 +129,8 @@ it("restores a hidden tracker as it was, on its own in either section, or into a
   const archived = setDraftArchived(start, "nutrition", true);
   expect(unarchiveGroupChoices("nutrition", archived.groups).map((g) => g.name)).toEqual(["Body", "Gym"]);
   expect(unarchiveGroupChoices("weight", archived.groups).map((g) => g.name)).toEqual(["Gym"]);
-  expect(unarchiveGroupChoices("resume", archived.groups)).toEqual([]);
+  expect(unarchiveGroupChoices("talos", archived.groups)).toEqual([]);
+  expect(unarchiveGroupChoices("resume", archived.groups).map((g) => g.name)).toEqual(["Body", "Gym"]);
 
   // Into a group: all three Nutrition cards, at its end, in one save that also unarchives.
   const joined = restoreDraftTab(archived, "nutrition", { group: A });

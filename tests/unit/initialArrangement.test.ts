@@ -79,10 +79,12 @@ describe("initialArrangement", () => {
     expect(groupOf(d, "weight")).toBeNull();
   });
 
-  it("few trackers: a group holding cards nobody picked stays (Recruiting's Resume card, the letters)", () => {
+  it("few trackers: a group holding cards nobody picked stays (the letters); Recruiting's picks come apart", () => {
     const d = arranged(startingPicks([], ["job"]));
-    expect(names(d)).toEqual(expect.arrayContaining(["Recruiting", "Future Letters"]));
-    expect(groupOf(d, "applications")).not.toBeNull();
+    expect(names(d)).toContain("Future Letters");
+    expect(names(d)).not.toContain("Recruiting");
+    expect(groupOf(d, "applications")).toBeNull();
+    expect(groupOf(d, "callbacks")).toBeNull();
   });
 
   it("Health & fitness only: no Recruiting group on Home, not even the Resume card", () => {
@@ -92,11 +94,24 @@ describe("initialArrangement", () => {
     expect(groupCardShown("resume", new Set(d.archived), false)).toBe(false);
   });
 
-  it("Applications on: Recruiting keeps the Resume card beside it", () => {
+  it("Applications on: Resume, Preparation and Contacts show only when picked, each its own switch", () => {
     const d = arranged(startingPicks([], ["job"]));
-    const recruiting = d.groups.find((g) => g.name === "Recruiting")!;
-    expect(recruiting.memberIds).toEqual(expect.arrayContaining(["applications", "resume"]));
-    expect(groupCardShown("resume", new Set(d.archived), false)).toBe(true);
+    for (const card of ["prep", "contacts", "resume"]) {
+      expect(d.archived, card).toContain(card);
+      expect(groupCardShown(card, new Set(d.archived), false), card).toBe(false);
+    }
+    const picked = arranged([...startingPicks([], ["job"]), "resume"]);
+    expect(groupCardShown("resume", new Set(picked.archived), false)).toBe(true);
+    expect(groupCardShown("prep", new Set(picked.archived), false)).toBe(false);
+  });
+
+  it("Applications off: Contacts and Preparation still show when picked", () => {
+    const d = arranged(["weight", "contacts", "prep"]);
+    expect(d.archived).toContain("applications");
+    expect(groupCardShown("applications", new Set(d.archived), false)).toBe(false);
+    expect(groupCardShown("contacts", new Set(d.archived), false)).toBe(true);
+    expect(groupCardShown("prep", new Set(d.archived), false)).toBe(true);
+    expect(groupCardShown("resume", new Set(d.archived), false)).toBe(false);
   });
 
   // Journals counts every journal's entries, so it follows Personal: without Personal life it would
@@ -190,13 +205,14 @@ describe("initialArrangement with the Career setup", () => {
   const recruitingOf = (d: DashboardDraft) => d.groups.find((g) => g.name === "Recruiting");
   const all = { track: "general" as const, modules: ["applications", "callbacks", "prep", "contacts", "resume"] };
 
-  it("focused, skipped or general: Applications and Callbacks get their own cards; unpicked cards wait in Once in a while", () => {
+  it("focused, skipped or general: Applications and Callbacks get their own cards; unpicked modules are switched off", () => {
     const d = withCareer(DEFAULT_CAREER_SETUP, ["job"]);
     expect(recruitingOf(d)).toBeUndefined();
     expect(sections(d).main).toEqual(expect.arrayContaining(["applications", "callbacks"]));
     for (const card of ["prep", "contacts", "resume"]) {
       expect(groupOf(d, card), card).toBeNull();
-      expect(sections(d).once, card).toContain(card);
+      expect(d.archived, card).toContain(card);
+      expect(groupCardShown(card, new Set(d.archived), false), card).toBe(false);
     }
     // Nothing technical on Home.
     for (const card of ["leetcode", "sysdesign", "aiassisted"]) expect(groupCardShown(card, new Set(d.archived), false), card).toBe(false);
@@ -216,12 +232,14 @@ describe("initialArrangement with the Career setup", () => {
     }
   });
 
-  it("broad: one compact Recruiting group of what was picked, the rest in Once in a while", () => {
+  it("broad: one compact Recruiting group showing what was picked, the rest switched off", () => {
     const career = { track: "general" as const, modules: ["applications", "callbacks", "contacts"] };
     const d = withCareer(career, ["job", "shape", "journal"]);
-    expect(recruitingOf(d)?.memberIds).toEqual(["applications", "callbacks", "leetcode", "sysdesign", "aiassisted", "contacts"]);
-    expect(sections(d).main).toContain(groupCardId(recruitingOf(d)!.id));
-    expect(sections(d).once).toEqual(expect.arrayContaining(["prep", "resume"]));
+    const recruiting = recruitingOf(d)!;
+    expect(recruiting.memberIds.filter((m) => groupCardShown(m, new Set(d.archived), false))).toEqual(["applications", "callbacks", "contacts"]);
+    expect(sections(d).main).toContain(groupCardId(recruiting.id));
+    expect(d.archived).toEqual(expect.arrayContaining(["prep", "resume"]));
+    expect(sections(d).once).not.toEqual(expect.arrayContaining(["prep"]));
     // The other areas follow the usual rules: Weight and Lifts apart, Nutrition kept whole.
     expect(groupOf(d, "weight")).toBeNull();
     expect(d.groups.find((g) => g.name === "Nutrition")?.memberIds).toEqual(["nutrition", "meals", "foods"]);

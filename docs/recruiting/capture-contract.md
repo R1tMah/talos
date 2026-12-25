@@ -22,8 +22,10 @@ interface Capture {
   location: string;        // trimmed, ≤200, '' for none           → opportunity_details.location
   employmentType: string;  // trimmed, ≤100, '' for none           → opportunity_details.employment_type
   source: CaptureSource;   // manual | csv | extension | chat | mcp | inbox
-  documentRef: DocumentRef | null; // 9G-05; null in v1 for every path
+  documentRef: DocumentRef | null; // 9G-05: a library version for this job, or null
 }
+
+type DocumentRef = { kind: 'document_version'; id: string }; // document_versions.id
 ```
 
 `normalizeCapture(raw, source)` is the only way to make one: it returns `{ ok: true, capture }`
@@ -31,9 +33,37 @@ or `{ ok: false, field, error }` with the first problem, in profession-neutral w
 ("Organization is required.", "Role is required."). Paths keep their own *extra* fields (the
 applied date and status, a reminder date, a note) outside the capture.
 
+### 1.1 `documentRef` (9G-05)
+
+A capture may name **the exact library version** meant for the job
+([document-library-contract.md](document-library-contract.md) §1):
+
+- **Shape.** `{ kind: 'document_version', id: <document_versions.id> }`, checked by
+  `documentRefOf` inside `normalizeCapture`: absent is `null`; any other kind, a non-UUID id or a
+  non-object refuses the capture (`field: 'documentRef'`, "That document isn't one from your
+  library."). It is never dropped silently. The placeholder kinds `library_document` and
+  `resume_pdf` of the first draft were never produced and are refused.
+- **Linking.** Only after the job is saved, with `link_document_version` through
+  `documentRefLink(ref, job)`: the job's own record id (application, else to-apply row; either
+  resolves to the opportunity), use **submitted** once applied and **intended** while saved,
+  unless the user chose. The snapshot is the database's (9C §1). Whether the version is the
+  user's and live is the database's answer (`not_found`), never assumed by a path.
+- **Separate from the job.** Linking is its own write with its own Undo. A failed link never
+  undoes or blocks the job's save; the path says which jobs didn't get it.
+- **Adds only.** Linking never removes a job's other documents. Replacing the one of a kind is
+  the job page's question ("Replace or keep both?"). Linking a version already on the job changes
+  nothing (or only its use).
+- **Who fills it.** In v1 no capture path does (every one returns `null`); the job page's
+  Documents section and the library's **Use for jobs** (one version to any number of selected
+  jobs, `linkVersionToJobs`, one Undo) link existing jobs by the same rule.
+- **Not a document reference:** the extension's resume hand-off (§6). Its PDF arrives as bytes
+  after the save and lands in the job's Resume files (`application_resumes`, `attach_resume_pdf`),
+  exactly as before; the library lists it under "Files already on your applications", from where it
+  can be copied in.
+
 | Path | Fields it fills | Saved by |
 |---|---|---|
-| Manual (Add opportunity) | all but `documentRef` | `add_job` + `set_opportunity_details` (+ note) |
+| Manual (Add opportunity) | all but `documentRef` (`null`) | `add_job` + `set_opportunity_details` (+ note) |
 | Link | same sheet, `url` alone is enough to start; employer and role still typed | same |
 | CSV | `employer`, `role`, `url` | `import_applications` |
 | Extension capture | `employer`, `role`, `url`, `description`, `location`, `employmentType` (from 0.4.0) | `extension_*` + `set_opportunity_details` (tool `extension`) |
@@ -102,10 +132,30 @@ card, MCP `undo_last`, the inbox's `apply_inbox_update` actions.
 
 | | May | May not |
 |---|---|---|
-| Extension | Read the active tab once, on click; prefill; save what the user approved; attach the next Overleaf PDF within 2 h of a save (9G-05 generalizes) | Read pages in the background, read LinkedIn, scrape behind a login, add permissions, auto-apply, change a status by itself |
+| Extension | Read the active tab once, on click; prefill; save what the user approved; with **Attach resumes** on, attach the next PDF downloaded within 2 h of a save (§6.1) | Read pages in the background, read LinkedIn, scrape behind a login, add permissions, auto-apply, change a status by itself |
 | Chat / MCP | Save what the user said, after their confirmation | Invent values not in the user's words, auto-apply, send messages |
 | Inbox | Propose an update from an email | Change a status or create an application without a tap; act on an uncertain label; send mail |
 | All | — | Read journals or Season writing, put them in AI context, or require AI for manual/CSV/extension capture |
+
+### 6.1 Extension resume hand-off (0.4.2)
+
+- **Setting** `resumeWatch` in the extension's storage, chosen in its Options: `off` (default for a
+  new install), `overleaf` (the 0.4.0 behavior), `any`. An install **updated** from before 0.4.2
+  has no setting and is set to `overleaf` once (`modeOnInstall`), so it keeps attaching as it did.
+- **Off** reads no download. **Overleaf** looks only at Overleaf PDFs (`overleafPdfUrl`, unchanged)
+  and re-fetches them with the Overleaf sign-in. **Any** also takes a finished PDF download from
+  any http(s) address and re-fetches it with `credentials: 'omit'` (no cookies to that site, no new
+  permission: a site that doesn't allow it is refused by the browser). A PDF with no fetchable
+  address (made in the page as `blob:`/`data:`, a `file:`) or a site that refuses is **not
+  attached**: the notification says so with **Open in TALOS** (the job's page, where it can be
+  attached by hand), and the job keeps waiting.
+- **Unchanged:** 2-hour window from the save, one PDF per save (used up before sending), ≤5 MB,
+  `%PDF-` checked on both sides, the same `POST /api/extension/resume?kind=&id=` request with the
+  raw bytes, the same answers, Undo from the notification (`extension_undo`), the same stable ids
+  (`row.kind`/`row.id`, `resumeTarget`). Server code is untouched, so 0.3.1 and 0.4.0 attach as
+  before.
+- Notification buttons store either the bare Undo action id (as before) or `{ open: <TALOS page> }`
+  in session storage.
 
 ## 7. Versioning
 
@@ -115,7 +165,10 @@ card, MCP `undo_last`, the inbox's `apply_inbox_update` actions.
   (`/api/extension/v2/…`) while v1 keeps answering. v1 adds: request `location`,
   `employment_type`; response `match: 'exact'|'possible'` on `exists`, `details:
   'saved'|'not_saved'` on a save that carried location or type.
+- **Extension storage**: v1 adds `resumeWatch` (0.4.2); `base`, `token`, `resumeTarget` keep their
+  shapes.
 - **MCP tools**: names and arguments are kept; new arguments optional; receipts gain keys only.
+  9G-05 changes no MCP tool; none reads job documents or the library (9C §8).
 - **SQL**: functions old prod code calls keep their signatures (expand, then contract later).
 
 ## 8. Data and migrations
@@ -132,7 +185,7 @@ current code but is no longer called by the app.
 | **9G-01/03/07** (this) | §§1–8, `lib/capture/**`, the manual, CSV and extension paths' use of it, extension extraction, the contract tests |
 | **9G-02** | Extension setup from Recruiting/Settings; link capture and manual entry polish without integrations |
 | **9G-04** | Chat and inbox through `normalizeCapture` + `findCaptureDuplicates`, their review screens, removing the "SWE" role default (needs owner's say for MCP), neutral inbox query |
-| **9G-05** | `documentRef`: resume files attached to selected opportunities beyond Overleaf, keeping the 2-hour window and Undo |
+| **9G-05** | §1.1 `documentRef`, §6.1 the extension's resume hand-off, the library's Use for jobs |
 | **9G-06** | No-AI mode, budgets, scoped tokens, RLS across all of the above |
 
 ## 10. Touched in wave 1
@@ -155,3 +208,20 @@ current code but is no longer called by the app.
   version. No permission changes.
 - Tests: `tests/unit/captureContract.test.ts` (new), `findCaptureDuplicates.test.ts` (moved),
   `extensionServer.test.ts`, `extension.test.ts`, `applicationsImport.test.ts`, `jobFlow.test.ts`.
+
+## 11. Touched in wave 2: 9G-05 (attach)
+
+- `lib/capture/`: `DocumentRef` (now `document_version` only), `documentRefOf` (new),
+  `documentRefLink` (new), `normalizeCapture` (accepts and checks `documentRef`).
+- `lib/documents/`: `AttachJob`, `attachJobsFrom`, `attachJobRows`, `loadAttachJobs`,
+  `linkVersionToJobs` (new); `versionActions` gains `use-for-jobs` (not on archived versions).
+- `components/documents/library/`: `UseForJobsSheet` (new), `VersionItem` (Use for jobs button),
+  `DocumentPage`, `library.module.css`.
+- Extension 0.4.2: `resumeWatch.js` (`RESUME_MODES`, `resumeMode`, `modeOnInstall`,
+  `resumeSource`, `resumeNote`, `jobPageUrl`, `notificationAction`), `background.js`,
+  `options.{html,js}` (Attach resumes), `popup.js` (note per setting), `manifest.json` (version,
+  description). No permission changes.
+- No migration, no server or MCP change.
+- Tests: `captureContract.test.ts` (document references; the resume request from 0.3.1/0.4.0/0.4.2),
+  `extensionResume.test.ts` (the setting), `extension.test.ts` (what the worker fetches, cookies),
+  `documentLibraryScreen.test.ts` (jobs offered, actions).

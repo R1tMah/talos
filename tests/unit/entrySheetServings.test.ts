@@ -20,7 +20,7 @@ const button = (label: string) =>
 it("changes servings in the opened entry and saves them", async () => {
   const row: LogEntry = {
     id: "e1", date: "2026-12-20", time: "12:00", name: "Rice", cal: 200, p: 4,
-    source: "food", portions: 1, unit: "cup",
+    source: "saved_meal", portions: 1, unit: "cup",
   };
   const { container, onSavePortions, done } = await render(row);
   try {

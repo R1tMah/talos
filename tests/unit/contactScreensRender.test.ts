@@ -21,6 +21,7 @@ vi.mock("@/lib/contacts/loadContacts", () => ({ loadContacts: loads.list }));
 vi.mock("@/lib/contacts/loadContact", () => ({ loadContact: loads.one }));
 vi.mock("@/lib/undo", () => ({ useDataChanged: () => {}, showToast: () => {}, announceWrite: () => {}, dataChanged: () => {} }));
 vi.mock("@/components/ExportButton", () => ({ ExportButton: () => null }));
+vi.mock("@/lib/archivedTabs", () => ({ useArchivedTabs: () => ({ archived: new Set() }), setTabArchived: vi.fn() }));
 vi.mock("@/lib/date", async (orig) => ({ ...(await orig<typeof import("@/lib/date")>()), logicalToday: () => "2026-12-24" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace() {} }) }));
 vi.mock("next/link", async () => {

@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-25 (after the fold design merge for Settings) from
+it. Last updated 2026-12-25 (after the swipe-row Delete flash fix) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -36,7 +36,7 @@ letters are the ones to use.
   interviews and preparation log, 9F's contacts, and their reviews. It has three migrations
   (resume bases, interview events and preparation log, contacts). Ship only when you say so.
   (?) Whether you've tested it on staging.
-- **On `prestaging`, waiting for you to promote it** (no migrations): Resume tools and Resume
+- **On `prestaging`, waiting for you to promote it** (no migrations): a fast scroll no longer flashes the red Delete square behind journal entries and other swipe rows; Resume tools and Resume
   files as folds, then every job page section as a fold with a one-line summary; the contact
   page, the interview page's job sections, the Preparation, Recruiting overview and Callbacks
   period summaries and LeetCode's breakdown as folds; Finances' bank Connections and Saved

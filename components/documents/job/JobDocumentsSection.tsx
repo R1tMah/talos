@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { ConfirmSheet } from "@/components/ConfirmSheet";
-import { IconPlus } from "@/components/Icons";
+import { Disclosure } from "@/components/Disclosure";
+import { IconFolder, IconPlus } from "@/components/Icons";
 import { LoadFailed } from "@/components/LoadFailed";
 import { Tag } from "@/components/ui";
 import { announceDocumentWrite } from "@/lib/documents/announceDocumentWrite";
@@ -12,6 +13,7 @@ import { documentWriteError } from "@/lib/documents/documentWriteError";
 import type { OpportunityDocument } from "@/lib/documents/LibraryDocument";
 import { libraryNote } from "@/lib/documents/libraryNote";
 import { linkedDocumentText } from "@/lib/documents/linkedDocumentText";
+import { documentsSummary } from "@/lib/jobFolds/documentsSummary";
 import { ChangeVersionSheet } from "./ChangeVersionSheet";
 import { DocumentPickerSheet } from "./DocumentPickerSheet";
 import { openDocumentFile } from "./openDocumentFile";
@@ -70,76 +72,76 @@ export function JobDocumentsSection({ job }: { job: { kind: "application" | "rem
   };
 
   return (
-    <section className={`card pad ${s.section}`} aria-label="Documents">
-      <div className={s.head}>
-        <span className="label">Documents</span>
-        {state === "ready" && (
-          <button type="button" className="btn btn-sm" onClick={() => (setError(null), setPicking(true))}>
-            <IconPlus size={14} /> Add document
-          </button>
-        )}
-      </div>
-
-      {state === "failed" ? (
-        <LoadFailed message="Couldn’t load this job’s documents." onRetry={reload} />
-      ) : links.length === 0 ? (
-        <p className={s.note}>No documents chosen yet. Pick the resume, cover letter or other document from your library that you’re sending. For a file only this job needs, use Attachments.</p>
-      ) : (
-        <div>
-          {links.map((l) => {
-            const t = linkedDocumentText(l);
-            const note = libraryNote(l, library);
-            const expanded = open === l.id;
-            return (
-              <div key={l.id} className={s.attachItem}>
-                <div className={s.fileRow}>
-                  {l.format === "link" && l.url ? (
-                    <a className={s.fileOpen} href={l.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
-                      <span className={s.fileName}>{t.name}</span>
-                      <span className={s.meta}>{t.kind} · {t.detail}</span>
-                    </a>
-                  ) : (
-                    <button type="button" className={s.fileOpen} disabled={!l.path} aria-label={`Open ${t.name}`} onClick={() => view(l)}>
-                      <span className={s.fileName}>{t.name}</span>
-                      <span className={s.meta}>{t.kind} · {t.detail}</span>
-                    </button>
-                  )}
-                  <Tag tone={l.use === "submitted" ? "tag-1" : "tag-outline"}>{t.marker}</Tag>
-                  <button type="button" className="btn btn-ghost btn-sm" aria-expanded={expanded} aria-label={`Options for ${t.name}`} onClick={() => setOpen(expanded ? null : l.id)}>
-                    {expanded ? "Done" : "Options"}
-                  </button>
-                </div>
-                {note && <p className={s.note}>{note}</p>}
-                {expanded && (
-                  <div className={s.actions} style={{ paddingBottom: "var(--s-2)" }}>
-                    <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setUse(l)}>
-                      {l.use === "submitted" ? "Back to intended" : "Mark submitted"}
-                    </button>
-                    <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => (setError(null), setChanging(l))}>
-                      Change version
-                    </button>
-                    {l.format === "file" && l.path && (
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => view(l, true)}>
-                        Download
+    <>
+      <Disclosure icon={<IconFolder size={18} />} title="Documents" label="Documents"
+        summary={state === "failed" ? "Couldn’t load" : documentsSummary(links)}>
+        {state === "failed" ? (
+          <LoadFailed message="Couldn’t load this job’s documents." onRetry={reload} />
+        ) : links.length > 0 && (
+          <div>
+            {links.map((l) => {
+              const t = linkedDocumentText(l);
+              const note = libraryNote(l, library);
+              const expanded = open === l.id;
+              return (
+                <div key={l.id} className={s.attachItem}>
+                  <div className={s.fileRow}>
+                    {l.format === "link" && l.url ? (
+                      <a className={s.fileOpen} href={l.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
+                        <span className={s.fileName}>{t.name}</span>
+                        <span className={s.meta}>{t.kind} · {t.detail}</span>
+                      </a>
+                    ) : (
+                      <button type="button" className={s.fileOpen} disabled={!l.path} aria-label={`Open ${t.name}`} onClick={() => view(l)}>
+                        <span className={s.fileName}>{t.name}</span>
+                        <span className={s.meta}>{t.kind} · {t.detail}</span>
                       </button>
                     )}
-                    <button type="button" className="btn btn-ghost btn-sm" style={{ color: "var(--danger)" }} disabled={busy} onClick={() => setRemoving(l)}>
-                      Remove from job
+                    <Tag tone={l.use === "submitted" ? "tag-1" : "tag-outline"}>{t.marker}</Tag>
+                    <button type="button" className="btn btn-ghost btn-sm" aria-expanded={expanded} aria-label={`Options for ${t.name}`} onClick={() => setOpen(expanded ? null : l.id)}>
+                      {expanded ? "Done" : "Options"}
                     </button>
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+                  {note && <p className={s.note}>{note}</p>}
+                  {expanded && (
+                    <div className={s.actions} style={{ paddingBottom: "var(--s-2)" }}>
+                      <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setUse(l)}>
+                        {l.use === "submitted" ? "Back to intended" : "Mark submitted"}
+                      </button>
+                      <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => (setError(null), setChanging(l))}>
+                        Change version
+                      </button>
+                      {l.format === "file" && l.path && (
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => view(l, true)}>
+                          Download
+                        </button>
+                      )}
+                      <button type="button" className="btn btn-ghost btn-sm" style={{ color: "var(--danger)" }} disabled={busy} onClick={() => setRemoving(l)}>
+                        Remove from job
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
 
-      {error && (
-        <p className={s.error} role="alert">
-          {error}
-        </p>
-      )}
+        {error && (
+          <p className={s.error} role="alert">
+            {error}
+          </p>
+        )}
 
+        {state === "ready" && (
+          <div className={s.actions}>
+            <button type="button" className="btn btn-sm" onClick={() => (setError(null), setPicking(true))}>
+              <IconPlus size={14} /> Add document
+            </button>
+            {links.length === 0 && <span className={s.meta}>From your library. A file just for this job goes in Attachments.</span>}
+          </div>
+        )}
+      </Disclosure>
       {picking && (
         <DocumentPickerSheet
           recordId={job.id}
@@ -168,6 +170,6 @@ export function JobDocumentsSection({ job }: { job: { kind: "application" | "rem
           {removing.documentName} will no longer be listed on this job. Your library keeps the document and every version.
         </ConfirmSheet>
       )}
-    </section>
+    </>
   );
 }

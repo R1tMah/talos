@@ -1,8 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Disclosure } from "@/components/Disclosure";
 import { FullScreenEditor } from "@/components/Editor";
+import { IconText } from "@/components/Icons";
 import { fmtDay, toISO } from "@/lib/date";
+import { firstLine } from "@/lib/jobFolds/firstLine";
 import { resumeApi, type JobTarget } from "@/lib/resumeData";
 import s from "./resume.module.css";
 
@@ -96,10 +99,27 @@ const updated = (iso: string | null) => (iso ? `Updated ${fmtDay(toISO(new Date(
 
 /**
  * The Job description row: the saved text (collapsed after 6 lines) or a prompt to paste
- * one. Tapping it opens the editor, unless `readOnly` (the callback screen's sheet).
+ * one. Tapping it opens the editor, unless `readOnly` (the callback screen's sheet). `folded`
+ * puts it in a Disclosure (the job page) whose closed row shows the posting's first line.
  */
-export function JobDescriptionSection({ target, onEdit }: { target: JobTarget; onEdit?: () => void }) {
+export function JobDescriptionSection({ target, onEdit, folded = false }: { target: JobTarget; onEdit?: () => void; folded?: boolean }) {
   const has = target.jobDescription.trim() !== "";
+  const when = updated(target.jobDescriptionUpdatedAt);
+  if (folded) {
+    return (
+      <Disclosure icon={<IconText size={18} />} title="Job description" label="Job description" summary={has ? firstLine(target.jobDescription) : "None saved"}>
+        {has && <ClampedText text={target.jobDescription} onTap={onEdit} />}
+        {onEdit && (
+          <div className={s.actions}>
+            <button type="button" className="btn btn-sm" onClick={onEdit}>
+              {has ? "Edit" : "Paste"}
+            </button>
+            {has ? when && <span className={s.meta}>{when}</span> : <span className={s.meta}>Save the posting before it disappears</span>}
+          </div>
+        )}
+      </Disclosure>
+    );
+  }
   return (
     <section className={`card pad ${s.section}`} aria-label="Job description">
       <div className={s.head}>
@@ -113,7 +133,7 @@ export function JobDescriptionSection({ target, onEdit }: { target: JobTarget; o
       {has ? (
         <>
           <ClampedText text={target.jobDescription} onTap={onEdit} />
-          {updated(target.jobDescriptionUpdatedAt) && <span className={s.meta}>{updated(target.jobDescriptionUpdatedAt)}</span>}
+          {when && <span className={s.meta}>{when}</span>}
         </>
       ) : (
         <p className={s.note}>{onEdit ? "None saved yet. Paste the posting before it disappears." : "None saved."}</p>

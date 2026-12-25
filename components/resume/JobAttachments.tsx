@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Disclosure } from "@/components/Disclosure";
 import { IconPaperclip, IconPlus, IconX } from "@/components/Icons";
 import { fmtDay, toISO } from "@/lib/date";
+import { attachmentsSummary } from "@/lib/jobFolds/attachmentsSummary";
 import { ATTACHMENT_ACCEPT, attachmentPurgeWhat, linkHost, opensInBrowser, typeWord } from "@/lib/jobAttachments";
 import { attachmentsApi, useJobAttachments, type AttachmentOwner, type JobAttachment } from "@/lib/jobAttachmentsData";
 import { fmtBytes, reuseUpload } from "@/lib/resume";
@@ -99,9 +101,10 @@ function EditItem({ item: current, onDone }: { item: JobAttachment; onDone: () =
  * RTF, text; up to 10 MB each), and files dropped on the section are added too. "Note or
  * link" takes a pasted link or a typed note. Tap an item to open it; Edit renames it; X
  * removes it with Undo. A failed upload keeps the chosen file and offers Retry. `readOnly`
- * hides adding, editing and removing (the callback screen).
+ * hides adding, editing and removing (the callback screen). `folded` puts it in a Disclosure
+ * (the job page) with the counts on its closed row; dropping files on the closed row adds them too.
  */
-export function JobAttachmentsSection({ owner, readOnly = false }: { owner: AttachmentOwner; readOnly?: boolean }) {
+export function JobAttachmentsSection({ owner, readOnly = false, folded = false }: { owner: AttachmentOwner; readOnly?: boolean; folded?: boolean }) {
   const { data, state, reload } = useJobAttachments(owner);
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
@@ -204,118 +207,113 @@ export function JobAttachmentsSection({ owner, readOnly = false }: { owner: Atta
       };
 
   const busy = !!uploading;
-  return (
-    <section className={`card pad ${s.section} ${dragging ? s.dropping : ""}`} aria-label="Attachments" {...drop}>
-      <div className={s.head}>
-        <span className="label">Attachments</span>
-        {!readOnly && (
-          <span className={s.actions}>
-            <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => (setComposing((c) => !c), setErrors([]))}>
-              <IconPlus size={14} /> Note or link
-            </button>
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => input.current?.click()}>
-              {uploading ? (uploading.total > 1 ? `Uploading ${uploading.done + 1} of ${uploading.total}…` : "Uploading…") : (
+  const controls = !readOnly && (
+    <>
+      <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => (setComposing((c) => !c), setErrors([]))}>
+        <IconPlus size={14} /> Note or link
+      </button>
+      <button type="button" className="btn btn-sm" disabled={busy} onClick={() => input.current?.click()}>
+        {uploading ? (uploading.total > 1 ? `Uploading ${uploading.done + 1} of ${uploading.total}…` : "Uploading…") : (
+          <>
+            <IconPaperclip size={14} /> Add file
+          </>
+        )}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept={ATTACHMENT_ACCEPT}
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = ""; // choosing the same file again still fires
+          addFiles(files);
+        }}
+      />
+    </>
+  );
+
+  const compose = composing && !readOnly && (
+    <form className={s.attachEdit} onSubmit={(e) => (e.preventDefault(), addInfo())}>
+      <textarea
+        className="input"
+        rows={3}
+        aria-label="Note or link"
+        placeholder="Paste a link, or type a note"
+        value={info}
+        maxLength={20000}
+        autoFocus
+        onChange={(e) => setInfo(e.target.value)}
+      />
+      <div className={s.actions}>
+        <button type="submit" className="btn btn-sm" disabled={saving || !info.trim()}>
+          {saving ? "Saving…" : "Add"}
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={() => (setComposing(false), setInfo(""))}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+
+  const items = data && data.length > 0 && (
+    <div>
+      {data.map((a) =>
+        editing === a.id ? (
+          <div key={a.id} className={s.fileRow}>
+            <EditItem item={a} onDone={() => (setEditing(null), reload())} />
+          </div>
+        ) : (
+          <div key={a.id} className={s.attachItem}>
+            <div className={s.fileRow}>
+              {a.kind === "link" && a.url ? (
+                <a className={s.fileOpen} href={a.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
+                  <span className={s.fileName}>{a.label}</span>
+                  <span className={s.meta}>{meta(a)}</span>
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className={s.fileOpen}
+                  aria-expanded={a.kind === "note" ? expanded === a.id : undefined}
+                  onClick={() => (a.kind === "note" ? setExpanded(expanded === a.id ? null : a.id) : open(a))}
+                >
+                  <span className={s.fileName}>{a.label}</span>
+                  <span className={s.meta}>{meta(a)}</span>
+                </button>
+              )}
+              {!readOnly && (
                 <>
-                  <IconPaperclip size={14} /> Add file
+                  <button type="button" className="btn btn-ghost btn-sm" aria-label={`Edit ${a.label}`} onClick={() => setEditing(a.id)}>
+                    Edit
+                  </button>
+                  <button type="button" className="icon-btn" aria-label={`Remove ${a.label}`} onClick={() => remove(a)}>
+                    <IconX size={16} />
+                  </button>
                 </>
               )}
-            </button>
-            <input
-              ref={input}
-              type="file"
-              accept={ATTACHMENT_ACCEPT}
-              multiple
-              hidden
-              onChange={(e) => {
-                const files = [...(e.target.files ?? [])];
-                e.target.value = ""; // choosing the same file again still fires
-                addFiles(files);
-              }}
-            />
-          </span>
-        )}
-      </div>
-
-      {composing && !readOnly && (
-        <form className={s.attachEdit} onSubmit={(e) => (e.preventDefault(), addInfo())}>
-          <textarea
-            className="input"
-            rows={3}
-            aria-label="Note or link"
-            placeholder="Paste a link, or type a note"
-            value={info}
-            maxLength={20000}
-            autoFocus
-            onChange={(e) => setInfo(e.target.value)}
-          />
-          <div className={s.actions}>
-            <button type="submit" className="btn btn-sm" disabled={saving || !info.trim()}>
-              {saving ? "Saving…" : "Add"}
-            </button>
-            <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={() => (setComposing(false), setInfo(""))}>
-              Cancel
-            </button>
+            </div>
+            {a.kind === "note" && (
+              <p className={`${s.clamp} ${s.attachNote} ${expanded === a.id ? "" : s.clamped}`}>{a.body}</p>
+            )}
           </div>
-        </form>
+        ),
       )}
+    </div>
+  );
 
-      {state === "failed" && !data ? (
-        <p className={s.error} role="alert">
-          Failed to load.{" "}
-          <button type="button" className="btn btn-sm" onClick={reload}>
-            Retry
-          </button>
-        </p>
-      ) : !data ? (
-        <p className={s.note}>Loading…</p>
-      ) : data.length === 0 ? (
-        <p className={s.note}>{readOnly ? "No attachments." : "Nothing attached yet. Add an interview packet, a photo, a note or a link."}</p>
-      ) : (
-        <div>
-          {data.map((a) =>
-            editing === a.id ? (
-              <div key={a.id} className={s.fileRow}>
-                <EditItem item={a} onDone={() => (setEditing(null), reload())} />
-              </div>
-            ) : (
-              <div key={a.id} className={s.attachItem}>
-                <div className={s.fileRow}>
-                  {a.kind === "link" && a.url ? (
-                    <a className={s.fileOpen} href={a.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none" }}>
-                      <span className={s.fileName}>{a.label}</span>
-                      <span className={s.meta}>{meta(a)}</span>
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      className={s.fileOpen}
-                      aria-expanded={a.kind === "note" ? expanded === a.id : undefined}
-                      onClick={() => (a.kind === "note" ? setExpanded(expanded === a.id ? null : a.id) : open(a))}
-                    >
-                      <span className={s.fileName}>{a.label}</span>
-                      <span className={s.meta}>{meta(a)}</span>
-                    </button>
-                  )}
-                  {!readOnly && (
-                    <>
-                      <button type="button" className="btn btn-ghost btn-sm" aria-label={`Edit ${a.label}`} onClick={() => setEditing(a.id)}>
-                        Edit
-                      </button>
-                      <button type="button" className="icon-btn" aria-label={`Remove ${a.label}`} onClick={() => remove(a)}>
-                        <IconX size={16} />
-                      </button>
-                    </>
-                  )}
-                </div>
-                {a.kind === "note" && (
-                  <p className={`${s.clamp} ${s.attachNote} ${expanded === a.id ? "" : s.clamped}`}>{a.body}</p>
-                )}
-              </div>
-            ),
-          )}
-        </div>
-      )}
+  const loadFailed = state === "failed" && !data && (
+    <p className={s.error} role="alert">
+      Failed to load.{" "}
+      <button type="button" className="btn btn-sm" onClick={reload}>
+        Retry
+      </button>
+    </p>
+  );
 
+  const problems = (
+    <>
       {errors.length > 0 && (
         <div className={s.actions} role="alert">
           {errors.map((m, i) => (
@@ -332,6 +330,40 @@ export function JobAttachmentsSection({ owner, readOnly = false }: { owner: Atta
           </button>
         </div>
       )}
+    </>
+  );
+
+  if (folded) {
+    const summary = data ? attachmentsSummary(data) : state === "failed" ? "Couldn’t load" : "Loading…";
+    return (
+      <Disclosure icon={<IconPaperclip size={18} />} title="Attachments" label="Attachments" summary={summary}
+        className={dragging ? s.dropping : undefined} {...drop}>
+        {loadFailed || items}
+        {problems}
+        {compose}
+        {controls && (
+          <div className={s.actions}>
+            {controls}
+            {data?.length === 0 && !compose && <span className={s.meta}>Files up to 10 MB each</span>}
+          </div>
+        )}
+      </Disclosure>
+    );
+  }
+
+  return (
+    <section className={`card pad ${s.section} ${dragging ? s.dropping : ""}`} aria-label="Attachments" {...drop}>
+      <div className={s.head}>
+        <span className="label">Attachments</span>
+        {controls && <span className={s.actions}>{controls}</span>}
+      </div>
+      {compose}
+      {loadFailed || (!data ? (
+        <p className={s.note}>Loading…</p>
+      ) : data.length === 0 ? (
+        <p className={s.note}>{readOnly ? "No attachments." : "Nothing attached yet. Add an interview packet, a photo, a note or a link."}</p>
+      ) : items)}
+      {problems}
     </section>
   );
 }

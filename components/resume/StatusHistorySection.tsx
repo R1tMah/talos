@@ -1,6 +1,9 @@
 "use client";
 
+import { Disclosure } from "@/components/Disclosure";
+import { IconClock } from "@/components/Icons";
 import { fmtFullDay, toISO } from "@/lib/date";
+import { statusHistorySummary } from "@/lib/jobFolds/statusHistorySummary";
 import type { HistoryEntry } from "@/lib/recruiting/statusHistory";
 import s from "./resume.module.css";
 
@@ -14,8 +17,7 @@ const line = (e: HistoryEntry) =>
 export function StatusHistorySection({ history }: { history: HistoryEntry[] }) {
   if (!history.length) return null;
   return (
-    <section className={`card pad ${s.section}`} aria-label="Status history">
-      <span className="label">Status history</span>
+    <Disclosure icon={<IconClock size={18} />} title="Status history" label="Status history" summary={statusHistorySummary(history)}>
       <ol className={s.list}>
         {history.map((e, i) => {
           const { date, text } = line(e);
@@ -27,6 +29,6 @@ export function StatusHistorySection({ history }: { history: HistoryEntry[] }) {
           );
         })}
       </ol>
-    </section>
+    </Disclosure>
   );
 }

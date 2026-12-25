@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { lastKnown } from "./lastKnown";
+import { mergeGroupCards } from "./mergeGroupCards";
 import { readGroupRows } from "./readGroupRows";
 import type { TrackerGroup } from "./trackerGroup";
 import { useDataChanged } from "./undo";
@@ -15,15 +16,15 @@ import { useLastKnownRead } from "./useLastKnownRead";
  * leave `cached` off, so they never start from old ones.
  */
 export function useTrackerGroupList({ cached = false }: { cached?: boolean } = {}) {
-  // Bump the version whenever TrackerGroup changes shape.
-  const [store] = useState(() => lastKnown<TrackerGroup[]>(cached ? "talos.cache.trackerGroups" : null, { version: 1 }));
+  // Bump the version whenever TrackerGroup changes shape. 2: merged cards (lib/MERGED_CARDS.ts) are read as their new card.
+  const [store] = useState(() => lastKnown<TrackerGroup[]>(cached ? "talos.cache.trackerGroups" : null, { version: 2 }));
   const { data: groups, failed, fresh, run } = useLastKnownRead(store);
 
   const reload = useCallback(() => run(async () => {
     const { data, error } = await createClient().from("tracker_groups")
       .select("id, name, icon, member_ids, rows").is("deleted_at", null).order("created_at");
     if (error) throw error;
-    return data.map((g) => ({ id: g.id, name: g.name, icon: g.icon, memberIds: g.member_ids, rows: readGroupRows(g.rows) }));
+    return mergeGroupCards(data.map((g) => ({ id: g.id, name: g.name, icon: g.icon, memberIds: g.member_ids, rows: readGroupRows(g.rows) })));
   }), [run]);
 
   useDataChanged(reload);

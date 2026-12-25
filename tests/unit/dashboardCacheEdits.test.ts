@@ -22,7 +22,7 @@ vi.mock("@/utils/supabase/client", () => ({
   },
 }));
 
-const entry = (data: unknown) => JSON.stringify({ v: 1, at: Date.now(), data });
+const entry = (data: unknown) => JSON.stringify({ v: 2, at: Date.now(), data });
 let open: () => void;
 let container: HTMLElement;
 let root: ReturnType<typeof createRoot>;

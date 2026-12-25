@@ -1,4 +1,6 @@
 import { createClient } from "@/utils/supabase/client";
+import { mergeCardIds } from "./mergeCardIds";
+import { mergeGroupCards } from "./mergeGroupCards";
 import { readGroupRows } from "./readGroupRows";
 import type { TrackerGroup } from "./trackerGroup";
 
@@ -19,8 +21,8 @@ export async function readSavedLayout(): Promise<SavedLayout | null> {
     ]);
     if (order.error || groups.error || journals.error) return null;
     return {
-      order: order.data?.card_ids ?? [],
-      groups: groups.data.map((g) => ({ id: g.id, name: g.name, icon: g.icon, memberIds: g.member_ids, rows: readGroupRows(g.rows) })),
+      order: mergeCardIds(order.data?.card_ids ?? []),
+      groups: mergeGroupCards(groups.data.map((g) => ({ id: g.id, name: g.name, icon: g.icon, memberIds: g.member_ids, rows: readGroupRows(g.rows) }))),
       customJournalIds: journals.data.map((j) => j.id),
     };
   } catch {

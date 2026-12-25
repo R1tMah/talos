@@ -7,7 +7,7 @@ export const SEEDS: readonly { name: string; icon: string; members: readonly str
   {
     name: "Recruiting", icon: "briefcase", members: [
       "applications", "callbacks", "prep", "leetcode", "sysdesign", "aiassisted", "behavioral",
-      "contacts", "documents", "resume-base", "resume-bank", "resume-templates", "resume-files",
+      "contacts", "resume",
     ],
   },
   { name: "Journals", icon: "book", members: ["personal", "journal", "content"], customJournals: true },

@@ -1,10 +1,7 @@
-"use client";
+import { redirect } from "next/navigation";
+import { documentHref } from "@/lib/resumeTab";
 
-import { useParams } from "next/navigation";
-import { DocumentPage } from "@/components/documents/library/DocumentPage";
-
-/** One library document: its working copy, versions and where each was used. */
-export default function Page() {
-  const { id } = useParams<{ id: string }>();
-  return <DocumentPage id={id} />;
+// Documents moved into the Resume page; a saved link to one still opens it.
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  redirect(documentHref((await params).id));
 }

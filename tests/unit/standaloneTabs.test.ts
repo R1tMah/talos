@@ -39,8 +39,8 @@ describe("pages", () => {
     expect(ids.filter((id) => id.startsWith("group:") || id.startsWith("journal:") || id.startsWith("@"))).toEqual([]);
   });
 
-  it("the owner has the 25 trackers the split made, plus Runs, Journals, Preparation, Documents, Contacts, Chess, Learning and Long-Term Reminders", () => {
-    expect(GROUPABLE_CARDS).toHaveLength(33);
+  it("the owner has the 21 trackers the split made, plus Resume (Documents inside it), Runs, Journals, Preparation, Contacts, Chess, Learning and Long-Term Reminders", () => {
+    expect(GROUPABLE_CARDS).toHaveLength(29);
   });
 });
 
@@ -54,10 +54,12 @@ describe("old addresses", () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({ add: "1", company: "Acme, Inc.", position: "SWE Intern" });
   });
 
-  it("Recruiting's Resume tab lands on the section, with Base's template", () => {
+  it("Recruiting's Resume tab lands on the section, with Base's template; with none named, on the Resume page", () => {
     expect(legacyHref("recruiting", { tab: "resume" })).toBe("/tabs/resume");
+    expect(legacyHref("recruiting", { tab: "resume", section: "nope" })).toBe("/tabs/resume");
     expect(legacyHref("recruiting", { tab: "resume", section: "bank" })).toBe("/tabs/resume/bank");
-    expect(legacyHref("recruiting", { tab: "resume", section: "base", template: "a b/c" })).toBe("/tabs/resume?template=a+b%2Fc");
+    expect(legacyHref("recruiting", { tab: "resume", section: "base", template: "a b/c" })).toBe("/tabs/resume/base?template=a+b%2Fc");
+    expect(legacyHref("recruiting", { tab: "resume", template: "t1" })).toBe("/tabs/resume/base?template=t1");
     expect(legacyHref("resume", { tab: "templates" })).toBe("/tabs/resume/templates");
     expect(legacyHref("resume", { section: "files" })).toBe("/tabs/resume/files");
     expect(resumeHref("files")).toBe("/tabs/resume/files");
@@ -85,6 +87,11 @@ describe("old addresses", () => {
     expect(await lands("@/app/tabs/interviews/page", { tab: "ai-assisted" })).toBe("/tabs/aiassisted");
     expect(await lands("@/app/tabs/journals/page", { tab: "work" })).toBe("/tabs/journal");
     expect(await lands("@/app/tabs/resume/page", { tab: "bank", template: "t1" })).toBe("/tabs/resume/bank");
+    expect(await lands("@/app/tabs/resume/page", { tab: "base" })).toBe("/tabs/resume/base");
+    expect(await lands("@/app/tabs/resume/page", { template: "t1" })).toBe("/tabs/resume/base?template=t1");
+    expect(await lands("@/app/tabs/resume/page", { open: "documents" })).toBeNull();
+    expect(await lands("@/app/tabs/documents/page")).toBe("/tabs/resume?open=documents");
+    expect(await lands("@/app/tabs/documents/[id]/page", {}, { id: "d1" })).toBe("/tabs/resume/documents/d1");
     expect(await lands("@/app/tabs/weight/page", { tab: "lifts" })).toBe("/tabs/lifts");
     expect(await lands("@/app/tabs/nutrition/page", { tab: "lifts" })).toBe("/tabs/lifts");
     expect(await lands("@/app/tabs/nutrition/page", { view: "meals" })).toBe("/tabs/nutrition/library?show=meals");
@@ -94,7 +101,7 @@ describe("old addresses", () => {
     expect(await lands("@/app/tabs/letters/page", { tab: "opened" })).toBe("/tabs/letters/opened");
     expect(await lands("@/app/tabs/applications/resume-bank/page")).toBe("/tabs/resume/bank");
     expect(await lands("@/app/tabs/talos/page")).toBe("/settings/talos");
-    for (const to of [legacyHref("recruiting", { tab: "resume", section: "bank" }), legacyHref("journals", { tab: "work" })]) {
+    for (const to of [legacyHref("recruiting", { tab: "resume", section: "bank" }), legacyHref("recruiting", { tab: "resume", template: "t1" }), legacyHref("journals", { tab: "work" }), "/tabs/resume?open=documents", "/tabs/resume/documents/[id]"]) {
       expect(() => readFileSync(`app${to.split("?")[0]}/page.tsx`)).not.toThrow();
     }
   });

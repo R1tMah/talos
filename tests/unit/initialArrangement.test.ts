@@ -75,24 +75,24 @@ describe("initialArrangement", () => {
     expect(groupOf(d, "weight")).toBeNull();
   });
 
-  it("few trackers: a group holding cards nobody picked stays (Recruiting's resume cards, the letters)", () => {
+  it("few trackers: a group holding cards nobody picked stays (Recruiting's Resume card, the letters)", () => {
     const d = arranged(startingPicks([], ["job"]));
     expect(names(d)).toEqual(expect.arrayContaining(["Recruiting", "Future Letters"]));
     expect(groupOf(d, "applications")).not.toBeNull();
   });
 
-  it("Health & fitness only: no Recruiting group on Home, not even the Resume cards", () => {
+  it("Health & fitness only: no Recruiting group on Home, not even the Resume card", () => {
     const d = arranged(startingPicks([], ["shape"]));
     const onHome = (g: DashboardDraft["groups"][number]) => g.memberIds.some((m) => groupCardShown(m, new Set(d.archived), false));
     expect(d.groups.filter(onHome).map((g) => g.name)).not.toContain("Recruiting");
-    for (const card of ["resume-base", "resume-bank", "resume-templates", "resume-files"]) expect(groupCardShown(card, new Set(d.archived), false), card).toBe(false);
+    expect(groupCardShown("resume", new Set(d.archived), false)).toBe(false);
   });
 
-  it("Applications on: Recruiting keeps the Resume cards beside it", () => {
+  it("Applications on: Recruiting keeps the Resume card beside it", () => {
     const d = arranged(startingPicks([], ["job"]));
     const recruiting = d.groups.find((g) => g.name === "Recruiting")!;
-    expect(recruiting.memberIds).toEqual(expect.arrayContaining(["applications", "resume-base", "resume-files"]));
-    expect(groupCardShown("resume-base", new Set(d.archived), false)).toBe(true);
+    expect(recruiting.memberIds).toEqual(expect.arrayContaining(["applications", "resume"]));
+    expect(groupCardShown("resume", new Set(d.archived), false)).toBe(true);
   });
 
   it("many trackers across areas: the other seeded groups stay exactly as they are", () => {

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Json } from "./database.types";
+import { mergeCardIds } from "./mergeCardIds";
 import type { SeedStep } from "./seedGroups";
 
 /**
@@ -26,7 +27,7 @@ export async function runSeed(db: Pick<SupabaseClient, "rpc" | "from">, plan: { 
   } catch {
     try {
       const { data } = await db.from("dashboard_order").select("card_ids").maybeSingle();
-      return data?.card_ids ?? null;
+      return data ? mergeCardIds(data.card_ids) : null;
     } catch {
       return null;
     }

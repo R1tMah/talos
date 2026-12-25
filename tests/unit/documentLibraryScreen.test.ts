@@ -1,6 +1,6 @@
 // The Documents screens' rules (components/documents/**): how the library is grouped, what a
 // version and a document row say, which actions a version offers, "Used for" lines, legacy
-// files, pickers, and where the Documents card sits among the Recruiting cards.
+// files, pickers, and that Documents lives in the Resume card.
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -168,16 +168,17 @@ describe("files already on applications", () => {
   });
 });
 
-describe("the Documents card", () => {
-  it("follows Applications and comes first among the Recruiting cards, before the Resume ones", () => {
+describe("Documents, inside the Resume card", () => {
+  it("has no card of its own: Resume follows Applications and sits in Recruiting where Documents and the Resume cards were", () => {
     const ids = GROUPABLE_CARDS.map((c) => c.id as string);
-    expect(GROUPABLE_CARDS.find((c) => c.id === "documents")).toMatchObject({ follows: "applications", href: "/tabs/documents" });
-    expect(ids.indexOf("documents")).toBe(ids.indexOf("resume-base") - 1);
-    const recruiting = SEEDS.find((g) => g.name === "Recruiting")!.members;
-    expect(recruiting.indexOf("documents")).toBe(recruiting.indexOf("resume-base") - 1);
+    expect(ids).not.toContain("documents");
+    expect(GROUPABLE_CARDS.find((c) => c.id === "resume")).toMatchObject({ follows: "applications", href: "/tabs/resume" });
+    const recruiting: readonly string[] = SEEDS.find((g) => g.name === "Recruiting")!.members;
+    expect(recruiting.at(-1)).toBe("resume");
+    expect(recruiting).not.toContain("documents");
   });
 
-  it("opens the library inside a group too", () => {
-    expect(readFileSync(`${ROOT}app/tabs/group/[id]/GroupMember.tsx`, "utf8")).toContain('case "documents": return <DocumentLibraryScreen />;');
+  it("opens the Resume page inside a group too", () => {
+    expect(readFileSync(`${ROOT}app/tabs/group/[id]/GroupMember.tsx`, "utf8")).toContain('case "resume": return <ResumePage documentsOpen={false} />;');
   });
 });

@@ -1,4 +1,4 @@
-import { resumeHref, resumeSection } from "./resumeTab";
+import { RESUME_HOME, RESUME_SECTIONS, resumeHref, type ResumeSection } from "./resumeTab";
 
 type Query = Record<string, string | string[] | undefined>;
 
@@ -12,6 +12,16 @@ const INTERVIEW_PAGES: Record<string, string> = {
 const JOURNAL_PAGES: Record<string, string> = { personal: "/tabs/personal", work: "/tabs/journal", content: "/tabs/content" };
 
 const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
+
+/**
+ * A Resume address from before it was one page: the tool it named, Base when only a template was
+ * named (Base was the Resume tab's first screen), else the Resume page.
+ */
+function resumeLanding(section: string | undefined, template: string | undefined): string {
+  const named = RESUME_SECTIONS.find((s) => s.tab === section)?.tab as ResumeSection | undefined;
+  if (named) return resumeHref(named, template);
+  return template ? resumeHref("base", template) : RESUME_HOME;
+}
 
 /** The other query parameters, minus the ones that only picked a tab (Watch's ?add=1 prefill rides along). */
 function rest(query: Query, drop: string[]) {
@@ -28,12 +38,12 @@ function rest(query: Query, drop: string[]) {
 export function legacyHref(screen: "recruiting" | "interviews" | "journals" | "resume", query: Query): string {
   const tab = str(query.tab);
   if (screen === "recruiting") {
-    if (tab === "resume") return resumeHref(resumeSection(str(query.section)), str(query.template));
+    if (tab === "resume") return resumeLanding(str(query.section), str(query.template));
     if (tab === "interviews") return "/tabs";
     return `${tab === "callbacks" ? "/tabs/callbacks" : "/tabs/applications"}${rest(query, ["tab", "section", "template"])}`;
   }
   if (screen === "interviews") return (tab && INTERVIEW_PAGES[tab]) || "/tabs";
-  if (screen === "resume") return resumeHref(resumeSection(str(query.section) ?? tab), str(query.template));
+  if (screen === "resume") return resumeLanding(str(query.section) ?? tab, str(query.template));
   if (!tab) return "/tabs/journals";
   return JOURNAL_PAGES[tab] ?? `/tabs/journals/${encodeURIComponent(tab)}`;
 }

@@ -153,7 +153,7 @@ it("onboarding's dashboard step does the grouping, so Home after it draws at onc
 });
 
 it("draws the cards from a remembered order with the marker before any read lands", async () => {
-  const entry = (data: unknown) => JSON.stringify({ v: 1, at: Date.now(), data });
+  const entry = (data: unknown) => JSON.stringify({ v: 2, at: Date.now(), data });
   localStorage.setItem("talos.cache.dashboardOrder", entry(["runs", "@seeded/v1"]));
   localStorage.setItem("talos.cache.trackerGroups", entry([]));
   localStorage.setItem("talos.archivedTabs", "[]");

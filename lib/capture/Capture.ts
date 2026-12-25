@@ -1,7 +1,11 @@
 import type { CaptureSource } from "./CaptureSource";
 
-/** A document library item or a resume PDF picked for this job (9G-05). Null for every path in v1. */
-export type DocumentRef = { kind: "library_document" | "resume_pdf"; id: string };
+/**
+ * A library document's exact version chosen for a job (contract §1, 9G-05): linked to the job
+ * with link_document_version once the job exists, as intended or submitted. The extension's
+ * resume PDF is not one: it arrives as bytes after the save (contract §6).
+ */
+export type DocumentRef = { kind: "document_version"; id: string };
 
 /** One job as every capture path hands it over (contract §1). Built only by normalizeCapture. */
 export interface Capture {

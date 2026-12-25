@@ -4,6 +4,8 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { attachJobRows } from "@/lib/documents/attachJobRows";
+import { attachJobsFrom } from "@/lib/documents/attachJobsFrom";
 import { documentChoices } from "@/lib/documents/documentChoices";
 import { documentNameFromFile } from "@/lib/documents/documentNameFromFile";
 import { documentSummary } from "@/lib/documents/documentSummary";
@@ -91,7 +93,7 @@ describe("documentSummary", () => {
 describe("versionActions", () => {
   const w = ver({ id: "w" });
   it("the working copy can't be made it again; another live version can", () => {
-    expect(versionActions(doc({ workingCopy: w }), w)).toEqual(["open", "download", "label", "duplicate", "archive", "remove"]);
+    expect(versionActions(doc({ workingCopy: w }), w)).toEqual(["open", "download", "use-for-jobs", "label", "duplicate", "archive", "remove"]);
     expect(versionActions(doc({ workingCopy: w }), ver({ id: "x" }))).toContain("make-working");
     expect(versionActions(doc(), ver({ id: "x" }))).toContain("make-working");
   });
@@ -101,10 +103,46 @@ describe("versionActions", () => {
     expect(a).not.toContain("make-working");
     expect(a).not.toContain("archive");
     expect(a).toContain("unarchive");
+    // Like the job page's picker, which doesn't offer archived versions.
+    expect(a).not.toContain("use-for-jobs");
   });
 
   it("only a file downloads", () => {
     expect(versionActions(doc(), ver({ format: "link", url: "https://x.example" }))).not.toContain("download");
+  });
+});
+
+describe("Use for jobs: the jobs offered", () => {
+  const job = (id: string, o: Partial<{ organization: string; role: string; stage: string; application_id: string | null; to_apply_id: string | null; captured_on: string }> = {}) => ({
+    id, organization: "Acme", role: "Nurse", stage: "saved", application_id: null, to_apply_id: id, captured_on: "2026-12-01", ...o,
+  });
+
+  it("marks the version's own jobs, lists the kind's other documents, and links through the job's current record", () => {
+    const rows = attachJobsFrom(
+      [job("o1"), job("o2", { application_id: "a2", to_apply_id: "o2", stage: "applied" }), job("o3", { application_id: null, to_apply_id: null }), { ...job("o4"), id: null }],
+      [
+        { opportunity_id: "o1", version_id: "v1", document_name: "Resume" },
+        { opportunity_id: "o2", version_id: "v9", document_name: "Old resume" },
+        { opportunity_id: "o2", version_id: "v8", document_name: "Nursing resume" },
+      ],
+      "v1",
+    );
+    expect(rows.map((r) => [r.opportunityId, r.recordId, r.kind, r.linkedHere, r.alsoHas])).toEqual([
+      ["o1", "o1", "reminder", true, []],
+      // Applied since it was saved: linked through the application, recorded as an application.
+      ["o2", "a2", "application", false, ["Old resume", "Nursing resume"]],
+    ]);
+  });
+
+  it("searches organization and role without case or accents, newest saved first", () => {
+    const rows = attachJobsFrom(
+      [job("o1", { organization: "Hôpital Nord", captured_on: "2026-11-01" }), job("o2", { organization: "Corner Market", role: "Cashier", captured_on: "2026-12-02" }), job("o3", { organization: "Hopital Sud", captured_on: "2026-12-03" })],
+      [],
+      "v1",
+    );
+    expect(attachJobRows(rows, "").map((r) => r.opportunityId)).toEqual(["o3", "o2", "o1"]);
+    expect(attachJobRows(rows, "hopital nurse").map((r) => r.opportunityId)).toEqual(["o3", "o1"]);
+    expect(attachJobRows(rows, "cashier")).toHaveLength(1);
   });
 });
 

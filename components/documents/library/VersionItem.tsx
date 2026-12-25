@@ -9,12 +9,12 @@ import { versionMeta } from "@/lib/documents/versionMeta";
 import { versionTitle } from "@/lib/documents/versionTitle";
 import s from "./library.module.css";
 
-export type VersionCommand = "open" | "download" | "make-working" | "duplicate" | "archive" | "unarchive" | "remove";
+export type VersionCommand = "open" | "download" | "make-working" | "use-for-jobs" | "duplicate" | "archive" | "unarchive" | "remove";
 
 /**
  * One version on a document's page: its title (label, else file name), "Working copy" or
  * "Archived", type, size and date, the applications it was used for, and its actions. Open,
- * Download and Make working copy are always in view; the rest are behind More. Edit label edits
+ * Download, Make working copy and Use for jobs are always in view; the rest are behind More. Edit label edits
  * in place. A link opens its address directly.
  */
 export function VersionItem({ doc, version: v, used, onCommand, onLabel }: {
@@ -87,6 +87,9 @@ export function VersionItem({ doc, version: v, used, onCommand, onLabel }: {
           )}
           {has("make-working") && (
             <button type="button" className="btn btn-sm" aria-label={`Make ${title} the working copy`} onClick={() => onCommand("make-working", v)}>Make working copy</button>
+          )}
+          {has("use-for-jobs") && (
+            <button type="button" className="btn btn-ghost btn-sm" aria-label={`Use ${title} for jobs`} onClick={() => onCommand("use-for-jobs", v)}>Use for jobs</button>
           )}
           <button type="button" className="btn btn-ghost btn-sm" aria-expanded={more} aria-controls={menuId} onClick={() => setMore(!more)}>
             {more ? "Less" : "More"}

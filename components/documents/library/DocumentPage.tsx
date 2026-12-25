@@ -24,6 +24,7 @@ import { versionTitle } from "@/lib/documents/versionTitle";
 import { RESUME_DOCUMENTS } from "@/lib/resumeTab";
 import { DuplicateVersionSheet } from "./DuplicateVersionSheet";
 import { EditDocumentSheet } from "./EditDocumentSheet";
+import { UseForJobsSheet } from "./UseForJobsSheet";
 import s from "./library.module.css";
 import { VersionItem, type VersionCommand } from "./VersionItem";
 
@@ -46,6 +47,7 @@ export function DocumentPage({ id }: { id: string }) {
   const [replacing, setReplacing] = useState(false);
   const [editing, setEditing] = useState(false);
   const [duplicating, setDuplicating] = useState<DocumentVersion | null>(null);
+  const [usingFor, setUsingFor] = useState<DocumentVersion | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -98,6 +100,7 @@ export function DocumentPage({ id }: { id: string }) {
       }
     } else if (c === "make-working") await write(`${title} is the working copy`, documentsApi.setWorkingCopy(doc.id, v.id));
     else if (c === "duplicate") setDuplicating(v);
+    else if (c === "use-for-jobs") setUsingFor(v);
     else if (c === "archive" || c === "unarchive") await write(`${title} ${c}d`, documentsApi.archiveVersion(v.id, c === "archive"));
     else setConfirm({ what: "version", version: v });
   };
@@ -166,6 +169,7 @@ export function DocumentPage({ id }: { id: string }) {
       {duplicating && (
         <DuplicateVersionSheet doc={doc} version={duplicating} onClose={() => setDuplicating(null)} onSaved={() => (setDuplicating(null), void reload())} />
       )}
+      {usingFor && <UseForJobsSheet doc={doc} version={usingFor} onClose={() => setUsingFor(null)} onSaved={() => void reload()} />}
       {confirm?.what === "document" && (
         <ConfirmSheet
           title="Remove document"

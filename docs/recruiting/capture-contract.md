@@ -1,0 +1,136 @@
+# Recruiting capture contract — v1
+
+**Version** `v1` (`lib/capture/CAPTURE_CONTRACT_VERSION.ts`). **TypeScript** `lib/capture/`.
+**Tests** `tests/unit/captureContract.test.ts`. **Inventory** [9g-audit.md](9g-audit.md).
+Builds on [opportunity-contract.md](opportunity-contract.md) v1 (what an opportunity is, IDs,
+RLS) and [document-library-contract.md](document-library-contract.md) (document references).
+
+Every way a job enters TALOS (typed, a link, a CSV, the Chrome extension, Chat, the MCP
+connector, an inbox update) produces the same **capture**, normalized by the same code and
+checked against existing opportunities by the same duplicate rule. Manual entry and CSV need no
+integration; no integration acts on the user's behalf. A change to §§1–6 is a new contract
+version, made by its own branch.
+
+## 1. The capture
+
+```ts
+interface Capture {
+  employer: string;        // required, trimmed, 1–300 chars      → company
+  role: string;            // required, trimmed, 1–300 chars      → position
+  url: string;             // '' or http(s), ≤2,048                → posting_url
+  description: string;     // verbatim, ≤200,000, '' for none      → job_description
+  location: string;        // trimmed, ≤200, '' for none           → opportunity_details.location
+  employmentType: string;  // trimmed, ≤100, '' for none           → opportunity_details.employment_type
+  source: CaptureSource;   // manual | csv | extension | chat | mcp | inbox
+  documentRef: DocumentRef | null; // 9G-05; null in v1 for every path
+}
+```
+
+`normalizeCapture(raw, source)` is the only way to make one: it returns `{ ok: true, capture }`
+or `{ ok: false, field, error }` with the first problem, in profession-neutral words
+("Organization is required.", "Role is required."). Paths keep their own *extra* fields (the
+applied date and status, a reminder date, a note) outside the capture.
+
+| Path | Fields it fills | Saved by |
+|---|---|---|
+| Manual (Add opportunity) | all but `documentRef` | `add_job` + `set_opportunity_details` (+ note) |
+| Link | same sheet, `url` alone is enough to start; employer and role still typed | same |
+| CSV | `employer`, `role`, `url` | `import_applications` |
+| Extension capture | `employer`, `role`, `url`, `description`, `location`, `employmentType` (from 0.4.0) | `extension_*` + `set_opportunity_details` (tool `extension`) |
+| Chat, MCP | `employer`, `role` | `save_application` / `add_application_reminder` (unchanged in wave 1; 9G-04) |
+| Inbox | `employer`, `role` (from the email, checked to appear in it) | `apply_inbox_update` after a tap (9G-04) |
+
+## 2. Normalization
+
+- **Employer, role, location, employment type**: trimmed; otherwise stored exactly as given
+  (inner spaces, case, accents kept). Blank employer or role refuses the capture.
+- **URL**: trimmed; `''` is none; a bare `host.tld/…` (a phone's share sheet) gets `https://`;
+  anything else must be `http://` or `https://` with no spaces, ≤2,048. `javascript:`, `mailto:`
+  and similar are refused. The URL is stored as given (after the prefix): tracking parameters
+  are **not** stripped, since some boards put the job id in the query.
+- **Description**: never trimmed or rewritten. Over 200,000 characters refuses (the extension
+  cuts page text at 50,000 before the user sees it).
+- **Limits** are `CAPTURE_LIMITS`; the database enforces the same (`add_job`,
+  `set_opportunity_details`, column checks) except the 300-character name limit, which only
+  code enforces (a name that long is a paste error; see the audit's SQL for real data).
+
+## 3. Duplicates
+
+`findCaptureDuplicates(capture, candidates)` over every live application and every open to-apply
+row (`loadDuplicateCandidates(db)`, paged, under RLS):
+
+- **Exact match**: the same link after `comparableLink` (scheme, `www.`, `#fragment`, trailing
+  `/` and host case ignored; path and query kept, case included). Strong: almost certainly the
+  same posting.
+- **Possible match**: the same employer **and** role after `comparableName` (Unicode NFKC,
+  trimmed, runs of spaces collapsed, lower case). It may be a distinct opening (two "Registered
+  Nurse" posts at one hospital), so it is a question, never an answer.
+- A row that matches both is exact. Results: exact first, then applications before to-apply
+  rows, then the order given.
+
+Rules for every path:
+
+1. A likely duplicate is **flagged** to the user with what it matches and how (exact / possible).
+   It is never merged, overwritten or dropped without the user choosing to.
+2. The user can always open the existing one. Whether they can save a second one is the path's
+   existing rule, unchanged in v1: the sheet offers Save anyway (but `add_job` keeps refusing a
+   second *open to-apply* row with the same name); CSV asks Skip all / Replace all for rows
+   that match an application by employer+role (as `import_applications` matches them) and shows
+   every other flag on its row; the extension answers "already saved" and never creates a second.
+3. A failed duplicate read never saves silently: the sheet asks to try again, CSV waits, the
+   extension refuses with "nothing was saved".
+
+## 4. Review before save, per path
+
+| Path | Review |
+|---|---|
+| Manual / link | The form is the review; duplicate flags appear before the write. |
+| CSV | Every row shown with its error or flag, counts, the duplicate choice, then one Import. |
+| Extension | Editable preview of every captured field; nothing is sent until a save button is pressed. An unsupported or unreadable page falls back to the URL with blank fields. |
+| Chat | A card with every field; tap to save (9G-04 adds link and duplicate flags). |
+| MCP | `needs_input` with a `confirm_token` for anything beyond the plain save. |
+| Inbox | A pending update the user confirms or dismisses; nothing changes before. |
+
+## 5. Undo
+
+Every capture is undoable by one action: the sheet's toast (`undo_actions` over every id), the
+CSV import's toast (all rows), the extension's `action_id` (`extension_undo`, which also takes
+back the location/employment type it saved, linked through `extension_capture_actions`), chat's
+card, MCP `undo_last`, the inbox's `apply_inbox_update` actions.
+
+## 6. What integrations may and may not do
+
+| | May | May not |
+|---|---|---|
+| Extension | Read the active tab once, on click; prefill; save what the user approved; attach the next Overleaf PDF within 2 h of a save (9G-05 generalizes) | Read pages in the background, read LinkedIn, scrape behind a login, add permissions, auto-apply, change a status by itself |
+| Chat / MCP | Save what the user said, after their confirmation | Invent values not in the user's words, auto-apply, send messages |
+| Inbox | Propose an update from an email | Change a status or create an application without a tap; act on an uncertain label; send mail |
+| All | — | Read journals or Season writing, put them in AI context, or require AI for manual/CSV/extension capture |
+
+## 7. Versioning
+
+- **Extension HTTP API and messages**: additions only. A new request field is optional and an
+  old popup that doesn't send it gets today's behavior; a new response field is ignored by old
+  popups (they switch on `status`). A change that can't be additive goes to a new path
+  (`/api/extension/v2/…`) while v1 keeps answering. v1 adds: request `location`,
+  `employment_type`; response `match: 'exact'|'possible'` on `exists`, `details:
+  'saved'|'not_saved'` on a save that carried location or type.
+- **MCP tools**: names and arguments are kept; new arguments optional; receipts gain keys only.
+- **SQL**: functions old prod code calls keep their signatures (expand, then contract later).
+
+## 8. Data and migrations
+
+v1 needs **no migration**. Location and employment type go to the existing
+`opportunity_details` (9B); the extension's link of that action to its capture uses the existing
+`extension_capture_actions` insert grant. `extension_find_matches` stays in the database for prod's
+current code but is no longer called by the app.
+
+## 9. Ownership
+
+| Wave | Owns |
+|---|---|
+| **9G-01/03/07** (this) | §§1–8, `lib/capture/**`, the manual, CSV and extension paths' use of it, extension extraction, the contract tests |
+| **9G-02** | Extension setup from Recruiting/Settings; link capture and manual entry polish without integrations |
+| **9G-04** | Chat and inbox through `normalizeCapture` + `findCaptureDuplicates`, their review screens, removing the "SWE" role default (needs owner's say for MCP), neutral inbox query |
+| **9G-05** | `documentRef`: resume files attached to selected opportunities beyond Overleaf, keeping the 2-hour window and Undo |
+| **9G-06** | No-AI mode, budgets, scoped tokens, RLS across all of the above |

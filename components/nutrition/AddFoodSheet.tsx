@@ -158,9 +158,9 @@ export function AddFoodSheet({
                     onChange={setType}
                   />
                 </div>
-                <p className={searching ? "visually-hidden" : styles.note} role="status">
+                <p className={styles.note} role="status">
                   {q.length < 2 ? "Type at least 2 letters to search USDA."
-                    : searching ? "Searching USDA…"
+                    : searching ? <span className="visually-hidden">Searching USDA…</span>
                     : catalog.state.status === "error" ? catalog.state.message
                     : catalog.state.status === "done" && !catalog.state.foods.length ? "No USDA matches. Try other words, or enter it manually."
                     : ""}

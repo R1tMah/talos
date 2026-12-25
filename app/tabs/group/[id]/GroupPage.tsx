@@ -14,7 +14,7 @@ import { useArchivedTabs } from "@/lib/archivedTabs";
 import { groupCardShown } from "@/lib/groupCardShown";
 import { groupNavigationCard } from "@/lib/groupNavigationCard";
 import { GroupHostContext } from "@/lib/GroupHostContext";
-import { isRecruitingGroup } from "@/lib/recruiting/overview/isRecruitingGroup";
+import { groupOpening } from "@/lib/recruiting/overview/groupOpening";
 import { overviewEntryPoints } from "@/lib/recruiting/overview/overviewEntryPoints";
 import { RECRUITING_OVERVIEW } from "@/lib/recruiting/overview/RECRUITING_OVERVIEW";
 import { useFeatures } from "@/lib/features/useFeatures";
@@ -56,15 +56,7 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
 
   // An archived tracker drops out of the switch until it's restored; it stays in the group.
   const shown = group.memberIds.filter((m) => titleOf(m) && groupCardShown(m, archived, owner, features));
-  const overview = isRecruitingGroup(shown);
-  const current = picked && (shown.includes(picked) || (overview && picked === RECRUITING_OVERVIEW))
-    ? picked
-    : overview ? RECRUITING_OVERVIEW : shown[0];
-
-  const navigation = [
-    ...(overview ? [RECRUITING_OVERVIEW] : []),
-    ...new Set(shown.map((card) => groupNavigationCard(card, shown))),
-  ];
+  const { options: navigation, current } = groupOpening(picked, [...new Set(shown.map((card) => groupNavigationCard(card, shown)))], shown);
   const mergedNutritionCard = groupNavigationCard("nutrition", shown);
 
   /** `query` rides along for the member's screen to read on mount (Applications' ?view=). */

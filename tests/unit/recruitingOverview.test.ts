@@ -7,6 +7,7 @@ import type { ReminderRow } from "@/lib/contacts/followUpFrom";
 import type { InterviewEvent } from "@/lib/interviews/InterviewEvent";
 import type { OpportunityRow } from "@/lib/recruiting/OpportunityRow";
 import { entryPointLine } from "@/lib/recruiting/overview/entryPointLine";
+import { groupOpening } from "@/lib/recruiting/overview/groupOpening";
 import { isRecruitingGroup } from "@/lib/recruiting/overview/isRecruitingGroup";
 import { overviewEntryPoints } from "@/lib/recruiting/overview/overviewEntryPoints";
 import { savedNotApplied } from "@/lib/recruiting/overview/savedNotApplied";
@@ -199,5 +200,32 @@ describe("entryPointLine", () => {
     expect(entryPointLine("applications")).toMatch(/applied/);
     expect(entryPointLine("contacts")).toMatch(/People/);
     expect(entryPointLine("nope")).toBeNull();
+  });
+});
+
+describe("groupOpening", () => {
+  const recruiting = ["applications", "callbacks", "prep"];
+  it("puts Overview first on a recruiting group's switch and opens on it", () => {
+    expect(groupOpening(null, recruiting, recruiting)).toEqual({ options: ["overview", ...recruiting], current: "overview" });
+    expect(groupOpening("overview", recruiting, recruiting).current).toBe("overview");
+  });
+
+  it("opens a member named in the link, and the overview when that member is archived or gone", () => {
+    expect(groupOpening("callbacks", recruiting, recruiting).current).toBe("callbacks");
+    expect(groupOpening("leetcode", recruiting, recruiting).current).toBe("overview");
+  });
+
+  it("leaves every other group as it was: no Overview, first member shown", () => {
+    const shown = ["meals", "nutrition", "foods"];
+    expect(groupOpening(null, ["nutrition"], shown)).toEqual({ options: ["nutrition"], current: "meals" });
+    expect(groupOpening("overview", ["nutrition"], shown).current).toBe("meals");
+  });
+
+  it("drops the overview once Applications is archived out of the group", () => {
+    expect(groupOpening("overview", ["callbacks", "leetcode"], ["callbacks", "leetcode"])).toEqual({ options: ["callbacks", "leetcode"], current: "callbacks" });
+  });
+
+  it("opens nothing in a group whose trackers are all hidden", () => {
+    expect(groupOpening(null, [], []).current).toBeUndefined();
   });
 });

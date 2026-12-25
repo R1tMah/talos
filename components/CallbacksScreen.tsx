@@ -1,7 +1,6 @@
 "use client";
 
 import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { DataTable } from "@/components/DataTable";
@@ -12,7 +11,6 @@ import { LoadFailed } from "@/components/LoadFailed";
 import { EventLists } from "@/components/interviews/EventLists";
 import { EventPeriodSummary } from "@/components/interviews/EventPeriodSummary";
 import { ScheduleEventSheet } from "@/components/interviews/ScheduleEventSheet";
-import { AddDebriefLink } from "@/components/interviews/AddDebriefLink";
 import { ThreadCount } from "@/components/interviews/ThreadCount";
 import { Fab, ScreenHeader, StatusPill } from "@/components/ui";
 import { fmtDay } from "@/lib/date";
@@ -20,8 +18,6 @@ import { callbacksApi, useCallbacks } from "@/lib/callbacksData";
 import { callbackCountItems } from "@/lib/interviews/callbackCountItems";
 import { eventKindChoices } from "@/lib/interviews/eventKindChoices";
 import { firstLine } from "@/lib/interviews/firstLine";
-import { needsDebrief } from "@/lib/interviews/needsDebrief";
-import { newDebriefHref } from "@/lib/interviews/newDebriefHref";
 import { useInterviewEvents } from "@/lib/interviews/useInterviewEvents";
 
 
@@ -102,8 +98,7 @@ export function CallbacksScreen() {
                   <div className="cell-main">{r.company}</div>
                   <div className="cell-sub">
                     <ThreadCount summary={threads[r.id]} />
-                    {firstLine(threads[r.id]?.latest?.body) ?? firstLine(r.debrief) ??
-                      (needsDebrief(r, r.date != null && r.date > ev.today) ? <AddDebriefLink callbackId={r.id} /> : "No debrief")}
+                    {firstLine(threads[r.id]?.latest?.body) ?? firstLine(r.debrief) ?? "No debrief"}
                   </div>
                 </>
               ),
@@ -124,10 +119,6 @@ export function CallbacksScreen() {
           ]}
         />
       )}
-      {/* Beside +, the quicker way for what just happened: the notes page first, the callback made on Done. */}
-      <Link className="fab fab-debrief" href={newDebriefHref()}>
-        Add debrief
-      </Link>
       <Fab onClick={() => setAdding(true)} />
       {adding && (
         <ScheduleEventSheet

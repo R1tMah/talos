@@ -88,6 +88,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   calls.length = 0;
+  push.mockClear();
   toasts.length = 0;
   reverted.length = 0;
   rpcAnswer = (fn) => (fn === "interview_event_opportunities" ? { data: [], error: null } : { data: null, error: null });
@@ -148,11 +149,62 @@ it("without the events migration: the list it always was, and the add sheet only
   rpcAnswer = (fn) => (fn === "log_callback" ? { data: { status: "saved", row: { id: "new" }, action_id: "a1", has_application: true }, error: null } : { data: null, error: null });
   await setValue(field("Organization"), "Riverside Bakery");
   await setValue(field("Score"), " 4/5 ");
-  await setValue(field("Debrief (optional)"), "  Went well.\n");
+  // The debrief is written full screen (Add debrief), not in a box here.
+  expect([...document.querySelectorAll(".sheet textarea")]).toEqual([]);
   await submit();
   const log = calls.find((c) => c.fn === "log_callback")!;
-  expect(log.args).toEqual({ p_date: "2026-12-24", p_company: "Riverside Bakery", p_kind: "Interview", p_score: "4/5", p_outcome: null, p_debrief: "  Went well.\n" });
+  expect(log.args).toEqual({ p_date: "2026-12-24", p_company: "Riverside Bakery", p_kind: "Interview", p_score: "4/5", p_outcome: null, p_debrief: null });
   expect(toasts.at(-1)!.text).toBe("Saved: Interview, Riverside Bakery");
+  // Save stays in the list.
+  expect(push).not.toHaveBeenCalled();
+  expect(document.querySelector(".sheet")).toBeNull();
+});
+
+it("Add debrief saves the event once, exactly as Save does, then opens that callback's debrief editor", async () => {
+  tables = missing;
+  rpcAnswer = (fn) => (fn === "log_callback" ? { data: { status: "saved", row: { id: "cb-new" }, action_id: "a1", has_application: true }, error: null } : { data: null, error: null });
+  await render(createElement(CallbacksScreen));
+  await click(button("Add"));
+  // Nothing required missing is written: no organization yet.
+  await click(button("Add debrief", document.querySelector(".sheet")!));
+  expect(calls.filter((c) => c.fn === "log_callback")).toEqual([]);
+  expect(push).not.toHaveBeenCalled();
+  expect(document.querySelector('.sheet [role="alert"]')!.textContent).toBe("Organization is required.");
+
+  await setValue(field("Organization"), "Riverside Bakery");
+  await setValue(field("Score"), " 4/5 ");
+  await setValue(field("Outcome"), "Advanced");
+  await click(button("Add debrief", document.querySelector(".sheet")!));
+  for (let i = 0; i < 4; i++) await settle();
+  const logs = calls.filter((c) => c.fn === "log_callback");
+  expect(logs.map((c) => c.args)).toEqual([{ p_date: "2026-12-24", p_company: "Riverside Bakery", p_kind: "Interview", p_score: "4/5", p_outcome: "Advanced", p_debrief: null }]);
+  expect(toasts.at(-1)!.text).toBe("Saved: Interview, Riverside Bakery");
+  expect(push.mock.calls).toEqual([["/tabs/callbacks/cb-new?debrief=1"]]);
+  expect(document.querySelector(".sheet")).toBeNull();
+});
+
+it("from a job: Add debrief links it in the same Undo and opens the new callback, not the link's row; Upcoming has none", async () => {
+  tables = present;
+  rpcAnswer = (fn) =>
+    fn === "interview_event_opportunities" ? { data: [], error: null }
+    : fn === "log_callback" ? { data: { status: "saved", row: { id: "cb-new" }, action_id: "a1", has_application: true }, error: null }
+    : fn === "link_interview_event" ? { data: { status: "saved", row: { id: "ev-9", callback_id: "cb-new" }, action_id: "a2" }, error: null }
+    : { data: null, error: null };
+  const { ScheduleEventSheet } = await import("@/components/interviews/ScheduleEventSheet");
+  await render(createElement(ScheduleEventSheet, {
+    kinds: ["Interview"], userZone: "America/Chicago", today: "2026-12-24", canSchedule: true,
+    job: { recordId: "app1", organization: "Acme" }, onClose() {},
+  }));
+  expect(button("Add debrief", document.querySelector(".sheet")!)).toBeUndefined();
+  await click(button("Already happened"));
+  await click(button("Add debrief", document.querySelector(".sheet")!));
+  for (let i = 0; i < 4; i++) await settle();
+  expect(calls.filter((c) => c.fn !== "interview_event_opportunities").map((c) => [c.fn, c.args.p_company ?? c.args.p_record_id])).toEqual([
+    ["log_callback", "Acme"], ["link_interview_event", "app1"],
+  ]);
+  expect(push.mock.calls).toEqual([["/tabs/callbacks/cb-new?debrief=1"]]);
+  await act(async () => toasts.at(-1)!.action!.run());
+  expect(reverted.at(-1)!.slice(0, 2)).toEqual([["a2", "a1"], "a2"]);
 });
 
 it("with events: upcoming above past, statuses in words, times in the event's zone and the user's", async () => {

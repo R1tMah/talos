@@ -44,10 +44,11 @@ export const HOME_CARDS = [
     { key: "last", label: "Last run", on: true },
   ] },
   // Recruiting (docs/recruiting/home-metrics.md). Effort and outcomes are separate rows, never
-  // combined. Keys are never renamed or removed: they're saved in people's picks.
+  // combined. Keys are never renamed or removed: they're saved in people's picks. Rows added in
+  // 9H start off, so an existing account's untouched cards and groups show the rows they did.
   { key: "applications", title: "Applications", rows: [
     { key: "total", label: "Applications sent, all time", on: false, headline: true },
-    { key: "appliedWeek", label: "Applied this week", on: true },
+    { key: "appliedWeek", label: "Applied this week", on: false },
     { key: "statuses", label: "Applications by status", on: true, notInGroups: true },
     { key: "applied30", label: "Applied in the last 30 days", on: false },
     { key: "active", label: "Active opportunities", on: false },
@@ -56,7 +57,7 @@ export const HOME_CARDS = [
   ] },
   { key: "callbacks", title: "Callbacks", rows: [
     { key: "interviews", label: "Interviews held, all time", on: false, headline: true },
-    { key: "interviewsMonth", label: "Interviews held this month", on: true },
+    { key: "interviewsMonth", label: "Interviews held this month", on: false },
     { key: "oas", label: "Assessments taken, all time", on: true },
     { key: "recruiter", label: "Recruiter screens held, all time", on: true, notInGroups: true },
     { key: "assessmentsMonth", label: "Assessments taken this month", on: false },

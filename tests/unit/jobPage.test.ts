@@ -275,3 +275,79 @@ it("without events, a saved job shows no events section", async () => {
   expect(page.textContent).toContain("City Library");
   expect(page.querySelector('section[aria-label="Interviews and events"], section[aria-label="Events"]')).toBeNull();
 });
+
+// Both 9E migrations' tables present: neither builder's test had this (each stubbed the other's as missing).
+const prepRows = (q: Query): { data: unknown; error: unknown } | null => {
+  const at = "2026-12-10T12:00:00Z";
+  if (q.table === "prep_activity_types") return { data: [{ id: "t1", name: "Interview practice", position: 1, archived_at: null, created_at: at, deleted_at: null }], error: null };
+  if (q.table === "prep_entries") {
+    return { data: [{ id: "p1", logical_date: "2026-12-10", activity_type_id: "t1", duration_minutes: 45, quantity: null, unit: null, notes: "Mock with Sam",
+      resources: null, opportunity_id: "app1", created_at: at, updated_at: at, deleted_at: null, user_id: "u" }], error: null };
+  }
+  return null;
+};
+
+it("with events and the preparation log: both sections in order, and one write reloads each once", async () => {
+  const reads: string[] = [];
+  answer = (q) => (reads.push(q.table), prepRows(q) ?? withEvents(q));
+  let opportunityReads = 0;
+  rpcs = {
+    opportunity_id: () => ({ data: "app1", error: null }),
+    interview_event_opportunities: () => (opportunityReads++, { data: [{ callback_id: "cb1", opportunity_id: "app1" }, { callback_id: "other", opportunity_id: "opp2" }], error: null }),
+  };
+  const page = await render();
+  const sections = [...page.querySelectorAll("section[aria-label]")].map((e) => e.getAttribute("aria-label"));
+  expect(sections.slice(0, 5)).toEqual(["Where it stands", "Next action", "Interviews and events", "Preparation", "Status history"]);
+  expect(page.querySelector('section[aria-label="Events"]')).toBeNull();
+  const events = page.querySelector('section[aria-label="Interviews and events"]')!;
+  expect([...events.querySelectorAll("li a")].map((a) => a.getAttribute("href"))).toEqual(["/tabs/callbacks/cb1"]);
+  const prep = page.querySelector('section[aria-label="Preparation"]')!;
+  expect(prep.textContent).toContain("Interview practice");
+  expect(prep.textContent).toContain("Mock with Sam");
+
+  const count = (t: string) => reads.filter((r) => r === t).length;
+  const before = { cb: count("callbacks"), ev: count("interview_events"), pe: count("prep_entries"), pt: count("prep_activity_types"), op: opportunityReads };
+  const { dataChanged } = await import("@/lib/undo");
+  await act(async () => dataChanged());
+  await act(async () => new Promise((r) => setTimeout(r, 0)));
+  expect({
+    cb: count("callbacks") - before.cb, ev: count("interview_events") - before.ev,
+    pe: count("prep_entries") - before.pe, pt: count("prep_activity_types") - before.pt, op: opportunityReads - before.op,
+  }).toEqual({ cb: 1, ev: 1, pe: 1, pt: 1, op: 1 });
+  expect(page.querySelector('section[aria-label="Preparation"]')!.textContent).toContain("Mock with Sam");
+});
+
+it("with both, a saved job shows both sections, and its entries and events stay with it once applied", async () => {
+  const saved = (q: Query) =>
+    q.table === "application_reminders" && q.filters.id === "ta9"
+      ? { data: { id: "ta9", company: "City Library", position: "Library Assistant", noted_date: "2026-12-01", deleted_at: null, application_id: null,
+          posting_url: null, job_description: null, job_description_updated_at: null, applications: null, reminder_id: null }, error: null }
+      : null;
+  const linkedTo = (opp: string) => (q: Query) => {
+    const p = prepRows(q);
+    if (q.table === "prep_entries") return { data: (p!.data as Record<string, unknown>[]).map((r) => ({ ...r, opportunity_id: opp })), error: null };
+    return p ?? saved(q) ?? withEvents(q);
+  };
+  // Applying keeps the opportunity's id (contract §4): the saved row's id stays the job's id.
+  answer = linkedTo("ta9");
+  rpcs = { opportunity_id: () => ({ data: "ta9", error: null }), interview_event_opportunities: () => ({ data: [{ callback_id: "cb1", opportunity_id: "ta9" }], error: null }) };
+  let page = await render("reminder", "ta9");
+  const labels = () => [...page.querySelectorAll("section[aria-label]")].map((e) => e.getAttribute("aria-label"));
+  expect(labels()).toEqual(expect.arrayContaining(["Interviews and events", "Preparation"]));
+  expect(labels().indexOf("Interviews and events")).toBe(labels().indexOf("Preparation") - 1);
+  expect(page.querySelector('section[aria-label="Interviews and events"] a[href="/tabs/callbacks/cb1"]')).not.toBeNull();
+  expect(page.querySelector('section[aria-label="Preparation"]')!.textContent).toContain("Mock with Sam");
+  await cleanup!();
+
+  // Applied: the to-apply row now names its application, and the job list carries both ids.
+  answer = (q) =>
+    q.table === "application_reminders" && !q.single
+      ? { data: [{ id: "ta9", created_at: "2026-12-01T00:00:00Z", deleted_at: "2026-12-02T00:00:00Z", company: "Northwind Clinic", position: "Charge Nurse",
+          noted_date: "2026-12-01", application_id: "app1", reminder_id: null }], error: null }
+      : q.table === "applications" && !q.single ? { data: [{ ...APP, created_at: "2026-12-02T00:00:00Z", deleted_at: null }], error: null }
+      : linkedTo("ta9")(q);
+  rpcs = { opportunity_id: () => ({ data: "ta9", error: null }), interview_event_opportunities: () => ({ data: [{ callback_id: "cb1", opportunity_id: "ta9" }], error: null }) };
+  page = await render();
+  expect(page.querySelector('section[aria-label="Interviews and events"] a[href="/tabs/callbacks/cb1"]')).not.toBeNull();
+  expect(page.querySelector('section[aria-label="Preparation"]')!.textContent).toContain("Mock with Sam");
+});

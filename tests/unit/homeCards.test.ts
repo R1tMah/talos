@@ -50,7 +50,7 @@ describe("what gets saved", () => {
   });
 
   it("defaults are what each card shows", () => {
-    expect([...shownRows("callbacks", {})]).toEqual(["oas", "recruiter"]);
+    expect([...shownRows("callbacks", {})]).toEqual(["interviewsMonth", "oas", "recruiter"]);
     expect([...shownRows("weight", {})]).toEqual(["thisWeek", "lastWeek"]);
     expect(shownRows("meals", {}).has("count")).toBe(false);
   });
@@ -83,7 +83,8 @@ describe("the registry matches the rows Home builds", () => {
       // The rows sit in a `const <card>Rows` in lib/useCardRows.ts (a hyphen becomes camelCase); Seasons' are inline.
       const name = def.key.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
       const start = src.indexOf(`const ${name}Rows`);
-      expect(start >= 0 || def.key === "longterm", def.key).toBe(true);
+      // Seasons' rows are inline; the recruiting cards' come from lib/recruitingCardRows.ts (tested in recruitingMetrics.test.ts).
+      expect(start >= 0 || ["longterm", "applications", "callbacks", "prep"].includes(def.key), def.key).toBe(true);
       if (start < 0) continue;
       const body = src.slice(start, src.indexOf("\n  const ", start + 1));
       for (const [, key] of body.matchAll(/key: "([A-Za-z]+)"/g)) expect(def.rows.some((r) => r.key === key), `${def.key}.${key}`).toBe(true);

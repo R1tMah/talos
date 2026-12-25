@@ -5817,6 +5817,8 @@ html.kb-open .letter-pics-note {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: center;
+  min-height: var(--tap);
   text-align: left;
   min-width: 0;
 }

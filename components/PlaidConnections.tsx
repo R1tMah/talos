@@ -1,12 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Disclosure } from "@/components/Disclosure";
+import { IconLink } from "@/components/Icons";
 import { fmtDay, toISO } from "@/lib/date";
 import type { Connection } from "@/lib/finances";
 import { FLAGS } from "@/lib/flags";
 import { plaidApi } from "@/lib/financesData";
+import { connectionsFold } from "@/lib/folds/connectionsFold";
 import { clearPending, openLink, pendingOAuth } from "@/lib/plaidLink";
+import { plaidProblem } from "@/lib/plaidProblem";
 import { showToast } from "@/lib/undo";
+import f from "./FoldRows.module.css";
 import { Tag } from "./ui";
 
 type Context = { kind: Connection["kind"] } | { id: string };
@@ -15,13 +20,6 @@ const SLOTS = ([
   { kind: "checking", label: "PNC Checking" },
   { kind: "investments", label: "Vanguard" },
 ] satisfies { kind: Connection["kind"]; label: string }[]).filter((s) => s.kind !== "investments" || FLAGS.vanguard);
-
-const STATUS: Record<Connection["status"], string | null> = {
-  ok: null,
-  login_required: "Sign in again",
-  pending_expiration: "Access expiring soon",
-  error: "Sync failed",
-};
 
 function ago(iso: string | null) {
   if (!iso) return "not synced yet";
@@ -34,7 +32,8 @@ function ago(iso: string | null) {
 
 /**
  * Plaid connections for Finances: connect PNC (transactions + balance) and Vanguard
- * (holdings), sync on demand, sign back in when a bank asks, or disconnect.
+ * (holdings), sync on demand, sign back in when a bank asks, or disconnect. Setup, not daily
+ * reading, so it's a fold that opens by itself only when a bank needs signing back in.
  */
 export function PlaidConnections({ connections, onChange }: { connections: Connection[]; onChange: () => Promise<void> | void }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -109,8 +108,10 @@ export function PlaidConnections({ connections, onChange }: { connections: Conne
     setBusy(null);
   };
 
+  const fold = connectionsFold(connections, Object.fromEntries(SLOTS.map((x) => [x.kind, x.label])));
   return (
-    <section className="card list" aria-label="Bank connections">
+    <Disclosure icon={<IconLink size={18} />} title="Connections" label="Bank connections" summary={fold.summary} open={fold.open}>
+      <div className={f.rows}>
       {SLOTS.map(({ kind, label }) => {
         const mine = connections.filter((c) => c.kind === kind);
         if (!mine.length) {
@@ -124,7 +125,7 @@ export function PlaidConnections({ connections, onChange }: { connections: Conne
           );
         }
         return mine.map((c) => {
-          const problem = STATUS[c.status];
+          const problem = plaidProblem[c.status];
           return (
             <div key={c.id} className="row" style={{ alignItems: "center", gap: "var(--s-2)", flexWrap: "wrap" }}>
               <span style={{ flex: 1, minWidth: 0 }}>
@@ -150,6 +151,7 @@ export function PlaidConnections({ connections, onChange }: { connections: Conne
           );
         });
       })}
-    </section>
+      </div>
+    </Disclosure>
   );
 }

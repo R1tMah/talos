@@ -11,6 +11,7 @@ import { Fab } from "@/components/ui";
 import { DeleteSourceSheet } from "@/components/watch/DeleteSourceSheet";
 import { KIND_LABELS, SourceForm } from "@/components/watch/SourceForm";
 import { newSource } from "@/components/watch/newSource";
+import { HiddenSources } from "@/components/watch/HiddenSources";
 import { SourceRows } from "@/components/watch/SourceRows";
 import { WatchCard } from "@/components/watch/Views";
 import { useFreshCalendars, useWatchSources, watchApi } from "@/lib/watch/data";
@@ -148,15 +149,7 @@ export default function WatchPage() {
         <p className="muted">{data.length ? "Everything here is hidden. Add something with +, or show one again from Hidden." : `${WATCH_ABOUT.what} Add the first with +.`}</p>
       )}
 
-      {hidden.length > 0 && (
-        <details className="card archived-acc">
-          <summary>
-            <span className="label">Hidden ({hidden.length})</span>
-            <IconChevron />
-          </summary>
-          <SourceRows sources={hidden} busy={busy} onDelete={setDeleting} />
-        </details>
-      )}
+      <HiddenSources sources={hidden} busy={busy} onDelete={setDeleting} />
 
       {/* Asking replaces the What's on Watch sheet rather than stacking on it; Cancel goes back to it. */}
       {asked ? (

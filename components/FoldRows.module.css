@@ -1,0 +1,17 @@
+/* Rows of a list inside a fold: the fold's body already pads them, as on the job page. */
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.rows > :global(.row) {
+  padding-inline: 0;
+  background: none;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}

@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-25 (after the Recruiting fold design merge) from
+it. Last updated 2026-12-25 (after the fold design merge for Finances, Watch and Learning) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -14,9 +14,8 @@ letters are the ones to use.
 - **9G** (capture and integrations): the capture foundation is on `prestaging`. (?) Whether
   more 9G waves are planned.
 - **Fold design across TALOS** (the owner liked the job page's folds and asked for them
-  elsewhere): Recruiting is on `prestaging`; `folds-settings` (every Settings screen) and
-  `folds-other` (Watch, Health panels, Journals and Seasons, Finances, Learning, Chess) are
-  building. Each audits its area by screenshot and folds only text-heavy secondary sections.
+  elsewhere): Recruiting, Finances, Watch and Learning are on `prestaging`; `folds-settings` (every
+  Settings screen) is building. Each audits its area by screenshot and folds only text-heavy secondary sections.
 - 9A–9C are on prod. 9D (resume building), 9E (interviews and preparation) and 9F (contacts
   and follow-ups) are on staging, with their reviews.
 
@@ -40,7 +39,8 @@ letters are the ones to use.
 - **On `prestaging`, waiting for you to promote it** (no migrations): Resume tools and Resume
   files as folds, then every job page section as a fold with a one-line summary; the contact
   page, the interview page's job sections, the Preparation, Recruiting overview and Callbacks
-  period summaries and LeetCode's breakdown as folds; Work and Content become categories in Journals; one Resume page with
+  period summaries and LeetCode's breakdown as folds; Finances' bank Connections and Saved
+  spendings, Watch's Hidden sources and a curriculum's replaced modules as folds; Work and Content become categories in Journals; one Resume page with
   Documents inside it; Add debrief inside the + sheet; the Journals card follows Personal;
   Copy user context and Copy app context move to Settings > Data, and Copy app context now
   carries NOW, PRODUCT, DECISIONS and ROADMAP; 9G's capture foundation (typed jobs, CSV import

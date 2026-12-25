@@ -306,6 +306,21 @@ exports[`output snapshot > personal > csv 1`] = `
 second part""
 `;
 
+exports[`output snapshot > prep > copy 1`] = `
+"# Preparation, 2 entries
+
+### Mar 23 · Portfolio work · 1 · piece · Acme · SWE Intern
+
+### Mar 21 · Role research · 30 min · https://example.org/report
+Read the library's annual report"
+`;
+
+exports[`output snapshot > prep > csv 1`] = `
+"Date,Activity,Minutes,Amount,Unit,Job,Resources,Notes
+2026-03-23,Portfolio work,,1,piece,Acme · SWE Intern,,
+2026-03-21,Role research,30,,,,https://example.org/report,Read the library's annual report"
+`;
+
 exports[`output snapshot > runs > copy 1`] = `
 "# Runs, 1 entries
 
@@ -345,10 +360,10 @@ exports[`output snapshot > talos > csv 1`] = `
 
 exports[`output snapshot > the Settings document > every option on 1`] = `
 {
-  "entries": 26,
-  "sections": 15,
+  "entries": 28,
+  "sections": 16,
   "status": "ready",
-  "text": "TALOS export, 2026-12-08, 16 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications with job descriptions, Callbacks, Contacts, LeetCode, System Design Mocks, AI-Assisted Mocks, All journal entries, Seasons, Chess with PGN, Talos Improvements, Beta candidates
+  "text": "TALOS export, 2026-12-08, 17 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications with job descriptions, Callbacks, Contacts, Preparation, LeetCode, System Design Mocks, AI-Assisted Mocks, All journal entries, Seasons, Chess with PGN, Talos Improvements, Beta candidates
 
 ---
 
@@ -439,6 +454,17 @@ Met at the fair | likes mornings
 - 2026-03-12 Message sent
 
 ## Zoë Park (Referral) [archived]
+
+---
+
+_Preparation, newest first._
+
+# Preparation, 2 entries
+
+### Mar 23 · Portfolio work · 1 · piece · Acme · SWE Intern
+
+### Mar 21 · Role research · 30 min · https://example.org/report
+Read the library's annual report
 
 ---
 
@@ -554,10 +580,10 @@ Consistent tracker
 
 exports[`output snapshot > the Settings document > options off 1`] = `
 {
-  "entries": 26,
-  "sections": 15,
+  "entries": 28,
+  "sections": 16,
   "status": "ready",
-  "text": "TALOS export, 2026-12-08, 16 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications, Callbacks, Contacts, LeetCode, System Design Mocks, AI-Assisted Mocks, All journal entries, Seasons, Chess, Talos Improvements, Beta candidates
+  "text": "TALOS export, 2026-12-08, 17 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications, Callbacks, Contacts, Preparation, LeetCode, System Design Mocks, AI-Assisted Mocks, All journal entries, Seasons, Chess, Talos Improvements, Beta candidates
 
 ---
 
@@ -648,6 +674,17 @@ Met at the fair | likes mornings
 - 2026-03-12 Message sent
 
 ## Zoë Park (Referral) [archived]
+
+---
+
+_Preparation, newest first._
+
+# Preparation, 2 entries
+
+### Mar 23 · Portfolio work · 1 · piece · Acme · SWE Intern
+
+### Mar 21 · Role research · 30 min · https://example.org/report
+Read the library's annual report
 
 ---
 

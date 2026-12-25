@@ -14,6 +14,7 @@ import { LongTermRemindersScreen } from "@/components/LongTermReminders";
 import { NutritionScreen } from "@/components/NutritionScreen";
 import { OwnerOnly } from "@/components/OwnerOnly";
 import { PortfolioScreen } from "@/components/PortfolioScreen";
+import { PrepScreen } from "@/components/prep/PrepScreen";
 import { ResumeTab } from "@/components/resume/ResumeTab";
 import { SystemDesignScreen } from "@/components/SystemDesignScreen";
 import { WeightScreen } from "@/components/WeightScreen";
@@ -40,6 +41,7 @@ export function GroupMember({ card }: { card: string }) {
     case "aiassisted": return <AiAssistedScreen />;
     case "behavioral": return <OwnerOnly tab="behavioral" back="/tabs"><BehavioralScreen /></OwnerOnly>;
     case "documents": return <DocumentLibraryScreen />;
+    case "prep": return <PrepScreen />;
     case "resume-base": return <ResumeTab section="base" />;
     case "resume-bank": return <ResumeTab section="bank" />;
     case "resume-templates": return <ResumeTab section="templates" />;

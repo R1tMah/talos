@@ -17,13 +17,14 @@ import { lifts } from "./lifts";
 import { longterm } from "./longterm";
 import { nutrition } from "./nutrition";
 import { personal } from "./personal";
+import { prep } from "./prep";
 import { runs } from "./runs";
 import { sysdesign } from "./sysdesign";
 import { talos } from "./talos";
 import { weight } from "./weight";
 
 export const EXPORTS = [
-  weight, lifts, nutrition, runs, finances, applications, callbacks, contacts,
+  weight, lifts, nutrition, runs, finances, applications, callbacks, contacts, prep,
   leetcode, sysdesign, aiassisted, journals, personal, journal, content, longterm, chess, talos, beta_candidates,
 ] as const;
 

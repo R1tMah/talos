@@ -7,7 +7,7 @@ import type { TabKey } from "./tabs";
  * StatCards all name cards by `id`. `tab` is the archive switch behind it (several cards can share
  * one, e.g. all three Nutrition cards), `feature` the owner-only switch it needs, and `ownerOnly`
  * a card only the owner has. `follows` is the tracker a card without one of its own shows with:
- * Documents and the Resume cards are for applying, so they're on Home only while Applications is. Custom journals are cards too, but there is one per journal, so they
+ * Preparation, Documents and the Resume cards are for applying, so they're on Home only while Applications is. Custom journals are cards too, but there is one per journal, so they
  * aren't listed here (lib/customJournalCard.ts). Seasons and Finances aren't cards that group.
  */
 export interface TrackerCard {
@@ -32,6 +32,7 @@ export const GROUPABLE_CARDS = [
   { id: "runs", icon: "run", title: "Runs", tab: "runs", href: "/tabs/runs" },
   { id: "applications", icon: "briefcase", title: "Applications", tab: "applications", href: "/tabs/applications" },
   { id: "callbacks", icon: "briefcase", title: "Callbacks", tab: "callbacks", href: "/tabs/callbacks" },
+  { id: "prep", icon: "calendar", title: "Preparation", follows: "applications", href: "/tabs/prep" },
   { id: "leetcode", icon: "code", title: "LeetCode", tab: "leetcode", href: "/tabs/leetcode" },
   { id: "sysdesign", icon: "nodes", title: "System Design", tab: "sysdesign", href: "/tabs/sysdesign" },
   { id: "aiassisted", icon: "sparkles", title: "AI-Assisted", tab: "aiassisted", href: "/tabs/aiassisted" },

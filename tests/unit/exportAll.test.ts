@@ -80,6 +80,15 @@ function seed() {
       { id: "a2", applied_date: "2026-03-21", created_at: at("2026-03-21"), company: "Beta", position: "SWE", status: "Applied", resume_name: null, job_description: "Build things", deleted_at: null },
       { id: "a1", applied_date: "2026-03-20", created_at: at("2026-03-20"), company: "Acme", position: "SWE Intern", status: "Interview", resume_name: "base", job_description: null, deleted_at: null },
     ],
+    prep_activity_types: [
+      { id: "pt1", name: "Role research", deleted_at: null },
+      { id: "pt2", name: "Portfolio work", deleted_at: null },
+    ],
+    prep_entries: [
+      { id: "pe1", logical_date: "2026-03-21", created_at: at("2026-03-21"), activity_type_id: "pt1", duration_minutes: 30, quantity: null, unit: null, notes: "Read the library's annual report", resources: "https://example.org/report", opportunity_id: null, deleted_at: null },
+      { id: "pe2", logical_date: "2026-03-23", created_at: at("2026-03-23"), activity_type_id: "pt2", duration_minutes: null, quantity: 1, unit: "piece", notes: null, resources: null, opportunity_id: "a1", deleted_at: null },
+    ],
+    opportunities_v1: [{ id: "a1", organization: "Acme", role: "SWE Intern", application_id: "a1", to_apply_id: null }],
     runs: [{ id: "r1", logical_date: "2026-03-22", created_at: at("2026-03-22"), distance_mi: 3.1, duration_sec: 1550, calories_est: 320, weight_lb_used: 195, note: "easy", deleted_at: null }],
     finance_transactions: [{ id: "t1", logical_date: "2026-03-22", created_at: at("2026-03-22"), amount: -12.5, description: "Lunch", category: "Food", note: null, pending: false, plaid_item: null, deleted_at: null }],
     checking_balances: [],

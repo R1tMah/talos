@@ -10,28 +10,28 @@ import { prepEntryForm, type PrepEntryDraft } from "@/lib/prep/prepEntryForm";
 import { prepJobOf } from "@/lib/prep/prepJobOf";
 import { prepJobsFrom } from "@/lib/prep/prepJobsFrom";
 import { prepModulesOn } from "@/lib/prep/prepModulesOn";
-import { prepPeriod } from "@/lib/prep/prepPeriod";
+import { metricPeriod } from "@/lib/prep/metricPeriod";
 import { prepWriteError } from "@/lib/prep/prepWriteError";
 
-describe("prepPeriod", () => {
+describe("metricPeriod", () => {
   it("this week is Monday to Sunday around today", () => {
-    expect(prepPeriod("week", "2026-12-24")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
-    expect(prepPeriod("week", "2026-12-21")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
-    expect(prepPeriod("week", "2026-12-27")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
+    expect(metricPeriod("week", "2026-12-24")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
+    expect(metricPeriod("week", "2026-12-21")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
+    expect(metricPeriod("week", "2026-12-27")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
   });
 
   it("this month is the 1st to the last day, leap years included", () => {
-    expect(prepPeriod("month", "2026-12-24")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
-    expect(prepPeriod("month", "2028-02-10")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
-    expect(prepPeriod("month", "2027-02-10")).toEqual({ from: "2027-02-01", to: "2027-02-28" });
-    expect(prepPeriod("month", "2027-04-30")).toEqual({ from: "2027-04-01", to: "2027-04-30" });
+    expect(metricPeriod("month", "2026-12-24")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+    expect(metricPeriod("month", "2028-02-10")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
+    expect(metricPeriod("month", "2027-02-10")).toEqual({ from: "2027-02-01", to: "2027-02-28" });
+    expect(metricPeriod("month", "2027-04-30")).toEqual({ from: "2027-04-01", to: "2027-04-30" });
   });
 
   it("a custom range is read forwards, and a missing end is the other end", () => {
-    expect(prepPeriod("custom", "2026-12-24", { from: "2026-11-01", to: "2026-11-15" })).toEqual({ from: "2026-11-01", to: "2026-11-15" });
-    expect(prepPeriod("custom", "2026-12-24", { from: "2026-11-15", to: "2026-11-01" })).toEqual({ from: "2026-11-01", to: "2026-11-15" });
-    expect(prepPeriod("custom", "2026-12-24", { from: "2026-11-15", to: "" })).toEqual({ from: "2026-11-15", to: "2026-11-15" });
-    expect(prepPeriod("custom", "2026-12-24", { from: "", to: "" })).toEqual({ from: "2026-12-24", to: "2026-12-24" });
+    expect(metricPeriod("pick", "2026-12-24", { from: "2026-11-01", to: "2026-11-15" })).toEqual({ from: "2026-11-01", to: "2026-11-15" });
+    expect(metricPeriod("pick", "2026-12-24", { from: "2026-11-15", to: "2026-11-01" })).toEqual({ from: "2026-11-01", to: "2026-11-15" });
+    expect(metricPeriod("pick", "2026-12-24", { from: "2026-11-15", to: "" })).toEqual({ from: "2026-11-15", to: "2026-11-15" });
+    expect(metricPeriod("pick", "2026-12-24", { from: "", to: "" })).toEqual({ from: "2026-12-24", to: "2026-12-24" });
   });
 });
 

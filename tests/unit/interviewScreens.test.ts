@@ -8,7 +8,6 @@ import type { InterviewEvent } from "@/lib/interviews/InterviewEvent";
 import { loggedWriteProblem } from "@/lib/interviews/loggedWriteProblem";
 import { mergeLoggedWrites } from "@/lib/interviews/mergeLoggedWrites";
 import { opportunityChoicesFrom } from "@/lib/interviews/opportunityChoicesFrom";
-import { periodFor } from "@/lib/interviews/periodFor";
 import { splitUpcoming } from "@/lib/interviews/splitUpcoming";
 import { timeZoneChoices } from "@/lib/interviews/timeZoneChoices";
 import { whenFrom } from "@/lib/interviews/whenFrom";
@@ -106,16 +105,6 @@ describe("timeZoneChoices", () => {
     const out = timeZoneChoices("America/New_York", "Europe/London", ["Asia/Tokyo", "America/New_York", "Europe/London"]);
     expect(out).toEqual(["America/New_York", "Europe/London", "Asia/Tokyo", "UTC"]);
     expect(timeZoneChoices(null, undefined, ["UTC"])).toEqual(["UTC"]);
-  });
-});
-
-describe("periodFor", () => {
-  it("gives this week Monday to Sunday and this calendar month, both ends included", () => {
-    expect(periodFor("week", "2026-12-24")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
-    expect(periodFor("week", "2026-12-21")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
-    expect(periodFor("week", "2026-12-27")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
-    expect(periodFor("month", "2026-12-24")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
-    expect(periodFor("month", "2028-02-10")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
   });
 });
 

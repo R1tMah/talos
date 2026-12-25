@@ -118,20 +118,6 @@
   letter-spacing: 0.04em;
 }
 
-.range {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-}
-
-.range label {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1;
-  min-width: 140px;
-}
-
 .chips {
   display: flex;
   flex-wrap: wrap;

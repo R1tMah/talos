@@ -208,6 +208,19 @@ Get strong
 
 ### Mar 15, 2026
 Halfway
+
+### Journal entries
+
+#### Mar 20, 2026 · Content
+Video idea | with a pipe
+
+#### Mar 21, 2026 · Work
+Shipped exports
+
+#### Mar 22, 2026 · Personal
+Long walk
+---
+second part
 "
 `;
 
@@ -215,7 +228,12 @@ exports[`output snapshot > longterm > csv 1`] = `
 "Season,Date,Heading,Text
 Spring,2026-03-01,Dates,"From Mar 1, 2026"
 Spring,,Plan,Get strong
-Spring,2026-03-15,,Halfway"
+Spring,2026-03-15,,Halfway
+Spring,2026-03-20,Journal · Content,Video idea | with a pipe
+Spring,2026-03-21,Journal · Work,Shipped exports
+Spring,2026-03-22,Journal · Personal,"Long walk
+---
+second part""
 `;
 
 exports[`output snapshot > nutrition > copy 1`] = `
@@ -363,7 +381,7 @@ exports[`output snapshot > talos > csv 1`] = `
 
 exports[`output snapshot > the Settings document > every option on 1`] = `
 {
-  "entries": 29,
+  "entries": 32,
   "sections": 16,
   "status": "ready",
   "text": "TALOS export, 2026-12-08, 17 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications with job descriptions, Callbacks, Contacts, Preparation, LeetCode, System Design Mocks, AI-Assisted Mocks, All journal entries, Seasons, Chess with PGN, Talos Improvements, Beta candidates
@@ -517,7 +535,7 @@ second part
 
 ---
 
-_Seasons, oldest season first._
+_Seasons, oldest season first, each with every journal entry written between its dates._
 
 # Seasons, 1 season
 
@@ -530,6 +548,19 @@ Get strong
 
 ### Mar 15, 2026
 Halfway
+
+### Journal entries
+
+#### Mar 20, 2026 · Content
+Video idea | with a pipe
+
+#### Mar 21, 2026 · Work
+Shipped exports
+
+#### Mar 22, 2026 · Personal
+Long walk
+---
+second part
 
 
 ---
@@ -585,7 +616,7 @@ Consistent tracker
 
 exports[`output snapshot > the Settings document > options off 1`] = `
 {
-  "entries": 29,
+  "entries": 32,
   "sections": 16,
   "status": "ready",
   "text": "TALOS export, 2026-12-08, 17 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications, Callbacks, Contacts, Preparation, LeetCode, System Design Mocks, AI-Assisted Mocks, All journal entries, Seasons, Chess, Talos Improvements, Beta candidates
@@ -739,7 +770,7 @@ second part
 
 ---
 
-_Seasons, oldest season first._
+_Seasons, oldest season first, each with every journal entry written between its dates._
 
 # Seasons, 1 season
 
@@ -752,6 +783,19 @@ Get strong
 
 ### Mar 15, 2026
 Halfway
+
+### Journal entries
+
+#### Mar 20, 2026 · Content
+Video idea | with a pipe
+
+#### Mar 21, 2026 · Work
+Shipped exports
+
+#### Mar 22, 2026 · Personal
+Long walk
+---
+second part
 
 
 ---

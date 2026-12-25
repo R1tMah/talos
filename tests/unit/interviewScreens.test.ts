@@ -184,9 +184,9 @@ describe("opportunityChoicesFrom", () => {
       { id: "o2", organization: "Acme", role: "Teacher", stage: "saved" as const, applicationId: null, toApplyId: "t2" },
     ];
     expect(opportunityChoicesFrom(rows)).toEqual([
-      { id: "o2", recordId: "t2", organization: "Acme", label: "Acme, Teacher (saved)" },
-      { id: "o3", recordId: "a3", organization: "Zed", label: "Zed, Nurse" },
-      { id: "o1", recordId: "a1", organization: "Beta", label: "Beta (closed)" },
+      { id: "o2", recordId: "t2", organization: "Acme", label: "Acme, Teacher (saved)", href: "/tabs/applications/to-apply/t2" },
+      { id: "o3", recordId: "a3", organization: "Zed", label: "Zed, Nurse", href: "/tabs/applications/a3" },
+      { id: "o1", recordId: "a1", organization: "Beta", label: "Beta (closed)", href: "/tabs/applications/a1" },
     ]);
   });
 });

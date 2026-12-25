@@ -18,10 +18,14 @@ const query = (table: string) => {
   b.then = (ok: (v: unknown) => unknown, bad: (e: unknown) => unknown) => Promise.resolve(answer(q)).then(ok, bad);
   return b;
 };
+// The 9E events functions: absent unless a test says otherwise.
+let rpcs: Record<string, () => { data: unknown; error: unknown }> = {};
 const client = {
   from: query,
   rpc: async (fn: string) =>
-    fn === "get_opportunity_details" ? details()
+    rpcs[fn] ? rpcs[fn]()
+    : fn === "interview_event_opportunities" ? { data: null, error: { code: "PGRST202" } }
+    : fn === "get_opportunity_details" ? details()
     : fn === "list_resume_files" || fn === "list_job_attachments" ? { data: [], error: null }
     : { data: null, error: null },
   auth: { getClaims: async () => ({ data: null }), getSession: async () => ({ data: { session: null } }) },
@@ -63,6 +67,8 @@ const db = (q: Query): { data: unknown; error: unknown } => {
   if (q.table === "reminders") return { data: { id: "rem1", body: "Send references to Ana", due_date: "2026-12-29", surface_date: null, done_at: null, deleted_at: null }, error: null };
   if (q.table === "callbacks") return { data: [{ id: "cb1", logical_date: "2026-12-14", kind: "Interview", outcome: null }], error: null };
   if (q.table === "settings") return { data: { resume_prompt: null }, error: null };
+  // 9e-foundation's migration isn't on the database yet.
+  if (q.table.startsWith("interview_event")) return { data: null, error: { code: "PGRST205" } };
   return { data: [], error: null };
 };
 
@@ -70,6 +76,7 @@ let cleanup: (() => Promise<void>) | null = null;
 afterEach(async () => {
   await cleanup?.();
   cleanup = null;
+  rpcs = {};
 });
 
 async function render(kind: "application" | "reminder" = "application", id = "app1") {
@@ -176,4 +183,71 @@ it("an old to-apply link goes to its application, even after that saved role was
 
   answer = toApply("2026-12-05T00:00:00Z", { deleted_at: "2026-12-06T00:00:00Z" });
   expect((await render("reminder", "ta1")).textContent).toContain("Not found");
+});
+
+const cbRow = (id: string, logical_date: string, kind: string) => ({
+  id, logical_date, kind, company: "Northwind Clinic", application_id: "app1", outcome: null, score: null, debrief: null,
+  created_at: "2026-12-01T00:00:00Z", deleted_at: null, user_id: "u",
+});
+const evRow = (callback_id: string, status: string, starts_at: string | null, time_zone: string | null, round_label: string | null = null) => ({
+  id: `e-${callback_id}`, callback_id, status, starts_at, time_zone, round_label, user_id: "u", opportunity_id: "opp1", duration_minutes: null,
+  meeting_details: null, contact_details: null, prep_notes: null, reminder_id: null, created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z", deleted_at: null,
+});
+const withEvents = (q: Query): { data: unknown; error: unknown } => {
+  if (q.table === "callbacks") {
+    return { data: [cbRow("cb3", "2027-01-08", "Interview"), cbRow("cb2", "2026-12-20", "Assessment"), cbRow("cb1", "2026-12-14", "Recruiter screen"), cbRow("other", "2026-12-15", "Interview")], error: null };
+  }
+  if (q.table === "interview_events") {
+    return { data: [evRow("cb3", "scheduled", "2027-01-08T15:00:00Z", "America/New_York", "Final"), evRow("cb2", "canceled", null, null), evRow("cb1", "completed", null, null)], error: null };
+  }
+  if (q.table === "interview_event_changes") return { data: [], error: null };
+  if (q.table === "settings") return { data: { resume_prompt: null, timezone: "America/Chicago" }, error: null };
+  return db(q);
+};
+
+it("with events: lists the job's events in round order, canceled ones marked in place, times in both zones", async () => {
+  answer = withEvents;
+  rpcs = {
+    opportunity_id: () => ({ data: "opp1", error: null }),
+    interview_event_opportunities: () => ({ data: [
+      { callback_id: "cb1", opportunity_id: "opp1" }, { callback_id: "cb2", opportunity_id: "opp1" },
+      { callback_id: "cb3", opportunity_id: "opp1" }, { callback_id: "other", opportunity_id: "opp2" },
+    ], error: null }),
+  };
+  const page = await render();
+  const sections = [...page.querySelectorAll("section[aria-label]")].map((e) => e.getAttribute("aria-label"));
+  expect(sections.slice(0, 4)).toEqual(["Where it stands", "Next action", "Interviews and events", "Status history"]);
+  const items = [...page.querySelectorAll('section[aria-label="Interviews and events"] li')];
+  expect(items.map((li) => li.querySelector("a")!.getAttribute("href"))).toEqual(["/tabs/callbacks/cb1", "/tabs/callbacks/cb2", "/tabs/callbacks/cb3"]);
+  expect(items[1].className).toMatch(/canceled/);
+  expect(items[1].textContent).toContain("Canceled");
+  expect(items[0].textContent).toContain("Held");
+  expect(items[2].textContent).toContain("Interview · Final");
+  expect(items[2].textContent).toContain("Fri, Jan 8, 10:00 EST · 09:00 CST yours");
+  expect(items[2].textContent).toContain("Scheduled");
+  expect([...page.querySelectorAll("button")].some((b) => b.textContent === "Schedule")).toBe(true);
+});
+
+it("with events: a saved job has the section too, empty, with Schedule", async () => {
+  answer = (q) =>
+    q.table === "application_reminders" && q.filters.id === "ta9"
+      ? { data: { id: "ta9", company: "City Library", position: "Library Assistant", noted_date: "2026-12-01", deleted_at: null, application_id: null,
+          posting_url: null, job_description: null, job_description_updated_at: null, applications: null, reminder_id: null }, error: null }
+      : withEvents(q);
+  rpcs = { opportunity_id: () => ({ data: "ta9", error: null }), interview_event_opportunities: () => ({ data: [], error: null }) };
+  const page = await render("reminder", "ta9");
+  const section = page.querySelector('section[aria-label="Interviews and events"]')!;
+  expect(section.textContent).toContain("No events yet.");
+  expect([...section.querySelectorAll("button")].some((b) => b.textContent === "Schedule")).toBe(true);
+});
+
+it("without events, a saved job shows no events section", async () => {
+  answer = (q) =>
+    q.table === "application_reminders" && q.filters.id === "ta9"
+      ? { data: { id: "ta9", company: "City Library", position: "Library Assistant", noted_date: "2026-12-01", deleted_at: null, application_id: null,
+          posting_url: null, job_description: null, job_description_updated_at: null, applications: null, reminder_id: null }, error: null }
+      : db(q);
+  const page = await render("reminder", "ta9");
+  expect(page.textContent).toContain("City Library");
+  expect(page.querySelector('section[aria-label="Interviews and events"], section[aria-label="Events"]')).toBeNull();
 });

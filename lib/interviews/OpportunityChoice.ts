@@ -4,4 +4,6 @@ export interface OpportunityChoice {
   recordId: string;
   label: string;
   organization: string;
+  /** Its page (opportunityHref). */
+  href: string;
 }

@@ -1,11 +1,16 @@
 import type { Field } from "@/components/FormSheet";
-import { CALLBACK_KINDS, type CallbackInput } from "@/lib/callbacksData";
+import type { CallbackInput } from "@/lib/callbacksData";
 
-export const CALLBACK_FIELDS: Field[] = [
+/**
+ * A callback's own fields. `kinds`: eventKindChoices of what the user has used. `withDate` false
+ * once it's an event with a saved time: its day then changes only by Reschedule, which keeps the
+ * history, the time and the reminder in step.
+ */
+export const callbackFields = (kinds: string[], withDate = true): Field[] => [
   { name: "company", label: "Company", full: true },
-  { name: "kind", label: "Type", type: "select", options: CALLBACK_KINDS },
-  { name: "date", label: "Date", type: "date" },
-  { name: "score", label: "Score", placeholder: "e.g. 508/600" },
+  { name: "kind", label: "Type", type: "select", options: kinds },
+  ...(withDate ? [{ name: "date", label: "Date", type: "date" as const }] : []),
+  { name: "score", label: "Score", placeholder: "Optional" },
   { name: "outcome", label: "Outcome", placeholder: "e.g. Rejected, Advanced" },
 ];
 

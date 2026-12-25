@@ -1,5 +1,6 @@
 // No "use client": pure, so it's unit tested.
 
+import { opportunityHref } from "../opportunity/opportunityHref";
 import type { OpportunityV1 } from "../opportunity/OpportunityV1";
 import type { OpportunityChoice } from "./OpportunityChoice";
 
@@ -19,6 +20,7 @@ export function opportunityChoicesFrom(rows: readonly Pick<OpportunityV1, "id" |
         id: r.id,
         recordId: (r.applicationId ?? r.toApplyId)!,
         organization: r.organization,
+        href: opportunityHref(r),
         label: `${r.organization}${r.role ? `, ${r.role}` : ""}${note}`,
       };
     });

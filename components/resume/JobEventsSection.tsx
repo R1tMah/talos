@@ -1,45 +1,92 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { LoadFailed } from "@/components/LoadFailed";
-import { fmtFullDay } from "@/lib/date";
-import { useJobEvents } from "@/lib/recruiting/useJobEvents";
+import { ScheduleEventSheet } from "@/components/interviews/ScheduleEventSheet";
+import { StatusPill } from "@/components/ui";
+import { eventKindChoices } from "@/lib/interviews/eventKindChoices";
+import { eventsOfOpportunity } from "@/lib/interviews/eventsOfOpportunity";
+import { eventStatusWord } from "@/lib/interviews/eventStatusWord";
+import { eventTimeDisplay } from "@/lib/interviews/eventTimeDisplay";
+import { isUpcomingEvent } from "@/lib/interviews/isUpcomingEvent";
+import { useInterviewEvents } from "@/lib/interviews/useInterviewEvents";
+import { useJobOpportunityId } from "@/lib/interviews/useJobOpportunityId";
+import type { JobTarget } from "@/lib/resumeData";
+import e from "@/components/interviews/events.module.css";
+import { LegacyJobEvents } from "./LegacyJobEvents";
 import s from "./resume.module.css";
 
 const SHOWN = 5;
 
 /**
- * Callbacks linked to this application (calls, assessments, interviews), each opening its own
- * page. Read-only: they're added and edited on Callbacks. Hidden when there are none.
+ * Interviews & events: this job's screens, assessments, interviews and follow-ups in the order
+ * they happen, canceled ones marked where they were, with Schedule filled in for this job. For
+ * saved and applied jobs alike: a saved job's events stay with it after applying. On a database
+ * without events, an application shows its linked callbacks as it always did.
  */
-export function JobEventsSection({ applicationId }: { applicationId: string }) {
-  const { data, state, reload } = useJobEvents(applicationId);
-  if (state === "loading" || (state === "ready" && !data?.length)) return null;
+export function JobEventsSection({ job }: { job: JobTarget }) {
+  const ev = useInterviewEvents();
+  const opportunityId = useJobOpportunityId(job.id);
+  const [scheduling, setScheduling] = useState(false);
+
+  if (ev.state.status === "unavailable") return job.kind === "application" ? <LegacyJobEvents applicationId={job.id} /> : null;
+  if (ev.state.status === "loading" || opportunityId === undefined) return null;
+
+  const failed = ev.state.status === "failed" || opportunityId === "failed";
+  const events = ev.state.status === "ready" && typeof opportunityId === "string" ? eventsOfOpportunity(ev.state.events, opportunityId) : [];
+  const now = new Date();
+
   return (
-    <section className={`card pad ${s.section}`} aria-label="Events">
+    <section className={`card pad ${s.section}`} aria-label="Interviews and events">
       <div className={s.head}>
-        <span className="label">Events</span>
-        {data && data.length > SHOWN && (
-          <Link className="btn btn-ghost btn-sm" href="/tabs/callbacks">
-            All {data.length}
-          </Link>
-        )}
+        <span className="label">Interviews &amp; events</span>
+        <span style={{ display: "flex", gap: "var(--s-2)" }}>
+          {events.length > SHOWN && (
+            <Link className="btn btn-ghost btn-sm" href="/tabs/callbacks">
+              All {events.length}
+            </Link>
+          )}
+          {!failed && (
+            <button type="button" className="btn btn-sm" onClick={() => setScheduling(true)}>
+              Schedule
+            </button>
+          )}
+        </span>
       </div>
-      {state === "failed" || !data ? (
-        <LoadFailed message="Couldn’t load the events." onRetry={reload} />
+      {failed ? (
+        <LoadFailed message="Couldn’t load the events." onRetry={ev.reload} />
+      ) : !events.length ? (
+        <p className="faint" style={{ margin: 0 }}>No events yet.</p>
       ) : (
-        <ul className={s.list}>
-          {data.slice(0, SHOWN).map((e) => (
-            <li key={e.id}>
-              <Link className={s.eventRow} href={`/tabs/callbacks/${e.id}`}>
-                <span className="cell-main">{e.kind}</span>
-                <span className="cell-sub">
-                  {[e.date ? fmtFullDay(e.date) : "No date", e.outcome].filter(Boolean).join(" · ")}
-                </span>
-              </Link>
-            </li>
-          ))}
+        <ul className={e.list}>
+          {events.slice(-SHOWN).map((x) => {
+            const t = eventTimeDisplay(x, ev.zone);
+            return (
+              <li key={x.callbackId} className={x.status === "canceled" ? e.canceled : undefined}>
+                <Link className={e.row} href={`/tabs/callbacks/${x.callbackId}`}>
+                  <span className={e.rowMain}>
+                    <span className="cell-main">{[x.kind, x.roundLabel].filter(Boolean).join(" · ")}</span>
+                    <span className="cell-sub num" style={{ display: "block" }}>
+                      {[t.event ?? "No date", t.yours && `${t.yours} yours`, x.outcome].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <StatusPill status={eventStatusWord(x.status, isUpcomingEvent(x, now, ev.today))} />
+                </Link>
+              </li>
+            );
+          })}
         </ul>
+      )}
+      {scheduling && ev.state.status === "ready" && (
+        <ScheduleEventSheet
+          kinds={eventKindChoices(ev.state.events.map((x) => x.kind))}
+          userZone={ev.zone}
+          today={ev.today}
+          canSchedule
+          job={{ recordId: job.id, organization: job.company }}
+          onClose={() => setScheduling(false)}
+        />
       )}
     </section>
   );

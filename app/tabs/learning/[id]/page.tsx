@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { IconCheck, IconChevron } from "@/components/Icons";
+import { Disclosure } from "@/components/Disclosure";
+import f from "@/components/FoldRows.module.css";
+import { IconCheck, IconChevron, IconRefresh } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader } from "@/components/ui";
 import { dayLabel, learningApi, timelineLabel, useCurriculums } from "@/lib/learning/data";
@@ -60,18 +62,17 @@ export default function CurriculumPage() {
       </div>
 
       {c.replaced.length > 0 && (
-        <details className="card archived-acc">
-          <summary>
-            <span className="label">Replaced by Recalibrate ({c.replaced.length})</span>
-            <IconChevron />
-          </summary>
-          {c.replaced.map((m) => (
-            <Link key={m.id} href={`/tabs/learning/lesson/${m.id}`} className="row">
-              <span className="row-label faint">{m.title}</span>
-              <IconChevron />
-            </Link>
-          ))}
-        </details>
+        <Disclosure icon={<IconRefresh size={18} />} title="Replaced by Recalibrate"
+          summary={`${c.replaced.length} ${c.replaced.length === 1 ? "module" : "modules"}`}>
+          <div className={f.rows}>
+            {c.replaced.map((m) => (
+              <Link key={m.id} href={`/tabs/learning/lesson/${m.id}`} className="row">
+                <span className="row-label faint">{m.title}</span>
+                <IconChevron />
+              </Link>
+            ))}
+          </div>
+        </Disclosure>
       )}
 
       {confirming ? (

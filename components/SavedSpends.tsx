@@ -6,15 +6,18 @@
 
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { Disclosure } from "@/components/Disclosure";
 import { FormSheet, Sheet, type Field } from "@/components/FormSheet";
-import { SectionTitle } from "@/components/ui";
+import { IconStar } from "@/components/Icons";
 import { fmtMoney } from "@/lib/finances";
+import { namesSummary } from "@/lib/folds/namesSummary";
 import { logicalToday } from "@/lib/date";
 import { linkToSend, priceToOffer, linkOptions, matchesSaved, NO_MEAL, pickByName } from "@/lib/savedSpendLinks";
 import { showToast } from "@/lib/undo";
 import { categoryFor, type SpendCategory, type SpendCategoryRow } from "@/lib/spending";
 import { ownerListField } from "@/components/ownerListField";
 import { useOwnerList } from "@/lib/useOwnerList";
+import f from "./FoldRows.module.css";
 import { savedSpendsApi, useSavedSpends, type MealChoice, type SavedSpend, type SavedSpendInput, type WriteResult } from "@/lib/spendingData";
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -192,22 +195,24 @@ export function SavedSpends({
   }
   // An earlier month: no list, but "Save this" still works, and says why it didn't.
   if (!date) return <>{alert}{form}</>;
+  // A secondary list beside the month's purchases: folded, its closed row naming what's saved.
+  // The sheets stay outside the fold, so none lives inside a closed <details>.
   return (
     <>
-      <SectionTitle right={<button type="button" className="btn btn-sm" onClick={() => setEdit(blank(categories))}>Add</button>}>Saved</SectionTitle>
-      {(rows.length > 4 || query) && (
-        <input
-          className="input"
-          type="search"
-          placeholder="Search saved spendings"
-          aria-label="Search saved spendings"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      )}
-      {rows.length ? (
-        visible.length ? (
-          <div className="card list" aria-label="Saved spendings">
+      <Disclosure icon={<IconStar size={18} />} title="Saved" label="Saved spendings"
+        summary={rows.length ? namesSummary(rows.map((s) => s.name)) : "None yet"}>
+        {(rows.length > 4 || query) && (
+          <input
+            className="input"
+            type="search"
+            placeholder="Search saved spendings"
+            aria-label="Search saved spendings"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        )}
+        {rows.length > 0 && (visible.length ? (
+          <div className={f.rows} aria-label="Saved spendings list">
             {visible.map((s) => (
               <div key={s.id} className="row">
                 <button type="button" className="row-label saved-spend" onClick={() => tap(s)} aria-label={`Log ${s.name}`}>
@@ -221,12 +226,12 @@ export function SavedSpends({
           </div>
         ) : (
           <p className="faint" style={{ fontSize: "var(--t-sm)", margin: 0 }}>No saved spendings match “{query.trim()}”.</p>
-        )
-      ) : (
-        <p className="faint" style={{ fontSize: "var(--t-sm)", margin: 0 }}>
-          Save things you buy often, then log them with one tap (or tell chat their name).
-        </p>
-      )}
+        ))}
+        {!rows.length && <p className="faint" style={{ fontSize: "var(--t-sm)", margin: 0 }}>Save what you buy often, then log it with one tap.</p>}
+        <div className={f.actions}>
+          <button type="button" className="btn btn-sm" onClick={() => setEdit(blank(categories))}>Add</button>
+        </div>
+      </Disclosure>
       {alert}
       {form}
       {sheet}

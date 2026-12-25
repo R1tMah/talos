@@ -142,7 +142,6 @@ export default function FinancesPage() {
         </p>
       )}
 
-      <SectionTitle>Connections</SectionTitle>
       <PlaidConnections connections={data.connections} onChange={reload} />
 
       <SectionTitle

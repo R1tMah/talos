@@ -319,3 +319,12 @@ it("event panel: a held event can't be canceled or moved; a canceled one can be 
   expect(lines[1]).toMatch(/^Canceled/);
   expect(lines[1]).toContain("Snow day");
 });
+
+it("a failed load says what failed in plain words and offers Retry, which loads the list", async () => {
+  tables = (q) => (q.table === "callbacks" ? { data: null, error: { code: "XX000", message: "down" } } : missing(q));
+  await render(createElement(CallbacksScreen));
+  expect(container.querySelector('[role="alert"]')!.textContent).toContain("Couldn’t load Callbacks.");
+  tables = missing;
+  await click(button("Retry"));
+  expect(container.textContent).toContain("Old Co");
+});

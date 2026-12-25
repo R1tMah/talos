@@ -437,7 +437,10 @@ html[data-swipe="prev"] :is(.screen, .chat) {
   padding-top: 17px;
 }
 
-.header .back {
+/* The group strip's back arrow and a missing group's are the same 44px target as a screen's. */
+.header .back,
+.group-strip-head .back,
+.screen > .back {
   width: var(--tap);
   height: var(--tap);
   margin-left: -12px;

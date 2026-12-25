@@ -63,7 +63,7 @@ export function OwnerListSheet({ kind, list, onClose }: { kind: ListKind; list: 
         : out.status === "invalid" ? "Names are 1 to 40 characters."
           : out.status === "protected" ? text.protectedText
             : out.status === "not_found" ? `That ${text.noun} was removed meanwhile.`
-              : "Failed.",
+              : "Couldn’t save. Check your connection and try again.",
     );
   };
 

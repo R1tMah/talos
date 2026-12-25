@@ -32,7 +32,7 @@ export function upcomingItems({ events, opportunities, reminders, contacts, now,
     const day = e.date ?? e.startsAt?.slice(0, 10);
     if (!day || day > last || e.status !== "scheduled" || !isUpcomingEvent(e, now, today)) continue;
     out.push({
-      key: `event:${e.callbackId}`, kind: "event", day, startsAt: e.startsAt, title: e.company,
+      key: `event:${e.callbackId}`, kind: "event", day, startsAt: e.startsAt, timeZone: e.timeZone, title: e.company,
       detail: e.roundLabel?.trim() || e.kind, href: `/tabs/callbacks/${e.callbackId}`,
     });
   }
@@ -41,7 +41,7 @@ export function upcomingItems({ events, opportunities, reminders, contacts, now,
     if (!r?.due || r.due > last) continue;
     const job = o.applicationId ? { kind: "application" as const, id: o.applicationId } : { kind: "reminder" as const, id: o.toApplyId! };
     out.push({
-      key: `next:${o.id}`, kind: "next_action", day: r.due, startsAt: null,
+      key: `next:${o.id}`, kind: "next_action", day: r.due, startsAt: null, timeZone: null,
       title: [o.organization, o.role].filter(Boolean).join(" · "), detail: r.body, href: jobHref(job),
     });
   }
@@ -49,7 +49,7 @@ export function upcomingItems({ events, opportunities, reminders, contacts, now,
     const f = c.followUp;
     if (c.contact.archived || !f?.due || f.due > last) continue;
     out.push({
-      key: `follow:${c.contact.id}`, kind: "follow_up", day: f.due, startsAt: null,
+      key: `follow:${c.contact.id}`, kind: "follow_up", day: f.due, startsAt: null, timeZone: null,
       title: c.contact.name, detail: f.body, href: `/tabs/contacts/${c.contact.id}`,
     });
   }

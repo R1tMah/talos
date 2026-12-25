@@ -7,12 +7,16 @@ import { GroupIcon } from "@/components/GroupIcon";
 import { GroupCardDataSource } from "@/components/GroupCardDataSource";
 import { GroupSheet } from "@/components/GroupSheet";
 import { IconBack } from "@/components/Icons";
+import { RecruitingOverview } from "@/components/recruiting/RecruitingOverview";
 import { PageSkeleton } from "@/components/Skeleton";
 import { EmptyState, Segmented } from "@/components/ui";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { groupCardShown } from "@/lib/groupCardShown";
 import { groupNavigationCard } from "@/lib/groupNavigationCard";
 import { GroupHostContext } from "@/lib/GroupHostContext";
+import { isRecruitingGroup } from "@/lib/recruiting/overview/isRecruitingGroup";
+import { overviewEntryPoints } from "@/lib/recruiting/overview/overviewEntryPoints";
+import { RECRUITING_OVERVIEW } from "@/lib/recruiting/overview/RECRUITING_OVERVIEW";
 import { useFeatures } from "@/lib/features/useFeatures";
 import { useCardTitles } from "@/lib/useCardTitles";
 import { useDashboardOrder } from "@/lib/useDashboardOrder";
@@ -21,7 +25,10 @@ import { useOneShotGroupSave } from "@/lib/useOneShotGroupSave";
 import { useTrackerGroupList } from "@/lib/useTrackerGroupList";
 import { GroupMember } from "./GroupMember";
 
-/** A custom group's page: its members' own screens behind one switch. */
+/**
+ * A custom group's page: its members' own screens behind one switch. A group holding Applications
+ * opens on the Recruiting overview, the switch's first option.
+ */
 export function GroupPage({ id, initial }: { id: string; initial: string | null }) {
   const router = useRouter();
   const { groups, failed, reload } = useTrackerGroupList();
@@ -49,14 +56,21 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
 
   // An archived tracker drops out of the switch until it's restored; it stays in the group.
   const shown = group.memberIds.filter((m) => titleOf(m) && groupCardShown(m, archived, owner, features));
-  const current = picked && shown.includes(picked) ? picked : shown[0];
+  const overview = isRecruitingGroup(shown);
+  const current = picked && (shown.includes(picked) || (overview && picked === RECRUITING_OVERVIEW))
+    ? picked
+    : overview ? RECRUITING_OVERVIEW : shown[0];
 
-  const navigation = [...new Set(shown.map((card) => groupNavigationCard(card, shown)))];
+  const navigation = [
+    ...(overview ? [RECRUITING_OVERVIEW] : []),
+    ...new Set(shown.map((card) => groupNavigationCard(card, shown))),
+  ];
   const mergedNutritionCard = groupNavigationCard("nutrition", shown);
 
-  function pick(card: string) {
+  /** `query` rides along for the member's screen to read on mount (Applications' ?view=). */
+  function pick(card: string, query?: string) {
     setPicked(card);
-    window.history.replaceState(null, "", `/tabs/group/${id}?tab=${encodeURIComponent(card)}`);
+    window.history.replaceState(null, "", `/tabs/group/${id}?tab=${encodeURIComponent(card)}${query ? `&${query}` : ""}`);
     window.scrollTo({ top: 0 });
   }
 
@@ -94,14 +108,22 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
           <Segmented scrollable value={groupNavigationCard(current, shown)} onChange={pick}
             options={navigation.map((card) => ({
               value: card,
-              label: card === mergedNutritionCard ? "Nutrition" : titleOf(card) ?? card,
+              label: card === RECRUITING_OVERVIEW ? "Overview" : card === mergedNutritionCard ? "Nutrition" : titleOf(card) ?? card,
             }))} />
         )}
       </div>
       {current ? (
         <GroupHostContext.Provider value={{ menu }}>
           <Suspense fallback={<PageSkeleton />}>
-            <GroupMember key={current} card={current} />
+            {current === RECRUITING_OVERVIEW ? (
+              <RecruitingOverview
+                entries={overviewEntryPoints(shown, archived, owner, features)}
+                titleOf={(card) => titleOf(card) ?? card}
+                onOpen={pick}
+              />
+            ) : (
+              <GroupMember key={current} card={current} />
+            )}
           </Suspense>
         </GroupHostContext.Provider>
       ) : (

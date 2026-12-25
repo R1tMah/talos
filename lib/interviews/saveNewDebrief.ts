@@ -29,13 +29,12 @@ export async function saveNewDebrief(d: NewDebrief): Promise<NewDebriefResult> {
   const company = d.organization.trim() || d.jobOrganization?.trim() || "";
   if (!kind) return { problem: "Pick a kind, then Done again. Your notes are kept." };
   if (!company) return { problem: "Add the organization, then Done again. Your notes are kept." };
-  const { write, linkProblem } = await logPastEvent({
+  const { write, linkProblem, callbackId } = await logPastEvent({
     company, kind, date: d.date || null, score: null, outcome: null, debrief: d.text, recordId: d.recordId,
   });
   if (write.status !== "saved") return { problem: `${loggedWriteProblem(write)} Your notes are kept.` };
-  const id = (write.row as { id?: unknown } | null)?.id;
   return {
-    callbackId: typeof id === "string" ? id : null,
+    callbackId,
     label: `${kind}, ${company}`,
     write,
     linkProblem: linkProblem && loggedWriteProblem(linkProblem),

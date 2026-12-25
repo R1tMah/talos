@@ -6,7 +6,7 @@ import type { DeviceKind, OnboardingState } from "./types";
 
 /**
  * A made-up user for the owner's preview, as if they had reached `screen`. "Health & fitness" is
- * picked so health setup is part of it, and past the tracker screen its trackers are on, as if
+ * picked so health setup is part of it (Career instead when starting at the Career setup), and past the tracker screen its trackers are on, as if
  * left as they opened, so health setup has its settings to show; startedOn is set so the preview never records a
  * start (the real one writes the timezone).
  */
@@ -18,7 +18,7 @@ export function previewStartState(screen: OnboardingScreen, kind: DeviceKind): O
     firstLogAt: null,
     tabs: PAST_TRACKERS.includes(screen) ? intentTabs(["shape"]) : [],
     banner: "unseen",
-    intents: screen === "intent" ? [] : ["shape"],
+    intents: screen === "intent" ? [] : screen === "career" ? ["job"] : ["shape"],
     intentOther: null,
     startedOn: kind,
     checklistDone: [],

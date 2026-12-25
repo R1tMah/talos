@@ -33,6 +33,7 @@ export default function SettingsPage() {
   const { logging, trackers, endOfDay } = trackerRows;
   const targets = <SettingsRow label="Targets" value={data ? `${fmtNum(data.targets.calories)} kcal · ${data.targets.protein} g` : undefined} href="/settings/targets" />;
   const health = <SettingsRow label="Health setup" href="/settings/health" />;
+  const career = <SettingsRow label="Career setup" href="/settings/career" />;
   const workout = FLAGS.workout && <SettingsRow label="Workout" value={data ? `${data.restSeconds} s` : undefined} href="/settings/workout" />;
   const notifications = <SettingsRow label="Notifications" href="/settings/notifications" />;
   const help = (
@@ -82,6 +83,7 @@ export default function SettingsPage() {
             <SettingsRow {...trackers} />
             <SettingsRow label="Dashboard cards" href="/settings/cards" />
             {health}
+            {career}
             {targets}
           </div>
 
@@ -101,6 +103,7 @@ export default function SettingsPage() {
         <div className="card list">
           {targets}
           {health}
+          {career}
           {workout}
         </div>
       )}

@@ -1,3 +1,5 @@
+import { careerFocused } from "@/lib/careerSetup/careerFocused";
+import type { CareerSetup } from "@/lib/careerSetup/CareerSetup";
 import { customJournalOf } from "@/lib/customJournalCard";
 import type { DashboardDraft } from "@/lib/dashboardDraft";
 import { groupableCard } from "@/lib/groupableCards";
@@ -5,6 +7,7 @@ import { groupCardShown } from "@/lib/groupCardShown";
 import { SEEDS } from "@/lib/SEEDS";
 import type { TrackerGroup } from "@/lib/trackerGroup";
 import { ungroupDraftGroup } from "@/lib/ungroupDraftGroup";
+import { arrangeRecruiting } from "./arrangeRecruiting";
 
 /**
  * Onboarding's first dashboard, made once from the freshly seeded layout and the picks already in
@@ -20,11 +23,15 @@ import { ungroupDraftGroup } from "@/lib/ungroupDraftGroup";
  * cards that aren't picks, such as Recruiting's resume cards or the letters, which would otherwise
  * crowd a short dashboard with cards nobody asked for.
  *
+ * With Career picked in onboarding (`career`, its setup's answers) and Applications on, Recruiting
+ * follows a rule of its own instead (arrangeRecruiting): its own cards for a focused job search, one
+ * compact group for a broad dashboard (careerFocused).
+ *
  * Only groups still exactly as seeding made them (a seed's name, its members or fewer) are touched:
  * a group the user made or renamed is theirs. `canHave` is whether the account has a card at all
  * (owner-only and feature-off ones are out).
  */
-export function initialArrangement(draft: DashboardDraft, among: readonly string[], canHave: (card: string) => boolean, customJournalIds: readonly string[] = []): DashboardDraft {
+export function initialArrangement(draft: DashboardDraft, among: readonly string[], canHave: (card: string) => boolean, customJournalIds: readonly string[] = [], career: CareerSetup | null = null): DashboardDraft {
   const archived = new Set(draft.archived);
   const picks = among.filter((t) => !archived.has(t));
   // Each area of life turns on at most three trackers (INTENT_OPTIONS), so four
@@ -41,9 +48,13 @@ export function initialArrangement(draft: DashboardDraft, among: readonly string
     const trackers = new Set(on.map(trackerOf));
     return trackers.size > 1 && on.every((c) => picks.includes(trackerOf(c) ?? ""));
   };
-  return draft.groups
-    .filter((g) => seeded(g) && apart(g))
+  const recruiting = career && picks.includes("applications") ? draft.groups.find((g) => g.name === "Recruiting" && seeded(g)) : undefined;
+  const arranged = draft.groups
+    .filter((g) => g !== recruiting && seeded(g) && apart(g))
     .reduce((d, g) => ungroupDraftGroup(d, g.id, customJournalIds), draft);
+  return recruiting && career
+    ? arrangeRecruiting(arranged, recruiting, career, careerFocused(picks, career), shown, customJournalIds)
+    : arranged;
 }
 
 function seeded(g: TrackerGroup): boolean {

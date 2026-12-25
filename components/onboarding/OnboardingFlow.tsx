@@ -5,6 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { HealthBranch } from "@/components/health/HealthBranch";
 import { IconBack } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
+import { applyCareerSetup } from "@/lib/careerSetup/applyCareerSetup";
+import type { CareerSetup } from "@/lib/careerSetup/CareerSetup";
+import { careerSetupFrom } from "@/lib/careerSetup/careerSetupFrom";
+import { DEFAULT_CAREER_SETUP } from "@/lib/careerSetup/DEFAULT_CAREER_SETUP";
 import { logicalToday } from "@/lib/date";
 import { deviceTimezone } from "@/lib/deviceTimezone";
 import { deviceKind } from "@/lib/onboarding/deviceKind";
@@ -22,6 +26,9 @@ import type { DeviceKind } from "@/lib/onboarding/types";
 import type { DashboardDraft } from "@/lib/dashboardDraft";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
+import { visibleTabSections } from "@/lib/visibleTabSections";
+import { useIsOwner } from "@/lib/useIsOwner";
+import { CareerFocusStep } from "./CareerFocusStep";
 import { DashboardStep } from "./DashboardStep";
 import { SeasonIntro } from "./SeasonIntro";
 import { SeasonSkip } from "./SeasonSkip";
@@ -52,6 +59,11 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
   const [kind, setKind] = useState<DeviceKind | null>(initialKind);
   // The follow-up and Season form share their preceding screen’s stored step.
   const [healthFocusScreen, setHealthFocusScreen] = useState(initialScreen === "health_focus");
+  const [careerScreen, setCareerScreen] = useState(initialScreen === "career");
+  // The Career setup's answers, this visit: stored nowhere of their own (the dashboard step's
+  // Continue saves the switches they lead to), so a reload opens the dashboard step on the default.
+  const [career, setCareer] = useState<CareerSetup | null>(null);
+  const owner = useIsOwner();
   const [seasonForm, setSeasonForm] = useState(initialScreen === "season");
   // Held here, not in the form, so Back to the intro and forward again keeps what was typed.
   const [seasonDraft, setSeasonDraft] = useState(() => emptySeasonDraft(logicalToday()));
@@ -111,18 +123,21 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
   const setup = state?.health ?? NO_HEALTH_SETUP;
   const askFocus = state?.intents?.includes("shape") ?? false;
   const healthFocus = askFocus || setup.status === "in_progress" ? setup.focus : undefined;
-  const picks = state ? onboardingPicks({ ...state, health: { ...setup, focus: healthFocus ?? [] } }, (state.step === "tabs" && health !== true && live) || revisedPicks || continued?.picks || null) : [];
+  const askCareer = state?.intents?.includes("job") ?? false;
+  const picks = state ? onboardingPicks({ ...state, health: { ...setup, focus: healthFocus ?? [] } }, (state.step === "tabs" && health !== true && live) || revisedPicks || continued?.picks || null, askCareer ? career : null) : [];
   const healthOrder = state ? {
     askFocus,
     focus: healthFocus ?? [],
     direction: setup.direction,
     resumeLegacy: setup.status === "in_progress" && !setup.focus.length,
   } : undefined;
-  const screens = kind ? onboardingScreens(kind, picks, healthOrder) : [];
+  const screens = kind ? onboardingScreens(kind, picks, healthOrder, askCareer) : [];
   const onHealth = screens.includes("health") && (health ?? (setup.status === "in_progress"));
   const screen = state && kind
     ? state.step === "intent" && healthFocusScreen && askFocus
       ? "health_focus"
+      : state.step === "intent" && careerScreen && askCareer
+      ? "career"
       : flowScreen(state.step, kind, onHealth, state.firstLogAt, seasonForm)
     : undefined;
 
@@ -154,6 +169,7 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
       const destination = order.indexOf(target);
       setDir(destination >= 0 && destination < order.indexOf(screen) ? "prev" : "next");
       setHealthFocusScreen(target === "health_focus");
+      setCareerScreen(target === "career");
       setSeasonForm(target === "season");
       setHealth(target === "health");
       setHealthFromAfter(target === "health" && order.indexOf(screen) > order.indexOf(target));
@@ -188,11 +204,18 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
     }
     return advance();
   };
+  // As health focus does: a return here after the dashboard step changes only Career's switches.
+  const careerDone = (answers: CareerSetup) => {
+    setCareer(answers);
+    const saved = revisedPicks ?? continued?.picks ?? (state.tabs.length ? state.tabs : null);
+    if (saved) setRevisedPicks(applyCareerSetup(saved, answers));
+    return advance();
+  };
   // The new picks aren't in the state yet, so Continue routes on them directly.
   const dashboardDone = (picked: string[], draft: DashboardDraft) => {
     setContinued({ picks: picked, draft });
     setRevisedPicks(null);
-    const order = onboardingScreens(kind, picked, healthOrder);
+    const order = onboardingScreens(kind, picked, healthOrder, askCareer);
     return go(order[order.indexOf("tabs") + 1] ?? "done", order);
   };
   const prev = screens[at - 1];
@@ -246,11 +269,19 @@ export function OnboardingFlow({ initialKind = null, initialScreen, onExit }: {
         </p>
       )}
       <div key={screen} className="ob-step" data-dir={dir}>
-        {screen === "intent" && <IntentStep saved={state.intents} savedOther={state.intentOther} onDone={(intents) => go(intents.includes("shape") ? "health_focus" : "season_intro")} />}
+        {screen === "intent" && <IntentStep saved={state.intents} savedOther={state.intentOther} onDone={(intents) => go(intents.includes("shape") ? "health_focus" : intents.includes("job") ? "career" : "season_intro")} />}
         {screen === "health_focus" && <HealthFocusStep saved={setup.focus} onDone={healthFocusDone} />}
+        {screen === "career" && (
+          <CareerFocusStep
+            saved={career ?? careerSetupFrom(picks)}
+            available={visibleTabSections(owner).flatMap((s) => s.keys as string[])}
+            onDone={careerDone}
+            onSkip={advance}
+          />
+        )}
         {screen === "season_intro" && <SeasonIntro onDone={advance} />}
         {screen === "season" && <SeasonStep intents={state.intents} draft={seasonDraft} onDraft={setSeasonDraft} onDone={advance} />}
-        {screen === "tabs" && <WithExamples><DashboardStep saved={continued?.picks ?? state.tabs} kept={continued?.draft ?? null} intents={state.intents} healthFocus={healthFocus} revisedPicks={revisedPicks} onDone={dashboardDone} onDirty={setDirty} onPicks={setLive} /></WithExamples>}
+        {screen === "tabs" && <WithExamples><DashboardStep saved={continued?.picks ?? state.tabs} kept={continued?.draft ?? null} intents={state.intents} healthFocus={healthFocus} career={askCareer ? career ?? DEFAULT_CAREER_SETUP : null} revisedPicks={revisedPicks} onDone={dashboardDone} onDirty={setDirty} onPicks={setLive} /></WithExamples>}
         {screen === "health" && (
           <HealthBranch
             setup={setup}

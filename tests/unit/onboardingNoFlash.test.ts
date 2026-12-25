@@ -22,7 +22,7 @@ const held = vi.hoisted(() => ({ on: false, release: () => {} }));
 vi.mock("@/lib/onboarding/useOnboardingActions", () => ({ useOnboardingActions: () => ({ preview: false, store: store.current, setTimezone: async () => {} }) }));
 vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({ auth: {}, rpc: () => new Promise(() => {}) }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {} }) }));
-  for (const step of ["IntentStep", "SeasonIntro", "SeasonStep", "DashboardStep", "HealthBranch", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
+  for (const step of ["IntentStep", "CareerFocusStep", "SeasonIntro", "SeasonStep", "DashboardStep", "HealthBranch", "NotificationsStep", "FinishOnLaptopStep", "PhoneStep"]) {
     vi.doMock(step === "HealthBranch" ? "@/components/health/HealthBranch" : `@/components/onboarding/${step}`, () => ({
     [step]: ({ onDone }: { onDone: () => Promise<void> }) => {
       done.current = onDone;
@@ -55,6 +55,7 @@ afterEach(() => {
 describe("moving on in onboarding", () => {
   it.each([
     ["intent", ["IntentStep", "SeasonIntro"]],
+    ["intent", ["IntentStep", "CareerFocusStep"]],
     ["season", ["SeasonStep", "DashboardStep"]],
     ["health", ["HealthBranch", "NotificationsStep"]],
   ] as const)("from %s paints no screen in between", async (screen, expected) => {
@@ -63,7 +64,10 @@ describe("moving on in onboarding", () => {
     held.on = true;
     let moving: Promise<void> = Promise.resolve();
     await act(async () => {
-      moving = screen === "intent" ? (done.current as unknown as (intents: string[]) => Promise<void>)(["job"]) : done.current!();
+      const intents = expected[1] === "CareerFocusStep" ? ["job"] : ["journal"];
+      // The mocked intent step saves nothing, so the store holds the answers it would have.
+      saved.current = { ...saved.current, intents };
+      moving = screen === "intent" ? (done.current as unknown as (intents: string[]) => Promise<void>)(intents) : done.current!();
     });
     expect(painted).toEqual(expected.slice(0, 1));
     held.on = false;

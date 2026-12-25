@@ -29,6 +29,7 @@ export type OnboardingEvent =
   | "install_page_viewed"
   | "signed_up"
   | "intent_chosen"
+  | "career_setup"
   | "season_created"
   | "season_written"
   | "season_skipped"

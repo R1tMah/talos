@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { applicationsImport } from "@/lib/applicationsImport";
-import { DEFAULT_STATUS_ROWS } from "@/lib/applicationStatuses";
+import { appliedStatus, DEFAULT_STATUS_ROWS } from "@/lib/applicationStatuses";
 import { csvParse } from "@/lib/csvParse";
 import { guessImportColumns } from "@/lib/guessImportColumns";
 import { importDate } from "@/lib/importDate";
+import { importExampleCsv } from "@/lib/importExampleCsv";
 import type { ListRow } from "@/lib/ownerLists";
 import { readImportText } from "@/lib/readImportText";
 
@@ -158,5 +159,29 @@ describe("applicationsImport", () => {
     expect(p.ok).toHaveLength(3);
     expect(p.ok.map((r) => r.duplicate && [r.duplicate.id, r.duplicate.strength])).toEqual([["a1", "exact"], ["r1", "possible"], null]);
     expect(p.existing).toBe(0);
+  });
+});
+
+describe("the import sheet's example file", () => {
+  const run = (statuses: ListRow[]) => {
+    const t = readImportText(importExampleCsv(appliedStatus(statuses)));
+    if (!("header" in t)) throw new Error(t.error);
+    const cols = guessImportColumns(t.header);
+    return { cols, preview: applicationsImport(t.rows, cols, statuses, []) };
+  };
+
+  it("maps every column from its header and imports every row, a bare link with https://", () => {
+    const { cols, preview } = run(DEFAULT_STATUS_ROWS);
+    expect(cols).toEqual({ company: 0, position: 1, date: 2, status: 3, link: 4 });
+    expect(preview.rows.map((r) => r.error)).toEqual([null, null, null]);
+    expect(preview.ok[2].link).toBe("https://jobs.northwind.example.com/analyst");
+    expect(preview.ok[1].date).toBe("2026-11-05");
+  });
+
+  it("still imports when the person has renamed Applied, even to a name with a comma", () => {
+    const renamed = DEFAULT_STATUS_ROWS.map((r) => (r.key === "applied" ? { ...r, name: "Sent, waiting" } : r));
+    const { preview } = run(renamed);
+    expect(preview.rows.map((r) => r.error)).toEqual([null, null, null]);
+    expect(preview.ok[0].status).toBe("Sent, waiting");
   });
 });

@@ -60,6 +60,7 @@ const { default: ApplicationsSettingsPage } = await import("@/app/settings/appli
 const { default: FeaturesSettingsPage } = await import("@/app/settings/features/page");
 const { default: IntegrationsSettingsPage } = await import("@/app/settings/integrations/page");
 const { default: TalosAppPage } = await import("@/app/settings/app/page");
+const { default: DataSettingsPage } = await import("@/app/settings/data/page");
 const { default: AboutPage } = await import("@/app/settings/about/page");
 const { default: TabsSettingsPage } = await import("@/app/settings/tabs/page");
 const { default: InboxSettingsPage } = await import("@/app/settings/inbox/page");
@@ -174,18 +175,29 @@ describe("1 & 2. Settings multi-page sections, Advanced, and About Talos", () =>
       const html = render(createElement(AboutPage));
       expect(html).not.toContain(">Technical<");
       expect(html).not.toContain("Copy full context");
-      const talos = render(createElement(TalosAppPage));
-      expect(talos).not.toContain("Copy app context");
-      expect(talos).not.toContain("Copy user context");
+      const data = render(createElement(DataSettingsPage));
+      expect(data).not.toContain("Copy app context");
+      expect(data).not.toContain("Copy user context");
     }
     state.owner = true;
     const ownerHtml = render(createElement(AboutPage));
     expect(ownerHtml).toContain(">General<");
     expect(ownerHtml).toContain(">Technical<");
     expect(ownerHtml).toContain("Copy full context");
-    const ownerTalos = render(createElement(TalosAppPage));
-    expect(ownerTalos).toContain("Copy app context");
-    expect(ownerTalos).toContain("Copy user context");
+  });
+
+  it("puts the owner's context copies on Settings > Data after the exports and before Import, and not on Settings > Talos", () => {
+    state.owner = true;
+    const talos = render(createElement(TalosAppPage));
+    expect(talos).not.toContain("Copy app context");
+    expect(talos).not.toContain("Copy user context");
+    const data = render(createElement(DataSettingsPage));
+    const order = ["Export trackers", "Export review packet", "Copy user context", "Copy app context", "Import applications"]
+      .map((label) => data.indexOf(`>${label}<`));
+    expect(order.every((at) => at > 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(data).toContain("What beta users see");
+    expect(data).toContain("General + Technical + docs");
   });
 });
 

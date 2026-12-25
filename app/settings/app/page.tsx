@@ -1,10 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { SettingsRow } from "@/components/SettingsRow";
 import { ScreenHeader } from "@/components/ui";
-import { buildAppContext } from "@/lib/buildAppContext";
-import { copyPromise } from "@/lib/copyPromise";
 import { shownUnlessOff } from "@/lib/features/shownUnlessOff";
 import { useFeatures } from "@/lib/features/useFeatures";
 import { FLAGS } from "@/lib/flags";
@@ -14,38 +11,11 @@ import { useIsOwner } from "@/lib/useIsOwner";
 export default function TalosAppSettingsPage() {
   const owner = useIsOwner();
   const features = useFeatures();
-  const [contextCopy, setContextCopy] = useState<{ part: "users" | "all"; label: "Copying…" | "Copied" | "Failed" } | null>(null);
-
-  const copyAppContext = async (part: "users" | "all") => {
-    setContextCopy({ part, label: "Copying…" });
-    try {
-      await copyPromise(buildAppContext(part));
-      setContextCopy({ part, label: "Copied" });
-    } catch {
-      setContextCopy({ part, label: "Failed" });
-    }
-    setTimeout(() => setContextCopy(null), 2000);
-  };
-
-  const copyRow = (part: "users" | "all", label: string, value: string) => {
-    const status = contextCopy?.part === part ? contextCopy.label : "";
-    return (
-      <button type="button" className="row" onClick={() => copyAppContext(part)}>
-        <span className="row-label">{label}</span>
-        <span className="row-value" style={{ color: status === "Failed" ? "var(--danger)" : status ? "var(--accent)" : undefined }}>
-          {status || value}
-        </span>
-      </button>
-    );
-  };
-
   return (
     <main className="screen">
       <ScreenHeader title="Talos" back="/settings" />
       <div className="card list">
         {FLAGS.onboarding && <SettingsRow label="Setup checklist" href="/settings/setup" />}
-        {owner && copyRow("users", "Copy user context", "What beta users see")}
-        {owner && copyRow("all", "Copy app context", "General + Technical + docs")}
         <SettingsRow label="Dashboard cards" href="/settings/cards" />
         {owner && <SettingsRow label="Talos Improvements" href="/settings/talos" />}
         {shownUnlessOff(features, "custom_tools") && <SettingsRow label="Custom tools" href="/settings/custom-tools" />}

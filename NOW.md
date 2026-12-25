@@ -34,14 +34,12 @@ letters are the ones to use.
 
 ## Waiting on my review
 
-- **Last cycle's recruiting, waiting on you to run the import** (no migration): on `prestaging`,
-  Callbacks and Applications show this cycle (July to June) and fold each earlier cycle below;
-  the Callbacks and Recruiting summaries offer This cycle and earlier cycles; Active
-  opportunities and Offers now count this cycle only. `npm run import-callbacks --
-  ~/.talos/recruiting-2025-26.json` loads 2025–26 (477 applications, 32 callbacks with your
-  debriefs and updates): dry run shows 477 + 32 to add on prod; `--apply` (or `--staging`) only
-  with your OK. Imported applications aren't marked `source = 'import'` (the CSV path refuses
-  repeats and cross-cycle matches); they're added one by one, each undoable.
+- **Last cycle's recruiting** (no migration): on `prestaging`, Callbacks and Applications show
+  this cycle (July to June) and fold each earlier cycle below; the Callbacks and Recruiting
+  summaries offer This cycle and earlier cycles; Active opportunities and Offers now count this
+  cycle only. The 2025–26 import ran on prod 2026-12-25 with the owner's OK: 477 applications and
+  32 callbacks (30 linked), each undoable; a re-run adds nothing. Until this code is promoted and
+  shipped, prod's current screens list those rows alongside this cycle's.
 - **Connector Season privacy fix, to ship on its own** (no migration): asking Claude for a
   season gives its name, dates and figures, never its plan or updates. On `prestaging`, and on
   branch `connector-no-season-text`, which sits directly on prod's `main`, so it can go to prod

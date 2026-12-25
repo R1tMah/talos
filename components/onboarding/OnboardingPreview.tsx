@@ -19,6 +19,7 @@ const PREVIEW_HEALTH = { askFocus: true, focus: ["nutrition"] as const, directio
 const LABELS: Record<OnboardingScreen, string> = {
   intent: "Intent",
   health_focus: "Health & fitness focus",
+  career: "Career setup",
   season_intro: "Let's make a season",
   season: "Define your season",
   tabs: "Trackers and dashboard",
@@ -55,11 +56,11 @@ export function OnboardingPreview() {
 
   if (!owner) return <PageSkeleton />;
 
-  const screens = onboardingScreens(kind, ["nutrition"], PREVIEW_HEALTH);
+  const screens = onboardingScreens(kind, ["nutrition"], PREVIEW_HEALTH, true);
   const pickKind = (k: DeviceKind) => {
     setKind(k);
     // The last screen differs by device.
-    if (!onboardingScreens(k, ["nutrition"], PREVIEW_HEALTH).includes(start)) setStart(start === "laptop" ? "phone" : start === "phone" ? "laptop" : "intent");
+    if (!onboardingScreens(k, ["nutrition"], PREVIEW_HEALTH, true).includes(start)) setStart(start === "laptop" ? "phone" : start === "phone" ? "laptop" : "intent");
   };
 
   return (

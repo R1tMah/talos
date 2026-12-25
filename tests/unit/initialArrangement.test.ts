@@ -2,6 +2,9 @@
 // seeded groups, Weight and Lifts are always apart, and a tracker's own cards are never split.
 import { describe, expect, it } from "vitest";
 import { cardAvailable } from "../../lib/cardAvailable";
+import type { CareerSetup } from "../../lib/careerSetup/CareerSetup";
+import { DEFAULT_CAREER_SETUP } from "../../lib/careerSetup/DEFAULT_CAREER_SETUP";
+import { setCareerTrack } from "../../lib/careerSetup/setCareerTrack";
 import { createDraftGroup } from "../../lib/createDraftGroup";
 import type { DashboardDraft } from "../../lib/dashboardDraft";
 import { groupableCard } from "../../lib/groupableCards";
@@ -175,5 +178,90 @@ describe("initialArrangement", () => {
     const switched = pickDraftTrackers(pickDraftTrackers(d, [], ["lifts"]), ["lifts"], ["lifts"]);
     expect(switched.order).toEqual(d.order);
     expect(switched.groups).toEqual(d.groups);
+  });
+});
+
+// The recruiting template (9H-02): with Career picked, Recruiting is laid out from the Career
+// setup's answers, focused or broad, and only on an untouched seeded group.
+describe("initialArrangement with the Career setup", () => {
+  const withCareer = (career: CareerSetup, intents: string[], extra: string[] = []) =>
+    initialArrangement(opened([...startingPicks([], intents, [], career), ...extra]), among, beta, [], career);
+  const sections = (d: DashboardDraft) => sectionsWith(d.order, d.groups);
+  const recruitingOf = (d: DashboardDraft) => d.groups.find((g) => g.name === "Recruiting");
+  const all = { track: "general" as const, modules: ["applications", "callbacks", "prep", "contacts", "resume"] };
+
+  it("focused, skipped or general: Applications and Callbacks get their own cards; unpicked cards wait in Once in a while", () => {
+    const d = withCareer(DEFAULT_CAREER_SETUP, ["job"]);
+    expect(recruitingOf(d)).toBeUndefined();
+    expect(sections(d).main).toEqual(expect.arrayContaining(["applications", "callbacks"]));
+    for (const card of ["prep", "contacts", "resume"]) {
+      expect(groupOf(d, card), card).toBeNull();
+      expect(sections(d).once, card).toContain(card);
+    }
+    // Nothing technical on Home.
+    for (const card of ["leetcode", "sysdesign", "aiassisted"]) expect(groupCardShown(card, new Set(d.archived), false), card).toBe(false);
+  });
+
+  it("focused with modules picked: each picked module gets its own card on the Dashboard", () => {
+    const d = withCareer(all, ["job", "journal"]);
+    expect(recruitingOf(d)).toBeUndefined();
+    expect(sections(d).main).toEqual(expect.arrayContaining(["applications", "callbacks", "prep", "contacts", "resume"]));
+  });
+
+  it("focused software engineering: the specialist trackers show, each its own card", () => {
+    const d = withCareer(setCareerTrack(DEFAULT_CAREER_SETUP, "swe", among), ["job"]);
+    for (const card of ["leetcode", "sysdesign", "aiassisted"]) {
+      expect(groupCardShown(card, new Set(d.archived), false), card).toBe(true);
+      expect(sections(d).main, card).toContain(card);
+    }
+  });
+
+  it("broad: one compact Recruiting group of what was picked, the rest in Once in a while", () => {
+    const career = { track: "general" as const, modules: ["applications", "callbacks", "contacts"] };
+    const d = withCareer(career, ["job", "shape", "journal"]);
+    expect(recruitingOf(d)?.memberIds).toEqual(["applications", "callbacks", "leetcode", "sysdesign", "aiassisted", "contacts"]);
+    expect(sections(d).main).toContain(groupCardId(recruitingOf(d)!.id));
+    expect(sections(d).once).toEqual(expect.arrayContaining(["prep", "resume"]));
+    // The other areas follow the usual rules: Weight and Lifts apart, Nutrition kept whole.
+    expect(groupOf(d, "weight")).toBeNull();
+    expect(d.groups.find((g) => g.name === "Nutrition")?.memberIds).toEqual(["nutrition", "meals", "foods"]);
+  });
+
+  it("broad with a single career card: no group of one", () => {
+    const d = withCareer({ track: "general", modules: ["applications"] }, ["job", "shape"], ["runs"]);
+    expect(recruitingOf(d)).toBeUndefined();
+    expect(sections(d).main).toContain("applications");
+  });
+
+  it("leaves a Recruiting group the user renamed or changed exactly as it was", () => {
+    const base = opened(startingPicks([], ["job"]));
+    const recruiting = base.groups.find((g) => g.name === "Recruiting")!;
+    const renamed = { ...base, groups: base.groups.map((g) => (g === recruiting ? { ...g, name: "Job hunt" } : g)) };
+    expect(initialArrangement(renamed, among, beta, [], DEFAULT_CAREER_SETUP)).toEqual(renamed);
+    const grown = { ...base, groups: base.groups.map((g) => (g === recruiting ? { ...g, memberIds: [...g.memberIds, "chess"] } : g)) };
+    const kept = initialArrangement(grown, among, beta, [], DEFAULT_CAREER_SETUP);
+    expect(kept.groups.find((g) => g.id === recruiting.id)).toEqual(grown.groups.find((g) => g.id === recruiting.id));
+    expect(kept.order).toEqual(grown.order);
+  });
+
+  it("without Career picked, nothing changes from the rules before the setup", () => {
+    for (const intents of [["shape"], ["journal"], ["shape", "journal"]]) {
+      const on = startingPicks([], intents);
+      expect(initialArrangement(opened(on), among, beta, [], null)).toEqual(arranged(on));
+    }
+  });
+
+  it("whatever is picked with the setup, cards of one tracker never end up apart", () => {
+    for (const career of [DEFAULT_CAREER_SETUP, all, setCareerTrack(all, "swe", among)]) {
+      for (let mask = 0; mask < 1 << 6; mask++) {
+        const others = ["weight", "nutrition", "lifts", "runs", "personal", "chess"].filter((_, i) => mask & (1 << i));
+        const d = initialArrangement(opened([...startingPicks([], ["job"], [], career), ...others]), among, beta, [], career);
+        expect(groupOf(d, "meals")).toBe(groupOf(d, "nutrition"));
+        expect(groupOf(d, "foods")).toBe(groupOf(d, "nutrition"));
+        // Every card is still somewhere: in the order or in a group, exactly once.
+        const placed = [...d.order, ...d.groups.flatMap((g) => g.memberIds)].filter((c) => c === "applications");
+        expect(placed).toEqual(["applications"]);
+      }
+    }
   });
 });

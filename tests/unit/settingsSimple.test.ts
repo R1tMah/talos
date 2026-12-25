@@ -93,7 +93,7 @@ describe("1 & 2. Settings multi-page sections, Advanced, and About Talos", () =>
   it("groups Settings into clickable section headers linking to dedicated pages, with Chat rows in Advanced", () => {
     const html = render(createElement(SettingsPage));
     for (const href of [
-      "/settings/account", "/settings/targets", "/settings/health", "/settings/logging", "/settings/tabs",
+      "/settings/account", "/settings/targets", "/settings/health", "/settings/career", "/settings/logging", "/settings/tabs",
       "/settings/eod", "/settings/appearance", "/settings/notifications", "/settings/weekly-email",
       "/settings/features", "/settings/applications", "/settings/app", "/settings/help",
       "/settings/data", "/settings/advanced",
@@ -115,7 +115,7 @@ describe("1 & 2. Settings multi-page sections, Advanced, and About Talos", () =>
   it("puts everyday user settings and Help before secondary options", () => {
     const html = render(createElement(SettingsPage));
     const links = [...html.matchAll(/href="\/settings\/([^"]+)"/g)].map((match) => match[1]);
-    expect(links.slice(0, 8)).toEqual(["account", "tabs", "cards", "health", "targets", "notifications", "appearance", "help"]);
+    expect(links.slice(0, 9)).toEqual(["account", "tabs", "cards", "health", "career", "targets", "notifications", "appearance", "help"]);
   });
 
   it.each(["loading", "failed"] as const)("keeps directory links available when values are %s", (read) => {

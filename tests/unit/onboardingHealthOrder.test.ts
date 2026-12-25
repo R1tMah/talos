@@ -93,9 +93,10 @@ describe("OnboardingFlow", () => {
     const off = await render("notifications", "phone", ["shape"], ["lifts"]);
     expect(dots(off)).toBe(7);
     expect(off).toContain('aria-label="Step 6 of 7"');
+    // Career adds its own optional setup screen.
     const on = await render("notifications", "phone", ["job"], ["nutrition"]);
-    expect(dots(on)).toBe(6);
-    expect(on).toContain('aria-label="Step 5 of 6"');
+    expect(dots(on)).toBe(7);
+    expect(on).toContain('aria-label="Step 6 of 7"');
     const weight = await render("notifications", "phone", ["other"], ["weight"]);
     expect(dots(weight)).toBe(6);
   });

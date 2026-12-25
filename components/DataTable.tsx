@@ -92,7 +92,15 @@ function SwipeRow({
   return (
     <div className="swipe">
       {onDelete && (
-        <button type="button" className="swipe-action" onClick={onDelete} tabIndex={x === OPEN ? 0 : -1} aria-label="Delete">
+        <button
+          type="button"
+          className={`swipe-action${drag ? " dragging" : ""}`}
+          // Clipped to the width the row has uncovered: a fast scroll can paint this layer a frame before the row above it.
+          style={{ clipPath: `inset(0 0 0 ${Math.max(0, -OPEN + x)}px)` }}
+          onClick={onDelete}
+          tabIndex={x === OPEN ? 0 : -1}
+          aria-label="Delete"
+        >
           Delete
         </button>
       )}

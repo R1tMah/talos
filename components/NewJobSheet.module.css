@@ -11,6 +11,13 @@
 .more[aria-expanded="true"] .chevron { transform: rotate(90deg); }
 .moreFields { gap: 0; }
 
+.linkNote {
+  display: block;
+  font-size: var(--t-xs);
+  margin-top: var(--s-1);
+  overflow-wrap: anywhere;
+}
+
 .error {
   color: var(--danger);
   font-size: var(--t-sm);
@@ -51,3 +58,4 @@
   gap: var(--s-2);
   margin-top: var(--s-1);
 }
+.linkCheck { margin-top: 0; }

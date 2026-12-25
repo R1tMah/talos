@@ -134,3 +134,24 @@ current code but is no longer called by the app.
 | **9G-04** | Chat and inbox through `normalizeCapture` + `findCaptureDuplicates`, their review screens, removing the "SWE" role default (needs owner's say for MCP), neutral inbox query |
 | **9G-05** | `documentRef`: resume files attached to selected opportunities beyond Overleaf, keeping the 2-hour window and Undo |
 | **9G-06** | No-AI mode, budgets, scoped tokens, RLS across all of the above |
+
+## 10. Touched in wave 1
+
+- `lib/capture/` (new): `Capture`, `CaptureSource`, `CAPTURE_LIMITS`, `CAPTURE_CONTRACT_VERSION`,
+  `normalizeCapture`, `captureLink` (was `lib/jobLink.ts`), `comparableName`, `comparableLink`,
+  `findCaptureDuplicates` + `DuplicateCandidate` + `loadDuplicateCandidates(db)` (were
+  `lib/recruiting/findDuplicateOpportunities.ts` / `loadDuplicateCandidates.ts`), `newOpportunityOf`.
+- Manual: `components/NewJobSheet.tsx` (normalizer, finder, exact vs possible wording),
+  `lib/addJobArgs.ts`; `components/resume/JobDetailsSheet.tsx` uses `captureLink`.
+- CSV: `lib/applicationsImport.ts` (normalizer per row, a bare link now gets `https://`, a
+  `duplicate` flag per row beside the Skip/Replace key), `lib/applicationsImportData.ts`
+  (`existing()` reads candidates), `lib/importRowArgs.ts`, `lib/importDuplicateText.ts`,
+  `components/ApplicationsImport.tsx`, `.import-flag` in `app/globals.css`.
+- Extension server: `lib/extension/capture.ts` (`validateCapture` through the normalizer,
+  `findMatches` through the finder instead of `extension_find_matches`, `match`, `details`,
+  `saveToApplyArgs`, `withDetails`).
+- Extension 0.4.0: `extract.js` (`postingFromJsonLd`, `postingText`, location, employment type,
+  the posting's description when ≥200 characters), `popup.{html,js,css}`, `manifest.json`
+  version. No permission changes.
+- Tests: `tests/unit/captureContract.test.ts` (new), `findCaptureDuplicates.test.ts` (moved),
+  `extensionServer.test.ts`, `extension.test.ts`, `applicationsImport.test.ts`, `jobFlow.test.ts`.

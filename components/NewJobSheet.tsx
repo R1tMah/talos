@@ -30,8 +30,8 @@ type Check = { matches: DuplicateMatch[]; tailor: boolean } | { failed: true; ta
  * optional. Not applied yet, it's a to-apply item, which becomes an application when marked
  * applied; with "Already applied" on, it's an application at once, with its date and status.
  * Before saving it looks for the same link (an exact match) or the same organization and role (a
- * possible one) among live applications and to-apply items, and asks (capture contract §3). Save and tailor shows only once there's a base
- * resume to tailor from.
+ * possible one) among live applications and to-apply items, and asks (capture contract §3).
+ * Save and tailor shows only once there's a base resume to tailor from.
  */
 export function NewJobSheet({ prefill, onClose }: { prefill?: { company?: string; position?: string }; onClose: () => void }) {
   const router = useRouter();

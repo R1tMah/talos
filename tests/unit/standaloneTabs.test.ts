@@ -39,8 +39,14 @@ describe("pages", () => {
     expect(ids.filter((id) => id.startsWith("group:") || id.startsWith("journal:") || id.startsWith("@"))).toEqual([]);
   });
 
-  it("the owner has the 19 trackers the split made (Work and Content are categories in Journals now), plus Resume (Documents inside it), Runs, Journals, Preparation, Contacts, Chess, Learning and Long-Term Reminders", () => {
-    expect(GROUPABLE_CARDS).toHaveLength(27);
+  it("the owner has the 19 trackers the split made (Work and Content are categories in Journals now, and Personal is the one Journals card), plus Resume (Documents inside it), Runs, Preparation, Contacts, Chess, Learning and Long-Term Reminders", () => {
+    expect(GROUPABLE_CARDS).toHaveLength(26);
+  });
+
+  // Personal and Journals were two cards, and Home showed both: a saved order or group names a card
+  // by id, so a second journals card would be added to every Home that has Personal on.
+  it("one card for journals", () => {
+    expect(GROUPABLE_CARDS.filter((c) => c.icon === "book" || c.href.startsWith("/tabs/journal") || c.href.startsWith("/tabs/personal")).map((c) => c.id)).toEqual(["personal"]);
   });
 });
 

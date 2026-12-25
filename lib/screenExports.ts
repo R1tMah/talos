@@ -10,6 +10,7 @@ import { seasonRange } from "./seasons";
 import type { Season } from "./seasonsData";
 import { paceOf, type Run } from "./runsData";
 import { weightLogRows, type LogItem } from "./weightLog";
+import type { JournalExportRow } from "./exports/JournalExportRow";
 
 /** Miles without trailing zeros: 3, 3.1, 3.25. */
 export const mi = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, ""));
@@ -99,12 +100,15 @@ const fullDay = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Numbe
 /** Oldest season first (the order they were written), whatever order the screen shows. */
 const inOrder = (seasons: Season[]) => [...seasons].sort((a, b) => a.position - b.position);
 
+/** "Personal" or "Personal · Title": where a journal entry came from, for a heading. */
+const journalHeading = (r: JournalExportRow) => (r.title.trim() ? `${r.category} · ${r.title}` : r.category);
+
 /**
  * All of Long Term as markdown, oldest season first: each season's name, its dates if set, its plan, then
- * every update under its heading as written (or its date). The owner's text is copied
- * exactly; only the headings are added.
+ * every update under its heading as written (or its date), then `journal`'s entries for it
+ * (season id → entries, oldest first). The owner's text is copied exactly; only the headings are added.
  */
-export function longTermText(seasons: Season[]) {
+export function longTermText(seasons: Season[], journal = new Map<string, JournalExportRow[]>()) {
   const blocks = [`# Seasons, ${seasons.length} ${seasons.length === 1 ? "season" : "seasons"}`];
   for (const s of inOrder(seasons)) {
     blocks.push(`## ${s.name}`);
@@ -115,18 +119,22 @@ export function longTermText(seasons: Season[]) {
       const head = n.label?.trim() || (n.date ? fullDay(n.date) : "Update");
       blocks.push(`### ${head}\n${n.body}`);
     }
+    const entries = journal.get(s.id) ?? [];
+    if (entries.length) blocks.push("### Journal entries");
+    for (const r of entries) blocks.push(`#### ${fullDay(r.date)} · ${journalHeading(r)}\n${r.text}`);
   }
   return blocks.join("\n\n") + "\n";
 }
 
-/** Spreadsheet rows, oldest season first: its dates if set, its plan, then one row per update. */
-export function longTermExport(seasons: Season[]): TabExport {
+/** Spreadsheet rows, oldest season first: its dates if set, its plan, one row per update, then one per journal entry. */
+export function longTermExport(seasons: Season[], journal = new Map<string, JournalExportRow[]>()): TabExport {
   const rows: Record<string, string>[] = [];
   for (const s of inOrder(seasons)) {
     const range = seasonRange(s.startsOn, s.endsOn);
     if (range) rows.push({ season: s.name, date: s.startsOn ?? "", heading: "Dates", text: range });
     if (s.plan.trim()) rows.push({ season: s.name, date: "", heading: "Plan", text: s.plan });
     for (const n of s.notes) rows.push({ season: s.name, date: n.date ?? "", heading: n.label ?? "", text: n.body });
+    for (const r of journal.get(s.id) ?? []) rows.push({ season: s.name, date: r.date, heading: `Journal · ${journalHeading(r)}`, text: r.text });
   }
   return {
     title: "Seasons",

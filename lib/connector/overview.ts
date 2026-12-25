@@ -4,11 +4,12 @@
 // Every figure (averages, totals, counts, best sets, estimated 1RMs, changes from last
 // week) is computed by the database functions in
 // supabase/migrations/20261130160100_connector_overviews.sql; this file only checks the
-// inputs and lays out what the database returned. The owner's own words (weight notes,
-// breaks, a season's plan and updates) are read as stored and passed on verbatim.
+// inputs and lays out what the database returned. The owner's own words about their weight
+// (weight notes, breaks) are read as stored and passed on verbatim.
 //
-// Never read here: journals (notes other than kind 'weight'), Future letters, or any
-// Finances data. Spending is the manual spending table only. No advice, scores or verdicts.
+// Never returned here: anything written in a Season (its plan, updates or reviews: a season
+// is read only for its name and dates), journals (notes other than kind 'weight'), Future
+// letters, or any Finances data. Spending is the manual spending table only. No advice, scores or verdicts.
 
 import { addDays, daysBetween, fmtDay } from "@/lib/date";
 import { setText } from "@/lib/liftoff";
@@ -222,12 +223,12 @@ const weekOverview: ConnectorTool = {
 
 // ---- period_overview ---------------------------------------------------------------------
 
-const SECTIONS = ["weight", "nutrition", "gym", "weight_notes", "breaks", "season"] as const;
+const SECTIONS = ["weight", "nutrition", "gym", "weight_notes", "breaks"] as const;
 type Section = (typeof SECTIONS)[number];
 /** The most weekly rows a period gets; longer periods get monthly rows. */
 const MAX_WEEKS = 52;
 
-interface SeasonRow { id: string; name: string; plan: string; starts_on?: string | null; ends_on?: string | null }
+interface SeasonRow { id: string; name: string; starts_on?: string | null; ends_on?: string | null }
 
 const periodOverview: ConnectorTool = {
   name: "period_overview",
@@ -235,10 +236,11 @@ const periodOverview: ConnectorTool = {
   description:
     "A stretch of time in TALOS, such as a cut or a season, one row per week, every figure computed by the database: average weight " +
     "and days weighed, average calories and protein and days logged (\"5 of 7\"), workouts, and the best estimated 1RM each week for " +
-    "the lifts trained most. Longer than 52 weeks, the rows are monthly and the result says so. Also the owner's own words, verbatim: " +
-    "weight notes, the breaks marked on the weight chart, and, for a season, its plan and dated updates and reviews. " +
-    "Give start and end, or a season (season_id, or season_name as the owner calls it): a season runs from its saved start and end " +
-    "dates, or where one isn't saved, from its first dated update or to its last; start or end, when given, wins. include leaves sections out. Describe and compare the numbers as given; don't compute " +
+    "the lifts trained most. Longer than 52 weeks, the rows are monthly and the result says so. Also the owner's weight notes and the " +
+    "breaks marked on the weight chart, verbatim. " +
+    "Give start and end, or a season (season_id, or season_name as the owner calls it) to use its dates: a season runs from its saved start and end " +
+    "dates, or where one isn't saved, from its first dated update or to its last; start or end, when given, wins. For a season you get its name " +
+    "and dates with the figures, never its plan, updates or reviews: what the owner writes in a Season can't be read through this connector. include leaves sections out. Describe and compare the numbers as given; don't compute " +
     "your own averages, rate the period, or give advice.",
   annotations: { readOnlyHint: true, destructiveHint: false },
   inputSchema: {
@@ -274,11 +276,11 @@ const periodOverview: ConnectorTool = {
     const seasonId = typeof input.season_id === "string" && input.season_id.trim() ? input.season_id.trim() : null;
     const seasonName = typeof input.season_name === "string" && input.season_name.trim() ? input.season_name.trim() : null;
 
-    // A named season: its plan and notes, and (unless given) its dates.
+    // A named season gives its dates, nothing it says: the plan and the notes' text are never selected.
     let season: SeasonRow | null = null;
-    let seasonNotes: J[] = [];
+    let notedOn: string[] = [];
     if (seasonId || seasonName) {
-      const all = await db.from("seasons").select("id, name, plan, starts_on, ends_on").is("deleted_at", null).order("position", { ascending: false });
+      const all = await db.from("seasons").select("id, name, starts_on, ends_on").is("deleted_at", null).order("position", { ascending: false });
       if (all.error || !all.data) return dbError("seasons");
       const rows = all.data as SeasonRow[];
       const options = rows.map((r) => `${r.name} [season_id ${r.id}]`);
@@ -291,20 +293,19 @@ const periodOverview: ConnectorTool = {
         return ask(`${what}. Which season?`, options);
       }
       season = found[0];
-      const notes = await db.from("season_notes").select("noted_on, label, body, position", { count: "exact" })
-        .eq("season_id", season.id).is("deleted_at", null).order("position");
-      if (notes.error || !notes.data) return dbError("the season's notes");
-      // Never a silent cut: every note must have come back.
+      const notes = await db.from("season_notes").select("noted_on", { count: "exact" })
+        .eq("season_id", season.id).is("deleted_at", null);
+      if (notes.error || !notes.data) return dbError("the season's dates");
+      // A missing date could move the season's first or last day.
       if ((notes.count ?? notes.data.length) > notes.data.length) {
-        return refused(`${season.name} has more updates than one read returns, so they can't all be shown.`, "too_many_rows");
+        return refused(`${season.name} has more updates than one read returns, so its dates can't be worked out. Give start and end.`, "too_many_rows");
       }
-      seasonNotes = notes.data as J[];
+      notedOn = notes.data.map((n) => n.noted_on).filter((d): d is string => typeof d === "string");
     }
 
     let start = s, end = e;
     if (season && (!start || !end)) {
-      const dated = seasonNotes.map((n) => n.noted_on).filter((d): d is string => typeof d === "string");
-      const span = seasonSpan({ startsOn: season.starts_on ?? null, endsOn: season.ends_on ?? null }, dated);
+      const span = seasonSpan({ startsOn: season.starts_on ?? null, endsOn: season.ends_on ?? null }, notedOn);
       start ??= span.start;
       end ??= span.end;
       if (!start || !end) {
@@ -336,6 +337,7 @@ const periodOverview: ConnectorTool = {
 
     const data: J = { from: start, to: end, days };
     if (season) {
+      data.season = { id: season.id, name: season.name };
       data.dates_from = s && e
         ? "start and end as given"
         : "the season's saved dates where set, else its dated updates (first to last), unless start or end was given";
@@ -390,14 +392,6 @@ const periodOverview: ConnectorTool = {
         const out = list(w.breaks).map((b) => ({ label: b.label, start: b.start, end: b.end ?? "open" }));
         data.breaks = out.length ? out : "none saved";
       }
-    }
-    if (season && include.has("season")) {
-      data.season = {
-        id: season.id,
-        name: season.name,
-        plan: season.plan.trim() ? season.plan : "none saved",
-        updates: seasonNotes.length ? seasonNotes.map((n) => ({ date: n.noted_on ?? "undated", label: n.label ?? null, body: n.body })) : "none saved",
-      };
     }
 
     const summary = [

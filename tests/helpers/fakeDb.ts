@@ -63,6 +63,7 @@ function query(rows: Row[]) {
     order: (c: string, o?: { ascending?: boolean }) =>
       chain((xs) => [...xs].sort((a, z) => (String(a[c]) < String(z[c]) ? -1 : String(a[c]) > String(z[c]) ? 1 : 0) * (o?.ascending === false ? -1 : 1))),
     limit: (n: number) => chain((xs) => xs.slice(0, n)),
+    range: (from: number, to: number) => chain((xs) => xs.slice(from, to + 1)),
     single: () => ({ then: (r: (v: unknown) => void) => (run(), r(out[0] ? { data: out[0], error: null } : { data: null, error: { message: "no rows" } })) }),
     maybeSingle: () => ({ then: (r: (v: unknown) => void) => (run(), r({ data: out[0] ?? null, error: null })) }),
     then: (r: (v: unknown) => void) => (run(), r({ data: out, error: null, count: out.length })),

@@ -16,6 +16,11 @@
   margin-right: auto;
 }
 
+/* List / Pipeline sizes to its words here, not to a row's width: give the words room inside their pill. */
+.toolbar > :global(.seg) button {
+  padding: 0 var(--s-2);
+}
+
 .addGroup {
   display: flex;
   align-items: center;

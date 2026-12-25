@@ -51,7 +51,7 @@ export function useDashboardCards() {
   const reads = useCardRows({ owner, shown, chessKey });
   const {
     rowsByCard: ownRows, stats, failed: statsFailed, statsFresh, pending, liftoff, longTerm, letters, lettersRead, learning, due,
-    recs, recPending, recDone, chess, chessToday, mocks, graded, customJournals, customJournalRows, journalsFailed,
+    recs, recPending, recDone, chess, chessToday, mocks, graded, customJournals, customJournalRows, journalsFailed, journals,
   } = reads;
   // Onboarding's examples stand in for an empty card's numbers, for display only (lib/examples).
   const example = useCardExamples(reads);
@@ -92,13 +92,8 @@ export function useDashboardCards() {
       />
     );
   };
-  const notes = (key: "personal") => stats ? stats.notes[key].n : pending;
   const noteUnit = (count: number | string) => (typeof count === "number" ? plural(count, "entry", "entries") : undefined);
-  const allNotes = stats && (customJournalRows || journalsFailed)
-    ? stats.notes.personal.n + stats.notes.uncategorized.n
-      + (owner ? stats.notes.journal.n + stats.notes.content.n : 0)
-      + (customJournalRows ?? []).reduce((count, journal) => count + (stats.customNotes[journal.id]?.n ?? 0), 0)
-    : pending;
+  const allNotes = journals ? journals.n : pending;
   const mockUnit = (count: number | string) => (typeof count === "number" ? plural(count, "mock", "mocks") : undefined);
 
   const occasionalCards = [
@@ -142,8 +137,7 @@ export function useDashboardCards() {
     cardShown("behavioral") && card("behavioral", mocks.rows ? (graded ? graded.avg! : "–") : mocks.failed ? "Failed" : "–", { unit: graded ? "/10 last" : undefined }),
     cardShown("prep") && card("prep", rc?.prep ? rc.prep.week.entries : rc ? undefined : pending, { unit: rc?.prep ? `${plural(rc.prep.week.entries, "entry", "entries")} this wk` : undefined }),
     ...(["contacts", "resume"] as const).map((id) => cardShown(id) && card(id, undefined)),
-    cardShown("journal-all") && card("journal-all", allNotes, { unit: noteUnit(allNotes) }),
-    cardShown("personal") && card("personal", notes("personal"), { unit: noteUnit(notes("personal")) }),
+    cardShown("personal") && card("personal", allNotes, { unit: noteUnit(allNotes) }),
     ...customJournalCards,
     cardShown("experiences") && card("experiences", recs.rows ? recPending : recs.failed ? "Failed" : "–", { unit: recs.rows ? "to try" : undefined }),
     cardShown("experiences-done") && card("experiences-done", recDone ?? (recs.failed ? "Failed" : "–"), { unit: recDone != null ? "done" : undefined }),

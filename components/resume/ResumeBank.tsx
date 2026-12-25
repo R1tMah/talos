@@ -7,6 +7,7 @@
 
 import Link from "next/link";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { LoadFailed } from "@/components/LoadFailed";
 import { PageSkeleton } from "@/components/Skeleton";
 import {
   bulletCountLine,
@@ -713,16 +714,7 @@ export function ResumeBank({ part }: { part: "bank" | "templates" }) {
   const { data, state, reload } = useResumeBank();
   const fit = useMemo(() => (data ? fitTarget(data.templates) : null), [data]);
   const bases = useMemo(() => (data ? baseTags(data.templates) : []), [data]);
-  if (state === "failed" && !data) {
-    return (
-      <p role="alert" className="muted">
-        Failed.{" "}
-        <button type="button" className="btn btn-sm" onClick={reload}>
-          Retry
-        </button>
-      </p>
-    );
-  }
+  if (state === "failed" && !data) return <LoadFailed message={part === "bank" ? "Couldn’t load the bullet bank." : "Couldn’t load templates."} onRetry={reload} />;
   if (!data) return <PageSkeleton />;
   if (part === "templates") {
     return (

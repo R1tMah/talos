@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback } from "react";
+import { Disclosure } from "@/components/Disclosure";
+import { IconBarChart } from "@/components/Icons";
 import { LoadFailed } from "@/components/LoadFailed";
 import { PeriodPicker } from "@/components/PeriodPicker";
 import { useDocumentLoad } from "@/lib/documents/useDocumentLoad";
 import type { SpecialistModule } from "@/lib/prep/PeriodMetrics";
+import { periodFoldSummary } from "@/lib/periodFolds/periodFoldSummary";
 import { useMetricPeriod } from "@/lib/prep/useMetricPeriod";
 import type { RecruitingCycle } from "@/lib/recruiting/cycles/RecruitingCycle";
 import { loadPeriodCounts } from "@/lib/recruiting/metrics/loadPeriodCounts";
@@ -15,6 +18,7 @@ import s from "@/components/prep/prep.module.css";
  * The overview's summary: what was done and what came back over a period the user picks, as two
  * separate lists, counted the way Home's recruiting rows are (loadPeriodCounts), so this week's
  * "Applications sent" here is Home's "Applied this wk". Specialist counts show only for `modules`.
+ * A closed fold, like Preparation's and Callbacks' summaries: its row carries the period's lines.
  * `cycles`: the earlier recruiting cycles with data, offered as periods next to this cycle.
  */
 export function RecruitingPeriodSummary({ modules, today, applications, prep, cycles = [] }: {
@@ -37,10 +41,16 @@ export function RecruitingPeriodSummary({ modules, today, applications, prep, cy
   }, [period.from, period.to, moduleKey, today]);
   const { result, stale, reload } = useDocumentLoad(load);
   const lines = result?.status === "ready" ? periodSummaryLines(result.data, { applications, prep }) : null;
+  const summary = !result ? "Loading…"
+    : !lines ? "Couldn’t load"
+    : periodFoldSummary(picker.choice, period, [
+      ...(lines.did.length ? lines.did : ["Nothing logged"]),
+      ...(lines.cameBack.nothingLogged ? ["Nothing logged"] : []),
+      ...lines.cameBack.lines,
+    ]);
 
   return (
-    <section className={`card pad ${s.section}`} aria-label="Summary">
-      <span className="label">Summary</span>
+    <Disclosure icon={<IconBarChart size={18} />} title="Summary" label="Summary" summary={summary}>
       <PeriodPicker state={picker} cycles={cycles} />
       {!result ? (
         <p className={s.note}>Loading…</p>
@@ -69,6 +79,6 @@ export function RecruitingPeriodSummary({ modules, today, applications, prep, cy
           </div>
         </>
       )}
-    </section>
+    </Disclosure>
   );
 }

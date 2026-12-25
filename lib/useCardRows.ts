@@ -5,6 +5,7 @@ import { FLAGS } from "@/lib/flags";
 import { dayBounds, dayRecord, daySummary, fmtChange, fmtRecord } from "./chess";
 import { useChess } from "./chessData";
 import { customJournalCard } from "./customJournalCard";
+import { journalsTotal } from "./journalsTotal";
 import { fmtDay, fmtNum, logicalToday, toISO, weekStart } from "./date";
 import { useExperiences } from "./experiencesData";
 import { useLongTermReminders } from "./generalReminders";
@@ -129,7 +130,13 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
           { key: "week", label: `${name} entries this week`, value: stats ? (s?.week ?? 0) : "–" },
           { key: "last", label: `Last ${name} entry`, value: lastDay(s?.last) },
         ];
-  const personalRows = journalStatRows(stats?.notes.personal, cardDef("personal")!.title);
+  // The Journals card (id "personal", so saved orders and groups keep it where Personal was) counts every journal.
+  const journals = stats && (customJournalRows || journalsFailed) ? journalsTotal(stats, owner, (customJournalRows ?? []).map((j) => j.id)) : null;
+  const personalRows: KeyedRow<ReactNode>[] = [
+          { key: "count", label: "Entries", value: journals ? journals.n : pending },
+          { key: "week", label: "Entries this week", value: journals ? journals.week : "–" },
+          { key: "last", label: "Last entry", value: lastDay(journals?.last) },
+        ];
   const experiencesRows: KeyedRow<ReactNode>[] = [
           { key: "pending", label: "To try", value: recs.rows ? recPending : recs.failed ? "Failed" : "–" },
           { key: "latest", label: "Latest", value: recLatest?.title ?? "–" },
@@ -153,7 +160,7 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
   const rowsByCard: Record<string, KeyedRow<ReactNode>[]> = {
     weight: weightRows, lifts: liftsRows, nutrition: nutritionRows, meals: mealsRows, foods: foodsRows, runs: runsRows,
     applications: recruiting.applications, callbacks: recruiting.callbacks, leetcode: leetcodeRows, sysdesign: sysdesignRows, aiassisted: aiassistedRows,
-    behavioral: behavioralRows, prep: recruiting.prep, contacts: [], resume: [], "journal-all": [], personal: personalRows,
+    behavioral: behavioralRows, prep: recruiting.prep, contacts: [], resume: [], personal: personalRows,
     experiences: experiencesRows, "experiences-done": experiencesDoneRows, chess: chessRows, learning: learningRows, reminders: remindersRows,
     letters: lettersRows, "letters-opened": lettersOpenedRows, portfolio: portfolioRows, "portfolio-timeline": portfolioTimelineRows,
     "portfolio-experience": portfolioExperienceRows,
@@ -165,6 +172,6 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
 
   return {
     rowsByCard, stats, failed, statsFresh, pending, liftoff, longTerm, letters, lettersRead, learning, due,
-    recs, recPending, recDone, chess, chessToday, mocks, graded, customJournals, customJournalRows, journalsFailed,
+    recs, recPending, recDone, chess, chessToday, mocks, graded, customJournals, customJournalRows, journalsFailed, journals,
   };
 }

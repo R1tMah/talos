@@ -356,3 +356,12 @@ it("earlier recruiting cycles: each in a closed fold below the lists, and offere
   expect(summary.textContent).toContain("Jul 1, 2025 – Jun 30, 2026");
   expect(summary.querySelector(".fold-summary")!.textContent).toBe("2025–26 · Assessments: 1 · Interviews: 1 · Offers now: 0");
 });
+
+it("a failed load says what failed in plain words and offers Retry, which loads the list", async () => {
+  tables = (q) => (q.table === "callbacks" ? { data: null, error: { code: "XX000", message: "down" } } : missing(q));
+  await render(createElement(CallbacksScreen));
+  expect(container.querySelector('[role="alert"]')!.textContent).toContain("Couldn’t load Callbacks.");
+  tables = missing;
+  await click(button("Retry"));
+  expect(container.textContent).toContain("Old Co");
+});

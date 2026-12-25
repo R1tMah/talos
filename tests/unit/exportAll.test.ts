@@ -196,7 +196,8 @@ describe("the registry", () => {
 
   it("an archivable tab is labelled as Tabs labels it, and an add-on is itself in the registry", () => {
     for (const e of EXPORTS) {
-      if (e.archive) expect(e.label, e.key).toBe(tabLabel(e.archive));
+      // Personal's switch is Journals (Home's one card for every journal), but its export is Personal's entries alone.
+      if (e.archive) expect(e.label, e.key).toBe(e.key === "personal" ? "Personal Journal" : tabLabel(e.archive));
       if (e.addon) expect(EXPORTS).toContain(e.addon);
       if (e.feature) expect(FEATURES).toContain(e.feature);
     }

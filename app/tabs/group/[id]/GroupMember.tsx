@@ -43,8 +43,7 @@ export function GroupMember({ card }: { card: string }) {
     case "prep": return <PrepScreen />;
     case "contacts": return <ContactsScreen />;
     case "resume": return <ResumePage documentsOpen={false} />;
-    case "journal-all": return <JournalScreen journal="all" />;
-    case "personal": return <JournalScreen journal="personal" />;
+    case "personal": return <JournalScreen journal="all" />;
     case "experiences": return <ExperiencesScreen view="recs" />;
     case "experiences-done": return <ExperiencesScreen view="done" />;
     case "chess": return <ChessPage />;

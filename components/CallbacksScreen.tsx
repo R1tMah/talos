@@ -39,12 +39,7 @@ export function CallbacksScreen() {
     return failed ? (
       <main className="screen">
         <ScreenHeader title="Callbacks" back="/tabs" />
-        <p role="alert" className="muted">
-          Failed.{" "}
-          <button type="button" className="btn btn-sm" onClick={reload}>
-            Retry
-          </button>
-        </p>
+        <LoadFailed message="Couldn’t load Callbacks." onRetry={reload} />
       </main>
     ) : (
       <PageSkeleton />

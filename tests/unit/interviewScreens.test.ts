@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { callbackCountItems } from "@/lib/interviews/callbackCountItems";
 import { eventActionsFor } from "@/lib/interviews/eventActionsFor";
@@ -183,5 +184,16 @@ describe("opportunityChoicesFrom", () => {
       { id: "o3", recordId: "a3", organization: "Zed", ids: ["o3", "a3"], label: "Zed, Nurse", name: "Zed · Nurse", href: "/tabs/applications/a3" },
       { id: "o1", recordId: "a1", organization: "Beta", ids: ["o1", "a1"], label: "Beta (closed)", name: "Beta", href: "/tabs/applications/a1" },
     ]);
+  });
+});
+
+describe("no AI in the events screens", () => {
+  it("Callbacks, the event page, the job page's events and the shared period picker never call a model, read journals or reach an API route", () => {
+    const files = [
+      ...readdirSync("components/interviews").map((f) => `components/interviews/${f}`),
+      "components/CallbacksScreen.tsx", "components/resume/JobEventsSection.tsx", "components/resume/LegacyJobEvents.tsx",
+      "components/PeriodPicker.tsx", "app/tabs/callbacks/page.tsx", "app/tabs/callbacks/[id]/page.tsx", "app/tabs/callbacks/fields.ts",
+    ];
+    for (const f of files) expect(readFileSync(f, "utf8"), f).not.toMatch(/journal|season|anthropic|lib\/claude|lib\/ai\/|\/api\/|fetch\(/i);
   });
 });

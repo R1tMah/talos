@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { JobContactsSection } from "@/components/contacts/job/JobContactsSection";
 import { JobDocumentsSection } from "@/components/documents/job/JobDocumentsSection";
 import { LoadFailed } from "@/components/LoadFailed";
 import { PageSkeleton } from "@/components/Skeleton";
@@ -71,7 +72,7 @@ export function JobPage({ kind, id }: { kind: JobTarget["kind"]; id: string }) {
       {detail.data && <StatusHistorySection history={detail.data.history} />}
 
       <JobDescriptionSection target={data} onEdit={() => setEditing(true)} />
-      {/* Contacts (9E) go here, between the posting and the materials. */}
+      <JobContactsSection job={data} />
       <JobDocumentsSection job={data} />
       <JobAttachmentsSection owner={data} />
       <ResumeFilesSection owner={data} />

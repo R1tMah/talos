@@ -15,6 +15,7 @@ import { fmtDay } from "@/lib/date";
 import { eventKindChoices } from "@/lib/interviews/eventKindChoices";
 import { jobHref } from "@/lib/jobHref";
 import { prepModulesOn } from "@/lib/prep/prepModulesOn";
+import { earlierCycleGroups } from "@/lib/recruiting/cycles/earlierCycleGroups";
 import { savedNotApplied } from "@/lib/recruiting/overview/savedNotApplied";
 import { upcomingItems } from "@/lib/recruiting/overview/upcomingItems";
 import { useRecruitingOverview } from "@/lib/recruiting/overview/useRecruitingOverview";
@@ -56,6 +57,11 @@ export function RecruitingOverview({ entries, titleOf, onOpen, header }: {
     today,
   }), [data, today, callbacksOn, applicationsOn, contactsOn]);
   const saved = useMemo(() => (data && applicationsOn ? savedNotApplied(data.opportunities) : []), [data, applicationsOn]);
+  // The earlier recruiting cycles the summary offers: those with an event or an application in them.
+  const cycles = useMemo(() => data && earlierCycleGroups([
+    ...(callbacksOn ? data.events ?? [] : []).map((e) => e.date),
+    ...(applicationsOn ? data.opportunities : []).map((o) => o.appliedOn),
+  ], (d) => d, today).map((g) => g.cycle), [data, today, callbacksOn, applicationsOn]);
 
   if (!data) {
     return failed
@@ -120,7 +126,7 @@ export function RecruitingOverview({ entries, titleOf, onOpen, header }: {
         </div>
         <div className={s.column}>
           <OverviewEntryPoints cards={entries} titleOf={titleOf} onOpen={(card) => onOpen(card)} />
-          <RecruitingPeriodSummary modules={modules} today={today} applications={applicationsOn} prep={has("prep")} />
+          <RecruitingPeriodSummary modules={modules} today={today} applications={applicationsOn} prep={has("prep")} cycles={cycles ?? []} />
         </div>
       </div>
 

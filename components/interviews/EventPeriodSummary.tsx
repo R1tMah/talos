@@ -5,6 +5,7 @@ import { Disclosure } from "@/components/Disclosure";
 import { IconBarChart } from "@/components/Icons";
 import { LoadFailed } from "@/components/LoadFailed";
 import { PeriodPicker } from "@/components/PeriodPicker";
+import type { RecruitingCycle } from "@/lib/recruiting/cycles/RecruitingCycle";
 import { eventOutcomeSummary } from "@/lib/interviews/eventOutcomeSummary";
 import { periodFoldSummary } from "@/lib/periodFolds/periodFoldSummary";
 import { loadPeriodMetrics } from "@/lib/prep/loadPeriodMetrics";
@@ -16,8 +17,9 @@ import { useDataChanged } from "@/lib/undo";
  * What came back over an explicit period: held events by kind and canceled ones apart (contract
  * §7). Counts only: no rates, no comparison, and an empty period says "Nothing logged". Hidden
  * on a database without events. A closed fold above the list, its row carrying the period's lines.
+ * `cycles`: the earlier recruiting cycles with callbacks, offered as periods next to this one.
  */
-export function EventPeriodSummary({ today }: { today: string }) {
+export function EventPeriodSummary({ today, cycles = [] }: { today: string; cycles?: readonly RecruitingCycle[] }) {
   const picker = useMetricPeriod(today, "month");
   const { period } = picker;
   const [state, setState] = useState<OutcomeMetrics | "loading" | "unavailable" | "failed">("loading");
@@ -41,7 +43,7 @@ export function EventPeriodSummary({ today }: { today: string }) {
 
   return (
     <Disclosure icon={<IconBarChart size={18} />} title="Held and canceled" label="Events in a period" summary={closed}>
-      <PeriodPicker state={picker} />
+      <PeriodPicker state={picker} cycles={cycles} />
       {state === "failed" ? (
         <LoadFailed message="Couldn’t count this period." onRetry={load} />
       ) : !summary ? (

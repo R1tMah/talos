@@ -319,3 +319,40 @@ it("event panel: a held event can't be canceled or moved; a canceled one can be 
   expect(lines[1]).toMatch(/^Canceled/);
   expect(lines[1]).toContain("Snow day");
 });
+
+it("earlier recruiting cycles: each in a closed fold below the lists, and offered as a period in the summary", async () => {
+  const earlier = [
+    cb("cb-june30", { company: "Spring Co", logical_date: "2026-06-30", outcome: "Offer" }),
+    cb("cb-oct", { company: "Autumn Co", kind: "OA", logical_date: "2025-10-01" }),
+    cb("cb-2425", { company: "Older Co", logical_date: "2025-03-03" }),
+    cb("cb-july1", { company: "Summer Co", logical_date: "2026-07-01" }),
+  ];
+  tables = (q) => (q.table === "callbacks" ? { data: [...CALLBACKS, ...earlier], error: null } : present(q));
+  await render(createElement(CallbacksScreen));
+
+  const folds = [...container.querySelectorAll<HTMLDetailsElement>("details.fold")].filter((d) => d.getAttribute("aria-label")?.endsWith("callbacks"));
+  expect(folds.map((d) => [d.querySelector(".fold-title")!.textContent, d.querySelector(".fold-summary")!.textContent, d.open]))
+    .toEqual([["2025–26", "2 callbacks", false], ["2024–25", "1 callback", false]]);
+  // Inside: that cycle's rows, latest first, drawn like Past and opening the callback.
+  const inFold = [...folds[0].querySelectorAll(".swipe")].map((r) => r.textContent!);
+  expect(inFold.map((r) => r.match(/Spring Co|Autumn Co/)?.[0])).toEqual(["Spring Co", "Autumn Co"]);
+  expect(inFold[0]).toContain("Offer");
+  await click(folds[0].querySelector(".swipe .tr") ?? undefined);
+  expect(push.mock.calls.at(-1)).toEqual(["/tabs/callbacks/cb-june30"]);
+
+  // The main lists keep this cycle (July 1 on) and the undated one, and nothing earlier.
+  const lists = [...container.querySelectorAll(".table")].filter((t) => !t.closest("details"));
+  const main = lists.map((t) => t.textContent).join(" ");
+  expect(main).toContain("Summer Co");
+  expect(main).toContain("Imported Co");
+  for (const name of ["Spring Co", "Autumn Co", "Older Co"]) expect(main).not.toContain(name);
+
+  // The summary offers this cycle and each earlier one; 2025–26 counts its own two events.
+  const summary = container.querySelector('details[aria-label="Events in a period"]')!;
+  const words = [...summary.querySelectorAll(".seg button")].map((b) => b.textContent);
+  expect(words).toEqual(["This week", "This month", "This cycle", "2025–26", "2024–25", "Pick dates"]);
+  await click(button("2025–26", summary));
+  for (let i = 0; i < 4; i++) await settle();
+  expect(summary.textContent).toContain("Jul 1, 2025 – Jun 30, 2026");
+  expect(summary.querySelector(".fold-summary")!.textContent).toBe("2025–26 · Assessments: 1 · Interviews: 1 · Offers now: 0");
+});

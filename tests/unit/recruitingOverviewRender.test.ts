@@ -23,7 +23,9 @@ vi.mock("@/components/NewJobSheet", () => ({ NewJobSheet: () => "[Add opportunit
 vi.mock("@/components/interviews/ScheduleEventSheet", () => ({ ScheduleEventSheet: () => "[Schedule event sheet]" }));
 vi.mock("@/components/documents/DocumentUploadForm", () => ({ DocumentUploadForm: () => "[Upload form]" }));
 vi.mock("@/components/FormSheet", () => ({ Sheet: ({ children }: { children: unknown }) => children }));
-vi.mock("@/components/recruiting/RecruitingPeriodSummary", () => ({ RecruitingPeriodSummary: () => "[Summary]" }));
+vi.mock("@/components/recruiting/RecruitingPeriodSummary", () => ({
+  RecruitingPeriodSummary: ({ cycles }: { cycles: { name: string }[] }) => `[Summary${cycles.map((c) => ` ${c.name}`).join("")}]`,
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const { RecruitingOverview } = await import("@/components/recruiting/RecruitingOverview");
@@ -120,4 +122,15 @@ it("a failed read offers Retry instead of an empty list", async () => {
   const page = await render(["applications"]);
   expect(page.textContent).toContain("Couldn’t load the overview.");
   expect(page.textContent).not.toContain("Nothing scheduled");
+});
+
+it("offers the summary each earlier recruiting cycle with an event or an application, from the trackers that are on", async () => {
+  load.mockResolvedValue({
+    ...EMPTY,
+    events: [{ callbackId: "cb1", status: "completed", date: "2025-10-01" }, { callbackId: "cb2", status: "completed", date: "2026-07-01" }],
+    opportunities: [{ ...saved("01", "2024-09-01"), appliedOn: "2024-09-02", stage: "applied" }],
+  });
+  expect((await render(["applications", "callbacks"])).textContent).toContain("[Summary 2025–26 2024–25]");
+  await cleanup?.();
+  expect((await render(["applications"])).textContent).toContain("[Summary 2024–25]");
 });

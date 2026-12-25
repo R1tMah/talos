@@ -2,6 +2,10 @@
 // gathered from the page (JSON-LD texts, title, selected text, main text) and returns the
 // preview's fields. No DOM, no network, no model. A field it can't read is left blank for the
 // owner to fill: never a guess (spec principle 2).
+//
+// Nothing here is about one profession or one kind of site: schema.org JobPosting data is what
+// hospital, school, retail, government and tech boards alike publish for search engines, and a
+// page without it still gives its link and its text (docs/recruiting/capture-contract.md §1).
 
 export const MAX_DESCRIPTION = 50000;
 
@@ -41,11 +45,74 @@ function walk(v, out, depth) {
   for (const k of Object.keys(v)) walk(v[k], out, depth + 1);
 }
 
+const first = (v) => (Array.isArray(v) ? v[0] : v);
+const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+
+/** One place: its address's town, region and country, as written, without repeats. */
+function placeText(place) {
+  const p = first(place);
+  if (typeof p === "string") return clean(p);
+  if (!p || typeof p !== "object") return "";
+  const a = first(p.address);
+  if (typeof a === "string") return clean(a);
+  if (!a || typeof a !== "object") return clean(p.name);
+  const country = typeof a.addressCountry === "string" ? a.addressCountry : a.addressCountry && a.addressCountry.name;
+  const parts = [a.addressLocality, a.addressRegion, country].map(clean).filter(Boolean);
+  return parts.filter((x, i) => parts.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i).join(", ");
+}
+
 /**
- * Company and role from the first JobPosting in the page's JSON-LD blocks. Blank where absent.
+ * Where the job is: every jobLocation (joined with "; "), and "Remote" when jobLocationType is
+ * TELECOMMUTE. Cut to TALOS's 200 characters.
+ */
+function locationOf(job) {
+  const places = list(job.jobLocation).map(placeText).filter(Boolean);
+  const remote = list(job.jobLocationType).some((t) => String(t).toUpperCase() === "TELECOMMUTE");
+  const text = [...(remote ? ["Remote"] : []), ...places.filter((x, i) => places.indexOf(x) === i)].join("; ");
+  return text.length > 200 ? text.slice(0, 200).trimEnd() : text;
+}
+
+const EMPLOYMENT = {
+  FULL_TIME: "Full-time", PART_TIME: "Part-time", CONTRACTOR: "Contract", TEMPORARY: "Temporary",
+  INTERN: "Internship", VOLUNTEER: "Volunteer", PER_DIEM: "Per diem",
+};
+
+/** schema.org's employment types in TALOS's words (Full-time, Part-time, …); other text as written; OTHER dropped. */
+function employmentOf(job) {
+  const out = [];
+  for (const t of list(job.employmentType)) {
+    const raw = clean(t);
+    const key = raw.toUpperCase().replace(/[\s-]+/g, "_");
+    const word = EMPLOYMENT[key] || (key === "OTHER" ? "" : raw);
+    if (word && !out.includes(word)) out.push(word);
+  }
+  const text = out.join(", ");
+  return text.length > 100 ? text.slice(0, 100).trimEnd() : text;
+}
+
+/** A JobPosting description (usually HTML) as plain text: paragraphs and list items on their own lines. */
+export function postingText(v) {
+  if (typeof v !== "string") return "";
+  const html = decodeEntities(v);
+  const text = html
+    .replace(/<\s*br\s*\/?>/gi, "\n")
+    .replace(/<\s*li[^>]*>/gi, "\n- ")
+    .replace(/<\/\s*(p|div|ul|ol|h[1-6]|tr)\s*>/gi, "\n")
+    .replace(/<[^>]*>/g, "");
+  return decodeEntities(text)
+    .replace(/[ \t\u00a0]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/\n+- /g, "\n- ")
+    .trim();
+}
+
+/**
+ * Everything the first JobPosting in the page's JSON-LD blocks says that a capture takes:
+ * company, role, location, employment type and description. Blank where absent.
  * @param {string[]} texts
  */
-export function fromJsonLd(texts) {
+export function postingFromJsonLd(texts) {
   for (const text of texts || []) {
     let data;
     try {
@@ -58,12 +125,28 @@ export function fromJsonLd(texts) {
     const job = objects.find(isJobPosting);
     if (!job) continue;
     const org = job.hiringOrganization;
-    const company = clean(typeof org === "string" ? org : Array.isArray(org) ? org[0] && org[0].name : org && org.name);
-    const role = clean(job.title);
-    return { company, role };
+    return {
+      company: clean(typeof org === "string" ? org : Array.isArray(org) ? org[0] && org[0].name : org && org.name),
+      role: clean(job.title),
+      location: locationOf(job),
+      employmentType: employmentOf(job),
+      description: postingText(job.description),
+    };
   }
-  return { company: "", role: "" };
+  return { company: "", role: "", location: "", employmentType: "", description: "" };
 }
+
+/**
+ * Company and role from the first JobPosting in the page's JSON-LD blocks. Blank where absent.
+ * @param {string[]} texts
+ */
+export function fromJsonLd(texts) {
+  const { company, role } = postingFromJsonLd(texts);
+  return { company, role };
+}
+
+/** A JobPosting description shorter than this is taken as a teaser, and the page text is used instead. */
+export const MIN_POSTING_DESCRIPTION = 200;
 
 /**
  * Company and role from the tab title, only for unambiguous shapes:
@@ -98,17 +181,21 @@ function cutAt(text, max) {
 
 /**
  * The preview's fields. JSON-LD first, then the title, per field; blank if neither has it.
- * The description is the selected text if there is any (kept as selected), otherwise the
- * page's main text; either is cut at 50,000 characters, and `cut` says so.
+ * Location and employment type come only from JSON-LD. The description is the selected text if
+ * there is any (kept as selected), else the posting's own JSON-LD description when it's a full
+ * one (at least MIN_POSTING_DESCRIPTION characters: it has no menus or footers), else the page's
+ * main text; any of them is cut at 50,000 characters, and `cut` says so. A page with nothing
+ * readable gives its link and blanks.
  * @param {{ url?: string, title?: string, jsonLd?: string[], selection?: string, mainText?: string }} [input]
  */
 export function extractJob({ url = "", title = "", jsonLd = [], selection = "", mainText = "" } = {}) {
-  const ld = fromJsonLd(jsonLd);
+  const ld = postingFromJsonLd(jsonLd);
   const tt = fromTitle(title);
   const hasSelection = typeof selection === "string" && selection.trim() !== "";
+  const usePosting = !hasSelection && ld.description.length >= MIN_POSTING_DESCRIPTION;
   // Page text: leading space dropped before the cut, trailing space after it, so text that
   // runs past the limit is always reported as cut.
-  const source = hasSelection ? selection : typeof mainText === "string" ? mainText.trimStart() : "";
+  const source = hasSelection ? selection : usePosting ? ld.description : typeof mainText === "string" ? mainText.trimStart() : "";
   const c = cutAt(source, MAX_DESCRIPTION);
   const text = hasSelection ? c.text : c.text.trimEnd();
   const cut = c.cut;
@@ -116,8 +203,10 @@ export function extractJob({ url = "", title = "", jsonLd = [], selection = "", 
     company: ld.company || tt.company,
     role: ld.role || tt.role,
     url: typeof url === "string" ? url : "",
+    location: ld.location,
+    employmentType: ld.employmentType,
     description: text,
-    descriptionSource: hasSelection ? "selection" : "page",
+    descriptionSource: hasSelection ? "selection" : usePosting ? "posting" : "page",
     chars: text.length,
     cut,
   };

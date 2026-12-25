@@ -63,6 +63,8 @@ label {
 }
 label:first-child { margin-top: 0; }
 label.inline { flex-direction: row; align-items: center; gap: 8px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pair label, .pair label:first-child { margin-top: 12px; }
 
 input, textarea, select {
   width: 100%;

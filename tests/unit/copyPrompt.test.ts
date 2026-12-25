@@ -140,7 +140,7 @@ it("an upload-only account: no Tailor resume, no base setup, just the optional l
   const page = await render(createElement(ResumeToolsSection, { job: JOB }));
   expect(page.querySelector('section[aria-label="Tailor resume"]')).toBeNull();
   const link = [...page.querySelectorAll("a")].find((a) => a.textContent === "Build from sections (advanced)");
-  expect(link?.getAttribute("href")).toBe("/tabs/resume");
+  expect(link?.getAttribute("href")).toBe("/tabs/resume/base");
   expect(included(page)).toEqual(["The job description", "No resume (left blank)", "Company: Northwind Clinic", "Role: Charge Nurse"]);
   expect(page.textContent).not.toMatch(/\bSWE\b|AI\/ML|LaTeX|Overleaf|Resume › Base|base resume/);
   expect(await copy(page)).toContain("MY RESUME\n");

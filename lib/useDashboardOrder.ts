@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { lastKnown } from "./lastKnown";
+import { mergeCardIds } from "./mergeCardIds";
 import { useLastKnownRead } from "./useLastKnownRead";
 
 /**
@@ -11,14 +12,15 @@ import { useLastKnownRead } from "./useLastKnownRead";
  * new order from this one leave `cached` off, so they never start from an old one.
  */
 export function useDashboardOrder({ cached = false }: { cached?: boolean } = {}) {
-  const [store] = useState(() => lastKnown<string[]>(cached ? "talos.cache.dashboardOrder" : null, { version: 1 }));
+  // 2: merged cards (lib/MERGED_CARDS.ts) are read as their new card, so an order cached before that is dropped.
+  const [store] = useState(() => lastKnown<string[]>(cached ? "talos.cache.dashboardOrder" : null, { version: 2 }));
   const { data: order, failed, fresh, run } = useLastKnownRead(store);
 
   useEffect(() => {
     void run(async () => {
       const { data, error } = await createClient().from("dashboard_order").select("card_ids").maybeSingle();
       if (error) throw error;
-      return data?.card_ids ?? [];
+      return mergeCardIds(data?.card_ids ?? []);
     });
   }, [run]);
 

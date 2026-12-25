@@ -131,12 +131,12 @@ describe("linked jobs", () => {
 });
 
 describe("the Contacts card", () => {
-  it("follows Applications, sits in Recruiting just before Documents, and opens inside a group", () => {
+  it("follows Applications, sits in Recruiting just before Resume, and opens inside a group", () => {
     const ids = GROUPABLE_CARDS.map((c) => c.id as string);
     expect(GROUPABLE_CARDS.find((c) => c.id === "contacts")).toMatchObject({ follows: "applications", href: "/tabs/contacts" });
-    expect(ids.indexOf("contacts")).toBe(ids.indexOf("documents") - 1);
+    expect(ids.indexOf("contacts")).toBe(ids.indexOf("resume") - 1);
     const recruiting = SEEDS.find((g) => g.name === "Recruiting")!.members;
-    expect(recruiting.indexOf("contacts")).toBe(recruiting.indexOf("documents") - 1);
+    expect(recruiting.indexOf("contacts")).toBe(recruiting.indexOf("resume") - 1);
     expect(readFileSync(`${ROOT}app/tabs/group/[id]/GroupMember.tsx`, "utf8")).toContain('case "contacts": return <ContactsScreen />;');
   });
 

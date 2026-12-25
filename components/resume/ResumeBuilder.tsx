@@ -77,7 +77,7 @@ import { TagToggles } from "./TagToggles";
 import { fieldsLabel, LatestTailorDraft, UseAsBase, type BaseSaved } from "./UseAsBase";
 import b from "./builder.module.css";
 import { jobHref } from "@/lib/jobHref";
-import { resumeHref } from "@/lib/resumeTab";
+import { RESUME_HOME, resumeHref } from "@/lib/resumeTab";
 import k from "./bank.module.css";
 import r from "./resume.module.css";
 
@@ -1128,7 +1128,7 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
     <main className={`screen ${b.wide}`}>
       <ScreenHeader
         title={`Tailor · ${job.company}`}
-        back={isJobOwner(owner) ? jobHref(owner) : resumeHref()}
+        back={isJobOwner(owner) ? jobHref(owner) : RESUME_HOME}
         // Sent it: the builder follows the item to its application, drafts and all (appliedAs).
         right={owner.kind === "reminder" ? <MarkApplied item={job} /> : undefined}
       />

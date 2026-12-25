@@ -1,0 +1,79 @@
+/* The Resume page (/tabs/resume): Documents folds out in place, the tools are rows to their pages. */
+
+.compartment > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.compartment > summary::-webkit-details-marker {
+  display: none;
+}
+
+.compartment[open] > summary {
+  margin-bottom: var(--s-4);
+}
+
+.compartment > summary .chev {
+  transition: transform var(--dur) var(--ease);
+}
+
+.compartment[open] > summary .chev {
+  transform: rotate(90deg);
+}
+
+/* As .screen spaces its children, so the library reads the same here as it did on its own screen. */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.row {
+  width: 100%;
+  min-height: 60px;
+  padding: var(--s-2) var(--s-4);
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  color: inherit;
+  text-decoration: none;
+  background: var(--surface);
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.row:active {
+  background: var(--surface-2);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Holds the line's height while it loads, so the rows don't jump. */
+.meta {
+  min-height: 1.4em;
+}
+
+@media (hover: hover) {
+  .row:hover {
+    background: var(--surface-2);
+  }
+}
+
+.chev {
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+
+.note {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--text-3);
+}

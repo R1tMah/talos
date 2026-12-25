@@ -58,9 +58,8 @@ describe("which cards a group shows", () => {
     for (const card of ["letters", "letters-opened", "journal:abc"]) expect(groupCardShown(card, new Set(), false), card).toBe(true);
   });
 
-  it("shows the Resume cards only while Applications is on, for everyone", () => {
-    const resume = ["resume-base", "resume-bank", "resume-templates", "resume-files"];
-    for (const card of resume) {
+  it("shows the Resume card only while Applications is on, for everyone", () => {
+    for (const card of ["resume"]) {
       expect(groupCardShown(card, new Set(), false), card).toBe(true);
       expect(groupCardShown(card, new Set(["callbacks", "leetcode"]), false), card).toBe(true);
       expect(groupCardShown(card, new Set(["applications"]), false), card).toBe(false);

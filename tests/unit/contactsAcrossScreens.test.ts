@@ -34,10 +34,10 @@ describe("Home: the Contacts card for an account arranged before it existed", ()
     expect(main.indexOf("prep")).toBeLessThan(main.indexOf("contacts"));
   });
 
-  it("a new account's Recruiting group has both, Preparation with the interview cards and Contacts with the documents", () => {
+  it("a new account's Recruiting group has both, Preparation with the interview cards and Contacts just before Resume", () => {
     const m = SEEDS.find((g) => g.name === "Recruiting")!.members;
     expect(m.indexOf("prep")).toBe(m.indexOf("callbacks") + 1);
-    expect(m.indexOf("contacts")).toBe(m.indexOf("documents") - 1);
+    expect(m.indexOf("contacts")).toBe(m.indexOf("resume") - 1);
   });
 });
 

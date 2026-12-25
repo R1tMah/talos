@@ -22,7 +22,7 @@ import {
   type BuilderTemplate,
   type Draft,
 } from "@/lib/resumeBuilder";
-import { RESUME_SECTIONS, resumeHref, resumeSection } from "@/lib/resumeTab";
+import { RESUME_SECTIONS, resumeHref } from "@/lib/resumeTab";
 import { groupableCard } from "@/lib/groupableCards";
 import { ARCHIVABLE } from "@/lib/tabs";
 import { generate } from "@/lib/resumeTex";
@@ -64,33 +64,30 @@ function store(init: Record<string, string> = {}) {
 }
 
 describe("The Resume tab", () => {
-  it("has Base, Bank, Templates and Files & prompt, named in ?tab= or ?section= by old links (Base when missing or unknown)", () => {
+  it("has Base, Bank, Templates and Files & prompt", () => {
     expect(RESUME_SECTIONS.map((s) => s.tab)).toEqual(["base", "bank", "templates", "files"]);
-    expect(resumeSection("bank")).toBe("bank");
-    expect(resumeSection("files")).toBe("files");
-    expect(resumeSection(undefined)).toBe("base");
-    expect(resumeSection("nope")).toBe("base");
   });
 
-  it("is four trackers of its own, always on: not archivable, each with its page", () => {
+  it("is one card, always on: not archivable; each tool has its page under the Resume page", () => {
     expect(ARCHIVABLE.map((t) => t.key as string)).not.toContain("resume");
+    expect(groupableCard("resume")?.href).toBe("/tabs/resume");
     for (const section of RESUME_SECTIONS) {
+      expect(section.href.startsWith("/tabs/resume/")).toBe(true);
       expect(read(`app${section.href}/page.tsx`)).toContain(`<ResumeTab section="${section.tab}" />`);
-      expect(groupableCard(section.card)?.href).toBe(section.href);
     }
   });
 
   it("resumeHref gives each section its own page, with Base's template in the URL", () => {
-    expect(resumeHref()).toBe("/tabs/resume");
+    expect(resumeHref()).toBe("/tabs/resume/base");
     expect(resumeHref("bank")).toBe("/tabs/resume/bank");
-    expect(resumeHref("base", "a b/c")).toBe("/tabs/resume?template=a+b%2Fc");
+    expect(resumeHref("base", "a b/c")).toBe("/tabs/resume/base?template=a+b%2Fc");
     // The old address redirects, keeping the section it named.
     expect(read("app/tabs/resume/page.tsx")).toMatch(/redirect\(legacyHref\("resume", query\)\)/);
   });
 
   it("(R1 #4) while a section's full-screen editor is open, the header isn't rendered behind it", () => {
     const tab = read("components/resume/ResumeTab.tsx");
-    expect(tab).toMatch(/\{!fullScreen && <ScreenHeader title=\{title\} back="\/tabs" \/>\}/);
+    expect(tab).toMatch(/\{!fullScreen && <ScreenHeader title=\{title\} back=\{RESUME_HOME\} \/>\}/);
     expect(tab).toMatch(/<BaseBuilder templateId=\{template\} onFullScreen=\{setFullScreen\} \/>/);
     expect(tab).toMatch(/<FilesAndPrompt onFullScreen=\{setFullScreen\} \/>/);
     expect(read("components/resume/FilesAndPrompt.tsx")).toMatch(/onFullScreen\?\.\(covering\);/);

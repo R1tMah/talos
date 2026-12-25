@@ -21,23 +21,24 @@ const data: GroupCardData = {
   titleOf: (id) => groupableCard(id)?.title,
   ownKeys: (id) => (live[id] ?? []).slice(0, 1).map((r) => r.key),
 };
-const resume = ["resume-base", "resume-bank", "resume-templates", "resume-files"];
+// Cards with nothing to count.
+const quiet = ["resume", "prep", "contacts", "portfolio-experience"];
 const card = (memberIds: string[], rows: GroupRows = {}) =>
   renderToStaticMarkup(createElement(GroupCard, { group: { id: "g", memberIds, rows }, data, title: "Recruiting", icon: null }));
 const bigNumber = (html: string) => html.match(/<span class="stat-value[^"]*">(.*?)<\/span>/)?.[1] ?? null;
 
 describe("a group's big number", () => {
   it("Recruiting with Applications leads with the applications count", () => {
-    expect(bigNumber(card(["applications", ...resume]))).toMatch(/^37<small>/);
+    expect(bigNumber(card(["applications", ...quiet]))).toMatch(/^37<small>/);
   });
 
   it("member order leading with Resume still leads with the count", () => {
-    expect(bigNumber(card([...resume, "applications", "callbacks"]))).toMatch(/^37<small>/);
+    expect(bigNumber(card([...quiet, "applications", "callbacks"]))).toMatch(/^37<small>/);
   });
 
   it("a saved order leading with a Resume card still leads with the count", () => {
-    const rows = { stats: [{ card: "resume-base", key: "about" }, { card: "applications", key: "total" }, { card: "callbacks", key: "oas" }] };
-    const html = card(["applications", "callbacks", ...resume], rows);
+    const rows = { stats: [{ card: "resume", key: "about" }, { card: "applications", key: "total" }, { card: "callbacks", key: "oas" }] };
+    const html = card(["applications", "callbacks", ...quiet], rows);
     expect(bigNumber(html)).toMatch(/^37<small>/);
     expect(html).toContain(">Online assessments<");
     expect(html).not.toContain("Callbacks");
@@ -48,7 +49,7 @@ describe("a group's big number", () => {
   });
 
   it("with nothing to count, names its members and never says Open", () => {
-    for (const members of [resume, ["portfolio", "portfolio-timeline"]]) {
+    for (const members of [quiet, ["portfolio", "portfolio-timeline"]]) {
       const html = card(members);
       expect(bigNumber(html), members[0]).toBeNull();
       expect(html).not.toContain(">Open<");
@@ -57,9 +58,9 @@ describe("a group's big number", () => {
   });
 
   it("more than four members with nothing to count: three names and how many more", () => {
-    const html = card([...resume, "portfolio"]);
-    expect(html).toContain("Resume Base");
-    expect(html).not.toContain("Files &amp; prompt");
+    const html = card([...quiet, "portfolio"]);
+    expect(html).toContain("Resume");
+    expect(html).not.toContain("Work");
     expect(html).toContain("+2 more");
   });
 });

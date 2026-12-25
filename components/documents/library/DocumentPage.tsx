@@ -21,6 +21,7 @@ import type { DocumentWrite } from "@/lib/documents/parseDocumentWrite";
 import { useDocumentLoad } from "@/lib/documents/useDocumentLoad";
 import { usedForJobs } from "@/lib/documents/usedForJobs";
 import { versionTitle } from "@/lib/documents/versionTitle";
+import { RESUME_DOCUMENTS } from "@/lib/resumeTab";
 import { DuplicateVersionSheet } from "./DuplicateVersionSheet";
 import { EditDocumentSheet } from "./EditDocumentSheet";
 import s from "./library.module.css";
@@ -32,7 +33,7 @@ const failedText = (w: Exclude<DocumentWrite, { status: "saved" }>) =>
   w.status === "invalid" ? w.detail : w.status === "not_found" ? "That was removed meanwhile." : "Couldn’t save. Try again.";
 
 /**
- * One document (/tabs/documents/[id]): its name and kind, the working copy in a card of its own,
+ * One document (/tabs/resume/documents/[id], back to Documents on the Resume page): its name and kind, the working copy in a card of its own,
  * then the other versions, newest first, each with where it was used. Replace working copy
  * uploads a new version that becomes it; the old one stays as a version. Every change shows Undo.
  */
@@ -58,7 +59,7 @@ export function DocumentPage({ id }: { id: string }) {
   }, [opportunityIds]);
 
   if (!result) return <PageSkeleton />;
-  const header = (title?: string) => <ScreenHeader title={title} back="/tabs/documents" />;
+  const header = (title?: string) => <ScreenHeader title={title} back={RESUME_DOCUMENTS} />;
   if (result.status !== "ready") {
     return (
       <main className="screen">
@@ -66,7 +67,7 @@ export function DocumentPage({ id }: { id: string }) {
         {result.status === "failed" ? (
           <LoadFailed message="Couldn’t load this document." onRetry={reload} />
         ) : result.status === "not_found" ? (
-          <p className="muted">This document was removed, or isn’t yours. <Link href="/tabs/documents" className={s.link}>All documents</Link></p>
+          <p className="muted">This document was removed, or isn’t yours. <Link href={RESUME_DOCUMENTS} className={s.link}>All documents</Link></p>
         ) : (
           <p className="muted">Documents aren’t available yet.</p>
         )}
@@ -171,7 +172,7 @@ export function DocumentPage({ id }: { id: string }) {
           confirmLabel="Remove"
           onClose={() => setConfirm(null)}
           onConfirm={async () => {
-            if (await write(`${doc.name} removed`, documentsApi.removeDocument(doc.id))) router.push("/tabs/documents");
+            if (await write(`${doc.name} removed`, documentsApi.removeDocument(doc.id))) router.push(RESUME_DOCUMENTS);
           }}
         >
           Remove {doc.name} and its versions from Documents? Applications that used it keep their copy.

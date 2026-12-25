@@ -3,11 +3,11 @@ import { customJournalCard } from "./customJournalCard";
 /**
  * The cards that were one before the split, and the cards they became, in the order their tabs
  * had. Weight, Nutrition, Recommendations, Future Letters and Portfolio keep their old id for
- * their first screen. Resume was a tab of Recruiting, so it follows it. Journals also becomes one card per custom journal (`customJournalIds`).
+ * their first screen. Resume (with Documents inside it) was a tab of Recruiting, so it follows it. Journals also becomes one card per custom journal (`customJournalIds`).
  */
 const SPLIT: Record<string, readonly string[]> = {
   weight: ["weight", "lifts"],
-  recruiting: ["applications", "callbacks", "prep", "contacts", "documents", "resume-base", "resume-bank", "resume-templates", "resume-files"],
+  recruiting: ["applications", "callbacks", "prep", "contacts", "resume"],
   interviews: ["leetcode", "sysdesign", "aiassisted", "behavioral"],
   journals: ["personal"],
   nutrition: ["nutrition", "meals", "foods"],

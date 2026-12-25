@@ -255,10 +255,13 @@ describe("people who already picked their rows", () => {
       .toEqual(["applications.total", "applications.total", "callbacks.oas"]);
   });
 
-  it("untouched cards and groups get the new defaults: applied this week, interviews this month, preparation", () => {
-    expect(keysShown("applications", null)).toEqual(["appliedWeek", "statuses", "statuses", "statuses", "statuses"]);
-    expect(keysShown("callbacks", null)).toEqual(["interviewsMonth", "oas", "recruiter"]);
+  it("untouched cards and groups keep the rows they had before 9H: the new rows are opt-in", () => {
+    expect(keysShown("applications", null)).toEqual(["statuses", "statuses", "statuses", "statuses"]);
+    expect(keysShown("callbacks", null)).toEqual(["oas", "recruiter"]);
+    expect(defaultGroupStats(["applications", "callbacks"]).map((s) => `${s.card}.${s.key}`))
+      .toEqual(["applications.total", "callbacks.interviews", "callbacks.oas"]);
+    // Preparation had no rows before; in a group it now leads with its week (no group on prod or staging holds it, measured 2026-12-25).
     expect(defaultGroupStats(["applications", "callbacks", "prep"]).map((s) => `${s.card}.${s.key}`))
-      .toEqual(["applications.total", "callbacks.interviews", "prep.week", "applications.appliedWeek"]);
+      .toEqual(["applications.total", "callbacks.interviews", "prep.week", "callbacks.oas"]);
   });
 });

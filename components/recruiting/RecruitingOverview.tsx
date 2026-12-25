@@ -1,14 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { DocumentUploadForm } from "@/components/documents/DocumentUploadForm";
 import { Sheet } from "@/components/FormSheet";
 import { IconChevron, IconPlus } from "@/components/Icons";
 import { ScheduleEventSheet } from "@/components/interviews/ScheduleEventSheet";
 import { LoadFailed } from "@/components/LoadFailed";
 import { NewJobSheet } from "@/components/NewJobSheet";
-import { PrepPeriodSummary } from "@/components/prep/PrepPeriodSummary";
 import { PageSkeleton } from "@/components/Skeleton";
 import { SectionTitle } from "@/components/ui";
 import { useArchivedTabs } from "@/lib/archivedTabs";
@@ -22,6 +21,7 @@ import { useRecruitingOverview } from "@/lib/recruiting/overview/useRecruitingOv
 import { OverviewEntryPoints } from "./OverviewEntryPoints";
 import { OverviewStart } from "./OverviewStart";
 import { OverviewUpcoming } from "./OverviewUpcoming";
+import { RecruitingPeriodSummary } from "./RecruitingPeriodSummary";
 import s from "./overview.module.css";
 
 const SAVED_SHOWN = 5;
@@ -32,8 +32,10 @@ const SAVED_SHOWN = 5;
  * into each of the group's trackers, and what was logged apart from what came back. `entries` are
  * the trackers the user has on (overviewEntryPoints); a part whose tracker is off isn't shown.
  */
-export function RecruitingOverview({ entries, titleOf, onOpen }: {
+export function RecruitingOverview({ entries, titleOf, onOpen, header }: {
   entries: readonly string[];
+  /** The screen's own header when it isn't inside a group (the group's strip heads it there). */
+  header?: ReactNode;
   titleOf: (card: string) => string;
   /** Switches the group to a tracker, with query parameters for its screen (Applications' filter). */
   onOpen: (card: string, query?: string) => void;
@@ -57,7 +59,7 @@ export function RecruitingOverview({ entries, titleOf, onOpen }: {
 
   if (!data) {
     return failed
-      ? <main className="screen"><LoadFailed message="Couldn’t load the overview." onRetry={reload} /></main>
+      ? <main className="screen">{header}<LoadFailed message="Couldn’t load the overview." onRetry={reload} /></main>
       : <PageSkeleton />;
   }
 
@@ -68,6 +70,7 @@ export function RecruitingOverview({ entries, titleOf, onOpen }: {
 
   return (
     <main className={`screen ${s.page}`}>
+      {header}
       {failed && <LoadFailed message="Couldn’t refresh the overview; showing what was loaded." onRetry={reload} />}
       {(canAdd || canUpload || canLog) && (
         <div className={s.actions}>
@@ -117,7 +120,7 @@ export function RecruitingOverview({ entries, titleOf, onOpen }: {
         </div>
         <div className={s.column}>
           <OverviewEntryPoints cards={entries} titleOf={titleOf} onOpen={(card) => onOpen(card)} />
-          {(has("prep") || has("callbacks")) && <PrepPeriodSummary modules={modules} today={today} />}
+          <RecruitingPeriodSummary modules={modules} today={today} applications={applicationsOn} prep={has("prep")} />
         </div>
       </div>
 

@@ -23,7 +23,7 @@ vi.mock("@/components/NewJobSheet", () => ({ NewJobSheet: () => "[Add opportunit
 vi.mock("@/components/interviews/ScheduleEventSheet", () => ({ ScheduleEventSheet: () => "[Schedule event sheet]" }));
 vi.mock("@/components/documents/DocumentUploadForm", () => ({ DocumentUploadForm: () => "[Upload form]" }));
 vi.mock("@/components/FormSheet", () => ({ Sheet: ({ children }: { children: unknown }) => children }));
-vi.mock("@/components/prep/PrepPeriodSummary", () => ({ PrepPeriodSummary: () => "[Summary]" }));
+vi.mock("@/components/recruiting/RecruitingPeriodSummary", () => ({ RecruitingPeriodSummary: () => "[Summary]" }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const { RecruitingOverview } = await import("@/components/recruiting/RecruitingOverview");

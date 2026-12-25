@@ -4,7 +4,8 @@ What the Applications, Callbacks and Preparation cards on Home count, and the Re
 card when it shows their stats. Each definition is a pure helper in `lib/recruiting/metrics/`
 (`countRecruiting` puts them together); the cards' rows come from `lib/recruitingCardRows.ts`,
 so a number on two cards, or in a group, is one number. The overview screen and reviews reuse the
-same helpers.
+same helpers: its summary goes through `periodCounts`, as these rows do, so this week's
+"Applications sent" there is "Applied this wk" here (`tests/unit/overviewHomeCounts.test.ts`).
 
 **Effort and outcomes are separate rows.** Nothing here is a rate, ratio, score, streak or a sum
 of the two, and a unit test checks the result has no such key.
@@ -59,11 +60,11 @@ card that opens its screen, as before.
   'Recruiter screen' (9E's neutral kinds) count with 'OA' and 'Recruiter'.
 - **Applications' big number is unchanged** (every live application); its label is now
   "Applications sent, all time" and the card says "applications sent".
-- **New defaults, for untouched cards only:** Applications adds Applied this week; Callbacks adds
-  Interviews held this month; Preparation shows entries this week, time this week and entries
-  this month. An untouched group's card follows its members' defaults, so a Recruiting group
-  nobody customized now shows Applied this week and Interviews held this month after the two big
-  numbers.
+- **No new default rows.** Every row 9H added to Applications and Callbacks starts off, so an
+  untouched card or group shows the rows it did before (`tests/unit/existingAccountHome.test.ts`).
+  They're one tap away in Edit dashboard. Preparation, a card that had no rows, shows entries this
+  week, time this week and entries this month where the database has its log (staging; not prod
+  until 9E ships).
 
 ## Not switched
 

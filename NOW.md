@@ -2,21 +2,22 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-25 (after the promote to staging, 9I-05's privacy checks and the nutrition servings fix) from
+it. Last updated 2026-12-25 (after the ship of the Phase 9 batch and 9I's inventory, personas and privacy checks, and the nutrition servings fix) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
 
 ## In progress
 
-- **9I** (migration, regression and beta validation): building. The privacy checks (9I-05) are
-  on `prestaging`. Still building: the change inventory with a before/after record-count tool
-  (9I-01, 9I-03), persona test accounts for staging, and counts, edge cases, accessibility and
-  layouts (9I-04). After those: the owner walks 9I-02 and 9I-03 on staging, then the usability
-  sessions (9I-06).
-- 9A–9C are on prod. 9D–9H, the folds across TALOS and the rest of the last batch are on staging
-  (promoted 2026-12-25, with migrations `20261225120000`, `20261225180000`, `20261225180100`).
-  (?) Whether more 9G waves are planned.
+- **9I** (migration, regression and beta validation): on `prestaging`: the privacy checks
+  (9I-05, `docs/recruiting/9i-privacy.md`), the inventory of every Phase 9 migration and route
+  (9I-01, `docs/recruiting/9i-inventory.md`), a read-only `snapshot-counts` tool for before/after
+  record counts, and six persona test accounts for staging (`demo-seed --staging --persona all`,
+  not yet run). Building: counts, edge cases, accessibility and layouts (9I-04). After that: the
+  owner walks 9I-02 and 9I-03 on staging, then the usability sessions (9I-06).
+- **All of Phase 9 (9A–9H) is on prod.** The batch was promoted and shipped 2026-12-25: `main`,
+  `staging` and the promoted `prestaging` were all at `6e5bbe3`, with migrations through
+  `20261225180100`. (?) Whether more 9G waves are planned.
 
 ## Next (proposed order)
 
@@ -24,7 +25,7 @@ letters are the ones to use.
    and one-shot `EOD:` messages. 9I-05 confirmed these are the only two paths, and that
    unprefixed Chat can file journal-like text verbatim as a callback debrief or LeetCode note,
    which the connector later returns to Claude (`docs/recruiting/9i-privacy.md`).
-2. Finish 9I, then decide what ships to prod.
+2. Finish 9I on what's already live: walk the flows on staging with the personas, fix what they find.
 3. 9I-05 follow-ups for the owner: the Applications export lacks Phase 9's fields (location,
    employment type, stage, linked documents); the document library has no export.
 
@@ -34,13 +35,11 @@ letters are the ones to use.
   season gives its name, dates and figures, never its plan or updates. On `prestaging`, and on
   branch `connector-no-season-text`, which sits directly on prod's `main`, so it can go to prod
   ahead of the staging batch once you say so.
-- **The staging batch** (all of 9D–9H, the folds and the rest, now on staging, not on prod):
-  six migrations (resume bases, interview events and preparation log, contacts, inbox opt-in,
-  and the two career-module switch migrations). Ship only when you say so, after 9I.
 - **On `prestaging`, waiting for you to promote it** (no migrations): a fast scroll no longer
   flashes the red Delete square behind journal entries and other swipe rows; 9I-05's privacy
-  checks (tests only); tapping a logged food shows a servings stepper right in that sheet, with
-  the new calories and protein as you change it and a Save (Bruce's report).
+  checks (tests only); 9I's inventory, snapshot tool and persona seed (scripts and docs only); tapping a logged food shows a servings stepper
+  right in that sheet, with the new calories and protein as you change it and a Save (Bruce's
+  report).
 - **Older unmerged branches**: `6d-journal-capture`, `recruiting-adaptive` (superseded by 9H's Career setup layout),
   `weight-export-no-lifts`, `lifts-export-button`, `group-export`, `protein-factor` (suggests
   0.8 g protein per lb; the app says 0.7), `consistent-tracker-menus`, `watch-card-refresh`,

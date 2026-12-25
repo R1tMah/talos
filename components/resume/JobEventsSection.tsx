@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Disclosure } from "@/components/Disclosure";
+import { IconCalendar } from "@/components/Icons";
 import { LoadFailed } from "@/components/LoadFailed";
 import { ScheduleEventSheet } from "@/components/interviews/ScheduleEventSheet";
 import { StatusPill } from "@/components/ui";
@@ -12,6 +14,7 @@ import { eventTimeDisplay } from "@/lib/interviews/eventTimeDisplay";
 import { isUpcomingEvent } from "@/lib/interviews/isUpcomingEvent";
 import { useInterviewEvents } from "@/lib/interviews/useInterviewEvents";
 import { useJobOpportunityId } from "@/lib/interviews/useJobOpportunityId";
+import { eventsFold } from "@/lib/jobFolds/eventsFold";
 import type { JobTarget } from "@/lib/resumeData";
 import e from "@/components/interviews/events.module.css";
 import { LegacyJobEvents } from "./LegacyJobEvents";
@@ -36,48 +39,47 @@ export function JobEventsSection({ job }: { job: JobTarget }) {
   const failed = ev.state.status === "failed" || opportunityId === "failed";
   const events = ev.state.status === "ready" && typeof opportunityId === "string" ? eventsOfOpportunity(ev.state.events, opportunityId) : [];
   const now = new Date();
+  const fold = eventsFold(events, now, ev.today);
 
   return (
-    <section className={`card pad ${s.section}`} aria-label="Interviews and events">
-      <div className={s.head}>
-        <span className="label">Interviews &amp; events</span>
-        <span style={{ display: "flex", gap: "var(--s-2)" }}>
-          {events.length > SHOWN && (
-            <Link className="btn btn-ghost btn-sm" href="/tabs/callbacks">
-              All {events.length}
-            </Link>
-          )}
-          {!failed && (
+    <>
+      <Disclosure icon={<IconCalendar size={18} />} title="Interviews & events" label="Interviews and events"
+        summary={failed ? "Couldn’t load" : fold.summary} open={!failed && fold.open}>
+        {failed ? (
+          <LoadFailed message="Couldn’t load the events." onRetry={ev.reload} />
+        ) : events.length > 0 && (
+          <ul className={e.list}>
+            {events.slice(-SHOWN).map((x) => {
+              const t = eventTimeDisplay(x, ev.zone);
+              return (
+                <li key={x.callbackId} className={x.status === "canceled" ? e.canceled : undefined}>
+                  <Link className={e.row} href={`/tabs/callbacks/${x.callbackId}`}>
+                    <span className={e.rowMain}>
+                      <span className="cell-main">{[x.kind, x.roundLabel].filter(Boolean).join(" · ")}</span>
+                      <span className="cell-sub num" style={{ display: "block", whiteSpace: "normal" }}>
+                        {[t.event ?? "No date", t.yours && `${t.yours} yours`, x.outcome].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    <StatusPill status={eventStatusWord(x.status, isUpcomingEvent(x, now, ev.today))} />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {!failed && (
+          <div className={s.actions}>
             <button type="button" className="btn btn-sm" onClick={() => setScheduling(true)}>
               Schedule
             </button>
-          )}
-        </span>
-      </div>
-      {failed ? (
-        <LoadFailed message="Couldn’t load the events." onRetry={ev.reload} />
-      ) : !events.length ? (
-        <p className="faint" style={{ margin: 0 }}>No events yet.</p>
-      ) : (
-        <ul className={e.list}>
-          {events.slice(-SHOWN).map((x) => {
-            const t = eventTimeDisplay(x, ev.zone);
-            return (
-              <li key={x.callbackId} className={x.status === "canceled" ? e.canceled : undefined}>
-                <Link className={e.row} href={`/tabs/callbacks/${x.callbackId}`}>
-                  <span className={e.rowMain}>
-                    <span className="cell-main">{[x.kind, x.roundLabel].filter(Boolean).join(" · ")}</span>
-                    <span className="cell-sub num" style={{ display: "block", whiteSpace: "normal" }}>
-                      {[t.event ?? "No date", t.yours && `${t.yours} yours`, x.outcome].filter(Boolean).join(" · ")}
-                    </span>
-                  </span>
-                  <StatusPill status={eventStatusWord(x.status, isUpcomingEvent(x, now, ev.today))} />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+            {events.length > SHOWN && (
+              <Link className="btn btn-ghost btn-sm" href="/tabs/callbacks">
+                All {events.length}
+              </Link>
+            )}
+          </div>
+        )}
+      </Disclosure>
       {scheduling && ev.state.status === "ready" && (
         <ScheduleEventSheet
           kinds={eventKindChoices(ev.state.events.map((x) => x.kind))}
@@ -88,6 +90,6 @@ export function JobEventsSection({ job }: { job: JobTarget }) {
           onClose={() => setScheduling(false)}
         />
       )}
-    </section>
+    </>
   );
 }

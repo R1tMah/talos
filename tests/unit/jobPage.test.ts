@@ -26,7 +26,7 @@ const client = {
     rpcs[fn] ? rpcs[fn]()
     : fn === "interview_event_opportunities" ? { data: null, error: { code: "PGRST202" } }
     : fn === "get_opportunity_details" ? details()
-    : fn === "list_resume_files" || fn === "list_job_attachments" ? { data: [], error: null }
+    : ["list_resume_files", "list_job_attachments", "list_opportunity_documents", "list_opportunity_contacts"].includes(fn) ? { data: [], error: null }
     : { data: null, error: null },
   auth: { getClaims: async () => ({ data: null }), getSession: async () => ({ data: { session: null } }) },
 };
@@ -95,17 +95,34 @@ async function render(kind: "application" | "reminder" = "application", id = "ap
 
 it("reads top to bottom: where it stands, next action, events, history, then the posting and tools", async () => {
   answer = db;
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-20T12:00:00") });
   const page = await render();
+  vi.useRealTimers();
   const sections = [...page.querySelectorAll("section[aria-label], details.fold > summary .fold-title")].map((e) => e.getAttribute("aria-label") ?? e.textContent);
   expect(sections.slice(0, 5)).toEqual(["Where it stands", "Next action", "Events", "Status history", "Job description"]);
   // An account with no base resume: the tools offer Copy as prompt and the optional builder, not Tailor resume.
   expect(sections.slice(-3)).toEqual(["Resume files", "Resume tools", "Copy as prompt"]);
-  // Both folds start closed, each saying on its closed row what's inside.
+  // Every section below the header is a fold, closed while nothing in it is due, each saying on its closed row what's inside.
   const folds = [...page.querySelectorAll("details.fold")] as HTMLDetailsElement[];
-  expect(folds.map((d) => [d.open, d.querySelector(".fold-summary")?.textContent])).toEqual([
-    [false, "None saved"],
-    [false, "Build from sections, Copy as prompt"],
+  expect(folds.map((d) => [d.querySelector(".fold-title")?.textContent, d.open, d.querySelector(".fold-summary")?.textContent])).toEqual([
+    ["Next action", false, "Send references to Ana · Due Dec 29"],
+    ["Events", false, "Interview · Dec 14"],
+    ["Status history", false, "Applied Dec 2 · 2 changes"],
+    ["Job description", false, "Lead the night shift."],
+    ["Contacts", false, "None linked"],
+    ["Documents", false, "None chosen"],
+    ["Attachments", false, "None"],
+    ["Resume files", false, "None saved"],
+    ["Resume tools", false, "Build from sections, Copy as prompt"],
   ]);
+  // No control inside a closed row: each section's buttons are in its body.
+  expect(page.querySelectorAll("summary button, summary a, summary input")).toHaveLength(0);
+  const body = (label: string) => [...page.querySelectorAll(`details[aria-label="${label}"] > .fold-body :is(button, a)`)].map((b) => b.textContent!.trim());
+  expect(body("Next action")).toEqual(["Change", "Done"]);
+  expect(body("Job description")).toEqual(["Lead the night shift.", "Edit"]);
+  expect(body("Contacts")).toEqual(["Add contact"]);
+  expect(body("Documents")).toEqual(["Add document"]);
+  expect(body("Attachments")).toEqual(["Note or link", "Add file"]);
 
   const text = page.textContent!;
   // The user's own status as typed; a custom status with no stage yet says so plainly.
@@ -115,7 +132,7 @@ it("reads top to bottom: where it stands, next action, events, history, then the
   expect(text).toContain("Send references to Ana");
   expect(text).toContain("Due Dec 29, 2026");
   expect(page.querySelector('a[href="/tabs/callbacks/cb1"]')).not.toBeNull();
-  const history = [...page.querySelectorAll('section[aria-label="Status history"] li')].map((li) => li.textContent);
+  const history = [...page.querySelectorAll('details[aria-label="Status history"] li')].map((li) => li.textContent);
   expect(history).toEqual(["Nov 28, 2026Saved", "Dec 2, 2026Applied", "Dec 8, 2026Applied → Interview", "Dec 15, 2026Interview → Interview 2"]);
   // Tailor resume is tucked away, not the primary button.
   expect(page.querySelector(".btn-primary")?.textContent).toBe("Change status");
@@ -126,7 +143,7 @@ it("a failed stage read offers Retry and hides the next action rather than invit
   answer = (q) => (q.table === "application_status_stages" ? { data: null, error: { code: "500" } } : db(q));
   const page = await render();
   expect(page.textContent).toContain("Couldn’t load its stage and history.");
-  expect(page.querySelector('section[aria-label="Next action"]')).toBeNull();
+  expect(page.querySelector('details[aria-label="Next action"]')).toBeNull();
   expect([...page.querySelectorAll("button")].some((b) => b.textContent === "Retry")).toBe(true);
 });
 
@@ -203,9 +220,10 @@ it("with the preparation log, shows this job's entries after its events, and Log
     : q.table === "prep_entries" ? { data: [entry("e1", "app1", "Care plan sample"), entry("e2", "elsewhere", "Not this job"), entry("e3", null, "No job")], error: null }
     : db(q);
   const page = await render();
-  const sections = [...page.querySelectorAll("section[aria-label]")].map((e) => e.getAttribute("aria-label"));
+  const sections = [...page.querySelectorAll("section[aria-label], details[aria-label]")].map((e) => e.getAttribute("aria-label"));
   expect(sections.slice(0, 5)).toEqual(["Where it stands", "Next action", "Events", "Preparation", "Status history"]);
-  const prep = page.querySelector('section[aria-label="Preparation"]')!;
+  const prep = page.querySelector<HTMLDetailsElement>('details[aria-label="Preparation"]')!;
+  expect([prep.open, prep.querySelector(".fold-summary")!.textContent]).toEqual([false, "1 session · last Dec 10"]);
   expect(prep.textContent).toContain("Portfolio work");
   expect(prep.textContent).toContain("1 piece");
   expect(prep.textContent).toContain("Care plan sample");
@@ -244,9 +262,9 @@ it("with events: lists the job's events in round order, canceled ones marked in 
     ], error: null }),
   };
   const page = await render();
-  const sections = [...page.querySelectorAll("section[aria-label]")].map((e) => e.getAttribute("aria-label"));
+  const sections = [...page.querySelectorAll("section[aria-label], details[aria-label]")].map((e) => e.getAttribute("aria-label"));
   expect(sections.slice(0, 4)).toEqual(["Where it stands", "Next action", "Interviews and events", "Status history"]);
-  const items = [...page.querySelectorAll('section[aria-label="Interviews and events"] li')];
+  const items = [...page.querySelectorAll('details[aria-label="Interviews and events"] li')];
   expect(items.map((li) => li.querySelector("a")!.getAttribute("href"))).toEqual(["/tabs/callbacks/cb1", "/tabs/callbacks/cb2", "/tabs/callbacks/cb3"]);
   expect(items[1].className).toMatch(/canceled/);
   expect(items[1].textContent).toContain("Canceled");
@@ -257,6 +275,42 @@ it("with events: lists the job's events in round order, canceled ones marked in 
   expect([...page.querySelectorAll("button")].some((b) => b.textContent === "Schedule")).toBe(true);
 });
 
+it("a fold opens by itself only for what's due: an event within the week, a next action due today", async () => {
+  const events = () => ({
+    opportunity_id: () => ({ data: "opp1", error: null }),
+    interview_event_opportunities: () => ({ data: [{ callback_id: "cb1", opportunity_id: "opp1" }, { callback_id: "cb3", opportunity_id: "opp1" }], error: null }),
+  });
+  const at = async (now: string) => {
+    answer = withEvents;
+    rpcs = events();
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+    const page = await render();
+    vi.useRealTimers();
+    const fold = (label: string) => {
+      const d = page.querySelector<HTMLDetailsElement>(`details[aria-label="${label}"]`)!;
+      return [d.open, d.querySelector(".fold-summary")!.textContent];
+    };
+    const got = { events: fold("Interviews and events"), next: fold("Next action"), history: fold("Status history") };
+    await cleanup!();
+    cleanup = null;
+    return got;
+  };
+  // Two weeks out: closed, though the closed row names it.
+  expect(await at("2026-12-24T12:00:00")).toEqual({
+    events: [false, "Interview · Fri, Jan 8"], next: [false, "Send references to Ana · Due Dec 29"], history: [false, "Applied Dec 2 · 2 changes"],
+  });
+  // The next action's day: it opens; the interview is still ten days off.
+  expect(await at("2026-12-29T12:00:00")).toEqual({
+    events: [false, "Interview · Fri, Jan 8"], next: [true, "Send references to Ana · Due today"], history: [false, "Applied Dec 2 · 2 changes"],
+  });
+  // Five days before the interview: both open (the action is overdue by then); history never does.
+  expect(await at("2027-01-03T12:00:00")).toEqual({
+    events: [true, "Interview · Fri, Jan 8"], next: [true, "Send references to Ana · Overdue, Dec 29"], history: [false, "Applied Dec 2 · 2 changes"],
+  });
+  // After it: closed again, the row saying how the last one stands.
+  expect((await at("2027-01-09T12:00:00")).events).toEqual([false, "Interview · Fri, Jan 8 · Time passed, not marked"]);
+});
+
 it("with events: a saved job has the section too, empty, with Schedule", async () => {
   answer = (q) =>
     q.table === "application_reminders" && q.filters.id === "ta9"
@@ -265,9 +319,11 @@ it("with events: a saved job has the section too, empty, with Schedule", async (
       : withEvents(q);
   rpcs = { opportunity_id: () => ({ data: "ta9", error: null }), interview_event_opportunities: () => ({ data: [], error: null }) };
   const page = await render("reminder", "ta9");
-  const section = page.querySelector('section[aria-label="Interviews and events"]')!;
-  expect(section.textContent).toContain("No events yet.");
-  expect([...section.querySelectorAll("button")].some((b) => b.textContent === "Schedule")).toBe(true);
+  const section = page.querySelector<HTMLDetailsElement>('details[aria-label="Interviews and events"]')!;
+  expect(section.open).toBe(false);
+  expect(section.querySelector(".fold-summary")!.textContent).toBe("None yet");
+  // Empty, the fold holds just Schedule.
+  expect([...section.querySelectorAll(".fold-body :is(button, a, p, li)")].map((b) => b.textContent)).toEqual(["Schedule"]);
 });
 
 it("without events, a saved job shows no events section", async () => {
@@ -278,7 +334,7 @@ it("without events, a saved job shows no events section", async () => {
       : db(q);
   const page = await render("reminder", "ta9");
   expect(page.textContent).toContain("City Library");
-  expect(page.querySelector('section[aria-label="Interviews and events"], section[aria-label="Events"]')).toBeNull();
+  expect(page.querySelector('details[aria-label="Interviews and events"], details[aria-label="Events"]')).toBeNull();
 });
 
 // Both 9E migrations' tables present: neither builder's test had this (each stubbed the other's as missing).
@@ -301,12 +357,14 @@ it("with events and the preparation log: both sections in order, and one write r
     interview_event_opportunities: () => (opportunityReads++, { data: [{ callback_id: "cb1", opportunity_id: "app1" }, { callback_id: "other", opportunity_id: "opp2" }], error: null }),
   };
   const page = await render();
-  const sections = [...page.querySelectorAll("section[aria-label]")].map((e) => e.getAttribute("aria-label"));
+  const sections = [...page.querySelectorAll("section[aria-label], details[aria-label]")].map((e) => e.getAttribute("aria-label"));
   expect(sections.slice(0, 5)).toEqual(["Where it stands", "Next action", "Interviews and events", "Preparation", "Status history"]);
-  expect(page.querySelector('section[aria-label="Events"]')).toBeNull();
-  const events = page.querySelector('section[aria-label="Interviews and events"]')!;
+  expect(page.querySelector('details[aria-label="Events"]')).toBeNull();
+  const events = page.querySelector('details[aria-label="Interviews and events"]')!;
   expect([...events.querySelectorAll("li a")].map((a) => a.getAttribute("href"))).toEqual(["/tabs/callbacks/cb1"]);
-  const prep = page.querySelector('section[aria-label="Preparation"]')!;
+  // No debrief link anywhere in the fold any more: debriefs start from the + sheet.
+  expect(events.textContent).not.toContain("debrief");
+  const prep = page.querySelector('details[aria-label="Preparation"]')!;
   expect(prep.textContent).toContain("Interview practice");
   expect(prep.textContent).toContain("Mock with Sam");
 
@@ -319,7 +377,7 @@ it("with events and the preparation log: both sections in order, and one write r
     cb: count("callbacks") - before.cb, ev: count("interview_events") - before.ev,
     pe: count("prep_entries") - before.pe, pt: count("prep_activity_types") - before.pt, op: opportunityReads - before.op,
   }).toEqual({ cb: 1, ev: 1, pe: 1, pt: 1, op: 1 });
-  expect(page.querySelector('section[aria-label="Preparation"]')!.textContent).toContain("Mock with Sam");
+  expect(page.querySelector('details[aria-label="Preparation"]')!.textContent).toContain("Mock with Sam");
 });
 
 it("with both, a saved job shows both sections, and its entries and events stay with it once applied", async () => {
@@ -337,11 +395,11 @@ it("with both, a saved job shows both sections, and its entries and events stay 
   answer = linkedTo("ta9");
   rpcs = { opportunity_id: () => ({ data: "ta9", error: null }), interview_event_opportunities: () => ({ data: [{ callback_id: "cb1", opportunity_id: "ta9" }], error: null }) };
   let page = await render("reminder", "ta9");
-  const labels = () => [...page.querySelectorAll("section[aria-label]")].map((e) => e.getAttribute("aria-label"));
+  const labels = () => [...page.querySelectorAll("section[aria-label], details[aria-label]")].map((e) => e.getAttribute("aria-label"));
   expect(labels()).toEqual(expect.arrayContaining(["Interviews and events", "Preparation"]));
   expect(labels().indexOf("Interviews and events")).toBe(labels().indexOf("Preparation") - 1);
-  expect(page.querySelector('section[aria-label="Interviews and events"] a[href="/tabs/callbacks/cb1"]')).not.toBeNull();
-  expect(page.querySelector('section[aria-label="Preparation"]')!.textContent).toContain("Mock with Sam");
+  expect(page.querySelector('details[aria-label="Interviews and events"] a[href="/tabs/callbacks/cb1"]')).not.toBeNull();
+  expect(page.querySelector('details[aria-label="Preparation"]')!.textContent).toContain("Mock with Sam");
   await cleanup!();
 
   // Applied: the to-apply row now names its application, and the job list carries both ids.
@@ -353,6 +411,26 @@ it("with both, a saved job shows both sections, and its entries and events stay 
       : linkedTo("ta9")(q);
   rpcs = { opportunity_id: () => ({ data: "ta9", error: null }), interview_event_opportunities: () => ({ data: [{ callback_id: "cb1", opportunity_id: "ta9" }], error: null }) };
   page = await render();
-  expect(page.querySelector('section[aria-label="Interviews and events"] a[href="/tabs/callbacks/cb1"]')).not.toBeNull();
-  expect(page.querySelector('section[aria-label="Preparation"]')!.textContent).toContain("Mock with Sam");
+  expect(page.querySelector('details[aria-label="Interviews and events"] a[href="/tabs/callbacks/cb1"]')).not.toBeNull();
+  expect(page.querySelector('details[aria-label="Preparation"]')!.textContent).toContain("Mock with Sam");
+});
+
+it("filled folds count what's inside, and the empty hints go once there's something", async () => {
+  answer = db;
+  const item = (id: string, kind: string, label: string) => ({
+    id, kind, label, body: kind === "note" ? "Ask about nights" : null, url: kind === "link" ? "https://example.org/packet" : null,
+    file_path: kind === "file" ? `u/${id}.pdf` : null, file_name: kind === "file" ? `${id}.pdf` : null, file_type: kind === "file" ? "application/pdf" : null,
+    file_bytes: kind === "file" ? 2048 : null, created_at: "2026-12-03T12:00:00Z",
+  });
+  rpcs = { list_job_attachments: () => ({ data: [item("a1", "file", "Packet"), item("a2", "file", "Badge photo"), item("a3", "link", "Portal")], error: null }) };
+  const page = await render();
+  const fold = page.querySelector<HTMLDetailsElement>('details[aria-label="Attachments"]')!;
+  expect([fold.open, fold.querySelector(".fold-summary")!.textContent]).toEqual([false, "2 files, 1 link"]);
+  expect(fold.textContent).toContain("Badge photo");
+  expect(fold.textContent).not.toContain("Files up to 10 MB");
+  await cleanup!();
+  cleanup = null;
+
+  rpcs = {};
+  expect((await render()).querySelector('details[aria-label="Attachments"]')!.textContent).toContain("Files up to 10 MB each");
 });

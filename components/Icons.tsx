@@ -319,3 +319,35 @@ export const IconFile = (p: P) => (
     <path d="M14 3v5h5M9 13h6M9 17h4" />
   </Base>
 );
+
+export const IconClock = (p: P) => (
+  <Base {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
+  </Base>
+);
+
+export const IconUser = (p: P) => (
+  <Base {...p}>
+    <circle cx="12" cy="8.5" r="3.5" />
+    <path d="M5 20a7 7 0 0 1 14 0" />
+  </Base>
+);
+
+export const IconFolder = (p: P) => (
+  <Base {...p}>
+    <path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" />
+  </Base>
+);
+
+export const IconText = (p: P) => (
+  <Base {...p}>
+    <path d="M4.5 6h15M4.5 10h15M4.5 14h15M4.5 18h9" />
+  </Base>
+);
+
+export const IconFlag = (p: P) => (
+  <Base {...p}>
+    <path d="M5.5 21V4M5.5 4.5h11l-2 4 2 4h-11" />
+  </Base>
+);

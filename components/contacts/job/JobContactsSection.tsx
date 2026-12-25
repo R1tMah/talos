@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { IconPlus } from "@/components/Icons";
+import { Disclosure } from "@/components/Disclosure";
+import { IconPlus, IconUser } from "@/components/Icons";
 import { LoadFailed } from "@/components/LoadFailed";
 import { Tag } from "@/components/ui";
 import type { OpportunityContact } from "@/lib/contacts/Contact";
@@ -11,6 +12,7 @@ import { contactSubtitle } from "@/lib/contacts/contactSubtitle";
 import { jobContactWriteError } from "@/lib/contacts/jobContactWriteError";
 import { followUpDue } from "@/lib/contacts/followUpDue";
 import { fmtFullDay, logicalToday } from "@/lib/date";
+import { contactsFold } from "@/lib/jobFolds/contactsFold";
 import type { JobTarget } from "@/lib/resumeData";
 import { AddJobContactSheet } from "./AddJobContactSheet";
 import { useJobContacts } from "./useJobContacts";
@@ -50,72 +52,73 @@ export function JobContactsSection({ job }: { job: JobTarget }) {
     if (w.status === "saved") setOpen(null);
   };
 
+  const fold = contactsFold(rows, today);
+
   return (
-    <section className={`card pad ${s.section}`} aria-label="Contacts">
-      <div className={s.head}>
-        <span className="label">Contacts</span>
-        {state === "ready" && (
-          <button type="button" className="btn btn-sm" onClick={() => (setError(null), setAdding(true))}>
-            <IconPlus size={14} /> Add contact
-          </button>
-        )}
-      </div>
-
-      {state === "failed" ? (
-        <LoadFailed message="Couldn’t load this job’s contacts." onRetry={reload} />
-      ) : rows.length === 0 ? (
-        <p className={s.note}>No contacts linked to this job.</p>
-      ) : (
-        <div>
-          {rows.map((r) => {
-            const c = r.contact;
-            const sub = contactSubtitle(c);
-            const expanded = open === r.linkId;
-            return (
-              <div key={r.linkId} className={s.attachItem}>
-                <div className={s.fileRow}>
-                  <Link className={s.fileOpen} href={`/tabs/contacts/${c.id}`} style={{ textDecoration: "none" }}>
-                    <span className={s.fileName}>{c.name}</span>
-                    {sub && <span className={s.meta}>{sub}</span>}
-                    <span className={s.meta}>{r.lastContactOn ? `Last contact ${fmtFullDay(r.lastContactOn)}` : "No conversations logged"}</span>
-                  </Link>
-                  {c.archived && <Tag tone="tag-outline">Archived</Tag>}
-                  <button type="button" className="btn btn-ghost btn-sm" aria-expanded={expanded} aria-label={`Options for ${c.name}`} onClick={() => setOpen(expanded ? null : r.linkId)}>
-                    {expanded ? "Done" : "Options"}
-                  </button>
+    <>
+      <Disclosure icon={<IconUser size={18} />} title="Contacts" label="Contacts"
+        summary={state === "failed" ? "Couldn’t load" : fold.summary} open={state === "ready" && fold.open}>
+        {state === "failed" ? (
+          <LoadFailed message="Couldn’t load this job’s contacts." onRetry={reload} />
+        ) : rows.length > 0 && (
+          <div>
+            {rows.map((r) => {
+              const c = r.contact;
+              const sub = contactSubtitle(c);
+              const expanded = open === r.linkId;
+              return (
+                <div key={r.linkId} className={s.attachItem}>
+                  <div className={s.fileRow}>
+                    <Link className={s.fileOpen} href={`/tabs/contacts/${c.id}`} style={{ textDecoration: "none" }}>
+                      <span className={s.fileName}>{c.name}</span>
+                      {sub && <span className={s.meta}>{sub}</span>}
+                      <span className={s.meta}>{r.lastContactOn ? `Last contact ${fmtFullDay(r.lastContactOn)}` : "No conversations logged"}</span>
+                    </Link>
+                    {c.archived && <Tag tone="tag-outline">Archived</Tag>}
+                    <button type="button" className="btn btn-ghost btn-sm" aria-expanded={expanded} aria-label={`Options for ${c.name}`} onClick={() => setOpen(expanded ? null : r.linkId)}>
+                      {expanded ? "Done" : "Options"}
+                    </button>
+                  </div>
+                  {r.followUp && (
+                    <div className={s.nextRow} style={{ paddingBottom: "var(--s-2)" }}>
+                      <span style={{ minWidth: 0 }}>
+                        <span className={s.clamp} style={{ display: "block" }}>Follow-up: {r.followUp.body}</span>
+                        <span className={s.meta} title={r.followUp.due ? fmtFullDay(r.followUp.due) : undefined}>{followUpDue(r.followUp.due, today)}</span>
+                      </span>
+                      <button type="button" className="btn btn-sm" disabled={busy} aria-label={`Complete follow-up with ${c.name}`} onClick={() => complete(r)}>
+                        Complete
+                      </button>
+                    </div>
+                  )}
+                  {expanded && (
+                    <div className={s.actions} style={{ paddingBottom: "var(--s-2)" }}>
+                      <button type="button" className="btn btn-ghost btn-sm" style={{ color: "var(--danger)" }} disabled={busy} onClick={() => unlink(r)}>
+                        Unlink from job
+                      </button>
+                      <span className={s.note}>The contact stays in Contacts.</span>
+                    </div>
+                  )}
                 </div>
-                {r.followUp && (
-                  <div className={s.nextRow} style={{ paddingBottom: "var(--s-2)" }}>
-                    <span style={{ minWidth: 0 }}>
-                      <span className={s.clamp} style={{ display: "block" }}>Follow-up: {r.followUp.body}</span>
-                      <span className={s.meta} title={r.followUp.due ? fmtFullDay(r.followUp.due) : undefined}>{followUpDue(r.followUp.due, today)}</span>
-                    </span>
-                    <button type="button" className="btn btn-sm" disabled={busy} aria-label={`Complete follow-up with ${c.name}`} onClick={() => complete(r)}>
-                      Complete
-                    </button>
-                  </div>
-                )}
-                {expanded && (
-                  <div className={s.actions} style={{ paddingBottom: "var(--s-2)" }}>
-                    <button type="button" className="btn btn-ghost btn-sm" style={{ color: "var(--danger)" }} disabled={busy} onClick={() => unlink(r)}>
-                      Unlink from job
-                    </button>
-                    <span className={s.note}>The contact stays in Contacts.</span>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        )}
 
-      {error && (
-        <p className={s.error} role="alert">
-          {error}
-        </p>
-      )}
+        {error && (
+          <p className={s.error} role="alert">
+            {error}
+          </p>
+        )}
 
+        {state === "ready" && (
+          <div className={s.actions}>
+            <button type="button" className="btn btn-sm" onClick={() => (setError(null), setAdding(true))}>
+              <IconPlus size={14} /> Add contact
+            </button>
+          </div>
+        )}
+      </Disclosure>
       {adding && <AddJobContactSheet job={job} linked={rows} onClose={() => setAdding(false)} />}
-    </section>
+    </>
   );
 }

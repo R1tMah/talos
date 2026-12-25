@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useState } from "react";
-import { IconPlus } from "@/components/Icons";
+import { Disclosure } from "@/components/Disclosure";
+import { IconBook, IconPlus } from "@/components/Icons";
 import { LoadFailed } from "@/components/LoadFailed";
 import { useDocumentLoad } from "@/lib/documents/useDocumentLoad";
 import { loadPrepLog } from "@/lib/prep/loadPrepLog";
 import type { PrepEntry } from "@/lib/prep/PrepEntry";
 import { useOpportunityChoices } from "@/lib/interviews/useOpportunityChoices";
+import { prepSummary } from "@/lib/jobFolds/prepSummary";
 import { PrepEntryList } from "./PrepEntryList";
 import { PrepEntrySheet } from "./PrepEntrySheet";
 import s from "./prep.module.css";
@@ -31,26 +33,27 @@ export function JobPrepSection({ job }: { job: { id: string } }) {
   const entries = result.status === "ready" ? result.data.entries.filter((e) => e.opportunityId && ids.includes(e.opportunityId)) : [];
 
   return (
-    <section className={`card pad ${s.section}`} aria-label="Preparation">
-      <div className={s.head}>
-        <span className="label">Preparation</span>
-        {result.status === "ready" && (
-          <button type="button" className="btn btn-sm" onClick={() => setSheet({})}>
-            <IconPlus size={14} /> Log preparation
-          </button>
+    <>
+      <Disclosure icon={<IconBook size={18} />} title="Preparation" label="Preparation"
+        summary={result.status === "failed" ? "Couldn’t load" : prepSummary(entries)}>
+        {result.status === "failed" ? (
+          <LoadFailed message="Couldn’t load preparation for this job." onRetry={reload} />
+        ) : (
+          <>
+            {entries.length > 0 && <PrepEntryList entries={entries} jobs={jobs} showJob={false} onEdit={(entry) => setSheet({ entry })} />}
+            <div className={s.actions}>
+              <button type="button" className="btn btn-sm" onClick={() => setSheet({})}>
+                <IconPlus size={14} /> Log preparation
+              </button>
+              <Link href="/tabs/prep" className="btn btn-ghost btn-sm">All preparation</Link>
+            </div>
+          </>
         )}
-      </div>
-      {result.status === "failed" ? (
-        <LoadFailed message="Couldn’t load preparation for this job." onRetry={reload} />
-      ) : entries.length === 0 ? (
-        <p className={s.note}>Nothing logged for this job. <Link href="/tabs/prep" className={s.link}>All preparation</Link></p>
-      ) : (
-        <PrepEntryList entries={entries} jobs={jobs} showJob={false} onEdit={(entry) => setSheet({ entry })} />
-      )}
+      </Disclosure>
       {sheet && result.status === "ready" && (
         <PrepEntrySheet entry={sheet.entry} job={job.id} types={result.data.types} jobs={jobs} onClose={() => setSheet(null)}
           onSaved={() => setSheet(null)} />
       )}
-    </section>
+    </>
   );
 }

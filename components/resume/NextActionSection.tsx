@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { Disclosure } from "@/components/Disclosure";
 import { FormSheet } from "@/components/FormSheet";
+import { IconFlag } from "@/components/Icons";
 import { LoadFailed } from "@/components/LoadFailed";
 import { fmtFullDay, logicalToday } from "@/lib/date";
+import { nextActionFold } from "@/lib/jobFolds/nextActionFold";
 import { nextActionApi } from "@/lib/recruiting/nextActionApi";
 import { useNextAction } from "@/lib/recruiting/useNextAction";
 import type { JobTarget } from "@/lib/resumeData";
@@ -21,34 +24,41 @@ export function NextActionSection({ job, reminderId }: { job: JobTarget; reminde
   const report = (r: { status: string }) => {
     if (r.status !== "saved") showToast({ text: "Failed", tone: "error" });
   };
+  const loading = state === "loading" || reminderId === undefined;
+  const fold = nextActionFold(data, logicalToday());
 
   return (
-    <section className={`card pad ${s.section}`} aria-label="Next action">
-      <div className={s.head}>
-        <span className="label">Next action</span>
-        {state === "ready" && (
-          <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>
-            {data ? "Change" : "Set"}
-          </button>
+    <>
+      <Disclosure icon={<IconFlag size={18} />} title="Next action" label="Next action" open={!loading && fold.open}
+        summary={state === "failed" ? "Couldn’t load" : loading ? "Loading…" : fold.summary}>
+        {state === "failed" ? (
+          <LoadFailed message="Couldn’t load the next action." onRetry={reload} />
+        ) : loading ? (
+          <p className={s.note}>Loading…</p>
+        ) : data ? (
+          <div className={s.nextRow}>
+            <span style={{ minWidth: 0 }}>
+              <span className={s.clamp} style={{ display: "block" }}>{data.body}</span>
+              <span className={s.meta}>{data.due ? `Due ${fmtFullDay(data.due)}` : "No date"}</span>
+            </span>
+            <span className={s.actions} style={{ flexWrap: "nowrap" }}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>
+                Change
+              </button>
+              <button type="button" className="btn btn-sm" onClick={async () => report(await nextActionApi.complete(data))}>
+                Done
+              </button>
+            </span>
+          </div>
+        ) : (
+          <div className={s.actions}>
+            <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>
+              Set
+            </button>
+            <span className={s.meta}>Also shows on Reminders</span>
+          </div>
         )}
-      </div>
-      {state === "failed" ? (
-        <LoadFailed message="Couldn’t load the next action." onRetry={reload} />
-      ) : state === "loading" || reminderId === undefined ? (
-        <p className={s.note}>Loading…</p>
-      ) : data ? (
-        <div className={s.nextRow}>
-          <span style={{ minWidth: 0 }}>
-            <span className={s.clamp} style={{ display: "block" }}>{data.body}</span>
-            <span className={s.meta}>{data.due ? `Due ${fmtFullDay(data.due)}` : "No date"}</span>
-          </span>
-          <button type="button" className="btn btn-sm" onClick={async () => report(await nextActionApi.complete(data))}>
-            Done
-          </button>
-        </div>
-      ) : (
-        <p className={s.note}>None set.</p>
-      )}
+      </Disclosure>
 
       {editing && (
         <FormSheet
@@ -69,6 +79,6 @@ export function NextActionSection({ job, reminderId }: { job: JobTarget; reminde
           }}
         />
       )}
-    </section>
+    </>
   );
 }

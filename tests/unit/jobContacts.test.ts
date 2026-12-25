@@ -137,7 +137,10 @@ describe("the section", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T12:00:00") });
     const page = await render(createElement(JobContactsSection, { job: job("application", "app-1") }));
     vi.useRealTimers();
-    const section = page.querySelector('section[aria-label="Contacts"]')!;
+    const section = page.querySelector<HTMLDetailsElement>('details[aria-label="Contacts"]')!;
+    // An overdue follow-up opens the fold by itself, and its closed row says so.
+    expect(section.querySelector(".fold-summary")!.textContent).toBe("Sam Rivera +1 · Follow-up due");
+    expect(section.open).toBe(true);
     expect(section.textContent).toContain("Sam Rivera");
     expect(section.textContent).toContain("Recruiter · Mercy General");
     expect(section.textContent).toContain("Last contact Dec 3, 2026");
@@ -153,17 +156,21 @@ describe("the section", () => {
 
   it("a saved role shows the same contacts as the application it became, read by the page's own id", async () => {
     const saved = await render(createElement(JobContactsSection, { job: job("reminder", "to-apply-1") }));
-    const before = saved.querySelector('section[aria-label="Contacts"]')!.textContent;
+    const before = saved.querySelector('details[aria-label="Contacts"]')!.textContent;
     await cleanup!();
     const applied = await render(createElement(JobContactsSection, { job: job("application", "app-1") }));
-    expect(applied.querySelector('section[aria-label="Contacts"]')!.textContent).toBe(before);
+    expect(applied.querySelector('details[aria-label="Contacts"]')!.textContent).toBe(before);
     expect(rpcs.map(([, a]) => a.p_record_id)).toEqual(["to-apply-1", "app-1"]);
   });
 
-  it("one plain line when nobody is linked", async () => {
+  it("nobody linked: a closed row saying so, and inside it only Add contact", async () => {
     links = {};
     const page = await render(createElement(JobContactsSection, { job: job("application", "app-1") }));
-    expect([...page.querySelectorAll("p")].map((p) => p.textContent)).toEqual(["No contacts linked to this job."]);
+    const fold = page.querySelector<HTMLDetailsElement>('details[aria-label="Contacts"]')!;
+    expect(fold.open).toBe(false);
+    expect(fold.querySelector(".fold-summary")!.textContent).toBe("None linked");
+    expect(fold.querySelectorAll("p")).toHaveLength(0);
+    expect([...fold.querySelectorAll(".fold-body button")].map((b) => b.textContent)).toEqual([" Add contact"]);
   });
 
   it("renders nothing where the contacts migration isn't applied", async () => {

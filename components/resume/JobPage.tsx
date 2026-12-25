@@ -73,10 +73,10 @@ export function JobPage({ kind, id }: { kind: JobTarget["kind"]; id: string }) {
       <JobPrepSection job={data} />
       {detail.data && <StatusHistorySection history={detail.data.history} />}
 
-      <JobDescriptionSection target={data} onEdit={() => setEditing(true)} />
+      <JobDescriptionSection target={data} onEdit={() => setEditing(true)} folded />
       <JobContactsSection job={data} />
       <JobDocumentsSection job={data} />
-      <JobAttachmentsSection owner={data} />
+      <JobAttachmentsSection owner={data} folded />
       <ResumeFilesSection owner={data} folded />
       <ResumeToolsSection job={data} />
       <RemoveJobButton job={data} fromSaved={!!detail.data?.savedOn} />

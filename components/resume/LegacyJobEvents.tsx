@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { Disclosure } from "@/components/Disclosure";
+import { IconCalendar } from "@/components/Icons";
 import { LoadFailed } from "@/components/LoadFailed";
-import { fmtFullDay } from "@/lib/date";
+import { fmtDay, fmtFullDay } from "@/lib/date";
 import { useJobEvents } from "@/lib/recruiting/useJobEvents";
 import s from "./resume.module.css";
 
@@ -12,16 +14,10 @@ const SHOWN = 5;
 export function LegacyJobEvents({ applicationId }: { applicationId: string }) {
   const { data, state, reload } = useJobEvents(applicationId);
   if (state === "loading" || (state === "ready" && !data?.length)) return null;
+  const latest = data?.[0];
+  const summary = !latest ? "Couldn’t load" : [latest.kind, latest.date ? fmtDay(latest.date) : "No date", data.length > 1 && `${data.length} total`].filter(Boolean).join(" · ");
   return (
-    <section className={`card pad ${s.section}`} aria-label="Events">
-      <div className={s.head}>
-        <span className="label">Events</span>
-        {data && data.length > SHOWN && (
-          <Link className="btn btn-ghost btn-sm" href="/tabs/callbacks">
-            All {data.length}
-          </Link>
-        )}
-      </div>
+    <Disclosure icon={<IconCalendar size={18} />} title="Events" label="Events" summary={summary}>
       {state === "failed" || !data ? (
         <LoadFailed message="Couldn’t load the events." onRetry={reload} />
       ) : (
@@ -36,6 +32,13 @@ export function LegacyJobEvents({ applicationId }: { applicationId: string }) {
           ))}
         </ul>
       )}
-    </section>
+      {data && data.length > SHOWN && (
+        <div className={s.actions}>
+          <Link className="btn btn-ghost btn-sm" href="/tabs/callbacks">
+            All {data.length}
+          </Link>
+        </div>
+      )}
+    </Disclosure>
   );
 }

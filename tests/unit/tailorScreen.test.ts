@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-// A job's Tailor screen whose base is removed while it's open (on Templates, or by Undo of Save as
-// a new base after Switch to it) moves to the base it now shows, with that base's own draft:
-// never the removed base's draft under another base's name.
+// A job's Tailor screen (9D review): a base removed while it's open (on Templates, or by Undo of
+// Save as a new base after Switch to it) moves the screen to the base it now shows, with that
+// base's own draft, never the removed base's draft under another base's name; and no-AI mode
+// hides Copy as prompt here as on the job page.
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
@@ -37,7 +38,15 @@ const query = (table: string) => {
   b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: rows(), error: null }).then(ok);
   return b;
 };
-const client = { from: query, rpc: async () => ({ data: [], error: null }) };
+let aiEnabled = true;
+const client = {
+  from: (table: string) => {
+    if (table === "account_access") tables.account_access = [{ ai_enabled: aiEnabled }];
+    return query(table);
+  },
+  rpc: async () => ({ data: [], error: null }),
+  auth: { getClaims: async () => ({ data: { claims: { sub: "u1" } } }) },
+};
 vi.mock("@/utils/supabase/client", () => ({ createClient: () => client }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => {}, push: () => {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 vi.mock("next/link", async () => {
@@ -54,12 +63,9 @@ afterEach(async () => {
   await cleanup?.();
   cleanup = null;
   localStorage.clear();
+  aiEnabled = true;
 });
-const settle = async () => {
-  for (let i = 0; i < 6; i++) await act(async () => new Promise((r) => setTimeout(r, 0)));
-};
-
-it("removing the open base switches the screen and its draft to the base it shows", async () => {
+async function render() {
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   await act(async () => root.render(createElement(ResumeBuilder, { kind: "reminder", id: "r1" })));
@@ -68,6 +74,14 @@ it("removing the open base switches the screen and its draft to the base it show
     container.remove();
   };
   await settle();
+  return container;
+}
+const settle = async () => {
+  for (let i = 0; i < 6; i++) await act(async () => new Promise((r) => setTimeout(r, 0)));
+};
+
+it("removing the open base switches the screen and its draft to the base it shows", async () => {
+  const container = await render();
   const draftCard = () => container.querySelector('section[aria-label="This job\'s draft"]')!;
   const drafted = () => [...container.querySelectorAll('[role="group"][aria-label="Experience"]')].map((g) => g.textContent).join(" ");
   const select = draftCard().querySelector("select")!;
@@ -84,4 +98,15 @@ it("removing the open base switches the screen and its draft to the base it show
   expect(draftCard().textContent).toContain("started from Nursing");
   expect(drafted()).toContain("Mercy General");
   expect(drafted()).not.toContain("Northwind Clinic");
+});
+
+it("Copy as prompt shows with AI on and is hidden in no-AI mode", async () => {
+  let page = await render();
+  expect(page.querySelector('section[aria-label="Copy as prompt"]')).not.toBeNull();
+  await cleanup!();
+  cleanup = null;
+  aiEnabled = false;
+  page = await render();
+  expect(page.querySelector('section[aria-label="This job\'s draft"]')).not.toBeNull();
+  expect(page.querySelector('section[aria-label="Copy as prompt"]')).toBeNull();
 });

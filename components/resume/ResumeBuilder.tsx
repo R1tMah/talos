@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { PageSkeleton } from "@/components/Skeleton";
 import { MarkApplied } from "@/components/MarkApplied";
+import { useAiOff } from "@/lib/ai/useAiOff";
 import { ScreenHeader, Segmented } from "@/components/ui";
 import { draftFromSnapshot } from "@/lib/draftFromSnapshot";
 import { draftTex } from "@/lib/draftTex";
@@ -649,6 +650,8 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
   const [startsLocal] = useState(() => isJobOwner(owner) || !!loadDraft(owner, template.id));
   const local = useRef(startsLocal);
   const tag = baseKey(template);
+  // Copy as prompt builds text for an AI chat, so no-AI mode hides it here as on the job page.
+  const aiOff = useAiOff();
   const bases = useMemo(() => baseTags(bank.templates), [bank.templates]);
 
   // Every change is made from the latest draft (so a slow Save to bank can't undo a newer edit).
@@ -1092,7 +1095,7 @@ function Builder({ owner, job, bank, initialTemplate = null, onFullScreen }: {
             </section>
           )}
           {job ? (
-            <CopyPrompt target={job} />
+            aiOff !== true && <CopyPrompt target={job} />
           ) : (
             <section className={`card pad ${r.section}`} aria-label="Base status">
               <span className="label">{template.name} base</span>

@@ -1,28 +1,37 @@
-// Loads a past recruiting cycle's callbacks (OAs, recruiter screens, interviews) into an account.
+// Loads a past recruiting cycle (its applications, then its callbacks: OAs, recruiter screens,
+// interviews) into an account.
 //
 //   npm run import-callbacks -- ~/.talos/recruiting-2025-26.json                 # dry run, prod
 //   npm run import-callbacks -- ~/.talos/recruiting-2025-26.json --staging       # dry run, staging
 //   npm run import-callbacks -- <file> --apply [--staging] [--user <uuid>]
 //
-// The file: { cycle, note, callbacks: [{ company, kind: OA|Interview|Recruiter, date, score?,
-// outcome?, debrief, notes: [...] }] }. Its text is the owner's own: it stays outside the repo,
-// is saved byte for byte, and the script prints only companies, kinds and dates.
+// The file: { cycle, applications?: [{ key, company, position, applied_date, status,
+// resume_name, ... }], callbacks: [{ company, kind: OA|Interview|Recruiter, date, score?,
+// outcome?, debrief, notes: [...], application?: <key> }] }. Its text is the owner's own: it
+// stays outside the repo, is saved byte for byte, and the script prints only companies, kinds,
+// dates and keys.
 //
 // Dry run by default: reads the account and prints what --apply would add, finish and skip.
 // --apply writes as the user (a JWT signed with SUPABASE_JWT_SIGNING_KEY, as userClient does),
-// through log_callback, set_debrief and add_callback_update (and link_interview_event to undo
-// log_callback's link to this cycle's application at the same company), so RLS applies and every write
-// has its actions row for Undo. A round already there (company ignoring case, kind, date) is
-// skipped, or finished if an earlier run stopped part way, so re-running is always safe.
-// The user is the owner unless --user names another. .env.local is prod: --apply there is the
-// owner's call. Tested on PGlite by scripts/check-import-callbacks.mjs.
+// so RLS applies and every write has its actions row for Undo: applications through
+// save_application (see applyApplicationImport for why not import_applications), then rounds
+// through log_callback, set_debrief and add_callback_update, each linked to the application it
+// names (or unlinked) with link_interview_event. Re-running is always safe: an application is
+// there when the account has as many live ones with its company, position and day as the file
+// has up to it; a round is there when one has its company (ignoring case), kind and date, and is
+// finished if an earlier run stopped part way. The user is the owner unless --user names
+// another. .env.local is prod: --apply there is the owner's call. Tested on PGlite by
+// scripts/check-import-callbacks.mjs.
 
 import { existsSync, readFileSync } from "node:fs";
 import { parseArgs, parseEnv } from "node:util";
 import { createClient } from "@supabase/supabase-js";
+import { applyApplicationImport } from "./callbacks/applyApplicationImport.mjs";
 import { applyCallbackImport } from "./callbacks/applyCallbackImport.mjs";
 import { existingRounds } from "./callbacks/existingRounds.mjs";
+import { NO_POSITION } from "./callbacks/NO_POSITION.mjs";
 import { parseCallbackFile } from "./callbacks/parseCallbackFile.mjs";
+import { planApplicationImport } from "./callbacks/planApplicationImport.mjs";
 import { planCallbackImport } from "./callbacks/planCallbackImport.mjs";
 import { isStagingUrl } from "./lib/staging.mjs";
 
@@ -41,9 +50,9 @@ if (positionals.length !== 1) die("usage: npm run import-callbacks -- <file.json
 const userId = values.user ?? OWNER;
 if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) die("--user must be a user id (uuid).");
 
-let rounds;
+let rounds, fileApps;
 try {
-  rounds = parseCallbackFile(JSON.parse(readFileSync(positionals[0], "utf8")));
+  ({ rounds, applications: fileApps } = parseCallbackFile(JSON.parse(readFileSync(positionals[0], "utf8"))));
 } catch (e) {
   die(e.message);
 }
@@ -79,29 +88,31 @@ async function readAll(table, columns) {
 }
 
 const [callbacks, updates, applications] = await Promise.all([
-  readAll("callbacks", "id, company, kind, logical_date, debrief, deleted_at"),
+  readAll("callbacks", "id, company, kind, logical_date, debrief, application_id, deleted_at"),
   readAll("callback_updates", "callback_id, parent_id, body, created_at, deleted_at"),
-  readAll("applications", "company, deleted_at"),
+  readAll("applications", "id, company, position, applied_date, created_at, deleted_at"),
 ]);
-const plan = planCallbackImport(rounds, existingRounds(callbacks, updates));
+const liveApps = applications.filter((a) => a.deleted_at == null);
+const appPlan = planApplicationImport(fileApps, liveApps);
+const plan = planCallbackImport(rounds, existingRounds(callbacks, updates), appPlan.ids);
 
-// log_callback links a new round to the account's application at that company when there's
-// exactly one live one; the import unlinks it straight after (see applyCallbackImport).
-const apps = new Map();
-for (const a of applications) {
-  if (a.deleted_at != null) continue;
-  const k = String(a.company).trim().toLowerCase();
-  apps.set(k, (apps.get(k) ?? 0) + 1);
+const appsToAdd = appPlan.steps.filter((s) => s.type === "add").length;
+console.log(`${target}, user ${userId}: ${liveApps.length} live applications and ${callbacks.filter((c) => c.deleted_at == null).length} live callbacks now.`);
+if (fileApps.length) {
+  const sameDay = fileApps.length - new Set(fileApps.map((a) => `${a.company.trim().toLowerCase()}|${a.position.trim().toLowerCase()}|${a.applied_date}`)).size;
+  const days = fileApps.map((a) => a.applied_date).sort();
+  console.log(`Applications: the file has ${fileApps.length} (applied ${days[0]} to ${days.at(-1)}; ${sameDay} repeat an earlier row's company, position and day, kept as separate applications; ${fileApps.filter((a) => a.position === NO_POSITION).length} with no position, saved as "${NO_POSITION}").`);
+  console.log(`  ${appsToAdd} to add, ${fileApps.length - appsToAdd} already there.\n`);
 }
 
 const label = (r) => `${r.date}  ${r.kind.padEnd(9)}  ${r.company}`;
 const count = (type) => plan.filter((s) => s.type === type).length;
-console.log(`${target}, user ${userId}: ${callbacks.filter((c) => c.deleted_at == null).length} live callbacks now. The file has ${rounds.length}.`);
+console.log(`Callbacks: the file has ${rounds.length}.`);
 for (const s of plan) {
   const r = s.round;
-  const links = s.type === "add" && apps.get(r.company.trim().toLowerCase()) === 1 ? "  (log_callback links it to this cycle's application at this company; unlinked right after)" : "";
-  const extra = s.type === "add" ? `${r.notes.length ? `  +${r.notes.length} update${r.notes.length === 1 ? "" : "s"}` : ""}${links}`
-    : s.type === "finish" ? `  ${s.debrief !== null ? "debrief, " : ""}+${s.notes.length} update${s.notes.length === 1 ? "" : "s"}`
+  const link = s.type === "add" ? (r.application ? `  → application ${r.application}` : "  (no application: left unlinked)") : "";
+  const extra = s.type === "add" ? `${r.notes.length ? `  +${r.notes.length} update${r.notes.length === 1 ? "" : "s"}` : ""}${link}`
+    : s.type === "finish" ? `  ${[s.link && `link to ${r.application}`, s.debrief !== null && "debrief", s.notes.length && `+${s.notes.length} update${s.notes.length === 1 ? "" : "s"}`].filter(Boolean).join(", ")}`
     : s.type === "differs" ? `  (its ${s.reason} was changed in the app; left alone)` : "";
   console.log(`${{ add: "add   ", finish: "finish", skip: "skip  ", differs: "differs" }[s.type].padEnd(7)}  ${label(r)}${extra}`);
 }
@@ -111,18 +122,26 @@ if (!values.apply) {
   console.log("Dry run: nothing written. Add --apply to write.");
   process.exit(0);
 }
-if (!count("add") && !count("finish")) {
+if (!appsToAdd && !count("add") && !count("finish")) {
   console.log("Nothing to write.");
   process.exit(0);
 }
+const rpc = (name, args) => db.rpc(name, args).then(({ data, error }) => {
+  if (error) throw new Error(error.message);
+  return data;
+});
+let apps;
 try {
-  const saved = await applyCallbackImport(plan, (name, args) => db.rpc(name, args).then(({ data, error }) => {
-    if (error) throw new Error(error.message);
-    return data;
-  }), console.log);
-  console.log(`Saved ${saved.rounds} callbacks (${saved.unlinked} unlinked from an application), ${saved.debriefs} debriefs and ${saved.notes} updates on ${target}.`);
+  apps = await applyApplicationImport(appPlan, rpc, console.log);
 } catch (e) {
-  const s = e.saved ?? { rounds: 0, unlinked: 0, debriefs: 0, notes: 0 };
-  console.error(`Stopped: ${e.message}\nSaved before it: ${s.rounds} callbacks, ${s.debriefs} debriefs, ${s.notes} updates. Re-run to finish the rest.`);
+  console.error(`Stopped: ${e.message}\nSaved before it: ${e.saved?.applications ?? 0} applications, no callbacks. Re-run to finish the rest.`);
+  process.exit(1);
+}
+try {
+  const saved = await applyCallbackImport(plan, rpc, console.log, apps.ids);
+  console.log(`Saved ${apps.saved} applications, and ${saved.rounds} callbacks (${saved.linked} linked to their application, ${saved.unlinked} unlinked), ${saved.debriefs} debriefs and ${saved.notes} updates on ${target}.`);
+} catch (e) {
+  const s = e.saved ?? { rounds: 0, debriefs: 0, notes: 0 };
+  console.error(`Stopped: ${e.message}\nSaved before it: ${apps.saved} applications, ${s.rounds} callbacks, ${s.debriefs} debriefs, ${s.notes} updates. Re-run to finish the rest.`);
   process.exit(1);
 }

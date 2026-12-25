@@ -5,13 +5,15 @@ import { roundKey } from "./roundKey.mjs";
  * (each with its debrief and its live top-level updates, oldest first).
  *
  * - add: no live round with the same company (ignoring case), kind and date.
- * - finish: the round is there but a run stopped part way: its debrief is still empty, or its
- *   updates are the file's first few notes. Only what's missing gets written.
+ * - finish: the round is there but a run stopped part way: its debrief is still empty, its
+ *   updates are the file's first few notes, or it isn't linked to the application it names
+ *   (`appIds`: file key → the account's row, for applications already there). Only what's
+ *   missing gets written.
  * - skip: the round is there with everything the file has.
  * - differs: the round is there with a different debrief or different updates. Left alone:
  *   it was edited in the app, and the import never overwrites what's in the account.
  */
-export function planCallbackImport(rounds, existing) {
+export function planCallbackImport(rounds, existing, appIds = new Map()) {
   const byKey = new Map(existing.map((e) => [roundKey(e), e]));
   return rounds.map((round) => {
     const e = byKey.get(roundKey(round));
@@ -22,7 +24,9 @@ export function planCallbackImport(rounds, existing) {
     if (debriefDiffers || !prefix) return { type: "differs", round, id: e.id, reason: debriefDiffers ? "debrief" : "updates" };
     const debrief = have === "" && round.debrief !== "" ? round.debrief : null;
     const notes = round.notes.slice(e.notes.length);
-    if (debrief === null && notes.length === 0) return { type: "skip", round, id: e.id };
-    return { type: "finish", round, id: e.id, debrief, notes };
+    const app = round.application ? appIds.get(round.application) : undefined;
+    const link = app !== undefined && e.applicationId !== app;
+    if (debrief === null && notes.length === 0 && !link) return { type: "skip", round, id: e.id };
+    return { type: "finish", round, id: e.id, debrief, notes, link };
   });
 }

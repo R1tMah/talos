@@ -12,5 +12,6 @@ export function existingRounds(callbackRows, updateRows) {
   }
   return callbackRows
     .filter((c) => c.deleted_at == null && c.logical_date != null)
-    .map((c) => ({ id: c.id, company: c.company, kind: c.kind, date: c.logical_date, debrief: c.debrief ?? "", notes: notes.get(c.id) ?? [] }));
+    .map((c) => ({ id: c.id, company: c.company, kind: c.kind, date: c.logical_date, debrief: c.debrief ?? "", applicationId: c.application_id ?? null,
+      notes: notes.get(c.id) ?? [] }));
 }

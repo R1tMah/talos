@@ -118,3 +118,12 @@ describe("Inbox updates: reading an email", () => {
     expect(q).toContain("-in:sent");
   });
 });
+
+describe("Inbox updates: the Gmail search (9G-04)", () => {
+  it("names no assessment vendor or field: the same search for any profession", () => {
+    const q = inboxQuery(new Date("2026-12-01T00:00:00Z"));
+    expect(q).not.toMatch(/hackerrank|codesignal|hirevue|leetcode|coding|engineer/i);
+    expect(q).toMatch(/^after:1796083200 -in:sent /);
+    expect(q).toContain('"your application"');
+  });
+});

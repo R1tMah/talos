@@ -4,7 +4,14 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// The inbox's one model call, caught so the test can read exactly what it would send.
+const claude = vi.hoisted(() => ({ sent: [] as Record<string, unknown>[] }));
+vi.mock("@/lib/claude/callClaude", () => ({
+  callClaude: async (_db: unknown, _timeout: number, call: (c: unknown) => Promise<unknown>) =>
+    call({ messages: { create: async (req: Record<string, unknown>) => (claude.sent.push(req), { stop_reason: "tool_use", content: [] }) } }),
+}));
 import { addJobArgs } from "@/lib/addJobArgs";
 import { applicationsImport } from "@/lib/applicationsImport";
 import { DEFAULT_STATUS_ROWS } from "@/lib/applicationStatuses";
@@ -17,6 +24,14 @@ import { guessImportColumns } from "@/lib/guessImportColumns";
 import { importRowArgs } from "@/lib/importRowArgs";
 import { readImportText } from "@/lib/readImportText";
 import { extractJob } from "../../extension/extract.js";
+import { classify } from "@/lib/agent/inbox";
+import { TOOLS } from "@/lib/agent/tools";
+import { recruitingTools } from "@/lib/connector/recruiting";
+import type { ToolOutcome } from "@/lib/connector/types";
+import { inboxDuplicateText } from "@/lib/inboxDuplicateText";
+import { inboxEdit } from "@/lib/inboxEdit";
+import { confirming } from "../helpers/confirm";
+import { ctxFor, fakeDb as agentDb } from "../helpers/fakeDb";
 
 interface Posting {
   employer: string;
@@ -255,6 +270,179 @@ describe("capture contract: the extension's existing requests", () => {
       status: "exists", row: { kind: "application", id: "a1", company: "Stripe", role: "Software Engineer" },
       has_description: false, description_version: "d41d8cd98f00b204e9800998ecf8427e", match: "possible",
     });
+  });
+});
+
+// ---- Chat, MCP and the inbox (9G-04) --------------------------------------------------------
+
+type Tables = Record<string, Record<string, unknown>[]>;
+const mcpAdd = recruitingTools.find((t) => t.name === "add_application")!;
+const NOW = new Date("2026-12-25T17:00:00Z");
+const dbWith = (tables: Tables = {}) => agentDb({ tables: { settings: [{ id: 1, timezone: "America/New_York" }], ...tables } });
+
+/** Said in Chat with the untidy spacing a person types, through the card's check and commit. */
+async function chat(p: Posting, tables: Tables = {}) {
+  const f = dbWith(tables);
+  const check = await TOOLS.add_application.check!(
+    { company: `  ${p.employer} `, position: `${p.role} `, applied_days_ago: 0, status: null, confidence: 0.95 },
+    ctxFor(`applied to ${p.employer} for ${p.role}`, f.db, { today: "2026-12-25" }),
+  );
+  return { f, check };
+}
+async function chatSaved(p: Posting): Promise<Saved> {
+  const { f, check } = await chat(p);
+  if (check.status !== "ready") throw new Error(check.status);
+  expect(check.warnings).toEqual([]);
+  await TOOLS.add_application.commit(check.resolved, f.db);
+  const w = f.writes().find((x) => x.fn === "save_application")!;
+  return { company: String(w.args.p_company), position: String(w.args.p_position), url: null };
+}
+
+/** Told to the MCP connector by the user's own Claude, confirmed as the tool asks. */
+async function mcp(p: Posting, tables: Tables = {}, confirm = true): Promise<{ f: ReturnType<typeof dbWith>; out: ToolOutcome }> {
+  const f = dbWith(tables);
+  const input = { company: ` ${p.employer}`, position: `${p.role} `, source_text: `I applied to ${p.employer} for ${p.role} today` };
+  const call = (i: Record<string, unknown>) => mcpAdd.run(f.db as never, i, { now: NOW });
+  return { f, out: confirm ? await confirming(call, input) : await call(input) };
+}
+async function mcpSaved(p: Posting): Promise<Saved> {
+  const { f, out } = await mcp(p);
+  expect(out.status).toBe("saved");
+  const w = f.writes().find((x) => x.fn === "save_application")!;
+  return { company: String(w.args.p_company), position: String(w.args.p_position), url: null };
+}
+
+/** An inbox update the user edited before tapping Yes: what Edit writes to the pending row. */
+function inboxSaved(p: Posting): Saved {
+  const e = inboxEdit({ application_id: null }, { kind: "confirmation", company: ` ${p.employer} `, role: `${p.role}  ` });
+  if (!e.ok) throw new Error(e.error);
+  return { company: e.patch.company!, position: e.patch.role!, url: null };
+}
+
+describe("capture contract: Chat, MCP and the inbox save the same job (9G-04)", () => {
+  it.each(["tech", "nonTech"] as const)("the %s posting's employer and role arrive as manual entry saves them", async (k) => {
+    const p = POSTINGS[k];
+    const { company, position } = manual(p);
+    for (const saved of [await chatSaved(p), await mcpSaved(p), inboxSaved(p)]) expect({ company: saved.company, position: saved.position }).toEqual({ company, position });
+  });
+
+  it("every path refuses what the normalizer refuses, in the same words, and writes nothing", async () => {
+    const long: Posting = { ...POSTINGS.nonTech, employer: "H".repeat(301) };
+    const words = "Organization must be 300 characters or fewer.";
+    const c = await chat(long);
+    expect(c.check).toEqual({ status: "invalid", detail: words });
+    const m = await mcp(long);
+    expect(m.out).toMatchObject({ status: "refused", code: "bad_input" });
+    expect((m.out as { reason: string }).reason).toContain(words);
+    expect(m.f.writes()).toEqual([]);
+    expect(inboxEdit({ application_id: null }, { kind: "rejection", company: long.employer, role: "" })).toEqual({ ok: false, error: words });
+    expect(inboxEdit({ application_id: null }, { kind: "rejection", company: "  ", role: "" })).toEqual({ ok: false, error: "Organization is required." });
+  });
+
+  it("an inbox update with no role keeps it blank (apply_inbox_update saves 'Unknown role'), and one for a tracked application edits only what happened", () => {
+    expect(inboxEdit({ application_id: null }, { kind: "interview_invite", company: "Lincoln High", role: " " }))
+      .toEqual({ ok: true, patch: { kind: "interview_invite", proposed_status: "Interview", company: "Lincoln High", role: null } });
+    expect(inboxEdit({ application_id: "a1" }, { kind: "rejection", company: "ignored", role: "ignored" }))
+      .toEqual({ ok: true, patch: { kind: "rejection", proposed_status: "Rejected" } });
+  });
+});
+
+describe("capture contract: Chat, MCP and the inbox flag the same duplicate and never merge it (9G-04)", () => {
+  // Typed long ago by hand, with other spacing and case: a possible match on every path.
+  const existing = { id: "a1", company: "st. mary's medical center ", position: "Registered Nurse –  Med/Surg (Nights)", posting_url: null, applied_date: "2026-11-02", status: "Applied", deleted_at: null };
+  const p = POSTINGS.nonTech;
+  const candidates: DuplicateCandidate[] = [{ kind: "application", id: "a1", company: existing.company, position: existing.position, link: null }];
+
+  it("the finder calls it possible; Chat warns, MCP asks, the inbox banner says so; nothing is written before the user's yes", async () => {
+    expect(findCaptureDuplicates({ employer: p.employer, role: p.role, url: "" }, candidates).map((m) => [m.id, m.strength])).toEqual([["a1", "possible"]]);
+
+    const c = await chat(p, { applications: [existing] });
+    expect(c.check.status === "ready" && c.check.warnings).toEqual([`You may already have this one in Applications: ${existing.company} · ${existing.position}. Save another?`]);
+    expect(c.f.writes()).toEqual([]);
+
+    const m = await mcp(p, { applications: [existing] }, false);
+    expect(m.out.status).toBe("needs_input");
+    expect((m.out as { question: string }).question).toContain(`${existing.company} ${existing.position} is already in Applications`);
+    expect(m.f.writes()).toEqual([]);
+
+    const banner = inboxDuplicateText({ application_id: null, duplicates: findCaptureDuplicates({ employer: p.employer, role: p.role, url: "" }, candidates) });
+    expect(banner).toBe(`May already be tracked: ${existing.company} · ${existing.position} (in Applications). Yes still adds a new application.`);
+  });
+
+  it("the user's yes saves a second job beside the first: never merged, never overwritten", async () => {
+    const { f, check } = await chat(p, { applications: [existing] });
+    if (check.status !== "ready") throw new Error(check.status);
+    await TOOLS.add_application.commit(check.resolved, f.db);
+    expect(f.writes().map((w) => w.fn)).toEqual(["save_application"]);
+
+    const m = await mcp(p, { applications: [existing] });
+    expect(m.out.status).toBe("saved");
+    expect(m.f.writes().map((w) => w.fn)).toEqual(["save_application"]);
+    expect((m.out as { receipt: Record<string, unknown> }).receipt.possible_duplicate_of).toEqual(["a1"]);
+  });
+
+  it("a failed duplicate read never saves silently: Chat asks, MCP refuses to guess, the banner says it couldn't check", async () => {
+    const broken = (f: ReturnType<typeof dbWith>) => {
+      const from = f.db.from.bind(f.db);
+      (f.db as unknown as { from: (t: string) => unknown }).from = (t: string) =>
+        t === "applications" ? { select: () => ({ is: () => ({ order: () => ({ limit: async () => ({ data: null, error: { message: "down" } }) }) }) }) } : from(t as never);
+      return f;
+    };
+    const f = broken(dbWith());
+    const check = await TOOLS.add_application.check!({ company: p.employer, position: p.role, applied_days_ago: 0, status: null, confidence: 0.95 }, ctxFor("applied", f.db));
+    expect(check.status === "ready" && check.warnings).toEqual(["Couldn't check Applications for a duplicate. Save anyway?"]);
+    const g = broken(dbWith());
+    await expect(confirming((i) => mcpAdd.run(g.db as never, i, { now: NOW }), { company: p.employer, position: p.role, source_text: `applied to ${p.employer} for ${p.role}` })).rejects.toThrow();
+    expect(g.writes()).toEqual([]);
+    expect(inboxDuplicateText({ application_id: null, duplicates: null })).toBe("Couldn't check Applications and your to-apply list for a duplicate.");
+  });
+});
+
+// ---- Journals and Season writing never reach these prompts (9G-06) --------------------------
+
+describe("capture contract: no journal or Season content reaches the inbox or Chat's capture (9G-06)", () => {
+  const PRIVATE = /journal|season|notes|eod|overview|period|letter/i;
+  const privateFiles = (entry: string) => reach(entry).files.filter((f) => PRIVATE.test(f));
+
+  it.each(["lib/scanInbox.ts", "app/api/inbox/scan/route.ts", "lib/agent/inbox.ts", "components/InboxBanner.tsx", "lib/readInbox.ts"])(
+    "%s reaches no journal, Season or notes code",
+    (entry) => {
+      expect(reach(entry).files.length).toBeGreaterThan(1);
+      expect(privateFiles(entry)).toEqual([]);
+    },
+  );
+
+  it("the walk does find journal code where it is imported (Chat's runner)", () => {
+    expect(privateFiles("lib/agent/run.ts").length).toBeGreaterThan(0);
+  });
+
+  it("the inbox sends the model the email and nothing else, and reads no table to build it", async () => {
+    claude.sent.length = 0;
+    const noReads = { from: (t: string) => { throw new Error(`read ${t}`); }, rpc: () => { throw new Error("rpc"); } };
+    const mail = { id: "m1", from: "HR <hr@stmarys.example.org>", subject: "Interview: Registered Nurse", text: "We'd like to schedule an interview.", date: new Date(NOW) };
+    await classify(noReads as never, mail as never);
+    expect(claude.sent).toHaveLength(1);
+    const req = claude.sent[0] as { messages: { role: string; content: string }[]; system: string };
+    expect(req.messages).toEqual([{ role: "user", content: `<email>\nFrom: ${mail.from}\nSubject: ${mail.subject}\n\n${mail.text}\n</email>` }]);
+    expect(req.system).not.toMatch(PRIVATE);
+  });
+
+  it("Chat's application cards read only recruiting tables, whatever else the user has", async () => {
+    const read = new Set<string>();
+    const f = dbWith({ notes: [{ id: "n1", body: "private journal text" }], seasons: [{ id: "s1", body: "season text" }] });
+    const from = f.db.from.bind(f.db);
+    (f.db as unknown as { from: (t: string) => unknown }).from = (t: string) => (read.add(t), from(t as never));
+    const ctx = ctxFor("applied to Lincoln High for Math Teacher", f.db);
+    for (const [name, input] of [
+      ["add_application", { company: "Lincoln High", position: "Math Teacher", applied_days_ago: 0, status: null, confidence: 0.95 }],
+      ["plan_application", { company: "Lincoln High", position: "Math Teacher", confidence: 0.95 }],
+    ] as const) {
+      const check = await TOOLS[name].check!(input, ctx);
+      if (check.status === "ready") await TOOLS[name].commit(check.resolved, f.db);
+    }
+    const RECRUITING = ["application_reminders", "application_statuses", "applications", "open_application_reminders"];
+    expect(read.size).toBeGreaterThan(0);
+    expect([...read].filter((t) => !RECRUITING.includes(t))).toEqual([]);
   });
 });
 

@@ -14,15 +14,16 @@ import type { DeviceKind } from "./types";
  * "tabs" is the tracker picker and Home's editor on one screen (DashboardStep). "health" is health
  * setup, its own few screens counted as one (HealthBranch). It has no stored step of its own
  * (screenStep): where it is lives in health_setup. It is left out unless the tracker `picks` call
- * for it (healthBranchShown).
+ * for it (healthBranchShown). "career" is the optional Career setup, asked after the areas (and the
+ * health focus) only of someone who picked Career (`askCareer`); it shares the "intent" step.
  */
-export function onboardingScreens(kind: DeviceKind, picks: readonly string[], health?: { askFocus: boolean; focus: readonly HealthFocus[]; direction: WeightDirection | null; resumeLegacy?: boolean }): readonly OnboardingScreen[] {
+export function onboardingScreens(kind: DeviceKind, picks: readonly string[], health?: { askFocus: boolean; focus: readonly HealthFocus[]; direction: WeightDirection | null; resumeLegacy?: boolean }, askCareer = false): readonly OnboardingScreen[] {
   const screens = kind === "phone" ? PHONE : COMPUTER;
   const setup = health && !health.resumeLegacy ? healthScreens(health.focus, picks, false).length > 0 : healthBranchShown(picks);
-  return screens.filter((s) => (s !== "health_focus" || health?.askFocus) && (s !== "health" || setup));
+  return screens.filter((s) => (s !== "health_focus" || health?.askFocus) && (s !== "career" || askCareer) && (s !== "health" || setup));
 }
 
-const PHONE = ["intent", "health_focus", "season_intro", "season", "tabs", "health", "notifications", "laptop"] as const;
-const COMPUTER = ["intent", "health_focus", "season_intro", "season", "tabs", "health", "phone"] as const;
+const PHONE = ["intent", "health_focus", "career", "season_intro", "season", "tabs", "health", "notifications", "laptop"] as const;
+const COMPUTER = ["intent", "health_focus", "career", "season_intro", "season", "tabs", "health", "phone"] as const;
 
 export type OnboardingScreen = (typeof PHONE)[number] | (typeof COMPUTER)[number];

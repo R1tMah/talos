@@ -552,6 +552,17 @@
   color: var(--text-2);
 }
 
+/* Career setup: a heading per question, and modules that come with Applications, ticked but fixed. */
+.ob-question {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-md);
+  font-weight: 600;
+}
+
+.ob-intent[aria-disabled] {
+  cursor: default;
+}
+
 /* The last screen's button: the end of setup, so larger than an ordinary step's. */
 .ob-start {
   min-height: 56px;

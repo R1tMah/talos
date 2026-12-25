@@ -1,0 +1,142 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { DocumentUploadForm } from "@/components/documents/DocumentUploadForm";
+import { Sheet } from "@/components/FormSheet";
+import { IconChevron, IconPlus } from "@/components/Icons";
+import { ScheduleEventSheet } from "@/components/interviews/ScheduleEventSheet";
+import { LoadFailed } from "@/components/LoadFailed";
+import { NewJobSheet } from "@/components/NewJobSheet";
+import { PrepPeriodSummary } from "@/components/prep/PrepPeriodSummary";
+import { PageSkeleton } from "@/components/Skeleton";
+import { SectionTitle } from "@/components/ui";
+import { useArchivedTabs } from "@/lib/archivedTabs";
+import { fmtDay } from "@/lib/date";
+import { eventKindChoices } from "@/lib/interviews/eventKindChoices";
+import { jobHref } from "@/lib/jobHref";
+import { prepModulesOn } from "@/lib/prep/prepModulesOn";
+import { savedNotApplied } from "@/lib/recruiting/overview/savedNotApplied";
+import { upcomingItems } from "@/lib/recruiting/overview/upcomingItems";
+import { useRecruitingOverview } from "@/lib/recruiting/overview/useRecruitingOverview";
+import { OverviewEntryPoints } from "./OverviewEntryPoints";
+import { OverviewStart } from "./OverviewStart";
+import { OverviewUpcoming } from "./OverviewUpcoming";
+import s from "./overview.module.css";
+
+const SAVED_SHOWN = 5;
+
+/**
+ * A recruiting group's first screen: the actions that start everything (each the same sheet its
+ * own screen opens, manual, no model), what's coming up, saved roles not applied to yet, a way
+ * into each of the group's trackers, and what was logged apart from what came back. `entries` are
+ * the trackers the user has on (overviewEntryPoints); a part whose tracker is off isn't shown.
+ */
+export function RecruitingOverview({ entries, titleOf, onOpen }: {
+  entries: readonly string[];
+  titleOf: (card: string) => string;
+  /** Switches the group to a tracker, with query parameters for its screen (Applications' filter). */
+  onOpen: (card: string, query?: string) => void;
+}) {
+  const { data, failed, reload, today, zone } = useRecruitingOverview(entries);
+  const { archived } = useArchivedTabs();
+  const [sheet, setSheet] = useState<"add" | "upload" | "log" | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const has = (card: string) => entries.includes(card);
+
+  const [callbacksOn, applicationsOn, contactsOn] = [has("callbacks"), has("applications"), has("contacts")];
+  const upcoming = useMemo(() => data && upcomingItems({
+    events: callbacksOn ? data.events : null,
+    opportunities: applicationsOn ? data.opportunities : null,
+    reminders: data.reminders,
+    contacts: contactsOn ? data.contacts : null,
+    now: new Date(),
+    today,
+  }), [data, today, callbacksOn, applicationsOn, contactsOn]);
+  const saved = useMemo(() => (data && applicationsOn ? savedNotApplied(data.opportunities) : []), [data, applicationsOn]);
+
+  if (!data) {
+    return failed
+      ? <main className="screen"><LoadFailed message="Couldn’t load the overview." onRetry={reload} /></main>
+      : <PageSkeleton />;
+  }
+
+  const canAdd = applicationsOn;
+  const canUpload = has("resume") && data.documents != null;
+  const canLog = callbacksOn;
+  const modules = prepModulesOn(archived).filter((m) => has(m));
+
+  return (
+    <main className={`screen ${s.page}`}>
+      {failed && <LoadFailed message="Couldn’t refresh the overview; showing what was loaded." onRetry={reload} />}
+      {(canAdd || canUpload || canLog) && (
+        <div className={s.actions}>
+          {canAdd && <button type="button" className="btn btn-primary" onClick={() => setSheet("add")}><IconPlus size={14} /> Add opportunity</button>}
+          {canUpload && <button type="button" className="btn" onClick={() => setSheet("upload")}>Upload document</button>}
+          {canLog && <button type="button" className="btn" onClick={() => setSheet("log")}>Log an event</button>}
+        </div>
+      )}
+      {notice && <p role="status" className={s.note}>{notice}</p>}
+
+      <OverviewStart
+        noOpportunities={canAdd && data.opportunities.length === 0}
+        noDocuments={canUpload && data.documents === 0}
+        noEvents={canLog && data.events != null && data.events.length === 0}
+        onAdd={() => setSheet("add")}
+        onUpload={() => setSheet("upload")}
+        onLog={() => setSheet("log")}
+      />
+
+      <div className={s.columns}>
+        <div className={s.column}>
+          <OverviewUpcoming items={upcoming ?? []} zone={zone} today={today} />
+          {saved.length > 0 && (
+            <section className={s.section} aria-label="Saved, not applied">
+              <SectionTitle>Saved, not applied</SectionTitle>
+              <div className={`card ${s.list}`}>
+                {saved.slice(0, SAVED_SHOWN).map((o) => (
+                  <Link key={o.id} href={jobHref({ kind: "reminder", id: o.toApplyId! })} className={s.row}>
+                    <span className={s.text}>
+                      <span className={s.top}>
+                        <span className={s.title}>{o.organization}</span>
+                        <span className={s.when}>Saved {fmtDay(o.capturedOn)}</span>
+                      </span>
+                      {o.role && <span className={s.sub}>{o.role}</span>}
+                    </span>
+                    <IconChevron size={16} className={s.chev} />
+                  </Link>
+                ))}
+              </div>
+              {saved.length > SAVED_SHOWN && (
+                <button type="button" className={`btn ${s.more}`} onClick={() => onOpen("applications", "view=saved")}>
+                  Show all {saved.length} saved
+                </button>
+              )}
+            </section>
+          )}
+        </div>
+        <div className={s.column}>
+          <OverviewEntryPoints cards={entries} titleOf={titleOf} onOpen={(card) => onOpen(card)} />
+          {(has("prep") || has("callbacks")) && <PrepPeriodSummary modules={modules} today={today} />}
+        </div>
+      </div>
+
+      {sheet === "add" && <NewJobSheet onClose={() => setSheet(null)} />}
+      {sheet === "upload" && (
+        <Sheet title="Upload document" onClose={() => setSheet(null)}>
+          <DocumentUploadForm onSaved={() => (setSheet(null), void reload())} onCancel={() => setSheet(null)} />
+        </Sheet>
+      )}
+      {sheet === "log" && (
+        <ScheduleEventSheet
+          kinds={eventKindChoices((data.events ?? []).map((e) => e.kind))}
+          userZone={zone}
+          today={today}
+          canSchedule={data.events != null}
+          onClose={() => setSheet(null)}
+          onNotice={setNotice}
+        />
+      )}
+    </main>
+  );
+}

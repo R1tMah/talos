@@ -5,6 +5,8 @@ import { StatCard } from "@/components/StatCard";
 import type { GroupCardData } from "@/lib/GroupCardData";
 import { groupCardFace } from "@/lib/groupCardFace";
 import { rowValue } from "@/lib/homeCards";
+import { isRecruitingGroup } from "@/lib/recruiting/overview/isRecruitingGroup";
+import { RECRUITING_OVERVIEW } from "@/lib/recruiting/overview/RECRUITING_OVERVIEW";
 import type { TrackerGroup } from "@/lib/trackerGroup";
 
 /**
@@ -45,7 +47,7 @@ export function GroupCard({ group, data, title: cardTitle, icon, compact }: {
     <StatCard
       title={cardTitle}
       icon={icon}
-      href={`/tabs/group/${group.id}?tab=${encodeURIComponent(members[0])}`}
+      href={`/tabs/group/${group.id}?tab=${encodeURIComponent(isRecruitingGroup(members) ? RECRUITING_OVERVIEW : members[0])}`}
       value={head?.row.value}
       unit={headUnit || undefined}
       rows={shownRows}

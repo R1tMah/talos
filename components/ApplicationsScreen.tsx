@@ -106,15 +106,17 @@ export function ApplicationsScreen() {
     <main className="screen">
       <ScreenHeader title="Applications" back="/tabs" right={<><ArchiveButton tab="applications" /><ExportButton tab="applications" /></>} />
       <ArchivedBar tab="applications" />
-      <ExtensionOffer />
       {failed && <LoadFailed message="Couldn’t refresh Applications; showing what was loaded." onRetry={reload} />}
 
       <div className={css.toolbar}>
-        {rows.length > 0 && (
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}>
-            <IconPlus size={14} /> Add opportunity
-          </button>
-        )}
+        <span className={css.addGroup}>
+          {rows.length > 0 && (
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}>
+              <IconPlus size={14} /> Add opportunity
+            </button>
+          )}
+          <ExtensionOffer />
+        </span>
         {rows.length > 0 && (
           <Segmented value={layout} onChange={setLayout} options={[{ value: "list", label: "List" }, { value: "pipeline", label: "Pipeline" }]} />
         )}

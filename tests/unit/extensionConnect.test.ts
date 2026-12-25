@@ -5,6 +5,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { handleExternal } from "../../extension/connect.js";
+import { ALLOWED_BASES } from "../../extension/settings.js";
+import { CONNECTABLE_ORIGINS } from "@/lib/extension/CONNECTABLE_ORIGINS";
 import { connectExtension } from "@/lib/extension/connectExtension";
 import { EXTENSION_ID } from "@/lib/extension/extensionId";
 import { pingExtension } from "@/lib/extension/pingExtension";
@@ -27,6 +29,10 @@ describe("manifest", () => {
   });
   it("only production (and its old address), staging and the main checkout's dev server can message the extension", () => {
     expect(manifest.externally_connectable).toEqual({ matches: [`${PROD}/*`, `${OLD_PROD}/*`, `${STAGING}/*`, `${LOCAL}/*`] });
+  });
+  it("the page's list of addresses that can connect is the manifest's and the add-on's", () => {
+    expect(manifest.externally_connectable.matches.map((m: string) => m.replace(/\/\*$/, ""))).toEqual([...CONNECTABLE_ORIGINS]);
+    expect(ALLOWED_BASES).toEqual([...CONNECTABLE_ORIGINS]);
   });
 });
 

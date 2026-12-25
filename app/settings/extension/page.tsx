@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ScreenHeader } from "@/components/ui";
+import { CONNECTABLE_ORIGINS } from "@/lib/extension/CONNECTABLE_ORIGINS";
 import { createClient } from "@/utils/supabase/client";
 import { connectNotice, connectWithSession } from "@/lib/extension/connectWithSession";
 import { extensionBack } from "@/lib/extension/extensionBack";
@@ -26,6 +27,9 @@ const when = (iso: string | null) =>
  * screen; Create token is the paste fallback, shown once (only its hash is kept). A token works
  * only for /api/extension/*.
  * Revoking is immediate and can't be undone; create a new one instead.
+ * The add-on is downloaded from here (/api/extension-package) and loaded unpacked. Connect only
+ * works from the addresses the add-on answers (CONNECTABLE_ORIGINS); elsewhere the page says so
+ * rather than reporting it missing.
  */
 export default function ExtensionSettingsPage() {
   const [rows, setRows] = useState<TokenRow[] | null>(null);
@@ -38,6 +42,8 @@ export default function ExtensionSettingsPage() {
   const [installed, setInstalled] = useState<string | null | undefined>(undefined);
   // Phones and tablets can't run Chrome extensions, so there's nothing to connect there.
   const [phone, setPhone] = useState<boolean | null>(null);
+  // null until read; false on an address the add-on doesn't answer (it can't be found from there).
+  const [reachable, setReachable] = useState<boolean | null>(null);
   // Read after mount, not with useSearchParams, so the page needs no Suspense boundary.
   const [back, setBack] = useState("/settings/integrations");
   const { state: onboarding, refresh: refreshOnboarding } = useOnboardingState(FLAGS.onboarding);
@@ -73,7 +79,9 @@ export default function ExtensionSettingsPage() {
     const { userAgent, platform, maxTouchPoints } = navigator;
     const onPhone = detectDevice({ userAgent, platform, maxTouchPoints, standalone: false }) !== "desktop";
     setPhone(onPhone);
-    if (!onPhone) ping();
+    const canReach = CONNECTABLE_ORIGINS.includes(window.location.origin);
+    setReachable(canReach);
+    if (!onPhone && canReach) ping();
   }, [load, ping]);
 
   const connect = async () => {
@@ -109,7 +117,7 @@ export default function ExtensionSettingsPage() {
     setNotice(null);
     const { data, error } = await rpc("revoke_extension_token", { p_id: id });
     const out = data as { status?: string } | null;
-    setNotice(error || out?.status !== "saved" ? { text: "Failed to revoke.", ok: false } : { text: "Revoked.", ok: true });
+    setNotice(error || out?.status !== "saved" ? { text: "Failed to revoke.", ok: false } : { text: "Revoked. The add-on can't save anything with that token now; Connect again to use it.", ok: true });
     setBusy(false);
     await load();
   };
@@ -129,12 +137,27 @@ export default function ExtensionSettingsPage() {
       <ScreenHeader title="Chrome add-on" back={back} />
 
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: "0 var(--s-4)" }}>
-        Optional. The &ldquo;Send this job to TALOS&rdquo; add-on for Chrome saves a job posting&rsquo;s link, company, role and
-        description to Applications after you check them in its popup. The next resume PDF you download from Overleaf within 2
-        hours is attached to that job, with an Undo in the notification. Connect signs it in for you. If you make a token below
-        to paste instead, treat it like a password: it can add and undo to-apply items and applications and attach resume PDFs to
-        them, and nothing else.
+        Optional. Everything in Applications works without it: Add opportunity takes a typed job or a pasted link, and Import CSV takes a
+        spreadsheet. The add-on saves typing when you&rsquo;re on a job posting in Chrome on a computer.
       </p>
+
+      <span className="label group-title">What it does</span>
+      <div className="card pad">
+        <ul style={{ margin: 0, paddingLeft: "var(--s-5)", fontSize: "var(--t-sm)", display: "flex", flexDirection: "column", gap: "var(--s-1)" }}>
+          <li>When you click its button on a posting, it reads that one page and fills in the link, organization, role, location, employment type and description for you to check and change.</li>
+          <li>Nothing is saved until you press Add to to-apply or Mark applied in its window, and each save has an Undo.</li>
+          <li>The next resume PDF you download from Overleaf within 2 hours is attached to that job, with an Undo in the notification. Other downloads are ignored.</li>
+        </ul>
+      </div>
+      <span className="label group-title">What it doesn&rsquo;t do</span>
+      <div className="card pad">
+        <ul style={{ margin: 0, paddingLeft: "var(--s-5)", fontSize: "var(--t-sm)", display: "flex", flexDirection: "column", gap: "var(--s-1)" }}>
+          <li>It doesn&rsquo;t read pages in the background or pages you don&rsquo;t click it on.</li>
+          <li>It never reads LinkedIn.</li>
+          <li>It never applies, sends anything to an employer, or changes a status by itself.</li>
+          <li>Its sign-in can add and undo to-apply items and applications and attach resume PDFs to them, and nothing else. Revoke it below at any time.</li>
+        </ul>
+      </div>
 
       {phone && (
         <div className="card pad" role="status">
@@ -145,7 +168,17 @@ export default function ExtensionSettingsPage() {
         </div>
       )}
 
-      {phone === false && (
+      {phone === false && reachable === false && (
+        <div className="card pad" role="status">
+          <p style={{ margin: 0 }}>
+            The add-on can&rsquo;t be connected from this address ({window.location.origin}). Chrome lets it talk only to{" "}
+            {CONNECTABLE_ORIGINS.join(", ")}. Open this page there to
+            connect, or make a token below and paste it in the add-on&rsquo;s Options.
+          </p>
+        </div>
+      )}
+
+      {phone === false && reachable && (
         <>
           <span className="label group-title">Connect</span>
           <div className="card pad">
@@ -244,11 +277,15 @@ export default function ExtensionSettingsPage() {
           <details id="install" className="card pad">
             <summary>Install the add-on</summary>
             <ol style={{ fontSize: "var(--t-sm)", paddingLeft: "var(--s-5)" }}>
-              <li>Unzip the TALOS add-on folder you were sent. Keep the folder somewhere it won&rsquo;t be deleted: Chrome runs it from there.</li>
+              <li>
+                <a href="/api/extension-package" download>Download the add-on</a> and unzip it. Keep the talos-chrome-add-on folder somewhere it
+                won&rsquo;t be deleted: Chrome runs it from there.
+              </li>
               <li>In Chrome, type <code>chrome://extensions</code> in the address bar and press Enter.</li>
               <li>Turn on <strong>Developer mode</strong> (top right).</li>
               <li>Click <strong>Load unpacked</strong> and choose the unzipped folder (the one with manifest.json inside).</li>
               <li>Come back to this page, reload it, and click <strong>Connect</strong>.</li>
+              <li>To update it later, download it again, replace the folder&rsquo;s files, and click the reload arrow on its card in <code>chrome://extensions</code>.</li>
             </ol>
             <p className="faint" style={{ fontSize: "var(--t-xs)", marginBottom: 0 }}>
               Pin it with the puzzle-piece icon in Chrome&rsquo;s toolbar so it&rsquo;s one click away.

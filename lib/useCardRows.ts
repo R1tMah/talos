@@ -167,7 +167,7 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
   const rowsByCard: Record<string, KeyedRow<ReactNode>[]> = {
     weight: weightRows, lifts: liftsRows, nutrition: nutritionRows, meals: mealsRows, foods: foodsRows, runs: runsRows,
     applications: applicationsRows, callbacks: callbacksRows, leetcode: leetcodeRows, sysdesign: sysdesignRows, aiassisted: aiassistedRows,
-    behavioral: behavioralRows, prep: [], documents: [], "resume-base": [], "resume-bank": [], "resume-templates": [],
+    behavioral: behavioralRows, prep: [], documents: [], contacts: [], "resume-base": [], "resume-bank": [], "resume-templates": [],
     "resume-files": [], "journal-all": [], personal: personalRows, journal: journalRows, content: contentRows,
     experiences: experiencesRows, "experiences-done": experiencesDoneRows, chess: chessRows, learning: learningRows, reminders: remindersRows,
     letters: lettersRows, "letters-opened": lettersOpenedRows, portfolio: portfolioRows, "portfolio-timeline": portfolioTimelineRows,

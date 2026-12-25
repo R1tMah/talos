@@ -17,6 +17,7 @@ export const TRACKER_SEARCH_ALIASES: Readonly<Record<string, readonly string[]>>
   aiassisted: ["ai"],
   behavioral: ["interviews", "stories", "star"],
   documents: ["resume", "cv", "cover letter", "portfolio", "files"],
+  contacts: ["people", "network", "recruiter", "referral", "follow-up"],
   "resume-base": ["cv"],
   "resume-bank": ["resume", "cv", "bullets"],
   "resume-templates": ["resume", "cv"],

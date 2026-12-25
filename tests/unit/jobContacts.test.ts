@@ -291,6 +291,6 @@ describe("helpers", () => {
   it("subtitle: role and organization, either alone, or none", () => {
     expect(contactSubtitle({ role: "Recruiter", organization: "Acme" })).toBe("Recruiter · Acme");
     expect(contactSubtitle({ role: null, organization: "Acme" })).toBe("Acme");
-    expect(contactSubtitle({ role: null, organization: null })).toBeNull();
+    expect(contactSubtitle({ role: null, organization: null })).toBe("");
   });
 });

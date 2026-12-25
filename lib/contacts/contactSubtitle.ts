@@ -2,5 +2,5 @@
 
 import type { Contact } from "./Contact";
 
-/** "Recruiter · Acme", either part alone, or null when the contact has neither. */
-export const contactSubtitle = (c: Pick<Contact, "role" | "organization">) => [c.role, c.organization].filter(Boolean).join(" · ") || null;
+/** "Role · Organization", either alone, or "" when neither is set. */
+export const contactSubtitle = (c: Pick<Contact, "organization" | "role">) => [c.role, c.organization].filter(Boolean).join(" · ");

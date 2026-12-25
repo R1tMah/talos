@@ -22,7 +22,7 @@ const g = (id: string, memberIds: string[], name = "Mine"): TrackerGroup => ({ i
 
 describe("old card ids in saved orders", () => {
   it("each old card becomes its new cards, in place", () => {
-    expect(expandLegacyOrder(["runs", "recruiting", "chess"])).toEqual(["runs", "applications", "callbacks", "prep", "documents", "resume-base", "resume-bank", "resume-templates", "resume-files", "chess"]);
+    expect(expandLegacyOrder(["runs", "recruiting", "chess"])).toEqual(["runs", "applications", "callbacks", "prep", "contacts", "documents", "resume-base", "resume-bank", "resume-templates", "resume-files", "chess"]);
     expect(expandLegacyOrder(["interviews"])).toEqual(["leetcode", "sysdesign", "aiassisted", "behavioral"]);
     expect(expandLegacyOrder(["weight", "letters"])).toEqual(["weight", "lifts", "letters", "letters-opened"]);
     expect(expandLegacyOrder(["journals"], ["j1", "j2"])).toEqual(["personal", "journal", "content", "journal:j1", "journal:j2"]);
@@ -61,7 +61,7 @@ describe("seeding groups on the first load", () => {
     expect(members(p, "Weight")).toEqual(["weight", "lifts"]);
     expect(members(p, "Recruiting")).toEqual([
       "applications", "callbacks", "prep", "leetcode", "sysdesign", "aiassisted", "behavioral",
-      "documents", "resume-base", "resume-bank", "resume-templates", "resume-files",
+      "contacts", "documents", "resume-base", "resume-bank", "resume-templates", "resume-files",
     ]);
     expect(members(p, "Journals")).toEqual(["personal", "journal", "content"]);
     expect(members(p, "Nutrition")).toEqual(["nutrition", "meals", "foods"]);
@@ -122,7 +122,7 @@ describe("seeding groups on the first load", () => {
     const p = plan([], { canHave: beta });
     expect(members(p, "Recruiting")).toEqual([
       "applications", "callbacks", "prep", "leetcode", "sysdesign", "aiassisted",
-      "documents", "resume-base", "resume-bank", "resume-templates", "resume-files",
+      "contacts", "documents", "resume-base", "resume-bank", "resume-templates", "resume-files",
     ]);
     expect(members(p, "Journals")).toBeUndefined();
     expect(p.steps.find((s) => s.values.name === "Portfolio")).toBeUndefined();
@@ -148,7 +148,7 @@ describe("seeding groups on the first load", () => {
     const mine = g("mine", ["recruiting", "runs"], "Job hunt");
     const p = plan(["runs", "recruiting", "group:mine"], { groups: [mine] });
     expect(p.steps[0].id).toBe("mine");
-    expect(p.steps[0].values).toMatchObject({ name: "Job hunt", memberIds: ["applications", "callbacks", "prep", "documents", "resume-base", "resume-bank", "resume-templates", "resume-files", "runs"] });
+    expect(p.steps[0].values).toMatchObject({ name: "Job hunt", memberIds: ["applications", "callbacks", "prep", "contacts", "documents", "resume-base", "resume-bank", "resume-templates", "resume-files", "runs"] });
     // Its cards aren't seeded again into other groups.
     expect(members(p, "Recruiting")).toEqual(["leetcode", "sysdesign", "aiassisted", "behavioral"]);
     expect(p.steps.flatMap((s) => s.values.memberIds).filter((m) => m === "applications")).toHaveLength(1);

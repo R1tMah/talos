@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-25 from branches, commits and `npm run builder -- status`. "(?)" marks
+it. Last updated 2026-12-25 (after the Copy app context merge) from branches, commits and `npm run builder -- status`. "(?)" marks
 what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -28,7 +28,8 @@ letters are the ones to use.
   (?) Whether you've tested it on staging.
 - **On `prestaging`, waiting for you to promote it** (no migrations): Resume tools and Resume
   files as folds; Work and Content become categories in Journals; one Resume page with
-  Documents inside it; Add debrief inside the + sheet; the Journals card follows Personal.
+  Documents inside it; Add debrief inside the + sheet; the Journals card follows Personal;
+  Copy app context (Settings > Talos) now carries NOW, PRODUCT, DECISIONS and ROADMAP.
 - **Older unmerged branches**: `6d-journal-capture`, `recruiting-adaptive`,
   `weight-export-no-lifts`, `lifts-export-button`, `group-export`, `protein-factor` (suggests
   0.8 g protein per lb; the app says 0.7), `consistent-tracker-menus`, `watch-card-refresh`,

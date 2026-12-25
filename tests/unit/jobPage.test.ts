@@ -322,8 +322,8 @@ it("with events: a saved job has the section too, empty, with Schedule", async (
   const section = page.querySelector<HTMLDetailsElement>('details[aria-label="Interviews and events"]')!;
   expect(section.open).toBe(false);
   expect(section.querySelector(".fold-summary")!.textContent).toBe("None yet");
-  // Empty, the fold holds just its buttons.
-  expect([...section.querySelectorAll(".fold-body :is(button, a, p, li)")].map((b) => b.textContent)).toEqual(["Schedule", "Add debrief"]);
+  // Empty, the fold holds just Schedule.
+  expect([...section.querySelectorAll(".fold-body :is(button, a, p, li)")].map((b) => b.textContent)).toEqual(["Schedule"]);
 });
 
 it("without events, a saved job shows no events section", async () => {
@@ -361,10 +361,9 @@ it("with events and the preparation log: both sections in order, and one write r
   expect(sections.slice(0, 5)).toEqual(["Where it stands", "Next action", "Interviews and events", "Preparation", "Status history"]);
   expect(page.querySelector('details[aria-label="Events"]')).toBeNull();
   const events = page.querySelector('details[aria-label="Interviews and events"]')!;
-  // A past event with no debrief: its row, and "Add debrief" beside it straight into that event's editor.
-  expect([...events.querySelectorAll("li a")].map((a) => a.getAttribute("href"))).toEqual(["/tabs/callbacks/cb1", "/tabs/callbacks/cb1?debrief=1"]);
-  const add = [...events.querySelectorAll("a")].find((a) => a.textContent === "Add debrief" && !a.closest("li"))!;
-  expect(add.getAttribute("href")).toBe(`/tabs/callbacks/debrief?job=app1&org=Northwind+Clinic&from=${encodeURIComponent("/tabs/applications/app1")}`);
+  expect([...events.querySelectorAll("li a")].map((a) => a.getAttribute("href"))).toEqual(["/tabs/callbacks/cb1"]);
+  // No debrief link anywhere in the fold any more: debriefs start from the + sheet.
+  expect(events.textContent).not.toContain("debrief");
   const prep = page.querySelector('details[aria-label="Preparation"]')!;
   expect(prep.textContent).toContain("Interview practice");
   expect(prep.textContent).toContain("Mock with Sam");

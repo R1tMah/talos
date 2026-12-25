@@ -11,7 +11,7 @@ import s from "./resume.module.css";
 const SHOWN = 5;
 
 /** The callbacks tied to an application, as the job page listed them before events existed. Hidden when there are none. */
-export function LegacyJobEvents({ applicationId, addDebrief }: { applicationId: string; addDebrief?: string }) {
+export function LegacyJobEvents({ applicationId }: { applicationId: string }) {
   const { data, state, reload } = useJobEvents(applicationId);
   if (state === "loading" || (state === "ready" && !data?.length)) return null;
   const latest = data?.[0];
@@ -32,18 +32,11 @@ export function LegacyJobEvents({ applicationId, addDebrief }: { applicationId: 
           ))}
         </ul>
       )}
-      {(addDebrief || (data && data.length > SHOWN)) && (
+      {data && data.length > SHOWN && (
         <div className={s.actions}>
-          {addDebrief && (
-            <Link className="btn btn-sm" href={addDebrief}>
-              Add debrief
-            </Link>
-          )}
-          {data && data.length > SHOWN && (
-            <Link className="btn btn-ghost btn-sm" href="/tabs/callbacks">
-              All {data.length}
-            </Link>
-          )}
+          <Link className="btn btn-ghost btn-sm" href="/tabs/callbacks">
+            All {data.length}
+          </Link>
         </div>
       )}
     </Disclosure>

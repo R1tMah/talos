@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-25 (after 9I-04's counts and screen-state checks) from
+it. Last updated 2026-12-25 (after the past recruiting cycle merge) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -36,6 +36,14 @@ letters are the ones to use.
 
 ## Waiting on my review
 
+- **Last cycle's recruiting, waiting on you to run the import** (no migration): on `prestaging`,
+  Callbacks and Applications show this cycle (July to June) and fold each earlier cycle below;
+  the Callbacks and Recruiting summaries offer This cycle and earlier cycles; Active
+  opportunities and Offers now count this cycle only. `npm run import-callbacks --
+  ~/.talos/recruiting-2025-26.json` loads 2025–26 (477 applications, 32 callbacks with your
+  debriefs and updates): dry run shows 477 + 32 to add on prod; `--apply` (or `--staging`) only
+  with your OK. Imported applications aren't marked `source = 'import'` (the CSV path refuses
+  repeats and cross-cycle matches); they're added one by one, each undoable.
 - **Connector Season privacy fix, to ship on its own** (no migration): asking Claude for a
   season gives its name, dates and figures, never its plan or updates. On `prestaging`, and on
   branch `connector-no-season-text`, which sits directly on prod's `main`, so it can go to prod

@@ -67,7 +67,7 @@ export function JobEventsSection({ job }: { job: JobTarget }) {
                 <Link className={e.row} href={`/tabs/callbacks/${x.callbackId}`}>
                   <span className={e.rowMain}>
                     <span className="cell-main">{[x.kind, x.roundLabel].filter(Boolean).join(" · ")}</span>
-                    <span className="cell-sub num" style={{ display: "block" }}>
+                    <span className="cell-sub num" style={{ display: "block", whiteSpace: "normal" }}>
                       {[t.event ?? "No date", t.yours && `${t.yours} yours`, x.outcome].filter(Boolean).join(" · ")}
                     </span>
                   </span>

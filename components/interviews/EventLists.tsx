@@ -28,21 +28,21 @@ export function EventLists({
   if (!events.length) return <DataTable rows={[]} columns={[]} empty="No events yet." onAdd={onAdd} />;
   const { upcoming, past } = splitUpcoming(events.map((e) => ({ ...e, id: e.callbackId })), new Date(), today);
 
+  // Kind, round and time sit under the organization, not in a column of their own: the neutral
+  // kinds ("Recruiter screen") are long enough to squeeze the organization out at 375px.
   const columns = (ahead: boolean): Column<EventRow>[] => [
     { key: "date", label: "Date", width: "46px", render: (r) => <span className="faint">{r.date ? fmtDay(r.date) : "–"}</span> },
     {
-      key: "company", label: "Company", width: "1fr",
+      key: "company", label: "Event", width: "1fr",
       render: (r) => {
         const t = r.startsAt ? eventTimeDisplay(r, zone) : null;
         const sub = firstLine(threads[r.id]?.latest?.body) ?? firstLine(r.debrief) ?? (ahead ? null : "No debrief");
         return (
           <>
             <div className="cell-main">{r.company}</div>
-            {(t || r.roundLabel) && (
-              <div className="cell-sub num">
-                {[t?.event, t?.yours && `${t.yours} yours`, r.roundLabel].filter(Boolean).join(" · ")}
-              </div>
-            )}
+            <div className="cell-sub num" style={{ whiteSpace: "normal" }}>
+              {[r.kind, r.score, r.roundLabel, t?.event, t?.yours && `${t.yours} yours`].filter(Boolean).join(" · ")}
+            </div>
             {sub && (
               <div className="cell-sub">
                 <ThreadCount summary={threads[r.id]} />
@@ -52,15 +52,6 @@ export function EventLists({
           </>
         );
       },
-    },
-    {
-      key: "kind", label: "Type", width: "auto",
-      render: (r) => (
-        <span className="muted">
-          {r.kind}
-          {r.score && <span className="num"> · {r.score}</span>}
-        </span>
-      ),
     },
     {
       key: "status", label: ahead ? "Status" : "Outcome", width: "auto", align: "right",

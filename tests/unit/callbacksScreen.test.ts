@@ -166,7 +166,7 @@ it("with events: upcoming above past, statuses in words, times in the event's zo
   expect(upcoming[0]).toContain("City Library");
   expect(upcoming[0]).toContain("Canceled");
   expect(upcoming[1]).toContain("Northwind Clinic");
-  expect(upcoming[1]).toContain("Tue, Jan 5, 10:00 EST · 09:00 CST yours · Round 2");
+  expect(upcoming[1]).toContain("Interview · Round 2 · Tue, Jan 5, 10:00 EST · 09:00 CST yours");
   expect(upcoming[1]).toContain("Scheduled");
   const past = rows(1);
   expect(past.map((r) => r.match(/Harbor School|Old Co|Imported Co/)?.[0])).toEqual(["Harbor School", "Old Co", "Imported Co"]);

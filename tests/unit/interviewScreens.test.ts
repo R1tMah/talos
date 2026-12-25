@@ -16,8 +16,8 @@ import { whenValuesOf } from "@/lib/interviews/whenValuesOf";
 import type { OutcomeMetrics } from "@/lib/prep/PeriodMetrics";
 import type { LoggedWriteSaved } from "@/lib/recruiting/parseLoggedWrite";
 
-type Timed = Pick<InterviewEvent, "startsAt" | "durationMinutes" | "date" | "createdAt"> & { id: string };
-const t = (id: string, o: Partial<Timed>): Timed => ({ id, startsAt: null, durationMinutes: null, date: null, createdAt: "2026-12-01T00:00:00Z", ...o });
+type Timed = Pick<InterviewEvent, "startsAt" | "durationMinutes" | "date" | "createdAt" | "status"> & { id: string };
+const t = (id: string, o: Partial<Timed>): Timed => ({ id, startsAt: null, durationMinutes: null, date: null, createdAt: "2026-12-01T00:00:00Z", status: "scheduled", ...o });
 
 describe("splitUpcoming", () => {
   const now = new Date("2026-12-24T15:00:00Z");
@@ -45,6 +45,12 @@ describe("splitUpcoming", () => {
 
   it("keeps a date-only event of today upcoming all day", () => {
     expect(splitUpcoming([t("today", { date: today })], now, today).upcoming).toHaveLength(1);
+  });
+
+  it("puts an event marked held behind, and keeps a canceled one in place by time", () => {
+    const { upcoming, past } = splitUpcoming([t("held", { date: today, status: "completed" }), t("canceled", { date: "2026-12-26", status: "canceled" })], now, today);
+    expect(past.map((e) => e.id)).toEqual(["held"]);
+    expect(upcoming.map((e) => e.id)).toEqual(["canceled"]);
   });
 });
 

@@ -6,18 +6,23 @@ import { Suspense, useId, useState } from "react";
 import { GroupIcon } from "@/components/GroupIcon";
 import { GroupCardDataSource } from "@/components/GroupCardDataSource";
 import { GroupSheet } from "@/components/GroupSheet";
+import { GroupSwitchPicker } from "@/components/GroupSwitchPicker";
 import { IconBack } from "@/components/Icons";
 import { RecruitingOverview } from "@/components/recruiting/RecruitingOverview";
 import { PageSkeleton } from "@/components/Skeleton";
 import { EmptyState, Segmented } from "@/components/ui";
 import { useArchivedTabs } from "@/lib/archivedTabs";
+import { groupableCard } from "@/lib/groupableCards";
 import { groupCardShown } from "@/lib/groupCardShown";
 import { groupNavigationCard } from "@/lib/groupNavigationCard";
+import { groupSwitchKind } from "@/lib/groupSwitchKind";
 import { GroupHostContext } from "@/lib/GroupHostContext";
 import { groupOpening } from "@/lib/recruiting/overview/groupOpening";
 import { overviewEntryPoints } from "@/lib/recruiting/overview/overviewEntryPoints";
 import { RECRUITING_OVERVIEW } from "@/lib/recruiting/overview/RECRUITING_OVERVIEW";
 import { useFeatures } from "@/lib/features/useFeatures";
+import type { TabKey } from "@/lib/tabs";
+import { TRACKER_INFO } from "@/lib/TRACKER_INFO";
 import { useCardTitles } from "@/lib/useCardTitles";
 import { useDashboardOrder } from "@/lib/useDashboardOrder";
 import { useIsOwner } from "@/lib/useIsOwner";
@@ -58,6 +63,12 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
   const shown = group.memberIds.filter((m) => titleOf(m) && groupCardShown(m, archived, owner, features));
   const { options: navigation, current } = groupOpening(picked, [...new Set(shown.map((card) => groupNavigationCard(card, shown)))], shown);
   const mergedNutritionCard = groupNavigationCard("nutrition", shown);
+  const switchKind = groupSwitchKind(navigation.length);
+  const switchValue = current ? groupNavigationCard(current, shown) : "";
+  const switchOptions = navigation.map((card) => ({
+    value: card,
+    label: card === RECRUITING_OVERVIEW ? "Overview" : card === mergedNutritionCard ? "Nutrition" : titleOf(card) ?? card,
+  }));
 
   /** `query` rides along for the member's screen to read on mount (Applications' ?view=). */
   function pick(card: string, query?: string) {
@@ -96,11 +107,12 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
             </button>
           </div>
         </div>
-        {current && navigation.length > 1 && (
-          <Segmented scrollable value={groupNavigationCard(current, shown)} onChange={pick}
-            options={navigation.map((card) => ({
-              value: card,
-              label: card === RECRUITING_OVERVIEW ? "Overview" : card === mergedNutritionCard ? "Nutrition" : titleOf(card) ?? card,
+        {current && switchKind === "pills" && <Segmented scrollable value={switchValue} onChange={pick} options={switchOptions} />}
+        {current && switchKind === "picker" && (
+          <GroupSwitchPicker value={switchValue} onChange={pick}
+            options={switchOptions.map((o) => ({
+              ...o,
+              icon: o.value === RECRUITING_OVERVIEW ? "grid" : TRACKER_INFO[o.value as TabKey]?.icon ?? groupableCard(o.value)?.icon,
             }))} />
         )}
       </div>

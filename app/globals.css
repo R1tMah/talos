@@ -6679,3 +6679,55 @@ html.staging {
   gap: var(--s-3);
   padding: var(--s-3) var(--s-4) var(--s-4);
 }
+
+/* A group of more than four: one button naming the current tracker, opening a sheet of them all. */
+.group-switch-button {
+  width: 100%;
+  justify-content: space-between;
+  font-size: var(--t-sm);
+  font-weight: 500;
+}
+.group-switch-label {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.group-switch-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.group-switch-option {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--s-3);
+  border-radius: var(--r-md);
+  color: var(--text);
+  font-size: var(--t-md);
+}
+.group-switch-option:is(:hover, :focus-visible) {
+  background: var(--surface-2);
+}
+.group-switch-option[aria-checked="true"] {
+  background: var(--accent-soft);
+}
+.group-switch-icon,
+.group-switch-tick {
+  flex: none;
+  width: 22px;
+  display: inline-flex;
+  justify-content: center;
+  color: var(--text-2);
+}
+.group-switch-option[aria-checked="true"] :is(.group-switch-icon, .group-switch-tick) {
+  color: var(--accent);
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { createClient } from "@/utils/supabase/client";
+import { addJobArgs } from "./addJobArgs";
 import type { Json } from "./database.types";
 import type { JobDetails } from "./jobDetails";
 import { jobWrites } from "./jobWrites";
@@ -14,7 +15,7 @@ export type JobResult =
   | { status: "not_found" }
   | { status: "failed" };
 
-/** The + sheet's new role. Not `applied`: a to-apply item. `link` is already checked (jobLink). */
+/** The + sheet's new role. Not `applied`: a to-apply item. `link` is already checked (captureLink). */
 export interface NewJob {
   company: string;
   position: string;
@@ -55,10 +56,7 @@ export const jobsApi = {
    * `quiet`: no Undo toast or reload, for a caller that writes more and announces them all at once.
    */
   add: async (j: NewJob, { quiet = false } = {}): Promise<JobResult> => {
-    const res = await createClient().rpc("add_job", {
-      p_company: j.company, p_position: j.position, p_url: j.link, p_jd: j.jobDescription, p_date: j.date,
-      p_applied: j.applied, p_status: j.status,
-    });
+    const res = await createClient().rpc("add_job", addJobArgs(j));
     const kind = (res.data as Out)?.kind === "application" ? "application" : "reminder";
     if (!quiet) return finish(TABLE[kind], res, kind);
     const r = result(res, kind);

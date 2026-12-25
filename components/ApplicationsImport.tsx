@@ -2,13 +2,16 @@
 
 // Import applications from a CSV, from Settings > Data or the Applications tab: paste the
 // spreadsheet (or choose the file), confirm which column is which, see every row with why any
-// is skipped, choose what to do with ones already there, then Import. One Undo takes it back.
+// is skipped or may already be there, choose what to do with ones already there, then Import.
+// One Undo takes it back.
 // Checked by code only (lib/applicationsImport.ts), and again by import_applications.
 
 import { useEffect, useMemo, useState } from "react";
 import { announceImport } from "@/lib/announceImport";
 import { applicationsImport } from "@/lib/applicationsImport";
 import { applicationsImportApi } from "@/lib/applicationsImportData";
+import type { DuplicateCandidate } from "@/lib/capture/DuplicateCandidate";
+import { importDuplicateText } from "@/lib/importDuplicateText";
 import { guessImportColumns, type ImportColumns, type ImportField } from "@/lib/guessImportColumns";
 import { IMPORT_MAX_BYTES, readImportText } from "@/lib/readImportText";
 import { dataChanged } from "@/lib/undo";
@@ -35,7 +38,7 @@ export function ApplicationsImport({ onClose }: { onClose: () => void }) {
   const [fileName, setFileName] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [columns, setColumns] = useState<ImportColumns | null>(null);
-  const [keys, setKeys] = useState<Set<string> | null | "failed">(null);
+  const [keys, setKeys] = useState<DuplicateCandidate[] | null | "failed">(null);
   const [duplicates, setDuplicates] = useState<"skip" | "replace" | null>(null);
   const [onlySkipped, setOnlySkipped] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -44,7 +47,7 @@ export function ApplicationsImport({ onClose }: { onClose: () => void }) {
 
   const loadKeys = () => {
     setKeys(null);
-    applicationsImportApi.existingKeys().then((k) => setKeys(k ?? "failed"));
+    applicationsImportApi.existing().then((k) => setKeys(k ?? "failed"));
   };
   useEffect(loadKeys, []);
 
@@ -65,7 +68,7 @@ export function ApplicationsImport({ onClose }: { onClose: () => void }) {
 
   const mapped = !!columns && FIELDS.every((f) => !f.required || columns[f.field] != null);
   const preview = useMemo(
-    () => (table && columns && mapped && keys instanceof Set && statusesLoaded ? applicationsImport(table.rows, columns, statuses, keys) : null),
+    () => (table && columns && mapped && Array.isArray(keys) && statusesLoaded ? applicationsImport(table.rows, columns, statuses, keys) : null),
     [table, columns, mapped, keys, statuses, statusesLoaded],
   );
   const toImport = preview ? (duplicates === "skip" ? preview.ok.length - preview.existing : preview.ok.length) : 0;
@@ -115,7 +118,7 @@ export function ApplicationsImport({ onClose }: { onClose: () => void }) {
         className="input"
         rows={5}
         value={text}
-        placeholder={"Company,Position,Date applied,Status,Link\nAcme,Software Engineer,2026-11-02,Applied,https://…"}
+        placeholder={"Company,Position,Date applied,Status,Link\nCity Hospital,Registered Nurse,2026-11-02,Applied,https://…"}
         onChange={(e) => {
           setFileName(null);
           setFileError(null);
@@ -190,6 +193,7 @@ export function ApplicationsImport({ onClose }: { onClose: () => void }) {
                     <>
                       <span className="num">{r.date}</span>
                       <span className="faint">{r.status ?? "Applied"}{r.link ? " · link" : ""}{r.existing ? " · already there" : ""}</span>
+                      {!r.existing && r.duplicate && <span className="import-flag">{importDuplicateText(r.duplicate)}</span>}
                     </>
                   )}
                 </span>

@@ -2,8 +2,9 @@
 
 import { createClient } from "@/utils/supabase/client";
 import type { ImportRow } from "./applicationsImport";
-import { importKey } from "./importKey";
-import { pageAll } from "./pageAll";
+import type { DuplicateCandidate } from "./capture/DuplicateCandidate";
+import { loadDuplicateCandidates } from "./capture/loadDuplicateCandidates";
+import { importRowArgs } from "./importRowArgs";
 
 export type ImportResult =
   | { status: "saved"; inserted: number; replaced: number; skipped: number; actionIds: string[] }
@@ -11,24 +12,13 @@ export type ImportResult =
 
 /** The import sheet's reads and its one write. */
 export const applicationsImportApi = {
-  /** Company + position of every live application, as importKey gives them; null when the read fails. */
-  async existingKeys(): Promise<Set<string> | null> {
-    const db = createClient();
-    // In pages: one request returns at most 1,000 rows, and a missed row would be a missed duplicate.
-    const rows = await pageAll(
-      (after, size) => {
-        const q = db.from("applications").select("id, company, position").is("deleted_at", null).order("id").limit(size);
-        return after ? q.gt("id", after) : q;
-      },
-      (r) => r.id,
-    );
-    return rows ? new Set(rows.map((r) => importKey(r.company, r.position))) : null;
-  },
+  /** Every live application and open to-apply row, for the duplicate check; null when the read fails. */
+  existing: (): Promise<DuplicateCandidate[] | null> => loadDuplicateCandidates(createClient()),
 
   /** Sends every row in one call: all are written, or none. */
   async run(rows: readonly ImportRow[], duplicates: "skip" | "replace"): Promise<ImportResult> {
     const { data, error } = await createClient().rpc("import_applications", {
-      p_rows: rows.map((r) => ({ company: r.company, position: r.position, applied_date: r.date, status: r.status, link: r.link })),
+      p_rows: rows.map(importRowArgs),
       p_duplicates: duplicates,
     });
     const out = data as { status?: string; detail?: string; inserted?: number; replaced?: number; skipped?: number; action_ids?: string[] } | null;

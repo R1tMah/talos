@@ -7,7 +7,7 @@ import { ownerListField } from "@/components/ownerListField";
 import { applicationsApi } from "@/lib/applicationsData";
 import type { Json } from "@/lib/database.types";
 import { jobDetails } from "@/lib/jobDetails";
-import { jobLink } from "@/lib/jobLink";
+import { captureLink } from "@/lib/capture/captureLink";
 import { jobsApi } from "@/lib/jobsApi";
 import { EMPLOYMENT_TYPES } from "@/lib/recruiting/EMPLOYMENT_TYPES";
 import { loadOpportunityDetails } from "@/lib/recruiting/loadOpportunityDetails";
@@ -90,7 +90,7 @@ export function JobDetailsSheet({ target, onClose }: { target: JobTarget; onClos
         if (!v.date) return "Date is required.";
         if (String(v.location ?? "").length > 200) return "Location is over 200 characters.";
         if (String(v.employmentType ?? "").length > 100) return "Employment type is over 100 characters.";
-        const link = jobLink(String(v.link ?? ""));
+        const link = captureLink(String(v.link ?? ""));
         return "error" in link ? link.error : null;
       }}
       onClose={onClose}
@@ -102,7 +102,7 @@ export function JobDetailsSheet({ target, onClose }: { target: JobTarget; onClos
       }}
       onSubmit={async (v) => {
         onClose();
-        const link = jobLink(String(v.link ?? ""));
+        const link = captureLink(String(v.link ?? ""));
         const after = {
           company: String(v.company), position: String(v.position), date: String(v.date),
           status: app ? String(v.status) : null, resumeName: before.resumeName,

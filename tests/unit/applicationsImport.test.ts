@@ -4,7 +4,6 @@ import { DEFAULT_STATUS_ROWS } from "@/lib/applicationStatuses";
 import { csvParse } from "@/lib/csvParse";
 import { guessImportColumns } from "@/lib/guessImportColumns";
 import { importDate } from "@/lib/importDate";
-import { importKey } from "@/lib/importKey";
 import type { ListRow } from "@/lib/ownerLists";
 import { readImportText } from "@/lib/readImportText";
 
@@ -91,12 +90,12 @@ const statuses: ListRow[] = [
 ];
 const cols = { company: 0, position: 1, date: 2, status: 3, link: 4 };
 const preview = (rows: string[][], existing: string[][] = []) =>
-  applicationsImport(rows, cols, statuses, new Set(existing.map(([c, p]) => importKey(c, p))));
+  applicationsImport(rows, cols, statuses, existing.map(([company, position], i) => ({ kind: "application" as const, id: `a${i}`, company, position, link: null })));
 
 describe("applicationsImport", () => {
   it("imports a good row trimmed, blank status meaning Applied", () => {
     const p = preview([[" Acme ", " SWE ", "11/2/2026", "", ""]]);
-    expect(p.ok).toEqual([{ line: 2, company: "Acme", position: "SWE", date: "2026-11-02", status: null, link: null, error: null, existing: false }]);
+    expect(p.ok).toEqual([{ line: 2, company: "Acme", position: "SWE", date: "2026-11-02", status: null, link: null, error: null, existing: false, duplicate: null }]);
     expect(p.skipped).toBe(0);
   });
   it("matches a status to the person's own, ignoring case and spaces, as they name it", () => {
@@ -107,10 +106,12 @@ describe("applicationsImport", () => {
     expect(preview([["A", "B", "2026-01-01", "Ghosted", ""]]).rows[0].error).toBe("No status named “Ghosted”");
     expect(preview([["A", "B", "2026-01-01", "Waiting", ""]]).rows[0].error).toBe("No status named “Waiting”");
   });
-  it("checks links as add_job does", () => {
+  it("checks links by the capture rule, as the Add opportunity sheet does", () => {
     expect(preview([["A", "B", "2026-01-01", "", "https://x.example/job"]]).ok[0].link).toBe("https://x.example/job");
     expect(preview([["A", "B", "2026-01-01", "", "HTTP://X.EXAMPLE"]]).ok).toHaveLength(1);
-    expect(preview([["A", "B", "2026-01-01", "", "x.example/job"]]).rows[0].error).toMatch(/http/);
+    expect(preview([["A", "B", "2026-01-01", "", "x.example/job"]]).ok[0].link).toBe("https://x.example/job");
+    expect(preview([["A", "B", "2026-01-01", "", "ftp://x.example/job"]]).rows[0].error).toMatch(/web address/);
+    expect(preview([["A", "B", "2026-01-01", "", "n/a"]]).rows[0].error).toMatch(/web address/);
     expect(preview([["A", "B", "2026-01-01", "", "https://x.example/" + "a".repeat(2048)]]).rows[0].error).toMatch(/2,048/);
   });
   it("skips rows missing a required value or with a bad date, saying why, and counts them", () => {
@@ -141,7 +142,21 @@ describe("applicationsImport", () => {
     expect(preview([["Acme", "SWE", "nope"]], [["Acme", "SWE"]]).existing).toBe(0);
   });
   it("reads only the chosen columns; optional ones can be left out", () => {
-    const p = applicationsImport([["2026-01-01", "Acme", "x", "SWE"]], { company: 1, position: 3, date: 0, status: null, link: null }, statuses, new Set());
+    const p = applicationsImport([["2026-01-01", "Acme", "x", "SWE"]], { company: 1, position: 3, date: 0, status: null, link: null }, statuses, []);
     expect(p.ok[0]).toMatchObject({ company: "Acme", position: "SWE", date: "2026-01-01", status: null, link: null });
+  });
+  it("flags a row that may already be there without dropping it: the same link, or a to-apply item", () => {
+    const candidates = [
+      { kind: "application" as const, id: "a1", company: "Lakeside School District", position: "Grade 3 Teacher", link: "https://jobs.example.org/posting/88" },
+      { kind: "reminder" as const, id: "r1", company: "City Hospital", position: "Registered Nurse", link: null },
+    ];
+    const p = applicationsImport([
+      ["Lakeside Schools", "Teacher", "2026-01-01", "", "http://www.jobs.example.org/posting/88/"],
+      ["city hospital", "registered  nurse", "2026-01-01"],
+      ["Corner Market", "Cashier", "2026-01-01"],
+    ], cols, statuses, candidates);
+    expect(p.ok).toHaveLength(3);
+    expect(p.ok.map((r) => r.duplicate && [r.duplicate.id, r.duplicate.strength])).toEqual([["a1", "exact"], ["r1", "possible"], null]);
+    expect(p.existing).toBe(0);
   });
 });

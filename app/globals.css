@@ -6165,6 +6165,11 @@ html.kb-open .letter-pics-note {
   max-width: 22ch;
 }
 
+.import-flag {
+  color: var(--warn);
+  max-width: 22ch;
+}
+
 /* ============================================================
    Staging banner
    ============================================================ */

@@ -300,7 +300,10 @@ it("with events and the preparation log: both sections in order, and one write r
   expect(sections.slice(0, 5)).toEqual(["Where it stands", "Next action", "Interviews and events", "Preparation", "Status history"]);
   expect(page.querySelector('section[aria-label="Events"]')).toBeNull();
   const events = page.querySelector('section[aria-label="Interviews and events"]')!;
-  expect([...events.querySelectorAll("li a")].map((a) => a.getAttribute("href"))).toEqual(["/tabs/callbacks/cb1"]);
+  // A past event with no debrief: its row, and "Add debrief" beside it straight into that event's editor.
+  expect([...events.querySelectorAll("li a")].map((a) => a.getAttribute("href"))).toEqual(["/tabs/callbacks/cb1", "/tabs/callbacks/cb1?debrief=1"]);
+  const add = [...events.querySelectorAll("a")].find((a) => a.textContent === "Add debrief" && !a.closest("li"))!;
+  expect(add.getAttribute("href")).toBe(`/tabs/callbacks/debrief?job=app1&org=Northwind+Clinic&from=${encodeURIComponent("/tabs/applications/app1")}`);
   const prep = page.querySelector('section[aria-label="Preparation"]')!;
   expect(prep.textContent).toContain("Interview practice");
   expect(prep.textContent).toContain("Mock with Sam");

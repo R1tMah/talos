@@ -79,3 +79,15 @@
 .rowMain {
   min-width: 0;
 }
+
+/* A row with its own "Add debrief" beside it: two links side by side, never one inside the other. */
+.rowWith {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.rowWith > .row {
+  flex: 1;
+  min-width: 0;
+}

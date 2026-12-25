@@ -1,16 +1,16 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FullScreenEditor } from "@/components/Editor";
+import { useEffect, useMemo, useState } from "react";
 import { FormSheet } from "@/components/FormSheet";
 import { PageSkeleton } from "@/components/Skeleton";
+import { DebriefEditor } from "@/components/interviews/DebriefEditor";
 import { EventPanel } from "@/components/interviews/EventPanel";
 import { CallbackJob } from "@/components/resume/CallbackJob";
 import { ScreenHeader, SectionTitle, StatusPill } from "@/components/ui";
 import { fmtDay, toHM, toISO } from "@/lib/date";
 import {
-  buildTree, callbacksApi, useCallbackRow, useCallbackThread, type Callback, type UpdateNode, type WriteResult,
+  buildTree, callbacksApi, useCallbackRow, useCallbackThread, type UpdateNode, type WriteResult,
 } from "@/lib/callbacksData";
 import { eventKindChoices } from "@/lib/interviews/eventKindChoices";
 import { useInterviewEvents } from "@/lib/interviews/useInterviewEvents";
@@ -42,6 +42,11 @@ export default function CallbackThreadPage() {
   const [debrief, setDebrief] = useState(false);
   const [error, setError] = useState(false);
 
+  // "Add debrief" on a list or job page links here with ?debrief=1: straight into the editor.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("debrief") === "1") setDebrief(true);
+  }, []);
+
   const tree = useMemo(() => buildTree(thread.updates ?? []), [thread.updates]);
   const total = tree.reduce((t, n) => t + n.count, 0);
 
@@ -63,7 +68,19 @@ export default function CallbackThreadPage() {
   }
   if (!row) return <PageSkeleton />;
 
-  if (debrief) return <DebriefEditor row={row} onDone={() => (setDebrief(false), reload())} />;
+  if (debrief) {
+    return (
+      <DebriefEditor
+        row={row}
+        onDone={() => {
+          setDebrief(false);
+          reload();
+          // Drop ?debrief=1, so a reload or Back doesn't reopen the editor.
+          if (window.location.search) router.replace(`${LIST}/${row.id}`);
+        }}
+      />
+    );
+  }
 
   return (
     <main className="screen">
@@ -86,9 +103,17 @@ export default function CallbackThreadPage() {
           </span>
           {row.outcome && <StatusPill status={row.outcome} />}
         </div>
-        <button type="button" className="cb-debrief" onClick={() => setDebrief(true)} aria-label="Edit debrief">
-          {row.debrief.trim() ? row.debrief : <span className="faint">No debrief yet. Tap to write one.</span>}
-        </button>
+        {row.debrief.trim() ? (
+          <button type="button" className="cb-debrief" onClick={() => setDebrief(true)} aria-label="Edit debrief">
+            {row.debrief}
+          </button>
+        ) : (
+          <div>
+            <button type="button" className="btn btn-sm" onClick={() => setDebrief(true)}>
+              Add debrief
+            </button>
+          </div>
+        )}
       </section>
 
       {event && <EventPanel event={event} userZone={ev.zone} today={ev.today} />}
@@ -293,51 +318,5 @@ function Composer({
         </button>
       </div>
     </div>
-  );
-}
-
-/**
- * The debrief, full screen. Edits stay local while typing and save on Done or when the
- * app goes to the background, not on every keystroke.
- */
-function DebriefEditor({ row, onDone }: { row: Callback; onDone: () => void }) {
-  const [text, setText] = useState(row.debrief);
-  const [error, setError] = useState(false);
-  const saved = useRef(row.debrief);
-
-  const save = useCallback(async () => {
-    if (text === saved.current) return true;
-    const res = await callbacksApi.setDebrief(row.id, text);
-    if (res.status !== "saved") {
-      setError(true);
-      return false;
-    }
-    saved.current = text;
-    setError(false);
-    return true;
-  }, [row.id, text]);
-
-  // iOS fires visibilitychange when switching apps or locking the phone.
-  useEffect(() => {
-    const onHide = () => document.visibilityState === "hidden" && save();
-    document.addEventListener("visibilitychange", onHide);
-    return () => document.removeEventListener("visibilitychange", onHide);
-  }, [save]);
-
-  return (
-    <FullScreenEditor
-      title={`${row.company}, ${row.kind}`}
-      value={text}
-      placeholder={`Debrief${row.date ? `, ${fmtDay(row.date)}` : ""}`}
-      onChange={setText}
-      // Stay in the editor if the save failed, so nothing typed is lost.
-      onDone={async () => (await save()) && onDone()}
-      right={
-        <>
-          {error && <span style={{ color: "var(--danger)", fontSize: "var(--t-sm)", alignSelf: "center" }}>Failed</span>}
-          <CallbackJob callbackId={row.id} variant="button" />
-        </>
-      }
-    />
   );
 }

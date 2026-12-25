@@ -7,10 +7,8 @@ import { fmtDay } from "@/lib/date";
 import { eventPillText } from "@/lib/interviews/eventPillText";
 import { eventTimeDisplay } from "@/lib/interviews/eventTimeDisplay";
 import { firstLine } from "@/lib/interviews/firstLine";
-import { needsDebrief } from "@/lib/interviews/needsDebrief";
 import type { InterviewEvent } from "@/lib/interviews/InterviewEvent";
 import { splitUpcoming } from "@/lib/interviews/splitUpcoming";
-import { AddDebriefLink } from "./AddDebriefLink";
 import { ThreadCount } from "./ThreadCount";
 
 type EventRow = InterviewEvent & { id: string };
@@ -38,8 +36,7 @@ export function EventLists({
       key: "company", label: "Event", width: "1fr",
       render: (r) => {
         const t = r.startsAt ? eventTimeDisplay(r, zone) : null;
-        const sub = firstLine(threads[r.id]?.latest?.body) ?? firstLine(r.debrief)
-          ?? (needsDebrief(r, ahead) ? <AddDebriefLink callbackId={r.id} /> : ahead ? null : "No debrief");
+        const sub = firstLine(threads[r.id]?.latest?.body) ?? firstLine(r.debrief) ?? (ahead ? null : "No debrief");
         return (
           <>
             <div className="cell-main">{r.company}</div>

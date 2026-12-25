@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState } from "react";
 import { LoadFailed } from "@/components/LoadFailed";
-import { AddDebriefLink } from "@/components/interviews/AddDebriefLink";
 import { ScheduleEventSheet } from "@/components/interviews/ScheduleEventSheet";
 import { StatusPill } from "@/components/ui";
 import { eventKindChoices } from "@/lib/interviews/eventKindChoices";
@@ -11,11 +10,8 @@ import { eventsOfOpportunity } from "@/lib/interviews/eventsOfOpportunity";
 import { eventStatusWord } from "@/lib/interviews/eventStatusWord";
 import { eventTimeDisplay } from "@/lib/interviews/eventTimeDisplay";
 import { isUpcomingEvent } from "@/lib/interviews/isUpcomingEvent";
-import { needsDebrief } from "@/lib/interviews/needsDebrief";
-import { newDebriefHref } from "@/lib/interviews/newDebriefHref";
 import { useInterviewEvents } from "@/lib/interviews/useInterviewEvents";
 import { useJobOpportunityId } from "@/lib/interviews/useJobOpportunityId";
-import { jobHref } from "@/lib/jobHref";
 import type { JobTarget } from "@/lib/resumeData";
 import e from "@/components/interviews/events.module.css";
 import { LegacyJobEvents } from "./LegacyJobEvents";
@@ -34,8 +30,7 @@ export function JobEventsSection({ job }: { job: JobTarget }) {
   const opportunityId = useJobOpportunityId(job.id);
   const [scheduling, setScheduling] = useState(false);
 
-  const addDebrief = newDebriefHref({ record: job.id, org: job.company, from: jobHref(job) });
-  if (ev.state.status === "unavailable") return job.kind === "application" ? <LegacyJobEvents applicationId={job.id} addDebrief={addDebrief} /> : null;
+  if (ev.state.status === "unavailable") return job.kind === "application" ? <LegacyJobEvents applicationId={job.id} /> : null;
   if (ev.state.status === "loading" || opportunityId === undefined) return null;
 
   const failed = ev.state.status === "failed" || opportunityId === "failed";
@@ -53,14 +48,9 @@ export function JobEventsSection({ job }: { job: JobTarget }) {
             </Link>
           )}
           {!failed && (
-            <>
-              <Link className="btn btn-sm" href={addDebrief}>
-                Add debrief
-              </Link>
-              <button type="button" className="btn btn-sm" onClick={() => setScheduling(true)}>
-                Schedule
-              </button>
-            </>
+            <button type="button" className="btn btn-sm" onClick={() => setScheduling(true)}>
+              Schedule
+            </button>
           )}
         </span>
       </div>
@@ -72,10 +62,8 @@ export function JobEventsSection({ job }: { job: JobTarget }) {
         <ul className={e.list}>
           {events.slice(-SHOWN).map((x) => {
             const t = eventTimeDisplay(x, ev.zone);
-            const upcoming = isUpcomingEvent(x, now, ev.today);
-            const add = needsDebrief(x, upcoming);
             return (
-              <li key={x.callbackId} className={[x.status === "canceled" && e.canceled, add && e.rowWith].filter(Boolean).join(" ") || undefined}>
+              <li key={x.callbackId} className={x.status === "canceled" ? e.canceled : undefined}>
                 <Link className={e.row} href={`/tabs/callbacks/${x.callbackId}`}>
                   <span className={e.rowMain}>
                     <span className="cell-main">{[x.kind, x.roundLabel].filter(Boolean).join(" · ")}</span>
@@ -83,9 +71,8 @@ export function JobEventsSection({ job }: { job: JobTarget }) {
                       {[t.event ?? "No date", t.yours && `${t.yours} yours`, x.outcome].filter(Boolean).join(" · ")}
                     </span>
                   </span>
-                  <StatusPill status={eventStatusWord(x.status, upcoming)} />
+                  <StatusPill status={eventStatusWord(x.status, isUpcomingEvent(x, now, ev.today))} />
                 </Link>
-                {add && <AddDebriefLink callbackId={x.callbackId} />}
               </li>
             );
           })}

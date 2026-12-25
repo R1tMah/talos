@@ -103,17 +103,9 @@ export default function CallbackThreadPage() {
           </span>
           {row.outcome && <StatusPill status={row.outcome} />}
         </div>
-        {row.debrief.trim() ? (
-          <button type="button" className="cb-debrief" onClick={() => setDebrief(true)} aria-label="Edit debrief">
-            {row.debrief}
-          </button>
-        ) : (
-          <div>
-            <button type="button" className="btn btn-sm" onClick={() => setDebrief(true)}>
-              Add debrief
-            </button>
-          </div>
-        )}
+        <button type="button" className="cb-debrief" onClick={() => setDebrief(true)} aria-label="Edit debrief">
+          {row.debrief.trim() ? row.debrief : <span className="faint">No debrief yet. Tap to write one.</span>}
+        </button>
       </section>
 
       {event && <EventPanel event={event} userZone={ev.zone} today={ev.today} />}

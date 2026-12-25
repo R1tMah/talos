@@ -10,6 +10,30 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Product context
+
+Four short docs at the repo root. Read them when:
+
+- [NOW.md](NOW.md): at the start of every task. What's in progress, next, and waiting on the
+  owner's review.
+- [PRODUCT.md](PRODUCT.md): before product, design or copy work, and before anything that
+  touches journals, Seasons or what reaches a model. What TALOS is, its principles, privacy
+  boundaries and what we won't build.
+- [DECISIONS.md](DECISIONS.md): before changing direction on something, so you don't undo a
+  choice. Newest first.
+- [ROADMAP.md](ROADMAP.md): when choosing what to work on next. Its priorities are proposed
+  until the owner confirms them.
+
+**The coordinator keeps NOW.md current without being asked.** Whoever merges into
+`prestaging` updates NOW.md in that same push. That's the coordinator after a builder's
+branch, or a chat that built and merged the work itself. Move what merged out of In progress,
+add what now waits on the owner, and change the "Last updated" date. Update it the same way
+after a promote or a ship, and when the owner decides something that changes what's next.
+Update DECISIONS.md too when a decision changed. Builders don't edit either file: they put a
+changed decision in `.builder/progress.md` for the coordinator to copy over. If NOW.md
+conflicts in a merge, resolve it by hand. The code wins on what exists; these docs win on
+what the owner intends.
+
 ## How to work
 
 - **Measure, don't reason.** When the question is "can that happen in real data?", check
@@ -110,7 +134,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   review round, brief a builder to do it.
 - **After a builder finishes**, review its branch: its log, `.builder/progress.md`, `git log`,
   and `npx tsc --noEmit` plus `npm run test:unit` re-run in its worktree. Then merge it into
-  `prestaging`, push to `origin/prestaging`, and run `npm run cleanup`. Cleanup lists each
+  `prestaging`, update NOW.md (see Product context), push to `origin/prestaging`, and run `npm run cleanup`. Cleanup lists each
   worktree and whether it can go: no uncommitted changes, no builder running, and all its
   work in main, whether merged, rebased or squashed. `npm run cleanup -- --remove` removes those worktrees, and adding
   `--delete-branches` deletes their branches too. Ask the owner before removing anything.

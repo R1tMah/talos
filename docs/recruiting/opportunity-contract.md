@@ -175,6 +175,11 @@ or an un-undone status action into an interview-stage status. Don't infer it fro
 
 ## 9. Module ownership
 
+> **Letters (2026-12-24).** The development hub's phase letters are the ones to use. This table
+> predates them: its 9C (callbacks and interviews) and 9F (preparation) are the hub's 9E, its 9D
+> (documents) is the hub's 9C and 9D, its 9E (contacts) is the hub's 9F, and its 9G covers the
+> hub's 9G and 9H. The hub's 9I is migration and QA.
+
 | Builder | Owns | Must not change |
 |---|---|---|
 | **9A** (this) | §§1–8, `opportunities_v1`, `opportunity_id()`, `status_stage()`, `application_status_stages`, `lib/opportunity/**`, status seed, `docs/recruiting/` | — |

@@ -7,6 +7,10 @@
 // applies the rest, and then checks what the owner, a second user and the service key can
 // see and do. Exits 1 if any check fails.
 //
+// Phase 9 (recruiting): the owner writes a row into every recruiting table through the app's
+// functions, and a second user tries to read, update, delete and forge them; every unique index
+// on a user's table must lead with user_id; one write per table must undo and redo.
+//
 // Phase 2 (20261211120000_service_scope, 20261211130000_no_owner_fallback): the server acts as
 // a user by signing a JWT for them. With role authenticated (utils/supabase/userClient.ts) that
 // is exactly a session, which `as(sub)` sets up. With role service_role and the user as sub
@@ -322,6 +326,147 @@ for (const [who, sub, role, company, day, calories] of triggerCallers) {
   await check(`triggers via ${who}: it closes the second user's ${company} entry, not the owner's`, async () => {
     const open = async (u) => (await one(u, "select count(*)::int as n from public.open_application_reminders where company = $1", [company])).n;
     return [(await open(OTHER)) === 0 && (await open(OWNER)) === 1];
+  });
+}
+
+// ---- Phase 9: recruiting tables -------------------------------------------------------------
+// The owner's rows exist above only in tables made before user_ownership, so the
+// second-user sweep sees nothing to leak in Phase 9's. Here the owner writes a row into each
+// through the app's own functions, and the second user tries to read, write and delete them.
+const r9 = async (sub, sql, params = []) => (await one(sub, `select ${sql} as r`, params)).r;
+const P9 = {};
+const seed9 = async (name, fn) => {
+  try {
+    P9[name] = await fn();
+  } catch (e) {
+    results.push({ id: `seeding ${name}`, ok: false, detail: `threw ${e.code ?? ""} ${e.message}` });
+  }
+};
+await seed9("app", async () => (await r9(OWNER, "public.save_application('Acme9', 'Analyst', $1, 'Applied', null)", [DAY])).row);
+await seed9("saved", async () => (await r9(OWNER, "public.add_application_reminder('Saved9', 'Nurse', $1)", [DAY])).row);
+await seed9("stage", async () => {
+  const status = await one(OWNER, "select id from public.application_statuses where user_id = $1 and key is null order by position limit 1", [OWNER])
+    ?? (await r9(OWNER, "public.add_application_status('Phone screen')")).row;
+  return r9(OWNER, "public.set_application_status_stage($1, 'interview')", [status.id]);
+});
+await seed9("details", () => r9(OWNER, "public.set_opportunity_details($1, 'Remote', 'Full-time')", [P9.app.id]));
+await seed9("document", async () => {
+  const id = crypto.randomUUID();
+  const path = `${OWNER}/${id}/${crypto.randomUUID()}`;
+  await one(OWNER, "insert into storage.objects (bucket_id, name, metadata) values ('documents', $1, $2) returning 1", [path, { size: 1000, mimetype: "application/pdf" }]);
+  return { path, ...(await r9(OWNER, "public.create_document('resume', 'Owner resume', $1, $2, 'r.pdf')", [id, path])) };
+});
+await seed9("docLink", () => r9(OWNER, "public.link_document_version($1, $2)", [P9.app.id, P9.document.version.id]));
+await seed9("event", () => r9(OWNER, "public.schedule_interview_event('Acme9', 'Interview', '2027-03-09', '10:00', 'America/New_York')"));
+await seed9("prep", () => r9(OWNER, "public.log_prep_entry($1, p_activity_name => 'Mock interview', p_duration_minutes => 30, p_record_id => $2)", [DAY, P9.app.id]));
+await seed9("contact", () => r9(OWNER, "public.add_contact('Sam Owner', p_organization => 'Acme9')"));
+await seed9("contactLink", () => r9(OWNER, "public.link_contact_opportunity($1, $2)", [P9.contact.row.id, P9.app.id]));
+await seed9("interaction", () => r9(OWNER, "public.add_contact_interaction($1, $2, 'call', 'Talked')", [P9.contact.row.id, DAY]));
+await seed9("base", () => r9(OWNER, "public.add_resume_template(null, 'Clinical')"));
+await seed9("entry", () => r9(OWNER, "public.add_resume_entry('experience', 'Charge nurse', 'General', null, '2023', null, null, $1)", [[P9.base.row.tag_key]]));
+await seed9("inbox", async () => {
+  await as(OWNER, (tx) => tx.query("insert into public.inbox_messages (message_id, kind) values ('m-owner-9', 'confirmation')"), "service_role");
+  return one(OWNER, "insert into public.pending_inbox_updates (message_id, kind, company, email_date, proposed_status) values ('m-owner-9', 'confirmation', 'Acme9', $1, 'Applied') returning id", [DAY], "service_role");
+});
+await seed9("inboxOptIn", () => r9(OWNER, "public.set_inbox_scan(true)"));
+
+const PHASE9 = ["application_status_stages", "opportunity_details", "documents", "document_versions", "opportunity_documents",
+  "interview_events", "interview_event_changes", "prep_activity_types", "prep_entries", "contacts", "contact_opportunities",
+  "contact_interactions", "resume_templates", "resume_entries", "pending_inbox_updates", "inbox_scan"];
+for (const t of PHASE9) {
+  const ownerRows = (await as(null, (tx) => tx.query(`select count(*)::int as n from public.${t} where user_id = $1`, [OWNER]))).rows[0].n;
+  await check(`Phase 9 ${t}: the owner has a row to protect`, async () => [ownerRows > 0, `${ownerRows}`]);
+  await check(`Phase 9 ${t}: the second user selects none of the owner's rows`, async () => {
+    const n = (await one(OTHER, `select count(*)::int as n from public.${t} where user_id = $1`, [OWNER])).n;
+    return [n === 0, `${n}`];
+  });
+  // A column update the role may make on its own rows; denied or zero rows are both protection.
+  await check(`Phase 9 ${t}: the second user's update of the owner's rows touches nothing`, async () => {
+    const res = await as(OTHER, (tx) => tx.query(`with u as (update public.${t} set user_id = user_id where user_id = $1 returning 1) select count(*)::int as n from u`, [OWNER]))
+      .then((x) => x.rows[0].n, (e) => e.code);
+    return [res === 0 || res === "42501", `${res}`];
+  });
+  await check(`Phase 9 ${t}: the second user's delete of the owner's rows touches nothing`, async () => {
+    const res = await as(OTHER, (tx) => tx.query(`with d as (delete from public.${t} where user_id = $1 returning 1) select count(*)::int as n from d`, [OWNER]))
+      .then((x) => x.rows[0].n, (e) => e.code);
+    const still = (await as(null, (tx) => tx.query(`select count(*)::int as n from public.${t} where user_id = $1`, [OWNER]))).rows[0].n;
+    return [(res === 0 || res === "42501") && still === ownerRows, `${res}, owner rows ${ownerRows} -> ${still}`];
+  });
+  // RLS's with check runs before NOT NULL, so a row naming only the owner is refused by policy,
+  // unless a guard trigger refuses it first (child tables check their parent: 23503).
+  await check(`Phase 9 ${t}: the second user can't insert a row as the owner`, async () => {
+    const code = await fails(OTHER, `insert into public.${t} (user_id) values ($1)`, [OWNER]);
+    return [code === "42501" || code === "23503", `${code}`];
+  });
+  // That guard can't stand in for the policy, so every policy must pin writes to the caller too.
+  await check(`Phase 9 ${t}: every write policy is scoped to auth.uid()`, async () => {
+    const pols = (await db.query("select policyname, cmd, qual, with_check from pg_policies where schemaname = 'public' and tablename = $1", [t])).rows;
+    const scoped = (e) => e != null && /user_id = \( SELECT auth\.uid\(\)/.test(e);
+    const bad = pols.filter((p) => p.cmd !== "SELECT" && !(scoped(p.with_check ?? p.qual) && (p.cmd === "INSERT" || scoped(p.qual))));
+    const reads = pols.filter((p) => p.cmd === "SELECT" || p.cmd === "ALL").every((p) => scoped(p.qual));
+    return [pols.length > 0 && bad.length === 0 && reads, JSON.stringify(pols)];
+  });
+}
+await check("Phase 9: the second user can't sign (read) the owner's document file", async () =>
+  [(await one(OTHER, "select count(*)::int as n from storage.objects where name = $1", [P9.document?.path])).n === 0]);
+await check("Phase 9: the second user's functions treat the owner's ids as not found", async () => {
+  const outs = {
+    details: await r9(OTHER, "public.set_opportunity_details($1, 'Mars', null)", [P9.app.id]),
+    doc: await r9(OTHER, "public.update_document($1, 'Mine now')", [P9.document.document_id ?? P9.document.document?.id ?? P9.document.version.document_id]),
+    link: await r9(OTHER, "public.link_document_version($1, $2)", [P9.app.id, P9.document.version.id]),
+    prep: await r9(OTHER, "public.remove_prep_entry($1)", [P9.prep.row.id]),
+    contact: await r9(OTHER, "public.update_contact($1, 'Renamed', null, null, null, null, null, null, null)", [P9.contact.row.id]),
+    base: await r9(OTHER, "public.update_resume_template($1, 'Mine')", [P9.base.row.id]),
+    event: await r9(OTHER, "public.set_interview_event_status($1, 'canceled')", [P9.event.callback.id]),
+  };
+  const bad = Object.entries(outs).filter(([, o]) => o?.status !== "not_found");
+  return [bad.length === 0, JSON.stringify(Object.fromEntries(bad))];
+});
+
+// Every unique index on a user's table starts with user_id, so one user's rows can never
+// block another's insert (or reveal that it exists by conflicting).
+const userTables = (await db.query(`select c.relname from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attname = 'user_id'
+  where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'`)).rows.map((x) => x.relname);
+const badIndexes = (await db.query(`select c.relname as t, i.relname as idx, pg_get_indexdef(x.indexrelid) as def
+  from pg_index x join pg_class c on c.oid = x.indrelid join pg_class i on i.oid = x.indexrelid
+  where c.relnamespace = 'public'::regnamespace and x.indisunique and not x.indisprimary and c.relname = any($1)
+    and (select attname from pg_attribute where attrelid = c.oid and attnum = x.indkey[0]) is distinct from 'user_id'
+    -- An index over the row's own id is unique per row already, so it can't collide across users.
+    and not exists (select 1 from pg_attribute where attrelid = c.oid and attname = 'id' and attnum = any(x.indkey))`, [userTables])).rows
+  // Invites are the owner's alone (owner-only policies), and an email or code is unique across TALOS.
+  .filter((b) => b.t !== "invites");
+await check("every unique index on a user's table leads with user_id", async () => [badIndexes.length === 0, badIndexes.map((b) => b.def).join("\n       ")]);
+
+// Undo: each Phase 9 table is undoable, and one write per table goes back on Undo.
+await check("undoable_table lists every Phase 9 table Undo touches", async () => {
+  const missing = [];
+  for (const t of PHASE9.filter((x) => !["inbox_scan", "pending_inbox_updates"].includes(x))) {
+    if (!(await one(OWNER, "select public.undoable_table($1) as ok", [t])).ok) missing.push(t);
+  }
+  return [missing.length === 0, missing.join(", ")];
+});
+const undo9 = [
+  ["opportunity_details", () => P9.details, "select count(*)::int as n from public.opportunity_details where deleted_at is null"],
+  ["application_status_stages", () => P9.stage, "select count(*)::int as n from public.application_status_stages where deleted_at is null"],
+  ["contact_interactions", () => P9.interaction, "select count(*)::int as n from public.contact_interactions where deleted_at is null"],
+  ["contact_opportunities", () => P9.contactLink, "select count(*)::int as n from public.contact_opportunities where deleted_at is null"],
+  ["opportunity_documents", () => P9.docLink, "select count(*)::int as n from public.opportunity_documents where deleted_at is null"],
+  ["prep_entries", () => P9.prep, "select count(*)::int as n from public.prep_entries where deleted_at is null"],
+  ["resume_entries", () => P9.entry, "select count(*)::int as n from public.resume_entries where deleted_at is null"],
+  ["resume_templates", () => P9.base, "select count(*)::int as n from public.resume_templates where deleted_at is null"],
+];
+for (const [t, out, countSql] of undo9) {
+  await check(`Undo of the owner's last ${t} write takes it back, and redo restores it`, async () => {
+    const o = out();
+    const before = (await one(OWNER, countSql)).n;
+    const u = await r9(OWNER, "public.undo_action($1)", [o.action_id]);
+    const mid = (await one(OWNER, countSql)).n;
+    // Without a redo id, undo_action(null) would take whatever came last instead.
+    const again = u.redo_id ? await r9(OWNER, "public.undo_action($1)", [u.redo_id]) : {};
+    const after = (await one(OWNER, countSql)).n;
+    const logged = (await one(OWNER, "select table_name from public.actions where id = $1", [o.action_id]))?.table_name;
+    return [logged === t && u.status === "done" && mid === before - 1 && again.status === "done" && after === before,
+      JSON.stringify({ logged, u: u.status, before, mid, again: again.status, after })];
   });
 }
 

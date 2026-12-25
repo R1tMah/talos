@@ -172,6 +172,21 @@ describe("Inbox cron", () => {
     expect(model.requests).toHaveLength(0);
   });
 
+  it("9I: turning Scan my inbox off stops the very next scan, cron or Scan now, with no mail read", async () => {
+    const { scanInbox } = await import("@/lib/scanInbox");
+    const { scanRow } = scanDb(OTHER, friend({ user_id: OTHER }));
+    model.toolCalls({ name: "label_email", input: { email_type: "irrelevant", company_name: null, role: null, sure: true } });
+    model.toolCalls({ name: "label_email", input: { email_type: "irrelevant", company_name: null, role: null, sure: true } });
+    expect((await scanInbox(OTHER, true)).body).toMatchObject({ scanned: 2 });
+    scans.search.mockClear();
+    model.reset();
+    scanRow.enabled = false;
+    expect(await scanInbox(OTHER, true)).toEqual({ status: 200, body: { scanned: 0, why: "off" } });
+    expect(await scanInbox(OTHER, false)).toEqual({ status: 409, body: { error: "Turn on Scan my inbox first." } });
+    expect(scans.search).not.toHaveBeenCalled();
+    expect(model.requests).toHaveLength(0);
+  });
+
   it("tells a user who pressed Scan now that they're over the cap", async () => {
     const { scanInbox } = await import("@/lib/scanInbox");
     scanDb(FRIEND, friend({ usage: [todaySpend] }));

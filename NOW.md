@@ -2,17 +2,15 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-25 (after 9H's module switches merge) from
+it. Last updated 2026-12-25 (after 9H's review merge) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
 
 ## In progress
 
-- **9H** (default workspace, onboarding, Home cards): setup, overview and metrics are on
-  `prestaging`, and so are own on/off switches for Preparation, Contacts and Resume (two
-  migrations). One builder running: `9h-review` (the overview reachable without the Recruiting
-  group, one set of counts for the overview and Home).
+- **9H** (default workspace, onboarding, Home cards): built, reviewed and on `prestaging`,
+  waiting to promote. Nothing building.
 - **9G** (capture and integrations): the capture foundation is on `prestaging`. (?) Whether
   more 9G waves are planned.
 - 9A–9C are on prod. 9D (resume building), 9E (interviews and preparation) and 9F (contacts
@@ -22,7 +20,7 @@ letters are the ones to use.
 
 1. Decide the remaining privacy gaps in PRODUCT.md: journal text in unprefixed Chat messages
    and one-shot `EOD:` messages.
-2. Finish 9G and 9H.
+2. Finish 9G. Promote 9H and test it on staging (its switches need the migrations).
 3. 9I: migration, QA and independent beta testing.
 
 ## Waiting on my review
@@ -41,9 +39,10 @@ letters are the ones to use.
   Copy user context and Copy app context move to Settings > Data, and Copy app context now
   carries NOW, PRODUCT, DECISIONS and ROADMAP; 9G's capture foundation (typed jobs, CSV import
   and the Chrome extension save the same way and flag duplicates; extension 0.4.0); 9H's
-  optional Career setup (onboarding and Settings > Career setup), the Recruiting overview, and
-  Home's recruiting numbers (applied per period, active by stage, held interviews; the Callbacks
-  card now counts held events only); in New group / Edit group, picked trackers reorder by
+  optional Career setup (onboarding and Settings > Career setup), the Recruiting overview (bare
+  `/tabs/recruiting`, the Recruiting group, and a button on Applications), and Home's recruiting
+  numbers (labels say the period; the Callbacks card now counts held events only; the new rows
+  are opt-in, so existing Homes keep their rows); in New group / Edit group, picked trackers reorder by
   dragging their grip, × removes, and the Order in the group fold is gone; **with migrations**
   `20261225180000` and `20261225180100`: Preparation, Contacts and Resume get their own on/off
   switches (Settings > Trackers, Career setup, a Hide button on each screen). Accounts with

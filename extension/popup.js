@@ -40,13 +40,16 @@ function message(text, isError = false) {
 function updateCount() {
   const n = $("description").value.length;
   const note = $("description").dataset.cut === "1" ? ` The page text was cut at ${MAX_DESCRIPTION.toLocaleString()} characters.` : "";
-  $("count").textContent = `${n.toLocaleString()} characters${$("description").dataset.source === "selection" ? " (your selection)" : " (page text)"}.${note}`;
+  const source = { selection: " (your selection)", posting: " (from the posting)" }[$("description").dataset.source] ?? " (page text)";
+  $("count").textContent = `${n.toLocaleString()} characters${source}.${note}`;
 }
 
 function fill(fields) {
   $("company").value = fields.company;
   $("role").value = fields.role;
   $("url").value = fields.url;
+  $("location").value = fields.location ?? "";
+  $("employmentType").value = fields.employmentType ?? "";
   $("description").value = fields.description;
   $("description").dataset.cut = fields.cut ? "1" : "";
   $("description").dataset.source = fields.descriptionSource;
@@ -56,7 +59,7 @@ function fill(fields) {
 
 /** While a request runs, nothing in the card can change, so the answer matches what was sent. */
 function setBusy(busy) {
-  for (const id of ["toApply", "applied", "primary", "secondary", "company", "role", "url", "description", "reminder", "pickItem", "existingItem"]) $(id).disabled = busy;
+  for (const id of ["toApply", "applied", "primary", "secondary", "company", "role", "url", "location", "employmentType", "description", "reminder", "pickItem", "existingItem"]) $(id).disabled = busy;
 }
 
 const pickingExisting = () => !$("itemPick").hidden;
@@ -68,6 +71,8 @@ function card() {
     role: $("role").value,
     url: $("url").value,
     job_description: $("description").value,
+    location: $("location").value,
+    employment_type: $("employmentType").value,
     reminder_date: $("reminder").value || null,
     to_apply_id: pickingExisting() ? $("existingItem").value || null : null,
   };
@@ -163,7 +168,7 @@ const UNKNOWN = "TALOS didn't answer clearly, so it isn't known whether this was
 async function save(action, extra = {}, shown = null) {
   const c = shown || card();
   if (!c.company.trim() || !c.role.trim()) {
-    message("Fill in company and role.", true);
+    message("Fill in organization and role.", true);
     return;
   }
   if (!shown && pickingExisting() && !c.to_apply_id) {
@@ -195,6 +200,7 @@ async function save(action, extra = {}, shown = null) {
       if (data.reminder === "set") notes.push("Reminder set.");
       if (data.reminder === "replaced") notes.push("Reminder moved to the new date.");
       if (data.reminder === "not_set") notes.push("It already has a different reminder; change it in TALOS.");
+      if (data.details === "not_saved") notes.push("The location and employment type weren't saved; add them in TALOS.");
       const head = action === "applied" ? (data.from_to_apply ? "Moved to applied" : "Saved as applied") : c.to_apply_id ? "Saved onto your to-apply item" : "Added to to-apply";
       await rememberJob(data.row);
       return savedWithUndo(`${head}: ${data.row.company}, ${data.row.role}. ${[...notes, RESUME_NOTE].join(" ")}`, data.action_id);
@@ -211,7 +217,8 @@ async function save(action, extra = {}, shown = null) {
         : null;
       const note = data.reminder_not_set ? " The reminder date wasn't set; set it in TALOS." : "";
       await rememberJob(data.row);
-      return showResult(`Already saved as an ${what(data.row)}. Nothing new was created.${note} ${RESUME_NOTE}`, { primary: offer, secondary: { label: "Close", run: () => window.close() } });
+      const how = data.match === "exact" ? " (same link)" : data.match === "possible" ? " (same organization and role)" : "";
+      return showResult(`Already saved as an ${what(data.row)}${how}. Nothing new was created.${note} ${RESUME_NOTE}`, { primary: offer, secondary: { label: "Close", run: () => window.close() } });
     }
     case "confirm_reminder":
       return showResult(`This job already has a reminder for ${data.existing.due_date ?? "no date"}. Replace it with ${c.reminder_date}?`, {

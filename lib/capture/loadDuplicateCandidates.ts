@@ -1,16 +1,14 @@
-"use client";
-
-import { createClient } from "@/utils/supabase/client";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "../database.types";
 import { pageAll } from "../pageAll";
-import type { DuplicateCandidate } from "./findDuplicateOpportunities";
+import type { DuplicateCandidate } from "./DuplicateCandidate";
 
 /**
  * Every live application and open to-apply row (one not linked to a live application, as
- * open_application_reminders has it, which lacks the link), for the Add opportunity sheet's
- * duplicate check. Null when a read fails.
+ * open_application_reminders has it, which lacks the link), read as whoever `db` acts for, so
+ * RLS scopes it. Paged: a missed row would be a missed duplicate. Null when a read fails.
  */
-export async function loadDuplicateCandidates(): Promise<DuplicateCandidate[] | null> {
-  const db = createClient();
+export async function loadDuplicateCandidates(db: SupabaseClient<Database>): Promise<DuplicateCandidate[] | null> {
   const [apps, rems] = await Promise.all([
     pageAll(
       (after, size) => {

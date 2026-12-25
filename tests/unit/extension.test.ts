@@ -3,7 +3,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { decodeEntities, extractJob, fromJsonLd, fromTitle, isLinkedIn, isReadablePage, MAX_DESCRIPTION } from "../../extension/extract.js";
+import { decodeEntities, extractJob, fromJsonLd, fromTitle, isLinkedIn, isReadablePage, MAX_DESCRIPTION, MIN_POSTING_DESCRIPTION, postingFromJsonLd, postingText } from "../../extension/extract.js";
 import { ALLOWED_BASES, DEFAULT_BASE, normalizeBase, validToken } from "../../extension/settings.js";
 
 const dir = new URL("../../extension/", import.meta.url).pathname;
@@ -29,6 +29,52 @@ describe("extract: JobPosting JSON-LD (spec 1)", () => {
   });
   it("JSON-LD wins per field; the title fills only what it lacks", () => {
     expect(extractJob({ title: "Job Application for Data Engineer at Acme", jsonLd: [posting({ hiringOrganization: { name: "Acme Corp" } })] })).toMatchObject({ company: "Acme Corp", role: "Data Engineer" });
+  });
+});
+
+describe("extract: any profession, any board (9G-03)", () => {
+  const nurse = posting({
+    title: "Registered Nurse – Med/Surg (Nights)",
+    hiringOrganization: { "@type": "Organization", name: "St. Mary&#39;s Medical Center" },
+    jobLocation: [{ "@type": "Place", address: { "@type": "PostalAddress", addressLocality: "Denver", addressRegion: "CO", addressCountry: { "@type": "Country", name: "US" } } }],
+    employmentType: ["FULL_TIME", "PER_DIEM"],
+  });
+  it("reads location and employment type in TALOS's words", () => {
+    expect(postingFromJsonLd([nurse])).toMatchObject({ company: "St. Mary's Medical Center", role: "Registered Nurse – Med/Surg (Nights)", location: "Denver, CO, US", employmentType: "Full-time, Per diem" });
+  });
+  it("remote, several places, a plain-text address, free-text and OTHER types", () => {
+    const p = postingFromJsonLd([posting({
+      title: "Store Associate", hiringOrganization: "Corner Market",
+      jobLocationType: "TELECOMMUTE",
+      jobLocation: [{ address: { addressLocality: "Austin", addressRegion: "TX" } }, { address: "12 High St, Leeds" }, { address: { addressLocality: "Austin", addressRegion: "TX" } }],
+      employmentType: ["part time", "OTHER", "Seasonal"],
+    })]);
+    expect(p).toMatchObject({ location: "Remote; Austin, TX; 12 High St, Leeds", employmentType: "Part-time, Seasonal" });
+  });
+  it("leaves location and type blank when the posting doesn't say", () => {
+    expect(extractJob({ jsonLd: [posting({ title: "Teacher", hiringOrganization: { name: "Lakeside Schools" } })] })).toMatchObject({ location: "", employmentType: "" });
+  });
+  it("a posting's own full description is used before the page text, as plain lines", () => {
+    const body = `<p>Lakeside Schools seeks a Grade 3 teacher.</p><ul><li>State certification</li><li>Two years&#39; classroom experience</li></ul>${"<p>We value every learner.</p>".repeat(8)}`;
+    const f = extractJob({ jsonLd: [posting({ title: "Grade 3 Teacher", hiringOrganization: { name: "Lakeside Schools" }, description: body })], mainText: "Menu Home Jobs Footer" });
+    expect(f.descriptionSource).toBe("posting");
+    expect(f.description.startsWith("Lakeside Schools seeks a Grade 3 teacher.\n- State certification\n- Two years' classroom experience\n")).toBe(true);
+    expect(f.description).not.toMatch(/[<>]/);
+  });
+  it("a short teaser description loses to the page text, and a selection beats both", () => {
+    const ld = [posting({ title: "Cashier", hiringOrganization: { name: "Corner Market" }, description: "Join us!" })];
+    expect(extractJob({ jsonLd: ld, mainText: "Full page text" })).toMatchObject({ descriptionSource: "page", description: "Full page text" });
+    expect("Join us!".length).toBeLessThan(MIN_POSTING_DESCRIPTION);
+    const long = [posting({ title: "Cashier", hiringOrganization: { name: "Corner Market" }, description: "x".repeat(300) })];
+    expect(extractJob({ jsonLd: long, selection: "Just this", mainText: "page" })).toMatchObject({ descriptionSource: "selection", description: "Just this" });
+  });
+  it("escaped HTML in a description is read as HTML", () => {
+    expect(postingText("&lt;p&gt;Lift 25 lb&lt;/p&gt;&lt;p&gt;Weekends&lt;/p&gt;")).toBe("Lift 25 lb\nWeekends");
+  });
+  it("an unsupported page gives its link and blanks, never an error", () => {
+    expect(extractJob({ url: "https://intranet.example/jobs?id=9", title: "Openings | Our Clinic", jsonLd: ["{broken"], mainText: "" }))
+      .toMatchObject({ url: "https://intranet.example/jobs?id=9", company: "", role: "", location: "", employmentType: "", description: "" });
+    expect(extractJob({ url: "https://x.example/" })).toMatchObject({ url: "https://x.example/", company: "", description: "" });
   });
 });
 
@@ -158,7 +204,7 @@ describe("popup answers", () => {
   it("follow-ups resend exactly what the first press sent, and the card is locked while a request runs", () => {
     expect(popup).toMatch(/update_existing_description: \{ id: data\.row\.id, description_version: data\.description_version \} \}, c\)/);
     expect(popup).toMatch(/confirm_replace_reminder: \{ id: data\.existing\.id, due_date: data\.existing\.due_date \?\? null \}, expected_to_apply_id: data\.to_apply_id \}, c\)/);
-    expect(popup).toMatch(/"company", "role", "url", "description", "reminder", "pickItem", "existingItem"\]\) \$\(id\)\.disabled = busy/);
+    expect(popup).toMatch(/"company", "role", "url", "location", "employmentType", "description", "reminder", "pickItem", "existingItem"\]\) \$\(id\)\.disabled = busy/);
   });
   it("Keep current reminder saves the job without touching the reminder", () => {
     expect(popup).toMatch(/label: "Keep current reminder", run: \(\) => save\(action, \{ expected_to_apply_id: data\.to_apply_id \}, \{ \.\.\.c, reminder_date: null \}\)/);

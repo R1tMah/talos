@@ -8,7 +8,7 @@ const { rpc, announceWrite, dataChanged } = vi.hoisted(() => ({ rpc: vi.fn(), an
 vi.mock("@/utils/supabase/client", () => ({ createClient: () => ({ rpc }) }));
 vi.mock("@/lib/undo", () => ({ announceWrite, dataChanged }));
 
-import { jobLink } from "@/lib/jobLink";
+import { captureLink } from "@/lib/capture/captureLink";
 import { jobWrites } from "@/lib/jobWrites";
 import { jobsApi, type NewJob } from "@/lib/jobsApi";
 import type { JobDetails } from "@/lib/jobDetails";
@@ -17,19 +17,19 @@ import { tailorHref } from "@/lib/tailorHref";
 import { linkHost } from "@/lib/linkHost";
 import { fillPrompt, PROMPT_NOTE } from "@/lib/resume";
 
-describe("jobLink", () => {
+describe("captureLink", () => {
   it("keeps a web address, trimmed", () => {
-    expect(jobLink("  https://www.mongodb.com/careers/jobs/123?gh_jid=1 ")).toEqual({ url: "https://www.mongodb.com/careers/jobs/123?gh_jid=1" });
-    expect(jobLink("http://x.io/a")).toEqual({ url: "http://x.io/a" });
+    expect(captureLink("  https://www.mongodb.com/careers/jobs/123?gh_jid=1 ")).toEqual({ url: "https://www.mongodb.com/careers/jobs/123?gh_jid=1" });
+    expect(captureLink("http://x.io/a")).toEqual({ url: "http://x.io/a" });
   });
   it("puts https:// in front of a bare address", () => {
-    expect(jobLink("jobs.lever.co/acme/1")).toEqual({ url: "https://jobs.lever.co/acme/1" });
+    expect(captureLink("jobs.lever.co/acme/1")).toEqual({ url: "https://jobs.lever.co/acme/1" });
   });
-  it("blank is no link", () => expect(jobLink("   ")).toEqual({ url: "" }));
+  it("blank is no link", () => expect(captureLink("   ")).toEqual({ url: "" }));
   it("refuses what isn't a web address", () => {
-    for (const t of ["mongodb", "ftp://x.com/a", "javascript:alert(1)", "https://", "two words.com"]) expect(jobLink(t)).toHaveProperty("error");
+    for (const t of ["mongodb", "ftp://x.com/a", "javascript:alert(1)", "https://", "two words.com"]) expect(captureLink(t)).toHaveProperty("error");
   });
-  it("refuses one the database would", () => expect(jobLink(`https://x.com/${"a".repeat(2040)}`)).toHaveProperty("error"));
+  it("refuses one the database would", () => expect(captureLink(`https://x.com/${"a".repeat(2040)}`)).toHaveProperty("error"));
 });
 
 describe("hrefs", () => {

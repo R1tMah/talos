@@ -4,19 +4,21 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { appliedStatus } from "@/lib/applicationStatuses";
+import { findCaptureDuplicates, type DuplicateMatch } from "@/lib/capture/findCaptureDuplicates";
+import { loadDuplicateCandidates } from "@/lib/capture/loadDuplicateCandidates";
+import { newOpportunityOf } from "@/lib/capture/newOpportunityOf";
+import { normalizeCapture } from "@/lib/capture/normalizeCapture";
 import { logicalToday } from "@/lib/date";
 import { jobHref } from "@/lib/jobHref";
-import { jobLink } from "@/lib/jobLink";
 import { liveNames } from "@/lib/ownerLists";
 import { addOpportunity } from "@/lib/recruiting/addOpportunity";
 import { EMPLOYMENT_TYPES } from "@/lib/recruiting/EMPLOYMENT_TYPES";
-import { findDuplicateOpportunities, type DuplicateMatch } from "@/lib/recruiting/findDuplicateOpportunities";
 import { hasResumeTemplates } from "@/lib/recruiting/hasResumeTemplates";
 import { leftoverText } from "@/lib/recruiting/leftoverText";
-import { loadDuplicateCandidates } from "@/lib/recruiting/loadDuplicateCandidates";
 import { tailorHref } from "@/lib/tailorHref";
 import { showToast } from "@/lib/undo";
 import { useOwnerList } from "@/lib/useOwnerList";
+import { createClient } from "@/utils/supabase/client";
 import { Sheet } from "./FormSheet";
 import styles from "./NewJobSheet.module.css";
 
@@ -27,9 +29,9 @@ type Check = { matches: DuplicateMatch[]; tailor: boolean } | { failed: true; ta
  * and under More details the job description, location, employment type and a note, are
  * optional. Not applied yet, it's a to-apply item, which becomes an application when marked
  * applied; with "Already applied" on, it's an application at once, with its date and status.
- * Before saving it looks for the same organization and role, or the same link, among live
- * applications and to-apply items, and asks. Save and tailor shows only once there's a base
- * resume to tailor from.
+ * Before saving it looks for the same link (an exact match) or the same organization and role (a
+ * possible one) among live applications and to-apply items, and asks (capture contract §3).
+ * Save and tailor shows only once there's a base resume to tailor from.
  */
 export function NewJobSheet({ prefill, onClose }: { prefill?: { company?: string; position?: string }; onClose: () => void }) {
   const router = useRouter();
@@ -74,27 +76,23 @@ export function NewJobSheet({ prefill, onClose }: { prefill?: { company?: string
 
   const save = async (tailor: boolean, anyway = false) => {
     if (busy) return;
-    if (!company.trim()) return setError({ text: "Organization is required." });
-    if (!position.trim()) return setError({ text: "Role is required." });
+    const n = normalizeCapture({ employer: company, role: position, url: link, description: jd, location, employmentType }, "manual");
+    if (!n.ok) return setError({ text: n.error });
     if (applied && !date) return setError({ text: "Date applied is required." });
-    const url = jobLink(link);
-    if ("error" in url) return setError({ text: url.error });
+    const capture = n.capture;
     setError(null);
     setBusy(true);
 
     if (!anyway) {
-      const rows = await loadDuplicateCandidates();
-      const matches = rows && findDuplicateOpportunities({ organization: company, role: position, link: url.url }, rows);
+      const rows = await loadDuplicateCandidates(createClient());
+      const matches = rows && findCaptureDuplicates(capture, rows);
       if (!matches || matches.length) {
         setBusy(false);
         return setCheck(matches ? { matches, tailor } : { failed: true, tailor });
       }
     }
 
-    const r = await addOpportunity({
-      company: company.trim(), position: position.trim(), link: url.url, jobDescription: jd,
-      date: applied ? date : logicalToday(), applied, status, notes, location, employmentType,
-    });
+    const r = await addOpportunity(newOpportunityOf(capture, { applied, date: applied ? date : logicalToday(), status, notes }));
     setBusy(false);
     if (r.status === "saved") {
       onClose();
@@ -123,7 +121,7 @@ export function NewJobSheet({ prefill, onClose }: { prefill?: { company?: string
   const options = liveNames(statuses);
   return (
     <Sheet title="Add opportunity" onClose={onClose}>
-      {/* noValidate: jobLink, not the browser, checks the link, so a bare "jobs.example.com/…" is fine. */}
+      {/* noValidate: captureLink, not the browser, checks the link, so a bare "jobs.example.com/…" is fine. */}
       <form noValidate onSubmit={(e) => (e.preventDefault(), save(false))}>
         <div className="form">
           <label className="field full">
@@ -213,7 +211,11 @@ export function NewJobSheet({ prefill, onClose }: { prefill?: { company?: string
             ) : (
               <>
                 <p ref={checkHead} tabIndex={-1} className={styles.checkHead}>
-                  {onToApplyList ? "This is already on your to-apply list." : "You may already have this."}
+                  {onToApplyList
+                    ? "This is already on your to-apply list."
+                    : check.matches[0]?.strength === "exact"
+                      ? "You already have a job with this link."
+                      : "You may already have this."}
                 </p>
                 <ul className={styles.matches}>
                   {check.matches.slice(0, 3).map((m) => (
@@ -223,7 +225,7 @@ export function NewJobSheet({ prefill, onClose }: { prefill?: { company?: string
                       </span>
                       <span className="muted">
                         {m.kind === "application" ? "Applied" : "To apply"}
-                        {m.sameLink ? " · same link" : ""}
+                        {m.sameLink ? " · same link" : " · same organization and role"}
                       </span>
                       <Link href={jobHref(m)} onClick={onClose}>
                         Open it

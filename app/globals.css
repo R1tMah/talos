@@ -6681,9 +6681,21 @@ html.staging {
 }
 
 /* A group of more than four: one button naming the current tracker, opening a sheet of them all. */
+/* Looks like the pill switch it replaces: the .seg track, the current option as its pressed pill. */
 .group-switch-button {
+  display: flex;
   width: 100%;
-  justify-content: space-between;
+}
+.group-switch-current {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 34px;
+  padding: 0 var(--s-3);
+  border-radius: 9px;
+  background: var(--surface-3);
+  color: var(--text);
   font-size: var(--t-sm);
   font-weight: 500;
 }
@@ -6710,15 +6722,18 @@ html.staging {
   width: 100%;
   min-height: var(--tap);
   padding: 0 var(--s-3);
-  border-radius: var(--r-md);
-  color: var(--text);
-  font-size: var(--t-md);
+  border-radius: 9px;
+  color: var(--text-2);
+  font-size: var(--t-sm);
+  font-weight: 500;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 .group-switch-option:is(:hover, :focus-visible) {
   background: var(--surface-2);
 }
 .group-switch-option[aria-checked="true"] {
-  background: var(--accent-soft);
+  background: var(--surface-3);
+  color: var(--text);
 }
 .group-switch-icon,
 .group-switch-tick {
@@ -6729,5 +6744,5 @@ html.staging {
   color: var(--text-2);
 }
 .group-switch-option[aria-checked="true"] :is(.group-switch-icon, .group-switch-tick) {
-  color: var(--accent);
+  color: var(--text);
 }

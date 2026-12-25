@@ -17,14 +17,16 @@ export function GroupSwitchPicker({ options, value, onChange }: {
     <>
       <button
         type="button"
-        className="btn group-switch-button"
+        className="seg group-switch-button"
         aria-haspopup="dialog"
         aria-label={`Switch tracker, currently ${current?.label ?? value}`}
         data-no-swipe=""
         onClick={() => setOpen(true)}
       >
-        <span className="group-switch-label">{current?.label ?? value}</span>
-        <span aria-hidden="true">▾</span>
+        <span className="group-switch-current">
+          <span className="group-switch-label">{current?.label ?? value}</span>
+          <span aria-hidden="true">▾</span>
+        </span>
       </button>
       {open && (
         // Portalled: SwipeNav transforms the page while swiping, which would carry a fixed sheet with it.

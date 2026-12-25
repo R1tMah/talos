@@ -4,6 +4,8 @@
 //   DEMO_PASSWORD=... npm run demo-seed -- --reset            wipe the demo user's rows and reseed
 //   DEMO_PASSWORD=... npm run demo-seed -- --staging          the same on staging (.env.staging.local)
 //   npm run demo-seed -- --staging --owner [--reset]          the owner's own staging account
+//   PERSONA_PASSWORD=... npm run demo-seed -- --staging --persona <name|all> [--reset]
+//                                                            9I's test accounts on staging
 //
 // Reads NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY and SUPABASE_SECRET_KEY
 // from .env.local, or with --staging from .env.staging.local alone. DEMO_EMAIL defaults to
@@ -14,6 +16,12 @@
 // --owner signs in as the owner with STAGING_OWNER_PASSWORD and leaves their password alone. It
 // needs --staging and refuses any URL but staging's, so it can't write to prod's owner. Its reset
 // clears only the tables the seed writes, so the owner's switches and onboarding stay.
+//
+// --persona makes 9I's test accounts (scripts/personas/), each 9i-<name>@talos.app with
+// PERSONA_PASSWORD (from the environment or .env.staging.local). Staging only, like --owner. A
+// persona is a real new account: sign-up provisions it, then its rows are written by the app's
+// own write functions, signed in as it, so the actions log and Undo work. --reset deletes the
+// persona's account (files, rows, sign-in) and makes it again; it never touches another account.
 
 import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
@@ -24,6 +32,8 @@ import { resetDemoUser } from "./demo/resetDemoUser.mjs";
 import { seedDemo } from "./demo/seedDemo.mjs";
 import { supabaseAdapter } from "./demo/supabaseAdapter.mjs";
 import { isStagingUrl } from "./lib/staging.mjs";
+import { PERSONAS } from "./personas/PERSONAS.mjs";
+import { seedPersonas } from "./personas/seedPersonas.mjs";
 
 const OWNER_ID = "440421a2-aa8b-4990-875e-f1433dd8be01";
 
@@ -33,12 +43,18 @@ const die = (msg) => {
 };
 
 const args = process.argv.slice(2);
-const unknown = args.filter((a) => !["--reset", "--staging", "--owner"].includes(a));
-if (unknown.length) die(`Unknown argument ${unknown.join(" ")}. Use --reset, --staging, --owner.`);
+const personaAt = args.indexOf("--persona");
+const personaName = personaAt === -1 ? null : args[personaAt + 1];
+const unknown = args.filter((a, i) => !["--reset", "--staging", "--owner", "--persona"].includes(a) && !(personaAt !== -1 && i === personaAt + 1));
+if (unknown.length) die(`Unknown argument ${unknown.join(" ")}. Use --reset, --staging, --owner, --persona <name|all>.`);
 const reset = args.includes("--reset");
 const staging = args.includes("--staging");
 const asOwner = args.includes("--owner");
 if (asOwner && !staging) die("--owner seeds the owner's staging account, so it needs --staging. It never writes to prod's owner.");
+const names = PERSONAS.map((p) => p.name);
+if (personaAt !== -1 && !names.includes(personaName) && personaName !== "all") die(`--persona takes one of ${names.join(", ")}, or all.`);
+if (personaName && !staging) die("--persona makes test accounts on staging, so it needs --staging. It never writes to prod.");
+if (personaName && asOwner) die("--persona and --owner seed different accounts: use one.");
 
 let env = process.env;
 if (staging) {
@@ -52,6 +68,7 @@ if (staging) {
   if (existsSync(file)) process.loadEnvFile(file);
 }
 const url = env.NEXT_PUBLIC_SUPABASE_URL;
+const session = { auth: { persistSession: false, autoRefreshToken: false } };
 const publishable = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const secret = env.SUPABASE_SECRET_KEY;
 const email = (process.env.DEMO_EMAIL || "demo@talos.app").trim().toLowerCase();
@@ -59,11 +76,25 @@ const password = asOwner ? env.STAGING_OWNER_PASSWORD : process.env.DEMO_PASSWOR
 
 if (!url || !publishable || !secret) die(`Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY and SUPABASE_SECRET_KEY (in ${staging ? ".env.staging.local" : ".env.local"}).`);
 if (staging && !isStagingUrl(url)) die(`--staging, but .env.staging.local's URL (${url}) isn't the staging project's. Stopping before anything is written.`);
+
+if (personaName) {
+  const personaPassword = process.env.PERSONA_PASSWORD || env.PERSONA_PASSWORD;
+  if (!personaPassword || personaPassword.length < 8) die("Set PERSONA_PASSWORD (8+ characters), in the environment or .env.staging.local: every persona's sign-in password.");
+  const personas = personaName === "all" ? PERSONAS : PERSONAS.filter((p) => p.name === personaName);
+  console.log(`Target: STAGING (${new URL(url).hostname}), persona${personas.length > 1 ? "s" : ""} ${personas.map((p) => p.name).join(", ")}.`);
+  try {
+    const done = await seedPersonas({ admin: createClient(url, secret, session), url, publishable, personas, reset, password: personaPassword, log: console.log });
+    console.log("\nSign in on talos-staging with PERSONA_PASSWORD as:");
+    for (const { persona, email } of done) console.log(`  ${email.padEnd(24)} ${persona.test}`);
+  } catch (e) {
+    die(e.message);
+  }
+  process.exit(0);
+}
 console.log(`Target: ${staging ? "STAGING" : "PROD"} (${new URL(url).hostname}), ${asOwner ? "the owner's account" : email}.`);
 if (asOwner && !password) die("Set STAGING_OWNER_PASSWORD in .env.staging.local: the owner's staging sign-in.");
 if (!asOwner && (!password || password.length < 8)) die("Set DEMO_PASSWORD (8+ characters): the demo account's sign-in password.");
 
-const session = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(url, secret, session);
 
 async function findUser() {

@@ -152,11 +152,11 @@ describe("matchStatusQuery", () => {
     model.reset();
     model.toolCalls({
       name: "add_application",
-      input: { company: "Stripe", position: null, applied_days_ago: null, status: null, confidence: 0.95 },
+      input: { company: "Stripe", position: "Data Analyst", applied_days_ago: null, status: null, confidence: 0.95 },
     });
     const f3 = fakeDb();
     const p3 = proposals();
-    const appRes = await run(ctxFor("applied to Stripe this week", f3.db), 0.85, p3.propose);
+    const appRes = await run(ctxFor("applied to Stripe for Data Analyst this week", f3.db), 0.85, p3.propose);
     expect(appRes.route).toBe("model");
     expect(appRes.cards[0]).toMatchObject({ kind: "saved" });
 

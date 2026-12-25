@@ -182,7 +182,7 @@ function model(seed: Record<string, Row[]> = {}, { owner = true } = {}) {
         if (m) {
           const v = (r[m[2]] as Row | null)?.[m[3]];
           o[m[1]] = v == null ? null : String(v);
-        } else o[c] = copy(r[c]);
+        } else o[c] = r[c] === undefined ? null : copy(r[c]); // a column the seed row left out reads as null, as in Postgres
       }
       return o;
     };
@@ -200,6 +200,7 @@ function model(seed: Record<string, Row[]> = {}, { owner = true } = {}) {
       ilike: (c: string, p: string) => chain((xs) => xs.filter((r) => ilike(r[c], p))),
       gte: (c: string, v: string) => chain((xs) => xs.filter((r) => r[c] != null && String(r[c]) >= v)),
       lte: (c: string, v: string) => chain((xs) => xs.filter((r) => r[c] != null && String(r[c]) <= v)),
+      gt: (c: string, v: string) => chain((xs) => xs.filter((r) => r[c] != null && String(r[c]) > v)),
       // Each order() adds a key after the ones before it, as PostgREST reads them.
       order: (c: string, o?: { ascending?: boolean }) => {
         orders.push([c, o?.ascending === false ? -1 : 1]);
@@ -554,6 +555,27 @@ describe("add_application", () => {
     expect(m.writes()).toEqual([]);
     receipt(await run(m, "add_application", { company: "Stripe", ...yes(o), source_text: "applied to Stripe" }));
     expect(m.live("applications")).toHaveLength(2);
+  });
+
+  it("9G-04: the same employer and role on any earlier day is a possible duplicate the owner decides on; it names the match and is never merged", async () => {
+    const m = model({ applications: [{ ...stripeApp, company: "stripe ", position: "Software  Engineer", applied_date: "2026-06-01", status: "Rejected" }] });
+    const text = "applied to Stripe for Software Engineer";
+    const o = await run(m, "add_application", { company: "Stripe", position: "Software Engineer", source_text: text });
+    expect(o).toMatchObject({ status: "needs_input" });
+    expect((o as { question: string }).question).toContain("stripe  Software  Engineer is already in Applications (Rejected, applied Jun 1)");
+    expect(m.writes()).toEqual([]);
+    const r = receipt(await run(m, "add_application", { company: "Stripe", position: "Software Engineer", ...yes(o), source_text: text }));
+    expect(r.possible_duplicate_of).toEqual([STRIPE_APP]);
+    expect(m.live("applications")).toHaveLength(2);
+    // A different role at the same employer is no question.
+    receipt(await run(model({ applications: [stripeApp] }), "add_application", { company: "Stripe", position: "Recruiter", source_text: "applied to Stripe for Recruiter" }));
+  });
+
+  it("9G-04: an employer or role over the contract's 300 characters is refused, nothing saved", async () => {
+    const m = model();
+    const long = "A".repeat(301);
+    expect(await run(m, "add_application", { company: long, source_text: `applied to ${long}` })).toMatchObject({ status: "refused", code: "bad_input" });
+    expect(m.writes()).toEqual([]);
   });
 
   it("applied_date: a past day within a year is echoed in the receipt; a future or bad one is refused", async () => {
@@ -954,7 +976,7 @@ describe("review round 3 fixes", () => {
     const o = await run(m, "add_application", { company: "Stripe", position: "Infrastructure", source_text: "applied to Stripe for Infrastructure" });
     expect(o.status).toBe("needs_input");
     if (o.status === "needs_input") {
-      expect(o.question).toContain("already logged");
+      expect(o.question).toContain("already in Applications");
       expect(o.question).toContain("Stripe ML");
     }
     const lc = model({ lc_catalog: CATALOG });

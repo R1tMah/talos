@@ -13,17 +13,22 @@ import { fmtDay } from "@/lib/date";
 import { loadOwnerList } from "@/lib/loadOwnerList";
 import { liveNames, type ListRow } from "@/lib/ownerLists";
 import {
-  applyReminder, companyApps, DEFAULT_POSITION, roleMatches, saveApplication, saveCallback,
+  applyReminder, companyApps, roleMatches, saveApplication, saveCallback,
   writeApplicationUpdate, type AppRow,
 } from "@/lib/agent/tools";
 import { ask, CONFIRM_TOKEN_PROP, confirmGate, dateConflict, dayArg, dayLabel, idArg, isOutcome, likePattern, noChange, sameName, NO_SOURCE, ownerDay, ownWords, refused, sourceText, str } from "./args";
 import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
+import { normalizeCapture } from "@/lib/capture/normalizeCapture";
+import { readCaptureDuplicates } from "@/lib/capture/readCaptureDuplicates";
 
 export const ADD_APPLICATION_TOOL = "mcp:add_application";
 export const UPDATE_APPLICATION_TOOL = "mcp:update_application_status";
 export const LOG_CALLBACK_TOOL = "mcp:log_callback";
 
 const KINDS = ["OA", "Interview", "Recruiter"] as const;
+// The role saved when the owner names none. Kept for existing connector clients until the owner
+// decides (9G-04, .builder/progress.md); TALOS chat asks instead.
+const DEFAULT_POSITION = "SWE";
 const APP_COLS = "id, company, position, applied_date, status, resume_name, created_at, deleted_at";
 
 const notInText = (what: string, v: string) =>
@@ -71,7 +76,7 @@ const addApplication: ConnectorTool = {
   title: "Add job application",
   description:
     "Record a job application the owner has already sent ('applied to Stripe for SWE today'). Not for one they plan to send: that's a to-apply reminder. " +
-    "company and position as the owner wrote them (position defaults to SWE, status to Applied, as in TALOS chat). " +
+    "company and position as the owner wrote them (position defaults to SWE when they name none; status defaults to Applied). " +
     "applied_date only when they named a day: turn 'yesterday' into YYYY-MM-DD by the 4am logical day; leave out for today. " +
     "If the company and role are on the to-apply list, that entry is checked off. " +
     "source_text is every message the owner sent about it, exactly as written. Returns saved (with a receipt), needs_input (ask its question; " +
@@ -100,6 +105,9 @@ const addApplication: ConnectorTool = {
     if (!ownWords(company, text)) return notInText("company", company);
     const position = str(input.position) ?? DEFAULT_POSITION;
     if (str(input.position) && !ownWords(position, text)) return notInText("position", position);
+    // The capture contract's rules (blank, 300 characters), the same as every other path.
+    const capture = normalizeCapture({ employer: company, role: position }, "mcp");
+    if (!capture.ok) return refused(`${capture.error} Nothing was saved.`, "bad_input");
     const statuses = await statusesOf(db);
     const applied = appliedStatus(statuses);
     const status = statusArg(input.status, text, statuses) ?? applied;
@@ -115,11 +123,20 @@ const addApplication: ConnectorTool = {
     // question, recomputed on every call; its token, tied to the duplicate and the entries it
     // closes, is the only yes to it.
     const questions: string[] = [];
-    // Several applications at one company are normal; only the same role on the same day looks like a double entry (chat's warning).
-    const apps = await companyApps(db, likePattern(company));
-    if (apps.error) throw new Error("couldn't read applications");
-    const same = (apps.data ?? []).find((a) => sameName(a.company, company) && sameName(a.position, position) && a.applied_date === date);
-    if (same) questions.push(`${same.company} ${same.position} is already logged as applied on ${fmtDay(date)}; this adds a second one.`);
+    // Contract §3: the same employer and role in Applications, on any day, may be the same job, so the
+    // owner decides. A to-apply match isn't one: it's the entry checked off below.
+    const found = await readCaptureDuplicates(db, capture.capture);
+    if (!found) throw new Error("couldn't read applications");
+    const dupIds = found.filter((m) => m.kind === "application").map((m) => m.id);
+    const dups = dupIds.length ? await db.from("applications").select(APP_COLS).in("id", dupIds) : null;
+    if (dups?.error) throw new Error("couldn't read applications");
+    const same = [...(dups?.data ?? [])].sort((a, b) => String(b.applied_date).localeCompare(String(a.applied_date)));
+    if (same.length) {
+      questions.push(
+        `${same.map((a) => `${a.company} ${a.position} is already in Applications (${a.status}, applied ${fmtDay(a.applied_date)})`).join("; ")}; ` +
+          `this adds a second one.`,
+      );
+    }
 
     // The company's open to-apply entries. Same role and Applied: check that entry off instead of
     // adding a second row (chat's rule, through apply_application_reminder).
@@ -144,7 +161,7 @@ const addApplication: ConnectorTool = {
     if (questions.length && reminder) questions.push(`It checks off "apply to ${reminder.company} ${reminder.position}" on the to-apply list.`);
     const checkOff = reminder ? `It checks off "apply to ${reminder.company} ${reminder.position}" on the to-apply list. ` : "";
     const gate = confirmGate(input, "add_application", questions.length ? `${questions.join(" ")} Save ${company} ${position} anyway?` : null, {
-      company, position, date, status, duplicate: same?.id ?? null, checks_off: reminder?.id ?? null, closes: closes.map((r) => r.id).sort(),
+      company, position, date, status, duplicate: same[0]?.id ?? null, duplicates: same.map((a) => a.id).sort(), checks_off: reminder?.id ?? null, closes: closes.map((r) => r.id).sort(),
     }, `${checkOff}Save ${company} ${position} (${status}), applied ${dayLabel(date)}?`);
     if (gate) return gate;
 
@@ -174,6 +191,7 @@ const addApplication: ConnectorTool = {
         status: String(row.status),
         applied_date: day,
         checked_off_reminder: checkedOff ? reminder!.id : null,
+        possible_duplicate_of: same.map((a) => String(a.id)),
       },
     };
   },

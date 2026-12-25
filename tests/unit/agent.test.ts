@@ -261,14 +261,61 @@ describe("7. Applications", () => {
   const app = (company: string, extra: Record<string, unknown> = {}) =>
     call("add_application", { company, position: null, applied_days_ago: null, status: null, confidence: 0.95, ...extra });
 
-  it('#54 "applied to Stripe" defaults to SWE, Applied and today and saves, without asking for a resume name', async () => {
-    model.toolCalls(app("Stripe"));
-    const r = await send("applied to Stripe");
+  it('#54 "applied to Stripe for Data Analyst" defaults to Applied and today and saves, without asking for a resume name', async () => {
+    model.toolCalls(app("Stripe", { position: "Data Analyst" }));
+    const r = await send("applied to Stripe for Data Analyst");
     expect(kinds(r.cards)).toEqual(["saved"]);
     const [w] = r.writes();
     expect(w.fn).toBe("save_application");
-    expect(w.args).toMatchObject({ p_company: "Stripe", p_position: "SWE", p_status: "Applied", p_applied_date: TODAY });
+    expect(w.args).toMatchObject({ p_company: "Stripe", p_position: "Data Analyst", p_status: "Applied", p_applied_date: TODAY });
     expect(w.args).not.toHaveProperty("p_resume_name");
+  });
+
+  it('9G-04: "applied to City Hospital" with no role asks for the role on the card; no profession is assumed', async () => {
+    model.toolCalls(app("City Hospital"));
+    const r = await send("applied to City Hospital");
+    expect(kinds(r.cards)).toEqual(["missing"]);
+    expect((r.cards[0] as Extract<ChatCard, { kind: "missing" }>).missing.map((m) => [m.name, m.label])).toEqual([["position", "Role"]]);
+    expect(r.writes()).toEqual([]);
+    model.toolCalls(call("plan_application", { company: "City Hospital", position: null, confidence: 0.95 }));
+    const p = await send("apply to City Hospital");
+    expect(kinds(p.cards)).toEqual(["missing"]);
+    expect(p.writes()).toEqual([]);
+  });
+
+  it("9G-04: the same employer and role already in Applications (any day, NFKC/case/spaces) is a warning to tap through, never merged", async () => {
+    model.toolCalls(app("roblox", { position: " swe " }));
+    const r = await send("applied to roblox for swe");
+    expect(kinds(r.cards)).toEqual(["warning"]);
+    expect((r.cards[0] as Extract<ChatCard, { kind: "warning" }>).detail).toBe("You may already have this one in Applications: Roblox · SWE. Save another?");
+    expect(r.writes()).toEqual([]);
+    // A different role at the same employer saves without a question.
+    model.toolCalls(app("Google", { position: "Product Manager" }));
+    expect(kinds((await send("applied to Google for Product Manager")).cards)).toEqual(["saved"]);
+  });
+
+  it("9G-04: a job on the to-apply list is checked off, not flagged as a duplicate", async () => {
+    const rem = { id: "rem-1", company: "Lincoln High", position: "Math Teacher", posting_url: null, application_id: null, deleted_at: null };
+    model.toolCalls(app("Lincoln High", { position: "Math Teacher" }));
+    const r = await send("applied to Lincoln High for Math Teacher", { tables: { application_reminders: [rem], open_application_reminders: [rem] } });
+    expect(kinds(r.cards)).toEqual(["saved"]);
+    expect(r.writes().map((w) => w.fn)).toEqual(["apply_application_reminder"]);
+  });
+
+  it("9G-04: plan_application flags a job already on the to-apply list", async () => {
+    const rem = { id: "rem-1", company: "Lincoln High", position: "Math Teacher", posting_url: null, application_id: null, deleted_at: null };
+    model.toolCalls(call("plan_application", { company: "lincoln high", position: "math teacher", confidence: 0.95 }));
+    const r = await send("apply to lincoln high for math teacher", { tables: { application_reminders: [rem] } });
+    expect(kinds(r.cards)).toEqual(["warning"]);
+    expect((r.cards[0] as Extract<ChatCard, { kind: "warning" }>).detail).toBe("Already on your to-apply list: Lincoln High · Math Teacher.");
+    expect(r.writes()).toEqual([]);
+  });
+
+  it("9G-04: an organization over 300 characters fails the capture contract's check", async () => {
+    model.toolCalls(app("A".repeat(301), { position: "Clerk" }));
+    const r = await send(`applied to ${"A".repeat(301)} for Clerk`);
+    expect(r.cards[0]).toMatchObject({ kind: "failed", detail: "Organization must be 300 characters or fewer." });
+    expect(r.writes()).toEqual([]);
   });
 
   it("a day the owner names wins over today", async () => {
@@ -281,14 +328,15 @@ describe("7. Applications", () => {
   it("a role or status the owner names wins over the defaults", async () => {
     const check = (input: Record<string, unknown>) =>
       TOOLS.add_application.check!({ company: "Stripe", applied_days_ago: 0, confidence: 0.95, position: null, status: null, ...input }, ctxFor("applied to Stripe", fakeDb().db));
-    expect(await check({})).toMatchObject({ resolved: { position: "SWE", status: "Applied" } });
+    expect(await check({})).toMatchObject({ status: "missing", resolved: { position: null, status: "Applied" } });
     expect(await check({ position: "ML Engineer", status: "OA" })).toMatchObject({ resolved: { position: "ML Engineer", status: "OA Stage" } });
   });
 
   it("#55 / #61 filling the fields creates the row; the agent never fills a default", () => {
     const draft = { company: "Stripe", position: null, applied_date: null, status: null };
-    expect(TOOLS.add_application.fill!(draft, {})).toBe("Fill in position, date and status.");
-    expect(TOOLS.add_application.fill!(draft, { position: "SWE", applied_date: "2026-10-11" })).toBe("Fill in position, date and status.");
+    expect(TOOLS.add_application.fill!(draft, {})).toBe("Fill in role, date and status.");
+    expect(TOOLS.add_application.fill!(draft, { position: "SWE", applied_date: "2026-10-11" })).toBe("Fill in role, date and status.");
+    expect(TOOLS.add_application.fill!(draft, { position: "R".repeat(301), applied_date: "2026-10-11", status: "Applied" })).toBe("Role must be 300 characters or fewer.");
     const filled = TOOLS.add_application.fill!(draft, { position: "SWE", applied_date: "2026-10-11", status: "Applied" });
     expect(filled).toMatchObject({ position: "SWE", applied_date: "2026-10-11", status: "Applied" });
   });

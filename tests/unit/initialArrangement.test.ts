@@ -10,6 +10,7 @@ import { groupCardShown } from "../../lib/groupCardShown";
 import { initialArrangement } from "../../lib/onboarding/initialArrangement";
 import { startingPicks } from "../../lib/onboarding/startingPicks";
 import { pickDraftTrackers } from "../../lib/pickDraftTrackers";
+import { restoreDraftTab } from "../../lib/restoreDraftTab";
 import { reorderDashboardSection } from "../../lib/reorderDashboardSection";
 import { sectionsWith } from "../../lib/sectionsWith";
 import { seedPlan } from "../../lib/seedGroups";
@@ -93,6 +94,31 @@ describe("initialArrangement", () => {
     const recruiting = d.groups.find((g) => g.name === "Recruiting")!;
     expect(recruiting.memberIds).toEqual(expect.arrayContaining(["applications", "resume"]));
     expect(groupCardShown("resume", new Set(d.archived), false)).toBe(true);
+  });
+
+  // Journals counts every journal's entries, so it follows Personal: without Personal life it would
+  // sit on Home at 0 while the Personal card is hidden.
+  const onHome = (d: DashboardDraft) => sectionsWith(d.order, d.groups).main.filter((c) => groupCardShown(c, new Set(d.archived), false));
+
+  it("Weight, Nutrition and Career without Personal life: no Journals card on Home", () => {
+    const d = arranged(["weight", "nutrition", ...startingPicks([], ["job"])]);
+    expect(d.archived).toContain("personal");
+    expect(groupCardShown("journal-all", new Set(d.archived), false)).toBe(false);
+    expect(onHome(d)).not.toContain("journal-all");
+  });
+
+  it("Personal life picked: the Journals card is on Home", () => {
+    const d = arranged(["weight", "nutrition", ...startingPicks([], ["journal"])]);
+    expect(groupCardShown("journal-all", new Set(d.archived), false)).toBe(true);
+    expect(onHome(d)).toContain("journal-all");
+  });
+
+  it("restoring Personal brings the Journals card back", () => {
+    const hidden = arranged(["weight", "nutrition", ...startingPicks([], ["job"])]);
+    expect(onHome(hidden)).not.toContain("journal-all");
+    const restored = restoreDraftTab(hidden, "personal", "stay");
+    expect(restored.archived).not.toContain("personal");
+    expect(onHome(restored)).toContain("journal-all");
   });
 
   it("many trackers across areas: the other seeded groups stay exactly as they are", () => {

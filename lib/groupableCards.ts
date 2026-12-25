@@ -7,7 +7,8 @@ import type { TabKey } from "./tabs";
  * StatCards all name cards by `id`. `tab` is the archive switch behind it (several cards can share
  * one, e.g. all three Nutrition cards), `feature` the owner-only switch it needs, and `ownerOnly`
  * a card only the owner has. `follows` is the tracker a card without one of its own shows with:
- * Preparation, Contacts and Resume (Documents included) are for applying, so they're on Home only while Applications is. Custom journals are cards too, but there is one per journal, so they
+ * Preparation, Contacts and Resume (Documents included) are for applying, so they're on Home only while Applications is,
+ * and Journals (every journal's entries) only while Personal is: a custom journal keeps its own card. Custom journals are cards too, but there is one per journal, so they
  * aren't listed here (lib/customJournalCard.ts). Seasons and Finances aren't cards that group.
  */
 export interface TrackerCard {
@@ -39,7 +40,7 @@ export const GROUPABLE_CARDS = [
   { id: "behavioral", icon: "star", title: "Behavioral", tab: "behavioral", ownerOnly: true, href: "/tabs/behavioral" },
   { id: "contacts", icon: "list", title: "Contacts", follows: "applications", href: "/tabs/contacts" },
   { id: "resume", icon: "list", title: "Resume", follows: "applications", href: "/tabs/resume" },
-  { id: "journal-all", icon: "book", title: "Journals", href: "/tabs/journals" },
+  { id: "journal-all", icon: "book", title: "Journals", follows: "personal", href: "/tabs/journals" },
   { id: "personal", icon: "book", title: "Personal", tab: "personal", href: "/tabs/personal" },
   { id: "experiences", icon: "star", title: "Recommendations", tab: "experiences", href: "/tabs/experiences" },
   { id: "experiences-done", icon: "star", title: "Experiences", tab: "experiences", href: "/tabs/experiences/done" },

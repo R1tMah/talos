@@ -60,7 +60,7 @@
 }
 
 .fileOpen {
-  flex: 1 1 12rem;
+  flex: 1 1 9rem;
   min-width: 0;
   display: flex;
   flex-direction: column;

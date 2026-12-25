@@ -6522,7 +6522,8 @@ html.staging {
   gap: var(--s-3);
   min-height: 56px;
   padding: var(--s-2) var(--s-4);
-  border-radius: inherit;
+  /* inherit would read the details' shadow slot, not the card, and come out square. */
+  border-radius: calc(var(--r-lg) - 1px);
   cursor: pointer;
   transition: background var(--dur) var(--ease);
 }

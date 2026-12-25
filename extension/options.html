@@ -7,6 +7,9 @@
     <style>
       body { width: auto; max-width: 560px; min-height: 100vh; margin: 0 auto; padding: 24px 16px; }
       h1 { font-size: 22px; margin-bottom: 16px; }
+      fieldset { border: 0; padding: 0; margin: 24px 0 0; display: flex; flex-direction: column; gap: 8px; }
+      legend { font-weight: 600; margin-bottom: 8px; }
+      fieldset label.inline input { flex: none; }
     </style>
   </head>
   <body>
@@ -41,6 +44,15 @@
       </div>
       <p id="status" role="status"></p>
     </form>
+    <fieldset id="resumeWatch">
+      <legend>Attach resumes</legend>
+      <p class="note">After you save a job with the add-on, the next PDF you download within 2 hours can be attached to that job in TALOS as its resume, with Undo in the notification. One PDF per saved job.</p>
+      <label class="inline"><input type="radio" name="resumeWatch" value="off" /> Off</label>
+      <label class="inline"><input type="radio" name="resumeWatch" value="overleaf" /> Overleaf downloads only</label>
+      <label class="inline"><input type="radio" name="resumeWatch" value="any" /> Any PDF download</label>
+      <p class="note">Any PDF download: the add-on fetches the PDF again from the site it came from, without your sign-in there. If that site doesn't allow it, or the PDF was made in the page, nothing is attached and the notification offers to open the job in TALOS, where you can attach it.</p>
+      <p id="resumeStatus" role="status"></p>
+    </fieldset>
     <script type="module" src="options.js"></script>
   </body>
 </html>

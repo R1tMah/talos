@@ -4,6 +4,7 @@ import type { Capture } from "./Capture";
 import type { CaptureSource } from "./CaptureSource";
 import { CAPTURE_LIMITS } from "./CAPTURE_LIMITS";
 import { captureLink } from "./captureLink";
+import { documentRefOf } from "./documentRefOf";
 
 /** What a path hands over before normalizing. Missing fields are blank. */
 export interface RawCapture {
@@ -13,9 +14,11 @@ export interface RawCapture {
   description?: unknown;
   location?: unknown;
   employmentType?: unknown;
+  /** A library version picked for this job (9G-05); none for every path that doesn't offer one. */
+  documentRef?: unknown;
 }
 
-export type CaptureField = "employer" | "role" | "url" | "description" | "location" | "employmentType";
+export type CaptureField = "employer" | "role" | "url" | "description" | "location" | "employmentType" | "documentRef";
 
 export type Normalized = { ok: true; capture: Capture } | { ok: false; field: CaptureField; error: string };
 
@@ -44,5 +47,7 @@ export function normalizeCapture(raw: RawCapture, source: CaptureSource): Normal
   if (location.length > CAPTURE_LIMITS.location) return bad("location", "Location is over 200 characters.");
   const employmentType = text(raw.employmentType).trim();
   if (employmentType.length > CAPTURE_LIMITS.employmentType) return bad("employmentType", "Employment type is over 100 characters.");
-  return { ok: true, capture: { employer, role, url: link.url, description, location, employmentType, source, documentRef: null } };
+  const doc = documentRefOf(raw.documentRef);
+  if (!doc.ok) return bad("documentRef", "That document isn't one from your library.");
+  return { ok: true, capture: { employer, role, url: link.url, description, location, employmentType, source, documentRef: doc.ref } };
 }

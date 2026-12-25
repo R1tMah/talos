@@ -178,3 +178,16 @@
 .fold[open] > summary {
   margin-bottom: var(--s-2);
 }
+
+.jobPick {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--s-3);
+  min-height: var(--tap);
+  cursor: pointer;
+}
+
+.jobPick input {
+  margin-top: 3px;
+  flex-shrink: 0;
+}

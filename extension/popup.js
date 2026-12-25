@@ -1,10 +1,10 @@
 // The popup: reads the active tab once (only because the owner clicked the icon), shows an
 // editable preview, and sends it to TALOS only when a save button is pressed. No analytics,
 // no other calls, and nothing is logged. A saved job is left for background.js, which attaches
-// the next resume PDF downloaded from Overleaf to it.
+// the next resume PDF downloaded to it when Options' "Attach resumes" is on.
 
 import { extractJob, isLinkedIn, isReadablePage, MAX_DESCRIPTION } from "./extract.js";
-import { targetFrom } from "./resumeWatch.js";
+import { resumeMode, resumeNote, targetFrom } from "./resumeWatch.js";
 import { DEFAULT_BASE, normalizeBase, validToken } from "./settings.js";
 
 const $ = (id) => document.getElementById(id);
@@ -153,9 +153,11 @@ function showResult(text, { isError = false, primary = null, secondary = null } 
 const backToCard = { label: "Back", run: () => ((($("result").hidden = true), ($("card").hidden = false))) };
 const what = (row) => `${row.kind === "application" ? "application" : "to-apply item"}: ${row.company}, ${row.role}`;
 
-const RESUME_NOTE = "Your next resume PDF downloaded from Overleaf in the next 2 hours attaches to this job.";
+/** Set in init from Options' "Attach resumes": what happens to the next PDF download. */
+let RESUME_NOTE = "";
+const withNote = (text) => [text, RESUME_NOTE].filter(Boolean).join(" ");
 
-/** The job the next Overleaf resume goes to (background.js). */
+/** The job the next resume PDF goes to (background.js), when Attach resumes is on. */
 const rememberJob = (row) => chrome.storage.local.set({ resumeTarget: targetFrom(row, Date.now()) });
 
 const UNKNOWN = "TALOS didn't answer clearly, so it isn't known whether this was saved. Reload TALOS to check before trying again (a second try will say \"already saved\" if it was).";
@@ -193,7 +195,7 @@ async function save(action, extra = {}, shown = null) {
   switch (data.status) {
     case "unchanged":
       await rememberJob(data.row);
-      return showResult(`Nothing new to add: your to-apply item ${data.row.company}, ${data.row.role} already has this link and description.${data.reminder === "not_set" ? " It already has a different reminder; change it in TALOS." : ""} ${RESUME_NOTE}`, { secondary: { label: "Close", run: () => window.close() } });
+      return showResult(withNote(`Nothing new to add: your to-apply item ${data.row.company}, ${data.row.role} already has this link and description.${data.reminder === "not_set" ? " It already has a different reminder; change it in TALOS." : ""}`), { secondary: { label: "Close", run: () => window.close() } });
     case "saved": {
       const notes = [];
       if (data.description_kept) notes.push("The description already saved on the to-apply item was kept.");
@@ -203,11 +205,11 @@ async function save(action, extra = {}, shown = null) {
       if (data.details === "not_saved") notes.push("The location and employment type weren't saved; add them in TALOS.");
       const head = action === "applied" ? (data.from_to_apply ? "Moved to applied" : "Saved as applied") : c.to_apply_id ? "Saved onto your to-apply item" : "Added to to-apply";
       await rememberJob(data.row);
-      return savedWithUndo(`${head}: ${data.row.company}, ${data.row.role}. ${[...notes, RESUME_NOTE].join(" ")}`, data.action_id);
+      return savedWithUndo(withNote([`${head}: ${data.row.company}, ${data.row.role}.`, ...notes].join(" ")), data.action_id);
     }
     case "updated":
       await rememberJob(data.row);
-      return savedWithUndo(`Description updated on the ${what(data.row)}. ${RESUME_NOTE}`, data.action_id);
+      return savedWithUndo(withNote(`Description updated on the ${what(data.row)}.`), data.action_id);
     case "exists": {
       const offer = c.job_description.trim()
         ? {
@@ -218,7 +220,7 @@ async function save(action, extra = {}, shown = null) {
       const note = data.reminder_not_set ? " The reminder date wasn't set; set it in TALOS." : "";
       await rememberJob(data.row);
       const how = data.match === "exact" ? " (same link)" : data.match === "possible" ? " (same organization and role)" : "";
-      return showResult(`Already saved as an ${what(data.row)}${how}. Nothing new was created.${note} ${RESUME_NOTE}`, { primary: offer, secondary: { label: "Close", run: () => window.close() } });
+      return showResult(withNote(`Already saved as an ${what(data.row)}${how}. Nothing new was created.${note}`), { primary: offer, secondary: { label: "Close", run: () => window.close() } });
     }
     case "confirm_reminder":
       return showResult(`This job already has a reminder for ${data.existing.due_date ?? "no date"}. Replace it with ${c.reminder_date}?`, {
@@ -291,8 +293,9 @@ async function init() {
   $("pickItem").addEventListener("click", toggleExisting);
   $("existingItem").addEventListener("change", usePicked);
 
-  const stored = await chrome.storage.local.get(["base", "token"]);
+  const stored = await chrome.storage.local.get(["base", "token", "resumeWatch"]);
   settings = { base: normalizeBase(stored.base) || DEFAULT_BASE, token: String(stored.token || "").trim() };
+  RESUME_NOTE = resumeNote(resumeMode(stored.resumeWatch));
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const url = (tab && tab.url) || "";

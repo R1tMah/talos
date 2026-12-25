@@ -11,7 +11,13 @@ import { DEFAULT_STATUS_ROWS } from "@/lib/applicationStatuses";
 import type { DuplicateCandidate } from "@/lib/capture/DuplicateCandidate";
 import { findCaptureDuplicates } from "@/lib/capture/findCaptureDuplicates";
 import { newOpportunityOf } from "@/lib/capture/newOpportunityOf";
+import { documentRefLink } from "@/lib/capture/documentRefLink";
 import { normalizeCapture } from "@/lib/capture/normalizeCapture";
+import type { AttachJob } from "@/lib/documents/AttachJob";
+import { linkVersionToJobs } from "@/lib/documents/linkVersionToJobs";
+import type { DocumentWrite } from "@/lib/documents/parseDocumentWrite";
+import { runResumeAttach, resumeTarget } from "@/lib/extension/resume";
+import { resumeEndpoint } from "../../extension/resumeWatch.js";
 import { runCapture, runUndo, saveToApplyArgs, validateCapture } from "@/lib/extension/capture";
 import { guessImportColumns } from "@/lib/guessImportColumns";
 import { importRowArgs } from "@/lib/importRowArgs";
@@ -255,6 +261,66 @@ describe("capture contract: the extension's existing requests", () => {
       status: "exists", row: { kind: "application", id: "a1", company: "Stripe", role: "Software Engineer" },
       has_description: false, description_version: "d41d8cd98f00b204e9800998ecf8427e", match: "possible",
     });
+  });
+});
+
+describe("capture contract: document references (9G-05)", () => {
+  const VERSION = "5e5e5e5e-1111-4222-8333-444455556666";
+  const raw = { employer: "City Hospital", role: "Registered Nurse" };
+
+  it("no path that doesn't offer one carries a reference; a library version is kept, checked by shape only", () => {
+    for (const src of ["manual", "csv", "extension", "chat", "mcp", "inbox"] as const) {
+      const n = normalizeCapture(raw, src);
+      expect(n.ok && n.capture.documentRef).toBeNull();
+    }
+    const n = normalizeCapture({ ...raw, documentRef: { kind: "document_version", id: VERSION.toUpperCase() } }, "manual");
+    expect(n.ok && n.capture.documentRef).toEqual({ kind: "document_version", id: VERSION });
+  });
+
+  it("anything else is refused before a save, never dropped", () => {
+    for (const documentRef of [{ kind: "library_document", id: VERSION }, { kind: "resume_pdf", id: VERSION }, { kind: "document_version", id: "../x" }, { kind: "document_version" }, VERSION, 7]) {
+      expect(normalizeCapture({ ...raw, documentRef }, "manual"), JSON.stringify(documentRef)).toMatchObject({ ok: false, field: "documentRef" });
+    }
+  });
+
+  it("a reference links to the job's record as submitted once applied, intended while saved, unless chosen", () => {
+    const ref = { kind: "document_version" as const, id: VERSION };
+    expect(documentRefLink(ref, { kind: "application", id: "a1" })).toEqual({ recordId: "a1", versionId: VERSION, use: "submitted" });
+    expect(documentRefLink(ref, { kind: "reminder", id: "t1" })).toEqual({ recordId: "t1", versionId: VERSION, use: "intended" });
+    expect(documentRefLink(ref, { kind: "application", id: "a1" }, "intended").use).toBe("intended");
+  });
+
+  const job = (id: string, kind: AttachJob["kind"]): AttachJob => ({
+    opportunityId: `o-${id}`, recordId: id, kind, organization: "Org", role: id, stage: null, capturedOn: null, linkedHere: false, alsoHas: [],
+  });
+  const saved = (n: number): DocumentWrite => ({ status: "saved", row: null, documentId: null, versionId: VERSION, actionId: `act-${n}`, actionIds: [`act-${n}`] });
+
+  it("one version to several jobs: one link each, in order, each with its own use; failures come back to retry", async () => {
+    const calls: unknown[] = [];
+    const out = await linkVersionToJobs(VERSION, [job("a1", "application"), job("t1", "reminder"), job("t2", "reminder")], async (recordId, versionId, use) => {
+      calls.push([recordId, versionId, use]);
+      return recordId === "t1" ? { status: "not_found" } : saved(calls.length);
+    });
+    expect(calls).toEqual([["a1", VERSION, "submitted"], ["t1", VERSION, "intended"], ["t2", VERSION, "intended"]]);
+    expect(out.saved.map((w) => w.actionId)).toEqual(["act-1", "act-3"]);
+    expect(out.failed.map((j) => j.recordId)).toEqual(["t1"]);
+  });
+
+  it("the extension's resume request is the same from 0.3.1, 0.4.0 and 0.4.2, and answered with the same keys", async () => {
+    const T = "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e";
+    const url = resumeEndpoint("https://t4l0s.vercel.app", { kind: "to_apply", id: T });
+    // What 0.3.1 and 0.4.0's background.js build, character for character.
+    expect(url).toBe(`https://t4l0s.vercel.app/api/extension/resume?kind=to_apply&id=${T}`);
+    const db = {
+      from: () => { const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: { application_id: null, deleted_at: null }, error: null }) }; return q; },
+      storage: { from: () => ({ upload: async () => ({ data: {}, error: null }) }) },
+      rpc: async () => ({ data: { status: "saved", action_id: "act-1", row: { pdf_name: "resume.pdf" } }, error: null }),
+    };
+    const out = await runResumeAttach(db as never, "u1", resumeTarget(url), new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]));
+    expect(out).toEqual({ http: 200, body: { status: "saved", action_id: "act-1", pdf_name: "resume.pdf" } });
+    // 0.4.2 posts every resume, Overleaf or not, through that same address as raw PDF bytes.
+    const bg = readFileSync(join(ROOT, "extension/background.js"), "utf8");
+    expect(bg).toMatch(/post\(s, resumeEndpoint\(s\.base, target\), "application\/pdf", pdf\)/);
   });
 });
 

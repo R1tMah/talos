@@ -257,7 +257,7 @@ describe("privacy (spec 13, 14)", () => {
     expect([...popup.matchAll(/\btoggleExisting\b/g)].length).toBe(2);
     expect(init).toMatch(/\$\("pickItem"\)\.addEventListener\("click", toggleExisting\)/);
   });
-  it("the background worker fetches only an Overleaf PDF it checked, and TALOS", () => {
+  it("the background worker fetches only a PDF it checked, with the setting on, and TALOS", () => {
     const bg = read("background.js");
     const fetches = [...bg.matchAll(/\bfetch\(/g)].map((m) => {
       const before = bg.slice(0, m.index);
@@ -265,12 +265,16 @@ describe("privacy (spec 13, 14)", () => {
     });
     expect(fetches).toEqual(["fetchPdf", "post"]);
     expect(bg).not.toMatch(/XMLHttpRequest|sendBeacon|WebSocket/);
-    // fetchPdf is called once, with the address overleafPdfUrl returned, after the job check.
+    // Off: nothing is looked up. fetchPdf is called once, with what resumeSource returned, after
+    // the job check, and never for a download it couldn't read.
     const attach = bg.slice(bg.indexOf("async function attachFrom("), bg.indexOf("async function fetchPdf("));
     expect([...bg.matchAll(/(?<!function )\bfetchPdf\(/g)]).toHaveLength(1);
-    expect(attach).toMatch(/const pdfUrl = overleafPdfUrl\(item\);\n\s*if \(!pdfUrl\) return;/);
-    expect(attach.indexOf("liveTarget(")).toBeLessThan(attach.indexOf("fetchPdf(pdfUrl)"));
-    // Cookies go to Overleaf only; TALOS calls send none.
+    expect(attach).toMatch(/const mode = resumeMode\(resumeWatch\);\n\s*if \(mode === "off"\) return;\n\s*const \[item\] = await chrome\.downloads\.search/);
+    expect(attach).toMatch(/const source = resumeSource\(item, mode\);\n\s*if \(!source\) return;/);
+    expect(attach.indexOf("liveTarget(")).toBeLessThan(attach.indexOf("fetchPdf(source)"));
+    expect(attach.indexOf('source.kind === "unreadable"')).toBeLessThan(attach.indexOf("fetchPdf(source)"));
+    // Cookies go to Overleaf only; other sites and TALOS calls get none.
+    expect(bg.slice(bg.indexOf("async function fetchPdf("), bg.indexOf("async function post("))).toMatch(/credentials: source\.kind === "overleaf" \? "include" : "omit"/);
     expect(bg.slice(bg.indexOf("async function post("))).toMatch(/credentials: "omit"/);
   });
 });

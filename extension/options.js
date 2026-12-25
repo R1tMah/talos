@@ -1,12 +1,16 @@
 // Options: the TALOS address and the token, saved in chrome.storage.local, either by TALOS's
-// Connect extension button (connect.js) or pasted here. No network calls.
+// Connect extension button (connect.js) or pasted here; and Attach resumes (resumeWatch). No
+// network calls.
 
+import { resumeMode } from "./resumeWatch.js";
 import { DEFAULT_BASE, normalizeBase, validToken } from "./settings.js";
 
 const $ = (id) => document.getElementById(id);
 
 async function show() {
-  const stored = await chrome.storage.local.get(["base", "token"]);
+  const stored = await chrome.storage.local.get(["base", "token", "resumeWatch"]);
+  const mode = resumeMode(stored.resumeWatch);
+  for (const r of document.querySelectorAll('input[name="resumeWatch"]')) r.checked = r.value === mode;
   const connected = validToken(stored.token);
   $("connected").hidden = !connected;
   $("connectedTo").textContent = connected ? `Connected to ${normalizeBase(stored.base) || DEFAULT_BASE}` : "";
@@ -18,7 +22,12 @@ async function init() {
   await show();
   // A Connect from TALOS while this page is open shows up without a reload.
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && (changes.token || changes.base)) show();
+    if (area === "local" && (changes.token || changes.base || changes.resumeWatch)) show();
+  });
+
+  $("resumeWatch").addEventListener("change", async (e) => {
+    await chrome.storage.local.set({ resumeWatch: resumeMode(e.target.value) });
+    $("resumeStatus").textContent = "Saved.";
   });
 
   $("disconnect").addEventListener("click", async () => {

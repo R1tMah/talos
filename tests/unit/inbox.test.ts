@@ -57,13 +57,15 @@ describe("Inbox updates: the banner", () => {
     expect(bannerText({ kind: "confirmation", company: "Ramp", role: null })).toBe("Did you just apply to Ramp?");
     expect(bannerText({ kind: "rejection", company: "Ramp", role: null })).toBe("Did you get a rejection from Ramp?");
     expect(bannerText({ kind: "interview_invite", company: "Ramp", role: null })).toBe("Did you get an interview invite from Ramp?");
-    expect(bannerText({ kind: "oa_invite", company: "Ramp", role: null })).toBe("Did you get an online assessment from Ramp?");
+    expect(bannerText({ kind: "oa_invite", company: "Ramp", role: null })).toBe("Did you get an assessment from Ramp?");
   });
 
   it("says what Yes will do", () => {
     expect(bannerDetail({ kind: "rejection", role: null, application_id: "a1", proposed_status: "Rejected" })).toBe("Yes sets it to Rejected.");
     expect(bannerDetail({ kind: "oa_invite", role: "SWE", application_id: null, proposed_status: "OA Stage" }))
-      .toBe("It's not in Applications yet. Yes adds it (SWE) as OA Stage and logs an OA in Callbacks.");
+      .toBe("It's not in Applications yet. Yes adds it (SWE) as OA Stage and logs an assessment in Callbacks.");
+    expect(bannerDetail({ kind: "confirmation", role: null, application_id: null, proposed_status: "Applied" }))
+      .toBe("It's not in Applications yet. Yes adds it as Applied. The email doesn't name the role: Edit to add it.");
   });
 });
 
@@ -71,7 +73,7 @@ describe("Inbox updates: checking Claude's labels", () => {
   const mail = { subject: "Your application to Ramp", from: "Ramp Recruiting <no-reply@ramp.com>", text: "Thank you for applying to the Software Engineer Intern role." };
 
   it("keeps labels that the email backs up", () => {
-    expect(checkLabels({ email_type: "confirmation", company_name: "Ramp", role: "Software Engineer Intern" }, mail))
+    expect(checkLabels({ email_type: "confirmation", company_name: "Ramp", role: "Software Engineer Intern", sure: true }, mail))
       .toEqual({ kind: "confirmation", company: "Ramp", role: "Software Engineer Intern" });
   });
 
@@ -80,7 +82,13 @@ describe("Inbox updates: checking Claude's labels", () => {
   });
 
   it("drops a role that isn't in the email but keeps the update", () => {
-    expect(checkLabels({ email_type: "confirmation", company_name: "Ramp", role: "Staff Engineer" }, mail)).toEqual({ kind: "confirmation", company: "Ramp", role: null });
+    expect(checkLabels({ email_type: "confirmation", company_name: "Ramp", role: "Staff Engineer", sure: true }, mail)).toEqual({ kind: "confirmation", company: "Ramp", role: null });
+  });
+
+  it("9G-04: a label the model isn't sure of proposes nothing, and a missing answer counts as unsure", () => {
+    expect(checkLabels({ email_type: "rejection", company_name: "Ramp", role: null, sure: false }, mail)).toEqual({ kind: "irrelevant", company: null, role: null });
+    expect(checkLabels({ email_type: "rejection", company_name: "Ramp", role: null }, mail).kind).toBe("irrelevant");
+    expect(checkLabels({ email_type: "rejection", company_name: "Ramp", role: null, sure: "yes" }, mail).kind).toBe("irrelevant");
   });
 
   it("treats anything unexpected as irrelevant", () => {
@@ -108,5 +116,14 @@ describe("Inbox updates: reading an email", () => {
     const q = inboxQuery(new Date("2026-11-07T00:00:00Z"));
     expect(q.startsWith("after:1794009600 ")).toBe(true);
     expect(q).toContain("-in:sent");
+  });
+});
+
+describe("Inbox updates: the Gmail search (9G-04)", () => {
+  it("names no assessment vendor or field: the same search for any profession", () => {
+    const q = inboxQuery(new Date("2026-12-01T00:00:00Z"));
+    expect(q).not.toMatch(/hackerrank|codesignal|hirevue|leetcode|coding|engineer/i);
+    expect(q).toMatch(/^after:1796083200 -in:sent /);
+    expect(q).toContain('"your application"');
   });
 });

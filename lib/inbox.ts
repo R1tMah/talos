@@ -1,6 +1,8 @@
 // Inbox updates: application emails found in the owner's Gmail, proposed as changes to
 // Applications. Shared by the scan (server) and the banner (client). No I/O here.
 
+import type { DuplicateMatch } from "./capture/findCaptureDuplicates";
+
 export const EMAIL_KINDS = ["confirmation", "oa_invite", "interview_invite", "rejection"] as const;
 export type EmailKind = (typeof EMAIL_KINDS)[number];
 export const isEmailKind = (v: unknown): v is EmailKind => EMAIL_KINDS.includes(v as EmailKind);
@@ -16,11 +18,13 @@ export const STATUS_FOR: Record<EmailKind, "Applied" | "OA Stage" | "Interview" 
 // ---- Finding the emails -------------------------------------------------------------------
 
 // Wide on purpose: Claude decides what's actually about an application. Sent mail,
-// chats, promotions and social updates are left out.
+// chats, promotions and social updates are left out. No vendor or field-specific words: the
+// same query finds a nurse's, a teacher's or an engineer's application mail.
 const TERMS = [
   'subject:(application OR applying OR applied OR candidacy OR interview OR assessment OR "next steps" OR "status update" OR "moving forward")',
   '"thank you for applying"', '"thanks for applying"', '"received your application"', '"your application"',
-  '"online assessment"', "hackerrank", "codesignal", "hirevue", '"not to move forward"', '"other candidates"', '"schedule an interview"',
+  '"thank you for your interest"', '"complete the assessment"', '"skills assessment"', '"online assessment"',
+  '"not to move forward"', '"other candidates"', '"schedule an interview"', '"invite you to interview"',
 ];
 
 /** Gmail search for application emails that arrived after `since`. */
@@ -86,6 +90,11 @@ export interface PendingUpdate {
   sender: string | null;
   application_id: string | null;
   proposed_status: string;
+  /**
+   * Only on an update that would add an application: what it may duplicate (contract §3), or null
+   * when that couldn't be read.
+   */
+  duplicates?: DuplicateMatch[] | null;
 }
 
 /** The banner's question for a pending update. */
@@ -95,7 +104,7 @@ export function bannerText(u: Pick<PendingUpdate, "kind" | "company" | "role">):
     case "confirmation":
       return role ? `Did you just apply to ${role} at ${u.company}?` : `Did you just apply to ${u.company}?`;
     case "oa_invite":
-      return `Did you get an online assessment from ${u.company}?`;
+      return `Did you get an assessment from ${u.company}?`;
     case "interview_invite":
       return `Did you get an interview invite from ${u.company}?`;
     case "rejection":
@@ -105,8 +114,9 @@ export function bannerText(u: Pick<PendingUpdate, "kind" | "company" | "role">):
 
 /** What "Yes, update" will do, in a line under the question. */
 export function bannerDetail(u: Pick<PendingUpdate, "kind" | "role" | "application_id" | "proposed_status">): string {
-  const callback = u.kind === "oa_invite" ? " and logs an OA in Callbacks" : u.kind === "interview_invite" ? " and logs an interview in Callbacks" : "";
+  const callback = u.kind === "oa_invite" ? " and logs an assessment in Callbacks" : u.kind === "interview_invite" ? " and logs an interview in Callbacks" : "";
   return u.application_id
     ? `Yes sets it to ${u.proposed_status}${callback}.`
-    : `It's not in Applications yet. Yes adds it${u.role ? ` (${u.role})` : ""} as ${u.proposed_status}${callback}.`;
+    : `It's not in Applications yet. Yes adds it${u.role ? ` (${u.role})` : ""} as ${u.proposed_status}${callback}.` +
+      (u.role?.trim() ? "" : " The email doesn't name the role: Edit to add it.");
 }

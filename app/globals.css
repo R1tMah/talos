@@ -5661,6 +5661,14 @@ html.kb-open .letter-pics-note {
   font-size: var(--t-xs);
 }
 
+.inbox-banner-dup {
+  color: var(--warn);
+}
+
+.inbox-banner .form {
+  gap: var(--s-2);
+}
+
 .inbox-banner-mail {
   white-space: nowrap;
   overflow: hidden;

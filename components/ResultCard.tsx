@@ -247,7 +247,11 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
       return (
         <div className="rc">
           <div className="rc-line">
-            <span className="rc-text">Use the + button to log that.</span>
+            <span className="rc-text">
+              {card.tab === "applications"
+                ? "AI is off, so Chat can't read job details. Add the job with the form; the rest of Recruiting works without AI."
+                : "Use the + button to log that."}
+            </span>
             {on?.openPlus && (
               <button type="button" className="btn btn-sm" onClick={() => on.openPlus!(card.tab)}>
                 {card.tab ? `Open ${CHAT_TABS.find((t) => t.key === card.tab)?.label ?? "+"}` : "Open +"}

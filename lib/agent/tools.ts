@@ -25,6 +25,8 @@ import { appliedStatus, DEFAULT_STATUS_ROWS, statusOf } from "@/lib/applicationS
 import { liveMatch, liveNames, type ListRow } from "@/lib/ownerLists";
 import { findCustomJournal, matchCustomJournalPrefix, type CustomJournal } from "@/lib/journals";
 import { mealSpend, type LinkedSpend } from "@/lib/savedSpendLinks";
+import { normalizeCapture } from "@/lib/capture/normalizeCapture";
+import { readCaptureDuplicates } from "@/lib/capture/readCaptureDuplicates";
 
 export type Db = SupabaseClient<Database>;
 
@@ -1775,9 +1777,6 @@ const applyFoodUpdate: ToolDef = {
 
 // ---- Job search ----------------------------------------------------------------------
 
-/** The role chat uses for an application or to-apply entry when the owner names none. */
-export const DEFAULT_POSITION = "SWE";
-
 // Only these columns: chat never reads an application's job description (see appsFor).
 export type AppRow = Pick<Database["public"]["Tables"]["applications"]["Row"], "id" | "company" | "position" | "applied_date" | "status" | "resume_name" | "created_at" | "deleted_at">;
 const appFields = (a: Pick<AppRow, "position" | "applied_date" | "status">): [string, string][] => [
@@ -1884,10 +1883,42 @@ export function narrowApps<T extends Pick<AppRow, "position" | "status">>(apps: 
 /** The fields a new application still needs, asked for rather than defaulted. */
 function missingAppFields(r: Resolved, statuses: string[] = []): MissingField[] {
   const m: MissingField[] = [];
-  if (!r.position) m.push({ name: "position", label: "Position", type: "text" });
+  if (!r.position) m.push({ name: "position", label: "Role", type: "text" });
   if (!r.applied_date) m.push({ name: "applied_date", label: "Date applied", type: "date" });
   if (!r.status) m.push({ name: "status", label: "Status", type: "select", options: statuses });
   return m;
+}
+
+/**
+ * The capture contract's check (normalizeCapture) on what Chat would save: the same
+ * "Organization is required." / 300-character rules as every other path. A role not given yet
+ * is checked when it's filled in.
+ */
+function captureError(company: string, role: string | null): string | null {
+  const n = normalizeCapture({ employer: company, role: role ?? "-" }, "chat");
+  return n.ok ? null : n.error;
+}
+
+const nameList = (ms: { company: string; position: string }[]) => ms.map((m) => `${m.company} · ${m.position}`).join("; ");
+
+/**
+ * Contract §3 for a new application: the same employer and role already in Applications is a
+ * warning the owner taps through, never a merge. A to-apply match isn't one: it's the entry the
+ * save checks off. A failed read asks too, so it never saves as if there were no duplicate.
+ */
+async function applicationDuplicateWarnings(db: Db, employer: string, role: string): Promise<string[]> {
+  const found = await readCaptureDuplicates(db, { employer, role, url: "" });
+  if (!found) return ["Couldn't check Applications for a duplicate. Save anyway?"];
+  const apps = found.filter((m) => m.kind === "application");
+  return apps.length ? [`You may already have this one in Applications: ${nameList(apps)}. Save another?`] : [];
+}
+
+/** The same for a to-apply entry: one already on the list is the question. */
+async function toApplyDuplicateWarnings(db: Db, employer: string, role: string): Promise<string[]> {
+  const found = await readCaptureDuplicates(db, { employer, role, url: "" });
+  if (!found) return ["Couldn't check your to-apply list for a duplicate. Save anyway?"];
+  const open = found.filter((m) => m.kind === "reminder");
+  return open.length ? [`Already on your to-apply list: ${nameList(open)}.`] : [];
 }
 
 const addApplication: ToolDef = {
@@ -1896,7 +1927,7 @@ const addApplication: ToolDef = {
   definition: {
     name: "add_application",
     description:
-      "A job application already sent, in the past tense: 'applied to Stripe for SWE today', 'just applied at Ramp'. Fill only what the owner said; code asks for the rest. " +
+      "A job application already sent, in the past tense: 'applied to City Hospital for the night nurse role today', 'just applied at Ramp'. Fill only what the owner said; code asks for the rest. " +
       "'Apply to X' (not yet applied) is plan_application. " +
       "Not for status changes on an existing application, and not for OAs or interviews.",
     // Not strict: strict tools share a 16-nullable-field budget. Code re-checks every argument.
@@ -1917,12 +1948,15 @@ const addApplication: ToolDef = {
   async check(input, ctx) {
     const company = String(input.company ?? "").trim();
     if (!company) return { status: "invalid", detail: "No company named." };
+    const role = typeof input.position === "string" && input.position.trim() ? input.position.trim() : null;
+    const bad = captureError(company, role);
+    if (bad) return { status: "invalid", detail: bad };
     const days = input.applied_days_ago;
     const statuses = ctx.statuses ?? DEFAULT_STATUS_ROWS;
     const resolved: Resolved = {
       company,
-      // The owner's defaults: a role not named is SWE, and a status not named is Applied.
-      position: typeof input.position === "string" && input.position.trim() ? input.position.trim() : DEFAULT_POSITION,
+      // A role not named is asked for on the card (no profession is assumed); a status not named is Applied.
+      position: role,
       // No day named means today; "yesterday", "3 days ago" etc. come through as applied_days_ago.
       applied_date: typeof days === "number" && Number.isInteger(days) && days >= 0 && days <= 365 ? addDays(ctx.today, -days) : ctx.today,
       // A status that isn't one of the owner's is asked for, from their list.
@@ -1936,33 +1970,25 @@ const addApplication: ToolDef = {
     if (resolved.position) resolved.reminder_id = (await reminderFor(ctx.db, company, String(resolved.position)))?.id ?? null;
     const missing = missingAppFields(resolved, liveNames(statuses));
     if (missing.length) return { status: "missing", resolved, title: `Application: ${company}`, missing };
-    // Several applications at one company are normal (different roles, or the same role re-posted).
-    // Only the same role on the same day looks like a double entry.
-    const same = (await appsFor(ctx.db, company)).filter(
-      (a) => a.position.toLowerCase() === String(resolved.position).toLowerCase() && a.applied_date === resolved.applied_date,
-    );
     const fields: [string, string][] = [["Company", company], ...appFields(resolved as unknown as AppRow)];
     if (resolved.reminder_id && resolved.status === resolved.applied_status) fields.push(["Reminder", "checked off"]);
-    return {
-      status: "ready",
-      resolved,
-      fields,
-      warnings: same.length ? [`You already logged ${company} ${resolved.position} on ${fmtDay(same[0].applied_date)}.`] : [],
-    };
+    return { status: "ready", resolved, fields, warnings: await applicationDuplicateWarnings(ctx.db, company, String(resolved.position)) };
   },
   fill(r, values) {
     const out = { ...r };
     for (const k of ["position", "applied_date", "status"] as const) {
       if (out[k]) continue;
       const v = String(values[k] ?? "").trim();
-      if (!v) return "Fill in position, date and status.";
+      if (!v) return "Fill in role, date and status.";
       if (k === "applied_date" && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return "Date must be a date.";
       out[k] = v;
     }
-    return out;
+    return captureError(String(out.company ?? ""), String(out.position)) ?? out;
   },
   async commit(r, db) {
-    if (missingAppFields(r).some((m) => !m.optional)) return { status: "failed", detail: "Position, date and status are required." };
+    if (missingAppFields(r).some((m) => !m.optional)) return { status: "failed", detail: "Role, date and status are required." };
+    const bad = captureError(String(r.company ?? ""), String(r.position));
+    if (bad) return { status: "failed", detail: bad };
     // A card made before statuses were the owner's has no applied_status: Applied, as then.
     if (typeof r.reminder_id === "string" && r.status === (r.applied_status ?? "Applied")) {
       const done = await applyReminder(db, { id: r.reminder_id, date: r.applied_date }, "add_application");
@@ -1993,8 +2019,8 @@ const planApplication: ToolDef = {
   definition: {
     name: "plan_application",
     description:
-      "A job the owner wants to apply to but hasn't yet: 'apply to Ramp for SWE', 'need to apply to Stripe new grad', " +
-      "'remind me to apply to Figma', 'saw a Ramp SWE posting, apply later'. Not add_reminder. Not for applications already sent ('applied to', that's add_application).",
+      "A job the owner wants to apply to but hasn't yet: 'apply to Ramp for the analyst role', 'need to apply to Lincoln High for the teaching job', " +
+      "'remind me to apply to Figma', 'saw a posting for a pharmacist at Walgreens, apply later'. Not add_reminder. Not for applications already sent ('applied to', that's add_application).",
     // Not strict: strict tools share a 16-nullable-field budget. Code re-checks every argument.
     strict: false,
     input_schema: {
@@ -2011,20 +2037,26 @@ const planApplication: ToolDef = {
   async check(input, ctx) {
     const company = String(input.company ?? "").trim();
     if (!company) return { status: "invalid", detail: "No company named." };
-    const position = typeof input.position === "string" && input.position.trim() ? input.position.trim() : DEFAULT_POSITION;
+    const position = typeof input.position === "string" && input.position.trim() ? input.position.trim() : null;
+    const bad = captureError(company, position);
+    if (bad) return { status: "invalid", detail: bad };
     const resolved: Resolved = { company, position, date: ctx.today };
-    if (!position) return { status: "missing", resolved, title: `Reminder: apply to ${company}`, missing: [{ name: "position", label: "Position", type: "text" }] };
-    // Applying to a company (even the same role) again is normal; past applications are shown, not warned about.
+    // A role not named is asked for: no profession is assumed.
+    if (!position) return { status: "missing", resolved, title: `Reminder: apply to ${company}`, missing: [{ name: "position", label: "Role", type: "text" }] };
+    // Applying to the same role again is normal, so a past application is a field, not a warning.
     const applied = (await appsFor(ctx.db, company)).filter((a) => a.position.toLowerCase() === position.toLowerCase());
-    const fields: [string, string][] = [["Apply to", company], ["Position", position]];
+    const fields: [string, string][] = [["Apply to", company], ["Role", position]];
     if (applied.length) fields.push(["Last applied", fmtDay(applied[0].applied_date)]);
-    return { status: "ready", resolved, fields, warnings: [] };
+    return { status: "ready", resolved, fields, warnings: await toApplyDuplicateWarnings(ctx.db, company, position) };
   },
   fill(r, values) {
     const v = String(values.position ?? "").trim();
-    return v ? { ...r, position: v } : "Position is required.";
+    if (!v) return "Role is required.";
+    return captureError(String(r.company ?? ""), v) ?? { ...r, position: v };
   },
   async commit(r, db) {
+    const bad = captureError(String(r.company ?? ""), String(r.position ?? ""));
+    if (bad) return { status: "failed", detail: bad };
     const out = await saveApplicationReminder(db, { company: r.company, position: r.position, date: r.date }, "plan_application");
     if (out?.status === "conflict") return { status: "failed", detail: `${r.company} ${r.position} is already on your list.` };
     if (out?.status !== "saved" || !out.row) return { status: "failed" };

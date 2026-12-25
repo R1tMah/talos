@@ -364,6 +364,9 @@ textarea.mono {
   .workspace summary {
     min-height: 44px;
   }
+  .workspace :global(.seg) button {
+    height: 44px;
+  }
   .workspace :global(.btn) {
     display: inline-flex;
     align-items: center;

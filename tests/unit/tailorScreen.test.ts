@@ -110,3 +110,10 @@ it("Copy as prompt shows with AI on and is hidden in no-AI mode", async () => {
   expect(page.querySelector('section[aria-label="This job\'s draft"]')).not.toBeNull();
   expect(page.querySelector('section[aria-label="Copy as prompt"]')).toBeNull();
 });
+
+it("on a phone the panel switch (Bank, Preview, Saved versions) is 44px tall like the workspace's buttons", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(`${process.cwd()}/components/resume/builder.module.css`, "utf8");
+  const phone = css.slice(css.indexOf("@media (max-width: 600px)"));
+  expect(phone).toMatch(/\.workspace :global\(\.seg\) button \{\s*height: 44px;/);
+});

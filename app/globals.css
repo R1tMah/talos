@@ -5752,6 +5752,14 @@ html.kb-open .letter-pics-note {
   cursor: text;
   max-height: 40vh;
   overflow-y: auto;
+  min-height: var(--tap);
+  box-sizing: border-box;
+}
+/* all: unset above drops the global focus ring with everything else. */
+.cb-debrief:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
 }
 .cb-composer {
   display: flex;

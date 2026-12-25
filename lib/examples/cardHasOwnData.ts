@@ -21,8 +21,9 @@ export function cardHasOwnData(card: ExampleCard | "custom-journal", r: Reads, j
     case "meals": return fromStats((st) => st.nutrition.meals > 0);
     case "foods": return fromStats((st) => st.nutrition.foods > 0);
     case "runs": return fromStats((st) => st.runs.last != null);
-    case "applications": return fromStats((st) => st.applications.total > 0);
-    case "callbacks": return fromStats((st) => Object.values(st.callbacks).some((n) => n > 0));
+    case "applications": return fromStats((st) => st.recruiting.active.total > 0 || st.applications.total > 0);
+    case "callbacks": return fromStats((st) => st.recruiting.eventsLogged > 0);
+    case "prep": return fromStats((st) => !st.recruiting.prep || st.recruiting.prep.month.entries > 0 || st.recruiting.prep.week.entries > 0);
     case "leetcode": return fromStats((st) => st.leetcode.total > 0 || st.leetcode.redo > 0);
     case "sysdesign": return fromStats((st) => st.notes.sysdesign.n > 0);
     case "aiassisted": return fromStats((st) => st.notes.aiassisted.n > 0);

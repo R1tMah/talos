@@ -50,7 +50,7 @@ describe("what gets saved", () => {
   });
 
   it("defaults are what each card shows", () => {
-    expect([...shownRows("callbacks", {})]).toEqual(["oas", "recruiter"]);
+    expect([...shownRows("callbacks", {})]).toEqual(["interviewsMonth", "oas", "recruiter"]);
     expect([...shownRows("weight", {})]).toEqual(["thisWeek", "lastWeek"]);
     expect(shownRows("meals", {}).has("count")).toBe(false);
   });

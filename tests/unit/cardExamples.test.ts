@@ -12,6 +12,7 @@ import { useCardExamples } from "@/lib/examples/useCardExamples";
 import type { GroupCardData } from "@/lib/GroupCardData";
 import { HOME_CARDS, pickRows, type KeyedRow } from "@/lib/homeCards";
 import type { HomeStats } from "@/lib/homeStats";
+import { countRecruiting } from "@/lib/recruiting/metrics/countRecruiting";
 import type { useCardRows } from "@/lib/useCardRows";
 
 type Reads = ReturnType<typeof useCardRows>;
@@ -22,7 +23,7 @@ const emptyStats: HomeStats = {
   nutrition: { cal: 0, p: 0, calTarget: 2000, pTarget: 150, meals: 0, foods: 0 },
   leetcode: { week: 0, days: 0, redo: 0, total: 0 },
   applications: { total: 0, byStatus: {} },
-  callbacks: {},
+  recruiting: countRecruiting({ today: TODAY, opportunities: [], events: [], prepEntries: [] }),
   notes: Object.fromEntries(["personal", "content", "journal", "talos", "sysdesign", "aiassisted"].map((k) => [k, { n: 0, week: 0, last: null }])) as HomeStats["notes"],
   customNotes: {},
   lifts: { week: 0, last: null },

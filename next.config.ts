@@ -10,6 +10,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] }];
   },
+  // /api/product-docs reads these from disk; nothing imports them, so tracing wouldn't find them.
+  outputFileTracingIncludes: {
+    "/api/product-docs": ["./NOW.md", "./PRODUCT.md", "./DECISIONS.md", "./ROADMAP.md"],
+  },
   env: {
     // Stamped into Download backup's file, so it says which schema its rows came from.
     TALOS_LATEST_MIGRATION: readdirSync(`${process.cwd()}/supabase/migrations`).filter((f) => f.endsWith(".sql")).sort().at(-1)?.replace(/\.sql$/, "") ?? "",

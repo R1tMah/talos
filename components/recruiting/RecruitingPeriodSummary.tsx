@@ -9,6 +9,7 @@ import { useDocumentLoad } from "@/lib/documents/useDocumentLoad";
 import type { SpecialistModule } from "@/lib/prep/PeriodMetrics";
 import { periodFoldSummary } from "@/lib/periodFolds/periodFoldSummary";
 import { useMetricPeriod } from "@/lib/prep/useMetricPeriod";
+import type { RecruitingCycle } from "@/lib/recruiting/cycles/RecruitingCycle";
 import { loadPeriodCounts } from "@/lib/recruiting/metrics/loadPeriodCounts";
 import { periodSummaryLines } from "@/lib/recruiting/overview/periodSummaryLines";
 import s from "@/components/prep/prep.module.css";
@@ -18,12 +19,14 @@ import s from "@/components/prep/prep.module.css";
  * separate lists, counted the way Home's recruiting rows are (loadPeriodCounts), so this week's
  * "Applications sent" here is Home's "Applied this wk". Specialist counts show only for `modules`.
  * A closed fold, like Preparation's and Callbacks' summaries: its row carries the period's lines.
+ * `cycles`: the earlier recruiting cycles with data, offered as periods next to this cycle.
  */
-export function RecruitingPeriodSummary({ modules, today, applications, prep }: {
+export function RecruitingPeriodSummary({ modules, today, applications, prep, cycles = [] }: {
   modules: readonly SpecialistModule[];
   today: string;
   applications: boolean;
   prep: boolean;
+  cycles?: readonly RecruitingCycle[];
 }) {
   const picker = useMetricPeriod(today, "week");
   const { period } = picker;
@@ -48,7 +51,7 @@ export function RecruitingPeriodSummary({ modules, today, applications, prep }: 
 
   return (
     <Disclosure icon={<IconBarChart size={18} />} title="Summary" label="Summary" summary={summary}>
-      <PeriodPicker state={picker} />
+      <PeriodPicker state={picker} cycles={cycles} />
       {!result ? (
         <p className={s.note}>Loading…</p>
       ) : !lines ? (

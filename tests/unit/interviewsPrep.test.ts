@@ -230,7 +230,7 @@ describe("effort vs outcome over a period", () => {
 
   it("effort counts entries and minutes in the period only, per activity and per unit", () => {
     const m = metricsForPeriod({
-      period, events: [], opportunities: [],
+      period, today: "2026-12-24", events: [], opportunities: [],
       entries: [entry({ durationMinutes: 30 }), entry({ durationMinutes: 45, typeId: "r", typeName: "Role research" }), entry({ quantity: 3, unit: "pages" }),
         entry({ date: "2026-11-30", durationMinutes: 600 })],
     });
@@ -242,7 +242,7 @@ describe("effort vs outcome over a period", () => {
 
   it("outcomes count held events in the period: canceled apart, passed-but-unmarked not at all, OA as an assessment", () => {
     const m = metricsForPeriod({
-      period, entries: [],
+      period, today: "2026-12-24", entries: [],
       events: [
         event({ kind: "OA", stage: "assessment" }),
         event({ kind: "Assessment", stage: "assessment", status: "canceled" }),
@@ -253,26 +253,27 @@ describe("effort vs outcome over a period", () => {
         event({ stage: "screen" }),
         event({ kind: "Panel", stage: null }),
       ],
-      opportunities: [{ stage: "offer", closureReason: null }, { stage: "closed", closureReason: "accepted" }, { stage: "closed", closureReason: "rejected" }, { stage: "interview", closureReason: null }],
+      opportunities: [{ stage: "offer", closureReason: null, appliedOn: "2026-09-01" }, { stage: "closed", closureReason: "accepted", appliedOn: null },
+        { stage: "closed", closureReason: "rejected", appliedOn: "2026-09-01" }, { stage: "interview", closureReason: null, appliedOn: "2026-09-01" }],
     });
     expect(m.outcomes).toEqual({ assessments: 1, interviews: 1, screens: 1, followUps: 0, other: 1, canceled: 2, offersNow: 2 });
     expect(outcomeWords(m.outcomes)).toEqual(["Assessments: 1", "Interviews: 1", "Recruiter screens: 1", "Other events: 1", "Canceled: 2", "Offers now: 2"]);
   });
 
   it("nothing logged says so, never 'no effort'; specialist counts show only for modules passed in", () => {
-    const empty = metricsForPeriod({ period, entries: [], events: [], opportunities: [] });
+    const empty = metricsForPeriod({ period, today: "2026-12-24", entries: [], events: [], opportunities: [] });
     expect(empty.effort.nothingLogged).toBe(true);
     expect(effortWords(empty.effort)).toEqual(["Nothing logged"]);
     expect(effortWords(empty.effort).join()).not.toMatch(/no effort|lazy|only|should/i);
-    const swe = metricsForPeriod({ period, entries: [], events: [], opportunities: [], specialist: { leetcode: 4, sysdesign: 0 } });
+    const swe = metricsForPeriod({ period, today: "2026-12-24", entries: [], events: [], opportunities: [], specialist: { leetcode: 4, sysdesign: 0 } });
     expect(swe.effort.nothingLogged).toBe(false);
     expect(effortWords(swe.effort)).toEqual(["Preparation log: nothing logged", "LeetCode: 4 problems logged", "System design mocks: 0 logged"]);
-    const zeroes = metricsForPeriod({ period, entries: [], events: [], opportunities: [], specialist: { leetcode: 0 } });
+    const zeroes = metricsForPeriod({ period, today: "2026-12-24", entries: [], events: [], opportunities: [], specialist: { leetcode: 0 } });
     expect(effortWords(zeroes.effort)).toEqual(["Nothing logged"]);
   });
 
   it("effort and outcomes stay apart: no combined score, ratio or rate anywhere in the result", () => {
-    const m = metricsForPeriod({ period, entries: [entry({ durationMinutes: 30 })], events: [event({})], opportunities: [] });
+    const m = metricsForPeriod({ period, today: "2026-12-24", entries: [entry({ durationMinutes: 30 })], events: [event({})], opportunities: [] });
     expect(Object.keys(m).sort()).toEqual(["effort", "outcomes", "period"]);
     const keys = (o: unknown): string[] => (o && typeof o === "object" ? Object.entries(o).flatMap(([k, v]) => [k, ...keys(v)]) : []);
     expect(keys(m).filter((k) => /score|ratio|rate|streak|perHour|perDay/i.test(k))).toEqual([]);

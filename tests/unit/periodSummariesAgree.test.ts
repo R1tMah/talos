@@ -84,9 +84,9 @@ it("for the same period, both screens give the same outcome lines", async () => 
   await act(async () => month(callbacks).click());
   await settle();
 
-  // Same words, same span read out.
+  // Same words (Callbacks adds the recruiting cycle), same span read out.
   const words = (s: Element) => [...s.querySelectorAll(".seg button")].map((b) => b.textContent);
-  expect(words(prep)).toEqual(words(callbacks));
+  expect(words(callbacks).filter((w) => w !== "This cycle")).toEqual(words(prep));
   expect(prep.textContent).toContain("Dec 1, 2026 – Dec 31, 2026");
   expect(callbacks.textContent).toContain("Dec 1, 2026 – Dec 31, 2026");
 

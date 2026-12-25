@@ -72,7 +72,7 @@ describe("a Chicago user", () => {
     const ev = {
       ...at("2027-02-01T00:30:00Z", "Europe/London", "2027-02-01"), status: "completed", stage: "interview",
     } as unknown as InterviewEvent;
-    const count = (today: string) => metricsForPeriod({ period: metricPeriod("month", today), entries: [], events: [ev], opportunities: [] }).outcomes.interviews;
+    const count = (today: string) => metricsForPeriod({ period: metricPeriod("month", today), today, entries: [], events: [ev], opportunities: [] }).outcomes.interviews;
     expect(count("2027-02-15")).toBe(1);
     expect(count("2027-01-15")).toBe(0);
   });

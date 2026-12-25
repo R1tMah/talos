@@ -14,13 +14,15 @@ import type { CountedOpportunity, PeriodCounts } from "./RecruitingCounts";
  */
 export function periodCounts(input: {
   period: MetricPeriod;
+  /** The logical day: which recruiting cycle's offers are "now". */
+  today: string;
   opportunities: readonly CountedOpportunity[];
   events: readonly InterviewEvent[];
   prepEntries: readonly PrepEntry[] | null;
   specialist?: Partial<Record<SpecialistModule, number>>;
 }): PeriodCounts {
   const m = metricsForPeriod({
-    period: input.period, entries: input.prepEntries ?? [], events: input.events, opportunities: input.opportunities, specialist: input.specialist,
+    period: input.period, today: input.today, entries: input.prepEntries ?? [], events: input.events, opportunities: input.opportunities, specialist: input.specialist,
   });
   return { period: input.period, applied: appliedIn(input.opportunities, input.period), effort: input.prepEntries ? m.effort : null, specialist: m.effort.specialist, outcomes: m.outcomes };
 }

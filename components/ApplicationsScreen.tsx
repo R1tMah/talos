@@ -18,7 +18,9 @@ import { PageSkeleton } from "@/components/Skeleton";
 import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { Fab, ScreenHeader, Segmented } from "@/components/ui";
 import { applicationsApi } from "@/lib/applicationsData";
+import { logicalDateIn, logicalToday } from "@/lib/date";
 import { useAttachmentCounts } from "@/lib/jobAttachmentsData";
+import { earlierCycleGroups } from "@/lib/recruiting/cycles/earlierCycleGroups";
 import { filterFromQuery } from "@/lib/recruiting/filterFromQuery";
 import { filterToQuery } from "@/lib/recruiting/filterToQuery";
 import { NO_FILTER } from "@/lib/recruiting/NO_FILTER";
@@ -30,6 +32,8 @@ import { useApplicationsLayout } from "@/lib/recruiting/useApplicationsLayout";
 import { useOpportunities } from "@/lib/recruiting/useOpportunities";
 import { remindersApi } from "@/lib/remindersData";
 import { showToast } from "@/lib/undo";
+import { useUserTimeZone } from "@/lib/useUserTimeZone";
+import { EarlierCycles } from "./applications/EarlierCycles";
 import { OpportunitiesEmpty } from "./applications/OpportunitiesEmpty";
 import { OpportunityFilterBar } from "./applications/OpportunityFilterBar";
 import { OpportunityList } from "./applications/OpportunityList";
@@ -40,7 +44,8 @@ import css from "./applications/Opportunities.module.css";
 /**
  * The Applications workspace: every opportunity, saved to closed, in one list (or pipeline),
  * with one filter bar. Open ones by default; the filter lives in the URL, so a filtered view
- * can be linked to.
+ * can be linked to. The list is this recruiting cycle's (and every saved role); applications
+ * from earlier cycles, by the day applied, sit in a fold per cycle below it.
  */
 export function ApplicationsScreen() {
   const { data, failed, reload } = useOpportunities();
@@ -75,8 +80,15 @@ export function ApplicationsScreen() {
     window.history.replaceState(null, "", `${window.location.pathname}${q.size ? `?${q}` : ""}`);
   };
 
+  const zone = useUserTimeZone();
+  const today = zone ? logicalDateIn(zone) : logicalToday();
   const rows = useMemo(() => data?.rows ?? [], [data]);
-  const view = useMemo(() => opportunityView(rows, filter), [rows, filter]);
+  const earlier = useMemo(() => earlierCycleGroups(rows, (o) => o.appliedOn, today), [rows, today]);
+  const current = useMemo(() => {
+    const old = new Set(earlier.flatMap((g) => g.rows));
+    return rows.filter((o) => !old.has(o));
+  }, [rows, earlier]);
+  const view = useMemo(() => opportunityView(current, filter), [current, filter]);
   const organizations = useMemo(() => [...new Set(rows.map((o) => o.organization))].sort((a, b) => a.localeCompare(b)), [rows]);
   const statuses = data?.statuses ?? [];
 
@@ -136,7 +148,7 @@ export function ApplicationsScreen() {
 
       {view.rows.length === 0 ? (
         <OpportunitiesEmpty
-          total={rows.length}
+          total={current.length}
           filter={filter}
           view={view}
           onAdd={() => setAdding(true)}
@@ -151,6 +163,8 @@ export function ApplicationsScreen() {
         <OpportunityList rows={view.rows} counts={view.counts} statuses={statuses} attachments={attachments}
           onGroup={(g) => changeFilter({ ...filter, view: g })} onApply={setApplying} onRestatus={setRestatus} onRemove={setRemoving} />
       )}
+      <EarlierCycles groups={earlier} filter={filter} statuses={statuses} attachments={attachments}
+        onApply={setApplying} onRestatus={setRestatus} onRemove={setRemoving} />
 
       <Fab label="Add opportunity" onClick={() => setAdding(true)} />
       {adding && <NewJobSheet prefill={prefill} onClose={() => (setAdding(false), setPrefill({}))} />}

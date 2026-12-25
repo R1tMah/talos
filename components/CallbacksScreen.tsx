@@ -19,10 +19,12 @@ import { callbackCountItems } from "@/lib/interviews/callbackCountItems";
 import { eventKindChoices } from "@/lib/interviews/eventKindChoices";
 import { firstLine } from "@/lib/interviews/firstLine";
 import { useInterviewEvents } from "@/lib/interviews/useInterviewEvents";
+import { earlierCycleGroups } from "@/lib/recruiting/cycles/earlierCycleGroups";
 
 
 /**
- * Callbacks: every recruiter screen, assessment, interview and follow-up, upcoming above past.
+ * Callbacks: every recruiter screen, assessment, interview and follow-up, upcoming above past,
+ * this recruiting cycle's in the lists and each earlier cycle's in a fold of its own below.
  * On a database without the events migration it's the list it always was (and the add sheet
  * only logs what happened).
  */
@@ -58,7 +60,7 @@ export function CallbacksScreen() {
     <main className="screen">
       <ScreenHeader title="Callbacks" back="/tabs" right={<><ArchiveButton tab="callbacks" /><ExportButton tab="callbacks" /></>} />
       <ArchivedBar tab="callbacks" />
-      {events ? <EventPeriodSummary today={ev.today} /> : <SummaryStrip items={callbackCountItems(counts)} />}
+      {events ? <EventPeriodSummary today={ev.today} cycles={earlierCycleGroups(events, (e) => e.date, ev.today).map((g) => g.cycle)} /> : <SummaryStrip items={callbackCountItems(counts)} />}
       {ev.state.status === "failed" && <LoadFailed message="Couldn’t load event times and status." onRetry={ev.reload} />}
 
       {notice && (

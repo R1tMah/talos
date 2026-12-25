@@ -40,7 +40,8 @@ letters are the ones to use.
   checks (tests only); 9I's inventory, snapshot tool and persona seed (scripts and docs only); tapping a logged food shows a servings stepper
   right in that sheet, with the new calories and protein as you change it and a Save (Bruce's
   report); Home shows one Journals card (every entry, opening Journals) where it showed
-  Personal and Journals both, kept where Personal sat in saved orders and groups.
+  Personal and Journals both, kept where Personal sat in saved orders and groups, and its switch in Settings > Trackers is now called
+  Journals (Chat's chip and the export stay Personal Journal).
 - **Older unmerged branches**: `6d-journal-capture`, `recruiting-adaptive` (superseded by 9H's Career setup layout),
   `weight-export-no-lifts`, `lifts-export-button`, `group-export`, `protein-factor` (suggests
   0.8 g protein per lb; the app says 0.7), `consistent-tracker-menus`, `watch-card-refresh`,

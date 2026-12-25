@@ -1,31 +1,3 @@
-.list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); }
-.item {
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
-  min-height: 48px;
-  border-radius: var(--r-sm, 8px);
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-}
-.item[data-source=true] { background: var(--accent-soft); }
-.item[data-target=before] { box-shadow: inset 0 3px 0 var(--accent); }
-.item[data-target=after] { box-shadow: inset 0 -3px 0 var(--accent); }
-.grip {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  flex: none;
-  font-size: 1.25rem;
-  cursor: grab;
-  touch-action: none;
-}
-.grip:active { cursor: grabbing; }
-.grip[data-locked=true] { opacity: .35; cursor: default; }
-.name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.item :global(.btn) { min-width: 44px; min-height: 44px; padding: 0 var(--s-2); }
 .status {
   position: absolute;
   width: 1px;
@@ -59,21 +31,57 @@
 .preview :global(.stat) { padding: var(--s-3); }
 .pickedCol { display: grid; gap: var(--s-1); }
 .picks { list-style: none; margin: 0; padding: 0; display: grid; }
-.pickChip {
+.pick {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--s-2);
-  width: 100%;
   min-height: var(--tap);
-  padding: 0 var(--s-1) 0 var(--s-2);
   border-radius: var(--r-sm);
-  text-align: left;
+  background: var(--surface);
   font-size: var(--t-sm);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
-.pickChip:active, .pickChip:hover { background: var(--accent-soft); }
-.pickName { display: grid; min-width: 0; overflow-wrap: anywhere; }
-.pickX { color: var(--text-3); font-size: 1.25rem; line-height: 1; }
+/* While a row is lifted the others slide to make room; on the drop they snap, since the order itself has changed. */
+.picks[data-dragging] > .pick { transition: transform var(--dur) var(--ease); }
+.picks[data-dragging] > .pick[data-lifted=true] {
+  z-index: 1;
+  transition: none;
+  background: var(--surface-2);
+  box-shadow: 0 4px 14px rgb(0 0 0 / .18);
+  cursor: grabbing;
+}
+@media (prefers-reduced-motion: reduce) {
+  .picks[data-dragging] > .pick { transition: none; }
+}
+.pickGrip {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  min-height: var(--tap);
+  align-self: stretch;
+  color: var(--text-3);
+  font-size: 1.1rem;
+  cursor: grab;
+  touch-action: none;
+}
+.pickGrip:disabled { opacity: .35; cursor: default; }
+.pickName { display: grid; flex: 1; min-width: 0; padding: var(--s-1) 0; overflow-wrap: anywhere; }
+.pickX {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  min-height: var(--tap);
+  align-self: stretch;
+  border-radius: var(--r-sm);
+  color: var(--text-3);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.pickX:hover, .pickX:active { background: var(--accent-soft); color: var(--text); }
 
 .more > summary {
   display: flex;

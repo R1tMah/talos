@@ -4,7 +4,6 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { Sheet } from "@/components/FormSheet";
 import { GroupCard } from "@/components/GroupCard";
 import { GroupIcon } from "@/components/GroupIcon";
-import { GroupMemberOrder } from "@/components/GroupMemberOrder";
 import { IconPicker } from "@/components/IconPicker";
 import { PickedTrackers } from "@/components/PickedTrackers";
 import { StatsPicker } from "@/components/StatsPicker";
@@ -131,7 +130,7 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
               </div>
             )}
             <div className={css.pickedCol}>
-              <PickedTrackers members={members} titleOf={titleOf} fromOf={fromOf} onRemove={(card) => toggle(card, false)} />
+              <PickedTrackers members={members} titleOf={titleOf} fromOf={fromOf} onRemove={(card) => toggle(card, false)} onReorder={setMembers} />
               {!editing && members.length === 1 && <span className="faint" style={{ fontSize: "var(--t-xs)" }}>Pick one more.</span>}
             </div>
           </div>
@@ -142,13 +141,6 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
         )}
 
         {sections.length > 0 && <TrackerTree sections={sections} picked={new Set(members)} onToggle={toggle} startOpen={!editing && members.length < 2} />}
-
-        {members.length > 1 && (
-          <details className={css.more}>
-            <summary id="group-order-label">Order in the group</summary>
-            <GroupMemberOrder members={members} titleOf={titleOf} onChange={setMembers} labelId="group-order-label" />
-          </details>
-        )}
 
         {statOptions.length > 0 && (
           <details className={css.more}>

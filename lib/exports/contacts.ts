@@ -18,7 +18,6 @@ const whatWord = (k: string) => INTERACTION_KINDS.find((x) => x.key === k)?.labe
  */
 export const contacts = defineExport({
   key: "contacts", label: "Contacts", group: "Recruiting", order: "by name",
-  settingsOnly: "Wave 2 (9f-contacts) puts the Export button on the Contacts screen; until then it exports from Settings > Export.",
   load: async () => {
     const db = createClient();
     const people = await db.from("contacts").select("*").is("deleted_at", null);

@@ -10,6 +10,7 @@ import { IconPlus } from "@/components/Icons";
 import { LoadFailed } from "@/components/LoadFailed";
 import { MarkAppliedSheet } from "@/components/MarkAppliedSheet";
 import { NewJobSheet } from "@/components/NewJobSheet";
+import { RecruitingOverviewLink } from "@/components/recruiting/RecruitingOverviewLink";
 import { OwnerListSheet } from "@/components/OwnerListSheet";
 import { ownerListField } from "@/components/ownerListField";
 import { JdSearch } from "@/components/resume/JdSearch";
@@ -118,6 +119,7 @@ export function ApplicationsScreen() {
         {rows.length > 0 && (
           <Segmented value={layout} onChange={setLayout} options={[{ value: "list", label: "List" }, { value: "pipeline", label: "Pipeline" }]} />
         )}
+        <RecruitingOverviewLink />
         <CardMenu
           title="Applications"
           items={[

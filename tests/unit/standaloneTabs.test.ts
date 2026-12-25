@@ -45,8 +45,9 @@ describe("pages", () => {
 });
 
 describe("old addresses", () => {
-  it("Recruiting's tabs go to their pages, keeping Watch's prefill", () => {
-    expect(legacyHref("recruiting", {})).toBe("/tabs/applications");
+  it("Recruiting's tabs go to their pages, keeping Watch's prefill; bare /tabs/recruiting is the overview, not a redirect", async () => {
+    expect(await lands("@/app/tabs/recruiting/page")).toBeNull();
+    expect(await lands("@/app/tabs/recruiting/page", { view: "saved" })).toBe("/tabs/applications?view=saved");
     expect(legacyHref("recruiting", { tab: "callbacks" })).toBe("/tabs/callbacks");
     const to = legacyHref("recruiting", { tab: "applications", add: "1", company: "Acme, Inc.", position: "SWE Intern" });
     const url = new URL(to, "http://x");

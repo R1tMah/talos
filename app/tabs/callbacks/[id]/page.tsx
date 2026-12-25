@@ -2,7 +2,9 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { FormSheet } from "@/components/FormSheet";
+import { LoadFailed } from "@/components/LoadFailed";
 import { PageSkeleton } from "@/components/Skeleton";
 import { DebriefEditor } from "@/components/interviews/DebriefEditor";
 import { EventPanel } from "@/components/interviews/EventPanel";
@@ -62,7 +64,9 @@ export default function CallbackThreadPage() {
     return (
       <main className="screen">
         <ScreenHeader title="Event" back={LIST} />
-        <p className="faint">{state === "missing" ? "Not found." : "Failed."}</p>
+        {state === "missing"
+          ? <p className="faint">This event was removed, or isn’t yours. <Link href={LIST}>All callbacks</Link></p>
+          : <LoadFailed message="Couldn’t load this event." onRetry={reload} />}
       </main>
     );
   }
@@ -119,7 +123,7 @@ export default function CallbackThreadPage() {
         </p>
       )}
 
-      <Composer placeholder="Add an update…" submitLabel="Post" onSubmit={(body) => run(callbacksApi.addUpdate(row.id, body))} />
+      <Composer label="Add an update" placeholder="Add an update…" submitLabel="Post" onSubmit={(body) => run(callbacksApi.addUpdate(row.id, body))} />
 
       <SectionTitle>Updates{total ? ` (${total})` : ""}</SectionTitle>
       {thread.failed && !thread.updates ? (
@@ -205,6 +209,7 @@ function Comment({
               <p className="cb-body faint">[deleted]</p>
             ) : mode === "edit" ? (
               <Composer
+                label="Edit update"
                 initial={node.body}
                 submitLabel="Save"
                 autoFocus
@@ -236,6 +241,7 @@ function Comment({
 
             {mode === "reply" && (
               <Composer
+                label="Reply"
                 placeholder="Reply…"
                 submitLabel="Reply"
                 autoFocus
@@ -264,8 +270,10 @@ function Comment({
 
 /** Textarea plus submit. Clears itself after a successful post; keeps the text if it failed. */
 function Composer({
-  initial = "", placeholder, submitLabel, onSubmit, onCancel, autoFocus,
+  label, initial = "", placeholder, submitLabel, onSubmit, onCancel, autoFocus,
 }: {
+  /** The box's accessible name: a placeholder isn't one, and disappears once typing starts. */
+  label: string;
   initial?: string;
   placeholder?: string;
   submitLabel: string;
@@ -289,6 +297,7 @@ function Composer({
     <div className="cb-composer">
       <textarea
         className="input"
+        aria-label={label}
         rows={2}
         value={text}
         placeholder={placeholder}

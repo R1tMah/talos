@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-25 (after the ship of the Phase 9 batch and 9I's inventory, personas and privacy checks, the nutrition servings fix, and Home's one Journals card) from
+it. Last updated 2026-12-25 (after 9I-04's counts and screen-state checks) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -13,8 +13,10 @@ letters are the ones to use.
   (9I-05, `docs/recruiting/9i-privacy.md`), the inventory of every Phase 9 migration and route
   (9I-01, `docs/recruiting/9i-inventory.md`), a read-only `snapshot-counts` tool for before/after
   record counts, and six persona test accounts for staging (`demo-seed --staging --persona all`,
-  not yet run). Building: counts, edge cases, accessibility and layouts (9I-04). After that: the
-  owner walks 9I-02 and 9I-03 on staging, then the usability sessions (9I-06).
+  not yet run, waiting on `PERSONA_PASSWORD` in `.env.staging.local`), and 9I-04's checks
+  (`docs/recruiting/9i-states.md`: counts agree across Home, the overview, Callbacks and
+  Preparation; DST and midnight dates; failed loads say what failed with Retry). Next: the owner
+  walks 9I-02 and 9I-03 on staging with the personas, then the usability sessions (9I-06).
 - **All of Phase 9 (9A–9H) is on prod.** The batch was promoted and shipped 2026-12-25: `main`,
   `staging` and the promoted `prestaging` were all at `6e5bbe3`, with migrations through
   `20261225180100`. (?) Whether more 9G waves are planned.
@@ -26,7 +28,10 @@ letters are the ones to use.
    unprefixed Chat can file journal-like text verbatim as a callback debrief or LeetCode note,
    which the connector later returns to Claude (`docs/recruiting/9i-privacy.md`).
 2. Finish 9I on what's already live: walk the flows on staging with the personas, fix what they find.
-3. 9I-05 follow-ups for the owner: the Applications export lacks Phase 9's fields (location,
+3. 9I-04 follow-ups: one failed recruiting read fails every Home card (`lib/homeStats.ts`);
+   group big numbers say "1 interviews"; Spending, Long-term, Experiences, Subscriptions and
+   Notepad still say a bare "Failed.".
+4. 9I-05 follow-ups for the owner: the Applications export lacks Phase 9's fields (location,
    employment type, stage, linked documents); the document library has no export.
 
 ## Waiting on my review
@@ -37,7 +42,7 @@ letters are the ones to use.
   ahead of the staging batch once you say so.
 - **On `prestaging`, waiting for you to promote it** (no migrations): a fast scroll no longer
   flashes the red Delete square behind journal entries and other swipe rows; 9I-05's privacy
-  checks (tests only); 9I's inventory, snapshot tool and persona seed (scripts and docs only); tapping a logged food shows a servings stepper
+  checks (tests only); 9I's inventory, snapshot tool and persona seed (scripts and docs only); 9I-04's fixes (the Recruiting overview's summary is a closed fold, failed loads on Callbacks, an event's page and the bullet bank say what failed with Retry, bigger back arrow and debrief box, List / Pipeline pill spacing); tapping a logged food shows a servings stepper
   right in that sheet, with the new calories and protein as you change it and a Save (Bruce's
   report); Home shows one Journals card (every entry, opening Journals) where it showed
   Personal and Journals both, kept where Personal sat in saved orders and groups.

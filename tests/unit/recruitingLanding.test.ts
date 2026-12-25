@@ -35,8 +35,8 @@ describe("where /tabs/recruiting opens", () => {
 
   it("stands alone when the group's Applications is archived, and failed reads don't block it", () => {
     const groups = [{ id: "g-jobs", memberIds: ["applications", "callbacks"] }];
-    // The cards that come with Applications go with it; the screen then says Applications is off.
-    expect(recruitingLanding({ ...ready, groups, archived: new Set(["applications", ...SPECIALIST_TABS]) })).toEqual({ entries: ["callbacks"] });
+    // Preparation, Contacts and Resume have switches of their own, so they stay with Applications off.
+    expect(recruitingLanding({ ...ready, groups, archived: new Set(["applications", ...SPECIALIST_TABS]) })).toEqual({ entries: ["callbacks", "resume", "prep", "contacts"] });
     expect(recruitingLanding({ ...ready, groups: null, groupsFailed: true })).toHaveProperty("entries");
     expect(recruitingLanding({ ...ready, archived: null, archivedFailed: true })).toHaveProperty("entries");
   });
@@ -48,9 +48,10 @@ describe("standalone entry points follow Career setup", () => {
     return l && "entries" in l ? l.entries : null;
   };
 
-  it("a general job search (and Skip): Applications first, then Callbacks and the cards that come with Applications; no specialist tracker", () => {
-    expect(entries(DEFAULT_CAREER_SETUP)).toEqual(["applications", "callbacks", "resume", "prep", "contacts"]);
-    expect(entries({ track: "general", modules: ["applications"] })).toEqual(["applications", "resume", "prep", "contacts"]);
+  it("a general job search (and Skip): Applications and Callbacks only; the modules picked join them; no specialist tracker", () => {
+    expect(entries(DEFAULT_CAREER_SETUP)).toEqual(["applications", "callbacks"]);
+    expect(entries({ track: "general", modules: ["applications"] })).toEqual(["applications"]);
+    expect(entries({ track: "general", modules: ["applications", "contacts", "prep"] })).toEqual(["applications", "prep", "contacts"]);
   });
 
   it("a general search never shows a specialist tracker, even if one was picked before switching track", () => {
@@ -60,7 +61,7 @@ describe("standalone entry points follow Career setup", () => {
 
   it("software engineering shows only the specialist trackers chosen, Behavioral only for the owner", () => {
     const swe = { track: "swe" as const, modules: ["applications", "callbacks", "leetcode", "behavioral"] };
-    expect(entries(swe)).toEqual(["applications", "callbacks", "resume", "prep", "contacts", "leetcode"]);
-    expect(entries(swe, true)).toEqual(["applications", "callbacks", "resume", "prep", "contacts", "leetcode", "behavioral"]);
+    expect(entries(swe)).toEqual(["applications", "callbacks", "leetcode"]);
+    expect(entries(swe, true)).toEqual(["applications", "callbacks", "leetcode", "behavioral"]);
   });
 });

@@ -365,7 +365,7 @@ describe("5, 6, 7. Honest Tabs list, Long Term always on, Chess archivable & sta
     const tabsHtml = render(createElement(TabsSettingsPage));
     expect(tabsHtml).toContain('aria-label="Weight on"');
     expect(tabsHtml).toContain('aria-label="Nutrition on"');
-    expect(tabsHtml).toContain('aria-label="Personal Journal on"');
+    expect(tabsHtml).toContain('aria-label="Journals on"');
     expect(tabsHtml).not.toContain("Work Journal");
     expect(tabsHtml).not.toContain(">Content<");
 

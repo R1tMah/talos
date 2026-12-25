@@ -13,7 +13,7 @@ export const ARCHIVABLE = [
   { key: "prep", label: "Preparation", href: "/tabs/prep" },
   { key: "contacts", label: "Contacts", href: "/tabs/contacts" },
   { key: "resume", label: "Resume", href: "/tabs/resume" },
-  { key: "personal", label: "Personal Journal", href: "/tabs/personal" },
+  { key: "personal", label: "Journals", href: "/tabs/personal" }, // the switch behind Home's one Journals card
   { key: "talos", label: "Talos Improvements", href: "/settings/talos" }, // lives in Settings, not on Tabs
   { key: "sysdesign", label: "System Design Mocks", href: "/tabs/sysdesign" },
   { key: "aiassisted", label: "AI-Assisted Mocks", href: "/tabs/aiassisted" },
@@ -38,7 +38,7 @@ export const CHAT_TABS = [
   // Chess is read-only from chess.com (notes go through the connector). Learning: curriculums start from its form for now.
   // Lifts: chat can't log a set, only import a Liftoff CSV, which needs no chip.
   // Preparation, Contacts and Resume have no chat tools.
-  ...ARCHIVABLE.filter((t) => t.key !== "weight" && t.key !== "nutrition" && t.key !== "lifts" && t.key !== "sysdesign" && t.key !== "aiassisted" && t.key !== "chess" && t.key !== "learning" && t.key !== "behavioral" && t.key !== "prep" && t.key !== "contacts" && t.key !== "resume").map(({ key, label }) => ({ key, label })),
+  ...ARCHIVABLE.filter((t) => t.key !== "weight" && t.key !== "nutrition" && t.key !== "lifts" && t.key !== "sysdesign" && t.key !== "aiassisted" && t.key !== "chess" && t.key !== "learning" && t.key !== "behavioral" && t.key !== "prep" && t.key !== "contacts" && t.key !== "resume").map(({ key, label }) => ({ key, label: key === "personal" ? "Personal Journal" : label })),
   { key: "content", label: "Content" },
   { key: "journal", label: "Work Journal" },
   { key: "subscriptions", label: "Subscriptions" },

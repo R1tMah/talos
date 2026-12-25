@@ -21,7 +21,7 @@ export const INTENT_OPTIONS: readonly { key: Intent; label: string; icon: GroupI
   },
   {
     key: "journal", label: "Personal life", icon: "book", tabs: ["personal"],
-    description: "Personal Journal: entries in your own words.",
+    description: "Journals: entries in your own words.",
   },
   {
     key: "habits", label: "Habits & routines", icon: "bell", tabs: ["reminders"],

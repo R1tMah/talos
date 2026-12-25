@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { callbackCountItems } from "@/lib/interviews/callbackCountItems";
 import { eventActionsFor } from "@/lib/interviews/eventActionsFor";
+import { eventDetailsFrom } from "@/lib/interviews/eventDetailsFrom";
 import { eventOutcomeSummary } from "@/lib/interviews/eventOutcomeSummary";
 import { eventPillText } from "@/lib/interviews/eventPillText";
 import type { InterviewEvent } from "@/lib/interviews/InterviewEvent";
 import { loggedWriteProblem } from "@/lib/interviews/loggedWriteProblem";
 import { mergeLoggedWrites } from "@/lib/interviews/mergeLoggedWrites";
+import { opportunityChoicesFrom } from "@/lib/interviews/opportunityChoicesFrom";
 import { periodFor } from "@/lib/interviews/periodFor";
 import { splitUpcoming } from "@/lib/interviews/splitUpcoming";
 import { timeZoneChoices } from "@/lib/interviews/timeZoneChoices";
+import { whenFrom } from "@/lib/interviews/whenFrom";
+import { whenValuesOf } from "@/lib/interviews/whenValuesOf";
 import type { OutcomeMetrics } from "@/lib/prep/PeriodMetrics";
 import type { LoggedWriteSaved } from "@/lib/recruiting/parseLoggedWrite";
 
@@ -135,6 +139,54 @@ describe("callbackCountItems", () => {
       { label: "Interviews", value: 9 },
       { label: "OAs", value: 5 },
       { label: "Recruiter", value: 2 },
+    ]);
+  });
+});
+
+describe("eventDetailsFrom", () => {
+  const blank = { duration: "", roundLabel: "", meetingDetails: "", contactDetails: "", prepNotes: "" };
+
+  it("turns blanks into null and keeps text verbatim", () => {
+    expect(eventDetailsFrom(blank)).toEqual({ durationMinutes: null, roundLabel: null, meetingDetails: null, contactDetails: null, prepNotes: null });
+    expect(eventDetailsFrom({ ...blank, duration: " 45 ", roundLabel: "  Round 2 ", prepNotes: "  read the\nposting  " })).toEqual({
+      durationMinutes: 45, roundLabel: "Round 2", meetingDetails: null, contactDetails: null, prepNotes: "  read the\nposting  ",
+    });
+  });
+
+  it("refuses a length that isn't 1–1440 whole minutes", () => {
+    for (const d of ["0", "1441", "30.5", "abc", "-5"]) expect(eventDetailsFrom({ ...blank, duration: d })).toHaveProperty("problem");
+    expect(eventDetailsFrom({ ...blank, duration: "1440" })).toHaveProperty("durationMinutes", 1440);
+  });
+});
+
+describe("whenFrom", () => {
+  it("drops the zone without a time and needs one with it", () => {
+    expect(whenFrom({ date: "2027-01-05", time: "", timeZone: "Europe/London" })).toEqual({ date: "2027-01-05", time: null, timeZone: null });
+    expect(whenFrom({ date: "2027-01-05", time: "10:00", timeZone: "America/New_York" })).toEqual({ date: "2027-01-05", time: "10:00", timeZone: "America/New_York" });
+    expect(whenFrom({ date: "2027-01-05", time: "10:00", timeZone: "" })).toHaveProperty("problem");
+    expect(whenFrom({ date: "", time: "", timeZone: "" })).toHaveProperty("problem");
+  });
+});
+
+describe("whenValuesOf", () => {
+  it("starts from the wall clock in the event's own zone, not the user's", () => {
+    const e = { date: "2027-03-15", startsAt: "2027-03-15T14:00:00Z", timeZone: "America/New_York" };
+    expect(whenValuesOf(e, "Asia/Tokyo")).toEqual({ date: "2027-03-15", time: "10:00", timeZone: "America/New_York" });
+    expect(whenValuesOf({ date: "2027-03-15", startsAt: null, timeZone: null }, "Asia/Tokyo")).toEqual({ date: "2027-03-15", time: "", timeZone: "Asia/Tokyo" });
+  });
+});
+
+describe("opportunityChoicesFrom", () => {
+  it("lists open jobs before closed, marks saved ones, and passes the record the functions take", () => {
+    const rows = [
+      { id: "o3", organization: "Zed", role: "Nurse", stage: "applied" as const, applicationId: "a3", toApplyId: null },
+      { id: "o1", organization: "Beta", role: "", stage: "closed" as const, applicationId: "a1", toApplyId: null },
+      { id: "o2", organization: "Acme", role: "Teacher", stage: "saved" as const, applicationId: null, toApplyId: "t2" },
+    ];
+    expect(opportunityChoicesFrom(rows)).toEqual([
+      { id: "o2", recordId: "t2", organization: "Acme", label: "Acme, Teacher (saved)" },
+      { id: "o3", recordId: "a3", organization: "Zed", label: "Zed, Nurse" },
+      { id: "o1", recordId: "a1", organization: "Beta", label: "Beta (closed)" },
     ]);
   });
 });

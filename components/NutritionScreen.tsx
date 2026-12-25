@@ -9,6 +9,7 @@ import { FormSheet, Sheet, type Field, type Values } from "@/components/FormShee
 import { useAiOff } from "@/lib/ai/useAiOff";
 import { LabelScanSheet, type LabelLog } from "@/components/LabelScanSheet";
 import { IngredientsSheet, LogMealSheet, MealSheet } from "@/components/MealSheets";
+import { EntrySheet } from "@/components/nutrition/EntrySheet";
 import { AddFoodSheet } from "@/components/nutrition/AddFoodSheet";
 import { CatalogSaveSheet } from "@/components/nutrition/CatalogSaveSheet";
 import { FoodLibraryView } from "@/components/nutrition/FoodLibraryView";
@@ -18,7 +19,7 @@ import { TrendsView } from "@/components/nutrition/TrendsView";
 import { PageSkeleton } from "@/components/Skeleton";
 import { LoadFailed } from "@/components/LoadFailed";
 import { ScreenHeader } from "@/components/ui";
-import { fmtDay, fmtNum, logicalToday, weekStart } from "@/lib/date";
+import { fmtDay, logicalToday, weekStart } from "@/lib/date";
 import { canScanLabel } from "@/lib/nutrition/canScanLabel";
 import { catalogFoodName } from "@/lib/nutrition/catalogFoodName";
 import { catalogPortionUnit } from "@/lib/nutrition/catalogPortionUnit";
@@ -492,24 +493,17 @@ export function NutritionScreen({ tab, show: initialShow = "all", date: datePara
       {(sheet?.kind === "entryDetails" || sheet?.kind === "entryOptions") && (() => {
         const { row } = sheet;
         return (
-          <Sheet title={sheet.kind === "entryDetails" ? row.name : "Entry options"} onClose={() => setSheet(null)}>
-            <p className="sheet-intro">{entryDetails(row)}</p>
-            {sheet.kind === "entryDetails" && (
-              <p className="num">{[
-                `${fmtNum(row.cal)} kcal`,
-                `${grams(row.p)} g protein`,
-                row.carbs != null && `${grams(row.carbs)} g carbs`,
-                row.fat != null && `${grams(row.fat)} g fat`,
-              ].filter(Boolean).join(" · ")}</p>
-            )}
-            <div className="nl-entry-actions">
-              <button type="button" className="btn" autoFocus onClick={() => setSheet({ kind: row.portions == null ? "typed" : "portions", row })}>Edit entry</button>
-              {row.portions == null && row.foodId == null && row.source !== "saved_meal" && (
-                <button type="button" className="btn" onClick={() => setSheet({ kind: "food", fromEntry: row })}>Save for reuse</button>
-              )}
-              <button type="button" className="btn" onClick={() => setSheet({ kind: "entryDelete", row })}>Delete entry</button>
-            </div>
-          </Sheet>
+          <EntrySheet
+            key={row.id}
+            row={row}
+            title={sheet.kind === "entryDetails" ? row.name : "Entry options"}
+            showMacros={sheet.kind === "entryDetails"}
+            onClose={() => setSheet(null)}
+            onSavePortions={(n) => (run(nutritionApi.setPortions(row.id, row.date, n)), setSheet(null))}
+            onEdit={() => setSheet({ kind: row.portions == null ? "typed" : "portions", row })}
+            onSaveForReuse={row.portions == null && row.foodId == null && row.source !== "saved_meal" ? () => setSheet({ kind: "food", fromEntry: row }) : undefined}
+            onDelete={() => setSheet({ kind: "entryDelete", row })}
+          />
         );
       })()}
 

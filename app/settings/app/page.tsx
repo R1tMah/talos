@@ -45,7 +45,7 @@ export default function TalosAppSettingsPage() {
       <div className="card list">
         {FLAGS.onboarding && <SettingsRow label="Setup checklist" href="/settings/setup" />}
         {owner && copyRow("users", "Copy user context", "What beta users see")}
-        {owner && copyRow("all", "Copy app context", "General + Technical")}
+        {owner && copyRow("all", "Copy app context", "General + Technical + docs")}
         <SettingsRow label="Dashboard cards" href="/settings/cards" />
         {owner && <SettingsRow label="Talos Improvements" href="/settings/talos" />}
         {shownUnlessOff(features, "custom_tools") && <SettingsRow label="Custom tools" href="/settings/custom-tools" />}

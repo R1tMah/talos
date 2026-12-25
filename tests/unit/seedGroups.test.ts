@@ -73,7 +73,7 @@ describe("seeding groups on the first load", () => {
     const all = p.steps.flatMap((s) => s.values.memberIds);
     expect(new Set(all).size).toBe(all.length);
     // The other cards (Runs, Chess, Learning, Long-Term Reminders) stay on their own.
-    expect(GROUPABLE_CARDS.map((c) => c.id as string).filter((id) => !all.includes(id))).toEqual(["runs", "journal-all", "chess", "learning", "reminders"]);
+    expect(GROUPABLE_CARDS.map((c) => c.id as string).filter((id) => !all.includes(id))).toEqual(["runs", "chess", "learning", "reminders"]);
   });
 
   it("only the last step saves the marker, so a stopped run is picked up again", () => {

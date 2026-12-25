@@ -114,29 +114,31 @@ describe("initialArrangement", () => {
     expect(groupCardShown("resume", new Set(d.archived), false)).toBe(false);
   });
 
-  // Journals counts every journal's entries, so it follows Personal: without Personal life it would
-  // sit on Home at 0 while the Personal card is hidden.
-  const onHome = (d: DashboardDraft) => sectionsWith(d.order, d.groups).main.filter((c) => groupCardShown(c, new Set(d.archived), false));
+  // Journals (every journal's entries) is one card, behind Personal's switch. It used to be two cards,
+  // Personal and Journals, and Home showed both.
+  const onHome = (d: DashboardDraft) => sectionsWith(d.order, d.groups).main
+    .flatMap((c) => d.groups.find((g) => groupCardId(g.id) === c)?.memberIds ?? [c])
+    .filter((c) => groupCardShown(c, new Set(d.archived), false));
+  const journalCards = (d: DashboardDraft) => onHome(d).filter((c) => groupableCard(c)?.href.startsWith("/tabs/journals") || c.startsWith("journal"));
 
   it("Weight, Nutrition and Career without Personal life: no Journals card on Home", () => {
     const d = arranged(["weight", "nutrition", ...startingPicks([], ["job"])]);
     expect(d.archived).toContain("personal");
-    expect(groupCardShown("journal-all", new Set(d.archived), false)).toBe(false);
-    expect(onHome(d)).not.toContain("journal-all");
+    expect(journalCards(d)).toEqual([]);
   });
 
-  it("Personal life picked: the Journals card is on Home", () => {
+  it("Personal life picked: one Journals card on Home", () => {
     const d = arranged(["weight", "nutrition", ...startingPicks([], ["journal"])]);
-    expect(groupCardShown("journal-all", new Set(d.archived), false)).toBe(true);
-    expect(onHome(d)).toContain("journal-all");
+    expect(journalCards(d)).toEqual(["personal"]);
+    expect(groupableCard("personal")).toMatchObject({ title: "Journals", href: "/tabs/journals" });
   });
 
-  it("restoring Personal brings the Journals card back", () => {
+  it("restoring Personal brings the one Journals card back", () => {
     const hidden = arranged(["weight", "nutrition", ...startingPicks([], ["job"])]);
-    expect(onHome(hidden)).not.toContain("journal-all");
+    expect(journalCards(hidden)).toEqual([]);
     const restored = restoreDraftTab(hidden, "personal", "stay");
     expect(restored.archived).not.toContain("personal");
-    expect(onHome(restored)).toContain("journal-all");
+    expect(journalCards(restored)).toEqual(["personal"]);
   });
 
   it("many trackers across areas: the other seeded groups stay exactly as they are", () => {

@@ -1,7 +1,8 @@
 "use client";
 
 // Settings > Inbox updates: whether Talos scans Gmail for application emails, whether
-// Google allows it to read mail yet, when it last looked, and a manual scan.
+// Google allows it to read mail yet, when it last looked, and a manual scan. Off until the user
+// turns it on here (set_inbox_scan): connecting Google for Calendar is not a yes to reading mail.
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
@@ -10,6 +11,7 @@ import { LoadFailed } from "./LoadFailed";
 
 interface Scan {
   enabled: boolean;
+  opted_in_at: string | null;
   started_at: string;
   last_scanned_at: string | null;
   last_error: string | null;
@@ -25,7 +27,7 @@ export function InboxSettings() {
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
 
   const load = useCallback(async () => {
-    const { data, error } = await createClient().from("inbox_scan").select("enabled, started_at, last_scanned_at, last_error").eq("id", 1).maybeSingle();
+    const { data, error } = await createClient().from("inbox_scan").select("enabled, opted_in_at, started_at, last_scanned_at, last_error").eq("id", 1).maybeSingle();
     setFailed(!data || !!error);
     if (data) setScan(data);
   }, []);
@@ -36,15 +38,14 @@ export function InboxSettings() {
 
   if (!scan) return failed ? <LoadFailed onRetry={load} /> : <p className="faint">Loading…</p>;
   const canRead = !!google?.canReadMail;
+  const on = scan.enabled && !!scan.opted_in_at;
 
   const toggle = async () => {
-    const enabled = !scan.enabled;
-    setScan({ ...scan, enabled });
-    const { error } = await createClient().from("inbox_scan").update({ enabled, updated_at: new Date().toISOString() }).eq("id", 1);
-    if (error) {
-      setNotice({ text: "Failed to save.", ok: false });
-      load();
-    }
+    setNotice(null);
+    setScan({ ...scan, enabled: !on, opted_in_at: on ? null : new Date().toISOString() });
+    const { data, error } = await createClient().rpc("set_inbox_scan", { p_enabled: !on });
+    if (error || (data as { status?: string } | null)?.status !== "saved") setNotice({ text: "Failed to save.", ok: false });
+    load();
   };
   const scanNow = async () => {
     setBusy(true);
@@ -68,14 +69,24 @@ export function InboxSettings() {
   return (
     <>
       <p className="faint inbox-help">
-        Every 15 minutes Talos checks your Gmail for application emails (confirmations, online assessments, interview invites, rejections).
-        For each one that changes something, a banner asks before Applications is touched. Only email that arrived after{" "}
-        {when(scan.started_at)} is read, and Talos can&rsquo;t change, label or delete any of it.
+        {on ? (
+          <>
+            Every 15 minutes Talos checks your Gmail for application emails (confirmations, assessments, interview invites, rejections) and has
+            Claude read each one. Only email that arrived after {when(scan.started_at)} is read.
+          </>
+        ) : (
+          <>
+            Off. When you turn it on, every 15 minutes Talos checks your Gmail for application emails (confirmations, assessments, interview
+            invites, rejections) and has Claude read each one. Only email that arrives after you turn it on is read.
+          </>
+        )}{" "}
+        For each one that would change something, a banner asks first: you can confirm, edit or dismiss it, and nothing in Applications
+        changes until you do. Talos never sends, changes, labels or deletes mail. Recruiting works the same with this off.
       </p>
       <div className="card list">
         <div className="row">
           <span className="row-label">Scan my inbox</span>
-          <button type="button" role="switch" className="switch" aria-checked={scan.enabled} aria-label="Scan my inbox" onClick={toggle} />
+          <button type="button" role="switch" className="switch" aria-checked={on} aria-label="Scan my inbox" onClick={toggle} />
         </div>
         {google === undefined ? null : !google?.connected ? (
           <button type="button" className="row" onClick={() => googleApi.connect("/settings/inbox")}>
@@ -97,12 +108,12 @@ export function InboxSettings() {
           <span className="row-label">Last scanned</span>
           <span className="row-value">{scan.last_scanned_at ? when(scan.last_scanned_at) : "Not yet"}</span>
         </div>
-        <button type="button" className="row" onClick={scanNow} disabled={busy || !canRead}>
+        <button type="button" className="row" onClick={scanNow} disabled={busy || !canRead || !on}>
           <span className="row-label">Scan now</span>
           <span className="row-value">{busy ? "Scanning…" : ""}</span>
         </button>
       </div>
-      {scan.last_error && <p role="alert" className="inbox-error">Last scan failed: {scan.last_error}</p>}
+      {on && scan.last_error && <p role="alert" className="inbox-error">Last scan failed: {scan.last_error}</p>}
       {notice && <p role={notice.ok ? "status" : "alert"} className={notice.ok ? "faint" : "inbox-error"}>{notice.text}</p>}
     </>
   );

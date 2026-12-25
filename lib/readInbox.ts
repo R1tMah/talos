@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { statusOf } from "./applicationStatuses";
 import { isEmailKind, type PendingUpdate } from "./inbox";
 import { loadOwnerList } from "./loadOwnerList";
+import { findCaptureDuplicates } from "./capture/findCaptureDuplicates";
+import { loadDuplicateCandidates } from "./capture/loadDuplicateCandidates";
 import type { Database } from "./database.types";
 
 export type InboxRead = { status: "signed_out" } | { status: "failed" } | { status: "ok"; items: PendingUpdate[] };
@@ -20,8 +22,16 @@ export async function readInbox(db: SupabaseClient<Database>): Promise<InboxRead
   const found = data.filter((u): u is PendingUpdate => isEmailKind(u.kind));
   // The scan proposes a starting status by its old name; "Yes" applies the owner's name for it, so the banner says that.
   const statuses = found.length ? await loadOwnerList(db, "status") : null;
+  // An update that would add an application is checked like any other capture (contract §3), now,
+  // against what's tracked now. Null when the read failed: the banner says it couldn't check.
+  const adds = found.some((u) => !u.application_id);
+  const candidates = adds ? await loadDuplicateCandidates(db) : null;
   return {
     status: "ok",
-    items: statuses ? found.map((u) => ({ ...u, proposed_status: statusOf(u.proposed_status, statuses) ?? u.proposed_status })) : found,
+    items: found.map((u) => ({
+      ...u,
+      proposed_status: statuses ? statusOf(u.proposed_status, statuses) ?? u.proposed_status : u.proposed_status,
+      ...(u.application_id ? {} : { duplicates: candidates ? findCaptureDuplicates({ employer: u.company, role: u.role ?? "", url: "" }, candidates) : null }),
+    })),
   };
 }

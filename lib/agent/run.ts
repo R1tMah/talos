@@ -28,9 +28,10 @@ import { estimateCard } from "./estimateCard";
 import { matchStatusQuery } from "./matchStatusQuery";
 import { readTodayStatus } from "./readTodayStatus";
 import { readWeekStatus } from "./readWeekStatus";
+import { MODEL } from "./MODEL";
 import { chainEventStarts, LONG_TERM_NAMED, MODEL_TOOLS, TOOLS, verbatim, type Check, type Ctx, type Resolved } from "./tools";
 
-export const MODEL = "claude-haiku-5-5";
+export { MODEL };
 const MARGIN = 0.15; // the top reading must lead the runner-up by this much to auto-save
 // Tools whose every proposal is confirmed before it's saved (external writes or estimated food ranges).
 // With no competing reading, low model confidence would only swap the confirm card for a

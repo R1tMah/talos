@@ -125,17 +125,17 @@ describe("chat over the cap", () => {
 
 // ---- The Inbox cron --------------------------------------------------------------------------
 
-const scans = vi.hoisted(() => ({ dbs: new Map<string, unknown>() }));
+const scans = vi.hoisted(() => ({ dbs: new Map<string, unknown>(), search: vi.fn(async () => ["m1", "m2"]) }));
 vi.mock("@/lib/google/googleAccountFor", () => ({ googleAccountFor: (userId: string) => ({ admin: scans.dbs.get(userId), userId }) }));
 vi.mock("@/lib/google/calendar", () => ({ canReadMail: () => true }));
 vi.mock("@/lib/google/gmail", () => ({
   NeedsReadAccess: class extends Error {},
-  searchMail: async () => ["m1", "m2"],
+  searchMail: scans.search,
   readMail: async (_a: unknown, id: string) => ({ id, from: "jobs@acme.com", subject: "Hello", text: "A newsletter", date: new Date("2026-10-10T12:00:00Z") }),
 }));
 
-function scanDb(userId: string, budget: Budget) {
-  const scanRow = { user_id: userId, enabled: true, started_at: "2026-10-01T00:00:00Z", last_scanned_at: "2026-10-09T00:00:00Z", last_error: null };
+function scanDb(userId: string, budget: Budget, optedIn: string | null = "2026-10-01T00:00:00Z") {
+  const scanRow = { user_id: userId, enabled: true, opted_in_at: optedIn, started_at: "2026-10-01T00:00:00Z", last_scanned_at: "2026-10-09T00:00:00Z", last_error: null };
   const messages: Record<string, unknown>[] = [];
   const { db } = fakeDb({
     tables: { inbox_scan: [scanRow], google_auth: [{ user_id: userId, scope: "gmail.readonly" }], inbox_messages: messages, applications: [] },
@@ -150,7 +150,7 @@ describe("Inbox cron", () => {
     const { scanInbox } = await import("@/lib/scanInbox");
     const capped = scanDb(FRIEND, friend({ usage: [todaySpend] }));
     const fine = scanDb(OTHER, friend({ user_id: OTHER }));
-    for (let i = 0; i < 2; i++) model.toolCalls({ name: "label_email", input: { email_type: "irrelevant", company_name: null, role: null } });
+    for (let i = 0; i < 2; i++) model.toolCalls({ name: "label_email", input: { email_type: "irrelevant", company_name: null, role: null, sure: true } });
 
     const out = await forEachUser([FRIEND, OTHER], (u) => scanInbox(u, true));
 
@@ -160,6 +160,16 @@ describe("Inbox cron", () => {
     expect(out[1]).toMatchObject({ userId: OTHER, ok: true, result: { status: 200, body: { scanned: 2 } } });
     expect(fine.messages).toHaveLength(2);
     expect(model.requests).toHaveLength(2);
+  });
+
+  it("9G-04: a scan that's enabled by default but was never turned on in Settings reads no mail, from the cron or Scan now", async () => {
+    const { scanInbox } = await import("@/lib/scanInbox");
+    scans.search.mockClear();
+    scanDb(OTHER, friend({ user_id: OTHER }), null);
+    expect(await scanInbox(OTHER, true)).toEqual({ status: 200, body: { scanned: 0, why: "off" } });
+    expect(await scanInbox(OTHER, false)).toEqual({ status: 409, body: { error: "Turn on Scan my inbox first." } });
+    expect(scans.search).not.toHaveBeenCalled();
+    expect(model.requests).toHaveLength(0);
   });
 
   it("tells a user who pressed Scan now that they're over the cap", async () => {

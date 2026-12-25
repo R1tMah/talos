@@ -17,6 +17,8 @@ export type ScanOutcome = { status: number; body: Record<string, unknown> };
  * Claude label each new one, and saves a pending update for each that would change their
  * Applications. Nothing in Applications changes here; the user confirms each one in the banner.
  *
+ * Nothing is ever sent, labeled or deleted: Gmail is searched and read, never written.
+ *
  * The caller has checked their Google switch. It runs as the service role on their behalf
  * (google_auth and the scan's bookkeeping aren't writable from a session), so every read and
  * update names the user and inserts default to them. `cron`: skip when their scan is off, and
@@ -30,7 +32,11 @@ export async function scanInbox(userId: string, cron: boolean): Promise<ScanOutc
     admin.from("google_auth").select("scope").eq("user_id", userId).maybeSingle(),
   ]);
   if (state.error) return { status: 500, body: { error: "couldn't read the scan settings" } };
-  if (cron && !state.data.enabled) return { status: 200, body: { scanned: 0, why: "off" } };
+  // On only after the user's own tap on "Scan my inbox" (opted_in_at): the switch defaults to
+  // enabled at sign-up and connecting Google grants mail reading, neither of which is a yes.
+  if (!state.data.enabled || !state.data.opted_in_at) {
+    return cron ? { status: 200, body: { scanned: 0, why: "off" } } : { status: 409, body: { error: "Turn on Scan my inbox first." } };
+  }
   const fail = async (message: string, status = 200): Promise<ScanOutcome> => {
     await admin.from("inbox_scan").update({ last_error: message.slice(0, 300) }).eq("user_id", userId);
     return { status, body: { error: message } };

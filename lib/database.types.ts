@@ -1148,9 +1148,9 @@ export type Database = {
         Relationships: []
       }
       inbox_scan: {
-        Row: { enabled: boolean; id: number; last_error: string | null; last_scanned_at: string | null; started_at: string; updated_at: string; user_id: string }
-        Insert: { enabled?: boolean; id?: number; last_error?: string | null; last_scanned_at?: string | null; started_at?: string; updated_at?: string; user_id?: string }
-        Update: { enabled?: boolean; id?: number; last_error?: string | null; last_scanned_at?: string | null; started_at?: string; updated_at?: string; user_id?: string }
+        Row: { enabled: boolean; id: number; last_error: string | null; last_scanned_at: string | null; opted_in_at: string | null; started_at: string; updated_at: string; user_id: string }
+        Insert: { enabled?: boolean; id?: number; last_error?: string | null; last_scanned_at?: string | null; opted_in_at?: string | null; started_at?: string; updated_at?: string; user_id?: string }
+        Update: { enabled?: boolean; id?: number; last_error?: string | null; last_scanned_at?: string | null; opted_in_at?: string | null; started_at?: string; updated_at?: string; user_id?: string }
         Relationships: []
       }
       journals: {
@@ -3640,6 +3640,7 @@ export type Database = {
         Returns: Json
       }
       apply_inbox_update: { Args: { p_id: string }; Returns: Json }
+      set_inbox_scan: { Args: { p_enabled: boolean }; Returns: Json }
       add_spend_category: { Args: { p_name: string; p_tool?: string }; Returns: Json }
       rename_spend_category: { Args: { p_id: string; p_name: string; p_tool?: string }; Returns: Json }
       remove_spend_category: { Args: { p_id: string; p_tool?: string }; Returns: Json }

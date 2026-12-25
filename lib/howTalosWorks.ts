@@ -6,6 +6,8 @@
 export interface HowSection {
   id: string;
   title: string;
+  /** The closed row's one line: what the section answers, in a few words. */
+  summary: string;
   /** Short paragraphs. */
   body: string[];
   /** Example messages to type in Chat, shown as a list. */
@@ -18,6 +20,7 @@ export const HOW_TALOS_WORKS: HowSection[] = [
   {
     id: "what",
     title: "What Talos is",
+    summary: "Your private log, fed mostly by Chat",
     body: [
       "Talos is your personal log for the things you track: weight, food, runs, job applications, journals and more. Everything lives on Home, and everything is yours alone.",
       "The fastest way in is Chat: type a short message and Talos files it in the right place. Add Talos to your phone's home screen to use it like an app. Text size and theme are in Settings > Appearance.",
@@ -26,6 +29,7 @@ export const HOW_TALOS_WORKS: HowSection[] = [
   {
     id: "chat",
     title: "Logging with Chat",
+    summary: "Type what happened; Talos files it",
     body: [
       "Tap Chat in the bottom bar (or Log with Chat at the top of Home), type what happened, and send. Talos picks the tracker and fills in the details. If it isn't sure, it asks you to confirm or pick first. Nothing saves silently wrong.",
       "The empty Chat shows example messages for the trackers you use. Tap one to edit it before sending.",
@@ -36,6 +40,7 @@ export const HOW_TALOS_WORKS: HowSection[] = [
   {
     id: "home",
     title: "Home and your trackers",
+    summary: "A card per tracker, some grouped",
     body: [
       "Home has a card for each tracker. Tap a card to open it and see your history, charts and the form to add entries by hand.",
       "Weight keeps daily weigh-ins and a weekly average chart. Lifts has its own card: paste a Liftoff export into Chat to save your workouts. Nutrition tracks calories and protein against the targets in Settings > Targets (Food log), with Saved meals and Foods as their own cards, and Runs tracks distance and pace.",
@@ -48,6 +53,7 @@ export const HOW_TALOS_WORKS: HowSection[] = [
   {
     id: "dashboard",
     title: "Editing your dashboard",
+    summary: "Reorder, group or hide cards",
     body: [
       "On Home, tap Edit dashboard. Your cards keep their stats while you edit. Drag a card by its handle to reorder it, or open its ⋯ menu to move it earlier or later, pick which stats it shows, or move it to Once in a while to fold away something you check only now and then. It keeps working in Chat and by hand. Tap Done to keep your changes, or Cancel to drop all of them.",
       "To hide a tracker you don't use, go to Settings > Trackers and switch it to Hidden. It leaves your dashboard, Chat stops logging to it, and your history stays. Hidden trackers wait in the Hidden trackers list at the bottom of Home: while editing the dashboard, tap Dashboard or Once in a while to bring one back, or switch it to Shown in Settings > Trackers.",
@@ -58,6 +64,7 @@ export const HOW_TALOS_WORKS: HowSection[] = [
   {
     id: "by-hand",
     title: "Logging by hand",
+    summary: "Every tracker has its own form",
     body: [
       "Every tracker works without Chat. Open its card from Home and tap the + (or the add button) to fill in a form. Tap an entry to edit or delete it. Saved meals, with their calories and protein, live under Settings > Logging.",
       "Settings > Notifications turns on reminders and a daily nudge on this device, and Settings > Weekly email sends a summary of your week to your account email.",
@@ -67,6 +74,7 @@ export const HOW_TALOS_WORKS: HowSection[] = [
   {
     id: "watch",
     title: "Watch",
+    summary: "Weather, teams, headlines and more",
     gate: "watch",
     body: [
       "Watch brings together the outside information that's relevant to you in one place: the weather where you are, a team you follow, headlines, job postings, trains, newsletters or your calendar. It shows only what you add. Tap + to add something, open it and tap Refresh for the latest. Hide or delete one from its settings.",
@@ -76,6 +84,7 @@ export const HOW_TALOS_WORKS: HowSection[] = [
   {
     id: "connect",
     title: "Connecting Claude and the Chrome extension",
+    summary: "Claude connector, Chrome extension",
     body: [
       "The Claude connector lets Claude log to and read from your own Talos. In Claude, add a custom connector with your Talos web address followed by /api/mcp, sign in, and approve. Then you can tell Claude \"log 168 lb\" or ask what you ate today.",
       "The Chrome extension, on a laptop or desktop, saves a job posting to Applications with one click. Open Settings > Applications > Extension and tap Connect extension to sign it in. On a phone that page asks you to connect from a computer.",
@@ -84,6 +93,7 @@ export const HOW_TALOS_WORKS: HowSection[] = [
   {
     id: "data",
     title: "Your data",
+    summary: "Private, exportable, AI optional",
     body: [
       "Your data is private to you. Other people with accounts can't see it, and the owner has promised not to look unless you ask (see the privacy page).",
       "It's yours to take: Settings > Data > Export trackers copies your history as text, Export review packet copies a summary, and the JSON backup downloads everything. The same Data page imports applications from a CSV file.",
@@ -94,6 +104,7 @@ export const HOW_TALOS_WORKS: HowSection[] = [
   {
     id: "help",
     title: "Getting help",
+    summary: "Send feedback to the owner",
     body: [
       "Settings > Help > Send feedback sends a message straight to the owner. If something is broken, use Something broken? Text me when it's there.",
       "Settings > Advanced > About Talos describes every tracker in more detail, and API usage shows how much Claude you've used.",
@@ -102,6 +113,7 @@ export const HOW_TALOS_WORKS: HowSection[] = [
   {
     id: "owner",
     title: "Just for the owner",
+    summary: "Finances, Inbox and the admin pages",
     gate: "owner",
     body: [
       "Finances in the bottom bar covers checking, spending and subscriptions. Inbox updates, in Settings > Applications, proposes application statuses from Gmail. Work Journal and Content sit beside Personal in Journals. Learning, Behavioral Mocks and Long-Term Reminders are owner-only for now.",

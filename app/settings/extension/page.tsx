@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Disclosure } from "@/components/Disclosure";
+import { IconCheck, IconDownload, IconKey, IconShield } from "@/components/Icons";
 import { ScreenHeader } from "@/components/ui";
 import { CONNECTABLE_ORIGINS } from "@/lib/extension/CONNECTABLE_ORIGINS";
 import { createClient } from "@/utils/supabase/client";
@@ -11,7 +13,9 @@ import { sendToExtension } from "@/lib/extension/sendToExtension";
 import { FLAGS } from "@/lib/flags";
 import { detectDevice } from "@/lib/onboarding/detectDevice";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
+import { extensionFolds } from "@/lib/settingsFolds/extensionFolds";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
+import f from "./extension.module.css";
 
 type TokenRow = { id: string; created_at: string; last_used_at: string | null; revoked_at: string | null };
 
@@ -29,7 +33,8 @@ const when = (iso: string | null) =>
  * Revoking is immediate and can't be undone; create a new one instead.
  * The add-on is downloaded from here (/api/extension-package) and loaded unpacked. Connect only
  * works from the addresses the add-on answers (CONNECTABLE_ORIGINS); elsewhere the page says so
- * rather than reporting it missing.
+ * rather than reporting it missing. Connecting stays open; what it does, what it doesn't, tokens
+ * and install are folds (extensionFolds says when the last two open themselves).
  */
 export default function ExtensionSettingsPage() {
   const [rows, setRows] = useState<TokenRow[] | null>(null);
@@ -132,32 +137,15 @@ export default function ExtensionSettingsPage() {
     }
   };
 
+  const folds = extensionFolds({ rows, failed, installed, phone, reachable });
+
   return (
     <main className="screen">
       <ScreenHeader title="Chrome add-on" back={back} />
 
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: "0 var(--s-4)" }}>
-        Optional. Everything in Applications works without it: Add opportunity takes a typed job or a pasted link, and Import CSV takes a
-        spreadsheet. The add-on saves typing when you&rsquo;re on a job posting in Chrome on a computer.
+        Optional. It fills in a job posting for you in Chrome on a computer. Add opportunity and Import CSV work without it.
       </p>
-
-      <span className="label group-title">What it does</span>
-      <div className="card pad">
-        <ul style={{ margin: 0, paddingLeft: "var(--s-5)", fontSize: "var(--t-sm)", display: "flex", flexDirection: "column", gap: "var(--s-1)" }}>
-          <li>When you click its button on a posting, it reads that one page and fills in the link, organization, role, location, employment type and description for you to check and change.</li>
-          <li>Nothing is saved until you press Add to to-apply or Mark applied in its window, and each save has an Undo.</li>
-          <li>If you turn on Attach resumes in the add-on's options, the next resume PDF you download within 2 hours is attached to that job, with an Undo in the notification. New installs start with it off.</li>
-        </ul>
-      </div>
-      <span className="label group-title">What it doesn&rsquo;t do</span>
-      <div className="card pad">
-        <ul style={{ margin: 0, paddingLeft: "var(--s-5)", fontSize: "var(--t-sm)", display: "flex", flexDirection: "column", gap: "var(--s-1)" }}>
-          <li>It doesn&rsquo;t read pages in the background or pages you don&rsquo;t click it on.</li>
-          <li>It never reads LinkedIn.</li>
-          <li>It never applies, sends anything to an employer, or changes a status by itself.</li>
-          <li>Its sign-in can add and undo to-apply items and applications and attach resume PDFs to them, and nothing else. Revoke it below at any time.</li>
-        </ul>
-      </div>
 
       {phone && (
         <div className="card pad" role="status">
@@ -173,7 +161,7 @@ export default function ExtensionSettingsPage() {
           <p style={{ margin: 0 }}>
             The add-on can&rsquo;t be connected from this address ({window.location.origin}). Chrome lets it talk only to{" "}
             {CONNECTABLE_ORIGINS.join(", ")}. Open this page there to
-            connect, or make a token below and paste it in the add-on&rsquo;s Options.
+            connect, or create a token under Tokens and paste it in the add-on&rsquo;s Options.
           </p>
         </div>
       )}
@@ -188,7 +176,7 @@ export default function ExtensionSettingsPage() {
               <p style={{ margin: 0 }}>The add-on is installed (version {installed}). Connect signs it in to your TALOS.</p>
             ) : (
               <p style={{ margin: 0 }}>
-                The add-on isn&rsquo;t installed in this browser, or this isn&rsquo;t Chrome. <a href="#install" onClick={() => document.getElementById("install")?.setAttribute("open", "")}>How to install it</a>.
+                The add-on isn&rsquo;t installed in this browser, or this isn&rsquo;t Chrome. <a href="#install" onClick={() => document.querySelector("#install details")?.setAttribute("open", "")}>How to install it</a>.
               </p>
             )}
             <div style={{ display: "flex", gap: "var(--s-2)", marginTop: "var(--s-3)" }}>
@@ -229,54 +217,67 @@ export default function ExtensionSettingsPage() {
         </div>
       )}
 
-      <span className="label group-title">Tokens</span>
-      {failed ? (
-        <p role="alert" className="muted">
-          Failed.{" "}
-          <button type="button" className="btn btn-sm" onClick={load}>
-            Retry
-          </button>
-        </p>
-      ) : (
-        <div className="card list">
-          {rows?.length === 0 && (
-            <div className="row">
-              <span className="row-label muted">No tokens yet.</span>
-            </div>
-          )}
-          {rows?.map((t) => (
-            <div key={t.id} className="row">
-              <span className="row-label">
-                {t.revoked_at ? "Revoked" : "Active"}
-                <span className="cell-sub" style={{ display: "block" }}>
-                  Created {when(t.created_at)} · Last used {when(t.last_used_at)}
-                  {t.revoked_at && ` · Revoked ${when(t.revoked_at)}`}
-                </span>
-              </span>
-              {!t.revoked_at && (
-                <button type="button" className="btn btn-sm" disabled={busy} onClick={() => revoke(t.id)}>
-                  Revoke
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
+      <Disclosure icon={<IconCheck size={18} />} title="What it does" summary="Fills in a posting; you save it">
+        <ul className={f.bullets}>
+          <li>When you click its button on a posting, it reads that one page and fills in the link, organization, role, location, employment type and description for you to check and change.</li>
+          <li>Nothing is saved until you press Add to to-apply or Mark applied in its window, and each save has an Undo.</li>
+          <li>If you turn on Attach resumes in the add-on&rsquo;s options, the next resume PDF you download within 2 hours is attached to that job, with an Undo in the notification. New installs start with it off.</li>
+        </ul>
+      </Disclosure>
 
-      {phone === false && (
-        <>
-          <div style={{ margin: "0 var(--s-4)" }}>
-            <p className="faint" style={{ fontSize: "var(--t-sm)", marginTop: 0 }}>
-              Or make a token and paste it in the add-on&rsquo;s Options page yourself.
-            </p>
-            <button type="button" className="btn" disabled={busy} onClick={create}>
+      <Disclosure icon={<IconShield size={18} />} title="What it doesn’t do" summary="No background reads, no LinkedIn">
+        <ul className={f.bullets}>
+          <li>It doesn&rsquo;t read pages in the background or pages you don&rsquo;t click it on.</li>
+          <li>It never reads LinkedIn.</li>
+          <li>It never applies, sends anything to an employer, or changes a status by itself.</li>
+          <li>Its sign-in can add and undo to-apply items and applications and attach resume PDFs to them, and nothing else. Revoke it in Tokens at any time.</li>
+        </ul>
+      </Disclosure>
+
+      <Disclosure icon={<IconKey size={18} />} title="Tokens" summary={folds.tokens.summary} open={folds.tokens.open}>
+        {failed ? (
+          <p role="alert" className="muted" style={{ margin: 0 }}>
+            Couldn&rsquo;t load your tokens.{" "}
+            <button type="button" className="btn btn-sm" onClick={load}>
+              Retry
+            </button>
+          </p>
+        ) : (
+          !!rows?.length && (
+            <ul className={f.tokens}>
+              {rows.map((t) => (
+                <li key={t.id} className={f.token}>
+                  <span className={f.tokenText}>
+                    {t.revoked_at ? "Revoked" : "Active"}
+                    <span className="cell-sub" style={{ display: "block", whiteSpace: "normal" }}>
+                      Created {when(t.created_at)} · Last used {when(t.last_used_at)}
+                      {t.revoked_at && ` · Revoked ${when(t.revoked_at)}`}
+                    </span>
+                  </span>
+                  {!t.revoked_at && (
+                    <button type="button" className="btn btn-sm" disabled={busy} onClick={() => revoke(t.id)}>
+                      Revoke
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )
+        )}
+        {phone === false && (
+          <div className={f.actions}>
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={create}>
               Create token
             </button>
+            <span className="faint" style={{ fontSize: "var(--t-xs)" }}>To paste in the add-on&rsquo;s Options yourself.</span>
           </div>
+        )}
+      </Disclosure>
 
-          <details id="install" className="card pad">
-            <summary>Install the add-on</summary>
-            <ol style={{ fontSize: "var(--t-sm)", paddingLeft: "var(--s-5)" }}>
+      {phone === false && (
+        <div id="install">
+          <Disclosure icon={<IconDownload size={18} />} title="Install the add-on" summary={folds.install.summary} open={folds.install.open}>
+            <ol className={f.bullets}>
               <li>
                 <a href="/api/extension-package" download>Download the add-on</a> and unzip it. Keep the talos-chrome-add-on folder somewhere it
                 won&rsquo;t be deleted: Chrome runs it from there.
@@ -287,11 +288,11 @@ export default function ExtensionSettingsPage() {
               <li>Come back to this page, reload it, and click <strong>Connect</strong>.</li>
               <li>To update it later, download it again, replace the folder&rsquo;s files, and click the reload arrow on its card in <code>chrome://extensions</code>.</li>
             </ol>
-            <p className="faint" style={{ fontSize: "var(--t-xs)", marginBottom: 0 }}>
+            <p className="faint" style={{ fontSize: "var(--t-xs)", margin: 0 }}>
               Pin it with the puzzle-piece icon in Chrome&rsquo;s toolbar so it&rsquo;s one click away.
             </p>
-          </details>
-        </>
+          </Disclosure>
+        </div>
       )}
     </main>
   );

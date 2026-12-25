@@ -2,9 +2,12 @@
 
 // Settings > End of day: the questions "EOD" asks in chat, in order. Each says what it
 // asks and where the answer goes; switched-off ones are skipped. Changes save as they're
-// made, so the next "EOD" uses them.
+// made, so the next "EOD" uses them. How EOD works is a fold that always starts closed: the
+// questions are the page.
 
 import { useCallback, useEffect, useState } from "react";
+import { Disclosure } from "@/components/Disclosure";
+import { IconChat } from "@/components/Icons";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { DEFAULT_PROMPT, isEodTarget, type EodQuestion } from "@/lib/eod";
 import { eodTargetChoices } from "@/lib/eodTargetChoices";
@@ -57,14 +60,16 @@ export function EodSettings() {
 
   return (
     <>
-      <p className="faint eod-help">
-        Type <b>EOD</b> in chat and Talos asks these one at a time. Answer each, or type <b>skip</b>; <b>stop</b> ends it. You see everything on
-        one card before anything is saved. Typing <b>EOD:</b> followed by your whole day skips the questions.
-      </p>
-      <p className="faint eod-help">
-        Ask anything: write your own question and set it to <b>Its own log</b> to keep its answers here, under the question, instead of
-        in a journal. Those are only asked in the questions, not in an <b>EOD:</b> one-liner.
-      </p>
+      <Disclosure icon={<IconChat size={18} />} title="How EOD works" summary="Asked one at a time; you confirm">
+        <p className="faint eod-help">
+          Type <b>EOD</b> in chat and Talos asks these one at a time. Answer each, or type <b>skip</b>; <b>stop</b> ends it. You see everything on
+          one card before anything is saved. Typing <b>EOD:</b> followed by your whole day skips the questions.
+        </p>
+        <p className="faint eod-help">
+          Ask anything: write your own question and set it to <b>Its own log</b> to keep its answers here, under the question, instead of
+          in a journal. Those are only asked in the questions, not in an <b>EOD:</b> one-liner.
+        </p>
+      </Disclosure>
 
       <span className="label group-title">
         Questions ({on} of {qs.length} on)

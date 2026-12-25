@@ -387,3 +387,22 @@ export const IconEyeOff = (p: P) => (
     <path d="M4 4l16 16" />
   </Base>
 );
+
+export const IconShield = (p: P) => (
+  <Base {...p}>
+    <path d="M12 3.5 19 6v5.5c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6Z" />
+  </Base>
+);
+
+export const IconKey = (p: P) => (
+  <Base {...p}>
+    <circle cx="8" cy="15" r="4" />
+    <path d="m11 12 8.5-8.5M16.5 6.5l2.5 2.5M14 9l2 2" />
+  </Base>
+);
+
+export const IconDownload = (p: P) => (
+  <Base {...p}>
+    <path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" />
+  </Base>
+);

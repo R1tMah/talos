@@ -30,6 +30,7 @@ export default function TabsSettingsPage() {
         value={(on) => (!archived ? "" : on ? "Shown" : "Hidden")}
         needs={(key) => trackerNeeds(key, chessKey)}
         onToggle={(key, on) => setArchiving({ tab: key, label: tabLabel(key), archive: on })}
+        className="card list archived-acc tabs-fold"
       />
       <p className="faint" style={{ fontSize: "var(--t-xs)", margin: "calc(-1 * var(--s-2)) var(--s-4) 0" }}>
         Hidden trackers keep their history. Chat won&rsquo;t log to them. Seasons always stays visible.

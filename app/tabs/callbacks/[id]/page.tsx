@@ -119,7 +119,7 @@ export default function CallbackThreadPage() {
         </p>
       )}
 
-      <Composer placeholder="Add an update…" submitLabel="Post" onSubmit={(body) => run(callbacksApi.addUpdate(row.id, body))} />
+      <Composer label="Add an update" placeholder="Add an update…" submitLabel="Post" onSubmit={(body) => run(callbacksApi.addUpdate(row.id, body))} />
 
       <SectionTitle>Updates{total ? ` (${total})` : ""}</SectionTitle>
       {thread.failed && !thread.updates ? (
@@ -205,6 +205,7 @@ function Comment({
               <p className="cb-body faint">[deleted]</p>
             ) : mode === "edit" ? (
               <Composer
+                label="Edit update"
                 initial={node.body}
                 submitLabel="Save"
                 autoFocus
@@ -236,6 +237,7 @@ function Comment({
 
             {mode === "reply" && (
               <Composer
+                label="Reply"
                 placeholder="Reply…"
                 submitLabel="Reply"
                 autoFocus
@@ -264,8 +266,10 @@ function Comment({
 
 /** Textarea plus submit. Clears itself after a successful post; keeps the text if it failed. */
 function Composer({
-  initial = "", placeholder, submitLabel, onSubmit, onCancel, autoFocus,
+  label, initial = "", placeholder, submitLabel, onSubmit, onCancel, autoFocus,
 }: {
+  /** The box's accessible name: a placeholder isn't one, and disappears once typing starts. */
+  label: string;
   initial?: string;
   placeholder?: string;
   submitLabel: string;
@@ -289,6 +293,7 @@ function Composer({
     <div className="cb-composer">
       <textarea
         className="input"
+        aria-label={label}
         rows={2}
         value={text}
         placeholder={placeholder}

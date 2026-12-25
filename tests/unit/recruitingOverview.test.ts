@@ -1,0 +1,182 @@
+// The Recruiting overview's pure parts: which trackers it offers as ways in, and what its
+// Upcoming list holds and in what order.
+
+import { describe, expect, it } from "vitest";
+import type { ContactListItem } from "@/lib/contacts/Contact";
+import type { ReminderRow } from "@/lib/contacts/followUpFrom";
+import type { InterviewEvent } from "@/lib/interviews/InterviewEvent";
+import type { OpportunityRow } from "@/lib/recruiting/OpportunityRow";
+import { isRecruitingGroup } from "@/lib/recruiting/overview/isRecruitingGroup";
+import { overviewEntryPoints } from "@/lib/recruiting/overview/overviewEntryPoints";
+import { savedNotApplied } from "@/lib/recruiting/overview/savedNotApplied";
+import { upcomingItems } from "@/lib/recruiting/overview/upcomingItems";
+import { SEEDS } from "@/lib/SEEDS";
+
+const RECRUITING = SEEDS.find((s) => s.name === "Recruiting")!.members as readonly string[];
+const ALL_FEATURES = new Set(["google", "plaid", "portfolio", "custom_tools"] as const);
+
+describe("overviewEntryPoints", () => {
+  it("offers only Applications and what follows it to a new account with only Applications on", () => {
+    const archived = new Set(["callbacks", "leetcode", "sysdesign", "aiassisted", "behavioral"]);
+    expect(overviewEntryPoints(RECRUITING, archived, false, null)).toEqual(["applications", "prep", "contacts", "resume"]);
+  });
+
+  it("offers everything to the owner with every tracker on, in the group's order", () => {
+    expect(overviewEntryPoints(RECRUITING, new Set(), true, ALL_FEATURES)).toEqual(RECRUITING);
+  });
+
+  it("drops Preparation, Contacts and Resume with Applications archived, since they follow it", () => {
+    const archived = new Set(["applications"]);
+    expect(overviewEntryPoints(RECRUITING, archived, true, null)).toEqual(["callbacks", "leetcode", "sysdesign", "aiassisted", "behavioral"]);
+  });
+
+  it("never offers Behavioral to anyone but the owner, even unarchived", () => {
+    expect(overviewEntryPoints(RECRUITING, new Set(), false, null)).not.toContain("behavioral");
+    expect(overviewEntryPoints(RECRUITING, new Set(), true, null)).toContain("behavioral");
+  });
+
+  it("shows a specialist tracker only once it's known to be on", () => {
+    expect(overviewEntryPoints(RECRUITING, null, true, null)).toEqual(["applications", "callbacks", "prep", "contacts", "resume"]);
+    expect(overviewEntryPoints(RECRUITING, new Set(["sysdesign"]), false, null)).toEqual(
+      ["applications", "callbacks", "prep", "leetcode", "aiassisted", "contacts", "resume"]);
+  });
+
+  it("puts Applications first in a regrouped group, keeping the rest in the user's order", () => {
+    expect(overviewEntryPoints(["contacts", "weight", "applications", "callbacks"], new Set(), false, null))
+      .toEqual(["applications", "contacts", "weight", "callbacks"]);
+  });
+
+  it("skips cards no one has any more", () => {
+    expect(overviewEntryPoints(["applications", "work", "nope"], new Set(), true, null)).toEqual(["applications"]);
+  });
+
+  it("calls a group recruiting by its Applications card, not its name", () => {
+    expect(isRecruitingGroup(["callbacks", "applications"])).toBe(true);
+    expect(isRecruitingGroup(["callbacks", "prep"])).toBe(false);
+  });
+});
+
+const NOW = new Date("2026-12-25T15:00:00Z");
+const TODAY = "2026-12-25";
+
+const event = (o: Partial<InterviewEvent>): InterviewEvent => ({
+  callbackId: "cb", eventId: "ev", company: "Northwind", kind: "Interview", stage: "interview", date: TODAY, startsAt: null,
+  timeZone: null, durationMinutes: null, status: "scheduled", statusSaved: true, roundLabel: null, meetingDetails: null,
+  contactDetails: null, prepNotes: null, reminderId: null, opportunityId: null, score: null, outcome: null, debrief: "",
+  createdAt: "2026-12-01T00:00:00Z", history: [], ...o,
+});
+const opp = (o: Partial<OpportunityRow>): OpportunityRow => ({
+  id: "o", organization: "Contoso", role: "Analyst", link: null, description: null, location: null, employmentType: null,
+  capturedOn: "2026-12-01", appliedOn: "2026-12-02", statusLabel: "Applied", stage: "applied", closureReason: null,
+  applicationId: "a", toApplyId: null, nextActionReminderId: null, resumeName: null, created: "2026-12-01T00:00:00Z", ...o,
+});
+const reminder = (id: string, due: string | null, o: Partial<ReminderRow> = {}): [string, ReminderRow] =>
+  [id, { id, body: `Do ${id}`, due_date: due, surface_date: null, done_at: null, deleted_at: null, ...o }];
+const contact = (id: string, due: string | null, archived = false): ContactListItem => ({
+  contact: {
+    id, name: `Person ${id}`, organization: null, role: null, kind: null, email: null, phone: null, link: null, notes: null,
+    reminderId: `r-${id}`, archived, created: "", updated: "",
+  },
+  lastContactOn: null,
+  followUp: { id: `r-${id}`, body: `Write to ${id}`, due, surface: null },
+});
+
+const base = { events: null, opportunities: null, reminders: new Map<string, ReminderRow>(), contacts: null, now: NOW, today: TODAY };
+
+describe("upcomingItems", () => {
+  it("keeps events still ahead within two weeks, leaving out canceled, held, past and later ones", () => {
+    const items = upcomingItems({
+      ...base,
+      events: [
+        event({ callbackId: "ahead", date: "2026-12-28" }),
+        event({ callbackId: "canceled", date: "2026-12-28", status: "canceled" }),
+        event({ callbackId: "held", date: TODAY, status: "completed" }),
+        event({ callbackId: "past", date: "2026-12-24" }),
+        event({ callbackId: "ended", startsAt: "2026-12-25T13:00:00Z", durationMinutes: 60 }),
+        event({ callbackId: "edge", date: "2027-01-08" }),
+        event({ callbackId: "later", date: "2027-01-09" }),
+        event({ callbackId: "undated", date: null }),
+      ],
+    });
+    expect(items.map((i) => i.key)).toEqual(["event:ahead", "event:edge"]);
+    expect(items[0]).toMatchObject({ href: "/tabs/callbacks/ahead", title: "Northwind", detail: "Interview" });
+  });
+
+  it("names an event by its round when it has one", () => {
+    const [item] = upcomingItems({ ...base, events: [event({ roundLabel: "Onsite, round 2" })] });
+    expect(item.detail).toBe("Onsite, round 2");
+  });
+
+  it("keeps open next actions due by two weeks, overdue included, and links each to its job", () => {
+    const items = upcomingItems({
+      ...base,
+      opportunities: [
+        opp({ id: "o1", applicationId: "a1", nextActionReminderId: "late" }),
+        opp({ id: "o2", applicationId: null, toApplyId: "t2", stage: "saved", nextActionReminderId: "soon" }),
+        opp({ id: "o3", nextActionReminderId: "undated" }),
+        opp({ id: "o4", nextActionReminderId: "far" }),
+        opp({ id: "o5", nextActionReminderId: "done" }),
+        opp({ id: "o6", nextActionReminderId: "gone" }),
+        opp({ id: "o7", nextActionReminderId: null }),
+      ],
+      reminders: new Map([
+        reminder("late", "2026-12-20"), reminder("soon", "2026-12-26"), reminder("undated", null), reminder("far", "2027-02-01"),
+        reminder("done", TODAY, { done_at: "2026-12-24T00:00:00Z" }), reminder("gone", TODAY, { deleted_at: "2026-12-24T00:00:00Z" }),
+      ]),
+    });
+    expect(items.map((i) => [i.key, i.href, i.detail])).toEqual([
+      ["next:o1", "/tabs/applications/a1", "Do late"],
+      ["next:o2", "/tabs/applications/to-apply/t2", "Do soon"],
+    ]);
+  });
+
+  it("keeps contact follow-ups due by two weeks, not an archived contact's", () => {
+    const items = upcomingItems({
+      ...base,
+      contacts: [contact("c1", TODAY), contact("c2", TODAY, true), contact("c3", null), contact("c4", "2027-03-01")],
+    });
+    expect(items.map((i) => [i.key, i.href, i.title])).toEqual([["follow:c1", "/tabs/contacts/c1", "Person c1"]]);
+  });
+
+  it("orders by day, then time with date-only first, then kind, then title", () => {
+    const items = upcomingItems({
+      ...base,
+      events: [
+        event({ callbackId: "late-time", date: "2026-12-26", startsAt: "2026-12-26T20:00:00Z" }),
+        event({ callbackId: "early-time", date: "2026-12-26", startsAt: "2026-12-26T14:00:00Z" }),
+        event({ callbackId: "day-only", date: "2026-12-26", company: "Zed" }),
+        event({ callbackId: "today", date: TODAY }),
+      ],
+      opportunities: [opp({ id: "o1", nextActionReminderId: "r1", organization: "Acme" })],
+      reminders: new Map([reminder("r1", "2026-12-26")]),
+      contacts: [contact("c1", "2026-12-26"), contact("c0", "2026-12-21")],
+    });
+    expect(items.map((i) => i.key)).toEqual([
+      "follow:c0", "event:today", "event:day-only", "next:o1", "follow:c1", "event:early-time", "event:late-time",
+    ]);
+  });
+
+  it("gives the same order whatever order the sources come in", () => {
+    const events = [event({ callbackId: "b", company: "B" }), event({ callbackId: "a", company: "A" }), event({ callbackId: "a2", company: "A" })];
+    const one = upcomingItems({ ...base, events }).map((i) => i.key);
+    const two = upcomingItems({ ...base, events: [...events].reverse() }).map((i) => i.key);
+    expect(one).toEqual(["event:a", "event:a2", "event:b"]);
+    expect(two).toEqual(one);
+  });
+
+  it("is empty when every source is off", () => {
+    expect(upcomingItems(base)).toEqual([]);
+  });
+});
+
+describe("savedNotApplied", () => {
+  it("lists only saved opportunities, newest saved first", () => {
+    const rows = [
+      opp({ id: "applied" }),
+      opp({ id: "old", stage: "saved", capturedOn: "2026-12-01", applicationId: null, toApplyId: "t1" }),
+      opp({ id: "new", stage: "saved", capturedOn: "2026-12-20", applicationId: null, toApplyId: "t2" }),
+      opp({ id: "closed", stage: "closed" }),
+    ];
+    expect(savedNotApplied(rows).map((o) => o.id)).toEqual(["new", "old"]);
+  });
+});

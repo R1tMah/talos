@@ -2,6 +2,7 @@
 // specialist counts it may show, how an entry reads, job matching, and the Log sheet's checks.
 
 import { describe, expect, it } from "vitest";
+import { movedTypeOrder } from "@/lib/prep/movedTypeOrder";
 import { prepActivityLines } from "@/lib/prep/prepActivityLines";
 import { prepEntryAmount } from "@/lib/prep/prepEntryAmount";
 import { prepEntryForm, type PrepEntryDraft } from "@/lib/prep/prepEntryForm";
@@ -137,5 +138,21 @@ describe("prepWriteError", () => {
     expect(prepWriteError({ status: "invalid", detail: "Minutes are 1 to 1440." })).toBe("Minutes are 1 to 1440.");
     expect(prepWriteError({ status: "conflict", existing: null })).toMatch(/already/);
     expect(prepWriteError({ status: "not_found" }, "activity")).toMatch(/activity/);
+  });
+});
+
+describe("movedTypeOrder", () => {
+  const t = (id: string, position: number, archived = false) => ({ id, name: id, position, archived });
+  const types = [t("a", 1), t("x", 2, true), t("b", 3), t("c", 4)];
+
+  it("swaps with the shown neighbour, leaving archived ones where they are", () => {
+    expect(movedTypeOrder(types, "b", -1)).toEqual(["b", "x", "a", "c"]);
+    expect(movedTypeOrder(types, "b", 1)).toEqual(["a", "x", "c", "b"]);
+  });
+
+  it("can't move past either end, or move an archived one", () => {
+    expect(movedTypeOrder(types, "a", -1)).toBeNull();
+    expect(movedTypeOrder(types, "c", 1)).toBeNull();
+    expect(movedTypeOrder(types, "x", 1)).toBeNull();
   });
 });

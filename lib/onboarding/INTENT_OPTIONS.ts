@@ -17,7 +17,7 @@ export const INTENT_OPTIONS: readonly { key: Intent; label: string; icon: GroupI
   },
   {
     key: "job", label: "Career", icon: "briefcase", tabs: CAREER_INTENT_TABS,
-    description: "Applications and Callbacks: jobs applied to, and the calls, assessments and interviews that follow.",
+    description: "Applications and Callbacks: jobs applied to, and the calls, assessments and interviews that follow. Preparation comes with Applications, for logging what you do to get ready.",
   },
   {
     key: "journal", label: "Personal life", icon: "book", tabs: ["personal"],

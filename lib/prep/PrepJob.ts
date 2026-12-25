@@ -7,4 +7,6 @@ export interface PrepJob {
   /** Every id an entry may have stored for it: the opportunity's, its application's, its to-apply row's. */
   ids: readonly string[];
   label: string;
+  /** Its page (opportunityHref). */
+  href: string;
 }

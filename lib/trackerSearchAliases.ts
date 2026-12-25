@@ -11,6 +11,7 @@ export const TRACKER_SEARCH_ALIASES: Readonly<Record<string, readonly string[]>>
   runs: ["running", "cardio", "miles", "fitness", "health"],
   applications: ["jobs", "recruiting", "apply"],
   callbacks: ["interviews", "recruiting", "jobs"],
+  prep: ["practice", "interview practice", "research", "recruiting", "jobs"],
   leetcode: ["lc", "coding", "algorithms", "dsa", "problems"],
   sysdesign: ["sd", "architecture", "interviews"],
   aiassisted: ["ai"],

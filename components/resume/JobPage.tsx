@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { JobDocumentsSection } from "@/components/documents/job/JobDocumentsSection";
 import { LoadFailed } from "@/components/LoadFailed";
+import { JobPrepSection } from "@/components/prep/JobPrepSection";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader } from "@/components/ui";
 import { useOpportunityDetail } from "@/lib/recruiting/useOpportunityDetail";
@@ -68,6 +69,7 @@ export function JobPage({ kind, id }: { kind: JobTarget["kind"]; id: string }) {
       {/* Not while its link is unknown: "None set" there would invite a second next action. */}
       {!detail.failed && <NextActionSection job={data} reminderId={detail.data ? detail.data.nextActionId : undefined} />}
       {kind === "application" && <JobEventsSection applicationId={data.id} />}
+      <JobPrepSection job={data} />
       {detail.data && <StatusHistorySection history={detail.data.history} />}
 
       <JobDescriptionSection target={data} onEdit={() => setEditing(true)} />

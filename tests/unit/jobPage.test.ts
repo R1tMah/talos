@@ -11,7 +11,7 @@ let details: () => { data: unknown; error: unknown } = () => ({ data: null, erro
 const query = (table: string) => {
   const q: Query = { table, filters: {}, single: false };
   const b: Record<string, unknown> = {};
-  for (const m of ["select", "order", "limit", "gte", "lte", "in", "not", "gt"]) b[m] = () => b;
+  for (const m of ["select", "order", "limit", "gte", "lte", "in", "not", "gt", "or"]) b[m] = () => b;
   b.is = (k: string, v: unknown) => ((q.filters[`${k} is`] = v), b);
   b.eq = (k: string, v: unknown) => ((q.filters[k] = v), b);
   b.maybeSingle = b.single = () => ((q.single = true), b);
@@ -54,15 +54,17 @@ const ACTIONS = [
 ];
 
 const db = (q: Query): { data: unknown; error: unknown } => {
-  if (q.table === "applications") return { data: APP, error: null };
+  if (q.table === "applications") return { data: q.single ? APP : [APP], error: null };
   if (q.table === "application_statuses") return { data: STATUSES, error: null };
   // The 9A table isn't on the database yet: stages fall back to status keys.
   if (q.table === "application_status_stages") return { data: null, error: { code: "PGRST205" } };
-  if (q.table === "application_reminders") return { data: { noted_date: "2026-11-28", reminder_id: "rem1" }, error: null };
+  if (q.table === "application_reminders") return { data: q.single ? { noted_date: "2026-11-28", reminder_id: "rem1" } : [], error: null };
   if (q.table === "actions") return { data: q.filters.table_name === "applications" ? ACTIONS : [], error: null };
   if (q.table === "reminders") return { data: { id: "rem1", body: "Send references to Ana", due_date: "2026-12-29", surface_date: null, done_at: null, deleted_at: null }, error: null };
   if (q.table === "callbacks") return { data: [{ id: "cb1", logical_date: "2026-12-14", kind: "Interview", outcome: null }], error: null };
   if (q.table === "settings") return { data: { resume_prompt: null }, error: null };
+  // 9E's preparation log isn't on the database yet: its section stays out of the page.
+  if (q.table.startsWith("prep_")) return { data: null, error: { code: "PGRST205" } };
   return { data: [], error: null };
 };
 
@@ -176,4 +178,26 @@ it("an old to-apply link goes to its application, even after that saved role was
 
   answer = toApply("2026-12-05T00:00:00Z", { deleted_at: "2026-12-06T00:00:00Z" });
   expect((await render("reminder", "ta1")).textContent).toContain("Not found");
+});
+
+it("with the preparation log, shows this job's entries after its events, and Log preparation", async () => {
+  const at = "2026-12-10T12:00:00Z";
+  const entry = (id: string, opp: string | null, notes: string | null) => ({
+    id, logical_date: "2026-12-10", activity_type_id: "t1", duration_minutes: null, quantity: 1, unit: "piece", notes, resources: null,
+    opportunity_id: opp, created_at: at, updated_at: at, deleted_at: null, user_id: "u",
+  });
+  answer = (q) =>
+    q.table === "prep_activity_types" ? { data: [{ id: "t1", name: "Portfolio work", position: 1, archived_at: null, created_at: at, deleted_at: null }], error: null }
+    : q.table === "prep_entries" ? { data: [entry("e1", "app1", "Care plan sample"), entry("e2", "elsewhere", "Not this job"), entry("e3", null, "No job")], error: null }
+    : db(q);
+  const page = await render();
+  const sections = [...page.querySelectorAll("section[aria-label]")].map((e) => e.getAttribute("aria-label"));
+  expect(sections.slice(0, 5)).toEqual(["Where it stands", "Next action", "Events", "Preparation", "Status history"]);
+  const prep = page.querySelector('section[aria-label="Preparation"]')!;
+  expect(prep.textContent).toContain("Portfolio work");
+  expect(prep.textContent).toContain("1 piece");
+  expect(prep.textContent).toContain("Care plan sample");
+  expect(prep.textContent).not.toContain("Not this job");
+  expect(prep.textContent).not.toContain("No job");
+  expect([...prep.querySelectorAll("button")].map((b) => b.textContent)).toContain(" Log preparation");
 });

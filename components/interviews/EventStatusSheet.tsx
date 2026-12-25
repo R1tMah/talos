@@ -33,7 +33,7 @@ export function EventStatusSheet({ event, to, onClose }: { event: InterviewEvent
       }
     >
       <EventField label="Note (optional)" full>
-        <input className="input" maxLength={2000} autoFocus value={note} onChange={(e) => setNote(e.target.value)} />
+        <input className="input" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
       </EventField>
     </EventFormSheet>
   );

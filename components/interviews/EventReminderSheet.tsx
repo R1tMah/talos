@@ -21,7 +21,7 @@ export function EventReminderSheet({ event, reminder, onClose }: { event: Interv
       secondary={reminder ? { label: "Remove", run: () => runEventWrite(`reminder removed, ${fallback}`, interviewsApi.setReminder(event.callbackId, null)) } : undefined}
     >
       <EventField label="Reminder text" full>
-        <input className="input" maxLength={500} autoFocus value={body} onChange={(e) => setBody(e.target.value)} />
+        <input className="input" maxLength={500} value={body} onChange={(e) => setBody(e.target.value)} />
       </EventField>
     </EventFormSheet>
   );

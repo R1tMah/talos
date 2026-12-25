@@ -7,11 +7,16 @@ import type { CustomJournal } from "@/lib/journals";
 import type { JournalEntry } from "@/lib/JournalEntry";
 import type { ExportDef } from "@/lib/exports/ExportDef";
 import { filterJournalEntries } from "@/lib/filterJournalEntries";
+import { journalCategories } from "@/lib/journalCategories";
+import { journalCategoryHref } from "@/lib/journalCategoryHref";
+import { journalEntryCategoryKey } from "@/lib/journalEntryCategoryKey";
 import { loadJournalEntries } from "@/lib/loadJournalEntries";
 import { notesApi } from "@/lib/notesData";
 import { useDataChanged } from "@/lib/undo";
+import { CategoryChips } from "./CategoryChips";
 import { SwipeRow } from "./DataTable";
 import { ExportButton } from "./ExportButton";
+import { GroupIcon } from "./GroupIcon";
 import { IconChevron } from "./Icons";
 import { JournalEntryOverlay } from "./JournalEntryOverlay";
 import { ArchiveButton, ArchivedBar } from "./TabArchive";
@@ -61,6 +66,9 @@ export function JournalEntries({ kind, journalId, title, owner, journals, journa
 
   const rows = result?.all === all && (!all || result.owner === owner) ? result.rows : null;
   const nameById = useMemo(() => new Map(journals?.map((journal) => [journal.id, journal.name])), [journals]);
+  const categories = useMemo(() => journalCategories(owner, journals), [owner, journals]);
+  const chips = useMemo(() => [{ key: "all", label: "All", href: journalCategoryHref("all") }, ...categories], [categories]);
+  const categoryByKey = useMemo(() => new Map(categories.map((category) => [category.key, category])), [categories]);
   const shown = useMemo(() => filterJournalEntries(
     rows?.filter((row) => !all || !row.journal_id || nameById.has(row.journal_id)) ?? [],
     query, from, through,
@@ -91,21 +99,13 @@ export function JournalEntries({ kind, journalId, title, owner, journals, journa
           <><ArchiveButton tab="personal" /><ExportButton tab="personal" /></>
         ) : all ? <ExportButton tab="journals" /> : exportDef && <ExportButton def={exportDef} />} />
         {kind === "personal" && <ArchivedBar tab="personal" />}
+        <CategoryChips label="Categories" categories={chips} selected={all ? "all" : journalId ?? kind} journals={journals}
+          onPick={(category) => router.push(category.href)} onCreated={(saved) => router.push(journalCategoryHref(saved.id))} />
         <div className={styles.actions}>
           <button type="button" className="btn btn-primary" onClick={create}>New entry</button>
           {actions}
         </div>
         <section className={styles.filters} aria-label="Filter entries">
-          <select aria-label="Category filter" value={all ? "/tabs/journals" : journalId ? `/tabs/journals/${journalId}`
-            : kind === "uncategorized" ? "/tabs/journals?category=uncategorized" : `/tabs/${kind}`}
-            onChange={(event) => router.push(event.target.value)}>
-            <option value="/tabs/journals">All entries</option>
-            <option value="/tabs/journals?category=uncategorized">Uncategorized</option>
-            <option value="/tabs/personal">Personal</option>
-            {owner && <option value="/tabs/journal">Work</option>}
-            {owner && <option value="/tabs/content">Content</option>}
-            {journals?.map((journal) => <option key={journal.id} value={`/tabs/journals/${journal.id}`}>{journal.name}</option>)}
-          </select>
           <input type="search" aria-label="Search entries" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search entries" />
           <details className={styles.advanced}>
             <summary>
@@ -129,8 +129,7 @@ export function JournalEntries({ kind, journalId, title, owner, journals, journa
         {rows && !failed && (shown.length ? shown.map((row, index) => {
           const month = row.logical_date.slice(0, 7);
           const divider = month !== shown[index - 1]?.logical_date.slice(0, 7);
-          const source = row.journal_id ? nameById.get(row.journal_id) ?? "Custom journal"
-            : row.kind === "journal" ? "Work" : row.kind === "content" ? "Content" : row.kind === "uncategorized" ? "Uncategorized" : "Personal";
+          const category = categoryByKey.get(journalEntryCategoryKey(row));
           return (
             <div key={row.id} className={styles.entry}>
               {divider && <h2 className={styles.month}>{new Date(month + "-01T12:00:00").toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2>}
@@ -139,10 +138,12 @@ export function JournalEntries({ kind, journalId, title, owner, journals, journa
                 reload();
               }}>
                 <div className={styles.summary}>
-                  <time dateTime={row.created_at}>
-                    {fmtDow(row.logical_date)} {fmtDay(row.logical_date)}, {new Date(row.created_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
-                    {all && <> · {source}</>}
-                  </time>
+                  <div className={styles.meta}>
+                    <time dateTime={row.created_at}>
+                      {fmtDow(row.logical_date)} {fmtDay(row.logical_date)}, {new Date(row.created_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+                    </time>
+                    {all && category && <span className={styles.category}><GroupIcon name={category.icon ?? "book"} size={12} />{category.label}</span>}
+                  </div>
                   {row.title && <strong>{row.title}</strong>}
                   <div className={styles.preview}>{row.body}</div>
                 </div>

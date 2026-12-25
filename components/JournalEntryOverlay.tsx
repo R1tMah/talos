@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtDay, fmtDow, logicalToday } from "@/lib/date";
+import { journalCategories } from "@/lib/journalCategories";
 import type { CustomJournal } from "@/lib/journals";
 import type { JournalEntry } from "@/lib/JournalEntry";
 import { notesApi, type NoteKind } from "@/lib/notesData";
 import { useAiOff } from "@/lib/ai/useAiOff";
 import { useDictation } from "@/lib/useDictation";
 import { useJournalDraft } from "@/lib/useJournalDraft";
+import { CategoryChips } from "./CategoryChips";
 import { JournalFormattedBody } from "./JournalFormattedBody";
 import { JournalPhotos } from "./JournalPhotos";
 import styles from "./JournalEntryOverlay.module.css";
@@ -36,6 +38,13 @@ export function JournalEntryOverlay({ entry, kind, journalId, owner, journals, o
     setDestination(recovered.destination);
     setEditing(true);
   });
+  const [created, setCreated] = useState<CustomJournal[]>([]);
+  const known = useMemo(() => [...(journals ?? []), ...created.filter((c) => !journals?.some((j) => j.id === c.id))], [journals, created]);
+  const categories = useMemo(() => journalCategories(owner, known), [owner, known]);
+  const pick = (next: string) => {
+    setDestination(next);
+    draft.write({ title, body, date, destination: next, formatted });
+  };
   const [transcript, setTranscript] = useState("");
   const aiOff = useAiOff();
   const dictation = useDictation(setTranscript, (message) => setFeedback(`${message}. You can type your entry below.`));
@@ -130,22 +139,17 @@ export function JournalEntryOverlay({ entry, kind, journalId, owner, journals, o
       {editing ? (
         <>
           <div className={styles.options}>
+            <CategoryChips label="Category" categories={categories} selected={destination} journals={known} disabled={closing}
+              onPick={(category) => pick(category.key)} onCreated={(saved) => {
+                setCreated((list) => [...list, saved]);
+                pick(saved.id);
+              }} />
             <label>Entry date <input type="date" value={date} max={logicalToday()} required disabled={closing} onChange={(event) => {
               const picked = event.target.value;
               if (!picked || picked > logicalToday()) return;
               setDate(picked);
               draft.write({ title, body, destination, date: picked, formatted });
             }} /></label>
-            <label>Category <select value={destination} disabled={closing} onChange={(event) => {
-              setDestination(event.target.value);
-              draft.write({ title, body, date, destination: event.target.value, formatted });
-            }}>
-              <option value="uncategorized">Uncategorized</option>
-              <option value="personal">Personal</option>
-              {owner && <option value="journal">Work</option>}
-              {owner && <option value="content">Content</option>}
-              {journals?.map((journal) => <option key={journal.id} value={journal.id}>{journal.name}</option>)}
-            </select></label>
             <label><input type="checkbox" checked={formatted} disabled={closing} onChange={(event) => {
               setFormatted(event.target.checked);
               draft.write({ title, body, date, destination, formatted: event.target.checked });

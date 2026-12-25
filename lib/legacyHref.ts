@@ -1,3 +1,4 @@
+import { journalCategoryHref } from "./journalCategoryHref";
 import { resumeHref, resumeSection } from "./resumeTab";
 
 type Query = Record<string, string | string[] | undefined>;
@@ -9,7 +10,7 @@ const INTERVIEW_PAGES: Record<string, string> = {
   behavioral: "/tabs/behavioral",
 };
 
-const JOURNAL_PAGES: Record<string, string> = { personal: "/tabs/personal", work: "/tabs/journal", content: "/tabs/content" };
+const JOURNAL_CATEGORIES: Record<string, string> = { personal: "personal", work: "journal", content: "content" };
 
 const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
@@ -35,5 +36,5 @@ export function legacyHref(screen: "recruiting" | "interviews" | "journals" | "r
   if (screen === "interviews") return (tab && INTERVIEW_PAGES[tab]) || "/tabs";
   if (screen === "resume") return resumeHref(resumeSection(str(query.section) ?? tab), str(query.template));
   if (!tab) return "/tabs/journals";
-  return JOURNAL_PAGES[tab] ?? `/tabs/journals/${encodeURIComponent(tab)}`;
+  return journalCategoryHref(JOURNAL_CATEGORIES[tab] ?? tab);
 }

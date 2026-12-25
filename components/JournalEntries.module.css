@@ -16,7 +16,7 @@
   min-width: 0;
 }
 
-.filters input, .filters select {
+.filters input {
   box-sizing: border-box;
   display: block;
   min-width: 0;
@@ -97,4 +97,23 @@
   overflow: hidden;
   white-space: pre-wrap;
   line-height: 1.5;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+
+.category {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--t-xs);
+  font-weight: 550;
 }

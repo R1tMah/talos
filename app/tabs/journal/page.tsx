@@ -1,8 +1,7 @@
-import type { Metadata } from "next";
-import { JournalScreen } from "@/components/JournalScreen";
+import { redirect } from "next/navigation";
+import { journalCategoryHref } from "@/lib/journalCategoryHref";
 
-export const metadata: Metadata = { title: "Work Journal · TALOS" };
-
+/** Work was a screen of its own; it's a category of Journals now. */
 export default function Page() {
-  return <JournalScreen journal="journal" />;
+  redirect(journalCategoryHref("journal"));
 }

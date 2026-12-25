@@ -11,7 +11,7 @@ vi.mock("@/lib/access/accountAccess", () => ({ accountAccess: async () => ({ dis
 
 import { POST } from "@/app/api/extension/resume/route";
 import { hashToken } from "@/lib/extension/token";
-import { isOverleaf, liveTarget, looksLikePdf, overleafPdfUrl, resumeEndpoint, targetFrom, TARGET_MS } from "../../extension/resumeWatch.js";
+import { isOverleaf, jobPageUrl, liveTarget, looksLikePdf, modeOnInstall, notificationAction, overleafPdfUrl, resumeEndpoint, resumeMode, resumeNote, resumeSource, targetFrom, TARGET_MS } from "../../extension/resumeWatch.js";
 import { isPdf, MAX_RESUME_BYTES, resumeTarget, runResumeAttach } from "@/lib/extension/resume";
 import type { ExtensionDb } from "@/lib/extension/token";
 
@@ -56,6 +56,66 @@ describe("resumeWatch (extension)", () => {
     expect(looksLikePdf(PDF)).toBe(true);
     expect(looksLikePdf(new TextEncoder().encode("<html>sign in</html>"))).toBe(false);
     expect(resumeEndpoint("http://localhost:3000", { kind: "application", id: APP })).toBe(`http://localhost:3000/api/extension/resume?kind=application&id=${APP}`);
+  });
+});
+
+describe("Attach resumes setting (extension 0.4.2)", () => {
+  const overleaf = { state: "complete", url: "https://www.overleaf.com/download/project/1/output.pdf", mime: "application/pdf" };
+  const web = { state: "complete", url: "https://cdn.example.org/files/resume.pdf", mime: "application/pdf" };
+
+  it("is off unless turned on; an install updated from before 0.4.2 keeps attaching Overleaf PDFs", () => {
+    expect(resumeMode(undefined)).toBe("off");
+    expect(resumeMode("everything")).toBe("off");
+    expect(resumeMode("any")).toBe("any");
+    expect(modeOnInstall("install", undefined)).toBeNull();
+    expect(modeOnInstall("update", undefined)).toBe("overleaf");
+    // A choice already made is never changed by an update.
+    expect(modeOnInstall("update", "off")).toBeNull();
+    expect(modeOnInstall("update", "any")).toBeNull();
+  });
+
+  it("off reads nothing; Overleaf only is exactly the 0.4.0 rule", () => {
+    expect(resumeSource(overleaf, "off")).toBeNull();
+    expect(resumeSource(overleaf, "overleaf")).toEqual({ kind: "overleaf", url: overleaf.url });
+    expect(resumeSource(web, "overleaf")).toBeNull();
+    for (const item of [overleaf, web, { ...web, url: "blob:https://x/1" }]) {
+      expect(resumeSource(item, "overleaf")?.url ?? null).toBe(overleafPdfUrl(item));
+    }
+  });
+
+  it("any PDF: other sites are fetched without the Overleaf sign-in; a PDF with no fetchable address is unreadable", () => {
+    expect(resumeSource(overleaf, "any")).toEqual({ kind: "overleaf", url: overleaf.url });
+    expect(resumeSource(web, "any")).toEqual({ kind: "web", url: web.url, from: "cdn.example.org" });
+    // Redirected off Overleaf: fetched as any other site, so no Overleaf cookies follow it.
+    expect(resumeSource({ ...overleaf, finalUrl: "https://example.com/r.pdf" }, "any")).toMatchObject({ kind: "web", from: "example.com" });
+    expect(resumeSource({ state: "complete", url: "http://intranet.example/cv.PDF", filename: "/Downloads/cv.PDF" }, "any")).toMatchObject({ kind: "web" });
+    for (const url of ["blob:https://builder.example/123", "data:application/pdf;base64,JVBERi0=", "file:///Users/me/cv.pdf", "https://user:pw@example.com/cv.pdf"]) {
+      expect(resumeSource({ state: "complete", url, mime: "application/pdf" }, "any"), url).toEqual({ kind: "unreadable", from: "" });
+    }
+  });
+
+  it("only finished PDF downloads count, in every mode", () => {
+    for (const mode of ["overleaf", "any"]) {
+      expect(resumeSource({ ...web, state: "in_progress" }, mode)).toBeNull();
+      expect(resumeSource({ ...overleaf, state: "interrupted" }, mode)).toBeNull();
+      expect(resumeSource({ state: "complete", url: "https://example.com/statement.zip", mime: "application/zip", filename: "statement.zip" }, mode)).toBeNull();
+      expect(resumeSource(undefined, mode)).toBeNull();
+    }
+  });
+
+  it("says what will happen after a save, and nothing when off", () => {
+    expect(resumeNote("overleaf")).toBe("Your next resume PDF downloaded from Overleaf in the next 2 hours attaches to this job.");
+    expect(resumeNote("any")).toMatch(/next PDF download in the next 2 hours/);
+    expect(resumeNote("off")).toBe("");
+  });
+
+  it("a notification's button is Undo (stored as before 0.4.2) or opening the job in TALOS", () => {
+    expect(notificationAction("act-1")).toEqual({ undo: "act-1" });
+    expect(notificationAction({ open: `http://localhost:3000/tabs/applications/${APP}` })).toEqual({ open: `http://localhost:3000/tabs/applications/${APP}` });
+    expect(notificationAction({ open: "javascript:alert(1)" })).toBeNull();
+    expect(notificationAction(undefined)).toBeNull();
+    expect(jobPageUrl("https://t4l0s.vercel.app", { kind: "application", id: APP })).toBe(`https://t4l0s.vercel.app/tabs/applications/${APP}`);
+    expect(jobPageUrl("https://t4l0s.vercel.app", { kind: "to_apply", id: ID })).toBe(`https://t4l0s.vercel.app/tabs/applications/to-apply/${ID}`);
   });
 });
 

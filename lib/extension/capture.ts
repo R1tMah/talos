@@ -1,20 +1,24 @@
 // What /api/extension/capture and /api/extension/undo do, after the token check.
 // Spec: builders/extension/spec.md ("Send this job to TALOS").
 //
-// Code decides everything here: the request is checked field by field, duplicates are found
-// by the database (extension_find_matches: same link, or same company and role, among live
-// applications and open to-apply items), and the writes go through the functions chat uses,
-// wrapped so one capture is one transaction with one action_id for Undo
-// (20261201100000_extension.sql). The owner's text is passed on exactly as sent.
+// Code decides everything here: the request is checked field by field through the capture
+// normalizer, duplicates are found by the capture rule (docs/recruiting/capture-contract.md §3:
+// the same link, or the same company and role, among live applications and open to-apply
+// items), and the writes go through the functions chat uses, wrapped so one capture is one
+// transaction with one action_id for Undo (20261201100000_extension.sql). The owner's text is
+// passed on exactly as sent. Location and employment type (extension 0.4.0) follow as a second
+// write linked to the capture, so the same Undo takes them back.
 //
 // Privacy: job descriptions are never logged, never echoed back, never put in an error.
 
+import { createHash } from "node:crypto";
+import { findCaptureDuplicates } from "@/lib/capture/findCaptureDuplicates";
+import { loadDuplicateCandidates } from "@/lib/capture/loadDuplicateCandidates";
+import { normalizeCapture } from "@/lib/capture/normalizeCapture";
 import type { ExtensionDb } from "./token";
 
 /** Who the actions log records as the writer. extension_undo only undoes these. */
 export const EXTENSION_TOOL = "extension";
-
-export const LIMITS = { name: 300, url: 2048, description: 200_000 } as const;
 
 export type CaptureAction = "to_apply" | "applied";
 
@@ -24,6 +28,9 @@ export interface CaptureInput {
   role: string;
   url: string;
   job_description: string;
+  /** Sent from extension 0.4.0; '' from older ones. */
+  location: string;
+  employment_type: string;
   reminder_date: string | null;
   /** The open to-apply item the owner picked: the save goes onto it, with no matching by link or name. */
   to_apply_id: string | null;
@@ -43,22 +50,20 @@ const isDate = (s: string) => {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 };
 
-/** Checks a capture request. Company and role are trimmed; the link is trimmed; the job description is kept exactly. */
+/**
+ * Checks a capture request. Company, role, link, description, location and employment type go
+ * through normalizeCapture, as every capture path's do: trimmed, the description kept exactly.
+ */
 export function validateCapture(body: unknown): Validated {
   if (!body || typeof body !== "object" || Array.isArray(body)) return { ok: false, error: "Send a JSON object." };
   const b = body as Record<string, unknown>;
   if (b.action !== "to_apply" && b.action !== "applied") return { ok: false, error: "action must be to_apply or applied." };
-  const company = typeof b.company === "string" ? b.company.trim() : "";
-  const role = typeof b.role === "string" ? b.role.trim() : "";
-  if (!company) return { ok: false, error: "Company is required." };
-  if (!role) return { ok: false, error: "Role is required." };
-  if (company.length > LIMITS.name || role.length > LIMITS.name) return { ok: false, error: `Company and role must be ${LIMITS.name} characters or fewer.` };
-  if (b.url != null && typeof b.url !== "string") return { ok: false, error: "url must be text." };
-  const url = typeof b.url === "string" ? b.url.trim() : "";
-  if (url && (!/^https?:\/\/\S+$/i.test(url) || url.length > LIMITS.url)) return { ok: false, error: "The link must be an http(s) address of 2,048 characters or fewer." };
-  if (b.job_description != null && typeof b.job_description !== "string") return { ok: false, error: "job_description must be text." };
-  const jd = typeof b.job_description === "string" ? b.job_description : "";
-  if (jd.length > LIMITS.description) return { ok: false, error: "The job description is over 200,000 characters." };
+  const n = normalizeCapture(
+    { employer: b.company, role: b.role, url: b.url, description: b.job_description, location: b.location, employmentType: b.employment_type },
+    "extension",
+  );
+  if (!n.ok) return { ok: false, error: n.error };
+  const c = n.capture;
   let reminder: string | null = null;
   if (b.reminder_date != null && b.reminder_date !== "") {
     if (typeof b.reminder_date !== "string" || !isDate(b.reminder_date)) return { ok: false, error: "reminder_date must be a date (YYYY-MM-DD)." };
@@ -90,10 +95,12 @@ export function validateCapture(body: unknown): Validated {
     ok: true,
     input: {
       action: b.action,
-      company,
-      role,
-      url,
-      job_description: jd,
+      company: c.employer,
+      role: c.role,
+      url: c.url,
+      job_description: c.description,
+      location: c.location,
+      employment_type: c.employmentType,
       reminder_date: reminder,
       to_apply_id: picked as string | null,
       confirm_replace_reminder: replace,
@@ -103,7 +110,7 @@ export function validateCapture(body: unknown): Validated {
   };
 }
 
-/** A live row extension_find_matches returned. */
+/** A live row the capture may duplicate, with what an approval to update its description needs. */
 export interface Match {
   kind: "application" | "to_apply";
   id: string;
@@ -173,11 +180,48 @@ const unknown = (what: string, code?: string): Outcome => {
 
 const changed: Outcome = { http: 409, body: { status: "changed", error: "That job changed in TALOS meanwhile. Nothing was saved; open the popup again." } };
 
+const md5 = (s: string) => createHash("md5").update(s, "utf8").digest("hex");
+
+/**
+ * The capture rule's matches (findCaptureDuplicates over every live application and open to-apply
+ * row, read as the token's user), with each match's description state read for just those rows.
+ * Null when a read fails. description_version is md5 of the stored text, as the database's md5()
+ * gives it, and has_description ignores outer spaces as its btrim() does.
+ */
+export async function findMatches(db: ExtensionDb, input: Pick<CaptureInput, "company" | "role" | "url">): Promise<Match[] | null> {
+  const rows = await loadDuplicateCandidates(db);
+  if (!rows) return null;
+  const dups = findCaptureDuplicates({ employer: input.company, role: input.role, url: input.url }, rows);
+  if (!dups.length) return [];
+  const ids = (kind: "application" | "reminder") => dups.filter((d) => d.kind === kind).map((d) => d.id);
+  const [apps, rems] = await Promise.all(
+    (["application", "reminder"] as const).map((k) =>
+      ids(k).length
+        ? db.from(k === "application" ? "applications" : "application_reminders").select("id, job_description").in("id", ids(k))
+        : Promise.resolve({ data: [] as { id: string; job_description: string | null }[], error: null }),
+    ),
+  );
+  if (apps.error || rems.error || !apps.data || !rems.data) return null;
+  const text = new Map([...apps.data, ...rems.data].map((r) => [r.id, r.job_description ?? ""]));
+  return dups.map((d) => {
+    const jd = text.get(d.id) ?? "";
+    return {
+      kind: d.kind === "application" ? "application" : "to_apply",
+      id: d.id,
+      company: d.company,
+      position: d.position,
+      same_link: d.sameLink,
+      has_description: jd.replace(/^ +| +$/g, "") !== "",
+      description_version: md5(jd),
+    };
+  });
+}
+
 export async function runCapture(db: ExtensionDb, input: CaptureInput): Promise<Outcome> {
   if (input.to_apply_id) return captureOnto(db, input, input.to_apply_id);
-  const found = await call(db, "extension_find_matches", { p_url: input.url, p_company: input.company, p_position: input.role });
-  if (found.error || !Array.isArray(found.data)) return fail("find_matches", found.error?.code);
-  const decision = decide(input.action, found.data as Match[]);
+  const found = await findMatches(db, input);
+  if (!found) return fail("find_matches");
+  const decision = decide(input.action, found);
   const asked = input.update_existing_description;
 
   // An approved description update applies only to the row the owner was shown, still in the
@@ -208,11 +252,8 @@ export async function runCapture(db: ExtensionDb, input: CaptureInput): Promise<
   }
 
   if (decision.kind === "new_to_apply") {
-    const out = await call(db, "extension_save_to_apply", {
-      p_company: input.company, p_position: input.role, p_url: input.url, p_jd: input.job_description,
-      p_remind_on: input.reminder_date, p_tool: EXTENSION_TOOL,
-    });
-    return saved(out, "save_to_apply", input);
+    const out = await call(db, "extension_save_to_apply", saveToApplyArgs(input));
+    return withDetails(db, saved(out, "save_to_apply", input), input);
   }
 
   const out = await call(db, "extension_mark_applied", {
@@ -226,7 +267,43 @@ export async function runCapture(db: ExtensionDb, input: CaptureInput): Promise<
   const res = saved(out, "mark_applied", input);
   // The question names the item it's about, so the answer can be bound to it.
   if (res.body.status === "confirm_reminder" && decision.kind === "apply_to_apply") res.body.to_apply_id = decision.match.id;
-  return res;
+  // Only a new opportunity takes the page's location and type: a to-apply item keeps its own.
+  return decision.kind === "new_application" ? withDetails(db, res, input) : res;
+}
+
+/** extension_save_to_apply's arguments: the capture as sent. */
+export const saveToApplyArgs = (input: CaptureInput) => ({
+  p_company: input.company, p_position: input.role, p_url: input.url, p_jd: input.job_description,
+  p_remind_on: input.reminder_date, p_tool: EXTENSION_TOOL,
+});
+
+/**
+ * After a new opportunity saved: its location and employment type, when the card had any,
+ * through set_opportunity_details, linked to the capture in extension_capture_actions so its
+ * Undo takes them back too. If the link can't be written, the details write is undone, so an
+ * Undo never leaves them behind. The job is kept either way; `details` says which.
+ */
+async function withDetails(db: ExtensionDb, res: Outcome, input: CaptureInput): Promise<Outcome> {
+  if (res.body.status !== "saved" || (!input.location && !input.employment_type)) return res;
+  const row = res.body.row as { id: string };
+  const capture = res.body.action_id as string | null;
+  const out = await call(db, "set_opportunity_details", {
+    p_record_id: row.id, p_location: input.location, p_employment_type: input.employment_type, p_tool: EXTENSION_TOOL,
+  });
+  const r = out.data as { status?: string; action_id?: string | null } | null;
+  if (out.error || r?.status !== "saved") {
+    console.error("extension details:", out.error?.code ?? r?.status ?? "no data");
+    return { ...res, body: { ...res.body, details: "not_saved" } };
+  }
+  if (r.action_id && capture) {
+    const link = await db.from("extension_capture_actions").insert({ action_id: r.action_id, capture_action_id: capture });
+    if (link.error) {
+      console.error("extension details link:", link.error.code ?? "no code");
+      await call(db, "extension_undo", { p_action_id: r.action_id });
+      return { ...res, body: { ...res.body, details: "not_saved" } };
+    }
+  }
+  return { ...res, body: { ...res.body, details: "saved" } };
 }
 
 /**
@@ -237,6 +314,7 @@ function existsBody(m: Match, input: CaptureInput) {
   return {
     status: "exists",
     row: rowOut(m),
+    match: m.same_link ? "exact" : "possible",
     has_description: m.has_description,
     description_version: m.description_version,
     ...(input.reminder_date ? { reminder_not_set: true } : {}),

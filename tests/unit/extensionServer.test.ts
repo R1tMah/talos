@@ -92,7 +92,7 @@ describe("validateCapture", () => {
     const v = validateCapture(good);
     expect(v.ok && v.input).toEqual({
       action: "to_apply", company: "Stripe", role: "SWE", url: "https://stripe.com/jobs/1?gh_src=x", job_description: `  ${JD}\n`,
-      reminder_date: null, to_apply_id: null, confirm_replace_reminder: null, update_existing_description: null, expected_to_apply_id: null,
+      location: "", employment_type: "", reminder_date: null, to_apply_id: null, confirm_replace_reminder: null, update_existing_description: null, expected_to_apply_id: null,
     });
   });
   it.each([
@@ -143,12 +143,27 @@ describe("decide", () => {
 
 // ---- runCapture with the database faked ----------------------------------------------------------
 type Call = { fn: string; args: Record<string, unknown> };
+const URL1 = "https://stripe.com/jobs/1";
+/** A Match as the rows behind it: same_link means the posting's link is the capture's (URL1). */
+const rowOf = (x: Match & { link?: string }) => ({
+  id: x.id, company: x.company, position: x.position, posting_url: x.link ?? (x.same_link ? URL1 : null),
+  job_description: x.has_description ? "Saved description" : null, application_id: null, deleted_at: null,
+});
+
+/** answers.matches: the live rows the capture rule will find (or an Error for a failed read). */
 function fakeDb(answers: Record<string, unknown>, tokens = [
   { id: "other", user_id: "user-other", token_hash: hashToken(OTHER), revoked_at: null as string | null },
   { id: "tok", user_id: "user-tok", token_hash: hashToken(TOKEN), revoked_at: null as string | null },
 ]) {
   const calls: Call[] = [];
   const updates: Record<string, unknown>[] = [];
+  const inserts: { table: string; row: Record<string, unknown> }[] = [];
+  const found = answers.matches;
+  const table = (t: string) => {
+    if (found instanceof Error) return { data: null, error: { code: "XX000" } };
+    const ms = (found ?? []) as Match[];
+    return { data: ms.filter((x) => (t === "applications") === (x.kind === "application")).map(rowOf), error: null };
+  };
   const db = {
     rpc: async (fn: string, args: Record<string, unknown>) => {
       calls.push({ fn, args });
@@ -156,6 +171,21 @@ function fakeDb(answers: Record<string, unknown>, tokens = [
       return a instanceof Error ? { data: null, error: { code: "XX000", message: JD } } : { data: a ?? null, error: null };
     },
     from: (t: string) => {
+      if (t === "extension_capture_actions") {
+        return { insert: async (row: Record<string, unknown>) => (inserts.push({ table: t, row }), { error: answers.link_fails ? { code: "42501" } : null }) };
+      }
+      if (t === "applications" || t === "application_reminders") {
+        let ids: string[] | null = null;
+        const q = {
+          select: () => q, is: () => q, order: () => q, limit: () => q, gt: () => q,
+          in: (_c: string, v: string[]) => ((ids = v), q),
+          then: (ok: (v: unknown) => unknown) => {
+            const out = table(t);
+            return Promise.resolve(ok(ids && out.data ? { ...out, data: out.data.filter((r) => ids!.includes(r.id)) } : out));
+          },
+        };
+        return q;
+      }
       expect(t).toBe("extension_tokens");
       const b = {
         select: () => b,
@@ -165,21 +195,22 @@ function fakeDb(answers: Record<string, unknown>, tokens = [
       return b;
     },
   };
-  return { db, calls, updates };
+  return { db, calls, updates, inserts };
 }
 
 const input = (over: Partial<CaptureInput> = {}): CaptureInput => ({
   action: "to_apply", company: "Stripe", role: "SWE", url: "https://stripe.com/jobs/1", job_description: JD,
+  location: "", employment_type: "",
   reminder_date: null, to_apply_id: null, confirm_replace_reminder: null, update_existing_description: null, expected_to_apply_id: null, ...over,
 });
 const savedRow = { status: "saved", action_id: "11111111-1111-1111-1111-111111111111", row: { kind: "to_apply", id: "t1", company: "Stripe", position: "SWE" }, reminder_set: false };
 
 describe("runCapture", () => {
   it("adds a to-apply item through extension_save_to_apply with the text as sent, tool extension", async () => {
-    const f = fakeDb({ extension_find_matches: [], extension_save_to_apply: savedRow });
+    const f = fakeDb({ matches: [], extension_save_to_apply: savedRow });
     const out = await runCapture(f.db as never, input({ reminder_date: "2026-12-05" }));
     expect(out).toMatchObject({ http: 200, body: { status: "saved", action_id: savedRow.action_id, row: { kind: "to_apply", role: "SWE" } } });
-    expect(f.calls[1]).toEqual({ fn: "extension_save_to_apply", args: { p_company: "Stripe", p_position: "SWE", p_url: "https://stripe.com/jobs/1", p_jd: JD, p_remind_on: "2026-12-05", p_tool: "extension" } });
+    expect(f.calls[0]).toEqual({ fn: "extension_save_to_apply", args: { p_company: "Stripe", p_position: "SWE", p_url: "https://stripe.com/jobs/1", p_jd: JD, p_remind_on: "2026-12-05", p_tool: "extension" } });
     expect(JSON.stringify(out.body)).not.toContain("SECRET-JOB-TEXT");
   });
   it("a picked to-apply item takes the save directly, with no matching", async () => {
@@ -215,43 +246,43 @@ describe("runCapture", () => {
   });
 
   it("a duplicate returns already saved and writes nothing", async () => {
-    const f = fakeDb({ extension_find_matches: [m("application", "a1")] });
+    const f = fakeDb({ matches: [m("application", "a1")] });
     const out = await runCapture(f.db as never, input());
-    expect(out.body).toEqual({ status: "exists", row: { kind: "application", id: "a1", company: "Stripe", role: "SWE" }, has_description: false, description_version: EMPTY_MD5 });
-    expect(f.calls.map((c) => c.fn)).toEqual(["extension_find_matches"]);
+    expect(out.body).toEqual({ status: "exists", row: { kind: "application", id: "a1", company: "Stripe", role: "SWE" }, match: "possible", has_description: false, description_version: EMPTY_MD5 });
+    expect(f.calls).toEqual([]);
   });
   it("asked to, a duplicate's description is updated through set_*_job_description", async () => {
-    const f = fakeDb({ extension_find_matches: [m("to_apply", "t1")], set_reminder_job_description: { status: "saved", action_id: "a" } });
+    const f = fakeDb({ matches: [m("to_apply", "t1")], set_reminder_job_description: { status: "saved", action_id: "a" } });
     const out = await runCapture(f.db as never, input({ update_existing_description: { id: "t1", description_version: EMPTY_MD5 } }));
     expect(out.body).toMatchObject({ status: "updated", action_id: "a" });
-    expect(f.calls[1]).toEqual({ fn: "set_reminder_job_description", args: { p_reminder_id: "t1", p_text: JD, p_tool: "extension" } });
+    expect(f.calls[0]).toEqual({ fn: "set_reminder_job_description", args: { p_reminder_id: "t1", p_text: JD, p_tool: "extension" } });
   });
   it("mark applied moves a matching to-apply item, or creates a new application", async () => {
     const app = { status: "saved", action_id: "b", row: { kind: "application", id: "a1", company: "Stripe", position: "SWE" }, reminder: "none", description_kept: true, from_to_apply: true };
-    const f = fakeDb({ extension_find_matches: [m("to_apply", "t1")], extension_mark_applied: app });
+    const f = fakeDb({ matches: [m("to_apply", "t1")], extension_mark_applied: app });
     const out = await runCapture(f.db as never, input({ action: "applied" }));
-    expect(f.calls[1].args.p_reminder_id).toBe("t1");
+    expect(f.calls[0].args.p_reminder_id).toBe("t1");
     expect(out.body).toMatchObject({ status: "saved", description_kept: true, from_to_apply: true });
-    const g = fakeDb({ extension_find_matches: [], extension_mark_applied: app });
+    const g = fakeDb({ matches: [], extension_mark_applied: app, set_opportunity_details: { status: "saved", action_id: "d2" } });
     await runCapture(g.db as never, input({ action: "applied", confirm_replace_reminder: { id: "r", due_date: "2026-12-01" } }));
-    expect(g.calls[1].args).toMatchObject({ p_reminder_id: null, p_replace_reminder_id: "r", p_replace_due: "2026-12-01" });
+    expect(g.calls[0].args).toMatchObject({ p_reminder_id: null, p_replace_reminder_id: "r", p_replace_due: "2026-12-01" });
   });
   it("an approved description update applies only to the row shown, in the state shown, and never creates a job", async () => {
     // A description was added in TALOS meanwhile: ask again, write nothing.
-    const a = fakeDb({ extension_find_matches: [{ ...m("to_apply", "t1"), has_description: true, description_version: "0123456789abcdef0123456789abcdef" }] });
+    const a = fakeDb({ matches: [{ ...m("to_apply", "t1"), has_description: true }] });
     expect((await runCapture(a.db as never, input({ update_existing_description: { id: "t1", description_version: EMPTY_MD5 } }))).body).toMatchObject({ status: "exists", has_description: true });
-    expect(a.calls.map((c) => c.fn)).toEqual(["extension_find_matches"]);
+    expect(a.calls).toEqual([]);
     // A different row now matches: ask again.
-    const b = fakeDb({ extension_find_matches: [m("application", "a9")] });
+    const b = fakeDb({ matches: [m("application", "a9")] });
     expect((await runCapture(b.db as never, input({ update_existing_description: { id: "t1", description_version: EMPTY_MD5 } }))).body).toMatchObject({ status: "exists", row: { id: "a9" } });
-    expect(b.calls).toHaveLength(1);
+    expect(b.calls).toEqual([]);
     // The row is gone: 409, and no new job.
-    const c = fakeDb({ extension_find_matches: [] });
+    const c = fakeDb({ matches: [] });
     expect((await runCapture(c.db as never, input({ update_existing_description: { id: "t1", description_version: EMPTY_MD5 } }))).http).toBe(409);
-    expect(c.calls).toHaveLength(1);
+    expect(c.calls).toEqual([]);
   });
   it("already saved with a picked date says the reminder wasn't set", async () => {
-    const f = fakeDb({ extension_find_matches: [m("application", "a1")] });
+    const f = fakeDb({ matches: [m("application", "a1")] });
     expect((await runCapture(f.db as never, input({ action: "applied", reminder_date: "2026-12-09" }))).body).toMatchObject({ status: "exists", reminder_not_set: true });
   });
   it("approvals must name the row or reminder shown", () => {
@@ -262,33 +293,73 @@ describe("runCapture", () => {
     expect(v.ok && [v.input.confirm_replace_reminder, v.input.update_existing_description]).toEqual([{ id, due_date: "2026-12-01" }, { id, description_version: EMPTY_MD5 }]);
   });
   it("a reminder question names its to-apply item, and answers apply only to that item, still open", async () => {
-    const q = fakeDb({ extension_find_matches: [m("to_apply", "t1")], extension_mark_applied: { status: "confirm_reminder", existing: { id: "r", due_date: "2026-12-01" } } });
+    const q = fakeDb({ matches: [m("to_apply", "t1")], extension_mark_applied: { status: "confirm_reminder", existing: { id: "r", due_date: "2026-12-01" } } });
     expect((await runCapture(q.db as never, input({ action: "applied", reminder_date: "2026-12-09" }))).body).toMatchObject({ status: "confirm_reminder", to_apply_id: "t1" });
     // The item was dismissed meanwhile: Replace writes nothing, never a new application.
-    const gone = fakeDb({ extension_find_matches: [] });
+    const gone = fakeDb({ matches: [] });
     const out = await runCapture(gone.db as never, input({ action: "applied", reminder_date: "2026-12-09", confirm_replace_reminder: { id: "r", due_date: "2026-12-01" }, expected_to_apply_id: "t1" }));
     expect(out).toMatchObject({ http: 409, body: { status: "changed" } });
-    expect(gone.calls.map((c) => c.fn)).toEqual(["extension_find_matches"]);
+    expect(gone.calls).toEqual([]);
     // Keep current reminder on another item than the one asked about: nothing written.
-    const other = fakeDb({ extension_find_matches: [m("to_apply", "t2")] });
+    const other = fakeDb({ matches: [m("to_apply", "t2")] });
     expect((await runCapture(other.db as never, input({ action: "applied", expected_to_apply_id: "t1" }))).http).toBe(409);
-    expect(other.calls).toHaveLength(1);
+    expect(other.calls).toEqual([]);
     // A replace approval without the item is refused outright.
     expect(validateCapture({ ...good, action: "applied", confirm_replace_reminder: { id: "22222222-2222-2222-2222-222222222222", due_date: null } }).ok).toBe(false);
   });
+  it("finds a duplicate by the capture rule: the same link written differently is an exact match", async () => {
+    const f = fakeDb({ matches: [{ ...m("to_apply", "t9"), company: "Other", position: "Other", link: "http://www.stripe.com/jobs/1/#apply" }] });
+    const out = await runCapture(f.db as never, input());
+    expect(out.body).toMatchObject({ status: "exists", match: "exact", row: { id: "t9" } });
+    expect(f.calls).toEqual([]);
+  });
+  it("the same company and role with extra spaces or another case is a possible match", async () => {
+    const f = fakeDb({ matches: [{ ...m("application", "a3"), company: " stripe ", position: "swe" }] });
+    expect((await runCapture(f.db as never, input({ company: "Stripe", role: "SWE" }))).body).toMatchObject({ status: "exists", match: "possible" });
+  });
+  it("a new job's location and employment type are saved as the extension and linked to the capture's Undo", async () => {
+    const f = fakeDb({ matches: [], extension_save_to_apply: savedRow, set_opportunity_details: { status: "saved", action_id: "d1" } });
+    const out = await runCapture(f.db as never, input({ location: "Denver, CO", employment_type: "Part-time" }));
+    expect(f.calls[1]).toEqual({ fn: "set_opportunity_details", args: { p_record_id: "t1", p_location: "Denver, CO", p_employment_type: "Part-time", p_tool: "extension" } });
+    expect(f.inserts).toEqual([{ table: "extension_capture_actions", row: { action_id: "d1", capture_action_id: savedRow.action_id } }]);
+    expect(out.body).toMatchObject({ status: "saved", action_id: savedRow.action_id, details: "saved" });
+  });
+  it("details that can't be linked to the capture are undone, so Undo never leaves them behind; the job is kept", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const f = fakeDb({ matches: [], extension_save_to_apply: savedRow, set_opportunity_details: { status: "saved", action_id: "d1" }, extension_undo: { status: "done" }, link_fails: true });
+    const out = await runCapture(f.db as never, input({ location: "Denver, CO" }));
+    expect(f.calls.map((c) => c.fn)).toEqual(["extension_save_to_apply", "set_opportunity_details", "extension_undo"]);
+    expect(f.calls[2].args).toEqual({ p_action_id: "d1" });
+    expect(out.body).toMatchObject({ status: "saved", details: "not_saved" });
+    const g = fakeDb({ matches: [], extension_save_to_apply: savedRow, set_opportunity_details: new Error("x") });
+    expect((await runCapture(g.db as never, input({ employment_type: "Seasonal" }))).body).toMatchObject({ status: "saved", details: "not_saved" });
+    spy.mockRestore();
+  });
+  it("details go only onto a new job: not onto a to-apply item being applied, nor without any", async () => {
+    const app = { status: "saved", action_id: "b", row: { kind: "application", id: "a1", company: "Stripe", position: "SWE" }, reminder: "none", from_to_apply: true };
+    const f = fakeDb({ matches: [m("to_apply", "t1")], extension_mark_applied: app });
+    await runCapture(f.db as never, input({ action: "applied", location: "Denver, CO" }));
+    expect(f.calls.map((c) => c.fn)).toEqual(["extension_mark_applied"]);
+    const g = fakeDb({ matches: [], extension_mark_applied: app, set_opportunity_details: { status: "saved", action_id: "d2" } });
+    expect((await runCapture(g.db as never, input({ action: "applied", location: "Denver, CO" }))).body).toMatchObject({ details: "saved" });
+    const h = fakeDb({ matches: [], extension_save_to_apply: savedRow });
+    const out = await runCapture(h.db as never, input());
+    expect(h.calls.map((c) => c.fn)).toEqual(["extension_save_to_apply"]);
+    expect(out.body).not.toHaveProperty("details");
+  });
   it("a failed lookup before any write says nothing was saved", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const f = fakeDb({ extension_find_matches: new Error("x") });
+    const f = fakeDb({ matches: new Error("x") });
     expect(await runCapture(f.db as never, input())).toMatchObject({ http: 500, body: { status: "error" } });
     spy.mockRestore();
   });
   it("passes a reminder confirmation question back", async () => {
-    const f = fakeDb({ extension_find_matches: [], extension_mark_applied: { status: "confirm_reminder", existing: { id: "r", due_date: "2026-12-01" } } });
+    const f = fakeDb({ matches: [], extension_mark_applied: { status: "confirm_reminder", existing: { id: "r", due_date: "2026-12-01" } } });
     expect((await runCapture(f.db as never, input({ action: "applied", reminder_date: "2026-12-09" }))).body).toEqual({ status: "confirm_reminder", existing: { id: "r", due_date: "2026-12-01" } });
   });
   it("a failed write is reported as unknown (it may have committed), and nothing logged contains the job text", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const f = fakeDb({ extension_find_matches: [], extension_save_to_apply: new Error("x") });
+    const f = fakeDb({ matches: [], extension_save_to_apply: new Error("x") });
     const out = await runCapture(f.db as never, input());
     expect(out).toMatchObject({ http: 502, body: { status: "unknown" } });
     expect(JSON.stringify(spy.mock.calls)).not.toContain("SECRET-JOB-TEXT");
@@ -319,7 +390,7 @@ describe("routes", () => {
     expect(f.calls).toEqual([]);
   });
   it("a live token of a disabled account is refused with 403, writing nothing", async () => {
-    const f = fakeDb({ extension_find_matches: [], extension_save_to_apply: savedRow });
+    const f = fakeDb({ matches: [], extension_save_to_apply: savedRow });
     state.db = f.db;
     state.disabled.add("user-tok");
     try {
@@ -349,7 +420,7 @@ describe("routes", () => {
     expect(f.calls).toEqual([]);
   });
   it("saves with a live token as the token's user, stamps last_used_at, and answers with CORS headers", async () => {
-    const f = fakeDb({ extension_find_matches: [], extension_save_to_apply: savedRow });
+    const f = fakeDb({ matches: [], extension_save_to_apply: savedRow });
     state.db = f.db;
     state.actedAs = [];
     const res = await capture(post("capture", good, { authorization: `Bearer ${TOKEN}` }));

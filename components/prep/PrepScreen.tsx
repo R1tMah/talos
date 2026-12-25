@@ -53,7 +53,6 @@ export function PrepScreen() {
   }
 
   const { types, entries } = result.data;
-  const saved = () => (setSheet(null), void reload());
   return (
     <main className="screen">
       {header}
@@ -82,9 +81,9 @@ export function PrepScreen() {
         )}
       </section>
 
-      {sheet === "activities" && <PrepActivitiesSheet types={types} onClose={() => setSheet(null)} onChanged={() => void reload()} />}
+      {sheet === "activities" && <PrepActivitiesSheet types={types} onClose={() => setSheet(null)} />}
       {sheet && sheet !== "activities" && (
-        <PrepEntrySheet entry={sheet.entry} types={types} jobs={jobs} onClose={() => setSheet(null)} onSaved={saved} />
+        <PrepEntrySheet entry={sheet.entry} types={types} jobs={jobs} onClose={() => setSheet(null)} onSaved={() => setSheet(null)} />
       )}
     </main>
   );

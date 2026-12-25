@@ -10,6 +10,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 type Row = Record<string, unknown>;
 let tables: Record<string, Row[] | Row> = {};
 let missing = new Set<string>();
+const reads: string[] = [];
 
 const query = (table: string) => {
   const filters: ((r: Row) => boolean)[] = [];
@@ -24,6 +25,7 @@ const query = (table: string) => {
   b.gt = (k: string, v: string) => (filters.push((r) => String(r[k]) > v), b);
   b.single = b.maybeSingle = () => ((single = true), b);
   b.then = (ok: (v: unknown) => unknown) => {
+    reads.push(table);
     if (missing.has(table)) return Promise.resolve({ data: null, error: { code: "PGRST205" } }).then(ok);
     const t = tables[table] ?? [];
     if (!Array.isArray(t)) return Promise.resolve({ data: t, error: null }).then(ok);
@@ -207,8 +209,12 @@ it("logs a new activity by name for a job, edits keeping the link, and removes a
   await typeInto(sheet.querySelector('input[aria-label="Or type another activity"]')!, "Mock interview");
   await typeInto(sheet.querySelector('input[inputmode="numeric"]')!, "30");
   await typeInto(sheet.querySelector("select")!, "app1");
+  // Only the summary reads events here: it must read again once the entry is saved.
+  const summaryReads = () => reads.filter((t) => t === "interview_events").length;
+  const before = summaryReads();
   await act(async () => button(sheet, "Log").click());
   await settle();
+  expect(summaryReads()).toBeGreaterThan(before);
   expect(calls[0]).toEqual(["log_prep_entry", expect.objectContaining({
     p_date: "2026-12-24", p_activity_type_id: null, p_activity_name: "Mock interview", p_duration_minutes: 30, p_record_id: "app1",
   })]);

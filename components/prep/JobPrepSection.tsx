@@ -48,7 +48,7 @@ export function JobPrepSection({ job }: { job: { id: string } }) {
       )}
       {sheet && result.status === "ready" && (
         <PrepEntrySheet entry={sheet.entry} job={job.id} types={result.data.types} jobs={jobs} onClose={() => setSheet(null)}
-          onSaved={() => (setSheet(null), void reload())} />
+          onSaved={() => setSheet(null)} />
       )}
     </section>
   );

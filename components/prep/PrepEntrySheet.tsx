@@ -5,6 +5,7 @@ import { Sheet } from "@/components/FormSheet";
 import { fmtDay, logicalToday } from "@/lib/date";
 import { activityTypeChoices } from "@/lib/prep/activityTypeChoices";
 import { announceLoggedWrite } from "@/lib/recruiting/announceLoggedWrite";
+import { dataChanged } from "@/lib/undo";
 import type { PrepActivityType, PrepEntry } from "@/lib/prep/PrepEntry";
 import { prepApi } from "@/lib/prep/prepApi";
 import { prepEntryForm, type PrepEntryDraft } from "@/lib/prep/prepEntryForm";
@@ -59,6 +60,8 @@ export function PrepEntrySheet({ entry, job, types, jobs, onClose, onSaved }: {
     setBusy(false);
     if (w.status !== "saved") return setError(prepWriteError(w));
     announceLoggedWrite(text, w);
+    // Everything that counts entries reloads: the list, the period summary, a job page.
+    dataChanged();
     onSaved();
   };
 

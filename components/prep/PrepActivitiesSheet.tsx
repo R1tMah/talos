@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Sheet } from "@/components/FormSheet";
 import { announceLoggedWrite } from "@/lib/recruiting/announceLoggedWrite";
+import { dataChanged } from "@/lib/undo";
 import type { LoggedWrite } from "@/lib/recruiting/parseLoggedWrite";
 import { movedTypeOrder } from "@/lib/prep/movedTypeOrder";
 import type { PrepActivityType } from "@/lib/prep/PrepEntry";
@@ -16,11 +17,7 @@ import s from "./prep.module.css";
  * A rename shows on every past entry (entries point at the activity, not its old name); an
  * archived activity leaves the Log picker and keeps its entries.
  */
-export function PrepActivitiesSheet({ types, onClose, onChanged }: {
-  types: readonly PrepActivityType[];
-  onClose: () => void;
-  onChanged: () => void;
-}) {
+export function PrepActivitiesSheet({ types, onClose }: { types: readonly PrepActivityType[]; onClose: () => void }) {
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [newName, setNewName] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
@@ -38,7 +35,8 @@ export function PrepActivitiesSheet({ types, onClose, onChanged }: {
     if (w.status !== "saved") return setNotice(prepWriteError(w, "activity"));
     announceLoggedWrite(text, w);
     done?.();
-    onChanged();
+    // A rename shows on past entries and in the summary's per-activity lines.
+    dataChanged();
   };
 
   const add = () => {

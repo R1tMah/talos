@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { DataTable } from "@/components/DataTable";
 import { FormSheet, type Field } from "@/components/FormSheet";
+import { LoadFailed } from "@/components/LoadFailed";
 import { IconBack, IconChevron } from "@/components/Icons";
 import { SummaryStrip } from "@/components/StatCard";
 import { Fab, SectionTitle, Segmented } from "@/components/ui";
@@ -63,18 +64,13 @@ export function SpendingView() {
 
   const run = async (write: Promise<WriteResult>) => {
     setNotice(null);
-    if ((await write).status !== "saved") setNotice("Failed");
+    if ((await write).status !== "saved") setNotice("Couldn’t save. Check your connection and try again.");
     await reload();
   };
 
   if (!stored) {
     return failed ? (
-      <p role="alert" className="muted">
-        Failed.{" "}
-        <button type="button" className="btn btn-sm" onClick={reload}>
-          Retry
-        </button>
-      </p>
+      <LoadFailed message="Couldn’t load Spending." onRetry={reload} />
     ) : (
       <p className="faint">Loading…</p>
     );
@@ -189,7 +185,7 @@ export function SpendingView() {
           onSubmit={async (v) => {
             setEditWindow(false);
             const out = await saveSpendingWindow(String(v.since), Number(v.days));
-            setNotice(out.status === "invalid" ? out.detail : out.status === "failed" ? "Failed" : null);
+            setNotice(out.status === "invalid" ? out.detail : out.status === "failed" ? "Couldn’t save. Check your connection and try again." : null);
           }}
         />
       )}

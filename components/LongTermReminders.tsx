@@ -8,6 +8,7 @@ import { IconCheck, IconPlus, IconX } from "./Icons";
 import { ReminderSheet, dueText } from "./Reminders";
 import { PageSkeleton } from "./Skeleton";
 import { ScreenHeader, Tag } from "./ui";
+import { LoadFailed } from "./LoadFailed";
 
 /** "Mar 3" this year, "Mar 3, 2028" otherwise: long-term reminders can be years out. */
 const fmtFar = (d: string, today: string) =>
@@ -23,18 +24,13 @@ export function LongTermRemindersScreen() {
   const [sheet, setSheet] = useState<LongTermReminder | "new" | null>(null);
   const today = logicalToday();
 
-  const report = (r: { status: string }) => r.status !== "saved" && showToast({ text: "Failed", tone: "error" });
+  const report = (r: { status: string }) => r.status !== "saved" && showToast({ text: "Couldn’t save. Check your connection and try again.", tone: "error" });
 
   if (!rows) {
     return failed ? (
       <main className="screen">
         <ScreenHeader title="Long-Term Reminders" back="/tabs" />
-        <p role="alert" className="muted">
-          Failed.{" "}
-          <button type="button" className="btn btn-sm" onClick={reload}>
-            Retry
-          </button>
-        </p>
+        <LoadFailed message="Couldn’t load Long-Term Reminders." onRetry={reload} />
       </main>
     ) : (
       <PageSkeleton />

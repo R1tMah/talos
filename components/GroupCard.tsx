@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { StatCard } from "@/components/StatCard";
 import type { GroupCardData } from "@/lib/GroupCardData";
+import { countLabel } from "@/lib/countLabel";
 import { groupCardFace } from "@/lib/groupCardFace";
 import { rowValue } from "@/lib/homeCards";
 import { isRecruitingGroup } from "@/lib/recruiting/overview/isRecruitingGroup";
@@ -26,7 +27,7 @@ export function GroupCard({ group, data, title: cardTitle, icon, compact }: {
   if (!members.length) return null;
   const title = (card: string) => data.titleOf(card) ?? card;
   const { head, rows } = groupCardFace(members, group.rows, data);
-  const headUnit = head && [head.row.unit, head.row.label.toLowerCase()].filter(Boolean).join(" ");
+  const headUnit = head && [head.row.unit, countLabel(head.row.label, head.row.value)].filter(Boolean).join(" ");
   // One selected stat can expand into multiple rows.
 
   const statOccurrences = new Map<string, number>();

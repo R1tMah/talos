@@ -7,6 +7,7 @@ import { ownerListField } from "@/components/ownerListField";
 import { IconCheck } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
 import { EmptyState, Fab, ScreenHeader, Segmented, SectionTitle, Tag } from "@/components/ui";
+import { LoadFailed } from "@/components/LoadFailed";
 import { fmtDay, logicalToday } from "@/lib/date";
 import { byCategory, type Experience } from "@/lib/experiences";
 import { experiencesApi, useExperiences, type WriteResult } from "@/lib/experiencesData";
@@ -58,7 +59,7 @@ export function ExperiencesScreen({ view }: { view: ExperiencesView }) {
 
   const report = (r: WriteResult) => {
     if (r.status === "conflict") setNotice(`"${r.title}" is already on your list.`);
-    else if (r.status !== "saved") setNotice("Failed");
+    else if (r.status !== "saved") setNotice("Couldn’t save. Check your connection and try again.");
     else setNotice(null);
     return r;
   };
@@ -67,7 +68,7 @@ export function ExperiencesScreen({ view }: { view: ExperiencesView }) {
     return failed ? (
       <main className="screen">
         <ScreenHeader title={TITLES[view]} back="/tabs" />
-        <p role="alert" className="muted">Failed. <button type="button" className="btn btn-sm" onClick={reload}>Retry</button></p>
+        <LoadFailed message={`Couldn’t load ${TITLES[view]}.`} onRetry={reload} />
       </main>
     ) : <PageSkeleton />;
   }

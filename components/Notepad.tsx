@@ -11,6 +11,7 @@ import { IconCheck } from "./Icons";
 import { ExportButton } from "./ExportButton";
 import { PageSkeleton } from "./Skeleton";
 import { EmptyState, Fab, ScreenHeader } from "./ui";
+import { LoadFailed } from "./LoadFailed";
 
 /** The entry being edited. `id` is null for a new entry that hasn't been saved yet. */
 interface Draft {
@@ -94,12 +95,7 @@ export function NotepadScreen({
       <main className="screen">
         <ScreenHeader title={title} back={back} />
         {switcher}
-        <p role="alert" className="muted">
-          Failed.{" "}
-          <button type="button" className="btn btn-sm" onClick={reload}>
-            Retry
-          </button>
-        </p>
+        <LoadFailed message={`Couldn’t load ${title}.`} onRetry={reload} />
       </main>
     ) : (
       <PageSkeleton />
@@ -182,7 +178,7 @@ export function NotepadScreen({
       )}
       {error && !draft && (
         <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>
-          Failed
+          Couldn’t save. Check your connection and try again.
         </p>
       )}
       <Fab onClick={create} label="New entry" />
@@ -192,9 +188,9 @@ export function NotepadScreen({
           value={draft.text}
           onChange={(text) => setDraft({ ...draft, text })}
           onDone={done}
+          note={error ? <span role="alert" style={{ color: "var(--danger)" }}>Couldn’t save. Check your connection and try again.</span> : undefined}
           right={
             <>
-              {error && <span style={{ color: "var(--danger)", fontSize: "var(--t-sm)", alignSelf: "center" }}>Failed</span>}
               <button
                 type="button" className="btn btn-ghost btn-sm" disabled={!draft.text.trim()} onClick={() => copyEntry(draft.text)}
                 style={copied === "Failed" ? { color: "var(--danger)" } : undefined}

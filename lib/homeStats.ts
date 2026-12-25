@@ -26,10 +26,15 @@ export interface HomeStats {
   nutrition: { cal: number; p: number; calTarget: number; pTarget: number; meals: number; foods: number };
   /** Distinct problems this week and all time, days practiced this week, redo queue size. */
   leetcode: { week: number; days: number; redo: number; total: number };
-  /** Live applications: total and count per status (the user's words). */
-  applications: { total: number; byStatus: Record<string, number> };
-  /** Applied per period, open opportunities by stage, held events, offers and preparation (lib/recruiting/metrics). */
-  recruiting: RecruitingCounts;
+  /** Live applications: total and count per status (the user's words). Null when the recruiting read failed. */
+  applications: { total: number; byStatus: Record<string, number> } | null;
+  /**
+   * Applied per period, open opportunities by stage, held events, offers and preparation
+   * (lib/recruiting/metrics). Null when its read failed: it reads three more tables than the rest,
+   * so it fails on its own and the other cards keep their numbers. Null, not a stand-in, is what
+   * gets remembered, so a failure is never shown later as a real count.
+   */
+  recruiting: RecruitingCounts | null;
   /** Live notepad entries per kind: count, count this logical week and latest logical date. Talos counts only entries not checked off. */
   notes: Record<"uncategorized" | "personal" | "content" | "journal" | "talos" | "sysdesign" | "aiassisted", { n: number; week: number; last: string | null }>;
   /** Live custom journal entries keyed by journal_id: count, count this logical week and latest logical date. */
@@ -41,7 +46,7 @@ export interface HomeStats {
 }
 
 // Bump the version whenever HomeStats changes shape.
-const store = lastKnown<{ day: string; stats: HomeStats }>("talos.cache.homeStats", { version: 3 });
+const store = lastKnown<{ day: string; stats: HomeStats }>("talos.cache.homeStats", { version: 4 });
 
 /** HomeStats for the logical day, starting from the last known answer (lib/lastKnown.ts) when it's from today. */
 export function useHomeStats() {
@@ -63,7 +68,7 @@ export function useHomeStats() {
       db.rpc("leetcode_counts", { p_from: thisWeek, p_to: today }),
       db.rpc("leetcode_counts", { p_from: "2000-01-01", p_to: today }),
       db.from("redo_queue").select("id", { count: "exact", head: true }),
-      loadRecruitingCounts(today, db),
+      loadRecruitingCounts(today, db).catch(() => null),
       pageAll((after, size) => {
         const query = db.from("notes").select("id, kind, journal_id, logical_date, done_at").is("deleted_at", null).order("id").limit(size);
         return after ? query.gt("id", after) : query;
@@ -116,8 +121,8 @@ export function useHomeStats() {
         redo: redo.count ?? 0,
         total: count(lcAll.data, "problems"),
       },
-      applications: { total: recruiting.counts.applied.allTime, byStatus: countBy(recruiting.statuses, (s) => s) },
-      recruiting: recruiting.counts,
+      applications: recruiting && { total: recruiting.counts.applied.allTime, byStatus: countBy(recruiting.statuses, (s) => s) },
+      recruiting: recruiting?.counts ?? null,
       notes: {
         content: pad(notes, "content"),
         journal: pad(notes, "journal"),
@@ -150,5 +155,6 @@ export function useHomeStats() {
     void reload();
   }, [reload]);
 
-  return { data: known?.day === today ? known.stats : null, failed, fresh };
+  const data = known?.day === today ? known.stats : null;
+  return { data, failed, fresh, reload, recruitingFailed: !!data && data.recruiting === null };
 }

@@ -8,7 +8,7 @@ import { logicalToday } from "@/lib/date";
 import type { HomeStats } from "@/lib/homeStats";
 import { countRecruiting } from "@/lib/recruiting/metrics/countRecruiting";
 
-const db = vi.hoisted(() => ({ gate: null as null | Promise<void>, error: false, weight: 0 }));
+const db = vi.hoisted(() => ({ gate: null as null | Promise<void>, error: false, weight: 0, failing: new Set<string>() }));
 
 // Every query builder: any chain of calls, then awaited. It answers once the test opens the gate.
 vi.mock("@/utils/supabase/client", () => ({
@@ -16,9 +16,9 @@ vi.mock("@/utils/supabase/client", () => ({
     const query = (table: string): unknown => new Proxy({}, {
       get: (_, prop) => prop === "then"
         ? (ok: (v: unknown) => void, no: (e: unknown) => void) => db.gate!.then(() => ({
-          data: db.error ? null : table === "weights" ? [{ weight_lb: db.weight }] : [],
+          data: db.error || db.failing.has(table) ? null : table === "weights" ? [{ weight_lb: db.weight }] : [],
           count: 0,
-          error: db.error ? { message: "down" } : null,
+          error: db.error || db.failing.has(table) ? { message: "down" } : null,
         })).then(ok, no)
         : () => query(table),
     });
@@ -47,9 +47,10 @@ let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   vi.resetModules();
   localStorage.clear();
-  localStorage.setItem(KEY, JSON.stringify({ v: 3, at: Date.now(), data: { day: logicalToday(), stats: stats(180) } }));
+  localStorage.setItem(KEY, JSON.stringify({ v: 4, at: Date.now(), data: { day: logicalToday(), stats: stats(180) } }));
   db.gate = new Promise((r) => (open = r));
   db.error = false;
+  db.failing.clear();
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
 });
@@ -61,8 +62,8 @@ afterEach(async () => {
 async function mount() {
   const { useHomeStats } = await import("@/lib/homeStats");
   function Probe() {
-    const { data, failed } = useHomeStats();
-    return createElement("p", null, `${data?.weight.latest ?? "none"} ${failed ? "failed" : "ok"}`);
+    const { data, failed, recruitingFailed } = useHomeStats();
+    return createElement("p", null, `${data?.weight.latest ?? "none"} ${failed ? "failed" : "ok"}${recruitingFailed ? " recruiting-failed" : ""}`);
   }
   await act(async () => root.render(createElement(Probe)));
 }
@@ -85,7 +86,19 @@ it("keeps the remembered stats when the read fails, says so, and doesn't overwri
 });
 
 it("ignores stats remembered on another day", async () => {
-  localStorage.setItem(KEY, JSON.stringify({ v: 3, at: Date.now(), data: { day: "2000-01-01", stats: stats(180) } }));
+  localStorage.setItem(KEY, JSON.stringify({ v: 4, at: Date.now(), data: { day: "2000-01-01", stats: stats(180) } }));
   await mount();
   expect(container.textContent).toBe("none ok");
+});
+
+it("a failed recruiting read fails only the recruiting stats, and isn't remembered as a count", async () => {
+  db.weight = 175;
+  db.failing.add("opportunities_v1");
+  await mount();
+  await act(async () => open());
+  expect(container.textContent).toBe("175 ok recruiting-failed");
+  const kept = JSON.parse(localStorage.getItem(KEY)!).data.stats;
+  expect(kept.weight.latest).toBe(175);
+  expect(kept.recruiting).toBeNull();
+  expect(kept.applications).toBeNull();
 });

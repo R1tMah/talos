@@ -60,7 +60,7 @@
 }
 
 .fileOpen {
-  flex: 1 1 12rem;
+  flex: 1 1 9rem;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -246,19 +246,110 @@
   font-variant-numeric: tabular-nums;
 }
 
-.tools > summary {
-  cursor: pointer;
-  min-height: 44px;
+/* Resume tools' action rows: the link's ::after makes the whole row the tap target. */
+.tool {
+  position: relative;
   display: flex;
   align-items: center;
+  gap: var(--s-3);
+  min-height: 56px;
+  padding: var(--s-2) var(--s-3) var(--s-2) var(--s-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  transition: background var(--dur) var(--ease);
 }
 
-.tools[open] > summary {
-  margin-bottom: var(--s-2);
+.tool:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-/* Copy as prompt's list of what goes into the prompt. */
-.included {
+.tool .toolLink:focus-visible {
+  outline: none;
+}
+
+@media (hover: hover) {
+  .tool:hover {
+    background: var(--surface-2);
+  }
+}
+
+.toolText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toolLink,
+.toolTitle {
+  font-size: var(--t-md);
+  font-weight: 550;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.toolLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.toolGo {
+  flex: none;
+  color: var(--text-3);
+}
+
+/* Copy as prompt: the resume picker and the button share a line, stacking on phones. */
+.pickRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.pickRow .pick {
+  flex: 1 1 14rem;
+  min-width: 0;
+  width: auto;
+}
+
+.copy {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 480px) {
+  .copy {
+    flex: 1 1 100%;
+  }
+}
+
+/* "What's included": the list of what goes into the prompt, closed until asked for. */
+.included > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: var(--tap);
+  font-size: var(--t-sm);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.included > summary::-webkit-details-marker {
+  display: none;
+}
+
+.included > summary svg {
+  transition: transform var(--dur) var(--ease);
+}
+
+.included[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+.included ul {
   margin: var(--s-1) 0 0;
   padding-left: 1.2em;
   font-size: var(--t-sm);

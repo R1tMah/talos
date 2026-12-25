@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { IconChevron } from "@/components/Icons";
 import { buildPrompt } from "@/lib/buildPrompt";
 import { pickPromptMaterial, SAVED_CHOICE } from "@/lib/pickPromptMaterial";
 import { promptMaterials } from "@/lib/promptMaterials";
@@ -18,7 +19,7 @@ import s from "./resume.module.css";
  * Copy as prompt: the saved wording with the job description, the chosen resume (a base, or one
  * already saved for this job), company and role filled in, put on the clipboard on the tap, for
  * the assistant of the user's choice. It makes no network request and calls no model; everything
- * it needs is loaded beforehand, and the list above the button names everything that goes in. If
+ * it needs is loaded beforehand, and What’s included (folded under the button) names everything that goes in. If
  * the clipboard is blocked, the text appears in a pre-selected box to copy by hand. Edit prompt
  * opens the wording itself (the one every job uses), right here.
  */
@@ -72,7 +73,10 @@ export function CopyPrompt({ target }: { target: JobTarget }) {
   return (
     <section className={`card pad ${s.section}`} aria-label="Copy as prompt">
       <div className={s.head}>
-        <span className="label">Copy as prompt</span>
+        <span className={s.toolText}>
+          <span className={s.toolTitle}>Copy as prompt</span>
+          <span className={s.meta}>For the AI chat you use. Nothing is sent from here.</span>
+        </span>
         {data && (
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditing(true)}>
             Edit prompt
@@ -88,48 +92,47 @@ export function CopyPrompt({ target }: { target: JobTarget }) {
         </p>
       ) : (
         <>
-          <p className={s.note}>Copies a prompt to paste into the AI assistant you use. Nothing is sent from here.</p>
-          {options.length > 1 && value && (
-            <label className="field">
-              <span className="label">Resume to include</span>
-              <select className="input" value={value} onChange={(e) => pick(e.target.value)}>
+          <div className={s.pickRow}>
+            {options.length > 1 && value && (
+              <select className={`input ${s.pick}`} aria-label="Resume to include" value={value} onChange={(e) => pick(e.target.value)}>
                 {options.map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
                   </option>
                 ))}
               </select>
-            </label>
-          )}
-          {savedFailed && <p className={s.note}>Couldn’t load the resumes saved for this job, so only base resumes are offered.</p>}
+            )}
+            <button type="button" className={`btn btn-primary ${s.copy}`} disabled={!ready || !prompt} onClick={copy}>
+              {copied ? "Copied" : "Copy as prompt"}
+            </button>
+          </div>
+          {/* The privacy disclosure: folded, never dropped. */}
           {prompt && ready && (
-            <div>
-              <span className="label">What goes in</span>
-              <ul className={s.included}>
+            <details className={s.included}>
+              <summary>
+                What’s included <IconChevron size={14} />
+              </summary>
+              <ul>
                 {prompt.included.map((line) => (
                   <li key={line}>{line}</li>
                 ))}
               </ul>
-            </div>
+            </details>
           )}
-          <div className={s.actions}>
-            <button type="button" className="btn btn-primary btn-sm" disabled={!ready || !prompt} onClick={copy}>
-              {copied ? "Copied" : "Copy as prompt"}
-            </button>
-          </div>
+          {savedFailed && <p className={s.warn}>Couldn’t load this job’s saved resumes. Showing bases only.</p>}
           {!ready ? (
-            <p className={s.note}>Save a job description first: the prompt is built around it.</p>
+            <p className={s.note}>Save a job description first to copy.</p>
           ) : (
             chosenBase && !chosenBase.text.trim() && (
               <p className={s.warn}>
-                The {chosenBase.name} base resume has no text yet, so the resume part will be blank. Save one in{" "}
-                <Link href={baseHref(chosenBase.id)}>Resume › Base</Link>, or paste it in <Link href={resumeHref("files")}>Resume › Files &amp; prompt</Link>.
+                The {chosenBase.name} base has no text, so the resume part will be blank. Add it in{" "}
+                <Link href={baseHref(chosenBase.id)}>Resume › Base</Link> or <Link href={resumeHref("files")}>Files &amp; prompt</Link>.
               </p>
             )
           )}
           {fallback !== null && (
             <>
-              <p className={s.note}>The clipboard is blocked here. The text is selected below; copy it from there.</p>
+              <p className={s.note}>Clipboard blocked. Copy the selected text below.</p>
               <textarea ref={box} className={`input ${s.fallback}`} readOnly value={fallback} onFocus={(e) => e.target.select()} />
             </>
           )}

@@ -77,7 +77,7 @@ export function JobPage({ kind, id }: { kind: JobTarget["kind"]; id: string }) {
       <JobContactsSection job={data} />
       <JobDocumentsSection job={data} />
       <JobAttachmentsSection owner={data} />
-      <ResumeFilesSection owner={data} />
+      <ResumeFilesSection owner={data} folded />
       <ResumeToolsSection job={data} />
       <RemoveJobButton job={data} fromSaved={!!detail.data?.savedOn} />
     </main>

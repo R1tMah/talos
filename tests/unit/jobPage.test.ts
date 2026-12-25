@@ -96,11 +96,16 @@ async function render(kind: "application" | "reminder" = "application", id = "ap
 it("reads top to bottom: where it stands, next action, events, history, then the posting and tools", async () => {
   answer = db;
   const page = await render();
-  const sections = [...page.querySelectorAll("section[aria-label], details > summary")].map((e) => e.getAttribute("aria-label") ?? e.textContent);
+  const sections = [...page.querySelectorAll("section[aria-label], details.fold > summary .fold-title")].map((e) => e.getAttribute("aria-label") ?? e.textContent);
   expect(sections.slice(0, 5)).toEqual(["Where it stands", "Next action", "Events", "Status history", "Job description"]);
   // An account with no base resume: the tools offer Copy as prompt and the optional builder, not Tailor resume.
-  expect(sections.slice(-2)).toEqual(["Resume tools", "Copy as prompt"]);
-  expect(page.querySelector("details")!.open).toBe(false);
+  expect(sections.slice(-3)).toEqual(["Resume files", "Resume tools", "Copy as prompt"]);
+  // Both folds start closed, each saying on its closed row what's inside.
+  const folds = [...page.querySelectorAll("details.fold")] as HTMLDetailsElement[];
+  expect(folds.map((d) => [d.open, d.querySelector(".fold-summary")?.textContent])).toEqual([
+    [false, "None saved"],
+    [false, "Build from sections, Copy as prompt"],
+  ]);
 
   const text = page.textContent!;
   // The user's own status as typed; a custom status with no stage yet says so plainly.

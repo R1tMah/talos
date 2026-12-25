@@ -1,11 +1,12 @@
-// Checks 20261225180000_archivable_career_modules on a local PGlite copy of the schema: no
-// production access.
+// Checks 20261225180000_archivable_career_modules and 20261225180100_career_modules_keep_hidden
+// on a local PGlite copy of the schema: no production access.
 //
 //   PGLITE_DIR=/path/outside/repo node scripts/check-career-modules-archivable.mjs
 //
 // Before the migration a user with Applications archived can't archive Preparation, Contacts or
-// Resume. After it:
-//   - their archived_tabs is exactly what it was (no backfill: the three stay on);
+// Resume. After them:
+//   - that user (Applications archived, so the three cards were hidden) gets all three archived,
+//     and nothing else changes; a user with Applications on keeps all three on;
 //   - set_tab_archived archives and restores each of 'prep', 'contacts' and 'resume', logging each,
 //     without touching 'applications';
 //   - save_dashboard_layout can archive them too;
@@ -17,12 +18,15 @@ import { applyMigrations, openLocalDb } from "./db-local/localDb.mjs";
 
 const MIGRATION = "20261225180000_archivable_career_modules.sql";
 const FRIEND = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
+const APPLYING = "0c0c0c0c-0c0c-4c0c-8c0c-0c0c0c0c0c0c";
 const KEYS = ["prep", "contacts", "resume"];
 
 const db = await openLocalDb();
 await applyMigrations(db, { to: MIGRATION });
 await db.query("insert into auth.users (id, email) values ($1, 'friend@example.com')", [FRIEND]);
 await db.query("select public.provision_user($1)", [FRIEND]);
+await db.query("insert into auth.users (id, email) values ($1, 'applying@example.com')", [APPLYING]);
+await db.query("select public.provision_user($1)", [APPLYING]);
 
 async function as(sub, sql, params = []) {
   return db.transaction(async (tx) => {
@@ -40,6 +44,7 @@ const appsOff = await setArchived("applications", true);
 const keysBefore = [];
 for (const k of KEYS) keysBefore.push(await setArchived(k, true));
 const before = await archived(FRIEND);
+const applyingBefore = await archived(APPLYING);
 
 await applyMigrations(db, { from: MIGRATION });
 
@@ -55,25 +60,29 @@ async function check(id, fn) {
 
 await check("before: applications archives, prep/contacts/resume are invalid", async () => [
   appsOff.status === "saved" && keysBefore.every((r) => r.status === "invalid"), JSON.stringify({ appsOff, keysBefore })]);
-await check("the migration leaves archived_tabs as it was (no backfill)", async () => {
+await check("applications archived: the three are archived too, nothing else changes", async () => {
   const after = await archived(FRIEND);
-  return [after.join() === before.join() && KEYS.every((k) => !after.includes(k)), JSON.stringify({ before, after })];
+  return [after.join() === [...before, ...KEYS].sort().join(), JSON.stringify({ before, after })];
+});
+await check("applications on: archived_tabs is exactly as it was", async () => {
+  const after = await archived(APPLYING);
+  return [!applyingBefore.includes("applications") && after.join() === applyingBefore.join(), JSON.stringify({ applyingBefore, after })];
 });
 for (const k of KEYS) {
-  await check(`set_tab_archived archives ${k}, logs it, and leaves applications archived`, async () => {
+  await check(`set_tab_archived restores ${k}, logs it, and leaves applications archived`, async () => {
     const n = await actions(FRIEND);
-    const r = await setArchived(k, true);
-    const a = await archived(FRIEND);
-    return [r.status === "saved" && a.includes(k) && a.includes("applications") && (await actions(FRIEND)) === n + 1, JSON.stringify({ r, a })];
-  });
-  await check(`set_tab_archived restores ${k}`, async () => {
     const r = await setArchived(k, false);
     const a = await archived(FRIEND);
-    return [r.status === "saved" && !a.includes(k) && a.includes("applications"), JSON.stringify({ r, a })];
+    return [r.status === "saved" && !a.includes(k) && a.includes("applications") && (await actions(FRIEND)) === n + 1, JSON.stringify({ r, a })];
+  });
+  await check(`set_tab_archived archives ${k} again`, async () => {
+    const r = await setArchived(k, true);
+    const a = await archived(FRIEND);
+    return [r.status === "saved" && a.includes(k) && a.includes("applications"), JSON.stringify({ r, a })];
   });
 }
 await check("restoring applications leaves the modules as they are", async () => {
-  await setArchived("contacts", true);
+  await setArchived("prep", false);
   const r = await setArchived("applications", false);
   const a = await archived(FRIEND);
   return [r.status === "saved" && !a.includes("applications") && a.includes("contacts") && !a.includes("prep"), JSON.stringify({ r, a })];

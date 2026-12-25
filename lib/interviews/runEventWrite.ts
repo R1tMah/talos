@@ -3,7 +3,7 @@
 import type { LoggedWrite } from "../recruiting/parseLoggedWrite";
 import { announceLoggedWrite } from "../recruiting/announceLoggedWrite";
 import { dataChanged } from "../undo";
-import { loggedWriteProblem } from "./loggedWriteProblem";
+import { loggedWriteProblem } from "../recruiting/loggedWriteProblem";
 
 /**
  * Runs one event write from a sheet: on success the "Saved: … · Undo" toast and a reload of

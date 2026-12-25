@@ -8,30 +8,30 @@ import { prepActivityLines } from "@/lib/prep/prepActivityLines";
 import { prepEntryAmount } from "@/lib/prep/prepEntryAmount";
 import { prepEntryForm, type PrepEntryDraft } from "@/lib/prep/prepEntryForm";
 import { prepJobOf } from "@/lib/prep/prepJobOf";
-import { prepJobsFrom } from "@/lib/prep/prepJobsFrom";
+import { opportunityChoicesFrom } from "@/lib/interviews/opportunityChoicesFrom";
 import { prepModulesOn } from "@/lib/prep/prepModulesOn";
-import { prepPeriod } from "@/lib/prep/prepPeriod";
-import { prepWriteError } from "@/lib/prep/prepWriteError";
+import { metricPeriod } from "@/lib/prep/metricPeriod";
+import { loggedWriteProblem } from "@/lib/recruiting/loggedWriteProblem";
 
-describe("prepPeriod", () => {
+describe("metricPeriod", () => {
   it("this week is Monday to Sunday around today", () => {
-    expect(prepPeriod("week", "2026-12-24")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
-    expect(prepPeriod("week", "2026-12-21")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
-    expect(prepPeriod("week", "2026-12-27")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
+    expect(metricPeriod("week", "2026-12-24")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
+    expect(metricPeriod("week", "2026-12-21")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
+    expect(metricPeriod("week", "2026-12-27")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
   });
 
   it("this month is the 1st to the last day, leap years included", () => {
-    expect(prepPeriod("month", "2026-12-24")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
-    expect(prepPeriod("month", "2028-02-10")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
-    expect(prepPeriod("month", "2027-02-10")).toEqual({ from: "2027-02-01", to: "2027-02-28" });
-    expect(prepPeriod("month", "2027-04-30")).toEqual({ from: "2027-04-01", to: "2027-04-30" });
+    expect(metricPeriod("month", "2026-12-24")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+    expect(metricPeriod("month", "2028-02-10")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
+    expect(metricPeriod("month", "2027-02-10")).toEqual({ from: "2027-02-01", to: "2027-02-28" });
+    expect(metricPeriod("month", "2027-04-30")).toEqual({ from: "2027-04-01", to: "2027-04-30" });
   });
 
   it("a custom range is read forwards, and a missing end is the other end", () => {
-    expect(prepPeriod("custom", "2026-12-24", { from: "2026-11-01", to: "2026-11-15" })).toEqual({ from: "2026-11-01", to: "2026-11-15" });
-    expect(prepPeriod("custom", "2026-12-24", { from: "2026-11-15", to: "2026-11-01" })).toEqual({ from: "2026-11-01", to: "2026-11-15" });
-    expect(prepPeriod("custom", "2026-12-24", { from: "2026-11-15", to: "" })).toEqual({ from: "2026-11-15", to: "2026-11-15" });
-    expect(prepPeriod("custom", "2026-12-24", { from: "", to: "" })).toEqual({ from: "2026-12-24", to: "2026-12-24" });
+    expect(metricPeriod("pick", "2026-12-24", { from: "2026-11-01", to: "2026-11-15" })).toEqual({ from: "2026-11-01", to: "2026-11-15" });
+    expect(metricPeriod("pick", "2026-12-24", { from: "2026-11-15", to: "2026-11-01" })).toEqual({ from: "2026-11-01", to: "2026-11-15" });
+    expect(metricPeriod("pick", "2026-12-24", { from: "2026-11-15", to: "" })).toEqual({ from: "2026-11-15", to: "2026-11-15" });
+    expect(metricPeriod("pick", "2026-12-24", { from: "", to: "" })).toEqual({ from: "2026-12-24", to: "2026-12-24" });
   });
 });
 
@@ -54,14 +54,14 @@ describe("prepEntryAmount", () => {
 });
 
 describe("jobs", () => {
-  const jobs = prepJobsFrom([
-    { id: "t1", organization: "City Library", role: "Library Assistant", applicationId: "a1", toApplyId: "t1", capturedOn: "2026-12-01" },
-    { id: "a2", organization: "Museum", role: "", applicationId: "a2", toApplyId: null, capturedOn: "2026-12-10" },
-    { id: "t3", organization: "", role: "", applicationId: null, toApplyId: "t3", capturedOn: "2026-11-01" },
+  const jobs = opportunityChoicesFrom([
+    { id: "t1", organization: "City Library", role: "Library Assistant", stage: "applied", applicationId: "a1", toApplyId: "t1" },
+    { id: "a2", organization: "Museum", role: "", stage: "applied", applicationId: "a2", toApplyId: null },
+    { id: "t3", organization: "", role: "", stage: "saved", applicationId: null, toApplyId: "t3" },
   ]);
 
-  it("newest captured first, passing the application's id once applied, else the to-apply row's", () => {
-    expect(jobs.map((j) => [j.label, j.recordId])).toEqual([["Museum", "a2"], ["City Library · Library Assistant", "a1"], ["Untitled job", "t3"]]);
+  it("the same list as the event picker, passing the application's id once applied, else the to-apply row's", () => {
+    expect(jobs.map((j) => [j.name, j.recordId])).toEqual([["Untitled job", "t3"], ["City Library · Library Assistant", "a1"], ["Museum", "a2"]]);
   });
 
   it("an entry matches its job by any of the job's ids, and an unknown id matches none", () => {
@@ -128,17 +128,17 @@ describe("summary lines", () => {
   it("no ratio, rate, streak, target or encouragement in anything the screen says", () => {
     const words = [
       ...prepActivityLines({ byActivity: [{ typeId: "a", name: "X", entries: 1, minutes: 5 }], amounts: [{ unit: "u", total: 1 }] }).activities,
-      prepWriteError({ status: "failed" }), prepWriteError({ status: "unavailable" }), prepWriteError({ status: "not_found" }),
+      loggedWriteProblem({ status: "failed" }), loggedWriteProblem({ status: "unavailable" }), loggedWriteProblem({ status: "not_found" }),
     ].join(" ");
     expect(words).not.toMatch(/\bratio|\brate\b|streak|target|great|keep it up|%|per day|productiv/i);
   });
 });
 
-describe("prepWriteError", () => {
+describe("loggedWriteProblem", () => {
   it("shows the database's own sentence when it gave one", () => {
-    expect(prepWriteError({ status: "invalid", detail: "Minutes are 1 to 1440." })).toBe("Minutes are 1 to 1440.");
-    expect(prepWriteError({ status: "conflict", existing: null })).toMatch(/already/);
-    expect(prepWriteError({ status: "not_found" }, "activity")).toMatch(/activity/);
+    expect(loggedWriteProblem({ status: "invalid", detail: "Minutes are 1 to 1440." })).toBe("Minutes are 1 to 1440.");
+    expect(loggedWriteProblem({ status: "conflict", existing: null })).toMatch(/already/);
+    expect(loggedWriteProblem({ status: "not_found" }, "activity")).toMatch(/activity/);
   });
 });
 

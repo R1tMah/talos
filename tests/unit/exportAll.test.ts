@@ -75,7 +75,19 @@ function seed() {
     ],
     food_log: [{ logical_date: "2026-03-23", created_at: at("2026-03-23"), description: "Eggs", calories: 210, protein_g: 18, amount: 3, unit: "egg", source: "chat", deleted_at: null }],
     leetcode_log: [{ logical_date: "2026-03-23", created_at: at("2026-03-23"), title: "Two Sum", difficulty: "Easy", result: "solved", minutes: 12, topic: "hash", hints: null, redo: true, inferred: false, notes: "Used a map", deleted_at: null }],
-    callbacks: [{ logical_date: "2026-03-22", created_at: at("2026-03-22"), company: "Acme", kind: "Interview", outcome: null, score: 4, debrief: "Went well", deleted_at: null }],
+    callbacks: [
+      { id: "cb2", logical_date: "2026-03-26", created_at: at("2026-03-23"), company: "City Library", kind: "Recruiter screen", outcome: null, score: null, debrief: null, deleted_at: null },
+      { id: "cb1", logical_date: "2026-03-22", created_at: at("2026-03-22"), company: "Acme", kind: "Interview", outcome: null, score: 4, debrief: "Went well", deleted_at: null },
+    ],
+    interview_events: [{
+      id: "ie2", callback_id: "cb2", status: "canceled", starts_at: "2026-03-26T15:00:00Z", time_zone: "America/New_York", duration_minutes: 30, round_label: "Round 1",
+      meeting_details: "Phone", contact_details: "Ana", prep_notes: "Read the job post", reminder_id: null, opportunity_id: null, created_at: at("2026-03-23"), deleted_at: null,
+    }],
+    interview_event_changes: [
+      { id: "ch1", event_id: "ie2", callback_id: "cb2", change: "scheduled", from_date: null, from_starts_at: null, from_time_zone: null, to_date: "2026-03-25", to_starts_at: "2026-03-25T14:00:00Z", to_time_zone: "America/New_York", note: null, created_at: at("2026-03-23"), deleted_at: null },
+      { id: "ch2", event_id: "ie2", callback_id: "cb2", change: "rescheduled", from_date: "2026-03-25", from_starts_at: "2026-03-25T14:00:00Z", from_time_zone: "America/New_York", to_date: "2026-03-26", to_starts_at: "2026-03-26T15:00:00Z", to_time_zone: "America/New_York", note: "They asked to move it", created_at: at("2026-03-24"), deleted_at: null },
+      { id: "ch3", event_id: "ie2", callback_id: "cb2", change: "canceled", from_date: null, from_starts_at: null, from_time_zone: null, to_date: null, to_starts_at: null, to_time_zone: null, note: null, created_at: at("2026-03-25"), deleted_at: null },
+    ],
     applications: [
       { id: "a2", applied_date: "2026-03-21", created_at: at("2026-03-21"), company: "Beta", position: "SWE", status: "Applied", resume_name: null, job_description: "Build things", deleted_at: null },
       { id: "a1", applied_date: "2026-03-20", created_at: at("2026-03-20"), company: "Acme", position: "SWE Intern", status: "Interview", resume_name: "base", job_description: null, deleted_at: null },

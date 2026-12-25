@@ -4,7 +4,7 @@ import Link from "next/link";
 import { fmtDay, fmtDow } from "@/lib/date";
 import type { PrepEntry } from "@/lib/prep/PrepEntry";
 import { prepEntryAmount } from "@/lib/prep/prepEntryAmount";
-import type { PrepJob } from "@/lib/prep/PrepJob";
+import type { OpportunityChoice } from "@/lib/interviews/OpportunityChoice";
 import { prepJobOf } from "@/lib/prep/prepJobOf";
 import s from "./prep.module.css";
 
@@ -14,7 +14,7 @@ import s from "./prep.module.css";
  */
 export function PrepEntryList({ entries, jobs, showJob = true, onEdit }: {
   entries: readonly PrepEntry[];
-  jobs: readonly PrepJob[] | null;
+  jobs: readonly OpportunityChoice[] | null;
   showJob?: boolean;
   onEdit: (e: PrepEntry) => void;
 }) {
@@ -29,7 +29,7 @@ export function PrepEntryList({ entries, jobs, showJob = true, onEdit }: {
               <span className={s.meta}>{fmtDow(e.date)}, {fmtDay(e.date)}</span>
               <span className={s.entryName}>{e.typeName}</span>
               {amount && <span className={s.meta}>{amount}</span>}
-              {job && <Link href={job.href} className={`${s.meta} ${s.link}`}>For {job.label}</Link>}
+              {job && <Link href={job.href} className={`${s.meta} ${s.link}`}>For {job.name}</Link>}
               {showJob && e.opportunityId && !job && jobs && <span className={s.meta}>For a job that was removed</span>}
               {e.notes && (
                 <details className={s.fold}>

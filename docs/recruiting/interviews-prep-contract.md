@@ -309,5 +309,7 @@ can be tried there**.
 **Rollback** (fix-forward): re-create `undoable_table()` without the four tables only after no
 code writes them; drop the functions; leave the tables (soft-delete only; they hold user records).
 
-**Not done (follow-ups)**: exports for events' history and the prep log (`lib/exports/`, wave 2
-or later); switching `callback_counts` readers to §7 (9H); a user-defined kind list.
+**Exports**: Preparation (`lib/exports/prep.ts`); the Callbacks export carries each event's time,
+round, status, where, who, prep notes and history (blank before the migration).
+
+**Not done (follow-ups)**: switching `callback_counts` readers to §7 (9H); a user-defined kind list.

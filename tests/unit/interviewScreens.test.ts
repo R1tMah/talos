@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { callbackCountItems } from "@/lib/interviews/callbackCountItems";
 import { eventActionsFor } from "@/lib/interviews/eventActionsFor";
@@ -5,10 +6,9 @@ import { eventDetailsFrom } from "@/lib/interviews/eventDetailsFrom";
 import { eventOutcomeSummary } from "@/lib/interviews/eventOutcomeSummary";
 import { eventPillText } from "@/lib/interviews/eventPillText";
 import type { InterviewEvent } from "@/lib/interviews/InterviewEvent";
-import { loggedWriteProblem } from "@/lib/interviews/loggedWriteProblem";
+import { loggedWriteProblem } from "@/lib/recruiting/loggedWriteProblem";
 import { mergeLoggedWrites } from "@/lib/interviews/mergeLoggedWrites";
 import { opportunityChoicesFrom } from "@/lib/interviews/opportunityChoicesFrom";
-import { periodFor } from "@/lib/interviews/periodFor";
 import { splitUpcoming } from "@/lib/interviews/splitUpcoming";
 import { timeZoneChoices } from "@/lib/interviews/timeZoneChoices";
 import { whenFrom } from "@/lib/interviews/whenFrom";
@@ -96,8 +96,8 @@ describe("loggedWriteProblem", () => {
   it("shows the function's sentence for invalid, nothing when saved", () => {
     expect(loggedWriteProblem({ status: "invalid", detail: "A held event can't be canceled." })).toBe("A held event can't be canceled.");
     expect(loggedWriteProblem({ status: "saved", row: null, out: {}, actionId: null, actionIds: [] })).toBeNull();
-    expect(loggedWriteProblem({ status: "failed" })).toBe("Failed");
-    expect(loggedWriteProblem({ status: "not_found" })).toMatch(/Not found/);
+    expect(loggedWriteProblem({ status: "failed" })).toBe("Couldn’t save. Try again.");
+    expect(loggedWriteProblem({ status: "not_found" })).toMatch(/removed meanwhile/);
   });
 });
 
@@ -106,16 +106,6 @@ describe("timeZoneChoices", () => {
     const out = timeZoneChoices("America/New_York", "Europe/London", ["Asia/Tokyo", "America/New_York", "Europe/London"]);
     expect(out).toEqual(["America/New_York", "Europe/London", "Asia/Tokyo", "UTC"]);
     expect(timeZoneChoices(null, undefined, ["UTC"])).toEqual(["UTC"]);
-  });
-});
-
-describe("periodFor", () => {
-  it("gives this week Monday to Sunday and this calendar month, both ends included", () => {
-    expect(periodFor("week", "2026-12-24")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
-    expect(periodFor("week", "2026-12-21")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
-    expect(periodFor("week", "2026-12-27")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
-    expect(periodFor("month", "2026-12-24")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
-    expect(periodFor("month", "2028-02-10")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
   });
 });
 
@@ -190,9 +180,20 @@ describe("opportunityChoicesFrom", () => {
       { id: "o2", organization: "Acme", role: "Teacher", stage: "saved" as const, applicationId: null, toApplyId: "t2" },
     ];
     expect(opportunityChoicesFrom(rows)).toEqual([
-      { id: "o2", recordId: "t2", organization: "Acme", label: "Acme, Teacher (saved)", href: "/tabs/applications/to-apply/t2" },
-      { id: "o3", recordId: "a3", organization: "Zed", label: "Zed, Nurse", href: "/tabs/applications/a3" },
-      { id: "o1", recordId: "a1", organization: "Beta", label: "Beta (closed)", href: "/tabs/applications/a1" },
+      { id: "o2", recordId: "t2", organization: "Acme", ids: ["o2", "t2"], label: "Acme, Teacher (saved)", name: "Acme · Teacher", href: "/tabs/applications/to-apply/t2" },
+      { id: "o3", recordId: "a3", organization: "Zed", ids: ["o3", "a3"], label: "Zed, Nurse", name: "Zed · Nurse", href: "/tabs/applications/a3" },
+      { id: "o1", recordId: "a1", organization: "Beta", ids: ["o1", "a1"], label: "Beta (closed)", name: "Beta", href: "/tabs/applications/a1" },
     ]);
+  });
+});
+
+describe("no AI in the events screens", () => {
+  it("Callbacks, the event page, the job page's events and the shared period picker never call a model, read journals or reach an API route", () => {
+    const files = [
+      ...readdirSync("components/interviews").map((f) => `components/interviews/${f}`),
+      "components/CallbacksScreen.tsx", "components/resume/JobEventsSection.tsx", "components/resume/LegacyJobEvents.tsx",
+      "components/PeriodPicker.tsx", "app/tabs/callbacks/page.tsx", "app/tabs/callbacks/[id]/page.tsx", "app/tabs/callbacks/fields.ts",
+    ];
+    for (const f of files) expect(readFileSync(f, "utf8"), f).not.toMatch(/journal|season|anthropic|lib\/claude|lib\/ai\/|\/api\/|fetch\(/i);
   });
 });

@@ -169,7 +169,7 @@ it("an owner-like account with LeetCode on sees its count on its own; with it of
 it("an empty period reads Nothing logged, never no effort", async () => {
   seed(["leetcode", "sysdesign", "aiassisted"]);
   const page = await render();
-  const custom = [...page.querySelectorAll("button")].find((b) => b.textContent === "Custom")!;
+  const custom = [...page.querySelectorAll("button")].find((b) => b.textContent === "Pick dates")!;
   await act(async () => custom.click());
   const [from, to] = [...page.querySelectorAll<HTMLInputElement>('section[aria-label="Summary"] input[type="date"]')];
   await typeDate(from, "2026-11-01");

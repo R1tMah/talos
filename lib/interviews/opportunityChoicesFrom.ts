@@ -7,7 +7,8 @@ import type { OpportunityChoice } from "./OpportunityChoice";
 /**
  * The job picker's list: open jobs first (saved and applied, by organization), closed ones after,
  * each labelled "Organization, role" with "saved" or "closed" when it is. Nothing is picked for
- * the user: linking is always their choice.
+ * the user: linking is always their choice. Events and preparation entries share this list, so a
+ * job sits in the same place in both pickers.
  */
 export function opportunityChoicesFrom(rows: readonly Pick<OpportunityV1, "id" | "organization" | "role" | "stage" | "applicationId" | "toApplyId">[]): OpportunityChoice[] {
   const closed = (r: (typeof rows)[number]) => r.stage === "closed";
@@ -20,8 +21,10 @@ export function opportunityChoicesFrom(rows: readonly Pick<OpportunityV1, "id" |
         id: r.id,
         recordId: (r.applicationId ?? r.toApplyId)!,
         organization: r.organization,
+        ids: [r.id, r.applicationId, r.toApplyId].filter((x, i, all): x is string => !!x && all.indexOf(x) === i),
         href: opportunityHref(r),
-        label: `${r.organization}${r.role ? `, ${r.role}` : ""}${note}`,
+        label: `${r.organization || "Untitled job"}${r.role ? `, ${r.role}` : ""}${note}`,
+        name: [r.organization, r.role].filter(Boolean).join(" · ") || "Untitled job",
       };
     });
 }

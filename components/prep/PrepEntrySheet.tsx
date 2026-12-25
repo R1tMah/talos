@@ -9,9 +9,9 @@ import { dataChanged } from "@/lib/undo";
 import type { PrepActivityType, PrepEntry } from "@/lib/prep/PrepEntry";
 import { prepApi } from "@/lib/prep/prepApi";
 import { prepEntryForm, type PrepEntryDraft } from "@/lib/prep/prepEntryForm";
-import type { PrepJob } from "@/lib/prep/PrepJob";
+import type { OpportunityChoice } from "@/lib/interviews/OpportunityChoice";
 import { prepJobOf } from "@/lib/prep/prepJobOf";
-import { prepWriteError } from "@/lib/prep/prepWriteError";
+import { loggedWriteProblem } from "@/lib/recruiting/loggedWriteProblem";
 import s from "./prep.module.css";
 
 // The job select's value for a stored link that matches no job now: saving leaves it as it is.
@@ -27,7 +27,7 @@ export function PrepEntrySheet({ entry, job, types, jobs, onClose, onSaved }: {
   entry?: PrepEntry;
   job?: string;
   types: readonly PrepActivityType[];
-  jobs: readonly PrepJob[] | null;
+  jobs: readonly OpportunityChoice[] | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -58,7 +58,7 @@ export function PrepEntrySheet({ entry, job, types, jobs, onClose, onSaved }: {
 
   const finish = (text: string, w: Awaited<ReturnType<typeof prepApi.remove>>) => {
     setBusy(false);
-    if (w.status !== "saved") return setError(prepWriteError(w));
+    if (w.status !== "saved") return setError(loggedWriteProblem(w, "entry"));
     announceLoggedWrite(text, w);
     // Everything that counts entries reloads: the list, the period summary, a job page.
     dataChanged();

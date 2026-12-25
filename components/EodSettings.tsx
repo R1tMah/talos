@@ -5,10 +5,11 @@
 // made, so the next "EOD" uses them.
 
 import { useCallback, useEffect, useState } from "react";
-import { DEFAULT_PROMPT, EOD_TARGETS, isEodTarget, type EodQuestion } from "@/lib/eod";
+import { useArchivedTabs } from "@/lib/archivedTabs";
+import { DEFAULT_PROMPT, isEodTarget, type EodQuestion } from "@/lib/eod";
+import { eodTargetChoices } from "@/lib/eodTargetChoices";
 import { eodApi, loadEodAnswers, loadEodQuestions, type PastAnswer } from "@/lib/eodData";
 import { fmtDay } from "@/lib/date";
-import { OWNER_ONLY_TABS } from "@/lib/ownerOnlyTabs";
 import { useIsOwner } from "@/lib/useIsOwner";
 import { LoadFailed } from "./LoadFailed";
 
@@ -20,9 +21,8 @@ export function EodSettings() {
   const [notice, setNotice] = useState("");
   const [past, setPast] = useState<Map<string, PastAnswer[]>>(new Map());
   const owner = useIsOwner();
-  // Not the owner's own tabs for anyone else, except where a question already points there (the select shows its value).
-  const targets = (current?: string) =>
-    EOD_TARGETS.filter((t) => owner || t.key === current || !(OWNER_ONLY_TABS as readonly string[]).includes(t.tab));
+  const { archived } = useArchivedTabs();
+  const targets = (current?: string) => eodTargetChoices(!!owner, archived, current);
 
   const load = useCallback(async () => {
     const [data, answers] = await Promise.all([loadEodQuestions(), loadEodAnswers()]);

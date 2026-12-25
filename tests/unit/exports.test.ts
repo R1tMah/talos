@@ -16,6 +16,7 @@ type Row = Record<string, unknown>;
 const db = vi.hoisted(() => ({
   tables: {} as Record<string, Row[]>,
   fail: false,
+  missing: new Set<string>(),
   calls: [] as { table: string; steps: [string, ...unknown[]][] }[],
 }));
 
@@ -34,7 +35,7 @@ vi.mock("@/utils/supabase/client", () => ({
           if (m === "gt") rows = rows.filter((r) => String(r[c as string]) > String(v));
         }
         for (const [m, n] of call.steps) if (m === "limit") rows = rows.slice(0, n as number);
-        ok(db.fail ? { data: null, error: { message: "boom" } } : { data: rows, error: null });
+        ok(db.fail ? { data: null, error: { message: "boom" } } : db.missing.has(table) ? { data: null, error: { code: "PGRST205" } } : { data: rows, error: null });
       };
       return b;
     },
@@ -381,11 +382,22 @@ describe("live exports", () => {
     const t = await loadExport("callbacks");
     expectNewestLive("callbacks");
     expect(t.rows).toEqual([
-      { date: "2026-10-20", company: "Acme", kind: "Phone screen", outcome: "Passed", score: "8", debrief: tricky },
-      { date: "", company: "Beta", kind: "Onsite", outcome: "", score: "", debrief: "" },
+      // Old callbacks with no event row read as held (contract §2), with no event details.
+      { date: "2026-10-20", starts: "", company: "Acme", kind: "Phone screen", round: "", status: "Held", outcome: "Passed", score: "8", meeting: "", contact: "", prep: "", history: "", debrief: tricky },
+      { date: "", starts: "", company: "Beta", kind: "Onsite", round: "", status: "Held", outcome: "", score: "", meeting: "", contact: "", prep: "", history: "", debrief: "" },
     ]);
     expectComplete(t);
     expectCsvRoundTrip(t);
+  });
+
+  it("Callbacks on a database without 9E's events: the event columns stay blank", async () => {
+    db.missing = new Set(["interview_events", "interview_event_changes"]);
+    try {
+      const t = await loadExport("callbacks");
+      expect(t.rows.map((r) => [r.company, r.status, r.history])).toEqual([["Acme", "", ""], ["Beta", "", ""]]);
+    } finally {
+      db.missing = new Set();
+    }
   });
 
   it.each([

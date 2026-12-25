@@ -46,15 +46,18 @@ exports[`output snapshot > beta_candidates > csv 1`] = `
 `;
 
 exports[`output snapshot > callbacks > copy 1`] = `
-"# Callbacks, 1 entries
+"# Callbacks, 2 entries
 
-### Mar 22 · Acme · Interview · 4
+### Mar 26 · Thu, Mar 26, 11:00 EDT · City Library · Recruiter screen · Round 1 · Canceled · Phone · Ana · Read the job post · Scheduled for Wed, Mar 25, 10:00 EDT; Moved from Wed, Mar 25, 10:00 EDT to Thu, Mar 26, 11:00 EDT (They asked to move it); Canceled
+
+### Mar 22 · Acme · Interview · Held · 4
 Went well"
 `;
 
 exports[`output snapshot > callbacks > csv 1`] = `
-"Date,Company,Type,Outcome,Score,Debrief
-2026-03-22,Acme,Interview,,4,Went well"
+"Date,Time,Company,Type,Round,Status,Outcome,Score,Where,Who,Prep notes,History,Debrief
+2026-03-26,"Thu, Mar 26, 11:00 EDT",City Library,Recruiter screen,Round 1,Canceled,,,Phone,Ana,Read the job post,"Scheduled for Wed, Mar 25, 10:00 EDT; Moved from Wed, Mar 25, 10:00 EDT to Thu, Mar 26, 11:00 EDT (They asked to move it); Canceled",
+2026-03-22,,Acme,Interview,,Held,,4,,,,,Went well"
 `;
 
 exports[`output snapshot > chess > copy 1`] = `
@@ -360,7 +363,7 @@ exports[`output snapshot > talos > csv 1`] = `
 
 exports[`output snapshot > the Settings document > every option on 1`] = `
 {
-  "entries": 28,
+  "entries": 29,
   "sections": 16,
   "status": "ready",
   "text": "TALOS export, 2026-12-08, 17 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications with job descriptions, Callbacks, Contacts, Preparation, LeetCode, System Design Mocks, AI-Assisted Mocks, All journal entries, Seasons, Chess with PGN, Talos Improvements, Beta candidates
@@ -430,9 +433,11 @@ Build things
 
 _Callbacks, newest first._
 
-# Callbacks, 1 entries
+# Callbacks, 2 entries
 
-### Mar 22 · Acme · Interview · 4
+### Mar 26 · Thu, Mar 26, 11:00 EDT · City Library · Recruiter screen · Round 1 · Canceled · Phone · Ana · Read the job post · Scheduled for Wed, Mar 25, 10:00 EDT; Moved from Wed, Mar 25, 10:00 EDT to Thu, Mar 26, 11:00 EDT (They asked to move it); Canceled
+
+### Mar 22 · Acme · Interview · Held · 4
 Went well
 
 ---
@@ -580,7 +585,7 @@ Consistent tracker
 
 exports[`output snapshot > the Settings document > options off 1`] = `
 {
-  "entries": 28,
+  "entries": 29,
   "sections": 16,
   "status": "ready",
   "text": "TALOS export, 2026-12-08, 17 tabs: Weight and Lifts, Nutrition, Runs, Finances, Applications, Callbacks, Contacts, Preparation, LeetCode, System Design Mocks, AI-Assisted Mocks, All journal entries, Seasons, Chess, Talos Improvements, Beta candidates
@@ -650,9 +655,11 @@ _Applications, newest first._
 
 _Callbacks, newest first._
 
-# Callbacks, 1 entries
+# Callbacks, 2 entries
 
-### Mar 22 · Acme · Interview · 4
+### Mar 26 · Thu, Mar 26, 11:00 EDT · City Library · Recruiter screen · Round 1 · Canceled · Phone · Ana · Read the job post · Scheduled for Wed, Mar 25, 10:00 EDT; Moved from Wed, Mar 25, 10:00 EDT to Thu, Mar 26, 11:00 EDT (They asked to move it); Canceled
+
+### Mar 22 · Acme · Interview · Held · 4
 Went well
 
 ---

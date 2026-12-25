@@ -8,7 +8,7 @@ import type { LoggedWrite } from "@/lib/recruiting/parseLoggedWrite";
 import { movedTypeOrder } from "@/lib/prep/movedTypeOrder";
 import type { PrepActivityType } from "@/lib/prep/PrepEntry";
 import { prepApi } from "@/lib/prep/prepApi";
-import { prepWriteError } from "@/lib/prep/prepWriteError";
+import { loggedWriteProblem } from "@/lib/recruiting/loggedWriteProblem";
 import s from "./prep.module.css";
 
 /**
@@ -32,7 +32,7 @@ export function PrepActivitiesSheet({ types, onClose }: { types: readonly PrepAc
     setNotice(null);
     const w = await write;
     setBusy(false);
-    if (w.status !== "saved") return setNotice(prepWriteError(w, "activity"));
+    if (w.status !== "saved") return setNotice(loggedWriteProblem(w, "activity"));
     announceLoggedWrite(text, w);
     done?.();
     // A rename shows on past entries and in the summary's per-activity lines.

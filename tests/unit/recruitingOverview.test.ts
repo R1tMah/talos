@@ -6,10 +6,12 @@ import type { ContactListItem } from "@/lib/contacts/Contact";
 import type { ReminderRow } from "@/lib/contacts/followUpFrom";
 import type { InterviewEvent } from "@/lib/interviews/InterviewEvent";
 import type { OpportunityRow } from "@/lib/recruiting/OpportunityRow";
+import { entryPointLine } from "@/lib/recruiting/overview/entryPointLine";
 import { isRecruitingGroup } from "@/lib/recruiting/overview/isRecruitingGroup";
 import { overviewEntryPoints } from "@/lib/recruiting/overview/overviewEntryPoints";
 import { savedNotApplied } from "@/lib/recruiting/overview/savedNotApplied";
 import { upcomingItems } from "@/lib/recruiting/overview/upcomingItems";
+import { upcomingWhen } from "@/lib/recruiting/overview/upcomingWhen";
 import { SEEDS } from "@/lib/SEEDS";
 
 const RECRUITING = SEEDS.find((s) => s.name === "Recruiting")!.members as readonly string[];
@@ -178,5 +180,24 @@ describe("savedNotApplied", () => {
       opp({ id: "closed", stage: "closed" }),
     ];
     expect(savedNotApplied(rows).map((o) => o.id)).toEqual(["new", "old"]);
+  });
+});
+
+describe("upcomingWhen", () => {
+  it("words a timed event in the user's zone, a date-only one by its day, and reminders as Reminders does", () => {
+    expect(upcomingWhen({ kind: "event", day: "2026-12-28", startsAt: "2026-12-28T15:00:00Z", timeZone: "America/New_York" }, "Europe/London", TODAY))
+      .toBe("Mon, Dec 28, 15:00 GMT");
+    expect(upcomingWhen({ kind: "event", day: TODAY, startsAt: null, timeZone: null }, null, TODAY)).toBe("Today");
+    expect(upcomingWhen({ kind: "event", day: "2026-12-28", startsAt: null, timeZone: null }, null, TODAY)).toBe("Mon, Dec 28");
+    expect(upcomingWhen({ kind: "next_action", day: "2026-12-20", startsAt: null, timeZone: null }, null, TODAY)).toMatch(/^Overdue, /);
+    expect(upcomingWhen({ kind: "follow_up", day: TODAY, startsAt: null, timeZone: null }, null, TODAY)).toBe("Due today");
+  });
+});
+
+describe("entryPointLine", () => {
+  it("says what a tracker keeps, with no counts", () => {
+    expect(entryPointLine("applications")).toMatch(/applied/);
+    expect(entryPointLine("contacts")).toMatch(/People/);
+    expect(entryPointLine("nope")).toBeNull();
   });
 });

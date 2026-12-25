@@ -1,16 +1,5 @@
 /* The Recruiting overview: one column on a phone, two on a wide screen. */
 
-@media (min-width: 960px) {
-  .page:global(.screen) {
-    max-width: 1040px;
-  }
-  .columns {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    gap: var(--s-4);
-    align-items: start;
-  }
-}
 
 .columns,
 .column,
@@ -143,4 +132,17 @@
 .more {
   align-self: flex-start;
   min-height: var(--tap);
+}
+
+/* Last, so it wins over the one-column rules above. */
+@media (min-width: 960px) {
+  .page:global(.screen) {
+    max-width: 1040px;
+  }
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: var(--s-4);
+    align-items: start;
+  }
 }

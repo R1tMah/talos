@@ -110,6 +110,13 @@ export function describeRow(table: string, r: Row | null): string {
       return `preparation activity "${str(r.name)}"`;
     case "prep_entries":
       return `preparation entry, ${fmtDay(str(r.logical_date))}`;
+    // Contacts by kind only: no name, note or summary in a toast.
+    case "contacts":
+      return "contact";
+    case "contact_opportunities":
+      return "contact's job link";
+    case "contact_interactions":
+      return "contact conversation";
     default:
       return table;
   }

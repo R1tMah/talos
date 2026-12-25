@@ -2201,6 +2201,30 @@ export type Database = {
         Update: { id?: string; user_id?: string; document_id?: string; format?: string; source?: string; label?: string | null; file_path?: string | null; file_name?: string | null; file_type?: string | null; file_bytes?: number | null; url?: string | null; duplicated_from_id?: string | null; copied_from_table?: string | null; copied_from_id?: string | null; archived_at?: string | null; deleted_at?: string | null; created_at?: string; updated_at?: string }
         Relationships: []
       }
+      contacts: {
+        Row: { id: string; user_id: string; name: string; organization: string | null; role: string | null; kind: string | null; email: string | null; phone: string | null; link: string | null; notes: string | null; reminder_id: string | null; archived_at: string | null; deleted_at: string | null; created_at: string; updated_at: string }
+        Insert: { id?: string; user_id?: string; name: string; organization?: string | null; role?: string | null; kind?: string | null; email?: string | null; phone?: string | null; link?: string | null; notes?: string | null; reminder_id?: string | null; archived_at?: string | null; deleted_at?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; user_id?: string; name?: string; organization?: string | null; role?: string | null; kind?: string | null; email?: string | null; phone?: string | null; link?: string | null; notes?: string | null; reminder_id?: string | null; archived_at?: string | null; deleted_at?: string | null; created_at?: string; updated_at?: string }
+        Relationships: [
+          { foreignKeyName: "contacts_reminder_id_fkey"; columns: ["reminder_id"]; isOneToOne: false; referencedRelation: "reminders"; referencedColumns: ["id"] },
+        ]
+      }
+      contact_opportunities: {
+        Row: { id: string; user_id: string; contact_id: string; opportunity_id: string; relationship: string | null; created_at: string; updated_at: string; deleted_at: string | null }
+        Insert: { id?: string; user_id?: string; contact_id: string; opportunity_id: string; relationship?: string | null; created_at?: string; updated_at?: string; deleted_at?: string | null }
+        Update: { id?: string; user_id?: string; contact_id?: string; opportunity_id?: string; relationship?: string | null; created_at?: string; updated_at?: string; deleted_at?: string | null }
+        Relationships: [
+          { foreignKeyName: "contact_opportunities_contact_id_fkey"; columns: ["contact_id"]; isOneToOne: false; referencedRelation: "contacts"; referencedColumns: ["id"] },
+        ]
+      }
+      contact_interactions: {
+        Row: { id: string; user_id: string; contact_id: string; occurred_on: string; kind: string; summary: string | null; opportunity_id: string | null; created_at: string; updated_at: string; deleted_at: string | null }
+        Insert: { id?: string; user_id?: string; contact_id: string; occurred_on: string; kind: string; summary?: string | null; opportunity_id?: string | null; created_at?: string; updated_at?: string; deleted_at?: string | null }
+        Update: { id?: string; user_id?: string; contact_id?: string; occurred_on?: string; kind?: string; summary?: string | null; opportunity_id?: string | null; created_at?: string; updated_at?: string; deleted_at?: string | null }
+        Relationships: [
+          { foreignKeyName: "contact_interactions_contact_id_fkey"; columns: ["contact_id"]; isOneToOne: false; referencedRelation: "contacts"; referencedColumns: ["id"] },
+        ]
+      }
       opportunity_documents: {
         Row: { id: string; user_id: string; opportunity_id: string; version_id: string; document_id: string; use: string; submitted_at: string | null; document_name: string; document_kind: string; version_label: string | null; format: string; file_path: string | null; file_name: string | null; file_type: string | null; file_bytes: number | null; url: string | null; created_at: string; updated_at: string; deleted_at: string | null }
         Insert: { id?: string; user_id?: string; opportunity_id: string; version_id: string; document_id: string; use: string; submitted_at?: string | null; document_name: string; document_kind: string; version_label?: string | null; format: string; file_path?: string | null; file_name?: string | null; file_type?: string | null; file_bytes?: number | null; url?: string | null; created_at?: string; updated_at?: string; deleted_at?: string | null }
@@ -3979,6 +4003,35 @@ export type Database = {
       update_document: { Args: { p_document_id: string; p_name?: string | null; p_kind?: string | null; p_tool?: string }; Returns: Json }
       set_document_working_copy: { Args: { p_document_id: string; p_version_id: string | null; p_tool?: string }; Returns: Json }
       set_document_version_label: { Args: { p_version_id: string; p_label: string | null; p_tool?: string }; Returns: Json }
+      add_contact: {
+        Args: { p_name: string; p_organization?: string | null; p_role?: string | null; p_kind?: string | null; p_email?: string | null; p_phone?: string | null; p_link?: string | null; p_notes?: string | null; p_tool?: string }
+        Returns: Json
+      }
+      update_contact: {
+        Args: { p_contact_id: string; p_name: string; p_organization: string | null; p_role: string | null; p_kind: string | null; p_email: string | null; p_phone: string | null; p_link: string | null; p_notes: string | null; p_tool?: string }
+        Returns: Json
+      }
+      archive_contact: { Args: { p_contact_id: string; p_archived?: boolean; p_tool?: string }; Returns: Json }
+      remove_contact: { Args: { p_contact_id: string; p_tool?: string }; Returns: Json }
+      set_contact_follow_up: { Args: { p_contact_id: string; p_body: string; p_due: string | null; p_date: string; p_tool?: string }; Returns: Json }
+      clear_contact_follow_up: { Args: { p_contact_id: string; p_tool?: string }; Returns: Json }
+      link_contact_opportunity: { Args: { p_contact_id: string; p_record_id: string; p_relationship?: string | null; p_tool?: string }; Returns: Json }
+      set_contact_link_relationship: { Args: { p_link_id: string; p_relationship: string | null; p_tool?: string }; Returns: Json }
+      unlink_contact_opportunity: { Args: { p_link_id: string; p_tool?: string }; Returns: Json }
+      add_contact_interaction: {
+        Args: { p_contact_id: string; p_occurred_on: string; p_kind: string; p_summary?: string | null; p_record_id?: string | null; p_tool?: string }
+        Returns: Json
+      }
+      update_contact_interaction: {
+        Args: { p_interaction_id: string; p_occurred_on: string; p_kind: string; p_summary: string | null; p_record_id: string | null; p_tool?: string }
+        Returns: Json
+      }
+      remove_contact_interaction: { Args: { p_interaction_id: string; p_tool?: string }; Returns: Json }
+      list_opportunity_contacts: {
+        Args: { p_record_id: string }
+        Returns: Database["public"]["Tables"]["contact_opportunities"]["Row"][]
+      }
+      resolve_opportunity_ids: { Args: { p_ids: string[] }; Returns: { stored_id: string; opportunity_id: string }[] }
       archive_document: { Args: { p_document_id: string; p_archived?: boolean; p_tool?: string }; Returns: Json }
       remove_document: { Args: { p_document_id: string; p_tool?: string }; Returns: Json }
       change_document_version: { Args: { p_version_id: string; p_change: string; p_tool?: string }; Returns: Json }

@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-25 (after the ship of the Phase 9 batch and 9I's inventory, personas and privacy checks, and the nutrition servings fix) from
+it. Last updated 2026-12-25 (after the ship of the Phase 9 batch and 9I's inventory, personas and privacy checks, the nutrition servings fix, and Home's one Journals card) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -39,7 +39,8 @@ letters are the ones to use.
   flashes the red Delete square behind journal entries and other swipe rows; 9I-05's privacy
   checks (tests only); 9I's inventory, snapshot tool and persona seed (scripts and docs only); tapping a logged food shows a servings stepper
   right in that sheet, with the new calories and protein as you change it and a Save (Bruce's
-  report).
+  report); Home shows one Journals card (every entry, opening Journals) where it showed
+  Personal and Journals both, kept where Personal sat in saved orders and groups.
 - **Older unmerged branches**: `6d-journal-capture`, `recruiting-adaptive` (superseded by 9H's Career setup layout),
   `weight-export-no-lifts`, `lifts-export-button`, `group-export`, `protein-factor` (suggests
   0.8 g protein per lb; the app says 0.7), `consistent-tracker-menus`, `watch-card-refresh`,

@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-25 (after the past recruiting cycle merge and the group tracker picker) from
+it. Last updated 2026-12-25 (after 9I's follow-up fixes and the persona accounts on staging) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -13,7 +13,7 @@ letters are the ones to use.
   (9I-05, `docs/recruiting/9i-privacy.md`), the inventory of every Phase 9 migration and route
   (9I-01, `docs/recruiting/9i-inventory.md`), a read-only `snapshot-counts` tool for before/after
   record counts, and six persona test accounts for staging (`demo-seed --staging --persona all`,
-  not yet run, waiting on `PERSONA_PASSWORD` in `.env.staging.local`), and 9I-04's checks
+  created on staging 2026-12-25; staging's sign-in is email code or Google only, so they sign in with the password on a local server running staging's code (`NEXT_PUBLIC_ONBOARDING=off`)), and 9I-04's checks
   (`docs/recruiting/9i-states.md`: counts agree across Home, the overview, Callbacks and
   Preparation; DST and midnight dates; failed loads say what failed with Retry). Next: the owner
   walks 9I-02 and 9I-03 on staging with the personas, then the usability sessions (9I-06).
@@ -28,9 +28,7 @@ letters are the ones to use.
    unprefixed Chat can file journal-like text verbatim as a callback debrief or LeetCode note,
    which the connector later returns to Claude (`docs/recruiting/9i-privacy.md`).
 2. Finish 9I on what's already live: walk the flows on staging with the personas, fix what they find.
-3. 9I-04 follow-ups: one failed recruiting read fails every Home card (`lib/homeStats.ts`);
-   group big numbers say "1 interviews"; Spending, Long-term, Experiences, Subscriptions and
-   Notepad still say a bare "Failed.".
+3. A staging-only password sign-in, so the personas can be tested on a phone (proposed, waiting on the owner).
 4. 9I-05 follow-ups for the owner: the Applications export lacks Phase 9's fields (location,
    employment type, stage, linked documents); the document library has no export.
 
@@ -50,7 +48,7 @@ letters are the ones to use.
   ahead of the staging batch once you say so.
 - **On `prestaging`, waiting for you to promote it** (no migrations): a fast scroll no longer
   flashes the red Delete square behind journal entries and other swipe rows; 9I-05's privacy
-  checks (tests only); 9I's inventory, snapshot tool and persona seed (scripts and docs only); 9I-04's fixes (the Recruiting overview's summary is a closed fold, failed loads on Callbacks, an event's page and the bullet bank say what failed with Retry, bigger back arrow and debrief box, List / Pipeline pill spacing); tapping a logged food shows a servings stepper
+  checks (tests only); 9I's inventory, snapshot tool and persona seed (scripts and docs only); 9I-04's fixes (the Recruiting overview's summary is a closed fold, failed loads on Callbacks, an event's page and the bullet bank say what failed with Retry, bigger back arrow and debrief box, List / Pipeline pill spacing); a failed recruiting read fails only Home's recruiting cards, with Retry; group numbers say "1 interview held"; Spending, Subscriptions, Seasons, reminders, Experiences and notepads say what failed, with Retry; tapping a logged food shows a servings stepper
   right in that sheet, with the new calories and protein as you change it and a Save (Bruce's
   report); Add food's USDA section holds five placeholder rows while it searches, so the sheet
   doesn't change size; Home shows one Journals card (every entry, opening Journals) where it showed

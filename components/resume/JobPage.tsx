@@ -69,7 +69,7 @@ export function JobPage({ kind, id }: { kind: JobTarget["kind"]; id: string }) {
 
       {/* Not while its link is unknown: "None set" there would invite a second next action. */}
       {!detail.failed && <NextActionSection job={data} reminderId={detail.data ? detail.data.nextActionId : undefined} />}
-      {kind === "application" && <JobEventsSection applicationId={data.id} />}
+      <JobEventsSection job={data} />
       <JobPrepSection job={data} />
       {detail.data && <StatusHistorySection history={detail.data.history} />}
 

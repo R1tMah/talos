@@ -8,8 +8,6 @@ import { announceWrite, useDataChanged } from "./undo";
 type Row = Database["public"]["Tables"]["callbacks"]["Row"];
 type UpdateRow = Database["public"]["Tables"]["callback_updates"]["Row"];
 
-export const CALLBACK_KINDS = ["OA", "Interview", "Recruiter"];
-
 export interface Callback {
   id: string;
   date: string | null; // some imported callbacks have no known date

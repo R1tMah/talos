@@ -5,13 +5,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FullScreenEditor } from "@/components/Editor";
 import { FormSheet } from "@/components/FormSheet";
 import { PageSkeleton } from "@/components/Skeleton";
+import { EventPanel } from "@/components/interviews/EventPanel";
 import { CallbackJob } from "@/components/resume/CallbackJob";
 import { ScreenHeader, SectionTitle, StatusPill } from "@/components/ui";
 import { fmtDay, toHM, toISO } from "@/lib/date";
 import {
   buildTree, callbacksApi, useCallbackRow, useCallbackThread, type Callback, type UpdateNode, type WriteResult,
 } from "@/lib/callbacksData";
-import { CALLBACK_FIELDS, callbackOf, validateCallback } from "../fields";
+import { eventKindChoices } from "@/lib/interviews/eventKindChoices";
+import { useInterviewEvents } from "@/lib/interviews/useInterviewEvents";
+import { callbackFields, callbackOf, validateCallback } from "../fields";
 
 const LIST = "/tabs/callbacks";
 
@@ -30,6 +33,11 @@ export default function CallbackThreadPage() {
   const router = useRouter();
   const { row, state, reload } = useCallbackRow(id);
   const thread = useCallbackThread(id);
+  const ev = useInterviewEvents();
+  const events = ev.state.status === "ready" ? ev.state.events : null;
+  const event = events?.find((e) => e.callbackId === id) ?? null;
+  // An event with a saved row changes day only by Reschedule, which keeps its history, time and reminder in step.
+  const withDate = !event?.statusSaved;
   const [details, setDetails] = useState(false);
   const [debrief, setDebrief] = useState(false);
   const [error, setError] = useState(false);
@@ -48,7 +56,7 @@ export default function CallbackThreadPage() {
   if (state === "missing" || state === "failed") {
     return (
       <main className="screen">
-        <ScreenHeader title="Callback" back={LIST} />
+        <ScreenHeader title="Event" back={LIST} />
         <p className="faint">{state === "missing" ? "Not found." : "Failed."}</p>
       </main>
     );
@@ -83,6 +91,8 @@ export default function CallbackThreadPage() {
         </button>
       </section>
 
+      {event && <EventPanel event={event} userZone={ev.zone} today={ev.today} />}
+
       {/* Remounts when a Details edit relinks the callback (company changed), so the panel follows. */}
       <CallbackJob key={`${row.company}|${row.linked}`} callbackId={row.id} variant="inline" />
 
@@ -116,8 +126,9 @@ export default function CallbackThreadPage() {
 
       {details && (
         <FormSheet
-          title="Callback details"
-          fields={CALLBACK_FIELDS}
+          title="Details"
+          fields={callbackFields(eventKindChoices([...(events ?? []).map((e) => e.kind), row.kind]), withDate)}
+          intro={withDate ? undefined : "To change the date or time, use Reschedule."}
           confirm
           validate={validateCallback}
           initial={row}
@@ -129,7 +140,7 @@ export default function CallbackThreadPage() {
           }}
           onSubmit={async (v) => {
             setDetails(false);
-            const res = await callbacksApi.update(row.id, callbackOf(v));
+            const res = await callbacksApi.update(row.id, callbackOf(withDate ? v : { ...v, date: row.date }));
             setError(res.status !== "saved");
             reload();
           }}

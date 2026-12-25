@@ -17,7 +17,7 @@ export const EOD_TARGETS = [
   { key: "leetcode", label: "LeetCode", tab: "leetcode" },
   { key: "runs", label: "Runs", tab: "runs" },
   { key: "applications", label: "Applications", tab: "applications" },
-  { key: "callbacks", label: "Callbacks (OAs, interviews)", tab: "callbacks" },
+  { key: "callbacks", label: "Callbacks (interviews, screens, assessments)", tab: "callbacks" },
   { key: "subscriptions", label: "Subscriptions", tab: "subscriptions" },
   { key: "experiences", label: "Recommendations", tab: "experiences" },
   { key: "reminders", label: "New reminders", tab: "reminders" }, // not archivable
@@ -44,7 +44,7 @@ export const DEFAULT_PROMPT: Record<EodTarget, string> = {
   leetcode: "Any LeetCode today? Which problems, and how did they go?",
   runs: "Did you run today? How far and how long?",
   applications: "Did you apply anywhere today?",
-  callbacks: "Any OAs, interviews or recruiter calls today?",
+  callbacks: "Any interviews, recruiter calls or assessments today?",
   subscriptions: "Start or cancel any subscriptions?",
   experiences: "Try anything new worth remembering (a place, show, book)?",
   reminders: "Anything to remind yourself about?",

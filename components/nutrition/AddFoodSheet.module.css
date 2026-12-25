@@ -116,3 +116,11 @@
 .catalogHead > :last-child {
   flex: 0 1 200px;
 }
+
+/* A skeleton bar inside a line of text: inline, so the line keeps the text's height. */
+.bar {
+  display: inline-block;
+  height: 0.8em;
+  vertical-align: middle;
+  border-radius: var(--r-sm);
+}

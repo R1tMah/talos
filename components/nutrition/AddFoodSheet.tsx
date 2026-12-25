@@ -16,6 +16,7 @@ import type { RecentOneOff } from "@/lib/nutrition/recentOneOffs";
 import type { Food, Meal } from "@/lib/nutritionData";
 import { AddFoodRow } from "./AddFoodRow";
 import { CatalogResultList } from "./CatalogResultList";
+import { CatalogSkeleton } from "./CatalogSkeleton";
 import styles from "./AddFoodSheet.module.css";
 
 /**
@@ -98,6 +99,8 @@ export function AddFoodSheet({
       </section>
     );
 
+  // Loading, or in the typing pause before the search starts.
+  const searching = q.length >= 2 && (catalog.state.status === "loading" || catalog.state.status === "idle");
   const noSuggestions = !suggestions.frequent.length && !suggestions.recent.length;
   return (
     <Sheet title="Add food" onClose={onClose}>
@@ -155,13 +158,14 @@ export function AddFoodSheet({
                     onChange={setType}
                   />
                 </div>
-                <p className={styles.note} role="status">
+                <p className={searching ? "visually-hidden" : styles.note} role="status">
                   {q.length < 2 ? "Type at least 2 letters to search USDA."
-                    : catalog.state.status === "loading" ? "Searching USDA…"
+                    : searching ? "Searching USDA…"
                     : catalog.state.status === "error" ? catalog.state.message
                     : catalog.state.status === "done" && !catalog.state.foods.length ? "No USDA matches. Try other words, or enter it manually."
                     : ""}
                 </p>
+                {searching && <CatalogSkeleton />}
                 {catalog.state.status === "done" && (
                   <CatalogResultList
                     key={catalog.state.key}

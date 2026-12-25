@@ -16,14 +16,14 @@ import { OpportunityStatus } from "./OpportunityStatus";
 
 /**
  * The fast table: one row per opportunity, under a heading per group when more than one shows
- * (a heading narrows the list to its group). Swipe left to remove, confirmed first.
+ * (a heading narrows the list to its group, given `onGroup`). Swipe left to remove, confirmed first.
  */
 export function OpportunityList({ rows, counts, statuses, attachments, onGroup, onApply, onRestatus, onRemove }: {
   rows: OpportunityRow[];
   counts: Record<OpportunityGroup, number>;
   statuses: readonly ListRow[];
   attachments: AttachmentCounts | null;
-  onGroup: (g: OpportunityGroup) => void;
+  onGroup?: (g: OpportunityGroup) => void;
   onApply: (o: OpportunityRow) => void;
   onRestatus: (o: OpportunityRow) => void;
   onRemove: (o: OpportunityRow) => void;
@@ -34,7 +34,7 @@ export function OpportunityList({ rows, counts, statuses, attachments, onGroup, 
     const g = groupOf(o.stage);
     if (i > 0 && groupOf(rows[i - 1].stage) === g) return [o];
     const label = OPPORTUNITY_GROUPS.find((x) => x.key === g)!.label;
-    return [{ id: `group-${g}`, divider: true as const, content: `${label} · ${counts[g]}`, label: `Show only ${label}`, onClick: () => onGroup(g) }, o];
+    return [{ id: `group-${g}`, divider: true as const, content: `${label} · ${counts[g]}`, ...(onGroup && { label: `Show only ${label}`, onClick: () => onGroup(g) }) }, o];
   });
   return (
     <DataTable

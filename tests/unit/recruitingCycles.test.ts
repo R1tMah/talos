@@ -60,3 +60,25 @@ describe("cycle periods", () => {
     expect(periodFoldSummary("cycle:2025", metricPeriod("cycle:2025", "2026-12-24"), ["Nothing logged"])).toBe("2025–26 · Nothing logged");
   });
 });
+
+describe("Home's recruiting numbers with a past cycle's applications added", async () => {
+  const { countRecruiting } = await import("@/lib/recruiting/metrics/countRecruiting");
+  const opp = (appliedOn: string, stage: "applied" | "offer" | "closed") => ({ stage, closureReason: null, appliedOn, applicationId: appliedOn });
+  const now = [opp("2026-12-22", "applied"), opp("2026-12-02", "applied"), opp("2026-11-30", "closed")];
+  const lastCycle = [opp("2025-10-01", "applied"), opp("2026-03-01", "offer"), opp("2026-04-01", "closed")];
+  const count = (opportunities: ReturnType<typeof opp>[]) => countRecruiting({ today: "2026-12-24", opportunities, events: [], prepEntries: null });
+
+  it("leaves the dated ones alone: applied this week, last 30 days, and this month's outcomes", () => {
+    const [a, b] = [count(now), count([...now, ...lastCycle])];
+    expect(b.applied.week).toBe(a.applied.week);
+    expect(b.applied.last30).toBe(a.applied.last30);
+    expect(b.held.month).toMatchObject({ ...a.held.month, offersNow: expect.any(Number) });
+  });
+
+  it("moves the undated ones: all-time applied, active opportunities and offers now count every cycle", () => {
+    const [a, b] = [count(now), count([...now, ...lastCycle])];
+    expect(b.applied.allTime - a.applied.allTime).toBe(3);
+    expect(b.active.total - a.active.total).toBe(2);
+    expect(b.offersNow - a.offersNow).toBe(1);
+  });
+});

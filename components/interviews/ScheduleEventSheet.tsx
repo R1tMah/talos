@@ -5,7 +5,7 @@ import { Sheet } from "@/components/FormSheet";
 import { Segmented } from "@/components/ui";
 import { eventDetailsFrom } from "@/lib/interviews/eventDetailsFrom";
 import { interviewsApi } from "@/lib/interviews/interviewsApi";
-import { loggedWriteProblem } from "@/lib/interviews/loggedWriteProblem";
+import { loggedWriteProblem } from "@/lib/recruiting/loggedWriteProblem";
 import { logPastEvent } from "@/lib/interviews/logPastEvent";
 import { mergeLoggedWrites } from "@/lib/interviews/mergeLoggedWrites";
 import { whenFrom } from "@/lib/interviews/whenFrom";

@@ -12,7 +12,7 @@ import { useDocumentLoad } from "@/lib/documents/useDocumentLoad";
 import { loadPrepLog } from "@/lib/prep/loadPrepLog";
 import type { PrepEntry } from "@/lib/prep/PrepEntry";
 import { prepModulesOn } from "@/lib/prep/prepModulesOn";
-import { usePrepJobs } from "@/lib/prep/usePrepJobs";
+import { useOpportunityChoices } from "@/lib/interviews/useOpportunityChoices";
 import { PrepActivitiesSheet } from "./PrepActivitiesSheet";
 import { PrepEntryList } from "./PrepEntryList";
 import { PrepEntrySheet } from "./PrepEntrySheet";
@@ -30,7 +30,8 @@ const PAGE = 50;
 export function PrepScreen() {
   const load = useCallback(() => loadPrepLog(), []);
   const { result, stale, reload } = useDocumentLoad(load);
-  const { jobs } = usePrepJobs(result?.status === "ready");
+  const choices = useOpportunityChoices(result?.status === "ready");
+  const jobs = Array.isArray(choices) ? choices : null;
   const { archived } = useArchivedTabs();
   const [sheet, setSheet] = useState<{ entry?: PrepEntry } | "activities" | null>(null);
   const [shown, setShown] = useState(PAGE);

@@ -7,7 +7,7 @@ import { LoadFailed } from "@/components/LoadFailed";
 import { useDocumentLoad } from "@/lib/documents/useDocumentLoad";
 import { loadPrepLog } from "@/lib/prep/loadPrepLog";
 import type { PrepEntry } from "@/lib/prep/PrepEntry";
-import { usePrepJobs } from "@/lib/prep/usePrepJobs";
+import { useOpportunityChoices } from "@/lib/interviews/useOpportunityChoices";
 import { PrepEntryList } from "./PrepEntryList";
 import { PrepEntrySheet } from "./PrepEntrySheet";
 import s from "./prep.module.css";
@@ -20,7 +20,8 @@ import s from "./prep.module.css";
 export function JobPrepSection({ job }: { job: { id: string } }) {
   const load = useCallback(() => loadPrepLog(), []);
   const { result, reload } = useDocumentLoad(load);
-  const { jobs } = usePrepJobs(result?.status === "ready");
+  const choices = useOpportunityChoices(result?.status === "ready");
+  const jobs = Array.isArray(choices) ? choices : null;
   const [sheet, setSheet] = useState<{ entry?: PrepEntry } | null>(null);
 
   if (!result || result.status === "unavailable" || result.status === "not_found") return null;

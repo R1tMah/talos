@@ -5,7 +5,7 @@ import { eventDetailsFrom } from "@/lib/interviews/eventDetailsFrom";
 import { eventOutcomeSummary } from "@/lib/interviews/eventOutcomeSummary";
 import { eventPillText } from "@/lib/interviews/eventPillText";
 import type { InterviewEvent } from "@/lib/interviews/InterviewEvent";
-import { loggedWriteProblem } from "@/lib/interviews/loggedWriteProblem";
+import { loggedWriteProblem } from "@/lib/recruiting/loggedWriteProblem";
 import { mergeLoggedWrites } from "@/lib/interviews/mergeLoggedWrites";
 import { opportunityChoicesFrom } from "@/lib/interviews/opportunityChoicesFrom";
 import { splitUpcoming } from "@/lib/interviews/splitUpcoming";
@@ -95,8 +95,8 @@ describe("loggedWriteProblem", () => {
   it("shows the function's sentence for invalid, nothing when saved", () => {
     expect(loggedWriteProblem({ status: "invalid", detail: "A held event can't be canceled." })).toBe("A held event can't be canceled.");
     expect(loggedWriteProblem({ status: "saved", row: null, out: {}, actionId: null, actionIds: [] })).toBeNull();
-    expect(loggedWriteProblem({ status: "failed" })).toBe("Failed");
-    expect(loggedWriteProblem({ status: "not_found" })).toMatch(/Not found/);
+    expect(loggedWriteProblem({ status: "failed" })).toBe("Couldn’t save. Try again.");
+    expect(loggedWriteProblem({ status: "not_found" })).toMatch(/removed meanwhile/);
   });
 });
 
@@ -179,9 +179,9 @@ describe("opportunityChoicesFrom", () => {
       { id: "o2", organization: "Acme", role: "Teacher", stage: "saved" as const, applicationId: null, toApplyId: "t2" },
     ];
     expect(opportunityChoicesFrom(rows)).toEqual([
-      { id: "o2", recordId: "t2", organization: "Acme", label: "Acme, Teacher (saved)", href: "/tabs/applications/to-apply/t2" },
-      { id: "o3", recordId: "a3", organization: "Zed", label: "Zed, Nurse", href: "/tabs/applications/a3" },
-      { id: "o1", recordId: "a1", organization: "Beta", label: "Beta (closed)", href: "/tabs/applications/a1" },
+      { id: "o2", recordId: "t2", organization: "Acme", ids: ["o2", "t2"], label: "Acme, Teacher (saved)", name: "Acme · Teacher", href: "/tabs/applications/to-apply/t2" },
+      { id: "o3", recordId: "a3", organization: "Zed", ids: ["o3", "a3"], label: "Zed, Nurse", name: "Zed · Nurse", href: "/tabs/applications/a3" },
+      { id: "o1", recordId: "a1", organization: "Beta", ids: ["o1", "a1"], label: "Beta (closed)", name: "Beta", href: "/tabs/applications/a1" },
     ]);
   });
 });

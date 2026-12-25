@@ -44,7 +44,8 @@ letters are the ones to use.
   flashes the red Delete square behind journal entries and other swipe rows; 9I-05's privacy
   checks (tests only); 9I's inventory, snapshot tool and persona seed (scripts and docs only); 9I-04's fixes (the Recruiting overview's summary is a closed fold, failed loads on Callbacks, an event's page and the bullet bank say what failed with Retry, bigger back arrow and debrief box, List / Pipeline pill spacing); tapping a logged food shows a servings stepper
   right in that sheet, with the new calories and protein as you change it and a Save (Bruce's
-  report); Home shows one Journals card (every entry, opening Journals) where it showed
+  report); Add food's USDA section holds five placeholder rows while it searches, so the sheet
+  doesn't change size; Home shows one Journals card (every entry, opening Journals) where it showed
   Personal and Journals both, kept where Personal sat in saved orders and groups, and its switch in Settings > Trackers is now called
   Journals (Chat's chip and the export stay Personal Journal).
 - **Older unmerged branches**: `6d-journal-capture`, `recruiting-adaptive` (superseded by 9H's Career setup layout),

@@ -294,7 +294,7 @@ describe("Base mode (owner kind 'base')", () => {
     expect(rebase).toMatch(/s\.leftOut \|\| s\.template\.id !== template\.id \|\| draftNow\.current !== s\.draft\) return;/);
     expect(rebase).toMatch(/followBase\(\{ \.\.\.s\.template, baseSelection: s\.base \}, s\.bank\);/);
     // Copy as prompt and the job header only render with a job.
-    expect(ui).toMatch(/\{job \? \(\n\s+<CopyPrompt target=\{job\} \/>/);
+    expect(ui).toMatch(/\{job \? \(\n\s+aiOff !== true && <CopyPrompt target=\{job\} \/>/);
     expect(ui).toMatch(/if \(!job\) return layout;/);
     // The Base section's builder is given no job and the base owner.
     expect(ui).toMatch(/const BASE_OWNER: DraftOwner = \{ kind: "base" \};/);

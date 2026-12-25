@@ -1,6 +1,6 @@
 // The Resume page (/tabs/resume) and its tools, named once. The page holds Documents and these
-// four compartments; each tool opens as a page of its own under it. Always on: not in
-// lib/tabs.ts's ARCHIVABLE list, so it can't be archived. No "use client".
+// four compartments; each tool opens as a page of its own under it. Archived with the "resume"
+// switch (lib/tabs.ts). No "use client".
 
 export const RESUME_SECTIONS = [
   { tab: "base", title: "Base resume", href: "/tabs/resume/base" },

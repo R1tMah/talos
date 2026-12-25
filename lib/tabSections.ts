@@ -9,7 +9,7 @@ import type { TabKey } from "./tabs";
  */
 export const TAB_SECTIONS: { title: string; note?: string; keys: TabKey[] }[] = [
   { title: "Health", keys: ["weight", "nutrition", "lifts", "runs"] },
-  { title: "Recruiting", keys: ["applications", "callbacks"] },
+  { title: "Recruiting", keys: ["applications", "callbacks", "prep", "contacts", "resume"] },
   { title: "Software engineering prep", note: "Optional tools for software-engineering interviews. Turn on only the ones you use.", keys: [...SPECIALIST_TABS] },
   { title: "Journals", keys: ["personal"] },
   { title: "Life", keys: ["chess", "learning", "experiences"] },

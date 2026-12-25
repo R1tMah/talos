@@ -44,6 +44,7 @@ describe("defaults and skip", () => {
     expect(careerSetupFrom(["applications", "callbacks", "weight"])).toEqual(DEFAULT_CAREER_SETUP);
     expect(careerSetupFrom(["weight"])).toEqual({ track: "general", modules: ["applications"] });
     expect(careerSetupFrom(["applications", "leetcode"])).toEqual({ track: "swe", modules: ["applications", "leetcode"] });
+    expect(careerSetupFrom(["contacts", "prep"])).toEqual({ track: "general", modules: ["applications", "prep", "contacts"] });
   });
 });
 
@@ -57,16 +58,19 @@ describe("modules to trackers", () => {
     expect(careerTabs(swe)).toEqual(["applications", "callbacks", "leetcode", "sysdesign", "aiassisted"]);
     expect(careerTabs({ track: "general", modules: ["applications", "leetcode"] })).toEqual(["applications"]);
   });
-  it("Applications always; Callbacks and the cards that follow Applications toggle", () => {
+  it("Applications always; Callbacks, Documents and resume, Preparation and Contacts toggle", () => {
     expect(toggleCareerModule(DEFAULT_CAREER_SETUP, "applications")).toBe(DEFAULT_CAREER_SETUP);
     expect(careerTabs(toggleCareerModule(DEFAULT_CAREER_SETUP, "callbacks"))).toEqual(["applications"]);
     expect(careerTabs({ track: "general", modules: [] })).toEqual(["applications"]);
-    // Preparation, Contacts and Documents have no switch: they never become tracker picks.
-    expect(careerTabs({ track: "general", modules: ["applications", "prep", "contacts", "resume"] })).toEqual(["applications"]);
+    // Preparation, Contacts and Resume are switches of their own, under either track.
+    expect(careerTabs({ track: "general", modules: ["applications", "prep", "contacts", "resume"] })).toEqual(["applications", "resume", "prep", "contacts"]);
+    expect(careerTabs(toggleCareerModule(swe, "contacts"))).toContain("contacts");
+    expect(startingPicks([], ["job"], [], toggleCareerModule(DEFAULT_CAREER_SETUP, "prep"))).toEqual(["applications", "callbacks", "prep"]);
   });
   it("only Career's trackers change: every other pick stays", () => {
     expect(applyCareerSetup(["weight", "applications", "callbacks", "personal"], swe)).toEqual(["weight", "personal", ...careerTabs(swe)]);
     expect(applyCareerSetup(["weight", "leetcode", "applications"], DEFAULT_CAREER_SETUP)).toEqual(["weight", "applications", "callbacks"]);
+    expect(applyCareerSetup(["weight", "contacts", "applications"], DEFAULT_CAREER_SETUP)).toEqual(["weight", "applications", "callbacks"]);
   });
   it("a tech user starts the dashboard step with the specialist trackers on, a generic one without", () => {
     expect(startingPicks([], ["job", "shape"], [], swe)).toEqual(expect.arrayContaining([...SPECIALIST_TABS.filter((t) => t !== "behavioral"), "weight"]));
@@ -96,6 +100,13 @@ describe("Settings > Career setup saves only switches", () => {
       { tab: "sysdesign", archive: false },
       { tab: "aiassisted", archive: false },
     ]);
+    // Preparation, Contacts and Resume are switched like any other module.
+    const all = ["applications", "callbacks", "prep", "contacts", "resume"];
+    expect(careerArchiveChanges(all, toggleCareerModule(toggleCareerModule(careerSetupFrom(all), "prep"), "resume"), beta)).toEqual([
+      { tab: "resume", archive: true },
+      { tab: "prep", archive: true },
+    ]);
+    expect(careerArchiveChanges(["applications"], { track: "general", modules: ["applications", "contacts"] }, beta)).toEqual([{ tab: "contacts", archive: false }]);
     // Behavioral is the owner's: never switched for anyone else.
     expect(careerArchiveChanges(["applications"], { track: "swe", modules: ["applications", "behavioral"] }, beta)).toEqual([]);
   });
@@ -103,12 +114,12 @@ describe("Settings > Career setup saves only switches", () => {
 
 describe("focused or broad", () => {
   it("focused when career is most of what's on; a tie is broad", () => {
-    expect(careerFocused(["applications", "callbacks"], DEFAULT_CAREER_SETUP)).toBe(true);
-    expect(careerFocused(["applications", "callbacks", "personal"], DEFAULT_CAREER_SETUP)).toBe(true);
-    expect(careerFocused(["applications", "callbacks", "weight", "nutrition"], DEFAULT_CAREER_SETUP)).toBe(false);
-    expect(careerFocused(["applications", "callbacks", "weight", "nutrition", "lifts"], DEFAULT_CAREER_SETUP)).toBe(false);
-    // Picked cards that follow Applications count toward career's share.
-    expect(careerFocused(["applications", "callbacks", "weight", "nutrition"], { track: "general", modules: ["applications", "callbacks", "prep"] })).toBe(true);
-    expect(careerFocused(careerTabs(swe).concat(["weight", "nutrition", "lifts"]), swe)).toBe(true);
+    expect(careerFocused(["applications", "callbacks"])).toBe(true);
+    expect(careerFocused(["applications", "callbacks", "personal"])).toBe(true);
+    expect(careerFocused(["applications", "callbacks", "weight", "nutrition"])).toBe(false);
+    expect(careerFocused(["applications", "callbacks", "weight", "nutrition", "lifts"])).toBe(false);
+    // Preparation, Contacts and Resume are Career's trackers too.
+    expect(careerFocused(["applications", "callbacks", "prep", "weight", "nutrition"])).toBe(true);
+    expect(careerFocused(careerTabs(swe).concat(["weight", "nutrition", "lifts"]))).toBe(true);
   });
 });

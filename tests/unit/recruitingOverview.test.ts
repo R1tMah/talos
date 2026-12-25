@@ -28,9 +28,9 @@ describe("overviewEntryPoints", () => {
     expect(overviewEntryPoints(RECRUITING, new Set(), true, ALL_FEATURES)).toEqual(RECRUITING);
   });
 
-  it("drops Preparation, Contacts and Resume with Applications archived, since they follow it", () => {
-    const archived = new Set(["applications"]);
-    expect(overviewEntryPoints(RECRUITING, archived, true, null)).toEqual(["callbacks", "leetcode", "sysdesign", "aiassisted", "behavioral"]);
+  it("keeps Preparation, Contacts and Resume with Applications archived: each has its own switch", () => {
+    expect(overviewEntryPoints(RECRUITING, new Set(["applications"]), true, null)).toEqual(RECRUITING.filter((c) => c !== "applications"));
+    expect(overviewEntryPoints(RECRUITING, new Set(["applications", "prep", "resume"]), true, null)).toEqual(["callbacks", "leetcode", "sysdesign", "aiassisted", "behavioral", "contacts"]);
   });
 
   it("never offers Behavioral to anyone but the owner, even unarchived", () => {

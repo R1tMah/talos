@@ -16,18 +16,15 @@ const TRACKS = [
 /**
  * The Career setup's two questions, for onboarding and Settings > Career setup: the track, then
  * the modules (the software-engineering trackers only under that track). `available` is which
- * trackers this account can have (owner-only ones are out). `placeCards` is whether the cards that
- * follow Applications can be picked: in onboarding they place cards on the first dashboard; in
- * Settings, where a change only turns trackers on or off, they're listed as coming with Applications.
+ * trackers this account can have (owner-only ones are out).
  */
-export function CareerSetupChoices({ setup, onChange, available, placeCards, disabled }: {
+export function CareerSetupChoices({ setup, onChange, available, disabled }: {
   setup: CareerSetup;
   onChange: (setup: CareerSetup) => void;
   available: readonly string[];
-  placeCards: boolean;
   disabled?: boolean;
 }) {
-  const modules = CAREER_MODULES.filter((m) => (m.kind === "follows" || available.includes(m.key)) && (!m.swe || setup.track === "swe"));
+  const modules = CAREER_MODULES.filter((m) => available.includes(m.key) && (!m.swe || setup.track === "swe"));
   return (
     <>
       <h3 className="ob-question" id="career-track">What kind of job search?</h3>
@@ -51,9 +48,9 @@ export function CareerSetupChoices({ setup, onChange, available, placeCards, dis
       <h3 className="ob-question" id="career-modules">What do you want to keep track of?</h3>
       <ul className="ob-intents" aria-labelledby="career-modules">
         {modules.map((m) => {
-          const fixed = m.kind === "always" || (m.kind === "follows" && !placeCards);
+          const fixed = !!m.always;
           const on = fixed || setup.modules.includes(m.key);
-          const note = m.kind === "always" ? "Always on with Career." : fixed ? "Comes with Applications." : null;
+          const note = fixed ? "Always on with Career." : null;
           return (
             <li key={m.key} data-done={on ? "" : undefined}>
               <button type="button" role="checkbox" aria-checked={on} aria-disabled={fixed || undefined} className="ob-intent" disabled={disabled} onClick={() => !fixed && onChange(toggleCareerModule(setup, m.key))}>

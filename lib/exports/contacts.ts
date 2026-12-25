@@ -19,7 +19,7 @@ const whatWord = (k: string) => INTERACTION_KINDS.find((x) => x.key === k)?.labe
  * A database without contacts yet exports none rather than failing the combined export.
  */
 export const contacts = defineExport({
-  key: "contacts", label: "Contacts", group: "Recruiting", order: "by name",
+  key: "contacts", label: "Contacts", group: "Recruiting", order: "by name", archive: "contacts",
   load: async () => {
     const db = createClient();
     const people = await db.from("contacts").select("*").is("deleted_at", null);

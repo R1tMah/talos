@@ -24,7 +24,7 @@ describe("tab sections", () => {
   });
 
   it("keep Recruiting to what any job search uses", () => {
-    expect(TAB_SECTIONS.find((s) => s.title === "Recruiting")!.keys).toEqual(["applications", "callbacks"]);
+    expect(TAB_SECTIONS.find((s) => s.title === "Recruiting")!.keys).toEqual(["applications", "callbacks", "prep", "contacts", "resume"]);
   });
 
   it("put every software-engineering tracker together in one section, right after Recruiting, saying they're optional", () => {

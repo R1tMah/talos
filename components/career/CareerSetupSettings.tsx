@@ -68,7 +68,6 @@ export function CareerSetupSettings() {
             setEdited(next);
           }}
           available={available}
-          placeCards={false}
           disabled={busy}
         />
         {notice && (

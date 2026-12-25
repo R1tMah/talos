@@ -24,7 +24,7 @@ export function CareerFocusStep({ saved, available, onDone, onSkip }: {
     <section className="card ob-card">
       <h2>Set up your job search</h2>
       <p className="ob-note">Optional. Pick what fits, and you&rsquo;ll see it on your dashboard next. You can change it later in Settings &gt; Career setup.</p>
-      <CareerSetupChoices setup={setup} onChange={setSetup} available={available} placeCards />
+      <CareerSetupChoices setup={setup} onChange={setSetup} available={available} />
       <button
         type="button"
         className="btn btn-primary btn-block"

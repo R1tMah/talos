@@ -169,10 +169,10 @@ describe("files already on applications", () => {
 });
 
 describe("Documents, inside the Resume card", () => {
-  it("has no card of its own: Resume follows Applications and sits in Recruiting where Documents and the Resume cards were", () => {
+  it("has no card of its own: Resume, with its own switch, sits in Recruiting where Documents and the Resume cards were", () => {
     const ids = GROUPABLE_CARDS.map((c) => c.id as string);
     expect(ids).not.toContain("documents");
-    expect(GROUPABLE_CARDS.find((c) => c.id === "resume")).toMatchObject({ follows: "applications", href: "/tabs/resume" });
+    expect(GROUPABLE_CARDS.find((c) => c.id === "resume")).toMatchObject({ tab: "resume", href: "/tabs/resume" });
     const recruiting: readonly string[] = SEEDS.find((g) => g.name === "Recruiting")!.members;
     expect(recruiting.at(-1)).toBe("resume");
     expect(recruiting).not.toContain("documents");

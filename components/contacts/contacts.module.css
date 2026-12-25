@@ -197,3 +197,12 @@
   max-height: 50vh;
   overflow-y: auto;
 }
+
+/* A fold's own buttons, in a row at the bottom of its body (as on the job page). */
+.foldActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  padding-top: var(--s-1);
+}

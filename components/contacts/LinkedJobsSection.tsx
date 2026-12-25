@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Disclosure } from "@/components/Disclosure";
 import { FormSheet } from "@/components/FormSheet";
+import { IconBriefcase, IconPlus } from "@/components/Icons";
 import type { LinkedOpportunity } from "@/lib/contacts/Contact";
 import { contactsApi } from "@/lib/contacts/contactsApi";
 import { contactWriteProblem } from "@/lib/contacts/contactWriteProblem";
+import { linkedJobsSummary } from "@/lib/contactFolds/linkedJobsSummary";
 import { jobName } from "@/lib/contacts/jobName";
 import { opportunityHref } from "@/lib/opportunity/opportunityHref";
 import { JobPickerSheet } from "./JobPickerSheet";
@@ -23,25 +26,25 @@ export function LinkedJobsSection({ contactId, jobs }: { contactId: string; jobs
   };
 
   return (
-    <section className={`card pad ${s.section}`} aria-label="Jobs">
-      <div className={s.head}>
-        <span className="label">Jobs</span>
-        <button type="button" className="btn btn-sm" onClick={() => setPicking(true)}>Link a job</button>
-      </div>
-      {jobs.length === 0 && <p className={s.note}>Not linked to any job.</p>}
-      {jobs.map((j) => (
-        <div key={j.linkId} className={s.item}>
-          <span className={s.itemText}>
-            <Link href={opportunityHref(j)} className={s.link}>{jobName(j)}</Link>
-            {j.relationship && <span className={s.meta}>{j.relationship}</span>}
-          </span>
-          <span className={s.actions}>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setNoting(j)}>{j.relationship ? "Edit note" : "Add note"}</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void run(contactsApi.unlink(j.linkId))}>Unlink</button>
-          </span>
+    <>
+      <Disclosure icon={<IconBriefcase size={18} />} title="Jobs" label="Jobs" summary={linkedJobsSummary(jobs)} open={!!error}>
+        {jobs.map((j) => (
+          <div key={j.linkId} className={s.item}>
+            <span className={s.itemText}>
+              <Link href={opportunityHref(j)} className={s.link}>{jobName(j)}</Link>
+              {j.relationship && <span className={s.meta}>{j.relationship}</span>}
+            </span>
+            <span className={s.actions}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setNoting(j)}>{j.relationship ? "Edit note" : "Add note"}</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void run(contactsApi.unlink(j.linkId))}>Unlink</button>
+            </span>
+          </div>
+        ))}
+        {error && <p className={s.error} role="alert">{error}</p>}
+        <div className={s.foldActions}>
+          <button type="button" className="btn btn-sm" onClick={() => setPicking(true)}><IconPlus size={14} /> Link a job</button>
         </div>
-      ))}
-      {error && <p className={s.error} role="alert">{error}</p>}
+      </Disclosure>
       {picking && <JobPickerSheet contactId={contactId} linked={new Set(jobs.map((j) => j.opportunityId))} onClose={() => setPicking(false)} />}
       {noting && (
         <FormSheet
@@ -59,6 +62,6 @@ export function LinkedJobsSection({ contactId, jobs }: { contactId: string; jobs
           }}
         />
       )}
-    </section>
+    </>
   );
 }

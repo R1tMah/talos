@@ -351,3 +351,24 @@ export const IconFlag = (p: P) => (
     <path d="M5.5 21V4M5.5 4.5h11l-2 4 2 4h-11" />
   </Base>
 );
+
+export const IconIdCard = (p: P) => (
+  <Base {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <circle cx="9" cy="11" r="2" />
+    <path d="M5.8 16a3.4 3.4 0 0 1 6.4 0M14.5 10h4M14.5 13.5h3" />
+  </Base>
+);
+
+export const IconNote = (p: P) => (
+  <Base {...p}>
+    <path d="M6 3.5h9l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1-1.5Z" />
+    <path d="m9 15.5 1-3 5-5 2 2-5 5-3 1Z" />
+  </Base>
+);
+
+export const IconBarChart = (p: P) => (
+  <Base {...p}>
+    <path d="M4 20h16M7 16.5V11M12 16.5V6M17 16.5v-8" />
+  </Base>
+);

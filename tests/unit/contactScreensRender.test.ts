@@ -149,7 +149,7 @@ it("someone new is added straight away", async () => {
 
 it("the page: details, private notes, follow-up, conversations and linked jobs", async () => {
   const page = await render(createElement(ContactPage, { id: "c1" }));
-  const sections = [...page.querySelectorAll("section[aria-label]")].map((e) => e.getAttribute("aria-label"));
+  const sections = [...page.querySelectorAll("details[aria-label]")].map((e) => e.getAttribute("aria-label"));
   expect(sections).toEqual(["Details", "Notes", "Follow-up", "Conversations", "Jobs"]);
   expect(page.textContent).toContain("Prefers mornings. Private.");
   expect(page.textContent).toContain("Dec 3, 2026 · Call");
@@ -157,10 +157,51 @@ it("the page: details, private notes, follow-up, conversations and linked jobs",
   expect(page.querySelector('a[href="/tabs/applications/a1"]')?.textContent).toBe("Charge Nurse, Northwind Clinic");
 });
 
+const folds = (page: HTMLElement) => [...page.querySelectorAll<HTMLDetailsElement>("details.fold")].map((d) => ({
+  title: d.querySelector(".fold-title")!.textContent,
+  summary: d.querySelector(".fold-summary")!.textContent,
+  open: d.open,
+}));
+
+it("each section is a fold whose closed row says what's in it; an overdue follow-up opens its own", async () => {
+  const page = await render(createElement(ContactPage, { id: "c1" }));
+  expect(folds(page)).toEqual([
+    { title: "Details", summary: "Recruiter · Northwind Clinic", open: false },
+    { title: "Notes", summary: "Prefers mornings. Private.", open: false },
+    { title: "Follow-up", summary: "Send portfolio link · Overdue, Dec 20", open: true },
+    { title: "Conversations", summary: "1 logged · last Dec 3", open: false },
+    { title: "Jobs", summary: "Charge Nurse, Northwind Clinic", open: false },
+  ]);
+  // Nothing interactive on a closed row: every action is inside its fold.
+  expect(page.querySelectorAll("summary button, summary a, summary input")).toHaveLength(0);
+  const body = (title: string) => [...page.querySelectorAll("details.fold")].find((d) => d.querySelector(".fold-title")!.textContent === title)!;
+  expect(button(body("Conversations"), "Log conversation")).toBeTruthy();
+  expect(button(body("Jobs"), "Link a job")).toBeTruthy();
+  expect(button(body("Follow-up"), "Change")).toBeTruthy();
+});
+
+it("a follow-up due later stays closed; an empty contact's folds say so in a word and hold only their buttons", async () => {
+  loads.one.mockResolvedValue({ status: "ready", data: { ...DETAIL, followUp: { ...DETAIL.followUp!, due: "2026-12-30" } } });
+  let page = await render(createElement(ContactPage, { id: "c1" }));
+  expect(folds(page)[2]).toEqual({ title: "Follow-up", summary: "Send portfolio link · Due Dec 30", open: false });
+  await cleanup!();
+
+  loads.one.mockResolvedValue({ status: "ready", data: { ...LIST[1], interactions: [], opportunities: [] } });
+  page = await render(createElement(ContactPage, { id: "c2" }));
+  expect(folds(page)).toEqual([
+    { title: "Details", summary: "None added", open: false },
+    { title: "Notes", summary: "None", open: false },
+    { title: "Follow-up", summary: "None set", open: false },
+    { title: "Conversations", summary: "None logged", open: false },
+    { title: "Jobs", summary: "None linked", open: false },
+  ]);
+  expect(page.textContent).not.toMatch(/None logged\.|Not linked to any job|None set\./);
+});
+
 it("Done completes the follow-up and records no conversation by itself", async () => {
   api.completeFollowUp.mockResolvedValue({ status: "saved" });
   const page = await render(createElement(ContactPage, { id: "c1" }));
-  await click(button(page.querySelector('section[aria-label="Follow-up"]')!, "Done"));
+  await click(button(page.querySelector('details[aria-label="Follow-up"]')!, "Done"));
   expect(api.completeFollowUp).toHaveBeenCalledWith(LIST[0].followUp);
   expect(api.addInteraction).not.toHaveBeenCalled();
 });
@@ -184,6 +225,8 @@ it("after Done, the offer can be declined or taken", async () => {
   await click(button(page, "Done"));
   await act(async () => setDetail({ ...DETAIL, followUp: null }));
   expect(page.textContent).toContain("Done. Log it as a conversation?");
+  // The overdue follow-up opened the fold; clearing it mustn't close the fold over the offer.
+  expect(page.querySelector("details")!.open).toBe(true);
   expect(api.addInteraction).not.toHaveBeenCalled();
 
   await click(button(page, "Log it"));

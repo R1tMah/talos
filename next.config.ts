@@ -10,9 +10,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] }];
   },
-  // /api/product-docs reads these from disk; nothing imports them, so tracing wouldn't find them.
+  // These routes read files from disk that nothing imports, so tracing wouldn't find them.
   outputFileTracingIncludes: {
     "/api/product-docs": ["./NOW.md", "./PRODUCT.md", "./DECISIONS.md", "./ROADMAP.md"],
+    "/api/extension-package": ["./extension/**"],
   },
   env: {
     // Stamped into Download backup's file, so it says which schema its rows came from.

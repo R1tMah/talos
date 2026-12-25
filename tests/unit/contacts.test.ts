@@ -276,6 +276,10 @@ describe("loaders", () => {
     expect(await loadContacts(fakeDb(tables(), rpcs, { missing: ["contacts"] }))).toEqual({ status: "unavailable" });
     expect(await loadContacts(fakeDb(tables(), rpcs, { failing: ["reminders"] }))).toEqual({ status: "failed", reason: "Couldn't read reminders." });
     expect(await loadOpportunityContacts("x", fakeDb(tables(), rpcs, { missing: ["list_opportunity_contacts"] }))).toEqual({ status: "unavailable" });
+    // A job page hides the section rather than showing a failure when only part of the migration is there.
+    expect(await loadOpportunityContacts("app-1", fakeDb(tables(), rpcs, { missing: ["contact_interactions"] }))).toEqual({ status: "unavailable" });
+    expect(await loadOpportunityContacts("app-1", fakeDb(tables(), rpcs, { missing: ["contacts"] }))).toEqual({ status: "unavailable" });
+    expect(await loadOpportunityContacts("app-1", fakeDb(tables(), rpcs, { failing: ["contact_interactions"] }))).toEqual({ status: "failed", reason: "Couldn't read contact_interactions." });
     expect(await loadContactOpportunities("c1", fakeDb(tables(), rpcs, { missing: ["contact_opportunities"] }))).toEqual({ status: "unavailable" });
   });
 

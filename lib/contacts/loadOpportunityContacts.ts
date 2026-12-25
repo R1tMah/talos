@@ -24,9 +24,11 @@ export async function loadOpportunityContacts(recordId: string, db: SupabaseClie
 
   const ids = [...new Set(links.data.map((l) => l.contact_id))];
   const contacts = await db.from("contacts").select("*").in("id", ids).is("deleted_at", null);
+  if (isMissingDbObject(contacts.error)) return { status: "unavailable" };
   if (contacts.error || !contacts.data) return { status: "failed", reason: "Couldn't read contacts." };
   const [last, reminders] = await Promise.all([readLastContacts(db, ids), readFollowUpReminders(db, contacts.data.map((c) => c.reminder_id))]);
-  if (!last || last === "missing") return { status: "failed", reason: "Couldn't read contact_interactions." };
+  if (last === "missing") return { status: "unavailable" };
+  if (!last) return { status: "failed", reason: "Couldn't read contact_interactions." };
   if (!reminders) return { status: "failed", reason: "Couldn't read reminders." };
 
   const byId = new Map(contacts.data.map((c) => [c.id, c]));

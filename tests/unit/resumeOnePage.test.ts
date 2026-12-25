@@ -114,7 +114,7 @@ describe("the Resume page's one-line summaries", () => {
       base: "2 base resumes",
       bank: "1 entry · 12 bullets · edited Dec 20, 2026",
       templates: "2 templates · edited Dec 10, 2026",
-      files: "Starter prompt wording · base text · resume PDFs",
+      files: "Starter prompt · base text · resume PDFs",
     });
   });
 
@@ -125,7 +125,7 @@ describe("the Resume page's one-line summaries", () => {
       base: "Add a template first",
       bank: "Empty",
       templates: "None yet",
-      files: "Your prompt wording · base text · resume PDFs",
+      files: "Your prompt · base text · resume PDFs",
     });
     expect(Object.values(resumeSummaryLines(null, null))).toEqual([null, null, null, null, null]);
     const failed = resumeSummaryLines({ templates: null, bank: null, prompt: null }, { status: "failed", reason: "documents" });

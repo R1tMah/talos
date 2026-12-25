@@ -56,15 +56,15 @@
   gap: 2px;
 }
 
-.name {
-  font-size: var(--t-md);
+/* Holds the line's height while it loads, so the rows don't jump. */
+.meta {
+  min-height: 1.4em;
 }
 
-.meta {
-  font-size: var(--t-xs);
-  color: var(--text-3);
-  overflow-wrap: anywhere;
-  min-height: 1.4em;
+@media (hover: hover) {
+  .row:hover {
+    background: var(--surface-2);
+  }
 }
 
 .chev {

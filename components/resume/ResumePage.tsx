@@ -14,7 +14,7 @@ import { useResumeSummary } from "@/lib/useResumeSummary";
 import s from "./resumePage.module.css";
 
 function Line({ text }: { text: string | null }) {
-  return <span className={s.meta}>{text ?? " "}</span>;
+  return <span className={`fold-summary ${s.meta}`}>{text ?? " "}</span>;
 }
 
 /**
@@ -23,7 +23,9 @@ function Line({ text }: { text: string | null }) {
  * page (the builder and the bank go full-screen and wide, too much to fold in place). Short at
  * first glance on a phone; nothing loads twice. `documentsOpen` starts Documents open, for the old
  * Documents address and a document's back button; opening or closing it keeps the address in step,
- * so coming back to the page finds it as it was left.
+ * so coming back to the page finds it as it was left. Not components/Disclosure.tsx, whose body
+ * sits inside its card: the library's own lists would be cards in a card. Its title and summary
+ * styles are shared, so the two read alike.
  */
 export function ResumePage({ documentsOpen }: { documentsOpen: boolean }) {
   const load = useCallback(() => loadDocumentLibrary(), []);
@@ -45,7 +47,7 @@ export function ResumePage({ documentsOpen }: { documentsOpen: boolean }) {
       <details className={s.compartment} open={documentsOpen} onToggle={onToggle}>
         <summary className={`card ${s.row}`}>
           <span className={s.text}>
-            <span className={s.name}>Documents</span>
+            <span className="fold-title">Documents</span>
             <Line text={lines.documents} />
           </span>
           <IconChevron size={16} className={s.chev} />
@@ -62,7 +64,7 @@ export function ResumePage({ documentsOpen }: { documentsOpen: boolean }) {
           {RESUME_SECTIONS.map((sec) => (
             <Link key={sec.tab} href={sec.href} className={s.row}>
               <span className={s.text}>
-                <span className={s.name}>{sec.title}</span>
+                <span className="fold-title">{sec.title}</span>
                 <Line text={lines[sec.tab]} />
               </span>
               <IconChevron size={16} className={s.chev} />

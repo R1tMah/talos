@@ -25,7 +25,7 @@ export function resumeSummaryLines(summary: ResumeSummary | null, documents: Doc
     base: !summary ? null : !t ? FAILED : t.count === 0 ? "Add a template first" : count(t.count, "base resume", "base resumes"),
     bank: !summary ? null : !k ? FAILED : k.entries === 0 ? "Empty" : [count(k.entries, "entry", "entries"), count(k.bullets, "bullet", "bullets"), ...edited(k.updated)].join(" · "),
     templates: !summary ? null : !t ? FAILED : t.count === 0 ? "None yet" : [count(t.count, "template", "templates"), ...edited(t.updated)].join(" · "),
-    files: !summary ? null : !p ? FAILED : `${p.custom ? "Your" : "Starter"} prompt wording · base text · resume PDFs`,
+    files: !summary ? null : !p ? FAILED : `${p.custom ? "Your" : "Starter"} prompt · base text · resume PDFs`,
   };
 }
 

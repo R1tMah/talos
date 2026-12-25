@@ -70,6 +70,17 @@ describe("which cards show an example", () => {
     expect(exampleOf("experiences", reads({ recs: { rows: [{}], failed: false } as unknown as Reads["recs"] }), TODAY)).toBeNull();
   });
 
+  it("recruiting cards: an example only while nothing is logged, and none for Preparation without its log", () => {
+    const rec = emptyStats.recruiting;
+    expect(exampleOf("applications", reads(), TODAY)?.rows.map((r) => r.key)).toContain("appliedWeek");
+    expect(exampleOf("callbacks", reads(), TODAY)?.value).toBe(1);
+    expect(exampleOf("prep", reads(), TODAY)?.value).toBe(4);
+    // A saved job alone is the user's own: Applications shows it, not an example.
+    expect(exampleOf("applications", reads({ stats: { ...emptyStats, recruiting: { ...rec, active: { ...rec.active, total: 1 } } } }), TODAY)).toBeNull();
+    expect(exampleOf("callbacks", reads({ stats: { ...emptyStats, recruiting: { ...rec, eventsLogged: 1 } } }), TODAY)).toBeNull();
+    expect(exampleOf("prep", reads({ stats: { ...emptyStats, recruiting: { ...rec, prep: null } } }), TODAY)).toBeNull();
+  });
+
   it("none while loading, or when a read failed (it says Failed instead)", () => {
     expect(exampleOf("weight", reads({ stats: null }), TODAY)).toBeNull();
     expect(exampleOf("weight", reads({ stats: null, failed: true }), TODAY)).toBeNull();

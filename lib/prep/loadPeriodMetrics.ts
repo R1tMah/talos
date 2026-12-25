@@ -10,6 +10,7 @@ import type { RecruitingLoad } from "../recruiting/RecruitingLoad";
 import { loadPrepLog } from "./loadPrepLog";
 import type { MetricPeriod, PeriodMetrics, SpecialistModule } from "./PeriodMetrics";
 import { metricsForPeriod } from "./metricsForPeriod";
+import { specialistCount } from "./specialistCount";
 
 /**
  * Effort and outcomes for one period. `modules`: the specialist trackers the user has on (the
@@ -23,11 +24,8 @@ export async function loadPeriodMetrics(
   db: SupabaseClient<Database> = createClient(),
 ): Promise<RecruitingLoad<PeriodMetrics>> {
   const count = async (m: SpecialistModule) => {
-    const q = m === "leetcode"
-      ? db.from("leetcode_log").select("id", { count: "exact", head: true })
-      : db.from("notes").select("id", { count: "exact", head: true }).eq("kind", m);
-    const { count: n, error } = await q.is("deleted_at", null).gte("logical_date", period.from).lte("logical_date", period.to);
-    return error ? null : [m, n ?? 0] as const;
+    const n = await specialistCount(db, m, period);
+    return n == null ? null : [m, n] as const;
   };
   const [events, log, opps, counts] = await Promise.all([
     loadInterviewEvents({ today }, db),

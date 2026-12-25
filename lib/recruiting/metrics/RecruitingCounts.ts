@@ -1,5 +1,5 @@
 import type { OpportunityV1 } from "../../opportunity/OpportunityV1";
-import type { EffortMetrics, MetricPeriod, OutcomeMetrics } from "../../prep/PeriodMetrics";
+import type { EffortMetrics, MetricPeriod, OutcomeMetrics, SpecialistModule } from "../../prep/PeriodMetrics";
 
 /** What the counts read of an opportunity. */
 export type CountedOpportunity = Pick<OpportunityV1, "stage" | "closureReason" | "appliedOn" | "applicationId">;
@@ -35,4 +35,16 @@ export interface RecruitingCounts {
   eventsLogged: number;
   /** Effort: the preparation log, or null on a database without it. */
   prep: { week: EffortMetrics; month: EffortMetrics } | null;
+}
+
+/** One period's recruiting counts: what was done (applications sent, the preparation log) apart from what came back. */
+export interface PeriodCounts {
+  period: MetricPeriod;
+  /** Effort: applications sent in the period (appliedIn). */
+  applied: number;
+  /** Effort: the preparation log, or null on a database without it. */
+  effort: EffortMetrics | null;
+  /** Effort: each specialist tracker passed in, counted in the period. */
+  specialist: Partial<Record<SpecialistModule, number>>;
+  outcomes: OutcomeMetrics;
 }

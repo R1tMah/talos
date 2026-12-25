@@ -1,0 +1,71 @@
+"use client";
+
+import { useCallback } from "react";
+import { LoadFailed } from "@/components/LoadFailed";
+import { PeriodPicker } from "@/components/PeriodPicker";
+import { useDocumentLoad } from "@/lib/documents/useDocumentLoad";
+import type { SpecialistModule } from "@/lib/prep/PeriodMetrics";
+import { useMetricPeriod } from "@/lib/prep/useMetricPeriod";
+import { loadPeriodCounts } from "@/lib/recruiting/metrics/loadPeriodCounts";
+import { periodSummaryLines } from "@/lib/recruiting/overview/periodSummaryLines";
+import s from "@/components/prep/prep.module.css";
+
+/**
+ * The overview's summary: what was done and what came back over a period the user picks, as two
+ * separate lists, counted the way Home's recruiting rows are (loadPeriodCounts), so this week's
+ * "Applications sent" here is Home's "Applied this wk". Specialist counts show only for `modules`.
+ */
+export function RecruitingPeriodSummary({ modules, today, applications, prep }: {
+  modules: readonly SpecialistModule[];
+  today: string;
+  applications: boolean;
+  prep: boolean;
+}) {
+  const picker = useMetricPeriod(today, "week");
+  const { period } = picker;
+  const moduleKey = modules.join(",");
+  const load = useCallback(async () => {
+    try {
+      const data = await loadPeriodCounts({ from: period.from, to: period.to }, moduleKey ? (moduleKey.split(",") as SpecialistModule[]) : [], today);
+      return { status: "ready" as const, data };
+    } catch (e) {
+      return { status: "failed" as const, reason: e instanceof Error ? e.message : "Couldn't load the summary." };
+    }
+  }, [period.from, period.to, moduleKey, today]);
+  const { result, stale, reload } = useDocumentLoad(load);
+  const lines = result?.status === "ready" ? periodSummaryLines(result.data, { applications, prep }) : null;
+
+  return (
+    <section className={`card pad ${s.section}`} aria-label="Summary">
+      <span className="label">Summary</span>
+      <PeriodPicker state={picker} />
+      {!result ? (
+        <p className={s.note}>Loading…</p>
+      ) : !lines ? (
+        <LoadFailed message="Couldn’t load the summary." onRetry={reload} />
+      ) : (
+        <>
+          {stale && <LoadFailed message="Couldn’t refresh the summary; showing what was loaded." onRetry={reload} />}
+          <div className={s.groups}>
+            <div className={s.group}>
+              <h3>What you did</h3>
+              <ul className={s.lines}>
+                {lines.did.length === 0 && <li className="muted">Nothing logged</li>}
+                {lines.did.map((l) => <li key={l}>{l}</li>)}
+              </ul>
+              <p className={s.note}>Applications by the day applied; only what was logged here.</p>
+            </div>
+            <div className={s.group}>
+              <h3>What came back</h3>
+              <ul className={s.lines}>
+                {lines.cameBack.nothingLogged && <li className="muted">Nothing logged</li>}
+                {lines.cameBack.lines.map((l) => <li key={l}>{l}</li>)}
+              </ul>
+              <p className={s.note}>Events marked held in this period. Offers are as they stand now.</p>
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

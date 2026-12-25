@@ -8,7 +8,6 @@ import { IconChevron, IconPlus } from "@/components/Icons";
 import { ScheduleEventSheet } from "@/components/interviews/ScheduleEventSheet";
 import { LoadFailed } from "@/components/LoadFailed";
 import { NewJobSheet } from "@/components/NewJobSheet";
-import { PrepPeriodSummary } from "@/components/prep/PrepPeriodSummary";
 import { PageSkeleton } from "@/components/Skeleton";
 import { SectionTitle } from "@/components/ui";
 import { useArchivedTabs } from "@/lib/archivedTabs";
@@ -22,6 +21,7 @@ import { useRecruitingOverview } from "@/lib/recruiting/overview/useRecruitingOv
 import { OverviewEntryPoints } from "./OverviewEntryPoints";
 import { OverviewStart } from "./OverviewStart";
 import { OverviewUpcoming } from "./OverviewUpcoming";
+import { RecruitingPeriodSummary } from "./RecruitingPeriodSummary";
 import s from "./overview.module.css";
 
 const SAVED_SHOWN = 5;
@@ -117,7 +117,7 @@ export function RecruitingOverview({ entries, titleOf, onOpen }: {
         </div>
         <div className={s.column}>
           <OverviewEntryPoints cards={entries} titleOf={titleOf} onOpen={(card) => onOpen(card)} />
-          {(has("prep") || has("callbacks")) && <PrepPeriodSummary modules={modules} today={today} />}
+          <RecruitingPeriodSummary modules={modules} today={today} applications={applicationsOn} prep={has("prep")} />
         </div>
       </div>
 

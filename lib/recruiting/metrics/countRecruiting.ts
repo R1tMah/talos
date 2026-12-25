@@ -1,10 +1,9 @@
 // No "use client": pure, so it's unit tested.
 
 import type { InterviewEvent } from "../../interviews/InterviewEvent";
-import { metricsForPeriod } from "../../prep/metricsForPeriod";
 import type { PrepEntry } from "../../prep/PrepEntry";
 import { activeOpportunities } from "./activeOpportunities";
-import { appliedIn } from "./appliedIn";
+import { periodCounts } from "./periodCounts";
 import type { CountedOpportunity, RecruitingCounts } from "./RecruitingCounts";
 import { recruitingPeriods } from "./recruitingPeriods";
 
@@ -12,9 +11,9 @@ import { recruitingPeriods } from "./recruitingPeriods";
 const ALL_TIME = { from: "0000-01-01", to: "9999-12-31" };
 
 /**
- * Home's recruiting numbers for `today` (a logical day). Held events, canceled ones, offers and
- * preparation come from metricsForPeriod, so they're the numbers the Callbacks and Preparation
- * summaries show for the same period. `prepEntries` null: no preparation log on this database.
+ * Home's recruiting numbers for `today` (a logical day). Each period goes through periodCounts,
+ * the same count the Recruiting overview's summary and (through metricsForPeriod) the Callbacks
+ * and Preparation summaries use. `prepEntries` null: no preparation log on this database.
  */
 export function countRecruiting(input: {
   today: string;
@@ -24,19 +23,20 @@ export function countRecruiting(input: {
 }): RecruitingCounts {
   const periods = recruitingPeriods(input.today);
   const over = (period: { from: string; to: string }) =>
-    metricsForPeriod({ period, entries: input.prepEntries ?? [], events: input.events, opportunities: input.opportunities });
+    periodCounts({ period, opportunities: input.opportunities, events: input.events, prepEntries: input.prepEntries });
+  const week = over(periods.week);
   const month = over(periods.month);
   return {
     periods,
     applied: {
-      week: appliedIn(input.opportunities, periods.week),
-      last30: appliedIn(input.opportunities, periods.last30),
+      week: week.applied,
+      last30: over(periods.last30).applied,
       allTime: input.opportunities.filter((o) => o.applicationId != null).length,
     },
     active: activeOpportunities(input.opportunities),
     held: { month: month.outcomes, allTime: over(ALL_TIME).outcomes },
     offersNow: month.outcomes.offersNow,
     eventsLogged: input.events.length,
-    prep: input.prepEntries ? { week: over(periods.week).effort, month: month.effort } : null,
+    prep: week.effort && month.effort ? { week: week.effort, month: month.effort } : null,
   };
 }

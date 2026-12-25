@@ -7,6 +7,7 @@ import { FormSheet, Sheet } from "./FormSheet";
 import { IconChevron, IconPlus } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader } from "@/components/ui";
+import { LoadFailed } from "@/components/LoadFailed";
 import { ExportButton } from "./ExportButton";
 import { SeasonJournalEntries } from "./SeasonJournalEntries";
 import { useJournals } from "@/lib/journalsData";
@@ -58,12 +59,7 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
       <main className="screen">
         <ScreenHeader title={title} back={back} />
         {switcher}
-        <p role="alert" className="muted">
-          Failed.{" "}
-          <button type="button" className="btn btn-sm" onClick={reload}>
-            Retry
-          </button>
-        </p>
+        <LoadFailed message={`Couldn’t load ${title}.`} onRetry={reload} />
       </main>
     ) : (
       <PageSkeleton />
@@ -205,7 +201,7 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
               </button>
             ) : undefined
           }
-          right={error ? <span style={{ color: "var(--danger)", fontSize: "var(--t-sm)", alignSelf: "center" }}>Failed</span> : undefined}
+          note={error ? <span role="alert" style={{ color: "var(--danger)" }}>Couldn’t save. Check your connection and try again.</span> : undefined}
         />
       )}
 

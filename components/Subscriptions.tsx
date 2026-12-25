@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { DataTable } from "@/components/DataTable";
 import { FormSheet, type Field } from "@/components/FormSheet";
+import { LoadFailed } from "@/components/LoadFailed";
 import { SummaryStrip } from "@/components/StatCard";
 import { Tag } from "@/components/ui";
 import { fmtDay, logicalToday } from "@/lib/date";
@@ -40,18 +41,13 @@ export function SubscriptionsView() {
 
   const run = async (write: Promise<WriteResult>) => {
     setNotice(null);
-    if ((await write).status !== "saved") setNotice("Failed");
+    if ((await write).status !== "saved") setNotice("Couldn’t save. Check your connection and try again.");
     await reload();
   };
 
   if (!rows) {
     return failed ? (
-      <p role="alert" className="muted">
-        Failed.{" "}
-        <button type="button" className="btn btn-sm" onClick={reload}>
-          Retry
-        </button>
-      </p>
+      <LoadFailed message="Couldn’t load Subscriptions." onRetry={reload} />
     ) : (
       <p className="faint">Loading…</p>
     );

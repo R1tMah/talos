@@ -101,7 +101,7 @@ export function SavedSpendSheet({
           : edit
       }
       onClose={onClose}
-      onDelete={existing ? () => (write(savedSpendsApi.remove(existing.id), "Failed."), onClose()) : undefined}
+      onDelete={existing ? () => (write(savedSpendsApi.remove(existing.id), "Couldn’t save. Check your connection and try again."), onClose()) : undefined}
       onSubmit={(v) => {
         const input = toSavedInput(v, meals, existing);
         const meal = input.mealId ? meals.find((m) => m.id === input.mealId) : undefined;
@@ -168,13 +168,13 @@ export function SavedSpends({
   const [notice, setNotice] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
-  const after = async (write: Promise<WriteResult>, conflict = "Failed.") => {
+  const after = async (write: Promise<WriteResult>, conflict = "Couldn’t save. Check your connection and try again.") => {
     setNotice(null);
     const out = (await write).status;
     if (out === "missing_amount") return void (await Promise.all([reload(), onDone()]));
     if (out === "conflict") setNotice(conflict);
     else if (out === "not_found") setNotice("That was deleted meanwhile.");
-    else if (out !== "saved") setNotice("Failed.");
+    else if (out !== "saved") setNotice("Couldn’t save. Check your connection and try again.");
     await Promise.all([reload(), onDone()]);
   };
   const { tap, sheet } = useLogSaved(date != null, (w) => void after(w));

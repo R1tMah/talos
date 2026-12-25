@@ -89,7 +89,7 @@ it("the list: current contacts by name with last contact and follow-up, no notes
   const page = await render(createElement(ContactsScreen));
   const rows = () => [...page.querySelectorAll('a[href^="/tabs/contacts/"]')].map((a) => a.textContent);
   expect(rows()).toEqual([
-    "Ana PérezRecruiter · Northwind ClinicLast contact Dec 3, 2026Follow up: Send portfolio link · Overdue, Dec 20",
+    "Ana PérezRecruiter · Northwind ClinicLast contact Dec 3, 2026Follow-up: Send portfolio link · Overdue, Dec 20",
     "Ben OdeNo conversations logged",
   ]);
   expect(page.textContent).not.toContain("Prefers mornings");

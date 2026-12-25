@@ -9,7 +9,8 @@ import type { OpportunityContact } from "@/lib/contacts/Contact";
 import { contactsApi } from "@/lib/contacts/contactsApi";
 import { contactSubtitle } from "@/lib/contacts/contactSubtitle";
 import { jobContactWriteError } from "@/lib/contacts/jobContactWriteError";
-import { fmtFullDay } from "@/lib/date";
+import { followUpDue } from "@/lib/contacts/followUpDue";
+import { fmtFullDay, logicalToday } from "@/lib/date";
 import type { JobTarget } from "@/lib/resumeData";
 import { AddJobContactSheet } from "./AddJobContactSheet";
 import { useJobContacts } from "./useJobContacts";
@@ -29,6 +30,7 @@ export function JobContactsSection({ job }: { job: JobTarget }) {
   const [error, setError] = useState<string | null>(null);
 
   if (state === "loading" || state === "unavailable") return null;
+  const today = logicalToday();
 
   const complete = async (r: OpportunityContact) => {
     if (!r.followUp) return;
@@ -86,7 +88,7 @@ export function JobContactsSection({ job }: { job: JobTarget }) {
                   <div className={s.nextRow} style={{ paddingBottom: "var(--s-2)" }}>
                     <span style={{ minWidth: 0 }}>
                       <span className={s.clamp} style={{ display: "block" }}>Follow-up: {r.followUp.body}</span>
-                      <span className={s.meta}>{r.followUp.due ? `Due ${fmtFullDay(r.followUp.due)}` : "No date"}</span>
+                      <span className={s.meta} title={r.followUp.due ? fmtFullDay(r.followUp.due) : undefined}>{followUpDue(r.followUp.due, today)}</span>
                     </span>
                     <button type="button" className="btn btn-sm" disabled={busy} aria-label={`Complete follow-up with ${c.name}`} onClick={() => complete(r)}>
                       Complete

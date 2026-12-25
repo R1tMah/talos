@@ -51,7 +51,7 @@ letters are the ones to use.
   report); Add food's USDA section holds five placeholder rows while it searches, so the sheet
   doesn't change size; Home shows one Journals card (every entry, opening Journals) where it showed
   Personal and Journals both, kept where Personal sat in saved orders and groups, and its switch in Settings > Trackers is now called
-  Journals (Chat's chip and the export stay Personal Journal); a group with more than four trackers switches with one button naming the current tracker, opening a sheet of them all, in place of the sideways-scrolling pills (groups of 2–4 keep the pills).
+  Journals (Chat's chip and the export stay Personal Journal); a group with more than four trackers switches with one button naming the current tracker, styled like the pills and opening a sheet of them all, in place of the sideways-scrolling pills (groups of 2–4 keep the pills).
 - **Older unmerged branches**: `6d-journal-capture`, `recruiting-adaptive` (superseded by 9H's Career setup layout),
   `weight-export-no-lifts`, `lifts-export-button`, `group-export`, `protein-factor` (suggests
   0.8 g protein per lb; the app says 0.7), `consistent-tracker-menus`, `watch-card-refresh`,

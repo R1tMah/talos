@@ -1,6 +1,7 @@
 // The preparation log screen's pure pieces (9E-02/03/05/06): the period it reads, which
 // specialist counts it may show, how an entry reads, job matching, and the Log sheet's checks.
 
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { movedTypeOrder } from "@/lib/prep/movedTypeOrder";
 import { prepActivityLines } from "@/lib/prep/prepActivityLines";
@@ -154,5 +155,14 @@ describe("movedTypeOrder", () => {
     expect(movedTypeOrder(types, "a", -1)).toBeNull();
     expect(movedTypeOrder(types, "c", 1)).toBeNull();
     expect(movedTypeOrder(types, "x", 1)).toBeNull();
+  });
+});
+
+describe("no AI", () => {
+  it("the Preparation screens never call a model, read journals or seasons, or reach an API route", () => {
+    for (const f of readdirSync("components/prep")) {
+      const src = readFileSync(`components/prep/${f}`, "utf8");
+      expect(src, f).not.toMatch(/journal|season|anthropic|lib\/claude|lib\/ai\/|\/api\/|fetch\(/i);
+    }
   });
 });

@@ -135,7 +135,7 @@ describe("active opportunities", () => {
       total: 6,
       byStage: { saved: 1, applied: 1, assessment: 1, interview: 1, offer: 1, unclassified: 1 },
     });
-    expect(activeOpportunities([])).toEqual({ total: 0, byStage: { saved: 0, applied: 0, assessment: 0, interview: 0, offer: 0, unclassified: 0 } });
+    expect(activeOpportunities([], "2026-12-24")).toEqual({ total: 0, byStage: { saved: 0, applied: 0, assessment: 0, interview: 0, offer: 0, unclassified: 0 } });
   });
 
   it("offers now are open offers and accepted ones (a6, a10)", () => {

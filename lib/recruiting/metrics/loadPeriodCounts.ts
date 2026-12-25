@@ -26,5 +26,5 @@ export async function loadPeriodCounts(
     return [m, n] as const;
   };
   const [records, counts] = await Promise.all([readRecruitingRecords(db, today, period), Promise.all(modules.map(count))]);
-  return periodCounts({ period, ...records, specialist: Object.fromEntries(counts) });
+  return periodCounts({ period, today, ...records, specialist: Object.fromEntries(counts) });
 }

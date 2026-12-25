@@ -63,22 +63,43 @@ describe("cycle periods", () => {
 
 describe("Home's recruiting numbers with a past cycle's applications added", async () => {
   const { countRecruiting } = await import("@/lib/recruiting/metrics/countRecruiting");
-  const opp = (appliedOn: string, stage: "applied" | "offer" | "closed") => ({ stage, closureReason: null, appliedOn, applicationId: appliedOn });
-  const now = [opp("2026-12-22", "applied"), opp("2026-12-02", "applied"), opp("2026-11-30", "closed")];
-  const lastCycle = [opp("2025-10-01", "applied"), opp("2026-03-01", "offer"), opp("2026-04-01", "closed")];
-  const count = (opportunities: ReturnType<typeof opp>[]) => countRecruiting({ today: "2026-12-24", opportunities, events: [], prepEntries: null });
+  const { metricsForPeriod } = await import("@/lib/prep/metricsForPeriod");
+  const { inThisCycle } = await import("@/lib/recruiting/cycles/inThisCycle");
+  type Stage = "saved" | "applied" | "offer" | "closed";
+  const opp = (appliedOn: string | null, stage: Stage, closureReason: "accepted" | null = null) =>
+    ({ stage, closureReason, appliedOn, applicationId: appliedOn });
+  const now = [opp("2026-12-22", "applied"), opp("2026-12-02", "offer"), opp("2026-11-30", "closed"), opp(null, "saved")];
+  const lastCycle = [opp("2025-10-01", "applied"), opp("2026-03-01", "offer"), opp("2026-06-30", "closed", "accepted"), opp("2026-04-01", "closed")];
+  const today = "2026-12-24";
+  const count = (opportunities: ReturnType<typeof opp>[]) => countRecruiting({ today, opportunities, events: [], prepEntries: null });
+  const [a, b] = [count(now), count([...now, ...lastCycle])];
 
-  it("leaves the dated ones alone: applied this week, last 30 days, and this month's outcomes", () => {
-    const [a, b] = [count(now), count([...now, ...lastCycle])];
+  it("leaves applied this week, last 30 days, and this month's outcomes alone", () => {
     expect(b.applied.week).toBe(a.applied.week);
     expect(b.applied.last30).toBe(a.applied.last30);
-    expect(b.held.month).toMatchObject({ ...a.held.month, offersNow: expect.any(Number) });
+    expect(b.held.month).toEqual(a.held.month);
   });
 
-  it("moves the undated ones: all-time applied, active opportunities and offers now count every cycle", () => {
-    const [a, b] = [count(now), count([...now, ...lastCycle])];
-    expect(b.applied.allTime - a.applied.allTime).toBe(3);
-    expect(b.active.total - a.active.total).toBe(2);
-    expect(b.offersNow - a.offersNow).toBe(1);
+  it("leaves active opportunities and offers now alone: they count this cycle's, saved roles included", () => {
+    expect(b.active).toEqual(a.active);
+    expect(a.active).toMatchObject({ total: 3, byStage: { saved: 1, applied: 1, offer: 1 } });
+    expect(b.offersNow).toBe(a.offersNow);
+    expect(a.offersNow).toBe(1);
+  });
+
+  it("the period summaries' Offers now line counts the same way", () => {
+    const offers = (opportunities: ReturnType<typeof opp>[]) =>
+      metricsForPeriod({ period: metricPeriod("cycle:2025", today), today, entries: [], events: [], opportunities }).outcomes.offersNow;
+    expect(offers([...now, ...lastCycle])).toBe(offers(now));
+  });
+
+  it("still counts every cycle in the all-time row", () => {
+    expect(b.applied.allTime - a.applied.allTime).toBe(4);
+  });
+
+  it("an opportunity is this cycle's from July 1, or when not applied at all", () => {
+    expect(inThisCycle({ appliedOn: "2026-07-01" }, today)).toBe(true);
+    expect(inThisCycle({ appliedOn: "2026-06-30" }, today)).toBe(false);
+    expect(inThisCycle({ appliedOn: null }, today)).toBe(true);
   });
 });

@@ -23,7 +23,7 @@ export function countRecruiting(input: {
 }): RecruitingCounts {
   const periods = recruitingPeriods(input.today);
   const over = (period: { from: string; to: string }) =>
-    periodCounts({ period, opportunities: input.opportunities, events: input.events, prepEntries: input.prepEntries });
+    periodCounts({ period, today: input.today, opportunities: input.opportunities, events: input.events, prepEntries: input.prepEntries });
   const week = over(periods.week);
   const month = over(periods.month);
   return {
@@ -33,7 +33,7 @@ export function countRecruiting(input: {
       last30: over(periods.last30).applied,
       allTime: input.opportunities.filter((o) => o.applicationId != null).length,
     },
-    active: activeOpportunities(input.opportunities),
+    active: activeOpportunities(input.opportunities, input.today),
     held: { month: month.outcomes, allTime: over(ALL_TIME).outcomes },
     offersNow: month.outcomes.offersNow,
     eventsLogged: input.events.length,

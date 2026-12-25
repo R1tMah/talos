@@ -2,6 +2,7 @@
 
 import type { InterviewEvent } from "../interviews/InterviewEvent";
 import type { OpportunityV1 } from "../opportunity/OpportunityV1";
+import { inThisCycle } from "../recruiting/cycles/inThisCycle";
 import type { MetricPeriod, PeriodMetrics, SpecialistModule } from "./PeriodMetrics";
 import type { PrepEntry } from "./PrepEntry";
 
@@ -14,13 +15,16 @@ import type { PrepEntry } from "./PrepEntry";
  *   user has on).
  * - Outcomes: events dated in the period whose status is completed (held), by stage; canceled
  *   ones counted on their own; a scheduled event whose time passed unmarked isn't counted.
- *   Offers are current (stage offer, or closed accepted).
+ *   Offers are current (stage offer, or closed accepted), and this recruiting cycle's
+ *   (inThisCycle): last cycle's offers aren't offers now.
  */
 export function metricsForPeriod(input: {
   period: MetricPeriod;
+  /** The logical day: which recruiting cycle's offers are "now". */
+  today: string;
   entries: readonly PrepEntry[];
   events: readonly InterviewEvent[];
-  opportunities: readonly Pick<OpportunityV1, "stage" | "closureReason">[];
+  opportunities: readonly Pick<OpportunityV1, "stage" | "closureReason" | "appliedOn">[];
   specialist?: Partial<Record<SpecialistModule, number>>;
 }): PeriodMetrics {
   const { period } = input;
@@ -49,7 +53,8 @@ export function metricsForPeriod(input: {
     else if (e.stage === "follow_up") outcomes.followUps += 1;
     else outcomes.other += 1;
   }
-  outcomes.offersNow = input.opportunities.filter((o) => o.stage === "offer" || (o.stage === "closed" && o.closureReason === "accepted")).length;
+  outcomes.offersNow = input.opportunities.filter((o) =>
+    inThisCycle(o, input.today) && (o.stage === "offer" || (o.stage === "closed" && o.closureReason === "accepted"))).length;
 
   return {
     period,

@@ -30,7 +30,7 @@ export async function loadPeriodMetrics(
   const [events, log, opps, counts] = await Promise.all([
     loadInterviewEvents({ today }, db),
     loadPrepLog(period, db),
-    db.from("opportunities_v1").select("stage, closure_reason"),
+    db.from("opportunities_v1").select("stage, closure_reason, applied_on"),
     Promise.all(modules.map(count)),
   ]);
   if (events.status === "unavailable" || log.status === "unavailable") return { status: "unavailable" };
@@ -42,9 +42,10 @@ export async function loadPeriodMetrics(
     status: "ready",
     data: metricsForPeriod({
       period,
+      today,
       entries: log.data.entries,
       events: events.data,
-      opportunities: opps.data.map((o) => ({ stage: o.stage as OpportunityStage | null, closureReason: o.closure_reason as ClosureReason | null })),
+      opportunities: opps.data.map((o) => ({ stage: o.stage as OpportunityStage | null, closureReason: o.closure_reason as ClosureReason | null, appliedOn: o.applied_on })),
       specialist: Object.fromEntries(counts.filter((c) => c != null)),
     }),
   };

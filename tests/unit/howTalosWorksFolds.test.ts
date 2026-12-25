@@ -14,7 +14,7 @@ import HowTalosWorksPage from "@/app/settings/help/how-talos-works/page";
 it("every section has a short one-line summary for its closed row", () => {
   for (const s of HOW_TALOS_WORKS) {
     expect(s.summary.length, s.id).toBeGreaterThan(0);
-    expect(s.summary.length, s.id).toBeLessThanOrEqual(40);
+    expect(s.summary.length, s.id).toBeLessThanOrEqual(36);
   }
 });
 

@@ -40,7 +40,7 @@ export const HOW_TALOS_WORKS: HowSection[] = [
   {
     id: "home",
     title: "Home and your trackers",
-    summary: "A card for each tracker, some grouped",
+    summary: "A card per tracker, some grouped",
     body: [
       "Home has a card for each tracker. Tap a card to open it and see your history, charts and the form to add entries by hand.",
       "Weight keeps daily weigh-ins and a weekly average chart. Lifts has its own card: paste a Liftoff export into Chat to save your workouts. Nutrition tracks calories and protein against the targets in Settings > Targets (Food log), with Saved meals and Foods as their own cards, and Runs tracks distance and pace.",
@@ -84,7 +84,7 @@ export const HOW_TALOS_WORKS: HowSection[] = [
   {
     id: "connect",
     title: "Connecting Claude and the Chrome extension",
-    summary: "Claude connector and Chrome extension",
+    summary: "Claude connector, Chrome extension",
     body: [
       "The Claude connector lets Claude log to and read from your own Talos. In Claude, add a custom connector with your Talos web address followed by /api/mcp, sign in, and approve. Then you can tell Claude \"log 168 lb\" or ask what you ate today.",
       "The Chrome extension, on a laptop or desktop, saves a job posting to Applications with one click. Open Settings > Applications > Extension and tap Connect extension to sign it in. On a phone that page asks you to connect from a computer.",
@@ -93,7 +93,7 @@ export const HOW_TALOS_WORKS: HowSection[] = [
   {
     id: "data",
     title: "Your data",
-    summary: "Private, yours to export, AI optional",
+    summary: "Private, exportable, AI optional",
     body: [
       "Your data is private to you. Other people with accounts can't see it, and the owner has promised not to look unless you ask (see the privacy page).",
       "It's yours to take: Settings > Data > Export trackers copies your history as text, Export review packet copies a summary, and the JSON backup downloads everything. The same Data page imports applications from a CSV file.",

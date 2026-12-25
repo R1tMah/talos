@@ -217,7 +217,7 @@ export default function ExtensionSettingsPage() {
         </div>
       )}
 
-      <Disclosure icon={<IconCheck size={18} />} title="What it does" summary="Fills in the posting you click it on; you save">
+      <Disclosure icon={<IconCheck size={18} />} title="What it does" summary="Fills in a posting; you save it">
         <ul className={f.bullets}>
           <li>When you click its button on a posting, it reads that one page and fills in the link, organization, role, location, employment type and description for you to check and change.</li>
           <li>Nothing is saved until you press Add to to-apply or Mark applied in its window, and each save has an Undo.</li>
@@ -225,7 +225,7 @@ export default function ExtensionSettingsPage() {
         </ul>
       </Disclosure>
 
-      <Disclosure icon={<IconShield size={18} />} title="What it doesn’t do" summary="No background reading, no LinkedIn, never applies">
+      <Disclosure icon={<IconShield size={18} />} title="What it doesn’t do" summary="No background reads, no LinkedIn">
         <ul className={f.bullets}>
           <li>It doesn&rsquo;t read pages in the background or pages you don&rsquo;t click it on.</li>
           <li>It never reads LinkedIn.</li>

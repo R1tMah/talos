@@ -33,7 +33,7 @@ it("empty: How EOD works is one closed fold holding the explanation; the empty s
   questions = [];
   const { host, done } = await render();
   const f = fold(host);
-  expect(f).toMatchObject({ title: "How EOD works", summary: "Asked one by one; you check before it saves", open: false });
+  expect(f).toMatchObject({ title: "How EOD works", summary: "Asked one at a time; you confirm", open: false });
   expect(f.body).toContain("before anything is saved");
   expect(f.body).toContain("Its own log");
   expect(host.querySelectorAll("details.fold")).toHaveLength(1);

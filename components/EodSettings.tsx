@@ -60,7 +60,7 @@ export function EodSettings() {
 
   return (
     <>
-      <Disclosure icon={<IconChat size={18} />} title="How EOD works" summary="Asked one by one; you check before it saves">
+      <Disclosure icon={<IconChat size={18} />} title="How EOD works" summary="Asked one at a time; you confirm">
         <p className="faint eod-help">
           Type <b>EOD</b> in chat and Talos asks these one at a time. Answer each, or type <b>skip</b>; <b>stop</b> ends it. You see everything on
           one card before anything is saved. Typing <b>EOD:</b> followed by your whole day skips the questions.

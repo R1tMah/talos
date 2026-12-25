@@ -60,8 +60,8 @@ describe("Settings > Chrome add-on folds", () => {
     version = "0.4.0";
     const host = await render();
     expect(folds(host)).toEqual([
-      { title: "What it does", summary: "Fills in the posting you click it on; you save", open: false },
-      { title: "What it doesn’t do", summary: "No background reading, no LinkedIn, never applies", open: false },
+      { title: "What it does", summary: "Fills in a posting; you save it", open: false },
+      { title: "What it doesn’t do", summary: "No background reads, no LinkedIn", open: false },
       { title: "Tokens", summary: "None yet", open: false },
       { title: "Install the add-on", summary: "Installed · version 0.4.0", open: false },
     ]);

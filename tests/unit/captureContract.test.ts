@@ -327,6 +327,8 @@ describe("capture contract: no AI needed except for Chat", () => {
     "app/api/extension/to-apply/route.ts",
     "app/api/extension/undo/route.ts",
     "app/api/extension/resume/route.ts",
+    "app/api/extension-package/route.ts",
+    "app/settings/extension/page.tsx",
     "extension/popup.js",
     "extension/background.js",
   ])("%s reaches no model call", (entry) => {

@@ -1303,6 +1303,11 @@ html.kb-open .tabbar {
   color: var(--danger);
   font-size: var(--t-sm);
   font-weight: 600;
+  transition: clip-path var(--dur) var(--ease);
+}
+
+.swipe-action.dragging {
+  transition: none;
 }
 
 .cell-main {

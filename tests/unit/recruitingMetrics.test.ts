@@ -197,7 +197,7 @@ describe("the cards' rows", () => {
   });
 
   it("show the hand counts above, so every card and group reads one number", () => {
-    expect(value("applications", "total")).toEqual(["7 applications"]);
+    expect(value("applications", "total")).toEqual([7]);
     expect(value("applications", "appliedWeek")).toEqual([2]);
     expect(value("applications", "applied30")).toEqual([5]);
     expect(value("applications", "active")).toEqual([6]);
@@ -205,14 +205,14 @@ describe("the cards' rows", () => {
     expect(rows.applications.filter((r) => r.key === "stages").map((r) => `${r.label}: ${r.value}`)).toEqual([
       "Active, saved: 1", "Active, applied: 1", "Active, assessment: 1", "Active, interview: 1", "Active, offer: 1", "Active, no stage yet: 1",
     ]);
-    expect(value("callbacks", "interviews")).toEqual(["1 interview"]);
-    expect(value("callbacks", "interviewsMonth")).toEqual(["1 interview"]);
-    expect(value("callbacks", "oas")).toEqual(["2 assessments"]);
-    expect(value("callbacks", "recruiter")).toEqual(["1 recruiter screen"]);
-    expect(value("callbacks", "canceledMonth")).toEqual(["1 event"]);
-    expect(value("prep", "week")).toEqual(["2 prep entries"]);
+    expect(value("callbacks", "interviews")).toEqual([1]);
+    expect(value("callbacks", "interviewsMonth")).toEqual([1]);
+    expect(value("callbacks", "oas")).toEqual([2]);
+    expect(value("callbacks", "recruiter")).toEqual([1]);
+    expect(value("callbacks", "canceledMonth")).toEqual([1]);
+    expect(value("prep", "week")).toEqual([2]);
     expect(value("prep", "minutesWeek")).toEqual(["1 h 15 min"]);
-    expect(value("prep", "month")).toEqual(["4 prep entries"]);
+    expect(value("prep", "month")).toEqual([4]);
   });
 
   it("say Failed in the big number when the read failed, and wait quietly elsewhere", () => {

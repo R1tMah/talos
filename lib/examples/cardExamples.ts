@@ -61,7 +61,7 @@ export function cardExamples(today: string): { [C in ExampleCard]: CardExample<C
       value: 3,
       unit: "applications sent",
       rows: {
-        total: { label: "Sent, all time", value: 3, unit: "applications" },
+        total: { label: "Applications sent, all time", value: 3 },
         appliedWeek: { label: "Applied this wk", value: 2 },
         statuses: [
           { label: "Applied", value: 2 },
@@ -81,21 +81,21 @@ export function cardExamples(today: string): { [C in ExampleCard]: CardExample<C
       value: 1,
       unit: "interview held",
       rows: {
-        interviews: { label: "Held, all time", value: 1, unit: "interview" },
-        interviewsMonth: { label: "Held this month", value: 1, unit: "interview" },
-        oas: { label: "Taken, all time", value: 2, unit: "assessments" },
-        recruiter: { label: "Held, all time", value: 1, unit: "recruiter screen" },
-        assessmentsMonth: { label: "Taken this month", value: 1, unit: "assessment" },
-        canceledMonth: { label: "Canceled this month", value: 0, unit: "events" },
+        interviews: { label: "Interviews held, all time", value: 1 },
+        interviewsMonth: { label: "Interviews held this month", value: 1 },
+        oas: { label: "Assessments taken, all time", value: 2 },
+        recruiter: { label: "Recruiter screens, all time", value: 1 },
+        assessmentsMonth: { label: "Assessments this month", value: 1 },
+        canceledMonth: { label: "Canceled this month", value: 0 },
       },
     },
     prep: {
       value: 4,
       unit: "entries this wk",
       rows: {
-        week: { label: "Logged this wk", value: 4, unit: "prep entries" },
+        week: { label: "Prep entries this wk", value: 4 },
         minutesWeek: { label: "Prep time this wk", value: "3 h 15 min" },
-        month: { label: "Logged this month", value: 9, unit: "prep entries" },
+        month: { label: "Prep entries this month", value: 9 },
       },
     },
     leetcode: {

@@ -26,9 +26,6 @@ export const UPDATE_APPLICATION_TOOL = "mcp:update_application_status";
 export const LOG_CALLBACK_TOOL = "mcp:log_callback";
 
 const KINDS = ["OA", "Interview", "Recruiter"] as const;
-// The role saved when the owner names none. Kept for existing connector clients until the owner
-// decides (9G-04, .builder/progress.md); TALOS chat asks instead.
-const DEFAULT_POSITION = "SWE";
 const APP_COLS = "id, company, position, applied_date, status, resume_name, created_at, deleted_at";
 
 const notInText = (what: string, v: string) =>
@@ -75,8 +72,8 @@ const addApplication: ConnectorTool = {
   name: "add_application",
   title: "Add job application",
   description:
-    "Record a job application the owner has already sent ('applied to Stripe for SWE today'). Not for one they plan to send: that's a to-apply reminder. " +
-    "company and position as the owner wrote them (position defaults to SWE when they name none; status defaults to Applied). " +
+    "Record a job application the owner has already sent ('applied to City Hospital for the night nurse role today'). Not for one they plan to send: that's a to-apply reminder. " +
+    "company and position (the role) are both needed, as the owner wrote them: if they didn't name the role, ask them which one; no role is assumed. status defaults to Applied. " +
     "applied_date only when they named a day: turn 'yesterday' into YYYY-MM-DD by the 4am logical day; leave out for today. " +
     "If the company and role are on the to-apply list, that entry is checked off. " +
     "source_text is every message the owner sent about it, exactly as written. Returns saved (with a receipt), needs_input (ask its question; " +
@@ -88,7 +85,7 @@ const addApplication: ConnectorTool = {
     required: ["company", "source_text"],
     properties: {
       company: { type: "string", description: "The company, as the owner wrote it." },
-      position: { type: "string", description: "The role, as the owner wrote it. Leave out if they didn't say (SWE)." },
+      position: { type: "string", description: "Needed: the role, as the owner wrote it. If they didn't say, ask them before calling; called without it, the tool asks which role." },
       applied_date: { type: "string", description: "YYYY-MM-DD, only when the owner named a day. Leave out for today." },
       status: { type: "string", description: "Only if the owner said one: one of their statuses (Applied, OA Stage, Interview, Offer, Rejected to start; they can rename these and add their own, and an unknown one is refused with the list). Defaults to Applied." },
       confirmed: { type: "boolean", description: "True only after the owner said yes to a question this tool asked." },
@@ -103,8 +100,10 @@ const addApplication: ConnectorTool = {
     const company = str(input.company);
     if (!company) return ask("Which company did you apply to?");
     if (!ownWords(company, text)) return notInText("company", company);
-    const position = str(input.position) ?? DEFAULT_POSITION;
-    if (str(input.position) && !ownWords(position, text)) return notInText("position", position);
+    // Kept out of the schema's required list so a client that omits it gets this question, not an error.
+    const position = str(input.position);
+    if (!position) return ask(`Which role did you apply for at ${company}?`);
+    if (!ownWords(position, text)) return notInText("position", position);
     // The capture contract's rules (blank, 300 characters), the same as every other path.
     const capture = normalizeCapture({ employer: company, role: position }, "mcp");
     if (!capture.ok) return refused(`${capture.error} Nothing was saved.`, "bad_input");

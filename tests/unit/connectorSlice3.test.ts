@@ -510,21 +510,43 @@ describe("add_callback_note", () => {
 // ---- Applications --------------------------------------------------------------------------
 
 describe("add_application", () => {
-  it("saves with chat's defaults (SWE, Applied, today) as mcp:add_application, and Undo removes it", async () => {
+  it("saves with chat's defaults (Applied, today) as mcp:add_application, and Undo removes it", async () => {
     const m = model();
-    const r = receipt(await run(m, "add_application", { company: "Ramp", source_text: "just applied to Ramp" }));
-    expect(m.live("applications")).toMatchObject([{ company: "Ramp", position: "SWE", status: "Applied", applied_date: TODAY, resume_name: null }]);
+    const r = receipt(await run(m, "add_application", { company: "Ramp", position: "night nurse", source_text: "just applied to Ramp for the night nurse role" }));
+    expect(m.live("applications")).toMatchObject([{ company: "Ramp", position: "night nurse", status: "Applied", applied_date: TODAY, resume_name: null }]);
     expect(r).toMatchObject({ table: "applications", logical_date: TODAY, applied_date: TODAY, checked_off_reminder: null });
     expect(m.tables.actions[0]).toMatchObject({ id: r.action_id, tool: "mcp:add_application" });
     receipt(await undo(m, String(r.action_id)));
     expect(m.live("applications")).toEqual([]);
   });
 
+  it("no role named: asks which one and writes nothing; the role in the owner's answer then saves, with the same receipt keys", async () => {
+    const m = model();
+    for (const position of [undefined, "", "   "]) {
+      expect(await run(m, "add_application", { company: "Ramp", position, source_text: "just applied to Ramp" }))
+        .toEqual({ status: "needs_input", question: "Which role did you apply for at Ramp?" });
+    }
+    expect(m.writes()).toEqual([]);
+    const o = await run(m, "add_application", { company: "Ramp", position: "Pharmacist", source_text: "just applied to Ramp\nPharmacist" });
+    expect(o.status === "saved" && Object.keys(o.receipt).sort()).toEqual([
+      "action_id", "applied_date", "checked_off_reminder", "closed_reminders", "company", "logical_date", "position", "possible_duplicate_of", "row_id", "status", "summary", "table",
+    ]);
+    expect(m.live("applications")).toMatchObject([{ company: "Ramp", position: "Pharmacist", status: "Applied" }]);
+  });
+
+  it("the schema keeps its arguments and leaves position optional for old clients, and assumes no profession", () => {
+    const t = CONNECTOR_TOOLS.find((x) => x.name === "add_application")!;
+    const schema = t.inputSchema as { required: string[]; properties: Record<string, unknown> };
+    expect(schema.required).toEqual(["company", "source_text"]);
+    expect(Object.keys(schema.properties)).toEqual(["company", "position", "applied_date", "status", "confirmed", "confirm_token", "source_text"]);
+    expect(JSON.stringify([t.description, schema])).not.toMatch(/\bSWE\b|defaults? to SWE/);
+  });
+
   it("a company, role or status not in the owner's words is refused, and nothing is written", async () => {
     const m = model();
     const text = "applied to Ramp for backend";
     for (const input of [
-      { company: "Stripe" }, { company: "Ramp", position: "Frontend" }, { company: "Ramp", status: "Ghosted" },
+      { company: "Stripe", position: "backend" }, { company: "Ramp", position: "Frontend" }, { company: "Ramp", position: "backend", status: "Ghosted" },
     ]) expect(await run(m, "add_application", { ...input, source_text: text })).toMatchObject({ status: "refused", code: "not_in_source_text" });
     expect(m.writes()).toEqual([]);
     // A known status in the owner's word is mapped the way chat maps it.
@@ -535,13 +557,13 @@ describe("add_application", () => {
   it("finding 2: a standard status the owner didn't say is refused too (Offer for 'rejected me')", async () => {
     const m = model({ applications: [stripeApp] });
     expect(await run(m, "update_application_status", { company: "Stripe", status: "Offer", source_text: "Stripe rejected me" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
-    expect(await run(m, "add_application", { company: "Ramp", status: "Rejected", source_text: "applied to Ramp" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
+    expect(await run(m, "add_application", { company: "Ramp", position: "SWE", status: "Rejected", source_text: "applied to Ramp for SWE" })).toMatchObject({ status: "refused", code: "not_in_source_text" });
     expect(m.writes()).toEqual([]);
   });
 
   it("checks off the matching to-apply entry, as chat does", async () => {
     const m = model({ application_reminders: [{ id: uuid(11), company: "Figma", position: "SWE", noted_date: "2026-11-20", application_id: null, created_at: "x", deleted_at: null }] });
-    const r = receipt(await run(m, "add_application", { company: "figma", source_text: "applied to figma" }));
+    const r = receipt(await run(m, "add_application", { company: "figma", position: "SWE", source_text: "applied to figma for SWE" }));
     expect(m.rpcs.map((x) => x.fn)).toEqual(["apply_application_reminder"]);
     expect(r.checked_off_reminder).toBe(uuid(11));
     expect(r.summary).toContain("Checked off");
@@ -550,10 +572,10 @@ describe("add_application", () => {
 
   it("the same role on the same day asks first; confirmed saves a second one", async () => {
     const m = model({ applications: [{ ...stripeApp, position: "SWE", applied_date: TODAY }] });
-    const o = await run(m, "add_application", { company: "Stripe", source_text: "applied to Stripe" });
+    const o = await run(m, "add_application", { company: "Stripe", position: "SWE", source_text: "applied to Stripe for SWE" });
     expect(o).toMatchObject({ status: "needs_input" });
     expect(m.writes()).toEqual([]);
-    receipt(await run(m, "add_application", { company: "Stripe", ...yes(o), source_text: "applied to Stripe" }));
+    receipt(await run(m, "add_application", { company: "Stripe", position: "SWE", ...yes(o), source_text: "applied to Stripe for SWE" }));
     expect(m.live("applications")).toHaveLength(2);
   });
 
@@ -574,17 +596,17 @@ describe("add_application", () => {
   it("9G-04: an employer or role over the contract's 300 characters is refused, nothing saved", async () => {
     const m = model();
     const long = "A".repeat(301);
-    expect(await run(m, "add_application", { company: long, source_text: `applied to ${long}` })).toMatchObject({ status: "refused", code: "bad_input" });
+    expect(await run(m, "add_application", { company: long, position: "SWE", source_text: `applied to ${long} for SWE` })).toMatchObject({ status: "refused", code: "bad_input" });
     expect(m.writes()).toEqual([]);
   });
 
   it("applied_date: a past day within a year is echoed in the receipt; a future or bad one is refused", async () => {
     const m = model();
     // Nov 30 2026 is a Monday: Friday is Nov 27, echoed with its weekday so a wrong day shows.
-    const r = receipt(await run(m, "add_application", { company: "Ramp", applied_date: "2026-11-27", source_text: "applied to Ramp on friday" }));
+    const r = receipt(await run(m, "add_application", { company: "Ramp", position: "SWE", applied_date: "2026-11-27", source_text: "applied to Ramp for SWE on friday" }));
     expect(r.summary).toContain("Fri Nov 27");
     for (const d of ["2026-12-01", "2025-11-01", "2026-02-30", "friday"]) {
-      expect(await run(m, "add_application", { company: "Ramp", applied_date: d, source_text: "applied to Ramp" })).toMatchObject({ status: "refused" });
+      expect(await run(m, "add_application", { company: "Ramp", position: "SWE", applied_date: d, source_text: "applied to Ramp for SWE" })).toMatchObject({ status: "refused" });
     }
   });
 });
@@ -871,10 +893,10 @@ describe("review round 2 fixes", () => {
 
   it("finding 2: a written-out date the passed date doesn't match is asked", async () => {
     const m = model();
-    expect(await run(m, "add_application", { company: "Ramp", applied_date: "2026-11-28", source_text: "I applied to Ramp on 2026-11-27" })).toMatchObject({ status: "needs_input" });
+    expect(await run(m, "add_application", { company: "Ramp", position: "SWE", applied_date: "2026-11-28", source_text: "I applied to Ramp for SWE on 2026-11-27" })).toMatchObject({ status: "needs_input" });
     expect(await run(m, "log_callback", { company: "Ramp", kind: "Interview", date: "2026-12-05", source_text: "Ramp onsite Dec 4" })).toMatchObject({ status: "needs_input" });
     expect(m.writes()).toEqual([]);
-    receipt(await run(m, "add_application", { company: "Ramp", applied_date: "2026-11-27", source_text: "I applied to Ramp on 2026-11-27" }));
+    receipt(await run(m, "add_application", { company: "Ramp", position: "SWE", applied_date: "2026-11-27", source_text: "I applied to Ramp for SWE on 2026-11-27" }));
     receipt(await run(m, "log_callback", { company: "Ramp", kind: "Interview", date: "2026-12-04", source_text: "Ramp onsite December 4th" }));
   });
 
@@ -953,7 +975,7 @@ describe("review round 3 fixes", () => {
 
   it("finding 2: a written date is checked when the date is left out, and its year counts", async () => {
     const m = model();
-    expect(await run(m, "add_application", { company: "Ramp", source_text: "I applied to Ramp on 2026-11-27" })).toMatchObject({ status: "needs_input" });
+    expect(await run(m, "add_application", { company: "Ramp", position: "SWE", source_text: "I applied to Ramp for SWE on 2026-11-27" })).toMatchObject({ status: "needs_input" });
     expect(await run(m, "log_callback", { company: "Ramp", kind: "OA", date: "2027-11-15", source_text: "My Ramp OA was on 2026-11-15" })).toMatchObject({ status: "needs_input" });
     expect(await run(m, "log_callback", { company: "Ramp", kind: "OA", date: "2026-12-15", source_text: "Ramp OA on 2025-12-15" })).toMatchObject({ status: "needs_input" });
     expect(m.writes()).toEqual([]);
@@ -963,10 +985,10 @@ describe("review round 3 fixes", () => {
   it("finding 16: every same-role entry the save closes is asked about and named in the receipt", async () => {
     const rem = { id: uuid(80), company: "Stripe", position: "SWE", noted_date: "2026-11-20", application_id: null, created_at: "x", deleted_at: null };
     const m = model({ application_reminders: [rem, { ...rem, id: uuid(81), noted_date: "2026-11-25" }] });
-    const o = await run(m, "add_application", { company: "Stripe", source_text: "applied to Stripe" });
+    const o = await run(m, "add_application", { company: "Stripe", position: "SWE", source_text: "applied to Stripe for SWE" });
     expect(o).toMatchObject({ status: "needs_input" });
     expect(m.writes()).toEqual([]);
-    const r = receipt(await run(m, "add_application", { company: "Stripe", ...yes(o), source_text: "applied to Stripe" }));
+    const r = receipt(await run(m, "add_application", { company: "Stripe", position: "SWE", ...yes(o), source_text: "applied to Stripe for SWE" }));
     expect(r.closed_reminders).toEqual([uuid(80), uuid(81)]);
   });
 
@@ -1015,7 +1037,7 @@ describe("review round 4 fixes", () => {
   it("finding 20: the question promises no job description move", async () => {
     const rem = { id: uuid(90), company: "Stripe", position: "SWE", noted_date: "2026-11-20", application_id: null, created_at: "x", deleted_at: null };
     const m = model({ application_reminders: [rem, { ...rem, id: uuid(91) }] });
-    const o = await run(m, "add_application", { company: "Stripe", source_text: "applied to Stripe" });
+    const o = await run(m, "add_application", { company: "Stripe", position: "SWE", source_text: "applied to Stripe for SWE" });
     expect(o.status).toBe("needs_input");
     if (o.status === "needs_input") expect(o.question).not.toContain("job description");
   });
@@ -1068,7 +1090,7 @@ describe("confirm tokens", () => {
 
   it("add_application: a yes covers only the To apply entries its question listed", async () => {
     const m = model({ application_reminders: [rem, { ...rem, id: uuid(91), noted_date: "2026-11-25" }] });
-    const input = { company: "Stripe", source_text: "applied to Stripe" };
+    const input = { company: "Stripe", position: "SWE", source_text: "applied to Stripe for SWE" };
     const o = await run(m, "add_application", input);
     expect(o).toMatchObject({ status: "needs_input" });
     // Meanwhile the second entry is replaced by another one, worded the same: the question's text is
@@ -1086,7 +1108,7 @@ describe("confirm tokens", () => {
 
   it("add_application: confirmed true without the token asks again and writes nothing", async () => {
     const m = model({ applications: [{ ...stripeApp, position: "SWE", applied_date: TODAY }] });
-    const o = await run(m, "add_application", { company: "Stripe", confirmed: true, source_text: "applied to Stripe" });
+    const o = await run(m, "add_application", { company: "Stripe", position: "SWE", confirmed: true, source_text: "applied to Stripe for SWE" });
     expect(o.status === "needs_input" && o.question).toMatch(/^A yes needs the confirm_token/);
     expect(m.writes()).toEqual([]);
   });
@@ -1116,7 +1138,7 @@ describe("follow-ups review round 1", () => {
   it("F2 add_application: the question names the entry it checks off, and a yes doesn't cover a replacement of it", async () => {
     const rem = { id: uuid(110), company: "Stripe", position: "SWE", noted_date: "2026-11-20", application_id: null, created_at: "x", deleted_at: null };
     const m = model({ applications: [{ ...stripeApp, position: "SWE", applied_date: TODAY }], application_reminders: [rem] });
-    const input = { company: "Stripe", source_text: "applied to Stripe" };
+    const input = { company: "Stripe", position: "SWE", source_text: "applied to Stripe for SWE" };
     const o = await run(m, "add_application", input);
     expect(o.status === "needs_input" && o.question).toContain('It checks off "apply to Stripe SWE" on the to-apply list.');
     // The entry is replaced by another worded the same: the question reads the same, the entry isn't.
@@ -1197,7 +1219,7 @@ describe("application statuses the owner made (connector)", () => {
       expect(o).toMatchObject({ status: "refused", code: "bad_input" });
       expect(o.status === "refused" && o.reason).toContain("Submitted, OA Stage, Interview, Declined, Ghosted");
     }
-    expect(await run(m, "add_application", { company: "Ramp", status: "withdrawn", source_text: "applied to Ramp, withdrawn" })).toMatchObject({ status: "refused", code: "bad_input" });
+    expect(await run(m, "add_application", { company: "Ramp", position: "SWE", status: "withdrawn", source_text: "applied to Ramp for SWE, withdrawn" })).toMatchObject({ status: "refused", code: "bad_input" });
     expect(m.writes()).toEqual([]);
   });
 
@@ -1213,11 +1235,11 @@ describe("application statuses the owner made (connector)", () => {
       application_statuses: statuses(),
       application_reminders: [{ id: uuid(11), company: "Figma", position: "SWE", noted_date: "2026-11-20", application_id: null, created_at: "x", deleted_at: null }],
     });
-    const r = receipt(await run(m, "add_application", { company: "figma", source_text: "applied to figma" }));
+    const r = receipt(await run(m, "add_application", { company: "figma", position: "SWE", source_text: "applied to figma for SWE" }));
     expect(m.rpcs.map((x) => x.fn)).toEqual(["apply_application_reminder"]);
     expect(r.checked_off_reminder).toBe(uuid(11));
     const n = model({ application_statuses: statuses() });
-    receipt(await run(n, "add_application", { company: "Ramp", source_text: "applied to Ramp" }));
+    receipt(await run(n, "add_application", { company: "Ramp", position: "SWE", source_text: "applied to Ramp for SWE" }));
     expect(n.live("applications")[0]).toMatchObject({ status: "Submitted" });
   });
 });

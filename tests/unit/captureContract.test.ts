@@ -420,6 +420,17 @@ describe("capture contract: Chat, MCP and the inbox save the same job (9G-04)", 
     for (const saved of [await chatSaved(p), await mcpSaved(p), inboxSaved(p)]) expect({ company: saved.company, position: saved.position }).toEqual({ company, position });
   });
 
+  it.each(["tech", "nonTech"] as const)("a %s job told without its role: Chat and MCP both ask for it, assume no profession, and write nothing", async (k) => {
+    const p = POSTINGS[k];
+    const f = dbWith();
+    const check = await TOOLS.add_application.check!({ company: p.employer, position: null, applied_days_ago: 0, status: null, confidence: 0.95 }, ctxFor(`applied to ${p.employer}`, f.db));
+    expect(check).toMatchObject({ status: "missing", resolved: { position: null } });
+    const g = dbWith();
+    const out = await mcpAdd.run(g.db as never, { company: p.employer, source_text: `I applied to ${p.employer} today` }, { now: NOW });
+    expect(out).toEqual({ status: "needs_input", question: `Which role did you apply for at ${p.employer}?` });
+    expect([...f.writes(), ...g.writes()]).toEqual([]);
+  });
+
   it("every path refuses what the normalizer refuses, in the same words, and writes nothing", async () => {
     const long: Posting = { ...POSTINGS.nonTech, employer: "H".repeat(301) };
     const words = "Organization must be 300 characters or fewer.";

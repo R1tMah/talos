@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Disclosure } from "@/components/Disclosure";
+import { IconSliders } from "@/components/Icons";
 import { ScreenHeader } from "@/components/ui";
 import { useIsOwner } from "@/lib/useIsOwner";
 import { callCost, fmtUsd, type UsageRow } from "@/lib/apiUsage";
@@ -140,12 +142,17 @@ export default function UsersPage() {
       <ScreenHeader title="Users" back="/settings/app" />
 
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: "0 var(--s-4)" }}>
-        Everyone with a TALOS account. Claude API cost is the last {DAYS} days, rough. Each user but you has a daily and a
-        monthly Claude cap ($2 and $20 unless you change them); over one, Claude features refuse them until it resets.
-        The AI switch turns off every Claude feature for a user: chat answers from its rules alone (Quick log), and nothing they write is sent to Anthropic. People can also switch their own in Settings &gt; AI, and this shows their choice. Revoke tokens signs a user out of the
-        connector and the Chrome extension and leaves the app working. Disable also pauses the account: paid features refuse it
-        at once and it can&rsquo;t sign in. Re-enable undoes that.
+        Everyone with a TALOS account. Claude API cost is the last {DAYS} days, rough.
       </p>
+
+      <Disclosure icon={<IconSliders size={18} />} title="What these controls do" summary="Default caps $2 a day, $20 a month">
+        <ul className="about-section" style={{ margin: 0, paddingLeft: "var(--s-5)" }}>
+          <li>Each user but you has a daily and a monthly Claude cap ($2 and $20 unless you change them); over one, Claude features refuse them until it resets.</li>
+          <li>The AI switch turns off every Claude feature for a user: chat answers from its rules alone (Quick log), and nothing they write is sent to Anthropic. People can also switch their own in Settings &gt; AI, and this shows their choice.</li>
+          <li>Revoke tokens signs a user out of the connector and the Chrome extension and leaves the app working.</li>
+          <li>Disable also pauses the account: paid features refuse it at once and it can&rsquo;t sign in. Re-enable undoes that.</li>
+        </ul>
+      </Disclosure>
 
       {notice && (
         <p role={notice.ok ? "status" : "alert"} style={{ color: notice.ok ? "var(--text-2)" : "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>

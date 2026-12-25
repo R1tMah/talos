@@ -4,8 +4,10 @@ import { LoadFailed } from "@/components/LoadFailed";
 import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { useMemo, useState } from "react";
 import { DataTable } from "@/components/DataTable";
+import { Disclosure } from "@/components/Disclosure";
 import { ExportButton } from "@/components/ExportButton";
 import { FormSheet, type Field } from "@/components/FormSheet";
+import { IconBarChart } from "@/components/Icons";
 import { PageSkeleton } from "@/components/Skeleton";
 import { SummaryStrip } from "@/components/StatCard";
 import { Fab, ScreenHeader, SectionTitle, Segmented, Tag } from "@/components/ui";
@@ -174,23 +176,20 @@ export function LeetCodeScreen({ back = "/tabs" }: { back?: string }) {
         )}
       </div>
 
-      <SectionTitle>Breakdown</SectionTitle>
-      <Segmented
-        options={[
-          { value: "week", label: "This week" },
-          { value: "all", label: "All time" },
-        ]}
-        value={range}
-        onChange={setRange}
-      />
-      <div className="card pad" style={{ display: "grid", gap: "var(--s-3)" }}>
-        <div className="muted num" style={{ fontSize: "var(--t-sm)" }}>
-          {one(counts, "attempts")} attempts · {one(counts, "problems")} problems · {one(counts, "days")} days
-        </div>
+      <Disclosure icon={<IconBarChart size={18} />} title="Breakdown" label="Breakdown"
+        summary={`${range === "week" ? "This week" : "All time"} · ${one(counts, "attempts")} attempts · ${one(counts, "problems")} problems · ${one(counts, "days")} days`}>
+        <Segmented
+          options={[
+            { value: "week", label: "This week" },
+            { value: "all", label: "All time" },
+          ]}
+          value={range}
+          onChange={setRange}
+        />
         <CountLine label="Difficulty" counts={counts.difficulty} order={[...DIFFICULTIES, "unknown"]} />
         <CountLine label="Result" counts={counts.result} order={[...RESULTS, "unstated"]} />
         <CountLine label="Topic" counts={counts.topic} />
-      </div>
+      </Disclosure>
 
       <SectionTitle
         right={

@@ -34,12 +34,14 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
  */
 export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null; shown: (k: TabKey) => boolean; chessKey: string | undefined | null }) {
   // Every card reads Supabase through one round of queries (lib/homeStats.ts).
-  const { data: stats, failed, fresh: statsFresh } = useHomeStats();
+  const { data: stats, failed, fresh: statsFresh, reload: reloadStats, recruitingFailed } = useHomeStats();
   const w = stats?.weight;
   const n = stats?.nutrition;
   const { list: statusList } = useOwnerList("status");
   const pending = failed ? "Failed" : "–";
-  const recruiting = recruitingCardRows(stats, statusList, pending);
+  // The recruiting read fails on its own (lib/homeStats.ts): only its cards say so.
+  const recruitingPending = recruitingFailed ? "Failed" : pending;
+  const recruiting = recruitingCardRows(stats, statusList, recruitingPending);
   const runs = stats?.runs;
   const liftoff = useLiftsSummary(weekStart(logicalToday()));
   const longTerm = useLongTermReminders(owner === true);
@@ -171,7 +173,7 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
 
 
   return {
-    rowsByCard, stats, failed, statsFresh, pending, liftoff, longTerm, letters, lettersRead, learning, due,
+    rowsByCard, stats, failed, statsFresh, reloadStats, recruitingFailed, pending, recruitingPending, liftoff, longTerm, letters, lettersRead, learning, due,
     recs, recPending, recDone, chess, chessToday, mocks, graded, customJournals, customJournalRows, journalsFailed, journals,
   };
 }

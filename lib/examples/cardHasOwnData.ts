@@ -13,6 +13,9 @@ export function cardHasOwnData(card: ExampleCard | "custom-journal", r: Reads, j
   const s = r.stats;
   const fromStats = (has: (st: NonNullable<Reads["stats"]>) => boolean) => (r.failed ? true : s ? has(s) : null);
   const fromRows = (read: { rows: unknown[] | null; failed: boolean }) => (read.failed ? true : read.rows ? read.rows.length > 0 : null);
+  // A failed recruiting read counts as data too, for the same reason.
+  const fromRecruiting = (has: (st: NonNullable<Reads["stats"]>, rc: NonNullable<NonNullable<Reads["stats"]>["recruiting"]>) => boolean) =>
+    fromStats((st) => (st.recruiting ? has(st, st.recruiting) : true));
   const letters = r.lettersRead === "failed" ? true : null;
   switch (card) {
     case "weight": return fromStats((st) => st.weight.latest != null);
@@ -21,9 +24,9 @@ export function cardHasOwnData(card: ExampleCard | "custom-journal", r: Reads, j
     case "meals": return fromStats((st) => st.nutrition.meals > 0);
     case "foods": return fromStats((st) => st.nutrition.foods > 0);
     case "runs": return fromStats((st) => st.runs.last != null);
-    case "applications": return fromStats((st) => st.recruiting.active.total > 0 || st.applications.total > 0);
-    case "callbacks": return fromStats((st) => st.recruiting.eventsLogged > 0);
-    case "prep": return fromStats((st) => !st.recruiting.prep || st.recruiting.prep.month.entries > 0 || st.recruiting.prep.week.entries > 0);
+    case "applications": return fromRecruiting((st, rc) => rc.active.total > 0 || (st.applications?.total ?? 0) > 0);
+    case "callbacks": return fromRecruiting((_, rc) => rc.eventsLogged > 0);
+    case "prep": return fromRecruiting((_, rc) => !rc.prep || rc.prep.month.entries > 0 || rc.prep.week.entries > 0);
     case "leetcode": return fromStats((st) => st.leetcode.total > 0 || st.leetcode.redo > 0);
     case "sysdesign": return fromStats((st) => st.notes.sysdesign.n > 0);
     case "aiassisted": return fromStats((st) => st.notes.aiassisted.n > 0);

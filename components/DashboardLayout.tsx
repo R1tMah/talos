@@ -40,7 +40,7 @@ type Sheet = { group?: TrackerGroup; members: string[] } | { stats: string };
  * one step further in, behind More options (simpleCardMenu), and a group's ⋯ menu can take one
  * tracker out without the group sheet.
  */
-export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed, reloadGroups, customJournalIds, groupCardData, seed, fresh, ready, titleOf, archiveTabOf, renderHidden, hosted }: {
+export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed, reloadGroups, customJournalIds, groupCardData, seed, fresh, ready, titleOf, archiveTabOf, renderHidden, notice, hosted }: {
   dash: DashboardDraftState;
   daily: ReactNode[];
   occasional: ReactNode[];
@@ -62,6 +62,8 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
   archiveTabOf: (card: string) => { tab: string; label: string } | null;
   /** Archived trackers; while editing, each can go back to either section. */
   renderHidden: (menuOf: (tab: string) => CardMenuItem[], editing: boolean) => ReactNode;
+  /** A failed stats read, said in words with Retry. */
+  notice?: ReactNode;
   hosted?: { start?: (saved: DashboardDraft) => DashboardDraft };
 }) {
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -172,6 +174,7 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
   return (
     <GroupCardDataContext.Provider value={groupCardData}>
       {groupsFailed && !dash.orderFailed && <div role="alert">Couldn’t load your groups, so grouped cards show on their own. <button className="btn" onClick={() => window.location.reload()}>Retry</button></div>}
+      {notice}
       {dash.orderFailed ? (
         <div role="alert">Couldn’t load your dashboard order. <button className="btn" onClick={() => window.location.reload()}>Retry</button></div>
       ) : draft ? (

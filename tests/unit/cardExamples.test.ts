@@ -71,7 +71,7 @@ describe("which cards show an example", () => {
   });
 
   it("recruiting cards: an example only while nothing is logged, and none for Preparation without its log", () => {
-    const rec = emptyStats.recruiting;
+    const rec = emptyStats.recruiting!;
     expect(exampleOf("applications", reads(), TODAY)?.rows.map((r) => r.key)).toContain("appliedWeek");
     expect(exampleOf("callbacks", reads(), TODAY)?.value).toBe(1);
     expect(exampleOf("prep", reads(), TODAY)?.value).toBe(4);
@@ -84,6 +84,10 @@ describe("which cards show an example", () => {
   it("none while loading, or when a read failed (it says Failed instead)", () => {
     expect(exampleOf("weight", reads({ stats: null }), TODAY)).toBeNull();
     expect(exampleOf("weight", reads({ stats: null, failed: true }), TODAY)).toBeNull();
+    // Only the recruiting read failed: its cards say Failed, the rest still get examples.
+    const recruitingFailed = reads({ stats: { ...emptyStats, applications: null, recruiting: null } });
+    for (const card of ["applications", "callbacks", "prep"]) expect(exampleOf(card, recruitingFailed, TODAY)).toBeNull();
+    expect(exampleOf("weight", recruitingFailed, TODAY)).not.toBeNull();
     expect(exampleOf("learning", reads({ learning: { rows: null, failed: false } as unknown as Reads["learning"] }), TODAY)).toBeNull();
   });
 

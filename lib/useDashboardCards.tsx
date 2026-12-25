@@ -50,7 +50,7 @@ export function useDashboardCards() {
   const shown = (k: TabKey) => !!archived && tabShown(k, archived, owner);
   const reads = useCardRows({ owner, shown, chessKey });
   const {
-    rowsByCard: ownRows, stats, failed: statsFailed, statsFresh, pending, liftoff, longTerm, letters, lettersRead, learning, due,
+    rowsByCard: ownRows, stats, failed: statsFailed, statsFresh, reloadStats, recruitingFailed, pending, recruitingPending, liftoff, longTerm, letters, lettersRead, learning, due,
     recs, recPending, recDone, chess, chessToday, mocks, graded, customJournals, customJournalRows, journalsFailed, journals,
   } = reads;
   // Onboarding's examples stand in for an empty card's numbers, for display only (lib/examples).
@@ -129,13 +129,13 @@ export function useDashboardCards() {
     cardShown("meals") && card("meals", n ? n.meals : pending, { unit: n ? plural(n.meals, "meal", "meals") : undefined }),
     cardShown("foods") && card("foods", n ? n.foods : pending, { unit: n ? plural(n.foods, "food", "foods") : undefined }),
     cardShown("runs") && card("runs", runs ? runs.miles : pending, { unit: runs ? "mi this wk" : undefined }),
-    cardShown("applications") && card("applications", ap ? ap.total : pending, { unit: ap ? `${plural(ap.total, "application", "applications")} sent` : undefined }),
-    cardShown("callbacks") && card("callbacks", rc ? rc.held.allTime.interviews : pending, { unit: rc ? `${plural(rc.held.allTime.interviews, "interview", "interviews")} held` : undefined }),
+    cardShown("applications") && card("applications", ap ? ap.total : recruitingPending, { unit: ap ? `${plural(ap.total, "application", "applications")} sent` : undefined }),
+    cardShown("callbacks") && card("callbacks", rc ? rc.held.allTime.interviews : recruitingPending, { unit: rc ? `${plural(rc.held.allTime.interviews, "interview", "interviews")} held` : undefined }),
     cardShown("leetcode") && card("leetcode", stats ? stats.leetcode.week : pending, { unit: stats ? "this wk" : undefined, accent: true }),
     cardShown("sysdesign") && card("sysdesign", stats ? stats.notes.sysdesign.n : pending, { unit: mockUnit(stats ? stats.notes.sysdesign.n : pending) }),
     cardShown("aiassisted") && card("aiassisted", stats ? stats.notes.aiassisted.n : pending, { unit: mockUnit(stats ? stats.notes.aiassisted.n : pending) }),
     cardShown("behavioral") && card("behavioral", mocks.rows ? (graded ? graded.avg! : "–") : mocks.failed ? "Failed" : "–", { unit: graded ? "/10 last" : undefined }),
-    cardShown("prep") && card("prep", rc?.prep ? rc.prep.week.entries : rc ? undefined : pending, { unit: rc?.prep ? `${plural(rc.prep.week.entries, "entry", "entries")} this wk` : undefined }),
+    cardShown("prep") && card("prep", rc?.prep ? rc.prep.week.entries : rc ? undefined : recruitingPending, { unit: rc?.prep ? `${plural(rc.prep.week.entries, "entry", "entries")} this wk` : undefined }),
     ...(["contacts", "resume"] as const).map((id) => cardShown(id) && card(id, undefined)),
     cardShown("personal") && card("personal", allNotes, { unit: noteUnit(allNotes) }),
     ...customJournalCards,
@@ -226,6 +226,12 @@ export function useDashboardCards() {
         return t ? { tab: t.key, label: t.label } : null;
       },
       renderHidden: renderHiddenTrackers,
+      // A card is a link, so its Retry can't sit inside it: one line above the cards says what failed.
+      notice: statsFailed
+        ? <LoadFailed message="Couldn’t refresh your Home numbers." onRetry={() => void reloadStats()} />
+        : recruitingFailed
+          ? <LoadFailed message="Couldn’t load Applications, Callbacks and Preparation." onRetry={() => void reloadStats()} />
+          : null,
     },
   };
 }

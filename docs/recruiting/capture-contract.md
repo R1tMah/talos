@@ -68,7 +68,7 @@ A capture may name **the exact library version** meant for the job
 | CSV | `employer`, `role`, `url` | `import_applications` |
 | Extension capture | `employer`, `role`, `url`, `description`, `location`, `employmentType` (from 0.4.0) | `extension_*` + `set_opportunity_details` (tool `extension`) |
 | Chat | `employer`, `role` (Chat asks for a role not named; no default) | `save_application` / `apply_application_reminder` / `add_application_reminder` |
-| MCP | `employer`, `role` (a role not named is still "SWE" until the owner decides; see 9G-04 notes) | `save_application` / `apply_application_reminder` |
+| MCP | `employer`, `role` (a role not named is asked for, as in Chat; no default since the owner's 2026-12-25 decision) | `save_application` / `apply_application_reminder` |
 | Inbox | `employer`, `role` (from the email, checked to appear in it; editable before Yes) | `apply_inbox_update` after a tap |
 
 ## 2. Normalization
@@ -195,7 +195,7 @@ current code but is no longer called by the app.
 |---|---|
 | **9G-01/03/07** (this) | §§1–8, `lib/capture/**`, the manual, CSV and extension paths' use of it, extension extraction, the contract tests |
 | **9G-02** | Extension setup from Recruiting/Settings; link capture and manual entry polish without integrations |
-| **9G-04** | Chat and inbox through `normalizeCapture` + `findCaptureDuplicates`, their review screens, removing the "SWE" role default (needs owner's say for MCP), neutral inbox query |
+| **9G-04** | Chat and inbox through `normalizeCapture` + `findCaptureDuplicates`, their review screens, removing the "SWE" role default (MCP too, after the owner's decision), neutral inbox query |
 | **9G-05** | §1.1 `documentRef`, §6.1 the extension's resume hand-off, the library's Use for jobs |
 | **9G-06** | No-AI mode, budgets, scoped tokens, RLS across all of the above |
 
@@ -264,6 +264,10 @@ No contract rule changed; the link path and setup got their own surfaces.
 - MCP (`lib/connector/recruiting.ts`): `add_application` through the normalizer (a 301-character
   name is `refused`/`bad_input`) and the finder (same employer and role on any day asks, was
   same-day only); receipt adds `possible_duplicate_of`. Names, arguments and other keys unchanged.
+  Since the owner's decision (2026-12-25), a missing or blank `position` returns `needs_input`
+  ("Which role did you apply for at …?") and writes nothing; `DEFAULT_POSITION` is gone. `position`
+  stays out of the schema's `required` list so older clients that omit it get the question, not an
+  error; its description says it is needed.
 - Inbox: neutral Gmail query and classifier wording (`lib/inbox.ts`, `lib/agent/inbox.ts`; no
   vendor names, "assessment"), a `sure` flag (unsure → no proposal), `MODEL` in its own file so
   the inbox reaches no chat code; `scanInbox` needs `opted_in_at`; Google disconnect turns the scan

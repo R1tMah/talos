@@ -101,7 +101,8 @@ source_text* }`, `log_callback { … }`. Values must appear in `source_text` (ow
 SQL writes as chat, `p_tool='mcp:<tool>'`; `undo_last` reverts. Duplicates: same company+role on
 the same day → `needs_input` with a confirm token; open to-apply rows closed by the save are named
 in the question. No link/description. AI: none server-side (the caller is the user's own Claude).
-**Profession**: position defaults to "SWE"; description text says "SWE".
+**Profession**: position defaults to "SWE"; description text says "SWE". *(Since removed: a role
+not named is asked for, owner's decision 2026-12-25.)*
 
 ### 1.9 Inbox scan (Gmail)
 
@@ -122,7 +123,7 @@ are the starting names ('OA Stage', …), mapped to the user's live names on app
 | Question | Manual | CSV | Extension | Chat / MCP | Inbox |
 |---|---|---|---|---|---|
 | Creates to-apply? | yes (default) | never | yes | chat `plan_application` only | never |
-| Employer/role required | both | both | both | company; role defaults to "SWE" | company; role 'Unknown role' |
+| Employer/role required | both | both | both | company; role asked for (was "SWE") | company; role 'Unknown role' |
 | Name length limit | none | none | 300 | none | 80/120 (labels) |
 | Link accepted | bare host → https | must start http(s) | must start http(s) | not taken | not taken |
 | Description | optional | not taken | page text/selection | not taken | not taken |
@@ -163,7 +164,8 @@ verbatim everywhere they are taken.
 
 ## 4. Profession assumptions
 
-- Chat and MCP default a missing role to "SWE"; tool descriptions and examples are tech companies.
+- ~~Chat and MCP default a missing role to "SWE"~~: both now ask for the role (Chat in 9G-04, MCP
+  after the owner's 2026-12-25 decision). Tool descriptions and examples were tech companies.
 - Inbox query names HackerRank, CodeSignal, HireVue; the `oa_invite` kind and 'OA Stage'.
 - CSV placeholder `Software Engineer`.
 - Extension extraction itself is neutral (JSON-LD and title shapes), but only reads two fields:

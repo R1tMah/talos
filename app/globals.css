@@ -1495,6 +1495,26 @@ html.kb-open .tabbar {
   cursor: pointer;
 }
 
+/* Callbacks' "Add debrief", beside Add: a labelled pill, since an icon alone wouldn't say which add it is. */
+.fab-debrief {
+  right: calc(max(var(--gutter), calc(50vw - 280px + var(--gutter))) + 56px + var(--s-3));
+  width: auto;
+  padding: 0 var(--s-4);
+  background: var(--surface-3);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* "Add debrief" inside a list row: a quiet link, tappable without opening the row. */
+.add-debrief {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+  padding: var(--s-1) 0;
+}
+
 .label-scan-head {
   display: flex;
   align-items: center;
@@ -2927,6 +2947,26 @@ html.kb-open .composer {
   padding: var(--s-2) var(--gutter) 0;
   font-size: var(--t-sm);
   color: var(--text-3);
+}
+
+.editor-fields {
+  max-width: 560px;
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--s-3) var(--gutter) 0;
+}
+
+/* The few things a new callback needs, two to a row at 375px, one line on a wide screen. */
+.debrief-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--s-2) var(--s-3);
+}
+
+.debrief-problem {
+  margin: var(--s-2) 0 0;
+  color: var(--danger);
+  font-size: var(--t-sm);
 }
 
 .editor-title {
@@ -5274,6 +5314,11 @@ button.cal-day:active {
 
 /* The writer and the reader: the .editor overlay, kept above the iOS keyboard. */
 html.kb-open .letter-writer {
+  bottom: var(--kb);
+}
+
+/* The debrief editors end above the iOS keyboard, so the notes aren't typed behind it. */
+html.kb-open .debrief-editor {
   bottom: var(--kb);
 }
 

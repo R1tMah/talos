@@ -1,11 +1,15 @@
 "use client";
 
 import { useCallback } from "react";
+import { Disclosure } from "@/components/Disclosure";
+import { IconBarChart } from "@/components/Icons";
 import { LoadFailed } from "@/components/LoadFailed";
 import { PeriodPicker } from "@/components/PeriodPicker";
 import { useDocumentLoad } from "@/lib/documents/useDocumentLoad";
 import { loadPeriodMetrics } from "@/lib/prep/loadPeriodMetrics";
 import { eventOutcomeSummary } from "@/lib/interviews/eventOutcomeSummary";
+import { effortWords } from "@/lib/prep/effortWords";
+import { periodFoldSummary } from "@/lib/periodFolds/periodFoldSummary";
 import type { SpecialistModule } from "@/lib/prep/PeriodMetrics";
 import { useMetricPeriod } from "@/lib/prep/useMetricPeriod";
 import { PrepEffortGroup } from "./PrepEffortGroup";
@@ -14,7 +18,8 @@ import s from "./prep.module.css";
 /**
  * What was logged and what came back over a period the user picks (roadmap 9E-06), as two
  * separate groups. Counts only: no ratio, rate, streak, target or comparison, and an empty
- * period reads "Nothing logged". Specialist counts show only for trackers in `modules`.
+ * period reads "Nothing logged". Specialist counts show only for trackers in `modules`. A closed
+ * fold: the counts are for looking back, never something due now, so its row carries the gist.
  */
 export function PrepPeriodSummary({ modules, today }: { modules: readonly SpecialistModule[]; today: string }) {
   const picker = useMetricPeriod(today, "week");
@@ -28,9 +33,13 @@ export function PrepPeriodSummary({ modules, today }: { modules: readonly Specia
   // The same lines the Callbacks summary shows, so one period reads the same on both screens.
   const outcomes = result?.status === "ready" ? eventOutcomeSummary(result.data.outcomes) : null;
 
+  const summary = !result ? "Loading…"
+    : result.status === "failed" ? "Couldn’t load"
+    : result.status !== "ready" ? "Not available yet"
+    : periodFoldSummary(picker.choice, period, [effortWords(result.data.effort)[0], ...outcomes!.lines]);
+
   return (
-    <section className={`card pad ${s.section}`} aria-label="Summary">
-      <span className="label">Summary</span>
+    <Disclosure icon={<IconBarChart size={18} />} title="Summary" label="Summary" summary={summary}>
       <PeriodPicker state={picker} />
 
       {!result ? (
@@ -50,11 +59,11 @@ export function PrepPeriodSummary({ modules, today }: { modules: readonly Specia
                 {outcomes!.nothingLogged && <li className="muted">Nothing logged</li>}
                 {outcomes!.lines.map((l) => <li key={l}>{l}</li>)}
               </ul>
-              <p className={s.note}>Events marked held in this period. Offers are as they stand now.</p>
+              <p className={s.note}>Held events in this period; offers as they stand now.</p>
             </div>
           </div>
         </>
       )}
-    </section>
+    </Disclosure>
   );
 }

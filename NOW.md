@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-25 (after 9H's review merge) from
+it. Last updated 2026-12-25 (after the Seasons export's journal entries merge) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -43,7 +43,8 @@ letters are the ones to use.
   `/tabs/recruiting`, the Recruiting group, and a button on Applications), and Home's recruiting
   numbers (labels say the period; the Callbacks card now counts held events only; the new rows
   are opt-in, so existing Homes keep their rows); in New group / Edit group, picked trackers reorder by
-  dragging their grip, × removes, and the Order in the group fold is gone; **with migrations**
+  dragging their grip, × removes, and the Order in the group fold is gone; the Seasons export
+  lists every journal entry written between each season's dates under that season; **with migrations**
   `20261225180000` and `20261225180100`: Preparation, Contacts and Resume get their own on/off
   switches (Settings > Trackers, Career setup, a Hide button on each screen). Accounts with
   Applications hidden get all three hidden so their Home doesn't change. They only work once the

@@ -8,12 +8,16 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { announceImport } from "@/lib/announceImport";
+import { appliedStatus } from "@/lib/applicationStatuses";
 import { applicationsImport } from "@/lib/applicationsImport";
 import { applicationsImportApi } from "@/lib/applicationsImportData";
 import type { DuplicateCandidate } from "@/lib/capture/DuplicateCandidate";
+import { downloadText } from "@/lib/downloadText";
 import { importDuplicateText } from "@/lib/importDuplicateText";
+import { importExampleCsv } from "@/lib/importExampleCsv";
 import { guessImportColumns, type ImportColumns, type ImportField } from "@/lib/guessImportColumns";
 import { IMPORT_MAX_BYTES, readImportText } from "@/lib/readImportText";
+import { liveNames } from "@/lib/ownerLists";
 import { dataChanged } from "@/lib/undo";
 import { useOwnerList } from "@/lib/useOwnerList";
 import { Sheet } from "./FormSheet";
@@ -44,6 +48,10 @@ export function ApplicationsImport({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { list: statuses, loaded: statusesLoaded } = useOwnerList("status");
+  const appliedName = appliedStatus(statuses);
+  const [exampleCopied, setExampleCopied] = useState(false);
+  const copyExample = () =>
+    navigator.clipboard.writeText(importExampleCsv(appliedName)).then(() => setExampleCopied(true), () => setExampleCopied(false));
 
   const loadKeys = () => {
     setKeys(null);
@@ -90,9 +98,30 @@ export function ApplicationsImport({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Import applications" onClose={onClose}>
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: "0 0 var(--s-2)" }}>
-        From a spreadsheet: choose its CSV, or copy the cells and paste them here. The first row is the header. Each row needs a company, position and applied date
-        (YYYY-MM-DD or M/D/YYYY); status and link are optional. Up to 5,000 rows.
+        Applications you&rsquo;ve already sent, from a spreadsheet or another tracker: choose its CSV, or copy the cells and paste them here. Up to
+        5,000 rows. To save a job you haven&rsquo;t applied to yet, use Add opportunity instead.
       </p>
+      <details className="import-columns">
+        <summary>What columns it takes</summary>
+        <p>The first row names the columns, in any order. Other columns are ignored.</p>
+        <ul>
+          <li><strong>Company</strong>: required. Also read from Employer or Organization.</li>
+          <li><strong>Position</strong>: required. Also Role, Title or Job.</li>
+          <li><strong>Date applied</strong>: required, as 2026-11-02 or 11/2/2026. Also Date or Applied on.</li>
+          <li><strong>Status</strong>: optional, one of yours ({liveNames(statuses).join(", ") || appliedName}); blank is {appliedName}. Also Stage.</li>
+          <li><strong>Link</strong>: optional, the posting&rsquo;s address. Also URL or Posting.</li>
+        </ul>
+        <p>You can change which column is which after pasting.</p>
+        <span style={{ display: "flex", gap: "var(--s-2)", flexWrap: "wrap" }}>
+          <button type="button" className="btn btn-sm" onClick={copyExample}>{exampleCopied ? "Copied" : "Copy example"}</button>
+          <button type="button" className="btn btn-sm" onClick={() => downloadText("talos-applications-example.csv", importExampleCsv(appliedName), "text/csv")}>
+            Download example
+          </button>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => (setText(importExampleCsv(appliedName)), setFileName(null))}>
+            Paste it here
+          </button>
+        </span>
+      </details>
       <label className="input file-pick" style={{ marginBottom: "var(--s-2)" }}>
         <span className="btn btn-sm">Choose CSV</span>
         <span className={`file-pick-name${fileName ? "" : " faint"}`}>{fileName ?? "or paste below"}</span>

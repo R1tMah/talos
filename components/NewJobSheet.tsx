@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { appliedStatus } from "@/lib/applicationStatuses";
+import type { DuplicateCandidate } from "@/lib/capture/DuplicateCandidate";
 import { findCaptureDuplicates, type DuplicateMatch } from "@/lib/capture/findCaptureDuplicates";
+import { linkCheck, type LinkCheck } from "@/lib/capture/linkCheck";
 import { loadDuplicateCandidates } from "@/lib/capture/loadDuplicateCandidates";
 import { newOpportunityOf } from "@/lib/capture/newOpportunityOf";
 import { normalizeCapture } from "@/lib/capture/normalizeCapture";
@@ -31,6 +33,8 @@ type Check = { matches: DuplicateMatch[]; tailor: boolean } | { failed: true; ta
  * applied; with "Already applied" on, it's an application at once, with its date and status.
  * Before saving it looks for the same link (an exact match) or the same organization and role (a
  * possible one) among live applications and to-apply items, and asks (capture contract §3).
+ * A link is checked as soon as it's typed or pasted, before anything else is filled in: how it
+ * will be saved, and any job that already has it. Nothing is fetched from the link.
  * Save and tailor shows only once there's a base resume to tailor from.
  */
 export function NewJobSheet({ prefill, onClose }: { prefill?: { company?: string; position?: string }; onClose: () => void }) {
@@ -54,6 +58,23 @@ export function NewJobSheet({ prefill, onClose }: { prefill?: { company?: string
   const [check, setCheck] = useState<Check | null>(null);
   const [canTailor, setCanTailor] = useState(false);
   const checkHead = useRef<HTMLParagraphElement>(null);
+  // Read once, when a link is first typed; the save reads them again, fresh.
+  const candidates = useRef<Promise<DuplicateCandidate[] | null> | null>(null);
+  const [linkState, setLinkState] = useState<LinkCheck>({ state: "empty" });
+
+  useEffect(() => {
+    if (!link.trim()) return setLinkState({ state: "empty" });
+    let live = true;
+    const t = setTimeout(async () => {
+      candidates.current ??= loadDuplicateCandidates(createClient());
+      const rows = await candidates.current;
+      if (live) setLinkState(linkCheck(link, rows));
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [link]);
 
   useEffect(() => {
     let live = true;
@@ -134,8 +155,29 @@ export function NewJobSheet({ prefill, onClose }: { prefill?: { company?: string
           </label>
           <label className="field full">
             <span className="label">Link</span>
-            <input className="input" type="url" inputMode="url" autoCapitalize="off" autoCorrect="off" placeholder="Optional" value={link} onChange={(e) => edit(setLink)(e.target.value)} />
+            <input className="input" type="url" inputMode="url" autoCapitalize="off" autoCorrect="off" placeholder="Optional. Paste the posting’s address" value={link} onChange={(e) => edit(setLink)(e.target.value)} />
+            {linkState.state === "ok" && linkState.changed && !linkState.matches.length && (
+              <span className={`faint ${styles.linkNote}`}>Saved as {linkState.url}</span>
+            )}
           </label>
+          {linkState.state === "ok" && linkState.matches.length > 0 && !check && (
+            <div role="status" className={`field full ${styles.check} ${styles.linkCheck}`}>
+              <p className={styles.checkHead}>You already have a job with this link.</p>
+              <ul className={styles.matches}>
+                {linkState.matches.slice(0, 3).map((m) => (
+                  <li key={m.id}>
+                    <span className={styles.matchName}>
+                      {m.company} · {m.position}
+                    </span>
+                    <span className="muted">{m.kind === "application" ? "Applied" : "To apply"}</span>
+                    <Link href={jobHref(m)} onClick={onClose}>
+                      Open it
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="field full">
             <button type="button" className={`btn btn-sm btn-ghost ${styles.more}`} aria-expanded={more} aria-controls="new-job-more" onClick={() => setMore(!more)}>
               <span aria-hidden className={styles.chevron}>›</span> More details

@@ -99,24 +99,27 @@ describe("integrationStatus", () => {
   });
 });
 
-describe("extensionOfferShown (the Applications screen's add-on line)", () => {
-  const yes = { kind: "computer", applicationsArchived: false, extensionToken: false, dismissed: false } as const;
-  it("shows on a computer with Applications on, no live token, not dismissed", () => {
+describe("extensionOfferShown (the Applications screen's add-on link)", () => {
+  const yes = { kind: "computer", applicationsArchived: false, extensionToken: false } as const;
+  it("shows on a computer with Applications on and no live token", () => {
     expect(extensionOfferShown(yes)).toBe(true);
   });
-  it("never on a phone, with Applications hidden, once connected, or once dismissed", () => {
+  it("never on a phone, with Applications hidden, or once connected", () => {
     expect(extensionOfferShown({ ...yes, kind: "phone" })).toBe(false);
     expect(extensionOfferShown({ ...yes, applicationsArchived: true })).toBe(false);
     expect(extensionOfferShown({ ...yes, extensionToken: true })).toBe(false);
-    expect(extensionOfferShown({ ...yes, dismissed: true })).toBe(false);
   });
   it("waits until every fact is known, so it never flashes", () => {
-    for (const k of ["kind", "applicationsArchived", "extensionToken", "dismissed"] as const) {
+    for (const k of ["kind", "applicationsArchived", "extensionToken"] as const) {
       expect(extensionOfferShown({ ...yes, [k]: null }), k).toBe(false);
     }
   });
-  it("is on the Applications screen", () => {
-    expect(readFileSync("components/ApplicationsScreen.tsx", "utf8")).toContain("<ExtensionOffer />");
+  it("is a quiet link beside Add opportunity, not a banner, and leads to the add-on's page", () => {
+    const screen = readFileSync("components/ApplicationsScreen.tsx", "utf8");
+    expect(screen).toMatch(/Add opportunity\s*<\/button>\s*\)\}\s*<ExtensionOffer \/>/);
+    const offer = readFileSync("components/ExtensionOffer.tsx", "utf8");
+    expect(offer).toContain('href="/settings/extension?from=tracker" className="btn btn-sm btn-ghost"');
+    expect(offer).not.toMatch(/archived-bar|card|localStorage/);
   });
 });
 

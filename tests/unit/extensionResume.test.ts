@@ -222,12 +222,13 @@ describe("POST /api/extension/resume", () => {
     POST(new Request(`https://talos.example/api/extension/resume?kind=application&id=${APP}`, {
       method: "POST", headers: { "content-type": "application/pdf", origin: "chrome-extension://abcdefghijklmnopabcdefghijklmnop", ...headers }, body,
     }));
-  const withTokens = (f: ReturnType<typeof fakeDb>) => {
+  const withTokens = (f: ReturnType<typeof fakeDb>, revokedAt: string | null = null) => {
     const inner = f.db as unknown as { from: (t: string) => unknown };
     const from = inner.from;
+    const rows: Record<string, unknown>[] = [{ id: "tok", user_id: "user-tok", token_hash: hashToken(TOKEN), revoked_at: revokedAt }];
     inner.from = (t: string) => {
       if (t !== "extension_tokens") return from(t);
-      const b = { select: () => b, is: async () => ({ data: [{ id: "tok", user_id: "user-tok", token_hash: hashToken(TOKEN), revoked_at: null }], error: null }), update: () => ({ eq: async () => ({ error: null }) }) };
+      const b = { select: () => b, is: async (col: string, v: unknown) => ({ data: rows.filter((r) => r[col] === v), error: null }), update: () => ({ eq: async () => ({ error: null }) }) };
       return b;
     };
     return f;
@@ -237,6 +238,15 @@ describe("POST /api/extension/resume", () => {
     const f = withTokens(fakeDb());
     state.db = f.db;
     expect((await send(PDF)).status).toBe(401);
+    expect(f.calls).toEqual([]);
+  });
+
+  it("with a token revoked in Settings: 401, and nothing uploaded", async () => {
+    const f = withTokens(fakeDb(), "2026-12-25T10:00:00Z");
+    state.db = f.db;
+    const res = await send(PDF, { authorization: `Bearer ${TOKEN}` });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toMatchObject({ status: "unauthorized" });
     expect(f.calls).toEqual([]);
   });
 

@@ -64,7 +64,7 @@ A capture may name **the exact library version** meant for the job
 | Path | Fields it fills | Saved by |
 |---|---|---|
 | Manual (Add opportunity) | all but `documentRef` (`null`) | `add_job` + `set_opportunity_details` (+ note) |
-| Link | same sheet, `url` alone is enough to start; employer and role still typed | same |
+| Link | same sheet; the link is checked alone as soon as it's typed or pasted (`linkCheck`: saved form, exact matches), employer and role still typed; nothing is fetched from it | same |
 | CSV | `employer`, `role`, `url` | `import_applications` |
 | Extension capture | `employer`, `role`, `url`, `description`, `location`, `employmentType` (from 0.4.0) | `extension_*` + `set_opportunity_details` (tool `extension`) |
 | Chat, MCP | `employer`, `role` | `save_application` / `add_application_reminder` (unchanged in wave 1; 9G-04) |
@@ -114,8 +114,8 @@ Rules for every path:
 
 | Path | Review |
 |---|---|
-| Manual / link | The form is the review; duplicate flags appear before the write. |
-| CSV | Every row shown with its error or flag, counts, the duplicate choice, then one Import. |
+| Manual / link | The form is the review; a link's exact matches show as soon as it's entered, and every flag appears again before the write. |
+| CSV | The columns it takes (and the header names it recognizes) with an example to copy, download or paste; then every row shown with its error or flag, counts, the duplicate choice, then one Import. |
 | Extension | Editable preview of every captured field; nothing is sent until a save button is pressed. An unsupported or unreadable page falls back to the URL with blank fields. |
 | Chat | A card with every field; tap to save (9G-04 adds link and duplicate flags). |
 | MCP | `needs_input` with a `confirm_token` for anything beyond the plain save. |
@@ -225,3 +225,20 @@ current code but is no longer called by the app.
 - Tests: `captureContract.test.ts` (document references; the resume request from 0.3.1/0.4.0/0.4.2),
   `extensionResume.test.ts` (the setting), `extension.test.ts` (what the worker fetches, cookies),
   `documentLibraryScreen.test.ts` (jobs offered, actions).
+
+## 12. Touched in wave 2: 9G-02 (setup without integrations)
+
+No contract rule changed; the link path and setup got their own surfaces.
+
+- Link: `lib/capture/linkCheck.ts` (the link alone through `captureLink` and
+  `findCaptureDuplicates`, exact matches only, null candidates give none); `NewJobSheet` shows the
+  saved form and matches under Link before employer and role are typed. The save still runs the
+  full check.
+- CSV: `lib/importExampleCsv.ts` (example for any profession, using the person's Applied name);
+  `ApplicationsImport` explains the columns and the header names `guessImportColumns` reads.
+- Extension setup (no extension change of its own): Settings > Chrome add-on says what it does
+  and doesn't do, downloads the add-on (`/api/extension-package`, session required, zip of
+  `extension/` built per request by `extensionPackage`/`zipStored`), and says when the page's
+  address isn't one the add-on answers (`CONNECTABLE_ORIGINS`, kept equal to the manifest and
+  `settings.js`). The Applications banner became a quiet "Save from Chrome" link beside Add
+  opportunity, on computers with no live token. Revoked tokens are refused at the route (tested).

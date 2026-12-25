@@ -10,6 +10,7 @@ import { applicationsImport } from "@/lib/applicationsImport";
 import { DEFAULT_STATUS_ROWS } from "@/lib/applicationStatuses";
 import type { DuplicateCandidate } from "@/lib/capture/DuplicateCandidate";
 import { findCaptureDuplicates } from "@/lib/capture/findCaptureDuplicates";
+import { linkCheck } from "@/lib/capture/linkCheck";
 import { newOpportunityOf } from "@/lib/capture/newOpportunityOf";
 import { documentRefLink } from "@/lib/capture/documentRefLink";
 import { normalizeCapture } from "@/lib/capture/normalizeCapture";
@@ -238,6 +239,33 @@ describe("capture contract: duplicates are flagged the same way on every path", 
   });
 });
 
+describe("capture contract: a link on its own (Add opportunity, before employer and role)", () => {
+  const p = POSTINGS.nonTech;
+  const exact: DuplicateCandidate = { kind: "application", id: "a-link", company: "St Marys", position: "RN", link: "http://www.careers.stmarys.example.org/jobs/8841/?src=board" };
+  const sameName: DuplicateCandidate = { kind: "reminder", id: "r-name", company: p.employer, position: p.role, link: null };
+
+  it("a bare link shows the address it will be saved as, which every path saves the same", () => {
+    const bare = p.url.replace("https://", "");
+    expect(linkCheck(`  ${bare} `, [])).toEqual({ state: "ok", url: p.url, changed: true, matches: [] });
+    expect(linkCheck(p.url, [])).toMatchObject({ url: p.url, changed: false });
+    expect(manual(p, { url: bare }).url).toBe(p.url);
+  });
+
+  it("flags the same link the way the save does, and only by link: no employer or role typed yet", () => {
+    const c = linkCheck(p.url, [sameName, exact]);
+    expect(c.state === "ok" && c.matches.map((m) => [m.id, m.strength])).toEqual([["a-link", "exact"]]);
+    const n = normalizeCapture({ employer: p.employer, role: p.role, url: p.url }, "manual");
+    if (!n.ok) throw new Error(n.error);
+    expect(findCaptureDuplicates(n.capture, [exact])[0]).toMatchObject({ id: "a-link", strength: "exact" });
+  });
+
+  it("refuses what isn't a web address, and says nothing for a blank link or unread candidates", () => {
+    expect(linkCheck("mailto:jobs@example.org", [exact])).toEqual({ state: "invalid", error: "The link must be a web address (https://…)." });
+    expect(linkCheck("   ", [exact])).toEqual({ state: "empty" });
+    expect(linkCheck(p.url, null)).toMatchObject({ state: "ok", matches: [] });
+  });
+});
+
 describe("capture contract: the extension's existing requests", () => {
   // Exactly what popup.js 0.3.1 sends: no location or employment type.
   const old = { action: "to_apply", company: "Stripe", role: "Software Engineer", url: "https://stripe.com/jobs/1", job_description: "Build things.", reminder_date: null, to_apply_id: null };
@@ -365,6 +393,8 @@ describe("capture contract: no AI needed except for Chat", () => {
     "app/api/extension/to-apply/route.ts",
     "app/api/extension/undo/route.ts",
     "app/api/extension/resume/route.ts",
+    "app/api/extension-package/route.ts",
+    "app/settings/extension/page.tsx",
     "extension/popup.js",
     "extension/background.js",
   ])("%s reaches no model call", (entry) => {

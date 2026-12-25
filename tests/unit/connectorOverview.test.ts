@@ -249,22 +249,14 @@ const SEASON_NOTES = [
 ];
 
 describe("period_overview", () => {
-  it("spec 6: a named season uses its dates and includes its plan and notes verbatim", async () => {
+  it("spec 6: a named season uses its dates and gives its name, never its plan or updates", async () => {
     const { out, rpcs } = await run("period_overview", { season_id: "s-fall" }, { tables: { seasons: SEASONS, season_notes: SEASON_NOTES } });
     const d = ok(out);
     // Its dates: first dated update to last.
     expect(rpcs.find((r) => r.fn === "connector_period")?.args).toEqual({ p_from: "2099-09-03", p_to: "2099-11-20", p_monthly: false, p_top: 5 });
     expect(d).toMatchObject({ from: "2099-09-03", to: "2099-11-20", days: 79 });
-    expect(d.season).toEqual({
-      id: "s-fall",
-      name: "Fall 2099",
-      plan: "Cut to 175.\nLift 4 days a week.",
-      updates: [
-        { date: "2099-09-03", label: "Update 9/3:", body: "Down 3 lb, sleeping badly." },
-        { date: "undated", label: null, body: "An undated thought." },
-        { date: "2099-11-20", label: "Review", body: "Kept the deficit most weeks." },
-      ],
-    });
+    expect(d.season).toEqual({ id: "s-fall", name: "Fall 2099" });
+    for (const words of ["Cut to 175", "Down 3 lb", "An undated thought", "Kept the deficit", "Update 9/3"]) expect(JSON.stringify(out)).not.toContain(words);
     expect(String(d.summary)).toMatch(/^Fall 2099: /);
   });
 

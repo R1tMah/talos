@@ -6681,7 +6681,8 @@ html.staging {
 }
 
 /* A group of more than four: one button naming the current tracker, opening a sheet of them all. */
-/* Looks like the pill switch it replaces: the .seg track, the current option as its pressed pill. */
+/* Looks like the pill switch it replaces: the .seg track, the current option as its pressed pill.
+   40px tall in all with 15px type, the same as the Recruiting overview's buttons beneath it. */
 .group-switch-button {
   display: flex;
   width: 100%;
@@ -6691,12 +6692,12 @@ html.staging {
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  height: 34px;
+  height: 32px;
   padding: 0 var(--s-3);
   border-radius: 9px;
   background: var(--surface-3);
   color: var(--text);
-  font-size: var(--t-sm);
+  font-size: 0.9375rem;
   font-weight: 500;
 }
 .group-switch-label {

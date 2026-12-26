@@ -19,8 +19,11 @@
   gap: var(--s-2);
 }
 
+/* 40px and 15px type, the same as a group's tracker picker above them. */
 .actions > :global(.btn) {
-  min-height: var(--tap);
+  min-height: 40px;
+  padding: 0 var(--s-3);
+  font-size: 0.9375rem;
 }
 
 .list {

@@ -15,7 +15,7 @@ export interface CardRowDef {
   headline?: true;
   /** Shown on the card itself but left out of a group's defaults: too long for a shared card. */
   notInGroups?: true;
-  /** Shows one line per thing it counts, each named by it (a status, a stage): its lines can't be renamed. */
+  /** Shows one line per thing it counts, each named by it (a status, a stage): each is renamed on its own, by what it counts. */
   namedByValue?: true;
 }
 
@@ -130,6 +130,8 @@ export interface KeyedRow<V> {
   key: string;
   label: string;
   value: V;
+  /** On a line that shows one pill per status or stage: the status or stage this pill counts, which names it. */
+  of?: string;
   /** Said after the value when the row stands for a card's big number (in a group, or picked under its own). */
   unit?: string;
   /** Untouched card only: show this row even if it's off by default (a fallback, e.g. when another tab is archived). */

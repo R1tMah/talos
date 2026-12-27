@@ -7,13 +7,15 @@ import { useState } from "react";
  * Each change goes out trimmed while the field keeps what's typed, so a space between two words
  * survives; a change from outside (Back to defaults) replaces what's typed.
  */
-export function NameField({ id, value, placeholder, maxLength, label, onChange, disabled, className = "input" }: {
+export function NameField({ id, value, placeholder, maxLength, label, describedBy, onChange, disabled, className = "input" }: {
   id?: string;
   value: string;
   placeholder: string;
   maxLength: number;
   /** Its accessible name, when no visible label is tied to it. */
   label?: string;
+  /** The id of a hint that says more about it. */
+  describedBy?: string;
   onChange: (name: string) => void;
   disabled?: boolean;
   className?: string;
@@ -26,7 +28,7 @@ export function NameField({ id, value, placeholder, maxLength, label, onChange, 
   }
   return (
     <input id={id} type="text" className={className} value={text} placeholder={placeholder} maxLength={maxLength}
-      aria-label={label} disabled={disabled} autoComplete="off" enterKeyHint="done"
+      aria-label={label} aria-describedby={describedBy} disabled={disabled} autoComplete="off" enterKeyHint="done"
       onChange={(e) => {
         setText(e.target.value);
         onChange(e.target.value.trim());

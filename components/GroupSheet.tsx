@@ -8,11 +8,17 @@ import { IconPicker } from "@/components/IconPicker";
 import { PickedTrackers } from "@/components/PickedTrackers";
 import { StatsPicker } from "@/components/StatsPicker";
 import { TrackerTree } from "@/components/TrackerTree";
+import { UnitNameField } from "@/components/UnitNameField";
+import type { CardPart } from "@/lib/CardPart";
 import type { CardNames } from "@/lib/cardNames";
 import { cardStats } from "@/lib/cardStats";
 import { defaultGroupName } from "@/lib/defaultGroupName";
 import { defaultGroupStats } from "@/lib/defaultGroupStats";
+import { groupCardFace } from "@/lib/groupCardFace";
 import { GroupCardDataContext } from "@/lib/GroupCardDataContext";
+import { groupCardId } from "@/lib/groupCardId";
+import { groupHeadUnit } from "@/lib/groupHeadUnit";
+import { countLabel } from "@/lib/countLabel";
 import { GROUP_ICON_OPTIONS } from "@/lib/groupIconOptions";
 import type { GroupIconName } from "@/lib/groupIconNames";
 import { groupStats } from "@/lib/groupStats";
@@ -42,13 +48,17 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
   onUngroup?: () => Promise<boolean>;
   onClose: () => void;
   /**
-   * Lets each shown stat's line be renamed (Home's edit mode). A line's name belongs to its card,
-   * so it stays if the card leaves the group. `save` gets the names changed here, once the group saves.
+   * Lets each shown stat's line, each status or stage pill, and (for a group that exists) the unit
+   * after its big number be renamed (Home's edit mode). A line's name belongs to its card, so it
+   * stays if the card leaves the group; the unit is the group's own. `save` gets the names changed
+   * here, once the group saves.
    */
   lineNames?: {
     names: CardNames;
     builtIn: (card: string, key: string) => string | undefined;
-    save: (changed: { card: string; key: string; name: string }[]) => void;
+    /** The pills a status or stage line shows now, each with what it counts and its built-in label. */
+    values: (card: string, key: string) => { of: string; label: string }[];
+    save: (changed: { card: string; part: CardPart; name: string }[]) => void;
   };
 }) {
   const data = useContext(GroupCardDataContext);
@@ -63,8 +73,10 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
   const [error, setError] = useState(false);
   const [confirmUngroup, setConfirmUngroup] = useState(false);
   const [iconOpen, setIconOpen] = useState(false);
-  // Line names changed in this sheet, by `card\nkey`; an empty one puts the built-in label back.
+  // Line names changed in this sheet, by `card\nkey` (and `\nof` for a status or stage pill); an empty one puts the built-in label back.
   const [renamed, setRenamed] = useState<Record<string, string>>({});
+  // The group's unit as typed here, or undefined while untouched.
+  const [unit, setUnit] = useState<string | undefined>(undefined);
   const iconButton = useRef<HTMLButtonElement>(null);
   const iconPanel = useRef<HTMLDivElement>(null);
 
@@ -101,16 +113,26 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
   const statOptions = members.map((card) => ({ card, title: titleOf(card), stats: offeredStats(card) })).filter((o) => o.stats.length);
 
   const lineName = (card: string, key: string) => renamed[`${card}\n${key}`] ?? lineNames?.names[card]?.rows?.[key] ?? "";
+  const pillName = (card: string, key: string, of: string) => renamed[`${card}\n${key}\n${of}`] ?? lineNames?.names[card]?.values?.[key]?.[of] ?? "";
   const fixed = (card: string, key: string) => !!cardStats(card).find((r) => r.key === key)?.namedByValue;
   // The preview shows the names as typed here, before the group saves.
   const previewData = data && lineNames ? {
     ...data,
     rowsOf: (card: string) => data.rowsOf(card).map((r) => {
-      const typed = renamed[`${card}\n${r.key}`];
-      if (typed === undefined || fixed(card, r.key)) return r;
-      return { ...r, label: typed || (lineNames.builtIn(card, r.key) ?? r.label) };
+      const pill = fixed(card, r.key);
+      if (pill && r.of === undefined) return r;
+      const typed = renamed[pill ? `${card}\n${r.key}\n${r.of}` : `${card}\n${r.key}`];
+      if (typed === undefined) return r;
+      const builtIn = pill ? lineNames.values(card, r.key).find((v) => v.of === r.of)?.label : lineNames.builtIn(card, r.key);
+      return { ...r, label: typed || (builtIn ?? r.label) };
     }),
   } : data;
+  const groupId = initial.group?.id;
+  const savedUnit = groupId ? lineNames?.names[groupCardId(groupId)]?.unit ?? "" : "";
+  // What the card says after its big number before it's renamed: only a group that has one, and exists, so its name has a key.
+  const head = data && groupId && lineNames ? groupCardFace(memberIds.filter(onHome), keepMemberRows(rows, memberIds), previewData ?? data).head : null;
+  const builtInUnit = head ? groupHeadUnit(head.row) : undefined;
+  const counted = !!head && countLabel(head.row.label, 1) !== countLabel(head.row.label, 2);
 
   const iconLabel = GROUP_ICON_OPTIONS[icon as GroupIconName]?.label ?? GROUP_ICON_OPTIONS.grid.label;
   const fromOf = (card: string) => sections.flatMap((s) => s.trackers).find((t) => t.id === card)?.from ?? null;
@@ -128,10 +150,13 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
         if (valid) void run(async () => {
           const saved = await onSave({ name: shownName.trim(), icon, memberIds, rows: keepMemberRows(rows, memberIds) });
           if (saved && lineNames) {
-            lineNames.save(Object.entries(renamed).map(([id, name]) => {
-              const [card, key] = id.split("\n");
-              return { card, key, name };
-            }));
+            lineNames.save([
+              ...Object.entries(renamed).map(([id, name]) => {
+                const [card, key, of] = id.split("\n");
+                return { card, part: of === undefined ? key : { row: key, of }, name };
+              }),
+              ...(groupId && unit !== undefined ? [{ card: groupCardId(groupId), part: { unit: true as const }, name: unit }] : []),
+            ]);
           }
           return saved;
         });
@@ -161,7 +186,8 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
               // A picture of the card: it isn't a link while it's only a preview.
               <div className={css.preview} inert aria-hidden="true">
                 <GroupCard group={{ id: initial.group?.id ?? "new", memberIds, rows: keepMemberRows(rows, memberIds) }}
-                  data={previewData ?? data} title={shownName.trim() || "Group"} icon={<GroupIcon name={icon} />} compact />
+                  data={previewData ?? data} title={shownName.trim() || "Group"} icon={<GroupIcon name={icon} />} compact
+                  unit={(unit ?? savedUnit) || undefined} />
               </div>
             )}
             <div className={css.pickedCol}>
@@ -177,6 +203,8 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
 
         {sections.length > 0 && <TrackerTree sections={sections} picked={new Set(members)} onToggle={toggle} startOpen={!editing && members.length < 2} />}
 
+        {builtInUnit && <UnitNameField value={unit ?? savedUnit} builtIn={{ unit: builtInUnit, counted }} onChange={setUnit} />}
+
         {statOptions.length > 0 && (
           <details className={css.more}>
             <summary>Stats on the Home card</summary>
@@ -186,11 +214,13 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
               onChange={(next) => setRows(next ? { stats: next } : {})}
               lead="The card's big number"
               labels={lineNames && {
-                of: (st) => (fixed(st.card, st.key) ? null : {
-                  name: lineName(st.card, st.key),
-                  placeholder: lineNames.builtIn(st.card, st.key) ?? cardStats(st.card).find((r) => r.key === st.key)?.label ?? st.key,
-                }),
-                onChange: (st, name) => setRenamed((r) => ({ ...r, [`${st.card}\n${st.key}`]: name })),
+                of: (st) => (fixed(st.card, st.key)
+                  ? lineNames.values(st.card, st.key).map((v) => ({ of: v.of, name: pillName(st.card, st.key, v.of), placeholder: v.label }))
+                  : {
+                    name: lineName(st.card, st.key),
+                    placeholder: lineNames.builtIn(st.card, st.key) ?? cardStats(st.card).find((r) => r.key === st.key)?.label ?? st.key,
+                  }),
+                onChange: (st, name, of) => setRenamed((r) => ({ ...r, [of === undefined ? `${st.card}\n${st.key}` : `${st.card}\n${st.key}\n${of}`]: name })),
                 renamed: false,
               }} />
           </details>

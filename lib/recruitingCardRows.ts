@@ -26,10 +26,10 @@ export function recruitingCardRows(stats: Pick<HomeStats, "applications" | "recr
   const applications: KeyedRow<ReactNode>[] = [
     { key: "total", label: "Applied, all time", value: n(ap?.total, pending) },
     { key: "appliedWeek", label: "Applied this wk", value: n(rc?.applied.week) },
-    ...(ap ? statuses.map((st) => ({ key: "statuses", label: st, value: ap.byStatus[st] })) : []),
+    ...(ap ? statuses.map((st) => ({ key: "statuses", label: st, of: st, value: ap.byStatus[st] })) : []),
     { key: "applied30", label: "Applied, last 30 days", value: n(rc?.applied.last30) },
     { key: "active", label: "Active opportunities", value: n(rc?.active.total) },
-    ...(rc ? ACTIVE_STAGES.filter(([s]) => rc.active.byStage[s]).map(([s, word]) => ({ key: "stages", label: `Active, ${word}`, value: rc.active.byStage[s] })) : []),
+    ...(rc ? ACTIVE_STAGES.filter(([s]) => rc.active.byStage[s]).map(([s, word]) => ({ key: "stages", label: `Active, ${word}`, of: s, value: rc.active.byStage[s] })) : []),
     { key: "offers", label: "Offers now", value: n(rc?.offersNow) },
   ];
   const callbacks: KeyedRow<ReactNode>[] = [

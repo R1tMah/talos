@@ -1,6 +1,6 @@
-// The tables a before/after snapshot covers: every recruiting table, and every table a Phase 9
-// migration created or changed (docs/recruiting/9i-inventory.md). For each, the columns that make
-// up a row's stable reference: its key within the user, user_id, created_at and, for a row that
+// The tables a before/after snapshot covers: every recruiting table, every table a Phase 9
+// migration created or changed (docs/recruiting/9i-inventory.md), and Weight's (10F). For each,
+// the columns that make up a row's stable reference: its key within the user, user_id, created_at and, for a row that
 // points at a stored file, the file's path. Nothing else is read: no names, notes or bodies.
 //
 // key: unique within one user. created: null where the table has no creation time. deleted: the
@@ -42,5 +42,10 @@ export const snapshotTables = [
   t("user_features", { key: ["feature"], created: null, deleted: null }),
   t("home_cards", { created: null, deleted: null }),
   t("actions", { deleted: null }),
+  // Weight's records, for 10F's before/after.
+  t("weights"),
+  t("notes"),
+  t("phases"),
+  t("breaks"),
 ];
 

@@ -295,7 +295,6 @@ a {
   overflow-wrap: normal;
 }
 
-<<<<<<< HEAD
 /* Home's section headers (Reminders, To apply, Once in a while, Hidden trackers): bold white,
    Weight's heading size without its pink bar (the owner's choice). Card titles keep their look. */
 .home-screen .reminders-head > .label,
@@ -307,12 +306,12 @@ a {
   letter-spacing: 0;
   text-transform: none;
   color: var(--text);
-=======
+}
+
 /* A linked card's title wraps between words; a word wider than the card shrinks (useFitWidth). */
 .stat-title {
   font-size: var(--t-sm);
   color: var(--stat-ink);
->>>>>>> large-text-followups
 }
 
 .stat-head {

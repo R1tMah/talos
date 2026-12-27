@@ -10,7 +10,8 @@ export function filterJournalEntries(
   return entries.filter((entry) =>
     (!from || entry.logical_date >= from) &&
     (!through || entry.logical_date <= through) &&
-    (!needle || entry.body.toLocaleLowerCase().includes(needle) ||
-      entry.title?.toLocaleLowerCase().includes(needle)),
+    // A locked entry's text isn't a string, and can't match a search.
+    (!needle || (typeof entry.body === "string" && entry.body.toLocaleLowerCase().includes(needle)) ||
+      (typeof entry.title === "string" && entry.title.toLocaleLowerCase().includes(needle))),
   );
 }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { use, useEffect } from "react";
 import { SeasonStep } from "@/components/onboarding/SeasonStep";
 import { ScreenHeader } from "@/components/ui";
+import { UnlockToWrite } from "@/components/UnlockToWrite";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
 
 /**
@@ -23,13 +24,15 @@ export default function NewSeasonPage({ searchParams }: { searchParams: Promise<
   return (
     <main className="screen ob">
       <ScreenHeader back={back} />
-      <SeasonStep
-        adds
-        intents={state?.intents ?? []}
-        submitLabel="Create season"
-        onCancel={() => router.push(back)}
-        onDone={() => router.replace(back)}
-      />
+      <UnlockToWrite what="a season">
+        <SeasonStep
+          adds
+          intents={state?.intents ?? []}
+          submitLabel="Create season"
+          onCancel={() => router.push(back)}
+          onDone={() => router.replace(back)}
+        />
+      </UnlockToWrite>
     </main>
   );
 }

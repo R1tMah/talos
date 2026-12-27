@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useAiOff } from "@/lib/ai/useAiOff";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { DAYS, hourLabel } from "@/lib/email/weekly";
+import { PrivateJournalsContext } from "@/lib/privateJournals/PrivateJournalsContext";
+import { privateJournalsRowValue } from "@/lib/privateJournals/privateJournalsRowValue";
 import { FLAGS } from "@/lib/flags";
 import type { SettingsData } from "@/lib/settingsData";
 import { settingsTextSize, type TextSizeChoice } from "@/lib/settingsTextSize";
@@ -29,6 +31,7 @@ export function useAdvancedSettingsRows(owner: boolean | null, data: SettingsDat
   const { archived, failed: archivedFailed } = useArchivedTabs();
   const weeklyOn = useWeeklyEmailOn(enabled);
   const aiOff = useAiOff();
+  const privateStatus = useContext(PrivateJournalsContext).status;
 
   useEffect(() => {
     if (!enabled) return;
@@ -54,6 +57,7 @@ export function useAdvancedSettingsRows(owner: boolean | null, data: SettingsDat
   const appRows = [
     { label: "Weekly email", value: weeklyOn ?? undefined, href: "/settings/weekly-email" },
     { label: "Features", value: data?.chessUsername || undefined, href: "/settings/features" },
+    { label: "Private journals", value: privateJournalsRowValue(privateStatus), href: "/settings/private-journals" },
     ...(owner === false ? [{ label: "AI", value: aiOff === null ? undefined : aiOff ? "Off" : "On", href: "/settings/ai" }] : []),
     ...(canHaveWatch(owner, FLAGS.betaWatch) ? [{ label: "Watch", href: "/settings/watch" }] : []),
     { label: "Integrations", href: "/settings/integrations" },

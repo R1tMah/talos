@@ -7,6 +7,7 @@ import type { CustomJournal } from "@/lib/journals";
 import type { JournalEntry } from "@/lib/JournalEntry";
 import { loadSeasonJournalEntries } from "@/lib/loadSeasonJournalEntries";
 import type { NoteKind } from "@/lib/notesData";
+import { useIsTextLocked } from "@/lib/privateJournals/useIsTextLocked";
 import type { SeasonJournalPick } from "@/lib/SeasonJournalPick";
 import { seasonJournalChoices } from "@/lib/seasonJournalChoices";
 import { seasonJournalSources } from "@/lib/seasonJournalSources";
@@ -15,6 +16,7 @@ import type { Season } from "@/lib/seasonsData";
 import { useDataChanged } from "@/lib/undo";
 import { IconChevron } from "./Icons";
 import { JournalEntryOverlay } from "./JournalEntryOverlay";
+import { LockedNotice } from "./LockedNotice";
 import styles from "./SeasonJournalEntries.module.css";
 
 const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -48,6 +50,7 @@ export function SeasonJournalEntries({ season, current, picks, picksFailed, relo
   const [pickError, setPickError] = useState(false);
   const [pending, setPending] = useState<Record<string, { pick: SeasonJournalPick; on: boolean }>>({});
   const [entry, setEntry] = useState<JournalEntry | null>(null);
+  const isLocked = useIsTextLocked();
   const request = useRef<AbortController | null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
 
@@ -145,20 +148,32 @@ export function SeasonJournalEntries({ season, current, picks, picksFailed, relo
             <p className={styles.empty} role="status">No entries in {sources.map((s) => s.name).join(", ")} between these dates.</p>
           ) : (
             <ol className={styles.list}>
-              {rows.map((row) => (
-                <li key={row.id}>
-                  <button type="button" className={styles.entry} onClick={(e) => {
-                    previousFocus.current = e.currentTarget;
-                    setEntry(row);
-                  }}>
-                    <time dateTime={row.created_at}>
-                      {fmtDate(row.logical_date)}, {new Date(row.created_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} · {nameOf(row)}
-                    </time>
-                    {row.title && <strong>{row.title}</strong>}
-                    <span className={styles.preview}>{row.body}</span>
-                  </button>
-                </li>
-              ))}
+              {rows.map((row) => {
+                const when = (
+                  <time dateTime={row.created_at}>
+                    {fmtDate(row.logical_date)}, {new Date(row.created_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} · {nameOf(row)}
+                  </time>
+                );
+                return (
+                  <li key={row.id}>
+                    {isLocked(row) || isLocked(row.body) || isLocked(row.title) ? (
+                      <div className={styles.entry}>
+                        {when}
+                        <LockedNotice />
+                      </div>
+                    ) : (
+                      <button type="button" className={styles.entry} onClick={(e) => {
+                        previousFocus.current = e.currentTarget;
+                        setEntry(row);
+                      }}>
+                        {when}
+                        {row.title && <strong>{row.title}</strong>}
+                        <span className={styles.preview}>{row.body}</span>
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
           ))}
         </div>

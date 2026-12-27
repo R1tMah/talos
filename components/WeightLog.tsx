@@ -31,7 +31,7 @@ function Aside({ line, on }: { line: Exclude<WeekLine, { kind: "day" }>; on: Han
   }
   return (
     <button type="button" style={row} onClick={() => on.onNote(line.note)} aria-label={`Note, ${fmtDay(line.note.date)}`}>
-      <span className="faint num" style={{ flex: "none", width: 64, fontSize: "var(--t-sm)" }}>
+      <span className="faint num" style={{ flex: "none", width: 84, fontSize: "var(--t-sm)" }}>
         {fmtDay(line.note.date)}
       </span>
       <span className="muted" style={{ ...text, flex: 1, fontStyle: "italic" }}>
@@ -95,7 +95,7 @@ export function WeightLog({ items, ...on }: { items: LogItem[] } & Handlers) {
               {item.lines.map((l) =>
                 l.kind === "day" ? (
                   <button key={l.entry.id} type="button" style={row} onClick={() => on.onDay(l.entry)}>
-                    <span className="faint num" style={{ flex: "none", width: 64, fontSize: "var(--t-sm)" }}>
+                    <span className="faint num" style={{ flex: "none", width: 84, whiteSpace: "nowrap", fontSize: "var(--t-sm)" }}>
                       {fmtDow(l.date)} {fmtDay(l.date)}
                     </span>
                     <span className="num" style={{ flex: "none", fontWeight: 600 }}>

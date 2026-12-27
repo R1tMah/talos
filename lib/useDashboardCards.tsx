@@ -50,7 +50,7 @@ export function useDashboardCards() {
   const shown = (k: TabKey) => !!archived && tabShown(k, archived, owner);
   const reads = useCardRows({ owner, shown, chessKey });
   const {
-    rowsByCard: ownRows, stats, failed: statsFailed, statsFresh, reloadStats, recruitingFailed, pending, recruitingPending, liftoff, longTerm, letters, lettersRead, learning, due,
+    rowsByCard: ownRows, stats, failed: statsFailed, statsFresh, reloadStats, recruitingFailed, pending, recruitingPending, liftoff, longTerm, recurring, letters, lettersRead, learning, due,
     recs, recPending, recDone, chess, chessToday, mocks, graded, customJournals, customJournalRows, journalsFailed, journals,
   } = reads;
   // Onboarding's examples stand in for an empty card's numbers, for display only (lib/examples).
@@ -102,6 +102,9 @@ export function useDashboardCards() {
     }),
     cardShown("reminders") && card("reminders", longTerm.rows ? longTerm.rows.length : longTerm.failed ? "Failed" : "–", {
       unit: longTerm.rows ? plural(longTerm.rows.length, "reminder", "reminders") : undefined,
+    }),
+    cardShown("recurring") && card("recurring", recurring.rows ? recurring.rows.length : recurring.failed ? "Failed" : "–", {
+      unit: recurring.rows ? plural(recurring.rows.length, "reminder", "reminders") : undefined,
     }),
     card("letters", letters ? letters.sealed : lettersRead === "failed" ? "Failed" : "–", { unit: letters ? "sealed" : undefined }),
     card("letters-opened", letters ? letters.opened : lettersRead === "failed" ? "Failed" : "–", { unit: letters ? "opened" : undefined }),

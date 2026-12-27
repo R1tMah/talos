@@ -14,6 +14,7 @@ import { LongTermRemindersScreen } from "@/components/LongTermReminders";
 import { NutritionScreen } from "@/components/NutritionScreen";
 import { OwnerOnly } from "@/components/OwnerOnly";
 import { PortfolioScreen } from "@/components/PortfolioScreen";
+import { RecurringRemindersScreen } from "@/components/RecurringReminders";
 import { PrepScreen } from "@/components/prep/PrepScreen";
 import { ResumePage } from "@/components/resume/ResumePage";
 import { SystemDesignScreen } from "@/components/SystemDesignScreen";
@@ -49,6 +50,7 @@ export function GroupMember({ card }: { card: string }) {
     case "chess": return <ChessPage />;
     case "learning": return <OwnerOnly tab="learning" back="/tabs"><LearningPage /></OwnerOnly>;
     case "reminders": return <LongTermRemindersScreen />;
+    case "recurring": return <RecurringRemindersScreen />;
     case "letters": return <LettersScreen view="sealed" />;
     case "letters-opened": return <LettersScreen view="opened" />;
     case "portfolio": return <PortfolioScreen view="projects" />;

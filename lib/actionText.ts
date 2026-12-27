@@ -46,6 +46,8 @@ export function describeRow(table: string, r: Row | null): string {
       return `food ${str(r.name)}`;
     case "reminders":
       return `reminder "${str(r.body)}"`;
+    case "recurring_reminders":
+      return `recurring reminder "${str(r.body)}"`;
     case "application_reminders":
       return `reminder to apply to ${str(r.company)}`;
     case "sets":

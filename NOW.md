@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-27 (after journal entries opening ready to edit) from
+it. Last updated 2026-12-27 (after 10A, Weight's History views) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -55,6 +55,15 @@ letters are the ones to use.
 
 ## Waiting on my review
 
+- **10A, Weight's view hierarchy** (no migration): on `prestaging`. Weight's summary reads
+  Latest weigh-in, This week avg and Last week avg, each average with its days and dates. Under
+  the chart, a History heading with Timeline / Averages / Entries (was Log / Weekly / Daily), a
+  line saying what each lists, and Sort · Newest first / Oldest first for all three (Log said
+  "Oldest first" while showing newest first, on prod too). Week cards lead with their dates; the
+  chart names the selected week by its dates and says how to explore it; the legend shows Phase
+  and Break; "Phases" is Edit phases. The handoff for 10B–10E (audit, gaps vs hypotheses, file
+  ownership, the week/view/order contract) is `docs/weight/10a-handoff.md`. Not yet tried on a
+  real phone or in the light theme.
 - **Journal entries open ready to edit** (no migration): on `prestaging`, tapping an entry
   goes straight to its editor; there's no read-only view and no Edit button first. An entry with
   formatting on gets a Preview button, and tapping the preview goes back to editing.

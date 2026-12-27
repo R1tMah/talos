@@ -3957,6 +3957,15 @@ export type Database = {
           usage: Json
         }[]
       }
+      owner_user_activity: {
+        Args: { p_user_id?: string | null }
+        Returns: {
+          user_id: string
+          tracker: string
+          entries: number
+          last_at: string
+        }[]
+      }
       update_onboarding: { Args: { p_changes: Json }; Returns: Json }
       save_health_setup: { Args: { p_changes: Json }; Returns: Json }
       record_first_log: { Args: { p_path: string }; Returns: Json }

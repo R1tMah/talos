@@ -22,7 +22,7 @@ function span(start: string, end: string | null) {
  * opened from it, each with only what was recorded. With nothing selected, the hint.
  */
 export function WeightChartDetail({
-  week, current, items, open, phases, phaseRows, breaks, hint, onOpen, onClose, onClear, onShowWeek, onPhase,
+  week, current, items, open, phases, phaseRows, breaks, hint, onOpen, onClose, onClear, onShowWeek, onPhase, onBreak,
 }: {
   week: WeekRow | null;
   /** The selected week is this week, still under way: the only one called partial. */
@@ -40,6 +40,7 @@ export function WeightChartDetail({
   onClear: () => void;
   onShowWeek?: (week: string) => void;
   onPhase?: (id: string) => void;
+  onBreak?: (b: Break) => void;
 }) {
   const phase = (id: string) => phases.find((p) => p.id === id);
   const brk = (id: string) => breaks.find((b) => b.id === id);
@@ -104,11 +105,18 @@ export function WeightChartDetail({
           {close(week ? "Back to the week" : "Close break", onClose)}
         </div>
         <div className="num faint">{span(b.start, b.end)}</div>
-        {week && (
+        {(onBreak || week) && (
           <div className="weight-chart-detail-actions">
-            <button type="button" className="btn btn-sm btn-ghost" onClick={onClose}>
-              Back to {current ? "this week" : `week of ${fmtDay(week.week)}`}
-            </button>
+            {onBreak && (
+              <button type="button" className="btn btn-sm" onClick={() => onBreak(b)}>
+                Edit break
+              </button>
+            )}
+            {week && (
+              <button type="button" className="btn btn-sm btn-ghost" onClick={onClose}>
+                Back to {current ? "this week" : `week of ${fmtDay(week.week)}`}
+              </button>
+            )}
           </div>
         )}
       </div>

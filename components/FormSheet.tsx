@@ -29,6 +29,8 @@ export interface Field {
   addOption?: { label: string; placeholder?: string; add: (name: string) => Promise<{ name: string } | { error: string }> };
   /** Text fields: choices offered as you type. Anything typed is still kept. */
   suggestions?: readonly string[];
+  /** Textareas: visible lines. Left out, the shared minimum height applies. */
+  rows?: number;
 }
 
 // The "New…" option's value. Names are stored trimmed, so none starts with a space.
@@ -184,6 +186,7 @@ export function FormSheet({
                 {f.type === "textarea" ? (
                   <textarea
                     className="input"
+                    rows={f.rows}
                     value={vals[f.name] as string}
                     placeholder={f.placeholder}
                     onChange={(e) => setVals({ ...vals, [f.name]: e.target.value })}

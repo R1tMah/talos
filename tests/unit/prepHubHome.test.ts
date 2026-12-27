@@ -148,8 +148,8 @@ describe("Preparation's own card picks", () => {
 
 describe("Preparation's big number with its own log hidden", () => {
   it("is its first shown section's old big number", () => {
-    expect(prepToolHead([{ key: "leetcode.days", label: "", value: 2 }, { key: "leetcode.week", label: "", value: 5 }])).toEqual({ value: 5, unit: "problems this wk" });
-    expect(prepToolHead([{ key: "sysdesign.mocks", label: "", value: 1 }])).toEqual({ value: 1, unit: "system design mock" });
+    expect(prepToolHead([{ key: "leetcode.days", label: "", value: 2 }, { key: "leetcode.week", label: "", value: 5 }])).toEqual({ value: 5, unit: "solved this wk" });
+    expect(prepToolHead([{ key: "sysdesign.mocks", label: "", value: 1 }])).toEqual({ value: 1, unit: "sys design mock" });
     expect(prepToolHead([{ key: "behavioral.score", label: "", value: "–" }])).toEqual({ value: "–", unit: undefined });
     expect(prepToolHead([{ key: "minutesWeek", label: "", value: 3 }])).toBeNull();
   });

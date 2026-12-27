@@ -33,9 +33,12 @@ export function StatsPicker({ options, value, defaults, onChange, lead, disabled
   lead?: string;
   disabled?: boolean;
   labels?: {
-    /** The line's name and built-in label, or null when it can't be renamed. */
-    of: (s: StatRef) => { name: string; placeholder: string } | null;
-    onChange: (s: StatRef, name: string) => void;
+    /**
+     * The line's name and built-in label, or null when it can't be renamed. A line that shows one
+     * pill per status or stage gives one per pill shown now, each with what it counts (`of`).
+     */
+    of: (s: StatRef) => { name: string; placeholder: string } | { of: string; name: string; placeholder: string }[] | null;
+    onChange: (s: StatRef, name: string, of?: string) => void;
     renamed: boolean;
   };
   onReset?: () => void;
@@ -116,11 +119,16 @@ export function StatsPicker({ options, value, defaults, onChange, lead, disabled
                     {lead && i === 0 && <span className="cell-sub">{lead}</span>}
                   </span>
                 </label>
-                {rename && (
+                {rename && !Array.isArray(rename) && (
                   <NameField className={`input ${css.field}`} value={rename.name} placeholder={rename.placeholder}
                     maxLength={CARD_NAME_LIMITS.row} label={`What ${name} says on the card`} disabled={disabled}
                     onChange={(text) => labels!.onChange(s, text)} />
                 )}
+                {Array.isArray(rename) && rename.map((pill) => (
+                  <NameField key={pill.of} className={`input ${css.field}`} value={pill.name} placeholder={pill.placeholder}
+                    maxLength={CARD_NAME_LIMITS.row} label={`What ${pill.placeholder} says on the card`} disabled={disabled}
+                    onChange={(text) => labels!.onChange(s, text, pill.of)} />
+                ))}
               </div>
               {[-1, 1].map((step) => (
                 <button key={step} type="button" className="btn btn-sm"

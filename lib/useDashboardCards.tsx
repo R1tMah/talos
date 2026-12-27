@@ -89,8 +89,17 @@ export function useDashboardCards() {
   const hiddenWith = usePrepHiddenWith(archived, owner);
   const base = dash.saved?.archived;
   const prepAlso = base && !base.includes("prep") ? SPECIALIST_TABS.filter((t) => !base.includes(t) && tabShown(t, null, owner)) : hiddenWith === undefined ? undefined : hiddenWith ?? [];
+  // What each card says after its big number before it's renamed, and whether that changes with the
+  // count ("1 interview"): the unit field's placeholder and hint.
+  const builtInUnits = new Map<string, { unit: string; counted: boolean }>();
+  /** The unit a card shows: what it was renamed to, but only where it has one of its own (not while it loads). */
+  const shownUnit = (id: string, unit: string | undefined, counted: boolean) => {
+    if (!unit) return undefined;
+    builtInUnits.set(id, { unit, counted });
+    return names[id]?.unit ?? unit;
+  };
   /** One card of the fixed list: its title, icon and address come from lib/groupableCards.ts, the rest from this screen's numbers. */
-  const card = (id: string, value: ReactNode, extra: { unit?: string; accent?: boolean; title?: string } = {}) => {
+  const card = (id: string, value: ReactNode, extra: { unit?: string; counted?: true; accent?: boolean; title?: string } = {}) => {
     const def = groupableCard(id) as TrackerCard;
     const ex = example?.(id);
     return (
@@ -99,7 +108,7 @@ export function useDashboardCards() {
         icon={<GroupIcon name={def.icon} />}
         href={def.href}
         value={ex ? ex.value : value}
-        unit={ex ? ex.unit : extra.unit}
+        unit={shownUnit(id, ex ? ex.unit : extra.unit, !!extra.counted)}
         accent={extra.accent}
         example={!!ex}
         rows={cardDef(id) ? pickRows(id, cards, rowsByCard[id]) : rowsByCard[id].map((r) => ({ label: r.label, value: rowValue(r) }))}
@@ -113,13 +122,13 @@ export function useDashboardCards() {
 
   const occasionalCards = [
     cardShown("learning") && card("learning", learning.rows ? due.length : learning.failed ? "Failed" : "–", {
-      unit: learning.rows ? plural(due.length, "lesson today", "lessons today") : undefined,
+      unit: learning.rows ? plural(due.length, "lesson today", "lessons today") : undefined, counted: true,
     }),
     cardShown("reminders") && card("reminders", longTerm.rows ? longTerm.rows.length : longTerm.failed ? "Failed" : "–", {
-      unit: longTerm.rows ? plural(longTerm.rows.length, "reminder", "reminders") : undefined,
+      unit: longTerm.rows ? plural(longTerm.rows.length, "reminder", "reminders") : undefined, counted: true,
     }),
     cardShown("recurring") && card("recurring", recurring.rows ? recurring.rows.length : recurring.failed ? "Failed" : "–", {
-      unit: recurring.rows ? plural(recurring.rows.length, "reminder", "reminders") : undefined,
+      unit: recurring.rows ? plural(recurring.rows.length, "reminder", "reminders") : undefined, counted: true,
     }),
     card("letters", letters ? letters.sealed : lettersRead === "failed" ? "Failed" : "–", { unit: letters ? "sealed" : undefined }),
     card("letters-opened", letters ? letters.opened : lettersRead === "failed" ? "Failed" : "–", { unit: letters ? "opened" : undefined }),
@@ -134,7 +143,7 @@ export function useDashboardCards() {
         icon={<GroupIcon name={j.icon ?? "book"} />}
         href={`/tabs/journals/${j.id}`}
         value={count}
-        unit={noteUnit(count)}
+        unit={shownUnit(customJournalCard(j.id), ex ? ex.unit : noteUnit(count), true)}
         example={!!ex}
         rows={rowsByCard[customJournalCard(j.id)].filter((r) => JOURNAL_ROWS.some((d) => d.key === r.key && d.on)).map((r) => ({ label: r.label, value: rowValue(r) }))}
       />
@@ -144,16 +153,16 @@ export function useDashboardCards() {
     cardShown("weight") && card("weight", w ? (w.latest?.toFixed(1) ?? "–") : pending, { unit: w?.latest != null ? "lb" : undefined, accent: true }),
     cardShown("lifts") && card("lifts", liftoff.data ? liftoff.data.week : liftoff.failed ? "Failed" : "–", { unit: liftoff.data ? "this wk" : undefined }),
     cardShown("nutrition") && card("nutrition", n ? fmtNum(n.cal) : pending, { unit: n ? "kcal" : undefined }),
-    cardShown("meals") && card("meals", n ? n.meals : pending, { unit: n ? plural(n.meals, "meal", "meals") : undefined }),
-    cardShown("foods") && card("foods", n ? n.foods : pending, { unit: n ? plural(n.foods, "food", "foods") : undefined }),
+    cardShown("meals") && card("meals", n ? n.meals : pending, { unit: n ? plural(n.meals, "meal", "meals") : undefined, counted: true }),
+    cardShown("foods") && card("foods", n ? n.foods : pending, { unit: n ? plural(n.foods, "food", "foods") : undefined, counted: true }),
     cardShown("runs") && card("runs", runs ? runs.miles : pending, { unit: runs ? "mi this wk" : undefined }),
-    cardShown("applications") && card("applications", ap ? ap.total : recruitingPending, { unit: ap ? `${plural(ap.total, "application", "applications")} sent` : undefined }),
-    cardShown("callbacks") && card("callbacks", rc ? rc.held.allTime.interviews : recruitingPending, { unit: rc ? `${plural(rc.held.allTime.interviews, "interview", "interviews")} held` : undefined }),
+    cardShown("applications") && card("applications", ap ? ap.total : recruitingPending, { unit: ap ? "applied" : undefined }),
+    cardShown("callbacks") && card("callbacks", rc ? rc.held.allTime.interviews : recruitingPending, { unit: rc ? `${plural(rc.held.allTime.interviews, "interview", "interviews")} held` : undefined, counted: true }),
     cardShown("prep") && (prepHead
-      ? card("prep", prepHead.value, { unit: prepHead.unit })
-      : card("prep", rc?.prep ? rc.prep.week.entries : rc ? undefined : recruitingPending, { unit: rc?.prep ? `${plural(rc.prep.week.entries, "entry", "entries")} this wk` : undefined })),
+      ? card("prep", prepHead.value, { unit: prepHead.unit, counted: true })
+      : card("prep", rc?.prep ? rc.prep.week.entries : rc ? undefined : recruitingPending, { unit: rc?.prep ? `${plural(rc.prep.week.entries, "entry", "entries")} this wk` : undefined, counted: true })),
     ...(["contacts", "resume"] as const).map((id) => cardShown(id) && card(id, undefined)),
-    cardShown("personal") && card("personal", allNotes, { unit: noteUnit(allNotes) }),
+    cardShown("personal") && card("personal", allNotes, { unit: noteUnit(allNotes), counted: true }),
     ...customJournalCards,
     cardShown("experiences") && card("experiences", recs.rows ? recPending : recs.failed ? "Failed" : "–", { unit: recs.rows ? "to try" : undefined }),
     cardShown("experiences-done") && card("experiences-done", recDone ?? (recs.failed ? "Failed" : "–"), { unit: recDone != null ? "done" : undefined }),
@@ -173,7 +182,7 @@ export function useDashboardCards() {
   };
   // An archived tracker drops out of its group, and a group with nothing left isn't shown.
   const groupCards = (viewGroups ?? []).filter(g => g.memberIds.some(id => cardTitles.has(id))).map(g => (
-    <GroupCard key={groupCardId(g.id)} group={g} data={groupCardData} title={g.name} icon={<GroupIcon name={g.icon} />} />
+    <GroupCard key={groupCardId(g.id)} group={g} data={groupCardData} title={g.name} icon={<GroupIcon name={g.icon} />} unit={names[groupCardId(g.id)]?.unit} />
   ));
   const notGrouped = (c: ReactNode) => !(isValidElement(c) && c.key !== null && grouped.has(String(c.key)));
   // Whether this account has a card at all, for the first-load grouping (archived cards still go in their group).
@@ -243,6 +252,10 @@ export function useDashboardCards() {
       builtIn: {
         title: (id: string) => groupableCard(id)?.title ?? id,
         label: (id: string, key: string) => builtInRows[id]?.find((r) => r.key === key)?.label,
+        /** A card's own unit; a group's comes from its big number's line (lib/groupHeadUnit.ts). */
+        unit: (id: string) => builtInUnits.get(id),
+        /** The pills a status or stage line shows now, each with what it counts and its built-in label. */
+        values: (id: string, key: string) => (builtInRows[id] ?? []).flatMap((r) => (r.key === key && r.of !== undefined ? [{ of: r.of, label: r.label }] : [])),
       },
       names,
       titleOf: (id: string) => cardTitles.get(id) ?? groupableCard(id)?.title ?? customJournals.find((j) => customJournalCard(j.id) === id)?.name ?? id,

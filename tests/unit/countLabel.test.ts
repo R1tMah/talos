@@ -4,8 +4,8 @@ import { cardExamples } from "@/lib/examples/cardExamples";
 
 describe("countLabel", () => {
   it.each([
-    ["Interviews held, all time", "interviews held, all time", "interview held, all time"],
-    ["Applications sent, all time", "applications sent, all time", "application sent, all time"],
+    ["Interviews, all time", "interviews, all time", "interview, all time"],
+    ["Applied, all time", "applied, all time", "applied, all time"],
     ["Prep entries this wk", "prep entries this wk", "prep entry this wk"],
     ["Active opportunities", "active opportunities", "active opportunity"],
     ["Recruiter screens, all time", "recruiter screens, all time", "recruiter screen, all time"],

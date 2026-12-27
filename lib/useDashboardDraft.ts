@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
+import type { CardPart } from "./CardPart";
 import { createDraftGroup } from "./createDraftGroup";
 import type { DashboardDraft } from "./dashboardDraft";
 import { dashboardDraftChanges } from "./dashboardDraftChanges";
@@ -138,8 +139,8 @@ export function useDashboardDraft({ groups, groupsFresh, reloadGroups, archived,
     /** The tracker picker: of `among`, show those in `on` and archive the rest, moving nothing. */
     pickTrackers: useCallback((on: readonly string[], among: readonly string[]) => change((d) => pickDraftTrackers(d, on, among)), [change]),
     setCardRows: useCallback((card: string, keys: string[] | null) => change((d) => setDraftCardRows(d, card, keys)), [change]),
-    /** A card's title (`row` null) or one line's label; empty puts the built-in text back. */
-    setCardName: useCallback((card: string, row: string | null, name: string) => change((d) => setDraftCardName(d, card, row, name)), [change]),
+    /** One part of a card renamed (lib/CardPart.ts); empty puts the built-in text back. */
+    setCardName: useCallback((card: string, part: CardPart, name: string) => change((d) => setDraftCardName(d, card, part, name)), [change]),
     /** One card's lines and names back to their defaults. */
     resetCard: useCallback((card: string) => change((d) => resetDraftCard(d, card)), [change]),
     /** Every card back to its default place; groups and archive stay. */

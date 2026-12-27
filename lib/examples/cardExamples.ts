@@ -59,20 +59,20 @@ export function cardExamples(today: string): { [C in ExampleCard]: CardExample<C
     },
     applications: {
       value: 3,
-      unit: "applications sent",
+      unit: "applied",
       rows: {
-        total: { label: "Applications sent, all time", value: 3 },
+        total: { label: "Applied, all time", value: 3 },
         appliedWeek: { label: "Applied this wk", value: 2 },
         statuses: [
-          { label: "Applied", value: 2 },
-          { label: "Interview", value: 1 },
+          { label: "Applied", of: "Applied", value: 2 },
+          { label: "Interview", of: "Interview", value: 1 },
         ],
         applied30: { label: "Applied, last 30 days", value: 3 },
         active: { label: "Active opportunities", value: 4 },
         stages: [
-          { label: "Active, saved", value: 1 },
-          { label: "Active, applied", value: 2 },
-          { label: "Active, interview", value: 1 },
+          { label: "Active, saved", of: "saved", value: 1 },
+          { label: "Active, applied", of: "applied", value: 2 },
+          { label: "Active, interview", of: "interview", value: 1 },
         ],
         offers: { label: "Offers now", value: 0 },
       },
@@ -81,7 +81,7 @@ export function cardExamples(today: string): { [C in ExampleCard]: CardExample<C
       value: 1,
       unit: "interview held",
       rows: {
-        interviews: { label: "Interviews held, all time", value: 1 },
+        interviews: { label: "Interviews, all time", value: 1 },
         interviewsMonth: { label: "Interviews held this month", value: 1 },
         oas: { label: "Assessments taken, all time", value: 2 },
         recruiter: { label: "Recruiter screens, all time", value: 1 },

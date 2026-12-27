@@ -102,6 +102,14 @@ export const IconPlus = (p: P) => (
   </Base>
 );
 
+export const IconInfo = (p: P) => (
+  <Base {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5" />
+    <circle cx="12" cy="7.75" r=".6" fill="currentColor" />
+  </Base>
+);
+
 export const IconBack = (p: P) => (
   <Base {...p} strokeWidth={2}>
     <path d="M15 5l-7 7 7 7" />

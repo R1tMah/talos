@@ -62,14 +62,32 @@ describe("WeightAddMenu", () => {
     expect(document.activeElement).toBe(items()[1]);
     key(menu, "ArrowUp");
     key(menu, "ArrowUp");
+    expect(document.activeElement).toBe(document.querySelector("[role=menuitemcheckbox]"));
+    key(menu, "ArrowUp");
     expect(document.activeElement).toBe(items()[3]);
     key(menu, "Home");
     expect(document.activeElement).toBe(items()[0]);
-    key(menu, "End");
+    key(menu, "ArrowUp");
+    key(menu, "ArrowUp");
     act(() => (document.activeElement as HTMLElement).click());
     expect(onPick).toHaveBeenCalledWith("break");
     expect(items()).toHaveLength(0);
     expect(document.activeElement).toBe(button);
+  });
+
+  it("shows names only until the ⓘ is pressed, then a line on each, and stays open", () => {
+    render(createElement(WeightAddMenu, { onPick: vi.fn() }));
+    act(() => host.querySelector("button")!.click());
+    expect(document.querySelectorAll(".weight-add-about")).toHaveLength(0);
+    const infoButton = document.querySelector<HTMLElement>("[role=menuitemcheckbox]")!;
+    expect(infoButton.getAttribute("aria-label")).toBe("What these are");
+    expect(infoButton.getAttribute("aria-checked")).toBe("false");
+    act(() => infoButton.click());
+    expect([...document.querySelectorAll(".weight-add-about")].map((e) => e.textContent)).toEqual(WEIGHT_ADD_ITEMS.map((i) => i.about));
+    expect(infoButton.getAttribute("aria-checked")).toBe("true");
+    expect(items()).toHaveLength(4);
+    act(() => infoButton.click());
+    expect(document.querySelectorAll(".weight-add-about")).toHaveLength(0);
   });
 
   it("closes on Escape without picking, and hands focus back to the button", () => {

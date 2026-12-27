@@ -6982,6 +6982,28 @@ html.staging {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.weight-add-info {
+  position: absolute;
+  top: var(--s-1);
+  right: var(--s-1);
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.weight-add-info[aria-checked="true"] {
+  color: var(--accent);
+}
+.weight-add-info:hover,
+.weight-add-info:focus-visible {
+  background: var(--accent-soft);
+  outline: none;
+}
 .weight-add-item {
   display: flex;
   flex-direction: column;
@@ -6997,6 +7019,10 @@ html.staging {
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+/* Room for the ⓘ in the menu's corner. */
+.weight-add-item:first-child {
+  padding-right: calc(var(--tap) + var(--s-2));
 }
 .weight-add-item:hover,
 .weight-add-item:focus-visible {

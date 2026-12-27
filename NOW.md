@@ -102,8 +102,8 @@ letters are the ones to use.
   weeks. Averages still says "partial" for any week under 7 days. Not yet tried on a real phone,
   on the owner's real notes (staging's owner has none), or with a screen reader.
 - **10D, adding and editing on Weight** (no migration): on `prestaging`. The floating + opens
-  a menu of Weigh-in, Note, Phase and Break, each with a line saying what it is (a phase's
-  calorie and protein targets are Nutrition's for those dates; a break changes no average). A
+  a menu of Weigh-in, Note, Phase and Break, names only; its ⓘ shows a line on what each is (a
+  phase's calorie and protein targets are Nutrition's for those dates; a break changes no average). A
   weigh-in is now two taps, the owner's call. There's no Add button by History. The scattered Add note and Add break
   buttons are gone; Edit phases stays. Until there's a phase or a break, a short "No phases yet /
   No breaks yet" line under the legend says what they are. The note box is 8 lines tall and keeps

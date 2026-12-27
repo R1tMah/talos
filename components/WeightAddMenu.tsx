@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { IconPlus } from "@/components/Icons";
+import { IconInfo, IconPlus } from "@/components/Icons";
 import { WEIGHT_ADD_ITEMS, type WeightAddKind } from "@/lib/weightAddItems";
 
 /**
- * Weight's floating +: a menu of the four things the screen keeps, each with a line on what
- * it is. The owner chose one entry point over a one-tap weigh-in. Arrow keys, Home and End
+ * Weight's floating +: a menu of the four things the screen keeps, by name only; the ⓘ in
+ * its corner shows a line on what each is (the owner found them always on too much text). The
+ * owner chose one entry point over a one-tap weigh-in. Arrow keys, Home and End
  * move between items; Escape, Tab or a click outside closes it. Picking one hands focus back
  * to the button first, so the sheet it opens returns focus there when it closes.
  */
@@ -15,10 +16,12 @@ export function WeightAddMenu({ onPick }: { onPick: (kind: WeightAddKind) => voi
   const menu = useRef<HTMLDivElement>(null);
   const id = useId();
   const [open, setOpen] = useState(false);
+  const [info, setInfo] = useState(false);
   const [place, setPlace] = useState<{ left: number; width: number; top?: number; bottom?: number } | null>(null);
 
   const close = (refocus = true) => {
     setOpen(false);
+    setInfo(false);
     setPlace(null);
     if (refocus) button.current?.focus();
   };
@@ -29,7 +32,7 @@ export function WeightAddMenu({ onPick }: { onPick: (kind: WeightAddKind) => voi
     const measure = () => {
       const box = button.current?.getBoundingClientRect();
       if (!box) return;
-      const width = Math.min(300, innerWidth - 16);
+      const width = Math.min(info ? 300 : 180, innerWidth - 16);
       const left = Math.max(8, Math.min(box.right - width, innerWidth - width - 8));
       const height = menu.current?.offsetHeight ?? 0;
       setPlace(
@@ -45,7 +48,7 @@ export function WeightAddMenu({ onPick }: { onPick: (kind: WeightAddKind) => voi
       removeEventListener("resize", measure);
       removeEventListener("scroll", measure, true);
     };
-  }, [open]);
+  }, [open, info]);
 
   useEffect(() => {
     if (!open) return;
@@ -59,7 +62,7 @@ export function WeightAddMenu({ onPick }: { onPick: (kind: WeightAddKind) => voi
   }, [open]);
 
   const keys = (event: React.KeyboardEvent) => {
-    const all = [...(menu.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+    const all = [...(menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem]") ?? [])];
     const at = all.indexOf(document.activeElement as HTMLElement);
     const go = (i: number) => all[(i + all.length) % all.length]?.focus();
     if (event.key === "ArrowDown") go(at + 1);
@@ -114,9 +117,21 @@ export function WeightAddMenu({ onPick }: { onPick: (kind: WeightAddKind) => voi
               }}
             >
               <span className="weight-add-label">{item.label}</span>
-              <span className="weight-add-about">{item.about}</span>
+              {info && <span className="weight-add-about">{item.about}</span>}
             </button>
           ))}
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={info}
+            aria-label="What these are"
+            title="What these are"
+            tabIndex={-1}
+            className="weight-add-info"
+            onClick={() => setInfo((v) => !v)}
+          >
+            <IconInfo size={18} />
+          </button>
         </div>
       )}
     </>

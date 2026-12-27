@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-26 (after the one-tap invite links) from
+it. Last updated 2026-12-26 (after the one People page) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -59,6 +59,12 @@ letters are the ones to use.
   links the account email and marks them Invited in one go. Not yet tried on a real phone.
   Open: Continue with Google with a different email than the one invited is still refused. The
   fix is either a hint on signup or a change to the auth hook (owner's call).
+- **One People page** (no migration): on `prestaging`. Settings > Talos > People replaces Users,
+  Beta candidates and Invites, and their old addresses redirect to it. It has one row per person,
+  matched by email, with a stage (Candidate, Invited, Signed up, Passed, Disabled) worked out
+  from the data and never written. The person's page holds that person's notes, timeline, invite
+  (code, Share link, Remove) and account controls (AI, caps, Revoke tokens, Disable). The + adds,
+  invites and shares in one sheet. Not yet tried in a browser.
 - **Older unmerged branches**: `6d-journal-capture`, `recruiting-adaptive` (superseded by 9H's Career setup layout),
   `weight-export-no-lifts`, `lifts-export-button`, `group-export`, `protein-factor` (suggests
   0.8 g protein per lb; the app says 0.7), `consistent-tracker-menus`, `watch-card-refresh`,

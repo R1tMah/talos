@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ScreenHeader } from "@/components/ui";
+import { SPECIALIST_TABS } from "@/lib/SPECIALIST_TABS";
 import { groupCardShown } from "@/lib/groupCardShown";
 import { GroupHostContext } from "@/lib/GroupHostContext";
 
@@ -34,8 +35,8 @@ describe("which cards a group shows", () => {
   });
 
   it("drops the owner's cards for anyone else, and a feature that's off", () => {
-    for (const card of ["behavioral", "learning", "reminders", "portfolio"]) expect(groupCardShown(card, new Set(), false), card).toBe(false);
-    for (const card of ["behavioral", "reminders", "portfolio"]) expect(groupCardShown(card, new Set(), true, new Set(["portfolio"])), card).toBe(true);
+    for (const card of ["learning", "reminders", "portfolio"]) expect(groupCardShown(card, new Set(), false), card).toBe(false);
+    for (const card of ["reminders", "portfolio"]) expect(groupCardShown(card, new Set(), true, new Set(["portfolio"])), card).toBe(true);
     expect(groupCardShown("portfolio", new Set(), true, new Set())).toBe(false);
     expect(groupCardShown("portfolio-timeline", new Set(), true, null)).toBe(true);
     expect(groupCardShown("personal", new Set(["personal"]), true)).toBe(false);
@@ -64,9 +65,21 @@ describe("which cards a group shows", () => {
       expect(groupCardShown(card, new Set(["callbacks", "leetcode"]), false), card).toBe(true);
       expect(groupCardShown(card, new Set(["applications"]), false), card).toBe(true);
       expect(groupCardShown(card, new Set(["applications"]), true), card).toBe(true);
-      expect(groupCardShown(card, new Set([card]), false), card).toBe(false);
-      expect(groupCardShown(card, new Set([card]), true), card).toBe(false);
+      // Preparation also shows while any of its sections' tools is on (below).
+      const off = new Set([card, ...(card === "prep" ? SPECIALIST_TABS : [])]);
+      expect(groupCardShown(card, off, false), card).toBe(false);
+      expect(groupCardShown(card, off, true), card).toBe(false);
     }
     expect(groupCardShown("applications", new Set(["prep", "contacts", "resume"]), false)).toBe(true);
+  });
+
+  it("shows Preparation while any of its sections' tools is on, even with its own log hidden", () => {
+    const others = (on: string) => SPECIALIST_TABS.filter((t) => t !== on);
+    for (const tool of ["leetcode", "sysdesign", "aiassisted"]) {
+      expect(groupCardShown("prep", new Set(["prep", ...others(tool)]), false), tool).toBe(true);
+    }
+    // Behavioral is the owner's: on its own it keeps Preparation only for the owner.
+    expect(groupCardShown("prep", new Set(["prep", ...others("behavioral")]), true)).toBe(true);
+    expect(groupCardShown("prep", new Set(["prep", ...others("behavioral")]), false)).toBe(false);
   });
 });

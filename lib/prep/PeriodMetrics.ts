@@ -1,5 +1,5 @@
-/** The SWE trackers whose counts show beside the general log, each only when the user has it on. */
-export type SpecialistModule = "leetcode" | "sysdesign" | "aiassisted";
+/** Preparation's sections (the SWE trackers), whose counts show beside its own log, each only when the user has it on. */
+export type SpecialistModule = "leetcode" | "sysdesign" | "aiassisted" | "behavioral";
 
 /** An explicit period of logical days, both ends included. */
 export interface MetricPeriod {

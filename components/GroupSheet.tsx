@@ -84,7 +84,9 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
   // first default row, as it does unless Settings changed that card.
   const shownKeys = data?.ownKeys ?? ((card: string) => cardStats(card).filter((r) => r.on).map((r) => r.key));
   const shownStats = groupStats(members, rows, shownKeys);
-  const statOptions = members.map((card) => ({ card, title: titleOf(card), stats: cardStats(card) })).filter((o) => o.stats.length);
+  // Preparation offers only the sections whose tool is on: the rows Home has for it.
+  const offeredStats = (card: string) => (card === "prep" && data ? cardStats(card).filter((r) => data.rowsOf(card).some((x) => x.key === r.key)) : cardStats(card));
+  const statOptions = members.map((card) => ({ card, title: titleOf(card), stats: offeredStats(card) })).filter((o) => o.stats.length);
 
   const iconLabel = GROUP_ICON_OPTIONS[icon as GroupIconName]?.label ?? GROUP_ICON_OPTIONS.grid.label;
   const fromOf = (card: string) => sections.flatMap((s) => s.trackers).find((t) => t.id === card)?.from ?? null;

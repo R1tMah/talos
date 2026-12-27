@@ -20,22 +20,24 @@ describe("tab sections", () => {
   it("render a switch per tab and count what's on in each section", () => {
     const html = renderToStaticMarkup(createElement(TabSections, { isOn: (k) => k === "leetcode" || k === "behavioral", onToggle: () => {} }));
     expect(html.match(/role="switch"/g)).toHaveLength(ARCHIVABLE.length);
-    expect(html).toContain("2 of 4 on");
+    expect(html).toContain("2 of 9 on");
   });
 
-  it("keep Recruiting to what any job search uses", () => {
-    expect(TAB_SECTIONS.find((s) => s.title === "Recruiting")!.keys).toEqual(["applications", "callbacks", "prep", "contacts", "resume"]);
+  it("keep Recruiting to what any job search uses, with the software-engineering trackers inside Preparation", () => {
+    const recruiting = TAB_SECTIONS.find((s) => s.title === "Recruiting")!;
+    expect(recruiting.keys.filter((k) => !SPECIALIST_TABS.includes(k))).toEqual(["applications", "callbacks", "prep", "contacts", "resume"]);
+    expect(recruiting.nested).toEqual({ prep: [...SPECIALIST_TABS] });
+    expect(recruiting.nestedNote).toMatch(/Optional/);
+    expect(TAB_SECTIONS.map((s) => s.title)).not.toContain("Software engineering prep");
   });
 
-  it("put every software-engineering tracker together in one section, right after Recruiting, saying they're optional", () => {
-    const i = TAB_SECTIONS.findIndex((s) => s.title === "Software engineering prep");
-    expect(TAB_SECTIONS[i - 1].title).toBe("Recruiting");
-    expect(TAB_SECTIONS[i].keys).toEqual([...SPECIALIST_TABS]);
-    expect(TAB_SECTIONS[i].note).toMatch(/^Optional/);
-    for (const s of TAB_SECTIONS) if (s !== TAB_SECTIONS[i]) for (const t of SPECIALIST_TABS) expect(s.keys, s.title).not.toContain(t);
+  it("render the nested trackers once each, indented under Preparation with the note", () => {
     const html = renderToStaticMarkup(createElement(TabSections, { isOn: () => false, onToggle: () => {} }));
-    const summary = html.split("<summary>").find((x) => x.includes("Software engineering prep"))!.split("</summary>")[0];
-    expect(summary).toContain(TAB_SECTIONS[i].note);
+    const inside = html.split('aria-label="Inside Preparation"')[1].split("</div></div>")[0];
+    for (const t of ["LeetCode", "System Design Mocks", "AI-Assisted Mocks", "Behavioral Mocks"]) {
+      expect(html.split(`aria-label="${t} on"`)).toHaveLength(2);
+      expect(inside, t).toContain(`aria-label="${t} on"`);
+    }
   });
 
   it("give Lifts its own switch in Health, apart from Weight", () => {

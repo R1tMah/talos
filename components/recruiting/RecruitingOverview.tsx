@@ -19,6 +19,7 @@ import { earlierCycleGroups } from "@/lib/recruiting/cycles/earlierCycleGroups";
 import { savedNotApplied } from "@/lib/recruiting/overview/savedNotApplied";
 import { upcomingItems } from "@/lib/recruiting/overview/upcomingItems";
 import { useRecruitingOverview } from "@/lib/recruiting/overview/useRecruitingOverview";
+import { useIsOwner } from "@/lib/useIsOwner";
 import { OverviewEntryPoints } from "./OverviewEntryPoints";
 import { OverviewStart } from "./OverviewStart";
 import { OverviewUpcoming } from "./OverviewUpcoming";
@@ -43,6 +44,7 @@ export function RecruitingOverview({ entries, titleOf, onOpen, header }: {
 }) {
   const { data, failed, reload, today, zone } = useRecruitingOverview(entries);
   const { archived } = useArchivedTabs();
+  const owner = useIsOwner();
   const [sheet, setSheet] = useState<"add" | "upload" | "log" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const has = (card: string) => entries.includes(card);
@@ -72,7 +74,8 @@ export function RecruitingOverview({ entries, titleOf, onOpen, header }: {
   const canAdd = applicationsOn;
   const canUpload = has("resume") && data.documents != null;
   const canLog = callbacksOn;
-  const modules = prepModulesOn(archived).filter((m) => has(m));
+  // LeetCode and the mocks are counted with Preparation, their hub, when it's among the ways in.
+  const modules = has("prep") ? prepModulesOn(archived, owner) : [];
 
   return (
     <main className={`screen ${s.page}`}>

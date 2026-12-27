@@ -8,7 +8,8 @@ import { customJournalCard } from "./customJournalCard";
 const SPLIT: Record<string, readonly string[]> = {
   weight: ["weight", "lifts"],
   recruiting: ["applications", "callbacks", "prep", "contacts", "resume"],
-  interviews: ["leetcode", "sysdesign", "aiassisted", "behavioral"],
+  // LeetCode and the mocks are sections of Preparation now (lib/MERGED_CARDS.ts).
+  interviews: ["prep"],
   journals: ["personal"],
   nutrition: ["nutrition", "meals", "foods"],
   experiences: ["experiences", "experiences-done"],

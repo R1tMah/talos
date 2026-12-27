@@ -978,3 +978,28 @@ body:has(.ob-preview-bar) .ob-dash[data-wide] .ob-dash-pick {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Career setup: LeetCode and the mocks, inside Preparation, indented under it. */
+.ob-intents-nested {
+  margin: var(--s-2) 0 0 var(--s-6);
+}
+
+.ob-intents-nested-note {
+  color: var(--text-3);
+  font-size: var(--t-xs);
+}
+
+/* A nested list's choices aren't ticked by their parent's. */
+.ob-intents li[data-done] .ob-intents-nested li:not([data-done]) .ob-intent {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.ob-intents li[data-done] .ob-intents-nested li:not([data-done]) .ob-tick {
+  border-color: var(--border);
+  background: transparent;
+}
+
+.ob-intents li[data-done] .ob-intents-nested li:not([data-done]) .ob-intent-icon {
+  color: var(--text-2);
+}

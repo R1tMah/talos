@@ -67,7 +67,7 @@ describe("initialArrangement", () => {
     const recruiting = groupOf(d, "applications");
     expect(recruiting).not.toBeNull();
     expect(groupOf(d, "callbacks")).toBe(recruiting);
-    expect(groupOf(d, "leetcode")).toBe(recruiting);
+    expect(groupOf(d, "prep")).toBe(recruiting);
     // A beta account's Journals group would hold Personal alone, so seeding never makes it.
     expect(names(seeded())).not.toContain("Journals");
     expect(d.groups.find((g) => g.name === "Nutrition")?.memberIds).toEqual(["nutrition", "meals", "foods"]);
@@ -226,12 +226,14 @@ describe("initialArrangement with the Career setup", () => {
     expect(sections(d).main).toEqual(expect.arrayContaining(["applications", "callbacks", "prep", "contacts", "resume"]));
   });
 
-  it("focused software engineering: the specialist trackers show, each its own card", () => {
+  it("focused software engineering: the specialist trackers are on, inside one Preparation card of its own", () => {
     const d = withCareer(setCareerTrack(DEFAULT_CAREER_SETUP, "swe", among), ["job"]);
-    for (const card of ["leetcode", "sysdesign", "aiassisted"]) {
-      expect(groupCardShown(card, new Set(d.archived), false), card).toBe(true);
-      expect(sections(d).main, card).toContain(card);
-    }
+    for (const tool of ["leetcode", "sysdesign", "aiassisted"]) expect(d.archived, tool).not.toContain(tool);
+    // Preparation itself wasn't picked, but its sections keep its card.
+    expect(d.archived).toContain("prep");
+    expect(groupCardShown("prep", new Set(d.archived), false)).toBe(true);
+    expect(sections(d).main).toContain("prep");
+    expect(sections(d).main).not.toContain("leetcode");
   });
 
   it("broad: one compact Recruiting group showing what was picked, the rest switched off", () => {

@@ -59,9 +59,13 @@ describe("standalone entry points follow Career setup", () => {
     expect(e.filter((t) => (SPECIALIST_TABS as readonly string[]).includes(t))).toEqual([]);
   });
 
-  it("software engineering shows only the specialist trackers chosen, Behavioral only for the owner", () => {
+  it("software engineering's trackers show through Preparation, their hub, even with Preparation's own log off", () => {
     const swe = { track: "swe" as const, modules: ["applications", "callbacks", "leetcode", "behavioral"] };
-    expect(entries(swe)).toEqual(["applications", "callbacks", "leetcode"]);
-    expect(entries(swe, true)).toEqual(["applications", "callbacks", "leetcode", "behavioral"]);
+    expect(entries(swe)).toEqual(["applications", "callbacks", "prep"]);
+    expect(entries(swe, true)).toEqual(["applications", "callbacks", "prep"]);
+    // Behavioral alone is the owner's: it keeps Preparation only for them.
+    const behavioral = { track: "swe" as const, modules: ["applications", "behavioral"] };
+    expect(entries(behavioral)).toEqual(["applications"]);
+    expect(entries(behavioral, true)).toEqual(["applications", "prep"]);
   });
 });

@@ -33,9 +33,12 @@ async function read(): Promise<KeyringSnapshot> {
  * writer (notesData, seasonsData, the loaders, exports) and the provider, read once per page.
  */
 export const privateKeyring = {
-  get(): Promise<KeyringSnapshot> {
-    current ??= load();
-    return current;
+  async get(): Promise<KeyringSnapshot> {
+    const pending = (current ??= load());
+    const s = await pending;
+    // Read before signing in (the login page): ask again next time rather than stay signed out.
+    if (!s.userId && current === pending) current = null;
+    return s;
   },
   reload(): Promise<KeyringSnapshot> {
     current = load();

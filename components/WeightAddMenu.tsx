@@ -5,10 +5,10 @@ import { IconPlus } from "@/components/Icons";
 import { WEIGHT_ADD_ITEMS, type WeightAddKind } from "@/lib/weightAddItems";
 
 /**
- * Weight's one Add button: a menu of the four things the screen keeps, each with a line on
- * what it is. Arrow keys, Home and End move between items; Escape, Tab or a click outside
- * closes it. Picking one hands focus back to the button first, so the sheet it opens returns
- * focus there when it closes.
+ * Weight's floating +: a menu of the four things the screen keeps, each with a line on what
+ * it is. The owner chose one entry point over a one-tap weigh-in. Arrow keys, Home and End
+ * move between items; Escape, Tab or a click outside closes it. Picking one hands focus back
+ * to the button first, so the sheet it opens returns focus there when it closes.
  */
 export function WeightAddMenu({ onPick }: { onPick: (kind: WeightAddKind) => void }) {
   const button = useRef<HTMLButtonElement>(null);
@@ -79,7 +79,8 @@ export function WeightAddMenu({ onPick }: { onPick: (kind: WeightAddKind) => voi
       <button
         ref={button}
         type="button"
-        className="btn btn-sm"
+        className="fab"
+        aria-label="Add to Weight"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -88,7 +89,7 @@ export function WeightAddMenu({ onPick }: { onPick: (kind: WeightAddKind) => voi
           if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp")) (e.preventDefault(), setOpen(true));
         }}
       >
-        <IconPlus size={14} /> Add
+        <IconPlus size={24} />
       </button>
       {open && (
         <div

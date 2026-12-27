@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-27 (after 10E, Weight's layout across screen sizes and accessibility) from
+it. Last updated 2026-12-27 (after Weight's + becoming the Add menu, 10E, Weight's layout across screen sizes and accessibility) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -101,10 +101,10 @@ letters are the ones to use.
   Latest and the chart's Show in history open the week they land on. Month headings between
   weeks. Averages still says "partial" for any week under 7 days. Not yet tried on a real phone,
   on the owner's real notes (staging's owner has none), or with a screen reader.
-- **10D, adding and editing on Weight** (no migration): on `prestaging`. One **Add** button
-  beside History's title lists Weigh-in, Note, Phase and Break, each with a line saying what it
-  is (a phase's calorie and protein targets are Nutrition's for those dates; a break changes no
-  average). The floating + still adds a weigh-in in one tap. The scattered Add note and Add break
+- **10D, adding and editing on Weight** (no migration): on `prestaging`. The floating + opens
+  a menu of Weigh-in, Note, Phase and Break, each with a line saying what it is (a phase's
+  calorie and protein targets are Nutrition's for those dates; a break changes no average). A
+  weigh-in is now two taps, the owner's call. There's no Add button by History. The scattered Add note and Add break
   buttons are gone; Edit phases stays. Until there's a phase or a break, a short "No phases yet /
   No breaks yet" line under the legend says what they are. The note box is 8 lines tall and keeps
   text exactly as typed; standalone notes get a chart dot too. The chart's break detail gains

@@ -10,7 +10,7 @@ import { FormSheet, Sheet, type Field } from "@/components/FormSheet";
 import { PhasesSheet } from "@/components/PhasesSheet";
 import { PageSkeleton } from "@/components/Skeleton";
 import { SummaryStrip } from "@/components/StatCard";
-import { Fab, ScreenHeader, SectionTitle, Segmented, Tag } from "@/components/ui";
+import { ScreenHeader, SectionTitle, Segmented, Tag } from "@/components/ui";
 import { IconChevron } from "@/components/Icons";
 import { useWeekReveal } from "@/components/useWeekReveal";
 import { validateWeightNote } from "@/lib/validateWeightNote";
@@ -286,13 +286,6 @@ export function WeightScreen() {
         <SectionTitle
           right={
             <>
-              <span className="weight-history-add">
-                <WeightAddMenu
-                  onPick={(kind) =>
-                    kind === "weighin" ? setSheet("new") : kind === "note" ? setNoteSheet("new") : kind === "phase" ? setPhasesOpen("new") : setBreakSheet("new")
-                  }
-                />
-              </span>
               <span className="weight-history-tools">
                 {jumpRange && <WeightJumpDate min={jumpRange.min} max={jumpRange.max} onPick={(date) => showWeek(weekStart(date))} />}
                 <button
@@ -407,7 +400,11 @@ export function WeightScreen() {
         )}
       </section>
 
-      <Fab onClick={() => setSheet("new")} label="Add weight" />
+      <WeightAddMenu
+        onPick={(kind) =>
+          kind === "weighin" ? setSheet("new") : kind === "note" ? setNoteSheet("new") : kind === "phase" ? setPhasesOpen("new") : setBreakSheet("new")
+        }
+      />
       <WeightJumpNote note={jumpNote} onDone={clearJumpNote} />
       {weekKeys.length > 0 && <WeightLatestButton week={weekKeys[0]} history={historyRef} view={view} order={order} onShow={() => showWeek(weekKeys[0])} />}
 

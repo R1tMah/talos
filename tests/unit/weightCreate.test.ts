@@ -50,6 +50,8 @@ describe("WeightAddMenu", () => {
     render(createElement(WeightAddMenu, { onPick }));
     const button = host.querySelector("button")!;
     expect(button.getAttribute("aria-haspopup")).toBe("menu");
+    expect(button.className).toBe("fab");
+    expect(button.getAttribute("aria-label")).toBe("Add to Weight");
     act(() => button.click());
     expect(button.getAttribute("aria-expanded")).toBe("true");
     expect(items().map((b) => b.querySelector(".weight-add-label")!.textContent)).toEqual(["Weigh-in", "Note", "Phase", "Break"]);

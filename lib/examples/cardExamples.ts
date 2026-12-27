@@ -59,9 +59,9 @@ export function cardExamples(today: string): { [C in ExampleCard]: CardExample<C
     },
     applications: {
       value: 3,
-      unit: "applications sent",
+      unit: "applied",
       rows: {
-        total: { label: "Applications sent, all time", value: 3 },
+        total: { label: "Applied, all time", value: 3 },
         appliedWeek: { label: "Applied this wk", value: 2 },
         statuses: [
           { label: "Applied", value: 2 },
@@ -81,7 +81,7 @@ export function cardExamples(today: string): { [C in ExampleCard]: CardExample<C
       value: 1,
       unit: "interview held",
       rows: {
-        interviews: { label: "Interviews held, all time", value: 1 },
+        interviews: { label: "Interviews, all time", value: 1 },
         interviewsMonth: { label: "Interviews held this month", value: 1 },
         oas: { label: "Assessments taken, all time", value: 2 },
         recruiter: { label: "Recruiter screens, all time", value: 1 },

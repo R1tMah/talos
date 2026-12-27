@@ -4,12 +4,12 @@ import { PREP_TOOL_CARDS } from "./PREP_TOOL_CARDS";
 
 const plural = (n: unknown, one: string, many: string) => (n === 1 ? one : many);
 
-/** What each section's old card said after its big number. */
+/** What follows each section's big number, short enough for a phone's half-width card. */
 const UNITS: Record<string, (v: unknown) => string> = {
-  "leetcode.week": (v) => `${plural(v, "problem", "problems")} this wk`,
-  "sysdesign.mocks": (v) => `system design ${plural(v, "mock", "mocks")}`,
+  "leetcode.week": () => "solved this wk",
+  "sysdesign.mocks": (v) => `sys design ${plural(v, "mock", "mocks")}`,
   "aiassisted.mocks": (v) => `AI-assisted ${plural(v, "mock", "mocks")}`,
-  "behavioral.score": () => "/10 last behavioral",
+  "behavioral.score": () => "/10 behavioral",
 };
 
 /**

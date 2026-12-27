@@ -51,7 +51,7 @@ export const HOME_CARDS = [
   // combined. Keys are never renamed or removed: they're saved in people's picks. Rows added in
   // 9H start off, so an existing account's untouched cards and groups show the rows they did.
   { key: "applications", title: "Applications", rows: [
-    { key: "total", label: "Applications sent, all time", on: false, headline: true },
+    { key: "total", label: "Applied, all time", on: false, headline: true },
     { key: "appliedWeek", label: "Applied this week", on: false },
     { key: "statuses", label: "Applications by status", on: true, notInGroups: true, namedByValue: true },
     { key: "applied30", label: "Applied in the last 30 days", on: false },
@@ -60,7 +60,7 @@ export const HOME_CARDS = [
     { key: "offers", label: "Offers now", on: false },
   ] },
   { key: "callbacks", title: "Callbacks", rows: [
-    { key: "interviews", label: "Interviews held, all time", on: false, headline: true },
+    { key: "interviews", label: "Interviews, all time", on: false, headline: true },
     { key: "interviewsMonth", label: "Interviews held this month", on: false },
     { key: "oas", label: "Assessments taken, all time", on: true },
     { key: "recruiter", label: "Recruiter screens held, all time", on: true, notInGroups: true },

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// A group's big number reads after its value: "1 interview held, all time", never "1 interviews".
+// A group's big number reads after its value: "1 interview, all time", never "1 interviews".
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -13,7 +13,7 @@ const bigNumber = (value: number) => {
   const data: GroupCardData = {
     titleOf: (id) => id,
     ownKeys: () => [],
-    rowsOf: () => [{ key: "interviews", label: "Interviews held, all time", value }],
+    rowsOf: () => [{ key: "interviews", label: "Interviews, all time", value }],
   };
   const host = document.createElement("div");
   const root = createRoot(host);
@@ -27,9 +27,9 @@ const bigNumber = (value: number) => {
 };
 
 it.each([
-  [0, "0interviews held, all time"],
-  [1, "1interview held, all time"],
-  [2, "2interviews held, all time"],
+  [0, "0interviews, all time"],
+  [1, "1interview, all time"],
+  [2, "2interviews, all time"],
 ])("%i reads as %s", (value, text) => {
   expect(bigNumber(value)).toBe(text);
 });

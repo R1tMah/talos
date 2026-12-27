@@ -19,7 +19,7 @@ const SINGULAR: Record<string, string> = {
 };
 
 /**
- * A row's label as it reads after its value ("5 interviews held, all time"), lowercased, with
+ * A row's label as it reads after its value ("5 interviews, all time"), lowercased, with
  * the counted noun made singular when the value is 1. The noun is the last listed word before any
  * number, so a custom journal called "Runs" says "1 runs entry".
  */

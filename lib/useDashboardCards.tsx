@@ -147,7 +147,7 @@ export function useDashboardCards() {
     cardShown("meals") && card("meals", n ? n.meals : pending, { unit: n ? plural(n.meals, "meal", "meals") : undefined }),
     cardShown("foods") && card("foods", n ? n.foods : pending, { unit: n ? plural(n.foods, "food", "foods") : undefined }),
     cardShown("runs") && card("runs", runs ? runs.miles : pending, { unit: runs ? "mi this wk" : undefined }),
-    cardShown("applications") && card("applications", ap ? ap.total : recruitingPending, { unit: ap ? `${plural(ap.total, "application", "applications")} sent` : undefined }),
+    cardShown("applications") && card("applications", ap ? ap.total : recruitingPending, { unit: ap ? "applied" : undefined }),
     cardShown("callbacks") && card("callbacks", rc ? rc.held.allTime.interviews : recruitingPending, { unit: rc ? `${plural(rc.held.allTime.interviews, "interview", "interviews")} held` : undefined }),
     cardShown("prep") && (prepHead
       ? card("prep", prepHead.value, { unit: prepHead.unit })

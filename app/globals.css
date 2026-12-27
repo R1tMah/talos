@@ -15,14 +15,18 @@
   --surface-3: #2a2350;
   --border: #2e2754;
   --border-strong: #3e3570;
-  /* Text is metallic gray (silver) rather than white; accents are soft pink. */
-  --text: #c9cdd6;
-  --text-2: #b4aec9;
-  --text-3: #a49ebb;
+  /* Readable text is white at every level: hierarchy comes from size and weight, never from
+     greying text out (the owner found grey text hard to read). Accents are soft pink. */
+  --text: #ffffff;
+  --text-2: #f3f1f8;
+  --text-3: #e8e5f0;
+  /* The old muted greys, kept for non-text marks (dots, carets, meters, borders, knobs) so
+     whitening the text tokens doesn't brighten decoration. Never use these for text. */
+  --mark-2: #b4aec9;
+  --mark-3: #a49ebb;
   --stat-ink: #f6f7fa;
-  --stat-sub: rgba(246, 247, 250, 0.78);
-  --stat-row-val: rgba(246, 247, 250, 0.94);
-  --metal: linear-gradient(180deg, #eef0f4 0%, #c5c9d2 45%, #9da2ad 100%);
+  --stat-sub: #f3f1f8;
+  --stat-row-val: #f6f7fa;
   --accent: #f4a6c8;
   --accent-ink: #2b0f1f;
   --accent-soft: rgba(244, 166, 200, 0.13);
@@ -103,11 +107,12 @@
     --border: #e1e5ea;
     --border-strong: #cfd5dc;
     --text: #0e1116;
-    --metal: none;
-    --text-2: #59616c;
-    --text-3: #626974;
+    --text-2: #1c2128;
+    --text-3: #262c34;
+    --mark-2: #59616c;
+    --mark-3: #626974;
     --stat-ink: #0e1116;
-    --stat-sub: #474f59;
+    --stat-sub: #262c34;
     --stat-row-val: #1f242c;
     --accent: #c2477f;
     --nav-active: #a93369;
@@ -146,11 +151,12 @@
   --border: #e1e5ea;
   --border-strong: #cfd5dc;
   --text: #0e1116;
-  --metal: none;
-  --text-2: #59616c;
-  --text-3: #626974;
+  --text-2: #1c2128;
+  --text-3: #262c34;
+  --mark-2: #59616c;
+  --mark-3: #626974;
   --stat-ink: #0e1116;
-  --stat-sub: #474f59;
+  --stat-sub: #262c34;
   --stat-row-val: #1f242c;
   --accent: #c2477f;
   --nav-active: #a93369;
@@ -227,6 +233,13 @@ textarea,
 select {
   font: inherit;
   color: inherit;
+}
+
+/* The browser's default placeholder is grey. Keep it the text color, set apart from typed
+   text by opacity alone. */
+::placeholder {
+  color: var(--text);
+  opacity: 0.7;
 }
 
 button {
@@ -401,23 +414,6 @@ html[data-swipe="prev"] :is(.screen, .chat) {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-/* Dark mode: titles in brushed metal. Light mode sets --metal to none and keeps plain text. */
-@supports ((-webkit-background-clip: text) or (background-clip: text)) {
-  .header h1 {
-    background-image: var(--metal);
-    -webkit-background-clip: text;
-    background-clip: text;
-  }
-  :root:not([data-theme="light"]) .header h1 {
-    -webkit-text-fill-color: transparent;
-  }
-  @media (prefers-color-scheme: light) {
-    :root:not([data-theme="dark"]) .header h1 {
-      -webkit-text-fill-color: currentColor;
-    }
-  }
 }
 
 /* Chat: "TALOS" over the first card of each reply, like a sender name. */
@@ -710,7 +706,7 @@ html.kb-open .tabbar {
 }
 
 .btn:disabled {
-  opacity: 0.4;
+  opacity: 0.6;
 }
 
 .btn-primary {
@@ -848,7 +844,7 @@ html.kb-open .tabbar {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--dot, var(--text-3));
+  background: var(--dot, var(--mark-3));
 }
 
 /* A pill you tap (a list row's status): the pill's look, with a finger-sized target around it. */
@@ -866,7 +862,7 @@ html.kb-open .tabbar {
 }
 
 .pill-btn:hover .pill {
-  border-color: var(--text-3);
+  border-color: var(--mark-3);
 }
 
 .inf {
@@ -1361,7 +1357,7 @@ html.kb-open .tabbar {
 }
 
 .row:disabled {
-  opacity: 0.45;
+  opacity: 0.6;
 }
 
 .row + .row {
@@ -1425,7 +1421,7 @@ html.kb-open .tabbar {
 }
 
 .row-select:disabled {
-  opacity: 0.45;
+  opacity: 0.6;
 }
 
 /* The status editor: each status's stage on its own line under its name and buttons. */
@@ -1641,7 +1637,7 @@ html.kb-open .sheet {
   min-height: var(--tap);
   padding: 0 var(--s-3);
   border-radius: var(--r-md);
-  border: 1px solid color-mix(in srgb, var(--text-2) 65%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--mark-2) 65%, var(--surface-2));
   background: var(--surface-2);
   font-size: 1rem; /* >= 16px at Normal prevents iOS zoom on focus, scales with text size */
   outline: none;
@@ -1662,8 +1658,8 @@ textarea.input {
 }
 
 select.input {
-  background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%),
-    linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
+  background-image: linear-gradient(45deg, transparent 50%, var(--mark-3) 50%),
+    linear-gradient(135deg, var(--mark-3) 50%, transparent 50%);
   background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
   background-size: 5px 5px;
   background-repeat: no-repeat;
@@ -1700,7 +1696,7 @@ select.input {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--text-2);
+  background: var(--mark-2);
   transition: transform var(--dur) var(--ease), background var(--dur);
 }
 
@@ -1967,7 +1963,7 @@ select.input {
 }
 
 .rc.resolved {
-  opacity: 0.55;
+  opacity: 0.75;
 }
 
 .rc-strike {
@@ -2249,7 +2245,8 @@ html.kb-open .composer {
 }
 
 .composer textarea::placeholder {
-  color: var(--text-3);
+  color: var(--text);
+  opacity: 0.7;
 }
 
 .composer-attach {
@@ -2698,7 +2695,7 @@ html.kb-open .composer {
 }
 
 .season-banner-dismiss:disabled {
-  opacity: 0.5;
+  opacity: 0.6;
 }
 
 /* ============================================================
@@ -2822,7 +2819,7 @@ html.kb-open .composer {
 }
 
 .day:disabled {
-  opacity: 0.3;
+  opacity: 0.6;
 }
 
 .day.has::after {
@@ -2832,7 +2829,7 @@ html.kb-open .composer {
   width: 3px;
   height: 3px;
   border-radius: 50%;
-  background: var(--text-3);
+  background: var(--mark-3);
 }
 
 .macros {
@@ -2880,7 +2877,7 @@ html.kb-open .composer {
 }
 
 .meter.neutral > div {
-  background: var(--text-3);
+  background: var(--mark-3);
 }
 
 /* ============================================================
@@ -3744,7 +3741,7 @@ button.cal-day:active {
 }
 
 .cal-event.past {
-  opacity: 0.45;
+  opacity: 0.75;
 }
 
 .cal-event.live .cal-title {
@@ -4070,9 +4067,6 @@ button.cal-day:active {
   gap: 2px;
 }
 
-.job.closed .job-main {
-  opacity: 0.55;
-}
 
 .spin {
   animation: spin 0.9s linear infinite;
@@ -5965,7 +5959,7 @@ html.kb-open .letter-pics-note {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--text-3);
+  background: var(--mark-3);
   opacity: 0.35;
 }
 

@@ -205,6 +205,7 @@ export function WeightScreen() {
       <WeightChart
         weeks={weeks}
         phases={data.phases}
+        phaseRows={data.phaseRows}
         breaks={breaks}
         noteDays={entries.filter((e) => e.note).map((e) => e.date)}
         onPhase={setPhasesOpen}

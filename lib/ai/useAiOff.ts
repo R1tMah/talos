@@ -6,7 +6,7 @@ import { aiOffStore } from "./aiOffStore";
 
 /**
  * Whether this user's AI is off (account_access.ai_enabled: their own choice in Settings > AI, or
- * the owner's in Settings > Users): the last answer on this device until the fresh read lands,
+ * the owner's in Settings > People): the last answer on this device until the fresh read lands,
  * null before the first read ever succeeds. Screens switch to no-AI mode only once it's known to
  * be off; the server refuses every Claude call for them whatever this says
  * (lib/claude/assertUnderCap.ts).

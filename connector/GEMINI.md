@@ -4,7 +4,7 @@ The Gemini app connects through OAuth: it registers itself, then asks you to app
 in TALOS. Claude keeps using its `?token=` URL; nothing about it changes.
 
 Whoever approves connects their own TALOS account: the approval page names it (its email). A
-paused account (Settings > Users) can't approve, and its connected apps stop working.
+paused account (Settings > People) can't approve, and its connected apps stop working.
 
 ## Steps
 

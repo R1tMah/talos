@@ -9,7 +9,7 @@ import { createClient } from "@/utils/supabase/client";
 const SIGNED_OUT = ["/login", "/privacy", "/terms"];
 
 /**
- * Covers the app when the owner has disabled this account (Settings > Users). Their session
+ * Covers the app when the owner has disabled this account (Settings > People). Their session
  * keeps working for up to an hour after, but every paid route already refuses them, so this
  * says why rather than leaving screens failing. Checked again on each navigation.
  */

@@ -1,5 +1,6 @@
 import { readdirSync } from "node:fs";
 import type { NextConfig } from "next";
+import { peopleRedirects } from "./lib/people/peopleRedirects";
 
 const nextConfig: NextConfig = {
   experimental: {
@@ -9,6 +10,9 @@ const nextConfig: NextConfig = {
   // The service worker must never be served from a cache: a stale one keeps old push handling.
   async headers() {
     return [{ source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] }];
+  },
+  async redirects() {
+    return peopleRedirects;
   },
   // These routes read files from disk that nothing imports, so tracing wouldn't find them.
   outputFileTracingIncludes: {

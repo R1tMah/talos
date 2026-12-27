@@ -2,7 +2,7 @@ import type { BetaCandidate, BetaEntry } from "./betaCandidatesData";
 import { betaDayOf } from "./betaDayOf";
 import { betaGroupByDay } from "./betaGroupByDay";
 import { betaNewestFirst } from "./betaNewestFirst";
-import type { BetaAccounts } from "./useBetaAccounts";
+import type { BetaAccounts } from "./betaAccounts";
 
 export interface BetaFeedItem {
   key: string;

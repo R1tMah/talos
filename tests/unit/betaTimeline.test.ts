@@ -1,14 +1,14 @@
 // Beta candidates' dated views: a person's timeline (order, day grouping, account events,
 // in-app messages), day labels (Today, Yesterday, ~approximate), the People list's
-// last-activity sort, the Feedback feed and the summary line.
+// last-activity sort, the Feedback feed and People's summary line.
 import { describe, expect, it } from "vitest";
 import type { BetaCandidate, BetaEntry } from "@/lib/betaCandidatesData";
 import { betaDayLabel } from "@/lib/betaDayLabel";
 import { betaFeed } from "@/lib/betaFeed";
 import { betaLastActivity } from "@/lib/betaLastActivity";
-import { betaSummary } from "@/lib/betaSummary";
 import { betaTimeline } from "@/lib/betaTimeline";
-import type { BetaAccount, InAppFeedback } from "@/lib/useBetaAccounts";
+import type { BetaAccount, InAppFeedback } from "@/lib/betaAccounts";
+import { peopleSummary } from "@/lib/people/peopleSummary";
 
 // Midday UTC, so the device's day is the same in any US or European timezone.
 const at = (d: string, hh = "12") => `${d}T${hh}:00:00Z`;
@@ -93,7 +93,7 @@ describe("betaLastActivity", () => {
   });
 });
 
-describe("betaFeed and betaSummary", () => {
+describe("betaFeed and peopleSummary", () => {
   const accounts = { byEmail: { "bruce@example.com": account }, inApp };
   const feed = betaFeed([bruce, dad], entries, accounts);
 
@@ -111,9 +111,9 @@ describe("betaFeed and betaSummary", () => {
     expect(keys).not.toContain("f2");
   });
 
-  it("summarises people, statuses and feedback this week", () => {
+  it("summarises people, stages and feedback this week", () => {
     const dates = feed.flatMap((d) => d.items.map((x) => x.date));
-    expect(betaSummary([bruce, { ...dad, status: "invited" }], dates, "2026-12-26")).toBe("2 people · 1 invited · 0 active · 5 feedback · 3 this week");
-    expect(betaSummary([bruce], [], "2026-12-24")).toBe("1 person · 0 invited · 0 active · 0 feedback · 0 this week");
+    expect(peopleSummary([{ stage: "signed_up" }, { stage: "invited" }, { stage: "candidate" }], dates, "2026-12-26")).toBe("3 people · 1 invited · 1 signed up · 5 feedback · 3 this week");
+    expect(peopleSummary([{ stage: "candidate" }], [], "2026-12-24")).toBe("1 person · 0 invited · 0 signed up · 0 feedback · 0 this week");
   });
 });

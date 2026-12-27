@@ -134,3 +134,18 @@ button.item:active {
   margin: 0 var(--s-1);
   font-size: var(--t-sm);
 }
+
+div.personRow {
+  gap: var(--s-2);
+  padding: 0 var(--s-4) 0 0;
+}
+
+.personRow > .person {
+  flex: 1;
+  min-width: 0;
+}
+
+.flag {
+  color: var(--danger);
+  font-weight: 600;
+}

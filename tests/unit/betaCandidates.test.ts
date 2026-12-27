@@ -1,4 +1,4 @@
-// Owner-only Beta candidates page, Settings row, export format (dated entries), Settings > Export gating,
+// Owner-only People page, its Settings row (replacing Users, Beta candidates and Invites), export format (dated entries), Settings > Export gating,
 // and database migration RLS/grants.
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
@@ -27,7 +27,7 @@ vi.mock("@/components/FeatureSwitches", () => ({ FeatureSwitches: () => null }))
 vi.mock("@/components/FeedbackRows", () => ({ FeedbackRows: () => null }));
 vi.mock("@/components/MockModelSettings", () => ({ MockModelSettings: () => null }));
 
-const { default: BetaCandidatesPage } = await import("@/app/settings/beta-candidates/page");
+const { default: PeoplePage } = await import("@/app/settings/people/page");
 const { default: TalosAppPage } = await import("@/app/settings/app/page");
 const { betaCandidatesExport } = await import("@/lib/betaCandidatesExport");
 const { toCsv, toMarkdown } = await import("@/lib/exportTab");
@@ -38,20 +38,22 @@ const as = (owner: boolean | null, el: Parameters<typeof renderToStaticMarkup>[0
   return renderToStaticMarkup(el);
 };
 
-describe("Beta candidates, owner-only", () => {
-  it("Settings > Talos shows its row to the owner only", () => {
-    expect(as(false, createElement(TalosAppPage))).not.toContain("/settings/beta-candidates");
-    expect(as(null, createElement(TalosAppPage))).not.toContain("/settings/beta-candidates");
-    expect(as(true, createElement(TalosAppPage))).toContain("/settings/beta-candidates");
+describe("People, owner-only", () => {
+  it("Settings > Talos shows one People row to the owner only, and none of the three it replaced", () => {
+    expect(as(false, createElement(TalosAppPage))).not.toContain("/settings/people");
+    expect(as(null, createElement(TalosAppPage))).not.toContain("/settings/people");
+    const owner = as(true, createElement(TalosAppPage));
+    expect(owner.match(/href="\/settings\/people"/g)?.length).toBe(1);
+    for (const old of ["/settings/users", "/settings/invites", "/settings/beta-candidates", ">Users<", ">Invites<", ">Beta candidates<"]) expect(owner).not.toContain(old);
   });
 
   it("the page shows an empty refusal to non-owners, a skeleton while loading, and the header (Add + Export) to the owner", () => {
-    expect(as(null, createElement(BetaCandidatesPage))).not.toContain("Add a beta candidate");
-    const nonOwner = as(false, createElement(BetaCandidatesPage));
+    expect(as(null, createElement(PeoplePage))).not.toContain("Add someone");
+    const nonOwner = as(false, createElement(PeoplePage));
     expect(nonOwner).toContain("This page is only for the owner.");
-    expect(nonOwner).not.toContain("Add a beta candidate");
-    const owner = as(true, createElement(BetaCandidatesPage));
-    expect(owner).toContain("Add a beta candidate");
+    expect(nonOwner).not.toContain("Add someone");
+    const owner = as(true, createElement(PeoplePage));
+    expect(owner).toContain("Add someone");
     expect(owner).toContain("Export Beta candidates");
     expect(owner).not.toContain("<form");
   });

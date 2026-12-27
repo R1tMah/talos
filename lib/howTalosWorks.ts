@@ -117,7 +117,7 @@ export const HOW_TALOS_WORKS: HowSection[] = [
     gate: "owner",
     body: [
       "Finances in the bottom bar covers checking, spending and subscriptions. Inbox updates, in Settings > Applications, proposes application statuses from Gmail. Work Journal and Content sit beside Personal in Journals. Learning, Behavioral Mocks and Long-Term Reminders are owner-only for now.",
-      "Users, Errors, Invites, Beta candidates and Custom tools are in Settings > Talos, and the technical write-up is in About Talos.",
+      "People, Errors and Custom tools are in Settings > Talos, and the technical write-up is in About Talos.",
     ],
   },
 ];

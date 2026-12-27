@@ -79,7 +79,7 @@ or an AI chat. Some don't want AI at all. All are legitimate users.
 | Chat context | Sends custom journal *names*, not entries. No Season data. | Yes |
 | Exports | Journal and Season exports are user-started copies; no model. The review packet and weekly email leave both out. | Yes |
 | Onboarding | Tracker suggestions come from the areas the user picks, not Season text. | Yes |
-| AI off | Stops every path above. Only the owner can switch it, per account (Settings > Talos > Users, Invites). On `prestaging`, users can also switch it themselves in Settings > AI (needs a migration). Not on staging or prod yet. | Yes, once shipped |
+| AI off | Stops every path above. Only the owner can switch it, per account (Settings > Talos > People). On `prestaging`, users can also switch it themselves in Settings > AI (needs a migration). Not on staging or prod yet. | Yes, once shipped |
 
 ## What we won't build
 

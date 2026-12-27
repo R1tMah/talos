@@ -6,7 +6,7 @@ import { createAdminClient } from "@/utils/supabase/admin";
 // A ban long enough to mean "until re-enabled"; "none" lifts it.
 const FOREVER = "876000h";
 
-/** Settings > Users: Revoke tokens, Disable or Re-enable a user. Owner only. */
+/** Settings > People: Revoke tokens, Disable or Re-enable a user. Owner only. */
 export async function POST(req: Request) {
   const owner = await ownerDb();
   if (owner instanceof NextResponse) return owner;

@@ -5,6 +5,10 @@ import { createClient } from "@/utils/supabase/client";
 import type { Json } from "./database.types";
 import { announceWrite, useDataChanged } from "./undo";
 import { toHM } from "./date";
+import { PRIVATE_KINDS } from "./privateJournals/PRIVATE_KINDS";
+import { privateOpener } from "./privateJournals/privateOpener";
+import { sealForDevice } from "./privateJournals/sealForDevice";
+import { unlessLocked } from "./privateJournals/unlessLocked";
 
 export type NoteKind = "content" | "journal" | "personal" | "talos" | "sysdesign" | "aiassisted" | "custom" | "uncategorized";
 
@@ -14,6 +18,8 @@ export interface NoteEntry {
   time: string; // entry time, for display and ordering
   body: string; // verbatim
   done: boolean;
+  /** Private, and this device hasn't unlocked: body is empty, never the encrypted text. */
+  locked?: boolean;
 }
 
 export type WriteResult = { status: "saved"; id?: string } | { status: "not_found" } | { status: "failed" };
@@ -36,8 +42,13 @@ export function useNotes(kind: NoteKind, journalId?: string | null) {
       setFailed(true);
       return;
     }
+    const open = await privateOpener();
+    const rows = await Promise.all(data.map(async (r) => {
+      const body = await open(r.body);
+      return { id: r.id, date: r.logical_date, time: toHM(new Date(r.created_at)), body: body.text ?? "", done: r.done_at != null, ...(body.locked ? { locked: true } : {}) };
+    }));
     setFailed(false);
-    setRows(data.map((r) => ({ id: r.id, date: r.logical_date, time: toHM(new Date(r.created_at)), body: r.body, done: r.done_at != null })));
+    setRows(rows);
   }, [kind, journalId]);
 
   useDataChanged(reload);
@@ -58,30 +69,36 @@ function parse(table: string, res: { data: Json | null; error: unknown }): Write
   return { status: "failed" };
 }
 
-/** Bodies are saved exactly as given; the database functions also log an actions row. */
+const sealIf = (kind: string, text: string) => (PRIVATE_KINDS.includes(kind) ? sealForDevice(text) : Promise.resolve(text));
+
+/**
+ * Bodies are saved exactly as given; the database functions also log an actions row. In a
+ * journal, with private journals on, the text and title are encrypted on this device first, and a
+ * locked device sends nothing ("failed").
+ */
 export const notesApi = {
-  addJournalEntry: async (kind: NoteKind, date: string, body: string, title: string, journalId?: string) =>
+  addJournalEntry: (kind: NoteKind, date: string, body: string, title: string, journalId?: string) => unlessLocked(async () =>
     parse("notes", await createClient().rpc("add_journal_entry", {
-      p_kind: kind, p_date: date, p_body: body, p_title: title,
+      p_kind: kind, p_date: date, p_body: await sealIf(kind, body), p_title: await sealIf(kind, title.trim()),
       ...(journalId ? { p_journal_id: journalId } : {}),
-    })),
-  setJournalEntry: async (id: string, body: string, title: string, date: string) =>
-    parse("notes", await createClient().rpc("set_journal_entry", { p_id: id, p_body: body, p_title: title, p_date: date })),
-  captureJournalEntry: async (id: string, kind: string, date: string, body: string, title: string, journalId: string | null, format: string | null) =>
+    }))),
+  captureJournalEntry: (id: string, kind: string, date: string, body: string, title: string, journalId: string | null, format: string | null) => unlessLocked(async () =>
     parse("notes", await createClient().rpc("capture_journal_entry", {
-      p_id: id, p_kind: kind, p_date: date, p_body: body, p_title: title, p_journal_id: journalId, p_body_format: format,
-    })),
-  updateJournalEntry: async (id: string, body: string, title: string, date: string, kind: string, journalId: string | null, format: string | null) =>
+      p_id: id, p_kind: kind, p_date: date, p_body: await sealIf(kind, body), p_title: await sealIf(kind, title.trim()), p_journal_id: journalId, p_body_format: format,
+    }))),
+  updateJournalEntry: (id: string, body: string, title: string, date: string, kind: string, journalId: string | null, format: string | null) => unlessLocked(async () =>
     parse("notes", await createClient().rpc("update_journal_entry", {
-      p_id: id, p_body: body, p_title: title, p_date: date, p_kind: kind, p_journal_id: journalId, p_body_format: format,
-    })),
+      p_id: id, p_body: await sealIf(kind, body), p_title: await sealIf(kind, title.trim()), p_date: date, p_kind: kind, p_journal_id: journalId, p_body_format: format,
+    }))),
   /** "weight" notes live in the Weight tab's log, not a notepad screen. */
-  add: async (kind: NoteKind | "weight", date: string, body: string, journalId?: string | null) =>
+  add: (kind: NoteKind | "weight", date: string, body: string, journalId?: string | null) => unlessLocked(async () =>
     parse("notes", await createClient().rpc("add_note", {
-      p_kind: kind, p_date: date, p_body: body,
+      p_kind: kind, p_date: date, p_body: await sealIf(kind, body),
       ...(journalId ? { p_journal_id: journalId } : {}),
-    })),
-  setBody: async (id: string, body: string) => parse("notes", await createClient().rpc("set_note_body", { p_id: id, p_body: body })),
+    }))),
+  /** `kind` is the note's, so a journal's text is sealed; left out for a note that's never private (weight). */
+  setBody: (id: string, body: string, kind?: NoteKind) => unlessLocked(async () =>
+    parse("notes", await createClient().rpc("set_note_body", { p_id: id, p_body: kind ? await sealIf(kind, body) : body }))),
   setDone: async (id: string, done: boolean) => parse("notes", await createClient().rpc("set_note_done", { p_id: id, p_done: done })),
   remove: async (id: string) => parse("notes", await createClient().rpc("delete_note", { p_id: id })),
 };

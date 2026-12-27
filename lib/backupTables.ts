@@ -25,6 +25,9 @@ export const BACKUP_TABLES = [
   "custom_tools", "feedback", "beta_candidates", "beta_candidate_entries",
   "watch_sources", "weekly_email", "push_settings", "inbox_scan",
   "health_setup",
+  // Encrypted journal and Season text is backed up as stored; these wrapped keys are what opens it
+  // again (with a passkey or the recovery key), so a restored backup still reads.
+  "private_journal_keys", "private_journal_passkeys",
   // Every letter's dates; bodies only of opened letters (lib/backup.ts).
   "future_letters",
 ] as const satisfies readonly (keyof Database["public"]["Tables"])[];

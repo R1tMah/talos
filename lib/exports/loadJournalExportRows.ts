@@ -1,5 +1,6 @@
 import { createClient } from "@/utils/supabase/client";
 import { loadJournalEntries } from "../loadJournalEntries";
+import { assertUnlocked } from "../privateJournals/assertUnlocked";
 import type { JournalExportRow } from "./JournalExportRow";
 
 /**
@@ -15,7 +16,9 @@ export async function loadJournalExportRows(): Promise<JournalExportRow[]> {
   if (ownerError || categoryError) throw ownerError ?? categoryError;
   const names = new Map(categories.map((category) => [category.id, category.name]));
   const entries = await loadJournalEntries("uncategorized", undefined, owner === true, true, new AbortController().signal);
-  return entries.filter((entry) => !entry.journal_id || names.has(entry.journal_id)).map((entry) => ({
+  const kept = entries.filter((entry) => !entry.journal_id || names.has(entry.journal_id));
+  assertUnlocked(kept.some((entry) => entry.locked));
+  return kept.map((entry) => ({
     date: entry.logical_date,
     created: entry.created_at,
     category: entry.journal_id ? names.get(entry.journal_id)!

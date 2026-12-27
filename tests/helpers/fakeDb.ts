@@ -17,7 +17,7 @@ export interface FakeDb {
   writes: () => { fn: string; args: Record<string, unknown> }[];
 }
 
-const READ_RPCS = new Set(["lc_lookup", "targets_for", "is_owner", "leetcode_counts", "spend_category_for", "api_budget"]);
+const READ_RPCS = new Set(["lc_lookup", "targets_for", "is_owner", "leetcode_counts", "spend_category_for", "api_budget", "private_journal_public_key"]);
 
 /** api_budget() for a user with no usage yet: the owner unless `over` says otherwise (lib/claude/Budget.ts). */
 export const budgetOf = (over: Partial<Budget> = {}): Budget => ({
@@ -101,6 +101,8 @@ export function fakeDb(opts: { tables?: Record<string, Row[]>; rpc?: Record<stri
       if (opts.rpc?.[fn]) return { data: opts.rpc[fn](args), error: null };
       if (fn === "lc_lookup") return { data: [], error: null };
       if (fn === "api_budget") return { data: budgetOf(), error: null };
+      // Private journals off, unless a test's handler says otherwise.
+      if (fn === "private_journal_public_key") return { data: null, error: null };
       if (fn === "spend_category_for") {
         const live = tables.spend_categories.find((c) => c.key === args.p_key && c.deleted_at == null);
         return { data: live?.name ?? "Other", error: null };

@@ -61,7 +61,7 @@ export function NotepadScreen({
     if (d.text === d.saved) return d;
     // A new entry with nothing in it is simply not created.
     if (d.id === null && !d.text.trim()) return d;
-    const res = d.id === null ? await notesApi.add(kind, d.date, d.text, journalId) : await notesApi.setBody(d.id, d.text);
+    const res = d.id === null ? await notesApi.add(kind, d.date, d.text, journalId) : await notesApi.setBody(d.id, d.text, kind);
     if (res.status !== "saved") return null;
     return { ...d, id: d.id ?? res.id ?? null, saved: d.text };
   }, [kind, journalId]);

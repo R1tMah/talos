@@ -7,4 +7,6 @@ export interface JournalEntry {
   body_format?: string | null;
   logical_date: string;
   created_at: string;
+  /** Private, and this device hasn't unlocked: body is empty and title null, never the encrypted text. */
+  locked?: boolean;
 }

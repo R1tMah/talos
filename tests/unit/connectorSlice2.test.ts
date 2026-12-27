@@ -209,6 +209,7 @@ function model(seed: Record<string, Row[]> = {}, today = TODAY, owner = true) {
     from,
     rpc: async (fn: string, args: Row = {}) => {
       if (fn === "is_owner") return { data: owner, error: null };
+      if (fn === "private_journal_public_key") return { data: null, error: null };
       rpcs.push({ fn, args });
       const f = fns[fn];
       if (!f) return { data: null, error: { message: `no rpc ${fn}` } };

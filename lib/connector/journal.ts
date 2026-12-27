@@ -23,6 +23,7 @@ export const addJournalEntryTool: ConnectorTool = {
     "journal: 'work' or 'personal'; leave it out if they didn't say, and the tool asks. Journals can't be read back through this connector. " +
     "To take an entry back, pass its receipt's action_id to undo_last. The result is saved (with a receipt), needs_input (ask its question) or refused (say why).",
   annotations: { readOnlyHint: false, destructiveHint: false },
+  writesJournal: true,
   inputSchema: {
     type: "object",
     additionalProperties: false,

@@ -29,5 +29,10 @@ export interface ConnectorTool {
   annotations: { readOnlyHint: boolean; destructiveHint: boolean };
   /** JSON Schema for the arguments. */
   inputSchema: Record<string, unknown>;
+  /**
+   * Writes journal text. With private journals on, the owner's message isn't stamped on the
+   * actions row (source_text), since it holds the entry readable.
+   */
+  writesJournal?: boolean;
   run(db: ConnectorDb, input: Record<string, unknown>, ctx: { now: Date }): Promise<ToolOutcome>;
 }

@@ -2217,6 +2217,18 @@ export type Database = {
           { foreignKeyName: "contact_opportunities_contact_id_fkey"; columns: ["contact_id"]; isOneToOne: false; referencedRelation: "contacts"; referencedColumns: ["id"] },
         ]
       }
+      private_journal_keys: {
+        Row: { id: string; user_id: string; public_key: string; wrapped_private_key: string; recovery_wrapped_data_key: string; wrapped_recovery_key: string; encrypted_at: string | null; created_at: string; deleted_at: string | null }
+        Insert: { id?: string; user_id?: string; public_key: string; wrapped_private_key: string; recovery_wrapped_data_key: string; wrapped_recovery_key: string; encrypted_at?: string | null; created_at?: string; deleted_at?: string | null }
+        Update: { encrypted_at?: string | null }
+        Relationships: []
+      }
+      private_journal_passkeys: {
+        Row: { id: string; user_id: string; credential_id: string; prf_salt: string; wrapped_data_key: string; created_at: string; deleted_at: string | null }
+        Insert: { id?: string; user_id?: string; credential_id: string; prf_salt: string; wrapped_data_key: string; created_at?: string; deleted_at?: string | null }
+        Update: { deleted_at?: string | null }
+        Relationships: []
+      }
       contact_interactions: {
         Row: { id: string; user_id: string; contact_id: string; occurred_on: string; kind: string; summary: string | null; opportunity_id: string | null; created_at: string; updated_at: string; deleted_at: string | null }
         Insert: { id?: string; user_id?: string; contact_id: string; occurred_on: string; kind: string; summary?: string | null; opportunity_id?: string | null; created_at?: string; updated_at?: string; deleted_at?: string | null }
@@ -3722,6 +3734,13 @@ export type Database = {
         }
         Returns: Json
       }
+      turn_on_private_journals: {
+        Args: { p_public_key: string; p_wrapped_private_key: string; p_recovery_wrapped_data_key: string; p_wrapped_recovery_key: string; p_credential_id: string; p_prf_salt: string; p_wrapped_data_key: string }
+        Returns: Json
+      }
+      add_private_journal_passkey: { Args: { p_credential_id: string; p_prf_salt: string; p_wrapped_data_key: string }; Returns: Json }
+      finish_private_journal_encryption: { Args: Record<PropertyKey, never>; Returns: Json }
+      private_journal_public_key: { Args: Record<PropertyKey, never>; Returns: string | null }
       add_journal: { Args: { p_name: string; p_tool?: string }; Returns: Json }
       add_journal_entry: {
         Args: { p_kind: string; p_date: string; p_body: string; p_title: string; p_journal_id?: string }

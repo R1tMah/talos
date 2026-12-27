@@ -1,5 +1,6 @@
 import { createClient } from "@/utils/supabase/client";
 import type { JournalEntry } from "./JournalEntry";
+import { openJournalEntries } from "./privateJournals/openJournalEntries";
 import type { SeasonJournalSource } from "./SeasonJournalSource";
 import { seasonJournalEntries } from "./seasonJournalEntries";
 
@@ -30,6 +31,6 @@ export async function loadSeasonJournalEntries(
       .abortSignal(signal);
     if (error) throw error;
     rows.push(...data);
-    if (data.length < 500) return seasonJournalEntries(rows, window, sources);
+    if (data.length < 500) return openJournalEntries(seasonJournalEntries(rows, window, sources));
   }
 }

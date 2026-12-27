@@ -308,6 +308,7 @@ describe("connector custom journal tools", () => {
         return b;
       },
       rpc: async (fn: string, args: Record<string, unknown> = {}) => {
+        if (fn === "private_journal_public_key") return { data: null, error: null };
         if (fn === "add_note") {
           const row = {
             id: nextUuid(),

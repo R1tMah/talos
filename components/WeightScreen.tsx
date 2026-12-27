@@ -241,6 +241,7 @@ export function WeightScreen() {
         breaks={breaks}
         noteDays={entries.filter((e) => e.note).map((e) => e.date)}
         onPhase={setPhasesOpen}
+        onShowWeek={showWeek}
       />
 
       <div className="break-bar">

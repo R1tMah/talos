@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-27 (after 10A, Weight's History views) from
+it. Last updated 2026-12-27 (after 10B, Weight's chart selection and History navigation) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -64,6 +64,16 @@ letters are the ones to use.
   and Break; "Phases" is Edit phases. The handoff for 10B–10E (audit, gaps vs hypotheses, file
   ownership, the week/view/order contract) is `docs/weight/10a-handoff.md`. Not yet tried on a
   real phone or in the light theme.
+- **10B, Weight's chart and History navigation** (no migration): on `prestaging`. On the chart,
+  hover only previews; a click, tap or arrow key selects a week, and its dates, average, "N of 7
+  days", phases and breaks show under the chart with Show in history and ×. Tapping a phase or a
+  break (or its button there) shows what was recorded: name, dates, targets, Edit phase. A range
+  control (3 months · 6 months · 1 year · All, default All) appears once history is long enough;
+  averages stay whole-week. A month or more with no weigh-ins breaks the line. History gets Go to
+  (a date), a Latest pill once the newest week is scrolled away, and Averages rows that open their
+  week in Timeline; an empty week goes to the nearest one with weigh-ins and says so. Open:
+  the chart dashes the newest point whenever that week has under 7 days, even once it's over
+  ("partial" still means two things). Not yet tried on a real phone or with a screen reader.
 - **Journal entries open ready to edit** (no migration): on `prestaging`, tapping an entry
   goes straight to its editor; there's no read-only view and no Edit button first. An entry with
   formatting on gets a Preview button, and tapping the preview goes back to editing.

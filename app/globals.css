@@ -6142,6 +6142,108 @@ html.kb-open .letter-pics-note {
   cursor: pointer;
 }
 
+/* Weight chart (10B): the range choice over it, the focusable plot, and the selection's
+   detail under it. Weight-only: the shared .chart* rules also serve the Lifts chart. */
+.weight-chart-range {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  margin-bottom: var(--s-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+.weight-chart-range button {
+  position: relative;
+  min-height: 26px;
+  padding: 0 var(--s-2);
+  border-radius: 6px;
+  font-size: var(--t-xs);
+  font-weight: 500;
+  color: var(--text-2);
+}
+/* Small to look at, a fuller target to hit. */
+.weight-chart-range button::after {
+  content: "";
+  position: absolute;
+  inset: -8px -1px;
+}
+.weight-chart-range button[aria-pressed="true"] {
+  background: var(--surface-3);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  font-weight: 650;
+}
+.weight-chart-plot {
+  border-radius: var(--r-sm);
+}
+.weight-chart-plot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.weight-chart-phase-open {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+.weight-chart-detail {
+  display: grid;
+  gap: 4px;
+  min-height: 22px;
+  margin-top: var(--s-2);
+  font-size: var(--t-sm);
+}
+.weight-chart-detail-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 28px;
+}
+.weight-chart-detail-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.weight-chart-close {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px -4px 0;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+}
+.weight-chart-close::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.weight-chart-close:active {
+  background: var(--surface-2);
+}
+.weight-chart-detail-note {
+  margin: 0;
+  color: var(--text-2);
+  white-space: pre-wrap;
+}
+.weight-chart-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: 4px;
+}
+.weight-chart-chip {
+  gap: 6px;
+}
+.weight-chart-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-sm);
+}
+
 /* The maintenance calculator (onboarding's targets step, Settings > Targets). */
 .calc {
   display: flex;

@@ -6,6 +6,14 @@ import { addDays, daysBetween, fmtDay, logicalToday, todayISO, weekStart } from 
 import { weekRange } from "@/lib/weekRange";
 import type { WeekRow } from "@/lib/stats";
 import type { Break, Phase } from "@/lib/types";
+import type { PhaseRow } from "@/lib/weightData";
+import { annotationsAt, type ChartAnnotation } from "@/lib/annotationsAt";
+import { stepWeek } from "@/lib/stepWeek";
+import { weightChartRange, type WeightChartRange } from "@/lib/weightChartRange";
+import { weightChartRanges } from "@/lib/weightChartRanges";
+import { weightChartSegments } from "@/lib/weightChartSegments";
+import { WeightChartDetail } from "./WeightChartDetail";
+import { WeightRangePicker } from "./WeightRangePicker";
 
 const H = 200;
 const PAD = { t: 18, r: 34, b: 26, l: 4 };
@@ -60,21 +68,33 @@ export function dateLabelIndexes(xs: number[], width: number) {
 /**
  * Weekly averages over phase bands. Breaks are thinner bands on top, placed by
  * day. Days with a note get a dot on the baseline.
+ *
+ * Hover (a mouse) previews a week in the header; a click, a tap, the end of a touch drag or
+ * an arrow key selects one, and the selection stays until it's changed or cleared. The
+ * selected week, or a phase or break opened from it, is described under the chart.
  */
 export function WeightChart({
-  weeks, phases, breaks, noteDays, onPhase,
+  weeks, phases, phaseRows, breaks, noteDays, onPhase, onShowWeek,
 }: {
   weeks: WeekRow[];
   phases: Phase[];
+  /** Every phase's recorded fields (targets, description), for the phase detail. */
+  phaseRows?: PhaseRow[];
   breaks: Break[];
   noteDays: string[];
-  /** Tapping the selected week's phase name in the header opens it. */
+  /** Opens a phase for editing. */
   onPhase?: (id: string) => void;
+  /** Brings a week into view in History. Only an explicit action calls it, never hover. */
+  onShowWeek?: (week: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const plot = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(340);
-  const [sel, setSel] = useState<number | null>(null);
-  const [brk, setBrk] = useState<Break | null>(null);
+  const [range, setRange] = useState<WeightChartRange>("all");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
+  const [hoverBreak, setHoverBreak] = useState<string | null>(null);
+  const [open, setOpen] = useState<ChartAnnotation | null>(null);
 
   useEffect(() => {
     const el = ref.current;
@@ -84,13 +104,45 @@ export function WeightChart({
     return () => ro.disconnect();
   }, []);
 
-  const pts = [...weeks].reverse(); // oldest first
-  if (pts.length < 2) {
+  const all = [...weeks].reverse(); // oldest first
+  if (all.length < 2) {
     return (
       <div ref={ref} className="card chart">
         <span className="faint" style={{ fontSize: "var(--t-sm)" }}>
           Two weeks of data needed for a chart.
         </span>
+      </div>
+    );
+  }
+
+  const thisWeek = weekStart(logicalToday());
+  const ranges = weightChartRanges(all, logicalToday());
+  const pts = weightChartRange(all, ranges.length ? range : "all", logicalToday());
+  const changeRange = (r: WeightChartRange) => {
+    const next = weightChartRange(all, r, logicalToday());
+    if (selected && !next.some((p) => p.week === selected)) setSelected(null);
+    setHover(null);
+    setOpen(null);
+    setRange(r);
+  };
+  const picker = ranges.length > 0 && <WeightRangePicker options={ranges} value={range} onChange={changeRange} />;
+
+  if (pts.length < 2) {
+    const label = ranges.find((o) => o.value === range)?.label.toLowerCase();
+    return (
+      <div ref={ref} className="card chart">
+        <div className="chart-head">
+          <span className="label">Weekly average</span>
+        </div>
+        {picker}
+        <p className="weight-chart-empty">
+          <span className="faint">
+            {pts.length ? "Only one week" : "No weeks"} with weigh-ins in the last {label}.
+          </span>{" "}
+          <button type="button" className="btn btn-sm" onClick={() => changeRange("all")}>
+            Show all
+          </button>
+        </p>
       </div>
     );
   }
@@ -107,9 +159,11 @@ export function WeightChart({
   const ticks = [lo, (lo + hi) / 2, hi];
 
   const px = pts.map((p) => ({ ...p, cx: x(addDays(p.week, 3)), cy: y(p.avg) }));
-  const path = px.map((p, i) => `${i ? "L" : "M"}${p.cx.toFixed(1)},${p.cy.toFixed(1)}`).join("");
-  const active = sel ?? px.length - 1;
-  const a = px[active];
+  const path = weightChartSegments(px)
+    .map((run) => run.map((p, i) => `${i ? "L" : "M"}${p.cx.toFixed(1)},${p.cy.toFixed(1)}`).join(""))
+    .join("");
+  const sel = px.find((p) => p.week === selected) ?? null;
+  const a = px.find((p) => p.week === hover) ?? sel ?? px[px.length - 1];
   const mid = addDays(a.week, 3);
   const activePhase = phases.find((ph) => ph.start <= mid && mid <= ph.end && ph.name);
 
@@ -131,26 +185,79 @@ export function WeightChart({
     })
     .filter((v): v is { id: string; name: string; x0: number; x1: number; i: number } => v !== null);
 
-  const breakAt = (mx: number) => bands.find((v) => mx >= v.x0 - 4 && mx <= v.x1 + 4)?.b ?? null;
-
-  const pick = (e: React.PointerEvent<SVGSVGElement>) => {
+  const breaksAt = (mx: number) => bands.filter((v) => mx >= v.x0 - 4 && mx <= v.x1 + 4).map((v) => v.b);
+  const weekAt = (mx: number) =>
+    px.reduce((best, p) => (Math.abs(p.cx - mx) < Math.abs(best.cx - mx) ? p : best)).week;
+  const at = (e: React.PointerEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    setBrk(breakAt(mx));
-    let best = 0;
-    px.forEach((p, i) => {
-      if (Math.abs(p.cx - mx) < Math.abs(px[best].cx - mx)) best = i;
-    });
-    setSel(best);
+    return { mx: e.clientX - rect.left, my: e.clientY - rect.top };
   };
 
+  const preview = (e: React.PointerEvent<SVGSVGElement>) => {
+    // A mouse previews as it moves; a finger or pen only while pressed, scrubbing.
+    if (e.pointerType !== "mouse" && !e.buttons) return;
+    const { mx } = at(e);
+    setHover(weekAt(mx));
+    setHoverBreak(breaksAt(mx)[0]?.id ?? null);
+  };
+
+  const commit = (e: React.PointerEvent<SVGSVGElement>) => {
+    const { mx, my } = at(e);
+    if (e.pointerType !== "mouse") {
+      setHover(null);
+      setHoverBreak(null);
+    }
+    // Above the break bands is the phase names' strip: a tap there opens that phase.
+    const band = my < PAD.t - 4 ? phaseBands.find((b) => mx >= b.x0 && mx < b.x1) : undefined;
+    if (band) {
+      setOpen({ kind: "phase", id: band.id });
+      return;
+    }
+    setSelected(weekAt(mx));
+    // One break under the tap opens it; overlapping ones are listed with the week instead.
+    const hit = breaksAt(mx);
+    setOpen(hit.length === 1 ? { kind: "break", id: hit[0].id } : null);
+  };
+
+  const backToPlot = () => plot.current?.focus({ preventScroll: true });
+  const clear = () => {
+    setSelected(null);
+    setOpen(null);
+  };
+
+  const onPlotKey = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (!sel) setSelected(px[px.length - 1].week);
+      else onShowWeek?.(sel.week);
+      return;
+    }
+    const next = stepWeek(px.map((p) => p.week), sel?.week ?? null, e.key);
+    if (next === undefined) return;
+    e.preventDefault();
+    setSelected(next);
+    setOpen(null);
+  };
+
+  const onCardKey = (e: React.KeyboardEvent) => {
+    if (e.key !== "Escape" || (!open && !sel)) return;
+    e.preventDefault();
+    if (open) setOpen(null);
+    else clear();
+    backToPlot();
+  };
+
+  const items = sel ? annotationsAt(sel.week, addDays(sel.week, 6), phases, breaks, today) : [];
+  const first = px[0].week;
+  const last = px[px.length - 1].week;
+
   return (
-    <div ref={ref} className="card chart">
+    <div ref={ref} className="card chart" onKeyDown={onCardKey}>
       <div className="chart-head">
         <span className="label">Weekly average</span>
         <span className="num" style={{ fontSize: "var(--t-sm)" }}>
           <span className="faint">
-            {a.week === weekStart(logicalToday()) ? "This week" : weekRange(a.week, addDays(a.week, 6))}
+            {a.week === thisWeek ? "This week" : weekRange(a.week, addDays(a.week, 6))}
             {activePhase && (
               <>
                 {" · "}
@@ -166,99 +273,138 @@ export function WeightChart({
           <span className="faint"> lb</span>
         </span>
       </div>
-      <svg
-        width={w}
-        height={H}
-        viewBox={`0 0 ${w} ${H}`}
-        onPointerDown={pick}
-        // Mouse: hover selects. Touch: tap or drag (a finger has no hover).
-        onPointerMove={(e) => (e.pointerType === "mouse" || e.buttons) && pick(e)}
-        onPointerLeave={(e) => {
-          if (e.pointerType !== "mouse") return;
-          setSel(null); // back to the latest week
-          setBrk(null);
-        }}
-        role="img"
-        aria-label="Weekly average weight chart"
+      {picker}
+      {/* One tab stop: a labelled group, not role="img", so it can take focus and keys. The
+          drawing itself is hidden from assistive tech; the detail below is the live region
+          that announces each week the arrows reach. */}
+      <div
+        ref={plot}
+        className="weight-chart-plot"
+        tabIndex={0}
+        role="group"
+        aria-label={`Weekly average weight, ${px.length} weeks from ${fmtDay(first)} to ${
+          last === thisWeek ? "this week" : fmtDay(last)
+        }. Left and right arrows choose a week, Home and End jump to the first and latest${
+          onShowWeek ? ", Enter shows it in history" : ""
+        }, Escape clears.`}
+        onKeyDown={onPlotKey}
       >
-        {phaseBands.map(({ id, x0, x1, i }) => (
-          <rect key={id} x={x0} y={0} width={Math.max(0, x1 - x0)} height={H - PAD.b} fill={i % 2 ? "var(--band-b)" : "var(--band-a)"} />
-        ))}
-        {placePhaseLabels(phaseBands, w - PAD.r).map((l) => (
-          <text key={l.id} x={l.x} y={11} fontSize={10} fill="var(--text-3)" letterSpacing="0.06em">
-            {l.name}
-          </text>
-        ))}
-
-        {bands.map(({ b, x0, x1 }) => (
-          <g key={b.id} className={`break-band${brk?.id === b.id ? " active" : ""}`}>
-            <rect x={x0} y={PAD.t - 4} width={Math.max(2, x1 - x0)} height={H - PAD.b - PAD.t + 4} />
-            <line x1={x0} x2={x0} y1={PAD.t - 4} y2={H - PAD.b} />
-            <line x1={x1} x2={x1} y1={PAD.t - 4} y2={H - PAD.b} />
-            <title>{`${b.label} · ${fmtRange(b)}`}</title>
-          </g>
-        ))}
-
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={PAD.l} x2={w - PAD.r} y1={y(t)} y2={y(t)} stroke="var(--border)" strokeDasharray="2 4" />
-            <text x={w - PAD.r + 6} y={y(t) + 3.5} fontSize={10} fill="var(--text-3)">
-              {Number.isInteger(t) ? t : t.toFixed(1)}
+        <svg
+          width={w}
+          height={H}
+          viewBox={`0 0 ${w} ${H}`}
+          aria-hidden
+          onPointerMove={preview}
+          onPointerDown={preview}
+          onPointerUp={commit}
+          onPointerCancel={() => setHover(null)}
+          onPointerLeave={() => {
+            setHover(null);
+            setHoverBreak(null);
+          }}
+        >
+          {phaseBands.map(({ id, x0, x1, i }) => (
+            <rect
+              key={id}
+              x={x0}
+              y={0}
+              width={Math.max(0, x1 - x0)}
+              height={H - PAD.b}
+              fill={i % 2 ? "var(--band-b)" : "var(--band-a)"}
+              className={open?.kind === "phase" && open.id === id ? "weight-chart-phase-open" : undefined}
+            />
+          ))}
+          {placePhaseLabels(phaseBands, w - PAD.r).map((l) => (
+            <text key={l.id} x={l.x} y={11} fontSize={10} fill="var(--text-3)" letterSpacing="0.06em" className="weight-chart-phase-label">
+              {l.name}
             </text>
-          </g>
-        ))}
-
-        <line x1={a.cx} x2={a.cx} y1={PAD.t - 4} y2={H - PAD.b} stroke="var(--border-strong)" />
-        <path d={path} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-        {px.map((p, i) => (
-          <circle
-            key={p.week}
-            cx={p.cx}
-            cy={p.cy}
-            r={i === active ? 4 : 2.75}
-            fill={i === active ? "var(--accent)" : "var(--surface)"}
-            stroke="var(--accent)"
-            strokeWidth={1.5}
-            strokeDasharray={p.partial && i === px.length - 1 ? "2 1.5" : undefined}
-          />
-        ))}
-
-        {noteDays
-          .filter((d) => d >= d0 && d <= d1)
-          .map((d) => (
-            <circle key={d} cx={x(d)} cy={H - PAD.b - 4} r={2} fill="var(--text-3)">
-              <title>Note, {fmtDay(d)}</title>
-            </circle>
           ))}
 
-        {dateLabelIndexes(px.map((p) => p.cx), w - PAD.l - PAD.r).map((i) => (
-          <text
-            key={px[i].week}
-            x={px[i].cx}
-            y={H - 8}
-            fontSize={10}
-            fill="var(--text-3)"
-            textAnchor={i === 0 ? "start" : i === px.length - 1 ? "end" : "middle"}
-          >
-            {fmtDay(px[i].week)}
-          </text>
-        ))}
-      </svg>
-      <div className="chart-break" aria-live="polite">
-        {brk ? (
-          <>
-            <span className="break-swatch" />
-            <span className="chart-break-label">{brk.label}</span>
-            <span className="faint num">{fmtRange(brk)}</span>
-          </>
-        ) : (
-          sel === null && (
-            <span className="faint">
-              Tap or drag across the chart to see a week{activePhase && onPhase ? "; tap its phase to edit it" : ""}.
-            </span>
-          )
-        )}
+          {bands.map(({ b, x0, x1 }) => (
+            <g key={b.id} className={`break-band${hoverBreak === b.id || (open?.kind === "break" && open.id === b.id) ? " active" : ""}`}>
+              <rect x={x0} y={PAD.t - 4} width={Math.max(2, x1 - x0)} height={H - PAD.b - PAD.t + 4} />
+              <line x1={x0} x2={x0} y1={PAD.t - 4} y2={H - PAD.b} />
+              <line x1={x1} x2={x1} y1={PAD.t - 4} y2={H - PAD.b} />
+              <title>{`${b.label} · ${fmtRange(b)}`}</title>
+            </g>
+          ))}
+
+          {ticks.map((t) => (
+            <g key={t}>
+              <line x1={PAD.l} x2={w - PAD.r} y1={y(t)} y2={y(t)} stroke="var(--border)" strokeDasharray="2 4" />
+              <text x={w - PAD.r + 6} y={y(t) + 3.5} fontSize={10} fill="var(--text-3)">
+                {Number.isInteger(t) ? t : t.toFixed(1)}
+              </text>
+            </g>
+          ))}
+
+          <line x1={a.cx} x2={a.cx} y1={PAD.t - 4} y2={H - PAD.b} stroke="var(--border-strong)" />
+          {sel && <line x1={sel.cx} x2={sel.cx} y1={PAD.t - 4} y2={H - PAD.b} stroke="var(--accent)" strokeOpacity={0.5} />}
+          <path d={path} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          {sel && <circle cx={sel.cx} cy={sel.cy} r={8} fill="var(--accent)" fillOpacity={0.2} />}
+          {px.map((p, i) => {
+            const on = p === sel || p === a;
+            return (
+              <circle
+                key={p.week}
+                cx={p.cx}
+                cy={p.cy}
+                r={p === sel ? 4.5 : on ? 4 : 3}
+                fill={on ? "var(--accent)" : "var(--surface)"}
+                stroke="var(--accent)"
+                strokeWidth={1.5}
+                strokeDasharray={p.partial && i === px.length - 1 ? "2 1.5" : undefined}
+              />
+            );
+          })}
+
+          {noteDays
+            .filter((d) => d >= d0 && d <= d1)
+            .map((d) => (
+              <circle key={d} cx={x(d)} cy={H - PAD.b - 4} r={2} fill="var(--text-3)">
+                <title>Note, {fmtDay(d)}</title>
+              </circle>
+            ))}
+
+          {dateLabelIndexes(px.map((p) => p.cx), w - PAD.l - PAD.r).map((i) => (
+            <text
+              key={px[i].week}
+              x={px[i].cx}
+              y={H - 8}
+              fontSize={10}
+              fill="var(--text-3)"
+              textAnchor={i === 0 ? "start" : i === px.length - 1 ? "end" : "middle"}
+            >
+              {fmtDay(px[i].week)}
+            </text>
+          ))}
+        </svg>
       </div>
+      <WeightChartDetail
+        week={sel}
+        current={sel?.week === thisWeek}
+        items={items}
+        open={open}
+        phases={phases}
+        phaseRows={phaseRows}
+        breaks={breaks}
+        hint={
+          <span className="faint">
+            Tap or click a week to see its details, or drag across the chart. Tap a phase name or a break to see what you recorded.
+          </span>
+        }
+        onOpen={setOpen}
+        onClose={() => {
+          setOpen(null);
+          backToPlot();
+        }}
+        onClear={() => {
+          clear();
+          backToPlot();
+        }}
+        onShowWeek={onShowWeek}
+        onPhase={onPhase}
+      />
     </div>
   );
 }

@@ -68,7 +68,6 @@ export const HOW_TALOS_WORKS: HowSection[] = [
     body: [
       "Every tracker works without Chat. Open its card from Home and tap the + (or the add button) to fill in a form. Tap an entry to edit or delete it. Saved meals, with their calories and protein, live under Settings > Logging.",
       "Settings > Notifications turns on reminders and a daily nudge on this device, and Settings > Weekly email sends a summary of your week to your account email.",
-      "Settings > End of day sets the questions that Chat's EOD message asks you each evening.",
     ],
   },
   {
@@ -116,7 +115,7 @@ export const HOW_TALOS_WORKS: HowSection[] = [
     summary: "Finances, Inbox and the admin pages",
     gate: "owner",
     body: [
-      "Finances in the bottom bar covers checking, spending and subscriptions. Inbox updates, in Settings > Applications, proposes application statuses from Gmail. Work Journal and Content sit beside Personal in Journals. Learning, Behavioral Mocks and Long-Term Reminders are owner-only for now.",
+      "Finances in the bottom bar covers checking, spending and subscriptions. Inbox updates, in Settings > Applications, proposes application statuses from Gmail. Work Journal and Content sit beside Personal in Journals. Learning, Behavioral Mocks and Long-Term Reminders are owner-only for now, and so is End of day: Settings > End of day sets the questions Chat's EOD message asks each evening.",
       "People, Errors and Custom tools are in Settings > Talos, and the technical write-up is in About Talos.",
     ],
   },

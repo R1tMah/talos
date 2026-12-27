@@ -95,13 +95,15 @@ describe("1 & 2. Settings multi-page sections, Advanced, and About Talos", () =>
     const html = render(createElement(SettingsPage));
     for (const href of [
       "/settings/account", "/settings/targets", "/settings/health", "/settings/career", "/settings/logging", "/settings/tabs",
-      "/settings/eod", "/settings/appearance", "/settings/notifications", "/settings/weekly-email",
+      "/settings/appearance", "/settings/notifications", "/settings/weekly-email",
       "/settings/features", "/settings/applications", "/settings/app", "/settings/help",
       "/settings/data", "/settings/advanced",
     ]) {
       expect(html).toContain(`href="${href}"`);
     }
     expect(html.indexOf(">Advanced<")).toBeGreaterThan(html.indexOf(">Data<"));
+    // End of day is the owner's alone for now (eodOwnerOnly.test.ts).
+    expect(html).not.toContain("/settings/eod");
 
     for (const owner of [false, true]) {
       state.owner = owner;

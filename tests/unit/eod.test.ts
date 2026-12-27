@@ -239,7 +239,8 @@ describe("EOD: what a checked tab answer puts on the card", () => {
 
 describe("EOD: Save EOD with tab entries", () => {
   const entry = { tool: "log_run", resolved: { miles: 3 } };
-  const noDb = {} as Db; // nothing of EOD's own to save: the database isn't touched
+  // Nothing of EOD's own to save: the database is only asked whether this is the owner.
+  const noDb = { rpc: async (fn: string) => (fn === "is_owner" ? { data: true, error: null } : { data: null, error: { message: fn } }) } as unknown as Db;
 
   it("only tab entries: hands each to its tool", async () => {
     const out = await TOOLS.save_eod.commit({ date: "2026-11-13", notes: [], spending: [], answers: [], done: [], entries: [entry] }, noDb);
@@ -268,7 +269,7 @@ describe("EOD: Save EOD with tab entries", () => {
 
   it("with journals too: saves them in one transaction, then the tab entries", async () => {
     const db = {
-      rpc: async (fn: string) => fn === "private_journal_public_key"
+      rpc: async (fn: string) => fn === "is_owner" ? { data: true, error: null } : fn === "private_journal_public_key"
         ? { data: null, error: null }
         : { data: { status: "saved", saved: [{ table: "notes", row: { kind: "journal", body: "shipped" }, action_id: "a1" }] }, error: null },
     } as unknown as Db;

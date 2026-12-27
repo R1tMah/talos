@@ -80,6 +80,8 @@ function store(publicKey: string | null) {
   };
   const rpc = async (fn: string, args: Row = {}) => {
     rpcs.push({ fn, args });
+    // The owner: end of day is theirs alone for now.
+    if (fn === "is_owner") return { data: true, error: null };
     if (fn === "private_journal_public_key") return { data: publicKey, error: null };
     if (fn === "add_note") return { data: { status: "saved", action_id: `act-${rpcs.length}` }, error: null };
     if (fn === "save_eod") {

@@ -88,7 +88,8 @@ async function seed() {
 }
 
 beforeEach(async () => {
-  state.db = fakePrivateDb();
+  // The owner: Save EOD is theirs alone for now.
+  state.db = fakePrivateDb("u1", { owner: true });
   state.device = "A";
   state.stores = {};
   state.authenticators = {};

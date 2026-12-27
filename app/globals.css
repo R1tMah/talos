@@ -6181,6 +6181,15 @@ html.kb-open .letter-pics-note {
   font-size: var(--t-md);
 }
 
+/* A label that wraps on a phone ("Calorie goal (kcal/day)") would push its box below the other
+   one; sharing the grid's rows keeps both boxes on one line. */
+.calc-goals .field {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  align-items: end;
+}
+
 /* ============================================================
    Import applications (components/ApplicationsImport.tsx)
    ============================================================ */

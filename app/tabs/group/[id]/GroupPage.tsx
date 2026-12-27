@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Suspense, useId, useState } from "react";
+import { Suspense, useId, useRef, useState } from "react";
 import { GroupIcon } from "@/components/GroupIcon";
 import { GroupCardDataSource } from "@/components/GroupCardDataSource";
 import { GroupSheet } from "@/components/GroupSheet";
@@ -25,6 +25,7 @@ import type { TabKey } from "@/lib/tabs";
 import { TRACKER_INFO } from "@/lib/TRACKER_INFO";
 import { useCardTitles } from "@/lib/useCardTitles";
 import { useDashboardOrder } from "@/lib/useDashboardOrder";
+import { useFitHeading } from "@/lib/useFitHeading";
 import { useIsOwner } from "@/lib/useIsOwner";
 import { useOneShotGroupSave } from "@/lib/useOneShotGroupSave";
 import { useTrackerGroupList } from "@/lib/useTrackerGroupList";
@@ -49,6 +50,8 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
   const actions = useOneShotGroupSave({ order, groups, customJournalIds, reload, replaceOrder: replace });
 
   const group = groups?.find((g) => g.id === id);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useFitHeading(heading, "var(--t-md)", group?.name);
   if (!group) {
     if (!groups && !failed) return <PageSkeleton />;
     return (
@@ -83,7 +86,7 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
         <div className="group-strip-head">
           <Link href="/tabs" className="back" aria-label="Back to Home"><IconBack /></Link>
           <span aria-hidden="true"><GroupIcon name={group.icon} /></span>
-          <h1 className="group-strip-title">{group.name}</h1>
+          <h1 ref={heading} className="group-strip-title">{group.name}</h1>
           <button
             type="button"
             className="btn group-menu-trigger"

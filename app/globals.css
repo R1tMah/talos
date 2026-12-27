@@ -401,19 +401,22 @@ html[data-swipe="prev"] :is(.screen, .chat) {
 
 .header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s-2);
   min-height: 52px;
 }
 
+/* A title wraps only between words. When its longest word and the actions don't fit on one
+   line (large text), the actions wrap below; a word wider than the whole row shrinks the title
+   (useFitHeading) instead of breaking. */
 .header h1 {
   font-size: var(--t-2xl);
   font-weight: 650;
   letter-spacing: -0.02em;
   margin: 0;
   flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  min-width: min-content;
 }
 
 /* Chat: "TALOS" over the first card of each reply, like a sender name. */
@@ -1251,7 +1254,7 @@ html.kb-open .tabbar {
 }
 
 .strip-sub {
-  font-size: var(--t-2xs);
+  font-size: var(--t-xs);
   color: var(--text-3);
   white-space: nowrap;
 }
@@ -1299,6 +1302,11 @@ html.kb-open .tabbar {
 .swipe {
   position: relative;
   overflow: hidden;
+}
+
+/* The frame clips its overflow (the Delete reveal), which would hide an outside ring. */
+.swipe :focus-visible {
+  outline-offset: -2px;
 }
 
 .swipe + .swipe {
@@ -6527,8 +6535,9 @@ html.staging {
   background: var(--accent-soft);
 }
 
-.group-strip-head { display: flex; align-items: center; gap: var(--s-2); }
-.group-strip-title { flex: 1; margin: 0; font-size: var(--t-md, 1.1rem); overflow-wrap: anywhere; }
+.group-strip-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+/* Same as .header h1: whole words only, the menu button wraps below first. */
+.group-strip-title { flex: 1; margin: 0; font-size: var(--t-md); min-width: min-content; }
 
 /* While editing the dashboard, a hidden tracker goes back to either section. */
 
@@ -7447,12 +7456,6 @@ html:has(.weight-screen) {
 }
 
 /* Large text: rows that sat on one line wrap instead of pushing the page sideways. */
-.weight-screen > .header h1 {
-  min-width: max-content;
-}
-.weight-screen > .header {
-  flex-wrap: wrap;
-}
 .weight-screen .break-bar {
   flex-wrap: wrap;
   row-gap: var(--s-2);
@@ -7504,11 +7507,6 @@ html:has(.weight-screen) {
   .weight-rec .weight-note {
     margin-left: 0;
   }
-}
-
-/* Focus: the Averages and Entries rows sit in a clipping swipe frame, so their ring goes inside. */
-.weight-screen .swipe .tr:focus-visible {
-  outline-offset: -2px;
 }
 
 /* Touch: full 44px targets around small controls, without changing how they look. A later

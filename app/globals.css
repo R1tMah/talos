@@ -997,16 +997,23 @@ html.kb-open .tabbar {
 
 .stat-rows {
   display: grid;
-  gap: 5px;
+  gap: 4px;
   margin-top: auto;
 }
 
+/* Each line gets its own slim pill so the small figures read apart from the big number. */
 .stat-row {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   gap: var(--s-2);
   min-width: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
   font-size: var(--t-xs);
+  line-height: 1.35;
   color: var(--stat-sub);
 }
 
@@ -1034,6 +1041,12 @@ html.kb-open .tabbar {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--stat-sub);
+}
+
+/* Dashed, like the example tag, so a sample pill never passes for a real figure. */
+.stat.example .stat-row,
+.stat-row.example {
+  border-style: dashed;
 }
 
 .stat.example .stat-value,

@@ -53,6 +53,7 @@ export function Reminders() {
                 <span className="reminder-meta">
                   <Tag tone="tag-outline">{fmtOpenFor(r.created)}</Tag>
                   {r.surface && <Tag tone="tag-outline">Long-term</Tag>}
+                  {r.repeats && <Tag tone="tag-outline">Repeats</Tag>}
                   {r.due && (
                     <span className="cell-sub num" style={r.due < today ? { color: "var(--danger)" } : undefined}>
                       {dueText(r.due, today)}

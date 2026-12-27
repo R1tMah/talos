@@ -9,6 +9,7 @@ import { journalsTotal } from "./journalsTotal";
 import { fmtDay, fmtNum, logicalToday, toISO, weekStart } from "./date";
 import { useExperiences } from "./experiencesData";
 import { useLongTermReminders } from "./generalReminders";
+import { useRecurringReminders } from "./recurring/useRecurringReminders";
 import { cardDef, type KeyedRow } from "./homeCards";
 import { useHomeStats } from "./homeStats";
 import { useJournals } from "./journalsData";
@@ -45,6 +46,7 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
   const runs = stats?.runs;
   const liftoff = useLiftsSummary(weekStart(logicalToday()));
   const longTerm = useLongTermReminders(owner === true);
+  const recurring = useRecurringReminders(owner === true);
   // The next long-term reminder still waiting to show up on TALOS.
   const nextUp = longTerm.rows?.find((r) => !r.surfaced);
   const { rows: customJournalRows, failed: journalsFailed } = useJournals();
@@ -79,6 +81,11 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
   const remindersRows: KeyedRow<ReactNode>[] = [
           { key: "count", label: "Reminders", value: longTerm.rows ? longTerm.rows.length : longTerm.failed ? "Failed" : "–" },
           { key: "next", label: "Next shows", value: nextUp ? fmtDay(nextUp.surface) : "–" },
+        ];
+  // Soonest first (open_recurring_reminders' order).
+  const recurringNext = recurring.rows?.[0];
+  const recurringRows: KeyedRow<ReactNode>[] = [
+          { key: "next", label: "Next", value: recurringNext ? fmtDay(recurringNext.next) : recurring.failed ? "Failed" : "–" },
         ];
   const lettersRows: KeyedRow<ReactNode>[] = [
           { key: "sealed", label: "Sealed", value: letters ? letters.sealed : lettersRead === "failed" ? "Failed" : "–" },
@@ -177,7 +184,7 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
     weight: weightRows, lifts: liftsRows, nutrition: nutritionRows, meals: mealsRows, foods: foodsRows, runs: runsRows,
     applications: recruiting.applications, callbacks: recruiting.callbacks,
     prep: [...(shown("prep") ? recruiting.prep : []), ...prepToolRows], contacts: [], resume: [], personal: personalRows,
-    experiences: experiencesRows, "experiences-done": experiencesDoneRows, chess: chessRows, learning: learningRows, reminders: remindersRows,
+    experiences: experiencesRows, "experiences-done": experiencesDoneRows, chess: chessRows, learning: learningRows, reminders: remindersRows, recurring: recurringRows,
     letters: lettersRows, "letters-opened": lettersOpenedRows, portfolio: portfolioRows, "portfolio-timeline": portfolioTimelineRows,
     "portfolio-experience": portfolioExperienceRows,
   };
@@ -187,7 +194,7 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
 
 
   return {
-    rowsByCard, stats, failed, statsFresh, reloadStats, recruitingFailed, pending, recruitingPending, liftoff, longTerm, letters, lettersRead, learning, due,
+    rowsByCard, stats, failed, statsFresh, reloadStats, recruitingFailed, pending, recruitingPending, liftoff, longTerm, recurring, letters, lettersRead, learning, due,
     recs, recPending, recDone, chess, chessToday, mocks, graded, customJournals, customJournalRows, journalsFailed, journals,
   };
 }

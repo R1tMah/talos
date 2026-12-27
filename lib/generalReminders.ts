@@ -15,6 +15,7 @@ export interface GeneralReminder {
   surface: string | null; // long-term: the day it starts showing on TALOS; null = an ordinary reminder
   noted: string;
   created: string; // when it was added, for its "open for" tag
+  repeats: boolean; // a recurring reminder's copy
 }
 
 export type GeneralReminderResult = { status: "saved" } | { status: "not_found" } | { status: "failed" };
@@ -31,7 +32,7 @@ export function useGeneralReminders() {
       return;
     }
     setFailed(false);
-    setRows(res.data.map((r) => ({ id: r.id!, body: r.body!, due: r.due_date, surface: r.surface_date, noted: r.noted_date!, created: r.created_at! })));
+    setRows(res.data.map((r) => ({ id: r.id!, body: r.body!, due: r.due_date, surface: r.surface_date, noted: r.noted_date!, created: r.created_at!, repeats: !!r.repeats })));
   }, []);
 
   useDataChanged(reload);
@@ -48,7 +49,7 @@ export interface LongTermReminder extends GeneralReminder {
 }
 
 // Bump the version whenever LongTermReminder changes shape.
-const longTermStore = lastKnown<LongTermReminder[]>("talos.cache.longTermReminders", { version: 1 });
+const longTermStore = lastKnown<LongTermReminder[]>("talos.cache.longTermReminders", { version: 2 });
 
 /** Every open long-term reminder, shown on TALOS yet or not, soonest "show from" first; the last known list (lib/lastKnown.ts) until the read lands. */
 export function useLongTermReminders(enabled = true) {
@@ -60,7 +61,7 @@ export function useLongTermReminders(enabled = true) {
       const res = await createClient().from("open_long_term_reminders").select("*");
       if (res.error) throw res.error;
       return res.data.map((r) => ({
-        id: r.id!, body: r.body!, due: r.due_date, surface: r.surface_date!, surfaced: !!r.surfaced, noted: r.noted_date!, created: r.created_at!,
+        id: r.id!, body: r.body!, due: r.due_date, surface: r.surface_date!, surfaced: !!r.surfaced, noted: r.noted_date!, created: r.created_at!, repeats: false,
       }));
     });
   }, [enabled, run]);

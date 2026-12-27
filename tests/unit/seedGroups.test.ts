@@ -71,8 +71,8 @@ describe("seeding groups on the first load", () => {
     expect(p.steps.map((s) => s.values.icon)).toEqual(["scale", "briefcase", "book", "utensils", "star", "mail", "globe"]);
     const all = p.steps.flatMap((s) => s.values.memberIds);
     expect(new Set(all).size).toBe(all.length);
-    // The other cards (Runs, Chess, Learning, Long-Term Reminders) stay on their own.
-    expect(GROUPABLE_CARDS.map((c) => c.id as string).filter((id) => !all.includes(id))).toEqual(["runs", "chess", "learning", "reminders"]);
+    // The other cards (Runs, Chess, Learning, Long-Term and Recurring Reminders) stay on their own.
+    expect(GROUPABLE_CARDS.map((c) => c.id as string).filter((id) => !all.includes(id))).toEqual(["runs", "chess", "learning", "reminders", "recurring"]);
   });
 
   it("only the last step saves the marker, so a stopped run is picked up again", () => {

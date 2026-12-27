@@ -50,7 +50,7 @@ describe("a new group", () => {
 
   it("made in Once in a while stays there", () => {
     const next = createDraftGroup(blank, group(H, "Later", ["letters", "learning"]));
-    expect(shown(next).once).toEqual(["reminders", `group:${H}`, ...without(ONCE, ["learning", "reminders", "letters"])]);
+    expect(shown(next).once).toEqual(["reminders", "recurring", `group:${H}`, ...without(ONCE, ["learning", "reminders", "recurring", "letters"])]);
     expect(shown(next).main).toEqual(DAILY);
   });
 

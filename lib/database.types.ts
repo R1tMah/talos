@@ -1822,6 +1822,75 @@ export type Database = {
         }
         Relationships: []
       }
+      recurring_reminder_occurrences: {
+        Row: {
+          created_at: string
+          id: string
+          occurrence: string
+          recurring_id: string
+          reminder_id: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          occurrence: string
+          recurring_id: string
+          reminder_id?: string | null
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          occurrence?: string
+          recurring_id?: string
+          reminder_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      recurring_reminders: {
+        Row: {
+          body: string
+          created_at: string
+          deleted_at: string | null
+          id: string
+          month: number | null
+          month_day: number | null
+          repeats: string
+          saved_on: string
+          start_date: string
+          user_id: string
+          weekdays: number[] | null
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          month?: number | null
+          month_day?: number | null
+          repeats: string
+          saved_on: string
+          start_date: string
+          user_id?: string
+          weekdays?: number[] | null
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          month?: number | null
+          month_day?: number | null
+          repeats?: string
+          saved_on?: string
+          start_date?: string
+          user_id?: string
+          weekdays?: number[] | null
+        }
+        Relationships: []
+      }
       reminders: {
         Row: {
           body: string
@@ -3432,6 +3501,7 @@ export type Database = {
           due_date: string | null
           id: string | null
           noted_date: string | null
+          repeats: boolean | null
           surface_date: string | null
         }
         Insert: {
@@ -3440,6 +3510,7 @@ export type Database = {
           due_date?: string | null
           id?: string | null
           noted_date?: string | null
+          repeats?: boolean | null
           surface_date?: string | null
         }
         Update: {
@@ -3448,7 +3519,44 @@ export type Database = {
           due_date?: string | null
           id?: string | null
           noted_date?: string | null
+          repeats?: boolean | null
           surface_date?: string | null
+        }
+        Relationships: []
+      }
+      open_recurring_reminders: {
+        Row: {
+          body: string | null
+          created_at: string | null
+          id: string | null
+          month: number | null
+          month_day: number | null
+          next_date: string | null
+          repeats: string | null
+          start_date: string | null
+          weekdays: number[] | null
+        }
+        Insert: {
+          body?: string | null
+          created_at?: string | null
+          id?: string | null
+          month?: number | null
+          month_day?: number | null
+          next_date?: string | null
+          repeats?: string | null
+          start_date?: string | null
+          weekdays?: number[] | null
+        }
+        Update: {
+          body?: string | null
+          created_at?: string | null
+          id?: string | null
+          month?: number | null
+          month_day?: number | null
+          next_date?: string | null
+          repeats?: string | null
+          start_date?: string | null
+          weekdays?: number[] | null
         }
         Relationships: []
       }
@@ -3553,6 +3661,7 @@ export type Database = {
         }
         Returns: Json
       }
+      delete_recurring_reminder: { Args: { p_id: string; p_tool?: string }; Returns: Json }
       delete_resume_entry: { Args: { p_id: string; p_tool?: string }; Returns: Json }
       save_bullet_to_bank: {
         Args: { p_entry_id: string; p_body: string; p_format?: string; p_tags?: string[]; p_source?: string; p_tool?: string }
@@ -3780,7 +3889,18 @@ export type Database = {
         }
         Returns: Json
       }
-      add_scheduled_reminder: { Args: { p_body: string; p_user: string }; Returns: Json }
+      add_recurring_reminder: {
+        Args: {
+          p_body: string
+          p_month: number
+          p_month_day: number
+          p_repeats: string
+          p_start: string
+          p_tool?: string
+          p_weekdays: number[]
+        }
+        Returns: Json
+      }
       add_season: {
         Args: {
           p_ends?: string
@@ -4751,6 +4871,19 @@ export type Database = {
           p_protein: number
           p_start: string
           p_tool?: string
+        }
+        Returns: Json
+      }
+      update_recurring_reminder: {
+        Args: {
+          p_body: string
+          p_id: string
+          p_month: number
+          p_month_day: number
+          p_repeats: string
+          p_start: string
+          p_tool?: string
+          p_weekdays: number[]
         }
         Returns: Json
       }

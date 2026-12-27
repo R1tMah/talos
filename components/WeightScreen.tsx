@@ -33,7 +33,9 @@ import { useWeightData, weightApi, weightLogOf, type WriteResult } from "@/lib/w
 import { weightDailyItems } from "@/lib/weightDailyItems";
 import { weightJumpRange } from "@/lib/weightJumpRange";
 import type { WeightNote } from "@/lib/weightLog";
+import { weightOpenWeeks } from "@/lib/weightOpenWeeks";
 import { weightSummary, type WeekSummary } from "@/lib/weightSummary";
+import { weightTimeline } from "@/lib/weightTimeline";
 import { WEIGHT_VIEWS, type WeightOrder, type WeightView } from "@/lib/weightViews";
 
 const FIELDS: Field[] = [
@@ -130,7 +132,8 @@ export function WeightScreen() {
     [entries, breaks, order],
   );
 
-  const log = useMemo(() => orderWeightLog(data ? weightLogOf(data) : [], order), [data, order]);
+  const timeline = useMemo(() => weightTimeline(orderWeightLog(data ? weightLogOf(data) : [], order), order), [data, order]);
+  const phaseNames = useMemo(() => new Map((data?.phaseRows ?? []).map((p) => [p.id, p.name])), [data]);
   const weeksInOrder = useMemo(() => (order === "newest" ? weeks : [...weeks].reverse()), [weeks, order]);
   const viewMeta = WEIGHT_VIEWS.find((v) => v.value === view)!;
   const entryAnchors = useMemo(() => firstEntryOfWeek(daily.filter((r): r is WeightEntry => !("divider" in r))), [daily]);
@@ -141,6 +144,9 @@ export function WeightScreen() {
   const [jumpNote, setJumpNote] = useState<{ text: string; n: number } | null>(null);
   const clearJumpNote = useCallback(() => setJumpNote(null), []);
   const weekKeys = useMemo(() => weeks.map((w) => w.week), [weeks]);
+  // What the person opened or closed in Timeline; a week History lands on is set open.
+  const [weekOpen, setWeekOpen] = useState<Record<string, boolean>>({});
+  const openWeeks = useMemo(() => weightOpenWeeks(weekKeys, weekOpen), [weekKeys, weekOpen]);
   /**
    * Brings a week (its Monday) into view in the current History view and order, leaving the
    * view, the sort and the chart as they are. A week with no weigh-ins goes to the nearest one
@@ -152,6 +158,7 @@ export function WeightScreen() {
       if (!shown) return;
       const text = weekJumpNote(week, shown);
       setJumpNote((prev) => (text ? { text, n: (prev?.n ?? 0) + 1 } : null));
+      setWeekOpen((o) => (o[shown] ? o : { ...o, [shown]: true }));
       reveal(shown);
     },
     [weekKeys, reveal],
@@ -307,7 +314,12 @@ export function WeightScreen() {
         </div>
 
         {view === "timeline" ? (
-          <WeightLog items={log} onDay={(e) => setSheet(e)} onBreak={(b) => setBreakSheet(b)} onNote={(n) => setNoteSheet(n)} onPhase={setPhasesOpen} />
+          <WeightLog
+            rows={timeline}
+            open={openWeeks}
+            onToggle={(week) => setWeekOpen((o) => ({ ...o, [week]: !openWeeks.has(week) }))}
+            phaseName={(id) => phaseNames.get(id) ?? null}
+            onDay={(e) => setSheet(e)} onBreak={(b) => setBreakSheet(b)} onNote={(n) => setNoteSheet(n)} onPhase={setPhasesOpen} />
         ) : view === "averages" ? (
           <DataTable
             rows={weeksInOrder}

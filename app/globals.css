@@ -6961,21 +6961,6 @@ html.staging {
   box-shadow: inset 0 0 0 1px var(--border-strong);
   font-weight: 650;
 }
-.weight-history-about {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-3);
-  margin-top: calc(-1 * var(--s-1));
-}
-.weight-history-about p {
-  margin: 0;
-  font-size: var(--t-sm);
-  color: var(--text-3);
-}
-.weight-history-about .btn {
-  flex: none;
-}
 
 /* Creation and editing (10D): the Add menu, the phase and break help under the legend, and a
    hover cue on Timeline records so a mouse can see they open for editing. */
@@ -7082,6 +7067,11 @@ html.staging {
   align-items: center;
   gap: var(--s-2);
   margin-left: auto;
+}
+.weight-history-go {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
 }
 .weight-history-date {
   display: inline-flex;
@@ -7468,16 +7458,6 @@ html:has(.weight-screen) {
   flex-wrap: wrap;
   justify-content: flex-end;
   row-gap: var(--s-2);
-}
-.weight-history-about {
-  flex-wrap: wrap;
-  row-gap: var(--s-2);
-}
-.weight-history-about p {
-  flex: 1 1 12rem;
-}
-.weight-history-about .btn {
-  margin-left: auto;
 }
 /* Three equal pills while they fit (as before); a pill that no longer fits its third wraps. */
 .weight-history .seg {

@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { addDays, fmtDay, fromISO, logicalToday } from "@/lib/date";
 import { weekRange } from "@/lib/weekRange";
 import type { ChartAnnotation } from "@/lib/annotationsAt";
@@ -19,10 +18,12 @@ function span(start: string, end: string | null) {
 
 /**
  * What the weight chart's selection shows under it: the selected week, or a phase or break
- * opened from it, each with only what was recorded. With nothing selected, the hint.
+ * opened from it, each with only what was recorded. With nothing selected, nothing (the owner
+ * found the how-to line under the chart noise); the empty live region stays so a selection is
+ * still announced.
  */
 export function WeightChartDetail({
-  week, current, items, open, phases, phaseRows, breaks, hint, onOpen, onClose, onClear, onShowWeek, onPhase, onBreak,
+  week, current, items, open, phases, phaseRows, breaks, onOpen, onClose, onClear, onShowWeek, onPhase, onBreak,
 }: {
   week: WeekRow | null;
   /** The selected week is this week, still under way: the only one called partial. */
@@ -33,7 +34,6 @@ export function WeightChartDetail({
   phases: Phase[];
   phaseRows?: PhaseRow[];
   breaks: Break[];
-  hint: ReactNode;
   onOpen: (a: ChartAnnotation) => void;
   /** Closes the open phase or break, back to the week when one is selected. */
   onClose: () => void;
@@ -125,9 +125,7 @@ export function WeightChartDetail({
 
   if (!week) {
     return (
-      <div className="weight-chart-detail weight-chart-detail-hint" aria-live="polite">
-        {hint}
-      </div>
+      <div aria-live="polite" />
     );
   }
 

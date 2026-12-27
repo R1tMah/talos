@@ -89,10 +89,9 @@ describe("Summary", () => {
 });
 
 describe("History labels", () => {
-  it("three views with distinct labels and an explanation each", () => {
+  it("three views with distinct labels", () => {
     expect(WEIGHT_VIEWS.map((v) => v.value)).toEqual(["timeline", "averages", "entries"]);
     expect(new Set(WEIGHT_VIEWS.map((v) => v.label)).size).toBe(3);
-    for (const v of WEIGHT_VIEWS) expect(v.about.length).toBeGreaterThan(10);
   });
 
   it("week ranges within a month and across months", () => {

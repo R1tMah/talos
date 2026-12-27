@@ -407,11 +407,6 @@ export function WeightChart({
         phases={phases}
         phaseRows={phaseRows}
         breaks={breaks}
-        hint={
-          <span className="faint">
-            Tap or click a week to see its details, or drag across the chart. Tap a phase name or a break to see what you recorded.
-          </span>
-        }
         onOpen={(o) => {
           setOpen(o);
           requestAnimationFrame(() => detail.current?.focus({ preventScroll: true }));

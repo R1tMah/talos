@@ -140,7 +140,6 @@ export function WeightScreen() {
   const timeline = useMemo(() => weightTimeline(orderWeightLog(data ? weightLogOf(data) : [], order), order), [data, order]);
   const phaseNames = useMemo(() => new Map((data?.phaseRows ?? []).map((p) => [p.id, p.name])), [data]);
   const weeksInOrder = useMemo(() => (order === "newest" ? weeks : [...weeks].reverse()), [weeks, order]);
-  const viewMeta = WEIGHT_VIEWS.find((v) => v.value === view)!;
   const entryAnchors = useMemo(() => firstEntryOfWeek(daily.filter((r): r is WeightEntry => !("divider" in r))), [daily]);
   const jumpRange = useMemo(() => weightJumpRange(entries), [entries]);
   // A dot for every day with words on it: a weigh-in's own note or a note on its own.
@@ -313,9 +312,6 @@ export function WeightScreen() {
             setJumpNote(null);
           }}
         />
-        <div className="weight-history-about">
-          <p>{viewMeta.about}</p>
-        </div>
 
         {view === "timeline" ? (
           <WeightLog

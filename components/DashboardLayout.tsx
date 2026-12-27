@@ -227,6 +227,11 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
             else dash.createGroup(values);
             return true;
           }}
+          lineNames={draft?.homeCards ? {
+            names,
+            builtIn: builtIn.label,
+            save: changed => changed.forEach(({ card, key, name }) => dash.setCardName(card, key, name)),
+          } : undefined}
           onUngroup={sheet.group ? async () => {
             dash.ungroup(sheet.group!.id);
             return true;

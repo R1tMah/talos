@@ -15,7 +15,7 @@ export interface FakePrivateDb {
   rpcs: { fn: string; args: Row }[];
 }
 
-export function fakePrivateDb(userId = "u1", opts: { timezone?: string } = {}): FakePrivateDb {
+export function fakePrivateDb(userId = "u1", opts: { timezone?: string; owner?: boolean } = {}): FakePrivateDb {
   const tables: Record<string, Row[]> = {
     notes: [], seasons: [], season_notes: [], actions: [], private_journal_keys: [], private_journal_passkeys: [],
     settings: [{ id: 1, timezone: opts.timezone ?? "America/New_York", archived_tabs: [] }],
@@ -121,7 +121,7 @@ export function fakePrivateDb(userId = "u1", opts: { timezone?: string } = {}): 
       k.encrypted_at ??= "2026-12-26T15:00:00Z";
       return { status: "saved" };
     },
-    is_owner: () => false,
+    is_owner: () => opts.owner === true,
     private_journal_public_key: () => tables.private_journal_keys.find((x) => x.deleted_at == null)?.public_key ?? null,
   };
 

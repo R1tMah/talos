@@ -30,7 +30,7 @@ export default function SettingsPage() {
     }
   }, []);
 
-  const { logging, trackers, endOfDay } = trackerRows;
+  const { logging, trackers } = trackerRows;
   const targets = <SettingsRow label="Targets" value={data ? `${fmtNum(data.targets.calories)} kcal · ${data.targets.protein} g` : undefined} href="/settings/targets" />;
   const health = <SettingsRow label="Health setup" href="/settings/health" />;
   const career = <SettingsRow label="Career setup" href="/settings/career" />;
@@ -96,7 +96,6 @@ export default function SettingsPage() {
           <div className="card list">
             {workout}
             <SettingsRow {...logging} />
-            <SettingsRow {...endOfDay} />
           </div>
         </>
       ) : (

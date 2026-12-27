@@ -31,6 +31,7 @@ import { sealForUser } from "@/lib/privateJournals/sealForUser";
 import { isEnvelope } from "@/lib/privateJournals/isEnvelope";
 import { PRIVATE_KINDS } from "@/lib/privateJournals/PRIVATE_KINDS";
 import { PRIVATE_ENTRY } from "@/lib/privateJournals/PRIVATE_ENTRY";
+import { EOD_UNAVAILABLE } from "@/lib/EOD_UNAVAILABLE";
 
 export type Db = SupabaseClient<Database>;
 
@@ -634,6 +635,9 @@ const saveEod: ToolDef = {
   // Journals, notes, spending, own-log answers and ticked reminders: one transaction. Tab
   // entries (a run, a weigh-in) follow, each through that tab's own tool (Commit.then).
   async commit(r, db) {
+    // The owner's alone for now: a proposal made before that, or by hand, saves nothing for anyone else.
+    const owner = await db.rpc("is_owner");
+    if (owner.error || owner.data !== true) return { status: "failed", detail: EOD_UNAVAILABLE };
     // Estimates are never silently committed inside Save EOD; they get their own confirm card.
     const then = ((r.entries ?? []) as { tool: string; resolved: Resolved }[]).filter((e) => TOOLS[e.tool] && e.tool !== "log_food_estimate");
     const own = [r.notes, r.spending, r.answers, r.done].some((x) => Array.isArray(x) && x.length > 0);

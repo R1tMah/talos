@@ -24,10 +24,13 @@ import { dataChanged, showToast, undo, undoCalendarEvent } from "@/lib/undo";
 import { useDictation } from "@/lib/useDictation";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { CHAT_TABS, tabFromReply, type ChatTab } from "@/lib/tabs";
-import { eodCommand, isCancel, isEodTime, isSkip, targetTab, type EodAnswer, type EodQuestion } from "@/lib/eod";
+import { isCancel, isEodTime, isSkip, targetTab, type EodAnswer, type EodQuestion } from "@/lib/eod";
 import { LIMITS } from "@/lib/validate";
 import { useEodFromHour } from "@/lib/useEodFromHour";
 import { loadEodQuestions } from "@/lib/eodData";
+import { chatEodCommand } from "@/lib/chatEodCommand";
+import { eodButtonShown } from "@/lib/eodButtonShown";
+import { EOD_UNAVAILABLE } from "@/lib/EOD_UNAVAILABLE";
 import { orderChips } from "@/lib/chipRank";
 import { useTopChips } from "@/lib/chipRankData";
 import { chatStore, useChat, type Msg } from "@/lib/chatStore";
@@ -177,7 +180,7 @@ export default function ChatPage() {
   const setCard = (id: string, fn: (c: ChatCard) => ChatCard) =>
     setMsgs((xs) => xs.map((m) => (m.id === id && m.role === "app" ? { ...m, card: fn(m.card) } : m)));
 
-  // ---- End of day ----------------------------------------------------------------------
+  // ---- End of day (the owner's alone for now) -------------------------------------------
   // "EOD" asks the owner's questions (Settings > End of day) one at a time, right here,
   // with no server calls. The answers go to /api/eod once, which returns one card to
   // Save EOD or Cancel. "EOD: <a whole paragraph>" skips the questions.
@@ -251,8 +254,11 @@ export default function ChatPage() {
       if (isCancel(t)) return stopEod();
       return answerEod(isSkip(t) ? null : t);
     }
-    // A tab chip means an ordinary message, even one that starts with "EOD".
-    const cmd = chosen || aiOff ? null : eodCommand(t);
+    const cmd = chatEodCommand(t, { owner, chosen: !!chosen, aiOff });
+    if (cmd?.kind === "unavailable") {
+      said(t);
+      return speak([reply({ kind: "failed", message: EOD_UNAVAILABLE })]);
+    }
     if (cmd?.kind === "start") {
       said(t);
       return startEod();
@@ -374,7 +380,7 @@ export default function ChatPage() {
 
   return (
     <>
-      {eodTime && !eod && !aiOff && (
+      {eodButtonShown({ owner, eodTime, interviewing: !!eod, aiOff }) && (
         <button
           type="button"
           className="btn btn-sm btn-primary eod-fab"

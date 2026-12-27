@@ -7,6 +7,7 @@ import { logicalDateIn } from "@/lib/date";
 import { isEodTarget, isSkip, isToolTarget, targetLabel, targetTab, type EodAnswer, type EodReminder, type EodTarget } from "@/lib/eod";
 import type { Json } from "@/lib/database.types";
 import { logCaught } from "@/lib/errors/logCaught";
+import { EOD_UNAVAILABLE } from "@/lib/EOD_UNAVAILABLE";
 import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 import { hasPrivateJournals } from "@/lib/privateJournals/hasPrivateJournals";
 import { redactJournalText } from "@/lib/privateJournals/redactJournalText";
@@ -31,6 +32,9 @@ const failed = (status = 200, detail?: string): NextResponse<ChatResponse> =>
 export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
   const db = await userDb();
   if (!db) return failed(401);
+  // The owner's alone for now: anyone else is refused before anything is read, logged or sent to a model.
+  const owner = await db.rpc("is_owner");
+  if (owner.error || owner.data !== true) return NextResponse.json({ cards: [{ kind: "failed", message: EOD_UNAVAILABLE }] }, { status: 403 });
 
   let body: { clientMsgId?: unknown; answers?: unknown; text?: unknown };
   try {

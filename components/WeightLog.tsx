@@ -3,6 +3,7 @@
 import { fmtRange } from "@/lib/breaks";
 import { fmtDay, fmtDow } from "@/lib/date";
 import type { Break, WeightEntry } from "@/lib/types";
+import { weekAnchor } from "@/lib/weekAnchor";
 import { weekRange } from "@/lib/weekRange";
 import type { LogItem, WeekLine, WeightNote } from "@/lib/weightLog";
 
@@ -81,7 +82,7 @@ export function WeightLog({ items, ...on }: { items: LogItem[] } & Handlers) {
           );
         }
         return (
-          <section key={item.id} className="card pad" aria-label={`Week of ${weekRange(item.start, item.end)}`}>
+          <section key={item.id} id={weekAnchor(item.start)} tabIndex={-1} className="card pad weight-history-week" aria-label={`Week of ${weekRange(item.start, item.end)}`}>
             {/* The date range leads; the number counts logged weeks, as the owner's notes do. */}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
               <span className="num" style={{ fontWeight: 600, fontSize: "var(--t-sm)" }}>

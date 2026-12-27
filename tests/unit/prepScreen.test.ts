@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // The Preparation screen against a stand-in database (9E-02/03/05/06): entries and their job,
-// "What you logged" apart from "What came back", "Nothing logged" for an empty period, specialist
-// counts only for trackers that are on, and one quiet line where the log isn't on the database.
+// "What you did" counting effort only (outcomes are Callbacks'), "Nothing logged" for an empty
+// period, a section and a count for each specialist tool that's on (Preparation is their hub),
+// and one quiet line where the log isn't on the database.
 
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -30,7 +31,7 @@ const query = (table: string) => {
     const t = tables[table] ?? [];
     if (!Array.isArray(t)) return Promise.resolve({ data: t, error: null }).then(ok);
     const rows = t.filter((r) => filters.every((f) => f(r)));
-    return Promise.resolve(head ? { data: null, count: rows.length, error: null } : { data: single ? rows[0] ?? null : rows, error: null }).then(ok);
+    return Promise.resolve(head ? { data: null, count: rows.length, error: null } : { data: single ? rows[0] ?? null : rows, count: rows.length, error: null }).then(ok);
   };
   return b;
 };
@@ -131,7 +132,7 @@ async function typeDate(input: HTMLInputElement, value: string) {
   for (let i = 0; i < 3; i++) await act(async () => new Promise((r) => setTimeout(r, 0)));
 }
 
-it("lists entries newest first with their job, and this week's totals apart from what came back", async () => {
+it("lists entries newest first with their job, and this week's totals, effort only", async () => {
   seed([]);
   const page = await render();
   const names = [...page.querySelectorAll('section[aria-label="Entries"] li')].map((li) => li.querySelector("span:nth-child(2)")!.textContent);
@@ -140,34 +141,74 @@ it("lists entries newest first with their job, and this week's totals apart from
   // Notes stay folded away, exactly as written.
   expect(page.querySelector(`section[aria-label="Entries"] details p`)!.textContent).toBe("  Practised answers\n  out loud ");
 
-  const logged = group(page, "What you logged");
+  const logged = group(page, "What you did");
   expect(logged).toContain("4 entries logged · 2 h");
   expect(logged).toContain("Interview practice: 2 entries · 1 h 30 min");
   expect(logged).toContain("Role research: 1 entry · 30 min");
   expect(logged).toContain("Portfolio work: 1 entry");
   expect(logged).toContain("1 piece");
   expect(logged).not.toContain("Interview: ");
-  const back = group(page, "What came back");
-  expect(back).toContain("Interviews: 1");
-  expect(back).not.toContain("entries");
+  // Effort only: what came back is on Callbacks, and only a link says so.
+  expect([...page.querySelectorAll("h3")].map((h) => h.textContent)).not.toContain("What came back");
+  expect(page.textContent).not.toContain("Interviews: 1");
+  expect(page.querySelector('a[href="/tabs/callbacks"]')).not.toBeNull();
   expect(page.textContent).not.toMatch(/\bratio|\brate\b|streak|target|keep it up|great job|%/i);
   // The summary is a closed fold above the entries, its row carrying the week's gist.
-  const summary = page.querySelector<HTMLDetailsElement>('details[aria-label="Summary"]')!;
+  const summary = page.querySelector<HTMLDetailsElement>('details[aria-label="What you did"]')!;
   expect(summary.open).toBe(false);
-  expect(summary.querySelector(".fold-summary")!.textContent).toBe("This week · 4 entries logged · 2 h · Assessments: 0 · Interviews: 1 · Offers now: 0");
+  expect(summary.querySelector(".fold-summary")!.textContent).toBe("This week · 4 entries logged · 2 h · LeetCode: 2 problems logged · System design mocks: 0 logged · AI-assisted mocks: 0 logged");
 });
 
-it("an owner-like account with LeetCode on sees its count on its own; with it off, no specialist line", async () => {
+const practice = (page: HTMLElement) => page.querySelector('section[aria-label="Practice"]');
+
+it("an owner-like account with LeetCode on sees its count and its section; with it off, neither", async () => {
   seed(["sysdesign", "aiassisted", "behavioral"]);
   let page = await render();
-  expect(group(page, "What you logged")).toContain("Software engineering trackers");
-  expect(group(page, "What you logged")).toContain("LeetCode: 2 problems logged");
-  expect(group(page, "What you logged")).not.toContain("System design");
+  expect(group(page, "What you did")).toContain("Practice");
+  expect(group(page, "What you did")).toContain("LeetCode: 2 problems logged");
+  expect(group(page, "What you did")).not.toContain("System design");
+  const sections = practice(page)!;
+  expect([...sections.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/tabs/leetcode"]);
+  expect(sections.textContent).toContain("LeetCode");
+  // Below the log: entries first, then the sections.
+  const order = [...page.querySelectorAll("section")].map((x) => x.getAttribute("aria-label"));
+  expect(order.indexOf("Entries")).toBeLessThan(order.indexOf("Practice"));
   await cleanup!();
 
   seed(["leetcode", "sysdesign", "aiassisted", "behavioral"]);
   page = await render();
-  expect(page.textContent).not.toMatch(/LeetCode|Software engineering|System design|AI-assisted/);
+  expect(page.textContent).not.toMatch(/LeetCode|Practice|System design|AI-assisted/);
+  expect(practice(page)).toBeNull();
+});
+
+it("every section on: one row each, opening its tool, with its counts", async () => {
+  seed(["behavioral"]);
+  (tables.notes as Row[]).push(
+    { id: "n1", kind: "sysdesign", logical_date: "2026-12-22", deleted_at: null },
+    { id: "n2", kind: "sysdesign", logical_date: "2026-12-01", deleted_at: null },
+  );
+  const page = await render();
+  const rows = [...practice(page)!.querySelectorAll("a")];
+  expect(rows.map((a) => a.getAttribute("href"))).toEqual(["/tabs/leetcode", "/tabs/sysdesign", "/tabs/aiassisted"]);
+  expect(rows[1].textContent).toContain("1 mock this week · 2 in all");
+  expect(rows[2].textContent).toContain("No mocks yet");
+  expect(group(page, "What you did")).toContain("System design mocks: 1 logged");
+});
+
+it("with only LeetCode on and its own log off, Preparation shows just that section", async () => {
+  seed(["prep", "sysdesign", "aiassisted", "behavioral"]);
+  const page = await render();
+  expect(practice(page)).not.toBeNull();
+  expect(page.querySelector('section[aria-label="Entries"]')).toBeNull();
+  expect(button(page, "Log")).toBeUndefined();
+  expect(button(page, "Manage activities")).toBeUndefined();
+  expect(page.textContent).toContain("Your own preparation log is off.");
+  expect(page.textContent).not.toContain("Hidden");
+  const did = group(page, "What you did");
+  expect(did).toContain("LeetCode: 2 problems logged");
+  expect(did).not.toContain("entries logged");
+  expect(did).not.toContain("Preparation log");
+  expect(page.querySelector('details[aria-label="What you did"] .fold-summary')!.textContent).toBe("This week · LeetCode: 2 problems logged");
 });
 
 it("an empty period reads Nothing logged, never no effort", async () => {
@@ -175,12 +216,12 @@ it("an empty period reads Nothing logged, never no effort", async () => {
   const page = await render();
   const custom = [...page.querySelectorAll("button")].find((b) => b.textContent === "Pick dates")!;
   await act(async () => custom.click());
-  const [from, to] = [...page.querySelectorAll<HTMLInputElement>('details[aria-label="Summary"] input[type="date"]')];
+  const [from, to] = [...page.querySelectorAll<HTMLInputElement>('details[aria-label="What you did"] input[type="date"]')];
   await typeDate(from, "2026-11-01");
   await typeDate(to, "2026-11-30");
   expect(page.textContent).toContain("Nov 1, 2026 – Nov 30, 2026");
-  expect(page.querySelector('details[aria-label="Summary"] .fold-summary')!.textContent).toMatch(/^Nov 1 – Nov 30 · Nothing logged/);
-  expect(group(page, "What you logged")).toContain("Nothing logged");
+  expect(page.querySelector('details[aria-label="What you did"] .fold-summary')!.textContent).toMatch(/^Nov 1 – Nov 30 · Nothing logged/);
+  expect(group(page, "What you did")).toContain("Nothing logged");
   expect(page.textContent).not.toMatch(/no effort|no work/i);
 });
 

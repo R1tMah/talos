@@ -181,9 +181,7 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
         <div role="alert">Couldn’t load your dashboard order. <button className="btn" onClick={() => window.location.reload()}>Retry</button></div>
       ) : draft ? (
         <DashboardEditBar dash={dash} onCreateGroup={() => setSheet({ members: [] })} hostActions={!!hosted} />
-      ) : hosted ? null : (
-        <button className="btn" disabled={!ready || !dash.saved} onClick={() => dash.edit()}>Edit dashboard</button>
-      )}
+      ) : null}
       {draft && <span className="label">Dashboard</span>}
       {section(main, false) ?? (draft && <p className="faint">Nothing on your dashboard. Move cards here from Once in a while.</p>)}
       {folded && (
@@ -197,6 +195,9 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
         </details>
       )}
       {renderHidden((tab, also) => hiddenTrackerMenu(tab, shownGroups, to => dash.restoreTab(tab, to, also)), !!draft)}
+      {!dash.orderFailed && !draft && !hosted && (
+        <button className="btn btn-sm btn-ghost" disabled={!ready || !dash.saved} onClick={() => dash.edit()}>Edit dashboard</button>
+      )}
       {sheet && "stats" in sheet && (
         <CardStatsSheet
           card={sheet.stats}

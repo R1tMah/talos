@@ -14,6 +14,7 @@ import { Fab, ScreenHeader, SectionTitle, Segmented, Tag } from "@/components/ui
 import { IconPlus } from "@/components/Icons";
 import { WeightChart } from "@/components/WeightChart";
 import { WeightLog } from "@/components/WeightLog";
+import { WeightNotesImport } from "@/components/WeightNotesImport";
 import { breakEnd, fmtRange, overlaps } from "@/lib/breaks";
 import { addDays, fmtDay, fmtDow, logicalToday, weekStart } from "@/lib/date";
 import type { Break, WeightEntry } from "@/lib/types";
@@ -63,6 +64,7 @@ export function WeightScreen() {
   const [noteSheet, setNoteSheet] = useState<WeightNote | "new" | null>(null);
   const [breakSheet, setBreakSheet] = useState<Break | "new" | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
+  const [importing, setImporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // Phases: the list (true) or one phase opened straight from the chart or the log (its id).
   const [phasesOpen, setPhasesOpen] = useState<boolean | string>(false);
@@ -136,9 +138,30 @@ export function WeightScreen() {
       <ScreenHeader
         title="Weight"
         back="/tabs"
-        right={<><ArchiveButton tab="weight" /><ExportButton tab="weight" /></>}
+        right={
+          <>
+            <button type="button" className="btn btn-sm" onClick={() => setImporting(true)}>
+              Import
+            </button>
+            <ArchiveButton tab="weight" />
+            <ExportButton tab="weight" />
+          </>
+        }
       />
       <ArchivedBar tab="weight" />
+      {importing && <WeightNotesImport existing={entries} onClose={() => setImporting(false)} />}
+
+      {!entries.length && (
+        <div className="card pad">
+          <p style={{ margin: 0 }}>No weigh-ins yet.</p>
+          <p className="faint" style={{ fontSize: "var(--t-sm)", margin: "6px 0 var(--s-3)" }}>
+            Keep your weight in a notes app? Paste the whole note and every dated line comes in at once.
+          </p>
+          <button type="button" className="btn btn-primary" onClick={() => setImporting(true)}>
+            Import from notes
+          </button>
+        </div>
+      )}
 
       <SummaryStrip
         items={[

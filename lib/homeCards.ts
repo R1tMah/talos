@@ -15,7 +15,7 @@ export interface CardRowDef {
   headline?: true;
   /** Shown on the card itself but left out of a group's defaults: too long for a shared card. */
   notInGroups?: true;
-  /** Shows one line per thing it counts, each named by it (a status, a stage): its lines can't be renamed. */
+  /** Shows one line per thing it counts, each named by it (a status, a stage): each is renamed on its own, by what it counts. */
   namedByValue?: true;
 }
 
@@ -51,7 +51,7 @@ export const HOME_CARDS = [
   // combined. Keys are never renamed or removed: they're saved in people's picks. Rows added in
   // 9H start off, so an existing account's untouched cards and groups show the rows they did.
   { key: "applications", title: "Applications", rows: [
-    { key: "total", label: "Applications sent, all time", on: false, headline: true },
+    { key: "total", label: "Applied, all time", on: false, headline: true },
     { key: "appliedWeek", label: "Applied this week", on: false },
     { key: "statuses", label: "Applications by status", on: true, notInGroups: true, namedByValue: true },
     { key: "applied30", label: "Applied in the last 30 days", on: false },
@@ -60,7 +60,7 @@ export const HOME_CARDS = [
     { key: "offers", label: "Offers now", on: false },
   ] },
   { key: "callbacks", title: "Callbacks", rows: [
-    { key: "interviews", label: "Interviews held, all time", on: false, headline: true },
+    { key: "interviews", label: "Interviews, all time", on: false, headline: true },
     { key: "interviewsMonth", label: "Interviews held this month", on: false },
     { key: "oas", label: "Assessments taken, all time", on: true },
     { key: "recruiter", label: "Recruiter screens held, all time", on: true, notInGroups: true },
@@ -130,6 +130,8 @@ export interface KeyedRow<V> {
   key: string;
   label: string;
   value: V;
+  /** On a line that shows one pill per status or stage: the status or stage this pill counts, which names it. */
+  of?: string;
   /** Said after the value when the row stands for a card's big number (in a group, or picked under its own). */
   unit?: string;
   /** Untouched card only: show this row even if it's off by default (a fallback, e.g. when another tab is archived). */

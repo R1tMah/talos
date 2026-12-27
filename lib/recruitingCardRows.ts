@@ -12,7 +12,7 @@ import { ACTIVE_STAGES } from "./recruiting/metrics/ACTIVE_STAGES";
  * The Applications, Callbacks and Preparation cards' rows, from one read of HomeStats, so a
  * number shown on two cards, or in a group, is the same number. A row's label says what it counts
  * and over when, since a group's card shows it without the card's name, and as a group's big
- * number it reads after the value ("5 interviews held, all time"); values stay bare numbers so
+ * number it reads after the value ("5 interviews, all time"); values stay bare numbers so
  * they don't wrap on a phone. `pending` is what a big
  * number says before the stats land ("–", or "Failed").
  */
@@ -24,16 +24,16 @@ export function recruitingCardRows(stats: Pick<HomeStats, "applications" | "recr
 
   const n = (v: number | undefined, wait = "–") => v ?? wait;
   const applications: KeyedRow<ReactNode>[] = [
-    { key: "total", label: "Applications sent, all time", value: n(ap?.total, pending) },
+    { key: "total", label: "Applied, all time", value: n(ap?.total, pending) },
     { key: "appliedWeek", label: "Applied this wk", value: n(rc?.applied.week) },
-    ...(ap ? statuses.map((st) => ({ key: "statuses", label: st, value: ap.byStatus[st] })) : []),
+    ...(ap ? statuses.map((st) => ({ key: "statuses", label: st, of: st, value: ap.byStatus[st] })) : []),
     { key: "applied30", label: "Applied, last 30 days", value: n(rc?.applied.last30) },
     { key: "active", label: "Active opportunities", value: n(rc?.active.total) },
-    ...(rc ? ACTIVE_STAGES.filter(([s]) => rc.active.byStage[s]).map(([s, word]) => ({ key: "stages", label: `Active, ${word}`, value: rc.active.byStage[s] })) : []),
+    ...(rc ? ACTIVE_STAGES.filter(([s]) => rc.active.byStage[s]).map(([s, word]) => ({ key: "stages", label: `Active, ${word}`, of: s, value: rc.active.byStage[s] })) : []),
     { key: "offers", label: "Offers now", value: n(rc?.offersNow) },
   ];
   const callbacks: KeyedRow<ReactNode>[] = [
-    { key: "interviews", label: "Interviews held, all time", value: n(rc?.held.allTime.interviews, pending) },
+    { key: "interviews", label: "Interviews, all time", value: n(rc?.held.allTime.interviews, pending) },
     { key: "interviewsMonth", label: "Interviews held this month", value: n(rc?.held.month.interviews) },
     { key: "oas", label: "Assessments taken, all time", value: n(rc?.held.allTime.assessments) },
     { key: "recruiter", label: "Recruiter screens, all time", value: n(rc?.held.allTime.screens) },

@@ -71,8 +71,8 @@ const BEFORE_9H: [string, string, string, boolean, boolean, boolean][] = [
 
 // The label fixes 9H meant to make (docs/recruiting/home-metrics.md, "What changed").
 const RELABELED: Record<string, string> = {
-  "applications.total": "Applications sent, all time",
-  "callbacks.interviews": "Interviews held, all time",
+  "applications.total": "Applied, all time",
+  "callbacks.interviews": "Interviews, all time",
   "callbacks.oas": "Assessments taken, all time",
   "callbacks.recruiter": "Recruiter screens held, all time",
 };

@@ -1,8 +1,10 @@
 "use client";
 
 import { useId, useRef, useState, type PointerEvent } from "react";
+import { CARD_NAME_LIMITS } from "@/lib/CARD_NAME_LIMITS";
 import { moveDashboardCard } from "@/lib/moveDashboardCard";
 import type { StatRef } from "@/lib/statRef";
+import { NameField } from "./NameField";
 import css from "./StatsPicker.module.css";
 
 /** The stats one card can show: a single card passes one of these, a group one per member. */
@@ -19,15 +21,24 @@ const id = (s: StatRef) => `${s.card}\n${s.key}`;
  * card's defaults (`defaults` is what they are), and "Back to defaults" hands back null. Shown
  * stats reorder by dragging the grip (mouse or touch) or with the arrow buttons; the checkboxes
  * show and hide. For a group, `lead` names the first stat as the card's big number, and the last
- * shown stat can't be hidden, since the card needs one.
+ * shown stat can't be hidden, since the card needs one. With `labels`, each shown stat that can be
+ * renamed has a field for what its line says on the card; `onReset` then stands in for
+ * onChange(null), so Back to defaults can put the names back too.
  */
-export function StatsPicker({ options, value, defaults, onChange, lead, disabled }: {
+export function StatsPicker({ options, value, defaults, onChange, lead, disabled, labels, onReset }: {
   options: StatOptions[];
   value: StatRef[] | null;
   defaults: StatRef[];
   onChange: (next: StatRef[] | null) => void;
   lead?: string;
   disabled?: boolean;
+  labels?: {
+    /** The line's name and built-in label, or null when it can't be renamed. */
+    of: (s: StatRef) => { name: string; placeholder: string } | null;
+    onChange: (s: StatRef, name: string) => void;
+    renamed: boolean;
+  };
+  onReset?: () => void;
 }) {
   const heading = useId();
   const list = useRef<HTMLOListElement>(null);
@@ -74,6 +85,7 @@ export function StatsPicker({ options, value, defaults, onChange, lead, disabled
       <ol className={css.list} ref={list} aria-labelledby={heading}>
         {shown.map((s, i) => {
           const name = labelOf(s);
+          const rename = labels?.of(s);
           return (
             <li key={id(s)} className={css.item}
               data-source={drag?.from === i || undefined}
@@ -95,14 +107,21 @@ export function StatsPicker({ options, value, defaults, onChange, lead, disabled
                 onLostPointerCapture={(e) => { if (drag?.pointer === e.pointerId) setDrag(null); }}>
                 ⠿
               </span>
-              <label className={css.name}>
-                <input type="checkbox" checked disabled={disabled || keepsOne}
-                  onChange={() => onChange(shown.filter((x) => id(x) !== id(s)))} />
-                <span>
-                  {name}
-                  {lead && i === 0 && <span className="cell-sub">{lead}</span>}
-                </span>
-              </label>
+              <div className={css.body}>
+                <label className={css.name}>
+                  <input type="checkbox" checked disabled={disabled || keepsOne}
+                    onChange={() => onChange(shown.filter((x) => id(x) !== id(s)))} />
+                  <span>
+                    {name}
+                    {lead && i === 0 && <span className="cell-sub">{lead}</span>}
+                  </span>
+                </label>
+                {rename && (
+                  <NameField className={`input ${css.field}`} value={rename.name} placeholder={rename.placeholder}
+                    maxLength={CARD_NAME_LIMITS.row} label={`What ${name} says on the card`} disabled={disabled}
+                    onChange={(text) => labels!.onChange(s, text)} />
+                )}
+              </div>
               {[-1, 1].map((step) => (
                 <button key={step} type="button" className="btn btn-sm"
                   aria-label={`Move ${name} ${step < 0 ? "up" : "down"}`}
@@ -133,8 +152,8 @@ export function StatsPicker({ options, value, defaults, onChange, lead, disabled
         );
       })}
 
-      {value !== null && (
-        <button type="button" className="btn" disabled={disabled} onClick={() => onChange(null)}>Back to defaults</button>
+      {(value !== null || labels?.renamed) && (
+        <button type="button" className="btn" disabled={disabled} onClick={() => (onReset ? onReset() : onChange(null))}>Back to defaults</button>
       )}
       <span className={css.status} role="status">{announcement}</span>
     </div>

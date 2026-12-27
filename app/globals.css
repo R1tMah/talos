@@ -6953,6 +6953,24 @@ html.staging {
 /* Weight > History: the view switch's current option gets an edge and weight, so it reads as
    chosen in both themes (the shared pill alone is a near-match for the track). Scoped here
    until the shared .seg is changed for every screen. */
+/* Weight's two sections, Weekly average and History, read as headings rather than small grey
+   labels (the owner couldn't tell the sections apart). Weight only; the shared .label is unchanged. */
+.weight-screen .chart-head > .label:first-child,
+.weight-history > .section-title > .label {
+  padding-left: var(--s-2);
+  border-left: 3px solid var(--accent);
+  font-size: var(--t-lg);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+.weight-history {
+  margin-top: var(--s-3);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--border-strong);
+}
 .weight-history {
   display: grid;
   gap: var(--s-3);

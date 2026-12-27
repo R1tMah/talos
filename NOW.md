@@ -106,7 +106,8 @@ letters are the ones to use.
   phase's calorie and protein targets are Nutrition's for those dates; a break changes no average). A
   weigh-in is now two taps, the owner's call. Also the owner's call, to cut text: the chart's
   how-to line and the one-line explanation under Timeline / Averages / Entries are gone, and Go
-  to jumps only when Go (or Enter) is pressed, not as soon as a date is picked. There's no Add button by History. The scattered Add note and Add break
+  to jumps only when Go (or Enter) is pressed, not as soon as a date is picked. Weekly average and History are now bold white headings with a
+  pink bar, and History starts below a dividing line. There's no Add button by History. The scattered Add note and Add break
   buttons are gone; Edit phases stays. Until there's a phase or a break, a short "No phases yet /
   No breaks yet" line under the legend says what they are. The note box is 8 lines tall and keeps
   text exactly as typed; standalone notes get a chart dot too. The chart's break detail gains

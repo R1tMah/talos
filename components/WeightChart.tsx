@@ -75,7 +75,7 @@ export function dateLabelIndexes(xs: number[], width: number, scale = 1) {
  * selected week, or a phase or break opened from it, is described under the chart.
  */
 export function WeightChart({
-  weeks, phases, phaseRows, breaks, noteDays, onPhase, onShowWeek,
+  weeks, phases, phaseRows, breaks, noteDays, onPhase, onBreak, onShowWeek,
 }: {
   weeks: WeekRow[];
   phases: Phase[];
@@ -85,6 +85,8 @@ export function WeightChart({
   noteDays: string[];
   /** Opens a phase for editing. */
   onPhase?: (id: string) => void;
+  /** Opens a break for editing. */
+  onBreak?: (b: Break) => void;
   /** Brings a week into view in History. Only an explicit action calls it, never hover. */
   onShowWeek?: (week: string) => void;
 }) {
@@ -424,6 +426,7 @@ export function WeightChart({
         }}
         onShowWeek={onShowWeek}
         onPhase={onPhase}
+        onBreak={onBreak}
       />
       </div>
     </div>

@@ -101,15 +101,25 @@ letters are the ones to use.
   Latest and the chart's Show in history open the week they land on. Month headings between
   weeks. Averages still says "partial" for any week under 7 days. Not yet tried on a real phone,
   on the owner's real notes (staging's owner has none), or with a screen reader.
+- **10D, adding and editing on Weight** (no migration): on `prestaging`. One **Add** button
+  beside History's title lists Weigh-in, Note, Phase and Break, each with a line saying what it
+  is (a phase's calorie and protein targets are Nutrition's for those dates; a break changes no
+  average). The floating + still adds a weigh-in in one tap. The scattered Add note and Add break
+  buttons are gone; Edit phases stays. Until there's a phase or a break, a short "No phases yet /
+  No breaks yet" line under the legend says what they are. The note box is 8 lines tall and keeps
+  text exactly as typed; standalone notes get a chart dot too. The chart's break detail gains
+  Edit break. Entries rows show a chevron and say tap to edit or delete (swipe still works);
+  Timeline records highlight under a mouse. A note's date still can't be changed (no API for it).
+  Audit in `docs/weight/10d-audit.md`. Not yet walked inside a group, on a real phone, or with a
+  screen reader.
 - **10E, Weight across screen sizes and inputs** (no migration): on `prestaging`. On a screen
   1024px or wider, Weight's column is 760px (the chart and History get more room), and in a
   group the strip above widens only while Weight shows; phones and tablets keep the 560px column.
   At large text nothing scrolls sideways: History's rows wrap, chart labels grow with the text,
   and a Timeline row puts its date above the weight when both don't fit. Keyboard focus is always
   visible and never lands under the tab bar or the +. Small controls get 44px tap areas with no
-  visual change; the legend is 12px. Audit: `docs/weight/10e-audit.md`. Left for 10D: deleting
-  without a swipe, and the "Swipe left to delete" hint. Once 10D merges, check History's heading at
-  large text and the + / Add menu's focus order. Seen in shared code, not fixed: every screen's
+  visual change; the legend is 12px. Audit: `docs/weight/10e-audit.md`. With 10D now merged too,
+  History's heading at large text and the + / Add menu's focus order still need a look. Seen in shared code, not fixed: every screen's
   title breaks mid-word at 200% text, swipe rows clip their focus ring, summary sub-lines are 11px.
   Not yet tried on a real phone, in the light theme or with a screen reader.
 - **Journal entries open ready to edit** (no migration): on `prestaging`, tapping an entry
@@ -125,7 +135,7 @@ letters are the ones to use.
   season gives its name, dates and figures, never its plan or updates. On `prestaging`, and on
   branch `connector-no-season-text`, which sits directly on prod's `main`, so it can go to prod
   ahead of the staging batch once you say so.
-- **On `prestaging`, waiting for you to promote it** (no migrations): text across the app is white in dark mode and near-black in light (no grey or silver; screen titles lose their grey fade; placeholders lighter than typed text; disabled buttons, past calendar events and answered Chat cards stay slightly dimmed); on Home, the small lines under each card's big number sit in their own soft pink pill (dashed on onboarding's example cards); Preparation holds LeetCode, System Design, AI-Assisted and Behavioral as sections, with one Preparation card on Home replacing their cards; restoring Preparation from Hidden trackers brings back the tools hidden with it; a fast scroll no longer
+- **On `prestaging`, waiting for you to promote it** (no migrations): text across the app is white in dark mode and near-black in light (no grey or silver; screen titles lose their grey fade; placeholders lighter than typed text; disabled buttons, past calendar events and answered Chat cards stay slightly dimmed); on Home, the small lines under each card's big number sit in their own solid pink pill with dark text (example cards in onboarding keep a faint dashed pill); Preparation holds LeetCode, System Design, AI-Assisted and Behavioral as sections, with one Preparation card on Home replacing their cards; restoring Preparation from Hidden trackers brings back the tools hidden with it; a fast scroll no longer
   flashes the red Delete square behind journal entries and other swipe rows; 9I-05's privacy
   checks (tests only); 9I's inventory, snapshot tool and persona seed (scripts and docs only); 9I-04's fixes (the Recruiting overview's summary is a closed fold, failed loads on Callbacks, an event's page and the bullet bank say what failed with Retry, bigger back arrow and debrief box, List / Pipeline pill spacing); a failed recruiting read fails only Home's recruiting cards, with Retry; group numbers say "1 interview held"; Spending, Subscriptions, Seasons, reminders, Experiences and notepads say what failed, with Retry; tapping a logged food shows a servings stepper
   right in that sheet, with the new calories and protein as you change it and a Save (Bruce's

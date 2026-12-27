@@ -46,10 +46,13 @@ const toInput = (v: Record<string, unknown>): PhaseInput => ({
 /**
  * The list of phases, or with `editId` straight into that phase's form: tapping a phase on
  * the chart or in the log opens it there, and closing or saving it closes the whole sheet.
+ * `adding` does the same with a new phase's form, for the screen's Add menu.
  */
-export function PhasesSheet({ phases, editId, onClose, onChanged }: { phases: PhaseRow[]; editId?: string; onClose: () => void; onChanged: () => void }) {
-  const [edit, setEdit] = useState<PhaseRow | "new" | null>(() => phases.find((p) => p.id === editId) ?? null);
-  const [direct, setDirect] = useState(!!editId);
+export function PhasesSheet({
+  phases, editId, adding = false, onClose, onChanged,
+}: { phases: PhaseRow[]; editId?: string; adding?: boolean; onClose: () => void; onChanged: () => void }) {
+  const [edit, setEdit] = useState<PhaseRow | "new" | null>(() => (adding ? "new" : phases.find((p) => p.id === editId) ?? null));
+  const [direct, setDirect] = useState(adding || !!editId);
   const [notice, setNotice] = useState<string | null>(null);
   const newestFirst = [...phases].sort((a, b) => b.start.localeCompare(a.start));
   const open = phases.find((p) => p.end == null);

@@ -1009,12 +1009,13 @@ html.kb-open .tabbar {
   gap: var(--s-2);
   min-width: 0;
   padding: 2px 8px;
-  border: 1px solid var(--accent-line);
+  border: 1px solid var(--accent);
   border-radius: var(--r-sm);
-  background: var(--accent-soft);
+  background: var(--accent);
   font-size: var(--t-xs);
+  font-weight: 550;
   line-height: 1.35;
-  color: var(--stat-sub);
+  color: var(--accent-ink);
 }
 
 .stat-row span {
@@ -1025,7 +1026,7 @@ html.kb-open .tabbar {
 .stat-row span:last-child {
   flex-shrink: 0;
   max-width: 60%;
-  color: var(--stat-row-val);
+  color: var(--accent-ink);
   text-align: right;
   overflow-wrap: anywhere;
 }
@@ -1043,10 +1044,13 @@ html.kb-open .tabbar {
   color: var(--stat-sub);
 }
 
-/* Dashed, like the example tag, so a sample pill never passes for a real figure. */
+/* Samples keep the faint dashed pill, so they never pass for a real (solid) figure. */
 .stat.example .stat-row,
 .stat-row.example {
-  border-style: dashed;
+  border: 1px dashed var(--accent-line);
+  background: var(--accent-soft);
+  font-weight: 400;
+  color: var(--stat-sub);
 }
 
 .stat.example .stat-value,
@@ -6958,6 +6962,78 @@ html.staging {
 }
 .weight-history-about .btn {
   flex: none;
+}
+
+/* Creation and editing (10D): the Add menu, the phase and break help under the legend, and a
+   hover cue on Timeline records so a mouse can see they open for editing. */
+/* Beside the History title; Go to and Sort keep the right side, and their own row on a phone. */
+.weight-history-add {
+  margin-left: var(--s-3);
+  margin-right: auto;
+}
+.weight-add-menu {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  padding: var(--s-1);
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .4);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.weight-add-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: var(--tap);
+  justify-content: center;
+  padding: var(--s-2) var(--s-3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.weight-add-item:hover,
+.weight-add-item:focus-visible {
+  background: var(--accent-soft);
+  outline: none;
+}
+.weight-add-label {
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+.weight-add-about {
+  color: var(--text-3);
+  font-size: var(--t-xs);
+  line-height: 1.35;
+}
+.weight-help {
+  display: grid;
+  gap: var(--s-1);
+  margin-top: calc(-1 * var(--s-1));
+  font-size: var(--t-xs);
+  color: var(--text-3);
+}
+.weight-help p {
+  margin: 0;
+}
+.weight-help strong {
+  color: var(--text-2);
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .weight-timeline :is(button.weight-rec-main, .weight-phase-head, .weight-note-text):hover {
+    background: var(--surface-2);
+    border-radius: var(--r-sm);
+  }
 }
 
 /* History navigation (10B): Go to date beside Sort, the jump's status line, the week a jump

@@ -11,14 +11,17 @@ import { PhasesSheet } from "@/components/PhasesSheet";
 import { PageSkeleton } from "@/components/Skeleton";
 import { SummaryStrip } from "@/components/StatCard";
 import { Fab, ScreenHeader, SectionTitle, Segmented, Tag } from "@/components/ui";
-import { IconChevron, IconPlus } from "@/components/Icons";
+import { IconChevron } from "@/components/Icons";
 import { useWeekReveal } from "@/components/useWeekReveal";
+import { validateWeightNote } from "@/lib/validateWeightNote";
+import { WeightAddMenu } from "@/components/WeightAddMenu";
 import { WeightChart } from "@/components/WeightChart";
 import { WeightJumpDate } from "@/components/WeightJumpDate";
 import { WeightJumpNote } from "@/components/WeightJumpNote";
 import { WeightLatestButton } from "@/components/WeightLatestButton";
 import { WeightLog } from "@/components/WeightLog";
 import { WeightNotesImport } from "@/components/WeightNotesImport";
+import { WeightPhaseBreakHelp } from "@/components/WeightPhaseBreakHelp";
 import { fmtRange, overlaps } from "@/lib/breaks";
 import { addDays, fmtDay, fmtDow, logicalToday, weekStart } from "@/lib/date";
 import { firstEntryOfWeek } from "@/lib/firstEntryOfWeek";
@@ -33,6 +36,7 @@ import { useWeightData, weightApi, weightLogOf, type WriteResult } from "@/lib/w
 import { weightDailyItems } from "@/lib/weightDailyItems";
 import { weightJumpRange } from "@/lib/weightJumpRange";
 import type { WeightNote } from "@/lib/weightLog";
+import { weightNoteFields } from "@/lib/weightNoteFields";
 import { weightOpenWeeks } from "@/lib/weightOpenWeeks";
 import { weightSummary, type WeekSummary } from "@/lib/weightSummary";
 import { weightTimeline } from "@/lib/weightTimeline";
@@ -99,7 +103,8 @@ export function WeightScreen() {
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [importing, setImporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  // Phases: the list (true) or one phase opened straight from the chart or the log (its id).
+  // Phases: the list (true), one phase opened straight from the chart or the log (its id), or
+  // "new" for a new phase's form from Add (ids are uuids, so never "new").
   const [phasesOpen, setPhasesOpen] = useState<boolean | string>(false);
 
   const entries = useMemo(() => data?.entries ?? [], [data]);
@@ -138,6 +143,11 @@ export function WeightScreen() {
   const viewMeta = WEIGHT_VIEWS.find((v) => v.value === view)!;
   const entryAnchors = useMemo(() => firstEntryOfWeek(daily.filter((r): r is WeightEntry => !("divider" in r))), [daily]);
   const jumpRange = useMemo(() => weightJumpRange(entries), [entries]);
+  // A dot for every day with words on it: a weigh-in's own note or a note on its own.
+  const noteDays = useMemo(
+    () => [...new Set([...entries.filter((e) => e.note?.trim()).map((e) => e.date), ...(data?.notes ?? []).map((n) => n.date)])],
+    [entries, data],
+  );
 
   const historyRef = useRef<HTMLElement>(null);
   const reveal = useWeekReveal();
@@ -246,8 +256,9 @@ export function WeightScreen() {
         phases={data.phases}
         phaseRows={data.phaseRows}
         breaks={breaks}
-        noteDays={entries.filter((e) => e.note).map((e) => e.date)}
+        noteDays={noteDays}
         onPhase={setPhasesOpen}
+        onBreak={setBreakSheet}
         onShowWeek={showWeek}
       />
 
@@ -256,19 +267,16 @@ export function WeightScreen() {
           <span className="phase-swatch" /> Phase
           <span className="break-swatch" style={{ marginLeft: 6 }} /> Break
         </span>
-        <span style={{ display: "inline-flex", gap: "var(--s-2)" }}>
-          <button type="button" className="btn btn-sm" onClick={() => setPhasesOpen(true)}>
-            Edit phases
-          </button>
-          <button type="button" className="btn btn-sm" onClick={() => setBreakSheet("new")}>
-            <IconPlus size={14} /> Add break
-          </button>
-        </span>
+        <button type="button" className="btn btn-sm" onClick={() => setPhasesOpen(true)}>
+          Edit phases
+        </button>
       </div>
+      <WeightPhaseBreakHelp phases={data.phaseRows.length} breaks={breaks.length} />
       {phasesOpen && (
         <PhasesSheet
           phases={data.phaseRows}
-          editId={typeof phasesOpen === "string" ? phasesOpen : undefined}
+          adding={phasesOpen === "new"}
+          editId={typeof phasesOpen === "string" && phasesOpen !== "new" ? phasesOpen : undefined}
           onClose={() => setPhasesOpen(false)}
           onChanged={reload}
         />
@@ -277,20 +285,29 @@ export function WeightScreen() {
       <section className="weight-history" aria-label="History" ref={historyRef}>
         <SectionTitle
           right={
-            <span className="weight-history-tools">
-              {jumpRange && <WeightJumpDate min={jumpRange.min} max={jumpRange.max} onPick={(date) => showWeek(weekStart(date))} />}
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => {
-                  setOrder(order === "newest" ? "oldest" : "newest");
-                  setJumpNote(null);
-                }}
-                aria-label={`Sorted ${order} first. Show ${order === "newest" ? "oldest" : "newest"} first`}
-              >
-                <span className="faint">Sort</span> {order === "newest" ? "Newest first" : "Oldest first"}
-              </button>
-            </span>
+            <>
+              <span className="weight-history-add">
+                <WeightAddMenu
+                  onPick={(kind) =>
+                    kind === "weighin" ? setSheet("new") : kind === "note" ? setNoteSheet("new") : kind === "phase" ? setPhasesOpen("new") : setBreakSheet("new")
+                  }
+                />
+              </span>
+              <span className="weight-history-tools">
+                {jumpRange && <WeightJumpDate min={jumpRange.min} max={jumpRange.max} onPick={(date) => showWeek(weekStart(date))} />}
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setOrder(order === "newest" ? "oldest" : "newest");
+                    setJumpNote(null);
+                  }}
+                  aria-label={`Sorted ${order} first. Show ${order === "newest" ? "oldest" : "newest"} first`}
+                >
+                  <span className="faint">Sort</span> {order === "newest" ? "Newest first" : "Oldest first"}
+                </button>
+              </span>
+            </>
           }
         >
           History
@@ -305,12 +322,6 @@ export function WeightScreen() {
         />
         <div className="weight-history-about">
           <p>{viewMeta.about}</p>
-          {view === "timeline" && (
-            <button type="button" className="btn btn-sm" onClick={() => setNoteSheet("new")}>
-              <IconPlus size={14} /> Add note
-            </button>
-          )}
-          {view === "entries" && <span className="legend" style={{ flex: "none" }}>Swipe left to delete</span>}
         </div>
 
         {view === "timeline" ? (
@@ -381,6 +392,15 @@ export function WeightScreen() {
                   ),
                 },
                 { key: "lb", label: "lb", width: "56px", align: "right", render: (r) => r.lb.toFixed(1) },
+                {
+                  key: "edit", label: "", width: "20px", align: "right",
+                  render: () => (
+                    <span className="weight-history-go">
+                      <IconChevron size={16} />
+                      <span className="visually-hidden">Edit or delete</span>
+                    </span>
+                  ),
+                },
               ]}
             />
           </>
@@ -433,12 +453,9 @@ export function WeightScreen() {
       {noteSheet && (
         <FormSheet
           title={noteSheet === "new" ? "Add note" : `Note, ${fmtDay(noteSheet.date)}`}
-          fields={[
-            ...(noteSheet === "new" ? [{ name: "date", label: "Date", type: "date" as const }] : []),
-            { name: "body", label: "Note", type: "textarea", trim: false, placeholder: "In your own words" },
-          ]}
+          fields={weightNoteFields(noteSheet === "new")}
           confirm={noteSheet !== "new"}
-          validate={(v) => (!String(v.body ?? "").trim() ? "Write something first." : noteSheet === "new" && !v.date ? "Date is required." : null)}
+          validate={(v) => validateWeightNote(v, noteSheet === "new")}
           initial={noteSheet === "new" ? { date: logicalToday(), body: "" } : { body: noteSheet.body }}
           onClose={() => setNoteSheet(null)}
           onDelete={noteSheet !== "new" ? () => (runNote(notesApi.remove(noteSheet.id)), setNoteSheet(null)) : undefined}

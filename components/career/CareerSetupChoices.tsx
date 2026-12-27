@@ -15,7 +15,7 @@ const TRACKS = [
 
 /**
  * The Career setup's two questions, for onboarding and Settings > Career setup: the track, then
- * the modules (the software-engineering trackers only under that track). `available` is which
+ * the modules (the software-engineering trackers only under that track, inside Preparation). `available` is which
  * trackers this account can have (owner-only ones are out).
  */
 export function CareerSetupChoices({ setup, onChange, available, disabled }: {
@@ -25,6 +25,21 @@ export function CareerSetupChoices({ setup, onChange, available, disabled }: {
   disabled?: boolean;
 }) {
   const modules = CAREER_MODULES.filter((m) => available.includes(m.key) && (!m.swe || setup.track === "swe"));
+  const isOn = (m: (typeof CAREER_MODULES)[number]) => !!m.always || setup.modules.includes(m.key);
+  function choice(m: (typeof CAREER_MODULES)[number]) {
+    const fixed = !!m.always;
+    const on = isOn(m);
+    return (
+      <button type="button" role="checkbox" aria-checked={on} aria-disabled={fixed || undefined} className="ob-intent" disabled={disabled} onClick={() => !fixed && onChange(toggleCareerModule(setup, m.key))}>
+        <span className="ob-intent-icon"><GroupIcon name={m.icon} /></span>
+        <span className="ob-intent-text">
+          <span className="ob-intent-label">{m.label}</span>
+          <span className="ob-intent-desc">{m.description}{fixed && " Always on with Career."}</span>
+        </span>
+        <span className="ob-tick">{on && <IconCheck />}</span>
+      </button>
+    );
+  }
   return (
     <>
       <h3 className="ob-question" id="career-track">What kind of job search?</h3>
@@ -47,20 +62,17 @@ export function CareerSetupChoices({ setup, onChange, available, disabled }: {
       </ul>
       <h3 className="ob-question" id="career-modules">What do you want to keep track of?</h3>
       <ul className="ob-intents" aria-labelledby="career-modules">
-        {modules.map((m) => {
-          const fixed = !!m.always;
-          const on = fixed || setup.modules.includes(m.key);
-          const note = fixed ? "Always on with Career." : null;
+        {modules.filter((m) => !m.parent).map((m) => {
+          const inside = modules.filter((c) => c.parent === m.key);
           return (
-            <li key={m.key} data-done={on ? "" : undefined}>
-              <button type="button" role="checkbox" aria-checked={on} aria-disabled={fixed || undefined} className="ob-intent" disabled={disabled} onClick={() => !fixed && onChange(toggleCareerModule(setup, m.key))}>
-                <span className="ob-intent-icon"><GroupIcon name={m.icon} /></span>
-                <span className="ob-intent-text">
-                  <span className="ob-intent-label">{m.label}</span>
-                  <span className="ob-intent-desc">{m.description}{note && ` ${note}`}</span>
-                </span>
-                <span className="ob-tick">{on && <IconCheck />}</span>
-              </button>
+            <li key={m.key} data-done={isOn(m) ? "" : undefined}>
+              {choice(m)}
+              {inside.length > 0 && (
+                <ul className="ob-intents ob-intents-nested" aria-label={`Inside ${m.label}`}>
+                  <li className="ob-intents-nested-note">Inside {m.label}. Optional sections for software-engineering interviews.</li>
+                  {inside.map((c) => <li key={c.key} data-done={isOn(c) ? "" : undefined}>{choice(c)}</li>)}
+                </ul>
+              )}
             </li>
           );
         })}

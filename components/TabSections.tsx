@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { GroupIcon } from "@/components/GroupIcon";
 import { IconChevron } from "@/components/Icons";
 import { TRACKER_INFO } from "@/lib/TRACKER_INFO";
@@ -14,7 +14,8 @@ import { visibleTabSections } from "@/lib/visibleTabSections";
  * Nutrition under Health). Each row shows the tracker's icon and what it keeps (TRACKER_INFO), and
  * `needs` can add what it still needs (Chess's username), and `note` a line under that (onboarding's
  * "Suggested for …"). A section's own note (lib/tabSections.ts) shows under its title, closed or
- * open. The caller decides what a switch
+ * open. A section's `nested` tabs sit indented under their parent (LeetCode and the mocks under
+ * Preparation), with the section's `nestedNote` above them. The caller decides what a switch
  * does. The owner's own tabs (lib/ownerOnlyTabs.ts) are listed for the owner alone.
  */
 export function TabSections({
@@ -38,6 +39,34 @@ export function TabSections({
   className?: string;
 }) {
   const owner = useIsOwner();
+  const nestedIn = (s: { nested?: Partial<Record<TabKey, TabKey[]>> }, key: TabKey) => Object.values(s.nested ?? {}).some((keys) => keys?.includes(key));
+  function row(key: TabKey) {
+    const label = tabLabel(key);
+    const shown = isOn(key);
+    const need = needs?.(key);
+    const extraLine = note?.(key);
+    return (
+      <div key={key} className="row tracker-row">
+        <span className="tracker-row-icon"><GroupIcon name={TRACKER_INFO[key].icon} size={20} /></span>
+        <span className="row-label tracker-row-text">
+          <span>{label}</span>
+          <span className="tracker-row-desc">{TRACKER_INFO[key].description}</span>
+          {need && <span className="tracker-row-desc">{need}</span>}
+          {extraLine && <span className="tracker-row-note">{extraLine}</span>}
+        </span>
+        {value && <span className="row-value">{value(shown)}</span>}
+        <button
+          type="button"
+          role="switch"
+          className="switch"
+          aria-checked={shown}
+          aria-label={`${label} on`}
+          disabled={disabled}
+          onClick={() => onToggle(key, shown)}
+        />
+      </div>
+    );
+  }
   return (
     <>
       {visibleTabSections(owner).map((s) => {
@@ -57,31 +86,18 @@ export function TabSections({
               <IconChevron />
             </summary>
             {more?.rows}
-            {s.keys.map((key) => {
-              const label = tabLabel(key);
-              const shown = isOn(key);
-              const need = needs?.(key);
-              const extraLine = note?.(key);
+            {s.keys.filter((key) => !nestedIn(s, key)).map((key) => {
+              const children = s.nested?.[key] ?? [];
               return (
-                <div key={key} className="row tracker-row">
-                  <span className="tracker-row-icon"><GroupIcon name={TRACKER_INFO[key].icon} size={20} /></span>
-                  <span className="row-label tracker-row-text">
-                    <span>{label}</span>
-                    <span className="tracker-row-desc">{TRACKER_INFO[key].description}</span>
-                    {need && <span className="tracker-row-desc">{need}</span>}
-                    {extraLine && <span className="tracker-row-note">{extraLine}</span>}
-                  </span>
-                  {value && <span className="row-value">{value(shown)}</span>}
-                  <button
-                    type="button"
-                    role="switch"
-                    className="switch"
-                    aria-checked={shown}
-                    aria-label={`${label} on`}
-                    disabled={disabled}
-                    onClick={() => onToggle(key, shown)}
-                  />
-                </div>
+                <Fragment key={key}>
+                  {row(key)}
+                  {children.length > 0 && (
+                    <div className="tracker-nested" role="group" aria-label={`Inside ${tabLabel(key)}`}>
+                      {s.nestedNote && <p className="tracker-nested-note">{s.nestedNote}</p>}
+                      {children.map(row)}
+                    </div>
+                  )}
+                </Fragment>
               );
             })}
           </details>

@@ -30,9 +30,13 @@ export function PrivateJournalsProvider({ children }: { children: ReactNode }) {
     const off = privateKeyring.subscribe(read);
     read();
     prfSupport().then((p) => live && setPrf(p));
+    const auth = createClient().auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT") privateKeyring.reload();
+    });
     return () => {
       live = false;
       off();
+      auth.data.subscription.unsubscribe();
     };
   }, []);
 

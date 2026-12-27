@@ -1,4 +1,4 @@
-// Checks 20261227120000_recurring_reminders and 20261227120100_friday_reminder_recurring on a
+// Checks 20261227160000_recurring_reminders and 20261227160100_friday_reminder_recurring on a
 // local copy of the schema: no production access.
 //
 //   PGLITE_DIR=/path/outside/repo node scripts/check-recurring-reminders.mjs
@@ -13,8 +13,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { applyMigrations, openLocalDb } from "./db-local/localDb.mjs";
 
-const MAIN = "20261227120000_recurring_reminders.sql";
-const FRIDAY = "20261227120100_friday_reminder_recurring.sql";
+const MAIN = "20261227160000_recurring_reminders.sql";
+const FRIDAY = "20261227160100_friday_reminder_recurring.sql";
 const OWNER = "440421a2-aa8b-4990-875e-f1433dd8be01";
 const FRIEND = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
 

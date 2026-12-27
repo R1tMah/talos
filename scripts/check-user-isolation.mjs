@@ -243,7 +243,7 @@ await check("finance_snapshot: one user's failure doesn't stop the others", asyn
   await db.query("insert into public.settings (user_id) values ($1)", [OTHER]);
   return [rows.length === 1 && rows[0].user_id === OWNER, JSON.stringify(rows)];
 });
-// The Friday work-journal reminder is a recurring rule now (20261227120100); made daily here so the
+// The Friday work-journal reminder is a recurring rule now (20261227160100); made daily here so the
 // hourly job has something due whatever day this runs.
 const job = (await db.query("select command from cron.job where jobname = 'recurring-reminders'")).rows[0];
 await check("the recurring-reminders job adds the owner's reminder with no user signed in", async () => {

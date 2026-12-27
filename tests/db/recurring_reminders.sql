@@ -1,4 +1,4 @@
--- Recurring reminders (20261227120000): rules make ordinary reminders on the days they fall on,
+-- Recurring reminders (20261227160000): rules make ordinary reminders on the days they fall on,
 -- one at a time. Runs as the owner. Dates far from today keep it independent of the live data.
 
 select pg_temp.ok('a monthly 31st falls on Feb 28',

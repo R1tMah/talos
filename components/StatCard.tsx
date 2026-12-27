@@ -71,7 +71,7 @@ export function StatCard({
             <span className="stat-icon">{icon}</span>
             <IconChevron />
           </span>
-          <strong style={{ fontSize: "var(--t-sm)", overflowWrap: "anywhere", color: "var(--stat-ink)" }}>{title}</strong>
+          <strong className="stat-title">{title}</strong>
           {tag}
         </>
       ) : icon ? (

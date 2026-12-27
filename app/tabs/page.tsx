@@ -33,7 +33,7 @@ export default function TabsPage() {
   });
 
   return (
-    <main className={arrived ? "screen arrive" : "screen"}>
+    <main className={arrived ? "screen home-screen arrive" : "screen home-screen"}>
       {/* No visible header: the tab bar says where you are. */}
       <h1 className="visually-hidden">Home</h1>
       {seasons?.current && (

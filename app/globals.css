@@ -294,6 +294,39 @@ a {
   overflow-wrap: normal;
 }
 
+.stat-title {
+  font-size: var(--t-sm);
+  overflow-wrap: anywhere;
+  color: var(--stat-ink);
+}
+
+/* Home matches Weight's headings (the owner preferred them): Reminders and To apply as section
+   headings, card titles a size smaller, each bold with a pink bar. Home only. */
+.home-screen .reminders-head > .label,
+.home-screen .stat-title,
+.home-screen .stat > .label,
+.home-screen .stat-head > .label,
+.home-screen .once-acc > summary > .label,
+.home-screen .hidden-trackers-acc > summary > .label {
+  padding-left: var(--s-2);
+  border-left: 3px solid var(--accent);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+.home-screen .reminders-head > .label {
+  font-size: var(--t-lg);
+}
+.home-screen .stat-title,
+.home-screen .stat > .label,
+.home-screen .stat-head > .label,
+.home-screen .once-acc > summary > .label,
+.home-screen .hidden-trackers-acc > summary > .label {
+  font-size: var(--t-md);
+}
+
 .stat-head {
   display: flex;
   align-items: flex-start;

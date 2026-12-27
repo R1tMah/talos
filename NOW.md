@@ -108,9 +108,8 @@ letters are the ones to use.
   Latest and the chart's Show in history open the week they land on. Month headings between
   weeks. Averages still says "partial" for any week under 7 days. Not yet tried on a real phone,
   on the owner's real notes (staging's owner has none), or with a screen reader.
-- **Home's headings match Weight's** (no migration): on `prestaging`. Reminders and To apply are
-  bold white headings with a pink bar; every Home card title (and Once in a while, Hidden
-  trackers) gets the same look a size smaller. Home only; Current season's label is unchanged.
+- **Home's Once in a while and Hidden trackers headers match Weight's section headings** (no
+  migration): on `prestaging`. Bold white with a pink bar; the rest of Home is unchanged.
 - **10D, adding and editing on Weight** (no migration): on `prestaging`. The floating + opens
   a menu of Weigh-in, Note, Phase and Break, names only; its ⓘ shows a line on what each is (a
   phase's calorie and protein targets are Nutrition's for those dates; a break changes no average). A

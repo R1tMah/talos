@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-27 (after Home cards' small lines moving into pink pills) from
+it. Last updated 2026-12-27 (after 10E, Weight's layout across screen sizes and accessibility) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -101,6 +101,17 @@ letters are the ones to use.
   Latest and the chart's Show in history open the week they land on. Month headings between
   weeks. Averages still says "partial" for any week under 7 days. Not yet tried on a real phone,
   on the owner's real notes (staging's owner has none), or with a screen reader.
+- **10E, Weight across screen sizes and inputs** (no migration): on `prestaging`. On a screen
+  1024px or wider, Weight's column is 760px (the chart and History get more room), and in a
+  group the strip above widens only while Weight shows; phones and tablets keep the 560px column.
+  At large text nothing scrolls sideways: History's rows wrap, chart labels grow with the text,
+  and a Timeline row puts its date above the weight when both don't fit. Keyboard focus is always
+  visible and never lands under the tab bar or the +. Small controls get 44px tap areas with no
+  visual change; the legend is 12px. Audit: `docs/weight/10e-audit.md`. Left for 10D: deleting
+  without a swipe, and the "Swipe left to delete" hint. Once 10D merges, check History's heading at
+  large text and the + / Add menu's focus order. Seen in shared code, not fixed: every screen's
+  title breaks mid-word at 200% text, swipe rows clip their focus ring, summary sub-lines are 11px.
+  Not yet tried on a real phone, in the light theme or with a screen reader.
 - **Journal entries open ready to edit** (no migration): on `prestaging`, tapping an entry
   goes straight to its editor; there's no read-only view and no Edit button first. An entry with
   formatting on gets a Preview button, and tapping the preview goes back to editing.

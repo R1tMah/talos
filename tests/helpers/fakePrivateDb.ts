@@ -95,6 +95,8 @@ export function fakePrivateDb(userId = "u1", opts: { timezone?: string } = {}): 
     undo_action: (a) => {
       const act = tables.actions.find((x) => x.id === a.p_action_id && x.undone_at == null);
       if (!act) return { status: "not_found" };
+      // undo_action's own check: an erased snapshot never equals the row.
+      if ((act.after as Row | null)?.private_erased || (act.before as Row | null)?.private_erased) return { status: "conflict", action: { ...act } };
       const row = tables[String(act.table_name)].find((r) => r.id === act.row_id)!;
       const restore = act.before ? { ...(act.before as Row) } : { deleted_at: "2026-12-26T14:00:00Z" };
       guard(String(act.table_name), { ...row }, { ...row, ...restore });
@@ -105,7 +107,7 @@ export function fakePrivateDb(userId = "u1", opts: { timezone?: string } = {}): 
     turn_on_private_journals: (a) => {
       if (on()) return { status: "already_on" };
       tables.private_journal_keys.push({ id: id(), user_id: userId, public_key: a.p_public_key, wrapped_private_key: a.p_wrapped_private_key,
-        recovery_wrapped_data_key: a.p_recovery_wrapped_data_key, wrapped_recovery_key: a.p_wrapped_recovery_key, encrypted_at: null, deleted_at: null, created_at: `c${seq}` });
+        recovery_wrapped_data_key: a.p_recovery_wrapped_data_key, wrapped_recovery_key: a.p_wrapped_recovery_key, encrypted_at: null, history_forgotten_at: null, deleted_at: null, created_at: `c${seq}` });
       tables.private_journal_passkeys.push({ id: id(), user_id: userId, credential_id: a.p_credential_id, prf_salt: a.p_prf_salt, wrapped_data_key: a.p_wrapped_data_key, deleted_at: null, created_at: `c${seq}` });
       return { status: "saved" };
     },
@@ -120,6 +122,46 @@ export function fakePrivateDb(userId = "u1", opts: { timezone?: string } = {}): 
       if (!k) return { status: "not_found" };
       k.encrypted_at ??= "2026-12-26T15:00:00Z";
       return { status: "saved" };
+    },
+    seal_deleted_private_text: (a) => {
+      if (!on()) return { status: "not_found" };
+      const given = [a.p_text, a.p_title].filter((v) => v != null);
+      if (!given.length || !given.every(isEnv)) return { status: "invalid" };
+      const row = tables[String(a.p_table)]?.find((r) => r.id === a.p_id && r.deleted_at != null);
+      if (!row) return { status: "not_found" };
+      const col = a.p_table === "seasons" ? "plan" : "body";
+      const patch: Row = { ...(a.p_text != null ? { [col]: a.p_text } : {}), ...(a.p_title != null ? { title: a.p_title } : {}) };
+      guard(String(a.p_table), { ...row }, { ...row, ...patch });
+      Object.assign(row, patch);
+      return { status: "saved" };
+    },
+    // forget_private_journal_history, for the Undo history only (the Chat log isn't modelled here).
+    forget_private_journal_history: () => {
+      const k = tables.private_journal_keys.find((x) => x.deleted_at == null);
+      if (!k) return { status: "not_found" };
+      if (k.history_forgotten_at) return { status: "already_done" };
+      if (!k.encrypted_at) return { status: "not_encrypted" };
+      const readable = (v: unknown) => typeof v === "string" && v !== "" && !isEnv(v);
+      const fields = (t: string) => (t === "notes" ? ["body", "title"] : t === "seasons" ? ["plan"] : ["body"]);
+      const left = [
+        ...tables.notes.filter((n) => PRIVATE.includes(String(n.kind)) && (readable(n.body) || readable(n.title))),
+        ...tables.seasons.filter((s) => readable(s.plan)),
+        ...tables.season_notes.filter((u) => readable(u.body)),
+      ].length;
+      if (left) return { status: "readable_left", count: left };
+      let erased = 0;
+      for (const a of tables.actions) {
+        const t = String(a.table_name);
+        const snaps = [a.before, a.after] as (Row | null)[];
+        if (t === "notes" && !snaps.some((s) => s && PRIVATE.includes(String(s.kind)))) continue;
+        if (!["notes", "seasons", "season_notes"].includes(t) || !snaps.some((s) => s && fields(t).some((f) => readable(s[f])))) continue;
+        const erase = (s: Row | null) => s && { ...s, ...Object.fromEntries(fields(t).filter((f) => readable(s[f])).map((f) => [f, null])), private_erased: true };
+        a.before = erase(a.before as Row | null);
+        a.after = erase(a.after as Row | null);
+        erased++;
+      }
+      k.history_forgotten_at = "2026-12-26T16:00:00Z";
+      return { status: "saved", actions: erased };
     },
     is_owner: () => false,
     private_journal_public_key: () => tables.private_journal_keys.find((x) => x.deleted_at == null)?.public_key ?? null,
@@ -146,6 +188,7 @@ export function fakePrivateDb(userId = "u1", opts: { timezone?: string } = {}): 
       eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), q),
       in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), q),
       is: (c: string, v: null) => (filters.push((r) => (r[c] ?? null) === v), q),
+      not: (c: string, op: "is", v: null) => (filters.push((r) => (r[c] ?? null) !== v), q),
       gt: (c: string, v: string) => (filters.push((r) => String(r[c]) > v), q),
       gte: (c: string, v: string) => (filters.push((r) => String(r[c]) >= v), q),
       lte: (c: string, v: string) => (filters.push((r) => String(r[c]) <= v), q),

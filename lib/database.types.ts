@@ -2218,8 +2218,8 @@ export type Database = {
         ]
       }
       private_journal_keys: {
-        Row: { id: string; user_id: string; public_key: string; wrapped_private_key: string; recovery_wrapped_data_key: string; wrapped_recovery_key: string; encrypted_at: string | null; created_at: string; deleted_at: string | null }
-        Insert: { id?: string; user_id?: string; public_key: string; wrapped_private_key: string; recovery_wrapped_data_key: string; wrapped_recovery_key: string; encrypted_at?: string | null; created_at?: string; deleted_at?: string | null }
+        Row: { id: string; user_id: string; public_key: string; wrapped_private_key: string; recovery_wrapped_data_key: string; wrapped_recovery_key: string; encrypted_at: string | null; history_forgotten_at: string | null; created_at: string; deleted_at: string | null }
+        Insert: { id?: string; user_id?: string; public_key: string; wrapped_private_key: string; recovery_wrapped_data_key: string; wrapped_recovery_key: string; encrypted_at?: string | null; history_forgotten_at?: string | null; created_at?: string; deleted_at?: string | null }
         Update: { encrypted_at?: string | null }
         Relationships: []
       }
@@ -3740,6 +3740,8 @@ export type Database = {
       }
       add_private_journal_passkey: { Args: { p_credential_id: string; p_prf_salt: string; p_wrapped_data_key: string }; Returns: Json }
       finish_private_journal_encryption: { Args: Record<PropertyKey, never>; Returns: Json }
+      forget_private_journal_history: { Args: Record<PropertyKey, never>; Returns: Json }
+      seal_deleted_private_text: { Args: { p_table: string; p_id: string; p_text: string | null; p_title?: string | null }; Returns: Json }
       private_journal_public_key: { Args: Record<PropertyKey, never>; Returns: string | null }
       add_journal: { Args: { p_name: string; p_tool?: string }; Returns: Json }
       add_journal_entry: {

@@ -60,6 +60,8 @@ const { loadJournalEntries } = await import("@/lib/loadJournalEntries");
 const { privateKeyring } = await import("@/lib/privateJournals/privateKeyring");
 const { privateJournalsController: pj } = await import("@/lib/privateJournals/privateJournalsController");
 const { encryptExisting } = await import("@/lib/privateJournals/encryptExisting");
+const { finishTurningOn } = await import("@/lib/privateJournals/finishTurningOn");
+const { historyErased } = await import("@/lib/historyErased");
 const { addJournalEntryTool } = await import("@/lib/connector/journal");
 const { TOOLS } = await import("@/lib/agent/tools");
 const { longterm } = await import("@/lib/exports/longterm");
@@ -260,5 +262,91 @@ describe("private journals: on", () => {
     expect(out).toMatchObject({ status: "saved", inserted: 1, skipped: 2 });
     expect(texts()).not.toContain("From the archive.");
     expect((await journal()).map((r) => r.body)).toContain("From the archive.");
+  });
+});
+
+describe("private journals: forgetting the readable history", () => {
+  const rpcNames = () => state.db.rpcs.map((r) => r.fn);
+  const history = () => JSON.stringify(state.db.tables.actions);
+  const readable = /mom|Run three|Two runs|No title|Deleted before/;
+
+  /** seed(), plus an entry deleted before the mode was turned on. */
+  async function seedWithDeleted() {
+    await seed();
+    await notesApi.add("personal", "2026-12-19", "Deleted before turning it on.");
+    const gone = state.db.tables.notes.find((n) => n.body === "Deleted before turning it on.")!;
+    await (state.db.client as { rpc: (f: string, a: unknown) => Promise<unknown> }).rpc("delete_note", { p_id: gone.id });
+  }
+
+  it("runs right after encryption finishes: deleted entries sealed, readable Undo history erased", async () => {
+    await seedWithDeleted();
+    await pj.turnOn();
+    const { keys, record } = await privateKeyring.get();
+    const done = await finishTurningOn(db(), keys!, record!);
+
+    expect(rpcNames().indexOf("finish_private_journal_encryption")).toBeLessThan(rpcNames().indexOf("forget_private_journal_history"));
+    expect(rpcNames()).toContain("seal_deleted_private_text");
+    expect(done.encryptedAt).toBeTruthy();
+    expect(done.historyForgottenAt).toBeTruthy();
+    expect(state.db.tables.private_journal_keys[0].history_forgotten_at).toBeTruthy();
+    expect(texts()).not.toMatch(readable);
+    expect(history()).not.toMatch(readable);
+    expect(history()).toContain("A content idea stays readable.");
+    // Still reads as written on this device.
+    expect((await journal()).map((r) => r.body).sort()).toEqual(["No title on this one.", "Rough day, called mom."]);
+
+    // Done means done: a later visit sends nothing.
+    const before = state.db.rpcs.length;
+    expect(await finishTurningOn(db(), keys!, done)).toEqual(done);
+    expect(state.db.rpcs.length).toBe(before);
+  });
+
+  it("an account encrypted before this existed gets it on its next unlocked visit, without re-encrypting", async () => {
+    await seedWithDeleted();
+    await pj.turnOn();
+    await encryptExisting(db(), (await privateKeyring.get()).keys!);
+    expect(history()).toMatch(readable);
+
+    await privateKeyring.reload(); // the next visit reads the key row again
+    const { keys, record } = await privateKeyring.get();
+    expect(record).toMatchObject({ encryptedAt: expect.any(String), historyForgottenAt: null });
+    const from = state.db.rpcs.length;
+    await finishTurningOn(db(), keys!, record!);
+    const sent = state.db.rpcs.slice(from).map((r) => r.fn);
+    expect(sent).not.toContain("finish_private_journal_encryption");
+    expect(sent).not.toContain("set_note_body");
+    expect(sent.at(-1)).toBe("forget_private_journal_history");
+    expect(history()).not.toMatch(readable);
+    expect(texts()).not.toMatch(readable);
+  });
+
+  it("a failed forget throws and leaves it to the next visit", async () => {
+    await seed();
+    await pj.turnOn();
+    const { keys, record } = await privateKeyring.get();
+    const real = state.db.client as { rpc: (fn: string, a: unknown) => Promise<unknown> };
+    const rpc = real.rpc;
+    real.rpc = async (fn, a) => (fn === "forget_private_journal_history" ? { data: null, error: { message: "network" } } : rpc(fn, a));
+    await expect(finishTurningOn(db(), keys!, record!)).rejects.toThrow();
+    expect(state.db.tables.private_journal_keys[0].history_forgotten_at).toBeNull();
+    real.rpc = rpc;
+    await privateKeyring.reload();
+    const again = await privateKeyring.get();
+    expect((await finishTurningOn(db(), again.keys!, again.record!)).historyForgottenAt).toBeTruthy();
+  });
+
+  it("Undo of an erased write is refused, and the entry stays as it is", async () => {
+    await seed();
+    await pj.turnOn();
+    const { keys, record } = await privateKeyring.get();
+    await finishTurningOn(db(), keys!, record!);
+    const id = "10000000-0000-4000-8000-000000000001";
+    const body = state.db.tables.notes.find((n) => n.id === id)!.body;
+    const resave = state.db.tables.actions.find((a) => a.row_id === id && (a.after as { private_erased?: boolean }).private_erased)!;
+    const rpc = (state.db.client as { rpc: (f: string, a: unknown) => Promise<{ data: unknown; error: unknown }> }).rpc;
+    const out = await rpc("undo_action", { p_action_id: resave.id });
+    expect(out.data).toMatchObject({ status: "conflict" });
+    expect(historyErased((out.data as { action: unknown }).action as never)).toBe(true);
+    expect(state.db.tables.notes.find((n) => n.id === id)!.body).toBe(body);
   });
 });

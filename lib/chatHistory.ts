@@ -52,7 +52,10 @@ export function useChatDay(day: string) {
     setFailed(false);
     setMsgs(
       data.map((m) => {
-        const reply = (m.response as { cards?: ChatCard[] } | null)?.cards ?? [];
+        const response = m.response as { cards?: ChatCard[]; private_erased?: boolean } | null;
+        // Erased when the account's journals were made private (forget_private_journal_history).
+        if (response?.private_erased) return { id: m.id, time: toHM(new Date(m.created_at)), text: "Journal message erased when your journals were made private.", tab: isChatTab(m.tab) ? m.tab : undefined, cards: [] };
+        const reply = response?.cards ?? [];
         const followups = ((m.followups as ChatCard[][] | null) ?? []).flat();
         return {
           id: m.id,

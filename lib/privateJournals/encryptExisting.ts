@@ -1,40 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
-import { encryptText } from "./encryptText";
 import { isEnvelope } from "./isEnvelope";
-import { openText } from "./openText";
 import { PRIVATE_KINDS } from "./PRIVATE_KINDS";
 import type { PrivateKeys } from "./PrivateKeys";
+import { readPages as pages } from "./readPages";
+import { rewritten as written } from "./rewritten";
+import { runJobs } from "./runJobs";
+import { sealChecked } from "./sealChecked";
 
 type Db = SupabaseClient<Database>;
 type Job = () => Promise<void>;
 
 const plain = (v: string | null) => !!v && !isEnvelope(v);
-
-/** Encrypted, after checking it opens back to exactly the same text, so a bad write can never lose words. */
-async function sealChecked(keys: PrivateKeys, text: string): Promise<string> {
-  const env = await encryptText(keys.dataKey, text);
-  if ((await openText(keys, env)) !== text) throw new Error("private journals: encryption didn't round-trip");
-  return env;
-}
-
-async function written(res: PromiseLike<{ data: unknown; error: unknown }>): Promise<void> {
-  const { data, error } = await res;
-  const status = (data as { status?: string } | null)?.status;
-  // not_found: removed since it was read, so there's nothing left to encrypt.
-  if (error || (status !== "saved" && status !== "not_found")) throw new Error("private journals: a re-save failed");
-}
-
-async function pages<T extends { id: string }>(read: (after: string) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
-  const out: T[] = [];
-  for (let after = "00000000-0000-0000-0000-000000000000"; ;) {
-    const { data, error } = await read(after);
-    if (error || !data) throw new Error("private journals: a read failed");
-    out.push(...data);
-    if (data.length < 500) return out;
-    after = data[data.length - 1].id;
-  }
-}
 
 /**
  * Turning it on encrypts what's already there: every live journal entry, Season plan and Season
@@ -80,16 +57,7 @@ export async function encryptExisting(
     }),
   ];
 
-  let done = 0;
-  let next = 0;
-  onProgress({ done, total: jobs.length });
-  const worker = async () => {
-    while (next < jobs.length) {
-      await jobs[next++]();
-      onProgress({ done: ++done, total: jobs.length });
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, worker));
+  await runJobs(jobs, onProgress, concurrency);
   const { data, error } = await db.rpc("finish_private_journal_encryption");
   if (error || (data as { status?: string } | null)?.status !== "saved") throw new Error("private journals: couldn't mark it finished");
   return jobs.length;

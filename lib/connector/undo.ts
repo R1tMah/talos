@@ -17,6 +17,8 @@
 // takes the spending with it (the food_log_sync_spending trigger).
 
 import { describeAction, mealsUsing, type ActionRow } from "@/lib/actionText";
+import { HISTORY_ERASED_TEXT } from "@/lib/HISTORY_ERASED_TEXT";
+import { historyErased } from "@/lib/historyErased";
 import { WRITE_JOURNAL_ENTRY_TOOL } from "./customJournals";
 import { ADD_JOURNAL_ENTRY_TOOL } from "./journal";
 import type { ConnectorTool, ToolOutcome } from "./types";
@@ -122,6 +124,7 @@ export const undoLastTool: ConnectorTool = {
     const target = full.data as unknown as Action;
     if (which === "last" && target.tool === "undo") return refused(`The last write was already undone (${describeAction(target)}).`, "already_undone");
     if (target.undone_at) return refused(`That write was already undone (${describeAction(target)}).`, "already_undone");
+    if (historyErased(target)) return refused(HISTORY_ERASED_TEXT, "history_erased");
 
     // undo_action doesn't check that bringing a weight back would leave two live weights on one day
     // (undo 164, log 166, redo 164). Refuse that here instead of writing it.

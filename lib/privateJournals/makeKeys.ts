@@ -29,6 +29,7 @@ export async function makeKeys(passkey: { credentialId: string; prfSalt: Uint8Ar
     recoveryWrappedDataKey: b64.encode(await gcm.seal(await hkdfKey(recoveryBytes, KEY_INFO.recovery), raw)),
     wrappedRecoveryKey: b64.encode(await gcm.seal(dataKey, new TextEncoder().encode(recoveryKey))),
     encryptedAt: null,
+    historyForgottenAt: null,
     passkeys: [{
       credentialId: passkey.credentialId,
       prfSalt: b64.encode(passkey.prfSalt),

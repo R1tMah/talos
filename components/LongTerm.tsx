@@ -9,9 +9,12 @@ import { PageSkeleton } from "@/components/Skeleton";
 import { ScreenHeader } from "@/components/ui";
 import { LoadFailed } from "@/components/LoadFailed";
 import { ExportButton } from "./ExportButton";
+import { LockedNotice } from "./LockedNotice";
 import { SeasonJournalEntries } from "./SeasonJournalEntries";
 import { useJournals } from "@/lib/journalsData";
 import { useIsOwner } from "@/lib/useIsOwner";
+import { useIsTextLocked } from "@/lib/privateJournals/useIsTextLocked";
+import { useUnlockFirst } from "@/lib/privateJournals/useUnlockFirst";
 import { useSeasonJournalPicks } from "@/lib/useSeasonJournalPicks";
 import { logicalToday } from "@/lib/date";
 import { dateOrNull, seasonProblem, seasonRange } from "@/lib/seasons";
@@ -53,6 +56,7 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [error, setError] = useState(false);
   const [sheetError, setSheetError] = useState(false);
+  const unlockFirst = useUnlockFirst();
 
   if (!rows) {
     return failed ? (
@@ -74,7 +78,8 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
   const [current, ...past] = rows;
 
   const newSeason = () => router.push("/tabs/long-term/new?from=seasons");
-  const startNewSeason = () => (current ? openSheet({ kind: "wrapup", season: current }) : newSeason());
+  // The closing review and the new season are both Season text, so a locked device unlocks first.
+  const startNewSeason = () => void unlockFirst(() => (current ? openSheet({ kind: "wrapup", season: current }) : newSeason()));
 
   const done = async () => {
     if (!editing) return;
@@ -260,15 +265,23 @@ function SeasonCard({ s, current, journalProps, onEdit, onEditSeason }: {
   onEdit: (e: Editing) => void;
   onEditSeason: (s: Season) => void;
 }) {
+  const isLocked = useIsTextLocked();
+  const unlockFirst = useUnlockFirst();
+  // Renaming saves the plan with the name, so even the name and dates wait for an unlock.
+  const editSeason = () => void unlockFirst(() => onEditSeason(s));
   const range = seasonRange(s.startsOn, s.endsOn);
   const updates = s.notes.filter((n) => n.label !== REVIEW_LABEL);
   const reviews = s.notes.filter((n) => n.label === REVIEW_LABEL);
   const note = (n: SeasonNote) => (
     <div key={n.id} className="season-note">
       <span className="label num">{[n.date && fmtDate(n.date), n.label !== REVIEW_LABEL && n.label].filter(Boolean).join(" · ")}</span>
-      <button type="button" className="season-text" onClick={() => onEdit({ kind: "note", season: s, note: n, text: n.body })}>
-        {n.body}
-      </button>
+      {isLocked(n.body) ? (
+        <div className="season-text"><LockedNotice /></div>
+      ) : (
+        <button type="button" className="season-text" onClick={() => onEdit({ kind: "note", season: s, note: n, text: n.body })}>
+          {n.body}
+        </button>
+      )}
     </div>
   );
   return (
@@ -276,22 +289,26 @@ function SeasonCard({ s, current, journalProps, onEdit, onEditSeason }: {
       {current && (
         <div className="season-head">
           <span className="label">Now</span>
-          <button type="button" className="season-name season-name-btn" onClick={() => onEditSeason(s)} aria-label={`Edit ${s.name}: name and dates`}>
+          <button type="button" className="season-name season-name-btn" onClick={editSeason} aria-label={`Edit ${s.name}: name and dates`}>
             {s.name}
           </button>
         </div>
       )}
-      <button type="button" className={`season-dates${range ? "" : " faint"}`} onClick={() => onEditSeason(s)}>
+      <button type="button" className={`season-dates${range ? "" : " faint"}`} onClick={editSeason}>
         {range ? `${range} · Edit` : "Add dates · Rename"}
       </button>
-      <SeasonJournalEntries season={s} current={Boolean(current)} {...journalProps} onEditDates={() => onEditSeason(s)} />
+      <SeasonJournalEntries season={s} current={Boolean(current)} {...journalProps} onEditDates={editSeason} />
       <h3 className="label season-part">Plan</h3>
-      <button type="button" className="season-text" onClick={() => onEdit({ kind: "plan", season: s, text: s.plan })}>
-        {s.plan || <span className="faint">No plan written. Tap to add one.</span>}
-      </button>
+      {isLocked(s.plan) ? (
+        <div className="season-text"><LockedNotice /></div>
+      ) : (
+        <button type="button" className="season-text" onClick={() => onEdit({ kind: "plan", season: s, text: s.plan })}>
+          {s.plan || <span className="faint">No plan written. Tap to add one.</span>}
+        </button>
+      )}
       {updates.length > 0 && <h3 className="label season-part">Updates</h3>}
       {updates.map(note)}
-      <button type="button" className="btn btn-sm season-add" onClick={() => onEdit({ kind: "note", season: s, note: null, text: "" })}>
+      <button type="button" className="btn btn-sm season-add" onClick={() => void unlockFirst(() => onEdit({ kind: "note", season: s, note: null, text: "" }))}>
         <IconPlus size={14} /> Add update
       </button>
       {reviews.length > 0 && <h3 className="label season-part">Closing review</h3>}

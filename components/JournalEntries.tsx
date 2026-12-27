@@ -12,6 +12,8 @@ import { journalCategoryHref } from "@/lib/journalCategoryHref";
 import { journalEntryCategoryKey } from "@/lib/journalEntryCategoryKey";
 import { loadJournalEntries } from "@/lib/loadJournalEntries";
 import { notesApi } from "@/lib/notesData";
+import { useIsTextLocked } from "@/lib/privateJournals/useIsTextLocked";
+import { useUnlockFirst } from "@/lib/privateJournals/useUnlockFirst";
 import { useDataChanged } from "@/lib/undo";
 import { CategoryChips } from "./CategoryChips";
 import { SwipeRow } from "./DataTable";
@@ -19,6 +21,7 @@ import { ExportButton } from "./ExportButton";
 import { GroupIcon } from "./GroupIcon";
 import { IconChevron } from "./Icons";
 import { JournalEntryOverlay } from "./JournalEntryOverlay";
+import { LockedNotice } from "./LockedNotice";
 import { ArchiveButton, ArchivedBar } from "./TabArchive";
 import { ScreenHeader } from "./ui";
 import styles from "./JournalEntries.module.css";
@@ -45,6 +48,8 @@ export function JournalEntries({ kind, journalId, title, owner, journals, journa
   const [writeError, setWriteError] = useState(false);
   const request = useRef<AbortController | null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
+  const isLocked = useIsTextLocked();
+  const unlockFirst = useUnlockFirst();
 
   const reload = useCallback(() => {
     request.current?.abort();
@@ -85,7 +90,7 @@ export function JournalEntries({ kind, journalId, title, owner, journals, journa
     requestAnimationFrame(() => previousFocus.current?.focus({ preventScroll: true }));
     reload();
   };
-  const create = () => open(null);
+  const create = () => void unlockFirst(() => open(null));
   const clear = () => {
     setQuery("");
     setFrom("");
@@ -130,10 +135,11 @@ export function JournalEntries({ kind, journalId, title, owner, journals, journa
           const month = row.logical_date.slice(0, 7);
           const divider = month !== shown[index - 1]?.logical_date.slice(0, 7);
           const category = categoryByKey.get(journalEntryCategoryKey(row));
+          const locked = isLocked(row.body) || isLocked(row.title);
           return (
             <div key={row.id} className={styles.entry}>
               {divider && <h2 className={styles.month}>{new Date(month + "-01T12:00:00").toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2>}
-              <SwipeRow cols="minmax(0, 1fr)" onClick={() => open(row)} onDelete={async () => {
+              <SwipeRow cols="minmax(0, 1fr)" onClick={() => void unlockFirst(() => !locked && open(row))} onDelete={async () => {
                 setWriteError((await notesApi.remove(row.id)).status !== "saved");
                 reload();
               }}>
@@ -144,8 +150,8 @@ export function JournalEntries({ kind, journalId, title, owner, journals, journa
                     </time>
                     {all && category && <span className={styles.category}><GroupIcon name={category.icon ?? "book"} size={12} />{category.label}</span>}
                   </div>
-                  {row.title && <strong>{row.title}</strong>}
-                  <div className={styles.preview}>{row.body}</div>
+                  {!locked && row.title && <strong>{row.title}</strong>}
+                  <div className={styles.preview}>{locked ? <LockedNotice /> : row.body}</div>
                 </div>
               </SwipeRow>
             </div>

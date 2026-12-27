@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Source_Serif_4 } from "next/font/google";
 import type { ReactNode } from "react";
 import { ErrorReporter } from "@/components/ErrorReporter";
+import { FakePrivateJournals } from "@/components/FakePrivateJournals";
 import { AccountPaused } from "@/components/AccountPaused";
 import { StorageOwnerGuard } from "@/components/StorageOwnerGuard";
 import { KeyboardInset } from "@/components/KeyboardInset";
@@ -54,7 +55,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <KeyboardInset />
         <VersionCheck />
         <StoreProvider>
-          <Ready>{children}</Ready>
+          <Ready>
+            <FakePrivateJournals>{children}</FakePrivateJournals>
+          </Ready>
           <TabBar />
           <SwipeNav />
           <RestWatcher />

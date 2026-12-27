@@ -6747,3 +6747,56 @@ html.staging {
 .group-switch-option[aria-checked="true"] :is(.group-switch-icon, .group-switch-tick) {
   color: var(--text);
 }
+
+/* Private journals: the locked line where private text would be, and the recovery key box. */
+.locked-notice {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.recovery-key {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.recovery-key :is(h2, p) {
+  margin: 0;
+}
+
+.recovery-key p:empty {
+  display: none;
+}
+
+.recovery-key-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--t-md);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: all;
+  padding: var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.recovery-key-actions {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.recovery-key-actions .btn {
+  flex: 1;
+}
+
+.private-switch {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.private-switch p {
+  margin: 0;
+}

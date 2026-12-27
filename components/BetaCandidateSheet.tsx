@@ -24,13 +24,16 @@ function validate(v: Values) {
 }
 
 /**
- * Adds a beta candidate, or (given `candidate`) edits or deletes one. The account email links
- * them to their invite and TALOS account, by the email they sign in with.
+ * Edits or deletes a beta candidate, or (given `newFor`, from a person's "Add notes") adds one
+ * for an invite or account that has none, so notes and a timeline have somewhere to live. The
+ * account email links them to their invite and TALOS account, by the email they sign in with.
  */
 export function BetaCandidateSheet({
-  candidate, onClose, onDone,
+  candidate, newFor, onClose, onDone,
 }: {
   candidate?: BetaCandidate;
+  /** Adding: the email to link, and the status their invite or account already shows. */
+  newFor?: { email: string; status: BetaCandidateStatus };
   onClose: () => void;
   /** After a write: what to tell the owner, and whether they were removed. */
   onDone: (notice: { text: string; ok: boolean }, removed?: boolean) => void;
@@ -49,7 +52,7 @@ export function BetaCandidateSheet({
     const input = { name: text(v, "name"), contact: text(v, "contact") || null, notes: text(v, "notes") };
     const email = text(v, "account").toLowerCase();
     if (!candidate) {
-      const res = await betaCandidatesApi.add({ ...input, status: STATUS_BY_LABEL[String(v.status)] ?? "candidate" });
+      const res = await betaCandidatesApi.add({ ...input, status: STATUS_BY_LABEL[String(v.status)] ?? newFor?.status ?? "candidate" });
       if (res.status !== "saved") return onDone(failed("add them", res));
       if (email && res.id) {
         const linked = await betaCandidatesApi.setAccount(res.id, email);
@@ -68,15 +71,15 @@ export function BetaCandidateSheet({
 
   return (
     <FormSheet
-      title={candidate ? candidate.name : "New beta candidate"}
+      title={candidate ? candidate.name : "Add notes"}
       submitLabel={candidate ? "Save" : "Add"}
       confirm={!!candidate}
       fields={fields}
       initial={{
         name: candidate?.name ?? "",
         contact: candidate?.contact ?? "",
-        account: candidate?.accountEmail ?? "",
-        status: CANDIDATE_STATUS_LABELS.candidate,
+        account: candidate?.accountEmail ?? newFor?.email ?? "",
+        status: CANDIDATE_STATUS_LABELS[newFor?.status ?? "candidate"],
         notes: candidate?.notes ?? "",
       }}
       validate={validate}

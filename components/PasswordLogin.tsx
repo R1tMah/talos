@@ -19,7 +19,7 @@ export function PasswordLogin() {
     setError(null);
     const { error } = await createClient().auth.signInWithPassword({ email: email.trim(), password });
     if (error) {
-      // Settings > Users' Disable bans the auth user.
+      // People's Disable bans the auth user.
       setError(error.code === "user_banned" ? pausedText() : "Failed");
       setBusy(false);
       return;

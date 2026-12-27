@@ -68,7 +68,7 @@ async function tokens(client: OAuthClient, scope: unknown, uid: unknown, request
  * The token endpoint: authorization_code (with the PKCE verifier) and refresh_token. A code is
  * bound to its client, redirect URI and challenge and lives 5 minutes; with nothing stored it can't
  * be strictly single-use, and an old refresh token stays valid until it expires, unless the owner
- * revoked the user's tokens or disabled the account since it was issued (Settings > Users).
+ * revoked the user's tokens or disabled the account since it was issued (Settings > People).
  */
 export async function exchangeToken(form: URLSearchParams, authorization: string | null, requestUrl: string): Promise<Answer> {
   const client = await authenticate(form, authorization);

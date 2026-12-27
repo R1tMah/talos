@@ -20,9 +20,7 @@ export default function TalosAppSettingsPage() {
         {owner && <SettingsRow label="Talos Improvements" href="/settings/talos" />}
         {shownUnlessOff(features, "custom_tools") && <SettingsRow label="Custom tools" href="/settings/custom-tools" />}
         {owner && <SettingsRow label="Errors" href="/settings/errors" />}
-        {owner && <SettingsRow label="Users" href="/settings/users" />}
-        {owner && <SettingsRow label="Beta candidates" href="/settings/beta-candidates" />}
-        {FLAGS.onboarding && owner && <SettingsRow label="Invites" href="/settings/invites" />}
+        {owner && <SettingsRow label="People" href="/settings/people" />}
         {FLAGS.onboarding && owner && <SettingsRow label="Preview onboarding" href="/onboarding/preview" />}
       </div>
     </main>

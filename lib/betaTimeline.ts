@@ -2,7 +2,7 @@ import type { BetaCandidate, BetaEntry } from "./betaCandidatesData";
 import { betaDayOf } from "./betaDayOf";
 import { betaGroupByDay } from "./betaGroupByDay";
 import { betaNewestFirst } from "./betaNewestFirst";
-import type { BetaAccount, InAppFeedback } from "./useBetaAccounts";
+import type { BetaAccount, InAppFeedback } from "./betaAccounts";
 
 export type BetaEventKind = "feedback" | "update" | "status" | "in_app" | "added" | "invited" | "joined";
 

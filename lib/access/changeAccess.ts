@@ -10,7 +10,7 @@ type Answer = { status: number; body: Record<string, unknown> };
 const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
 /**
- * Settings > Users' buttons, run as the owner's session (`db`). account_access is written
+ * People's account buttons, run as the owner's session (`db`). account_access is written
  * first: it's what the routes check, so the cut-off holds even if the auth ban then fails.
  * The ban stops the user refreshing their session or signing in again; a failed ban is
  * reported, not undone. The owner can't disable themself (the database refuses it too).

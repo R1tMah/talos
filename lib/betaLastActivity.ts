@@ -1,6 +1,6 @@
 import type { BetaCandidate, BetaEntry } from "./betaCandidatesData";
 import { betaDayOf } from "./betaDayOf";
-import type { InAppFeedback } from "./useBetaAccounts";
+import type { InAppFeedback } from "./betaAccounts";
 
 /**
  * The latest day anything was noted for a person (`last`, null when nothing has been), and

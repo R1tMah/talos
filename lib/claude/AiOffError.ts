@@ -1,6 +1,6 @@
 /**
  * A Claude call refused because the owner switched this user's AI off (account_access.ai_enabled,
- * Settings > Users). Thrown before any network call. Routes answer it with 403 and `message`;
+ * Settings > People). Thrown before any network call. Routes answer it with 403 and `message`;
  * crons skip the user.
  */
 export class AiOffError extends Error {

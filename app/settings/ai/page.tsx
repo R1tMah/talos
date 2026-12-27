@@ -24,7 +24,7 @@ export default function AiSettingsPage() {
         <div className="card pad">
           <p style={{ margin: 0 }}>
             Your own AI always stays on. Each person can turn theirs off here, and you can see or change it in{" "}
-            <Link href="/settings/users">Users</Link>.
+            <Link href="/settings/people">People</Link>.
           </p>
         </div>
       </main>

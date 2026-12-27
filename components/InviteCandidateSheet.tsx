@@ -9,7 +9,7 @@ import { inviteCandidate } from "@/lib/invites/inviteCandidate";
 import type { Invite } from "@/lib/invites/addInvite";
 
 /**
- * A beta candidate's Invite: confirm the email (and AI on or off, as Settings > Invites offers),
+ * A beta candidate's Invite: confirm the email (and AI on or off, as People's + offers),
  * then one tap invites it, links it as their account and marks them Invited. The sheet then
  * offers their link to share. Sharing is a second tap because Safari opens the share sheet only
  * from a tap, not after the writes finish.
@@ -55,7 +55,7 @@ export function InviteCandidateSheet({ candidate, onClose }: { candidate: BetaCa
               value={email} onChange={(e) => setEmail(e.target.value)} autoFocus={!email}
             />
           </label>
-          {/* Off: they start in no-AI mode (Settings > Users turns it back on). */}
+          {/* Off: they start in no-AI mode (their page in People turns it back on). */}
           <label className="row" style={{ gap: "var(--s-2)" }}>
             <input type="checkbox" checked={ai} onChange={(e) => setAi(e.target.checked)} />
             <span className="row-label">AI on</span>

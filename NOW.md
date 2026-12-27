@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-26 (after the one People page) from
+it. Last updated 2026-12-26 (after the private journals screens) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -20,6 +20,16 @@ letters are the ones to use.
 - **All of Phase 9 (9A–9H) is on prod.** The batch was promoted and shipped 2026-12-25: `main`,
   `staging` and the promoted `prestaging` were all at `6e5bbe3`, with migrations through
   `20261225180100`. (?) Whether more 9G waves are planned.
+
+- **Private journals** ("Keep my Seasons and journals private": optional end-to-end
+  encryption of journal entries and Season text, passkeys only, recovery key shown with Copy
+  and Save, unlock once per device; Future letters and turning it off come later). The screens
+  are on `prestaging`: the switch on onboarding's Seasons intro (on by default), Settings >
+  Private journals, and "Locked: unlock to read" on entries. Until the core lands, every device
+  reads as unsupported, so the switch is hidden and the Settings row says "Not on this device".
+  Walk them on 3100 with the dev-only `?fakePrivate=off|locked|unlocked|unsupported|off-cancel`.
+  Building: `private-journals-core` (keys, encryption, migration with new tables only).
+  **Don't promote the screens without the core.**
 
 ## Next (proposed order)
 

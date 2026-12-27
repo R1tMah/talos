@@ -7048,6 +7048,245 @@ html.staging {
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
 }
 
+/* Weight > History > Timeline (10C): week cards led by their dates, average and days; records
+   on one grid (date, then weight or kind, then the person's words under the second column), so
+   they line up at any width. Older weeks fold to their header. */
+.weight-timeline {
+  display: grid;
+  gap: var(--s-3);
+  --weight-date-col: 7.25rem;
+}
+.weight-month {
+  margin: var(--s-2) 0 calc(-1 * var(--s-1));
+  font-size: var(--t-xs);
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
+}
+.weight-month:first-child {
+  margin-top: 0;
+}
+.weight-week {
+  padding: var(--s-3) var(--s-4);
+}
+.weight-week-h {
+  margin: 0;
+  font: inherit;
+}
+.weight-week-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  row-gap: 2px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.weight-week-gap .weight-week-head {
+  cursor: default;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--s-3);
+}
+.weight-week-range {
+  font-weight: 650;
+  white-space: nowrap;
+}
+.weight-week-chev {
+  color: var(--text-3);
+  align-self: center;
+  transition: transform 0.15s var(--ease);
+}
+.weight-week-chev.open {
+  transform: rotate(90deg);
+}
+.weight-week-stats {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--s-3);
+  row-gap: 2px;
+  font-size: var(--t-sm);
+}
+.weight-week-gap .weight-week-stats {
+  grid-column: auto;
+}
+.weight-week-stats > span,
+.weight-week-closed > span {
+  white-space: nowrap;
+}
+.weight-week-avg {
+  font-weight: 650;
+  font-size: var(--t-md);
+  color: var(--accent);
+}
+.weight-week-avg .label {
+  margin-right: 2px;
+}
+.weight-week-n {
+  margin-left: auto;
+  font-size: var(--t-2xs);
+}
+.weight-week-closed {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--t-sm);
+}
+.weight-week-show {
+  color: var(--accent);
+  font-weight: 600;
+}
+.weight-unit {
+  font-size: 0.8em;
+  font-weight: 500;
+  color: var(--text-3);
+}
+.weight-recs {
+  list-style: none;
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+.weight-rec {
+  padding: var(--s-2) 0;
+}
+.weight-rec + .weight-rec {
+  border-top: 1px solid var(--border);
+}
+.weight-rec-main {
+  display: grid;
+  grid-template-columns: var(--weight-date-col) minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--s-2);
+  row-gap: 2px;
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.weight-rec-main {
+  cursor: pointer;
+}
+.weight-rec-date {
+  white-space: nowrap;
+  font-size: var(--t-sm);
+  color: var(--text-3);
+}
+.weight-rec-value {
+  white-space: nowrap;
+  font-weight: 650;
+}
+.weight-rec-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.weight-rec-label {
+  grid-column: 2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--t-sm);
+  color: var(--text-2);
+}
+.weight-rec .weight-note {
+  margin-left: calc(var(--weight-date-col) + var(--s-2));
+  margin-top: 4px;
+}
+.weight-note-text {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--t-sm);
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.weight-note-attached .weight-note-text {
+  padding-left: var(--s-2);
+  border-left: 2px solid var(--border-strong);
+}
+.weight-note-standalone .weight-note-text {
+  color: var(--text);
+  font-style: italic;
+}
+.weight-note-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.weight-note-more {
+  margin-top: 2px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.weight-note-attached .weight-note-more {
+  margin-left: calc(var(--s-2) + 2px);
+}
+.weight-phase {
+  padding: var(--s-3) var(--s-4);
+  border-left: 3px solid var(--accent);
+}
+.weight-phase-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--s-3);
+  row-gap: 2px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.weight-phase-what {
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+.weight-phase .weight-note {
+  margin-top: 6px;
+}
+.weight-timeline :is(button.weight-rec-main, .weight-week-head, .weight-phase-head, .weight-note-text, .weight-note-more):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+/* A phone narrower than the date column plus a weight: the date column shrinks a little. */
+@media (max-width: 360px) {
+  .weight-timeline {
+    --weight-date-col: 6.5rem;
+  }
+}
+
 /* Weight's chart legend: the phase bands' shade, beside the break swatch. */
 .phase-swatch {
   flex: none;

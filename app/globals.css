@@ -1009,13 +1009,18 @@ html.kb-open .tabbar {
   gap: var(--s-2);
   min-width: 0;
   padding: 2px 8px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--accent-line);
   border-radius: var(--r-sm);
-  background: var(--accent);
+  background: var(--accent-soft);
   font-size: var(--t-xs);
-  font-weight: 550;
   line-height: 1.35;
-  color: var(--accent-ink);
+  color: var(--stat-sub);
+}
+
+/* Every other line is lavender, so stacked lines read apart. */
+.stat-row:nth-child(even) {
+  border-color: color-mix(in srgb, var(--holo-2) 42%, transparent);
+  background: color-mix(in srgb, var(--holo-2) 14%, transparent);
 }
 
 .stat-row span {
@@ -1026,7 +1031,7 @@ html.kb-open .tabbar {
 .stat-row span:last-child {
   flex-shrink: 0;
   max-width: 60%;
-  color: var(--accent-ink);
+  color: var(--stat-row-val);
   text-align: right;
   overflow-wrap: anywhere;
 }
@@ -1044,13 +1049,10 @@ html.kb-open .tabbar {
   color: var(--stat-sub);
 }
 
-/* Samples keep the faint dashed pill, so they never pass for a real (solid) figure. */
+/* Dashed, like the example tag, so a sample pill never passes for a real figure. */
 .stat.example .stat-row,
 .stat-row.example {
-  border: 1px dashed var(--accent-line);
-  background: var(--accent-soft);
-  font-weight: 400;
-  color: var(--stat-sub);
+  border-style: dashed;
 }
 
 .stat.example .stat-value,

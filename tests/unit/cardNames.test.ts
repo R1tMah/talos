@@ -154,13 +154,12 @@ describe("the picker", () => {
   });
 });
 
-describe("units, status pills and journal lines", () => {
-  it("store a unit beside the title, trimmed and cut to fit, and clear back to the built-in one", () => {
-    const config = withCardName({ weight: ["thisWeek"] }, "callbacks", { unit: true }, `  ${"u".repeat(40)}  `);
-    expect(cardNames(config).callbacks).toEqual({ unit: "u".repeat(24) });
-    const titled = withCardName(config, "callbacks", null, "Calls");
-    expect(cardNames(withCardName(titled, "callbacks", { unit: true }, " "))).toEqual({ callbacks: { title: "Calls" } });
-    expect(withCardName(config, "callbacks", { unit: true }, "")).toEqual({ weight: ["thisWeek"] });
+describe("saved units, status pills and journal lines", () => {
+  it("ignore a unit saved before units stopped being renamable, and drop it when the card's names are next written", () => {
+    const stored = { weight: ["thisWeek"], names: { callbacks: { unit: "calls", title: "Calls" }, weight: { unit: "kg" } } } as unknown as CardConfig;
+    expect(cardNames(stored)).toEqual({ callbacks: { title: "Calls" } });
+    const written = withCardName(stored, "callbacks", "interviews", "Held") as Record<string, unknown>;
+    expect(written.names).toEqual({ callbacks: { title: "Calls", rows: { interviews: "Held" } } });
   });
 
   it("name each status or stage pill by what it counts, and only those lines", () => {
@@ -176,29 +175,27 @@ describe("units, status pills and journal lines", () => {
     expect(cardNames(cleared).applications).toEqual({ values: { statuses: { Applied: "Sent" } } });
   });
 
-  it("let a custom journal's unit and lines be renamed, never its title, and a group only its unit", () => {
-    const config = withCardName(withCardName({}, "journal:abc", { unit: true }, "notes"), "journal:abc", "week", "This week");
-    expect(cardNames(config)["journal:abc"]).toEqual({ unit: "notes", rows: { week: "This week" } });
+  it("let a custom journal's lines be renamed, never its title, and nothing of a group's own", () => {
+    const config = withCardName({}, "journal:abc", "week", "This week");
+    expect(cardNames(config)["journal:abc"]).toEqual({ rows: { week: "This week" } });
     expect(withCardName(config, "journal:abc", null, "X")).toBe(config);
     expect(withCardName(config, "journal:abc", "nope", "X")).toBe(config);
-    const grouped = withCardName(config, "group:g1", { unit: true }, "calls");
-    expect(cardNames(grouped)["group:g1"]).toEqual({ unit: "calls" });
-    expect(withCardName(grouped, "group:g1", null, "X")).toBe(grouped);
-    expect(withCardName(grouped, "group:g1", "week", "X")).toBe(grouped);
+    expect(withCardName(config, "group:g1", null, "X")).toBe(config);
+    expect(withCardName(config, "group:g1", "week", "X")).toBe(config);
   });
 
-  it("read a malformed unit or pill map as none", () => {
+  it("read a malformed pill map as none", () => {
     const stored = { names: { applications: { unit: 4, values: { statuses: "x", stages: { saved: " Kept ", applied: 2 }, offers: [] } } } } as unknown as CardConfig;
     expect(cardNames(stored)).toEqual({ applications: { values: { stages: { saved: "Kept" } } } });
     expect(cardNames({ names: { weight: { unit: "  " } } } as unknown as CardConfig)).toEqual({});
   });
 
-  it("go away with Back to defaults, unit and pills too", () => {
+  it("go away with Back to defaults, pills too", () => {
     let d = draft({});
-    d = setDraftCardName(d, "applications", { unit: true }, "sent");
+    d = setDraftCardName(d, "applications", null, "Sent");
     d = setDraftCardName(d, "applications", { row: "statuses", of: "Applied" }, "Out");
-    d = setDraftCardName(d, "callbacks", { unit: true }, "calls");
-    expect(resetDraftCard(d, "applications").homeCards).toEqual({ names: { callbacks: { unit: "calls" } } });
+    d = setDraftCardName(d, "callbacks", null, "Calls");
+    expect(resetDraftCard(d, "applications").homeCards).toEqual({ names: { callbacks: { title: "Calls" } } });
   });
 
   it("put a pill's new name on the card, matched by what it counts, not by its place", () => {
@@ -211,32 +208,33 @@ describe("units, status pills and journal lines", () => {
     expect(namedRows("applications", pills, cardNames(config).applications).map((r) => r.label)).toEqual(["Applied", "No", "Talking"]);
   });
 
-  it("shows a renamed unit and status pill on a rendered card", () => {
+  it("shows a renamed status pill on a rendered card, its built-in unit even with one saved", () => {
     const pills: KeyedRow<ReactNode>[] = [
       { key: "total", label: "Applied, all time", value: 37 },
       { key: "statuses", label: "Applied", of: "Applied", value: 30 },
       { key: "statuses", label: "Rejected", of: "Rejected", value: 7 },
     ];
-    const config = withCardName(withCardName({}, "applications", { unit: true }, "sent out"), "applications", { row: "statuses", of: "Applied" }, "Waiting");
+    const stale = { names: { applications: { unit: "sent out" } } } as unknown as CardConfig;
+    const config = withCardName(stale, "applications", { row: "statuses", of: "Applied" }, "Waiting");
     const name = cardNames(config).applications;
+    expect(name).toEqual({ values: { statuses: { Applied: "Waiting" } } });
     const html = renderToStaticMarkup(createElement(StatCard, {
-      title: "Applications", value: 37, unit: name?.unit ?? "applied",
+      title: "Applications", value: 37, unit: "applied",
       rows: pickRows("applications", config, namedRows("applications", pills, name)),
     }));
-    expect(html).toContain("<small>sent out</small>");
+    expect(html).toContain("<small>applied</small>");
     expect(html).toContain(">Waiting<");
     expect(html).not.toContain(">Applied<");
     expect(html).toContain(">Rejected<");
   });
 
-  it("a group card says its renamed unit after its big number, for any count", () => {
-    const html = (unit?: string) => renderToStaticMarkup(createElement(GroupCard, {
+  it("a group card says its built-in unit after its big number", () => {
+    const html = renderToStaticMarkup(createElement(GroupCard, {
       group: { id: "g", memberIds: ["callbacks"], rows: { stats: [{ card: "callbacks", key: "interviews" }] } },
       data: { rowsOf: () => [{ key: "interviews", label: "Interviews, all time", value: 1 }], titleOf: (id) => id, ownKeys: () => [] },
-      title: "Recruiting", icon: null, unit,
+      title: "Recruiting", icon: null,
     }));
-    expect(html()).toContain("<small>interview, all time</small>");
-    expect(html("calls")).toContain("<small>calls</small>");
+    expect(html).toContain("<small>interview, all time</small>");
   });
 });
 
@@ -255,10 +253,9 @@ describe("the picker's pill fields", () => {
 });
 
 describe("cards with no stat picks", () => {
-  it("rename their title and unit, and Recurring Reminders its Next line, never the text that says what they open", () => {
+  it("rename their title, and Recurring Reminders its Next line, never the text that says what they open", () => {
     const config = withCardName(withCardName({}, "contacts", null, "People"), "recurring", "next", "Up next");
     expect(cardNames(config)).toEqual({ contacts: { title: "People" }, recurring: { rows: { next: "Up next" } } });
     expect(withCardName(config, "contacts", "about", "X")).toBe(config);
-    expect(cardNames(withCardName(config, "recurring", { unit: true }, "nudges")).recurring?.unit).toBe("nudges");
   });
 });

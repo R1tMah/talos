@@ -5,7 +5,6 @@ import { Sheet } from "./FormSheet";
 import { LineNames } from "./LineNames";
 import { NameField } from "./NameField";
 import { StatsPicker } from "./StatsPicker";
-import { UnitNameField } from "./UnitNameField";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { CARD_NAME_LIMITS } from "@/lib/CARD_NAME_LIMITS";
 import type { CardPart } from "@/lib/CardPart";
@@ -19,11 +18,11 @@ import { useIsOwner } from "@/lib/useIsOwner";
 import css from "./DashboardEdit.module.css";
 
 /**
- * Which stats one card shows under its big number, and what the card, its unit and its lines are
+ * Which stats one card shows under its big number, and what the card and its lines are
  * called on Home, picked while editing the dashboard: the same picker as Settings > Dashboard cards,
  * but each change goes to the edit's draft (Done saves it), and the preview is the card itself, live.
  * An empty name field means the built-in text, which its placeholder shows. A card with no picks
- * gets only its names: a custom journal's keeps the journal's own name, so just its unit and lines.
+ * gets only its names: a custom journal's keeps the journal's own name, so just its lines.
  */
 export function CardStatsSheet({ card, title, preview, picked, name, builtIn, onChange, onRename, onReset, onClose }: {
   card: string;
@@ -33,11 +32,10 @@ export function CardStatsSheet({ card, title, preview, picked, name, builtIn, on
   picked: string[] | undefined;
   /** What the card is renamed to in the draft. */
   name: CardName | undefined;
-  /** What the card and its parts say when not renamed; `unit` is undefined while the card shows none. */
+  /** What the card and its parts say when not renamed. */
   builtIn: {
     title: string;
     label: (key: string) => string | undefined;
-    unit: { unit: string; counted: boolean } | undefined;
     values: (key: string) => { of: string; label: string }[];
   };
   onChange: (keys: string[] | null) => void;
@@ -52,9 +50,6 @@ export function CardStatsSheet({ card, title, preview, picked, name, builtIn, on
   const byValue = new Set(def?.rows.filter(r => r.namedByValue).map(r => r.key));
   // A custom journal's card always shows the same lines; another card with no picks shows all of its own.
   const lineKeys = customJournalOf(card) ? JOURNAL_ROWS.filter(r => r.on).map(r => r.key) : parts?.rows.filter(key => builtIn.label(key) !== undefined) ?? [];
-  const unit = builtIn.unit && (
-    <UnitNameField value={name?.unit ?? ""} builtIn={builtIn.unit} onChange={text => onRename({ unit: true }, text)} />
-  );
   return (
     <Sheet title={def ? `${title}: stats` : title} onClose={onClose}>
       <div className={css.preview} inert>{preview}</div>
@@ -65,7 +60,6 @@ export function CardStatsSheet({ card, title, preview, picked, name, builtIn, on
             onChange={text => onRename(null, text)} />
         </div>
       )}
-      {unit}
       {def ? (
         <StatsPicker
           options={[{ card, title, stats }]}

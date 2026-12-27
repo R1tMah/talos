@@ -7,7 +7,6 @@ import { groupableCard } from "@/lib/groupableCards";
 import { useHomeTiming } from "@/lib/useHomeTiming";
 import { useSeedGroups } from "@/lib/useSeedGroups";
 import { hiddenTrackerMenu } from "@/lib/hiddenTrackerMenu";
-import { groupCardId } from "@/lib/groupCardId";
 import { groupIdOf } from "@/lib/groupIdOf";
 import type { TrackerGroup } from "@/lib/trackerGroup";
 import type { DashboardDraft } from "@/lib/dashboardDraft";
@@ -66,8 +65,6 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
   builtIn: {
     title: (card: string) => string;
     label: (card: string, key: string) => string | undefined;
-    /** A card's own unit, while it shows one, and whether it changes with the count. */
-    unit: (card: string) => { unit: string; counted: boolean } | undefined;
     /** The pills a status or stage line shows now. */
     values: (card: string, key: string) => { of: string; label: string }[];
   };
@@ -141,7 +138,7 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
       customize: () => ({
         key: "customize",
         ...(cardDef(id) || group ? { label: "Customize displayed statistics" }
-          : { label: "Rename", hint: customJournalOf(id) ? "Its unit and lines. The journal's name is its title." : "What the card and its lines say" }),
+          : { label: "Rename", hint: customJournalOf(id) ? "Its lines. The journal's name is its title." : "What the card and its lines say" }),
         onSelect: () => setSheet(group ? { group, members: group.memberIds } : { stats: id }) }),
       earlier: () => ({ key: "earlier", label: "Move earlier", onSelect: () => move(index - 1) }),
       later: () => ({ key: "later", label: "Move later", onSelect: () => move(index + 1) }),
@@ -226,7 +223,6 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
           builtIn={{
             title: builtIn.title(sheet.stats),
             label: key => builtIn.label(sheet.stats, key),
-            unit: builtIn.unit(sheet.stats),
             values: key => builtIn.values(sheet.stats, key),
           }}
           onChange={keys => dash.setCardRows(sheet.stats, keys)}
@@ -241,12 +237,11 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
           initial={sheet}
           available={[...new Set([...(sheet.group?.memberIds ?? []), ...free, ...membersOf(sheet.group?.id)])]}
           layout={{ order: dash.view?.order ?? dash.order ?? [], groups: shownGroups, customJournalIds }}
-          onSave={async (values, { lines, unit }) => {
+          onSave={async (values, { lines }) => {
             let id = sheet.group?.id;
             if (id) dash.editGroup(id, values);
             else id = dash.createGroup(values);
             lines.forEach(({ card, part, name }) => dash.setCardName(card, part, name));
-            if (unit !== undefined) dash.setCardName(groupCardId(id), { unit: true }, unit);
             return true;
           }}
           lineNames={draft?.homeCards ? { names, builtIn: builtIn.label, values: builtIn.values } : undefined}

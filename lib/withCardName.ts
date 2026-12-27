@@ -16,17 +16,14 @@ const setOrDrop = <T,>(map: Record<string, T>, key: string, value: T | "") =>
 export function withCardName(config: CardConfig, card: string, part: CardPart, name: string): CardConfig {
   const can = nameableParts(card);
   if (!can) return config;
-  const unit = typeof part === "object" && part !== null && "unit" in part;
-  const value = typeof part === "object" && part !== null && "of" in part ? part : null;
-  const allowed = part === null ? can.title : unit ? can.unit : value ? can.values.includes(value.row) && !!value.of : can.rows.includes(part as string);
+  const value = typeof part === "object" && part !== null ? part : null;
+  const allowed = part === null ? can.title : value ? can.values.includes(value.row) && !!value.of : can.rows.includes(part as string);
   if (!allowed) return config;
-  const limit = part === null ? CARD_NAME_LIMITS.title : unit ? CARD_NAME_LIMITS.unit : CARD_NAME_LIMITS.row;
-  const text = name.trim().slice(0, limit).trim();
+  const text = name.trim().slice(0, part === null ? CARD_NAME_LIMITS.title : CARD_NAME_LIMITS.row).trim();
   const names = cardNames(config);
-  const { title, unit: oldUnit, rows = {}, values = {} } = names[card] ?? {};
+  const { title, rows = {}, values = {} } = names[card] ?? {};
   const next: CardName = {
     title: part === null ? text : title,
-    unit: unit ? text : oldUnit,
     rows: typeof part === "string" ? setOrDrop(rows, part, text) : rows,
     values: value ? setOrDrop(values, value.row, setOrDrop(values[value.row] ?? {}, value.of, text)) : values,
   };

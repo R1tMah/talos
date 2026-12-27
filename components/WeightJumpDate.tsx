@@ -2,12 +2,15 @@
 
 import { useEffect, useRef } from "react";
 
+const valid = (el: HTMLInputElement) => (el.value && el.value >= el.min && el.value <= el.max ? el.value : null);
+
 /**
  * Go to date: a native date field limited to the first and last weigh-in. A date picked with
- * the picker jumps at once. Typed dates jump on Enter or when leaving the field, because the
- * browser reports every half-typed year ("0002", "0020"…) as a change.
+ * the picker jumps at once. A typed date jumps on Enter, because the browser reports every
+ * half-typed year ("0002", "0020"…) as a change, and leaving the field doesn't jump, so the
+ * page never scrolls away from where keyboard focus went.
  */
-export function WeightJumpDate({ min, max, onPick }: { min: string; max: string; onPick: (date: string, focus: boolean) => void }) {
+export function WeightJumpDate({ min, max, onPick }: { min: string; max: string; onPick: (date: string) => void }) {
   const ref = useRef<HTMLInputElement>(null);
   const typing = useRef(false);
   const typed = useRef<string | null>(null);
@@ -20,20 +23,20 @@ export function WeightJumpDate({ min, max, onPick }: { min: string; max: string;
   useEffect(() => {
     const el = ref.current!;
     const onChange = () => {
-      const v = el.value;
-      if (!v || v < el.min || v > el.max) return;
+      const v = valid(el);
+      if (!v) return;
       if (typing.current) typed.current = v;
-      else pick.current(v, true);
+      else pick.current(v);
     };
     el.addEventListener("change", onChange);
     return () => el.removeEventListener("change", onChange);
   }, []);
 
-  const commit = (focus: boolean) => {
-    const v = typed.current;
+  const commit = () => {
+    const v = typed.current ?? valid(ref.current!);
     typing.current = false;
     typed.current = null;
-    if (v) pick.current(v, focus);
+    if (v) pick.current(v);
   };
 
   return (
@@ -48,13 +51,16 @@ export function WeightJumpDate({ min, max, onPick }: { min: string; max: string;
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
-            commit(true);
+            commit();
           } else if (e.key !== "Tab" && e.key !== "Shift") typing.current = true;
         }}
         onPointerDown={() => {
           typing.current = false;
         }}
-        onBlur={() => commit(false)}
+        onBlur={() => {
+          typing.current = false;
+          typed.current = null;
+        }}
       />
     </label>
   );

@@ -4,10 +4,11 @@ import { useEffect, useState, type RefObject } from "react";
 import { weekAnchor } from "@/lib/weekAnchor";
 
 /**
- * A floating Latest pill, shown only while the History list is on screen and its newest week
- * isn't. That covers Oldest first (latest at the bottom) and scrolling deep into a long
- * history, and keeps the page quiet at the top, where the list hasn't been reached yet.
- * `view` and `order` re-find the anchor after either moves it.
+ * A floating Latest pill, shown only once the reader is inside the History list (its top has
+ * scrolled off) and the newest week is off screen. That covers Oldest first, with the latest
+ * at the bottom, and scrolling deep into a long history, and keeps the page quiet above the
+ * list, where on a phone the newest week is simply further down. `view` and `order` re-find
+ * the anchor after either moves it.
  */
 export function WeightLatestButton({
   week, history, view, order, onShow,
@@ -18,25 +19,33 @@ export function WeightLatestButton({
   order: string;
   onShow: () => void;
 }) {
-  const [historyOn, setHistoryOn] = useState(false);
-  const [latestOn, setLatestOn] = useState(true);
+  const [shown, setShown] = useState(false);
 
   useEffect(() => {
     const anchor = document.getElementById(weekAnchor(week));
     const section = history.current;
-    if (!anchor || !section || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver((records) => {
-      for (const r of records) {
-        if (r.target === anchor) setLatestOn(r.isIntersecting);
-        else setHistoryOn(r.isIntersecting);
-      }
-    });
-    io.observe(anchor);
-    io.observe(section);
-    return () => io.disconnect();
+    if (!anchor || !section) return;
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const a = anchor.getBoundingClientRect();
+      const onScreen = a.bottom > 0 && a.top < window.innerHeight;
+      setShown(section.getBoundingClientRect().top < 0 && !onScreen);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    check();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
   }, [week, history, view, order]);
 
-  if (!historyOn || latestOn) return null;
+  if (!shown) return null;
   return (
     <button type="button" className="weight-history-latest btn btn-sm" onClick={onShow}>
       Latest

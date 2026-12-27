@@ -15,6 +15,7 @@ import { IconChevron, IconPlus } from "@/components/Icons";
 import { useWeekReveal } from "@/components/useWeekReveal";
 import { WeightChart } from "@/components/WeightChart";
 import { WeightJumpDate } from "@/components/WeightJumpDate";
+import { WeightJumpNote } from "@/components/WeightJumpNote";
 import { WeightLatestButton } from "@/components/WeightLatestButton";
 import { WeightLog } from "@/components/WeightLog";
 import { WeightNotesImport } from "@/components/WeightNotesImport";
@@ -137,7 +138,8 @@ export function WeightScreen() {
 
   const historyRef = useRef<HTMLElement>(null);
   const reveal = useWeekReveal();
-  const [jumpNote, setJumpNote] = useState("");
+  const [jumpNote, setJumpNote] = useState<{ text: string; n: number } | null>(null);
+  const clearJumpNote = useCallback(() => setJumpNote(null), []);
   const weekKeys = useMemo(() => weeks.map((w) => w.week), [weeks]);
   /**
    * Brings a week (its Monday) into view in the current History view and order, leaving the
@@ -145,11 +147,12 @@ export function WeightScreen() {
    * that has some, and says so. The chart's Show in history calls this.
    */
   const showWeek = useCallback(
-    (week: string, focus = true) => {
+    (week: string) => {
       const shown = nearestWeek(week, weekKeys);
       if (!shown) return;
-      setJumpNote(weekJumpNote(week, shown));
-      reveal(shown, focus);
+      const text = weekJumpNote(week, shown);
+      setJumpNote((prev) => (text ? { text, n: (prev?.n ?? 0) + 1 } : null));
+      reveal(shown);
     },
     [weekKeys, reveal],
   );
@@ -266,11 +269,14 @@ export function WeightScreen() {
         <SectionTitle
           right={
             <span className="weight-history-tools">
-              {jumpRange && <WeightJumpDate min={jumpRange.min} max={jumpRange.max} onPick={(date, focus) => showWeek(weekStart(date), focus)} />}
+              {jumpRange && <WeightJumpDate min={jumpRange.min} max={jumpRange.max} onPick={(date) => showWeek(weekStart(date))} />}
               <button
                 type="button"
                 className="btn btn-sm"
-                onClick={() => setOrder(order === "newest" ? "oldest" : "newest")}
+                onClick={() => {
+                  setOrder(order === "newest" ? "oldest" : "newest");
+                  setJumpNote(null);
+                }}
                 aria-label={`Sorted ${order} first. Show ${order === "newest" ? "oldest" : "newest"} first`}
               >
                 <span className="faint">Sort</span> {order === "newest" ? "Newest first" : "Oldest first"}
@@ -280,7 +286,14 @@ export function WeightScreen() {
         >
           History
         </SectionTitle>
-        <Segmented options={WEIGHT_VIEWS} value={view} onChange={setView} />
+        <Segmented
+          options={WEIGHT_VIEWS}
+          value={view}
+          onChange={(v) => {
+            setView(v);
+            setJumpNote(null);
+          }}
+        />
         <div className="weight-history-about">
           <p>{viewMeta.about}</p>
           {view === "timeline" && (
@@ -290,9 +303,6 @@ export function WeightScreen() {
           )}
           {view === "entries" && <span className="legend" style={{ flex: "none" }}>Swipe left to delete</span>}
         </div>
-        <p role="status" className="weight-history-jump" hidden={!jumpNote}>
-          {jumpNote}
-        </p>
 
         {view === "timeline" ? (
           <WeightLog items={log} onDay={(e) => setSheet(e)} onBreak={(b) => setBreakSheet(b)} onNote={(n) => setNoteSheet(n)} onPhase={setPhasesOpen} />
@@ -364,6 +374,7 @@ export function WeightScreen() {
       </section>
 
       <Fab onClick={() => setSheet("new")} label="Add weight" />
+      <WeightJumpNote note={jumpNote} onDone={clearJumpNote} />
       {weekKeys.length > 0 && <WeightLatestButton week={weekKeys[0]} history={historyRef} view={view} order={order} onShow={() => showWeek(weekKeys[0])} />}
 
       {sheet && (

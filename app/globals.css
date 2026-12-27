@@ -6845,12 +6845,16 @@ html.staging {
 
 /* History navigation (10B): Go to date beside Sort, the jump's status line, the week a jump
    landed on, the Averages rows' way into the Timeline, and the floating Latest pill. */
+/* On a phone, Go to and Sort move together to a row of their own rather than splitting up. */
+.weight-history > .section-title {
+  flex-wrap: wrap;
+  row-gap: var(--s-2);
+}
 .weight-history-tools {
   display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
   align-items: center;
   gap: var(--s-2);
+  margin-left: auto;
 }
 .weight-history-date {
   display: inline-flex;
@@ -6875,13 +6879,32 @@ html.staging {
   outline-offset: 1px;
 }
 .weight-history-jump {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(var(--safe-t) + var(--s-2));
+  width: max-content;
+  max-width: min(calc(100vw - 2 * var(--gutter)), calc(560px - 2 * var(--gutter)));
   margin: 0;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-3);
+  color: var(--text);
   font-size: var(--t-sm);
-  color: var(--text-2);
+  text-align: center;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+  pointer-events: none;
+}
+.weight-history-jump:not(.on) {
+  /* Kept in the tree, empty and unseen, so the next note is announced. */
+  visibility: hidden;
 }
 .weight-history-week,
 .weight-history .tr {
-  scroll-margin-top: calc(var(--safe-t) + var(--s-4));
+  /* Room above a shown week for the jump note, which sits at the top of the screen. */
+  scroll-margin-top: calc(var(--safe-t) + 64px);
   scroll-margin-bottom: calc(var(--tabbar-h) + var(--safe-b) + 96px);
 }
 .weight-history-week:focus {

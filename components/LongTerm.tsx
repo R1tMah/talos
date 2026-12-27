@@ -275,7 +275,7 @@ function SeasonCard({ s, current, journalProps, onEdit, onEditSeason }: {
   const note = (n: SeasonNote) => (
     <div key={n.id} className="season-note">
       <span className="label num">{[n.date && fmtDate(n.date), n.label !== REVIEW_LABEL && n.label].filter(Boolean).join(" · ")}</span>
-      {isLocked(n.body) ? (
+      {isLocked(n) || isLocked(n.body) ? (
         <div className="season-text"><LockedNotice /></div>
       ) : (
         <button type="button" className="season-text" onClick={() => onEdit({ kind: "note", season: s, note: n, text: n.body })}>
@@ -299,7 +299,7 @@ function SeasonCard({ s, current, journalProps, onEdit, onEditSeason }: {
       </button>
       <SeasonJournalEntries season={s} current={Boolean(current)} {...journalProps} onEditDates={editSeason} />
       <h3 className="label season-part">Plan</h3>
-      {isLocked(s.plan) ? (
+      {isLocked(s) || isLocked(s.plan) ? (
         <div className="season-text"><LockedNotice /></div>
       ) : (
         <button type="button" className="season-text" onClick={() => onEdit({ kind: "plan", season: s, text: s.plan })}>

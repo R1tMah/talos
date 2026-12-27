@@ -156,7 +156,7 @@ export function SeasonJournalEntries({ season, current, picks, picksFailed, relo
                 );
                 return (
                   <li key={row.id}>
-                    {isLocked(row.body) || isLocked(row.title) ? (
+                    {isLocked(row) || isLocked(row.body) || isLocked(row.title) ? (
                       <div className={styles.entry}>
                         {when}
                         <LockedNotice />

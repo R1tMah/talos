@@ -135,7 +135,7 @@ export function JournalEntries({ kind, journalId, title, owner, journals, journa
           const month = row.logical_date.slice(0, 7);
           const divider = month !== shown[index - 1]?.logical_date.slice(0, 7);
           const category = categoryByKey.get(journalEntryCategoryKey(row));
-          const locked = isLocked(row.body) || isLocked(row.title);
+          const locked = isLocked(row) || isLocked(row.body) || isLocked(row.title);
           return (
             <div key={row.id} className={styles.entry}>
               {divider && <h2 className={styles.month}>{new Date(month + "-01T12:00:00").toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2>}

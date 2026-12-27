@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   preview: false,
   owner: false as boolean | null,
   seasons: null as unknown[] | null,
+  entries: [] as unknown[],
 }));
 
 vi.mock("@/lib/onboarding/useOnboardingActions", () => ({ useOnboardingActions: () => ({ preview: state.preview }) }));
@@ -23,10 +24,14 @@ vi.mock("@/lib/seasonsData", () => ({ useSeasons: () => ({ rows: state.seasons, 
 vi.mock("@/lib/useSeasonJournalPicks", () => ({ useSeasonJournalPicks: () => ({ picks: [], failed: false, reload: () => {}, savePick: async () => {} }) }));
 vi.mock("@/lib/journalsData", () => ({ useJournals: () => ({ rows: [], failed: false }) }));
 vi.mock("@/components/ExportButton", () => ({ ExportButton: () => null }));
+vi.mock("@/components/TabArchive", () => ({ ArchiveButton: () => null, ArchivedBar: () => null }));
+vi.mock("@/lib/loadJournalEntries", () => ({ loadJournalEntries: async () => state.entries }));
+vi.mock("@/lib/undo", () => ({ useDataChanged: () => {}, dataChanged: () => {}, showToast: () => {} }));
 
 const { SeasonIntro } = await import("@/components/onboarding/SeasonIntro");
 const { default: PrivateJournalsSettingsPage } = await import("@/app/settings/private-journals/page");
 const { LongTermScreen } = await import("@/components/LongTerm");
+const { JournalEntries } = await import("@/components/JournalEntries");
 const { seasonIntroSwitch } = await import("@/lib/privateJournals/seasonIntroSwitch");
 const { seasonIntroTap } = await import("@/lib/privateJournals/seasonIntroTap");
 const { privateJournalsRowValue } = await import("@/lib/privateJournals/privateJournalsRowValue");
@@ -246,6 +251,14 @@ describe("locked Season text", () => {
     expect(calls.unlock).toHaveLength(1);
   });
 
+  it("reads a lock marked on the Season row too", async () => {
+    state.seasons = [{ ...season(""), locked: true, notes: [] }];
+    const { value } = fake("locked");
+    await mount(value, createElement(LongTermScreen));
+    expect(container.querySelectorAll(".locked-notice")).toHaveLength(1);
+    expect(container.textContent).not.toContain("No plan written");
+  });
+
   it("asks to unlock before writing an update, and opens nothing when it doesn't", async () => {
     state.seasons = [season("My plan")];
     const { value, calls } = fake("locked", { unlock: false });
@@ -258,6 +271,33 @@ describe("locked Season text", () => {
 });
 
 describe("locked journal entries", () => {
+  const entry = { id: "e1", journal_id: null, kind: "personal", logical_date: "2026-03-02", created_at: "2026-03-02T10:00:00Z" };
+  const screen = () => createElement(JournalEntries, { kind: "personal", title: "Personal", owner: false, journals: [], actions: null });
+
+  it("shows the date with Locked and Unlock, and tapping the entry asks to unlock instead of opening it", async () => {
+    // private-journals-core's shape: the row says locked, the body is empty and the title null.
+    state.entries = [{ ...entry, title: null, body: "", locked: true }];
+    const { value, calls } = fake("locked", { unlock: false });
+    await mount(value, screen());
+    expect(container.textContent).toContain("Locked: unlock to read");
+    expect(container.textContent).toContain("Mar");
+    await tap(container.querySelector(".locked-notice button")!);
+    expect(calls.unlock).toHaveLength(1);
+    await tap(container.querySelector(".locked-notice")!.closest("[class]")!.parentElement!);
+    expect(calls.unlock).toHaveLength(2);
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("asks to unlock before New entry opens the editor", async () => {
+    state.entries = [{ ...entry, title: "Walk", body: "by the river" }];
+    const { value, calls } = fake("locked", { unlock: false });
+    await mount(value, screen());
+    expect(container.textContent).toContain("by the river");
+    await tap(button("New entry"));
+    expect(calls.unlock).toHaveLength(1);
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+  });
+
   it("can't match a search, and don't break it", () => {
     const rows = [
       { id: "a", journal_id: null, kind: "personal", title: null, body: "walked by the river", logical_date: "2026-03-01", created_at: "2026-03-01T10:00:00Z" },

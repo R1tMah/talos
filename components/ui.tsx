@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { GroupHostContext } from "@/lib/GroupHostContext";
+import { useFitHeading } from "@/lib/useFitHeading";
 import { IconBack, IconPlus } from "./Icons";
 
 export function ScreenHeader({
@@ -17,6 +18,8 @@ export function ScreenHeader({
   right?: ReactNode;
 }) {
   const group = useContext(GroupHostContext);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useFitHeading(heading, "var(--t-2xl)", title);
   if (group) {
     const { menu } = group;
     return right && menu ? createPortal(
@@ -38,7 +41,7 @@ export function ScreenHeader({
           <IconBack />
         </Link>
       )}
-      {title && <h1>{title}</h1>}
+      {title && <h1 ref={heading}>{title}</h1>}
       {right}
     </header>
   );

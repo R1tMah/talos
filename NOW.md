@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-27 (after Health setup's goal boxes lining up, and private journals' Chat history change) from
+it. Last updated 2026-12-27 (after private journals' erase of readable history) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -29,9 +29,12 @@ letters are the ones to use.
   only for accounts with the mode on). So it can't run on 3100 or any local port: try it on
   staging after a promote. 3100 still walks the screens with the dev-only
   `?fakePrivate=off|locked|unlocked|unsupported|off-cancel`. With the mode on, Chat and end of day now save "Private journal entry" in Chat history
-  instead of the words (code only). Building: `private-forget-history`, a migration of its own
-  that erases the readable copies left from before turning it on (Undo history, soft-deleted
-  rows, past Chat messages); the owner accepted that Undo can't go back past it, and that Undo
+  instead of the words (code only). Also on `prestaging`, **with a second migration of its own**
+  (`20261226231947_private_journals_forget_history.sql`, risky category 4: it rewrites the
+  account's own rows, only when that account's device calls it): once encryption finishes,
+  the readable copies left from before are erased (Undo history, past journal Chat messages),
+  and deleted entries are encrypted from the device. Not caught: a one-shot `EOD:` with no
+  journal part found, and unprefixed Chat filed elsewhere. The owner accepted that Undo can't go back past it, and that Undo
   right after turning it on refuses the re-saves. Not built yet: Future letters, turning it off.
 
 ## Next (proposed order)

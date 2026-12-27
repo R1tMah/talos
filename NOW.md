@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-27 (after private journals' erase of readable history) from
+it. Last updated 2026-12-27 (after End of day became owner-only) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -36,6 +36,11 @@ letters are the ones to use.
   and deleted entries are encrypted from the device. Not caught: a one-shot `EOD:` with no
   journal part found, and unprefixed Chat filed elsewhere. The owner accepted that Undo can't go back past it, and that Undo
   right after turning it on refuses the re-saves. Not built yet: Future letters, turning it off.
+
+- **End of day is the owner's alone for now** (on `prestaging`, no migration): anyone else
+  has no Settings row, page or Chat button; their "EOD" / "EOD: …" gets "End of day isn't part
+  of the beta yet." on the device and never reaches the server; `/api/eod` and Save EOD refuse
+  them. Their saved questions and answers are kept.
 
 ## Next (proposed order)
 

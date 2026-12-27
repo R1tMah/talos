@@ -1,18 +1,21 @@
 "use client";
 
-// Import from Liftoff, on the Lifts tab: paste the CSV (or pick the exported file), see what
-// it holds, then Import. Same parser and checks as pasting into Chat (lib/liftoff.ts).
+// Import workouts, on the Lifts tab: paste a Liftoff or Hevy CSV (or pick the exported file),
+// see what it holds, then Import. Same parser and checks as pasting into Chat
+// (lib/parseWorkoutCsv.ts), which tells the two apps apart by the header line.
 
 import { useEffect, useState } from "react";
 import { fmtDay } from "@/lib/date";
-import { importSummary, parseLiftoff, sessionKey, type ParseResult } from "@/lib/liftoff";
+import { sessionKey } from "@/lib/liftoff";
 import { alreadyImported, importSets } from "@/lib/liftoffData";
+import { parseWorkoutCsv, type WorkoutCsv } from "@/lib/parseWorkoutCsv";
+import { workoutImportSummary } from "@/lib/workoutImportSummary";
 import { Sheet } from "./FormSheet";
 
-export function LiftoffImport({ onClose, onDone }: { onClose: () => void; onDone: (message: string) => void }) {
+export function WorkoutImport({ onClose, onDone }: { onClose: () => void; onDone: (message: string) => void }) {
   const [text, setText] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
-  const [parsed, setParsed] = useState<ParseResult | null>(null);
+  const [parsed, setParsed] = useState<WorkoutCsv | null>(null);
   const [replaced, setReplaced] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +24,7 @@ export function LiftoffImport({ onClose, onDone }: { onClose: () => void; onDone
   useEffect(() => {
     if (!text.trim()) return void (setParsed(null), setReplaced(null));
     const t = setTimeout(async () => {
-      const p = parseLiftoff(text);
+      const p = parseWorkoutCsv(text);
       setParsed(p);
       setReplaced(p.errors.length ? null : await alreadyImported([...new Set(p.sets.map(sessionKey))]));
     }, 250);
@@ -29,12 +32,12 @@ export function LiftoffImport({ onClose, onDone }: { onClose: () => void; onDone
   }, [text]);
 
   const ok = parsed && !parsed.errors.length && parsed.sets.length > 0;
-  const sum = ok ? importSummary(parsed.sets, replaced ?? 0, fmtDay) : null;
+  const sum = ok ? workoutImportSummary(parsed, replaced ?? 0, fmtDay) : null;
 
   return (
-    <Sheet title="Import from Liftoff" onClose={onClose}>
+    <Sheet title="Import workouts" onClose={onClose}>
       <p className="faint" style={{ fontSize: "var(--t-sm)", margin: "0 0 var(--s-2)" }}>
-        In Liftoff, export your workouts as CSV. Paste the text here or choose the file. Workouts already imported are replaced, so overlapping exports are fine.
+        Export your workouts as CSV from Liftoff or Hevy (Settings › Export & Import Data › Export Workouts). Paste the text here or choose the file. Workouts already imported are replaced, so overlapping exports are fine.
       </p>
       <label className="input file-pick" style={{ marginBottom: "var(--s-2)" }}>
         <span className="btn btn-sm">Choose CSV</span>
@@ -56,7 +59,7 @@ export function LiftoffImport({ onClose, onDone }: { onClose: () => void; onDone
         className="input"
         rows={6}
         value={text}
-        placeholder="Date,Duration,Workout Name,Exercise Name,Set Order,Weight,Reps,…"
+        placeholder="A Liftoff or Hevy CSV export"
         onChange={(e) => {
           setFileName(null);
           setText(e.target.value);

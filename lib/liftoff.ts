@@ -82,7 +82,7 @@ export interface LiftSet {
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
-/** The day of a Date cell: "2026-11-03", "2026-11-03 18:22:10", "2026-11-03T18:22", "11/3/2026", "Nov 3, 2026 6:22 PM". */
+/** The day of a Date cell: "2026-11-03", "2026-11-03 18:22:10", "2026-11-03T18:22", "11/3/2026", "Nov 3, 2026 6:22 PM", "3 Nov 2026, 18:22" (Hevy). */
 export function dayOf(cell: string): string | null {
   const t = cell.trim();
   const ok = (y: number, m: number, d: number) => {
@@ -97,11 +97,13 @@ export function dayOf(cell: string): string | null {
   if (m) return ok(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[1], +m[2]);
   m = t.match(/^([A-Za-z]{3})[a-z]*\.? (\d{1,2}),? (\d{4})(?:[ ,].*)?$/);
   if (m && MONTHS.includes(m[1].toLowerCase())) return ok(+m[3], MONTHS.indexOf(m[1].toLowerCase()) + 1, +m[2]);
+  m = t.match(/^(\d{1,2}) ([A-Za-z]{3})[a-z]*\.?,? (\d{4})(?:[ ,].*)?$/);
+  if (m && MONTHS.includes(m[2].toLowerCase())) return ok(+m[3], MONTHS.indexOf(m[2].toLowerCase()) + 1, +m[1]);
   return null;
 }
 
 /** A number cell: empty is null; anything else must be a plain number (1,234.5 allowed). */
-function num(cell: string | undefined): number | null | "bad" {
+export function num(cell: string | undefined): number | null | "bad" {
   const t = (cell ?? "").trim().replace(/,(?=\d{3}\b)/g, "");
   if (!t) return null;
   return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : "bad";
@@ -244,17 +246,21 @@ export interface SessionPoint {
   exercise: string; // which exercise (matters for a group like Hammer Curls)
 }
 
+// Hevy's warm-up sets are imported with notes starting "Warm-up" (lib/hevy.ts): the database
+// has no set type, so the note is the only mark. They'd otherwise set a session's best.
+const isWarmup = (s: Pick<LiftSet, "notes">) => /^warm-up\b/i.test(s.notes ?? "");
+
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 /**
  * One point per session for these exercise names: the session's best e1RM among them.
- * Sessions without a weighted set are left out. Oldest first.
+ * Sessions without a weighted set are left out, and warm-ups never count. Oldest first.
  */
 export function sessionsFor(sets: LiftSet[], names: readonly string[]): SessionPoint[] {
   const want = new Set(names.map((n) => n.toLowerCase()));
   const best = new Map<string, SessionPoint>();
   for (const s of sets) {
-    if (!want.has(s.exercise.toLowerCase())) continue;
+    if (!want.has(s.exercise.toLowerCase()) || isWarmup(s)) continue;
     const v = e1rm(s.weight, s.reps);
     if (v == null) continue;
     const k = sessionKey(s);
@@ -272,7 +278,7 @@ export function repsFor(sets: LiftSet[], names: readonly string[]): SessionPoint
   const want = new Set(names.map((n) => n.toLowerCase()));
   const best = new Map<string, SessionPoint>();
   for (const s of sets) {
-    if (!want.has(s.exercise.toLowerCase()) || !s.reps) continue;
+    if (!want.has(s.exercise.toLowerCase()) || !s.reps || isWarmup(s)) continue;
     const k = sessionKey(s);
     const cur = best.get(k);
     if (!cur || s.reps > cur.e1rm) best.set(k, { date: s.date, workout: s.workout, e1rm: s.reps, best: setText(s), exercise: s.exercise });

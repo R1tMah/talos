@@ -8,6 +8,7 @@
 
 import { replaceWeight, saveWeight, typed } from "@/lib/agent/tools";
 import { fmtDay, logicalDateIn } from "@/lib/date";
+import { toLb } from "@/lib/toLb";
 import { LIMITS } from "@/lib/validate";
 import { CONFIRM_TOKEN_PROP, confirmGate, dateConflict, isOutcome, logDay, pastDayLead } from "./args";
 import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
@@ -15,7 +16,6 @@ import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
 /** Who the actions log records as the writer, so connector writes can be told from chat's. */
 export const WEIGHT_TOOL = "mcp:log_weight";
 
-const KG_PER_LB = 0.45359237;
 // ---- Reading the owner's words ------------------------------------------------------
 // One rule: every number in source_text is read with the word written right after it.
 // A weight unit there (lb, kg) is that number's unit; another unit (cal, g, min, mi, am, ...)
@@ -54,7 +54,6 @@ export async function ownerToday(db: ConnectorDb, now: Date): Promise<string> {
   return logicalDateIn(data.timezone, now);
 }
 
-const toLb = (value: number, unit: "lb" | "kg") => (unit === "kg" ? Math.round((value / KG_PER_LB) * 10) / 10 : value);
 const inRange = (lb: number) => lb >= LIMITS.weightMin && lb <= LIMITS.weightMax;
 const lb1 = (v: unknown) => `${Number(v).toFixed(1)} lb`;
 

@@ -14,7 +14,7 @@ import { archivedMessage, loadArchived, tabOf } from "./archive";
 import { learnedTab, loadPastPicks, suggest } from "./learned";
 import { inScope } from "./scope";
 import type { CardOption, ChatCard } from "./cards";
-import { isLiftoffCsv } from "@/lib/liftoff";
+import { workoutCsvFormat } from "@/lib/workoutCsvFormat";
 import { withOwnerLists } from "./withOwnerLists";
 import { TOOL_FEATURE } from "./toolFeature";
 import { callerFeatureOn } from "@/lib/features/callerFeatureOn";
@@ -525,8 +525,8 @@ async function commitCards(name: string, resolved: Resolved, ctx: Pick<Ctx, "db"
 }
 
 export async function run(ctx: Ctx, threshold: number, propose: Propose): Promise<RunResult> {
-  // A pasted Liftoff export goes to the Lifts import whatever chip is picked: code parses it, no model.
-  if (isLiftoffCsv(ctx.text)) {
+  // A pasted Liftoff or Hevy export goes to the Lifts import whatever chip is picked: code parses it, no model.
+  if (workoutCsvFormat(ctx.text)) {
     const calls: Call[] = [{ name: "import_liftoff", input: { confidence: 1 } }];
     return { route: "rule", calls, cards: await decide(calls, ctx, threshold, propose) };
   }

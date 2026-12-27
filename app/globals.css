@@ -6955,6 +6955,11 @@ html.staging {
 
 /* Creation and editing (10D): the Add menu, the phase and break help under the legend, and a
    hover cue on Timeline records so a mouse can see they open for editing. */
+/* Beside the History title; Go to and Sort keep the right side, and their own row on a phone. */
+.weight-history-add {
+  margin-left: var(--s-3);
+  margin-right: auto;
+}
 .weight-add-menu {
   position: fixed;
   z-index: 50;

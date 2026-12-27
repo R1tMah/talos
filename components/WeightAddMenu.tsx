@@ -79,7 +79,7 @@ export function WeightAddMenu({ onPick }: { onPick: (kind: WeightAddKind) => voi
       <button
         ref={button}
         type="button"
-        className="btn btn-sm btn-primary"
+        className="btn btn-sm"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}

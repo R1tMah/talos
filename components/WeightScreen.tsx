@@ -285,25 +285,29 @@ export function WeightScreen() {
       <section className="weight-history" aria-label="History" ref={historyRef}>
         <SectionTitle
           right={
-            <span className="weight-history-tools">
-              <WeightAddMenu
-                onPick={(kind) =>
-                  kind === "weighin" ? setSheet("new") : kind === "note" ? setNoteSheet("new") : kind === "phase" ? setPhasesOpen("new") : setBreakSheet("new")
-                }
-              />
-              {jumpRange && <WeightJumpDate min={jumpRange.min} max={jumpRange.max} onPick={(date) => showWeek(weekStart(date))} />}
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => {
-                  setOrder(order === "newest" ? "oldest" : "newest");
-                  setJumpNote(null);
-                }}
-                aria-label={`Sorted ${order} first. Show ${order === "newest" ? "oldest" : "newest"} first`}
-              >
-                <span className="faint">Sort</span> {order === "newest" ? "Newest first" : "Oldest first"}
-              </button>
-            </span>
+            <>
+              <span className="weight-history-add">
+                <WeightAddMenu
+                  onPick={(kind) =>
+                    kind === "weighin" ? setSheet("new") : kind === "note" ? setNoteSheet("new") : kind === "phase" ? setPhasesOpen("new") : setBreakSheet("new")
+                  }
+                />
+              </span>
+              <span className="weight-history-tools">
+                {jumpRange && <WeightJumpDate min={jumpRange.min} max={jumpRange.max} onPick={(date) => showWeek(weekStart(date))} />}
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setOrder(order === "newest" ? "oldest" : "newest");
+                    setJumpNote(null);
+                  }}
+                  aria-label={`Sorted ${order} first. Show ${order === "newest" ? "oldest" : "newest"} first`}
+                >
+                  <span className="faint">Sort</span> {order === "newest" ? "Newest first" : "Oldest first"}
+                </button>
+              </span>
+            </>
           }
         >
           History

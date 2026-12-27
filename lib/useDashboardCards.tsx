@@ -24,8 +24,9 @@ import { useHomeCards } from "./homeCardsData";
 import { JOURNAL_ROWS } from "./journalRows";
 import { OWNER_ONLY_TABS } from "./ownerOnlyTabs";
 import { prepToolHead } from "./prep/prepToolHead";
+import { usePrepHiddenWith } from "./prep/usePrepHiddenWith";
 import { SPECIALIST_TABS } from "./SPECIALIST_TABS";
-import { ARCHIVABLE, type TabKey } from "./tabs";
+import { ARCHIVABLE, tabLabel, type TabKey } from "./tabs";
 import { tabShown } from "./tabShown";
 import { useCardRows } from "./useCardRows";
 import { useCardExamples } from "./examples/useCardExamples";
@@ -78,6 +79,11 @@ export function useDashboardCards() {
   // LeetCode and the mocks are Preparation's sections, not cards: Settings > Trackers turns them on and off.
   const archivableTab = (key: string) => (key !== "talos" && !SPECIALIST_TABS.includes(key as TabKey) && (owner || !OWNER_ONLY_TABS.includes(key as TabKey)) ? ARCHIVABLE.find((t) => t.key === key) : undefined);
   const archivedTabs = ARCHIVABLE.filter((t) => viewArchived?.has(t.key) && archivableTab(t.key));
+  // The tools that come back with Preparation: those hidden with it, from the actions log, or, when
+  // this edit hid it, the ones on before the edit. Undefined while the log is read.
+  const hiddenWith = usePrepHiddenWith(archived, owner);
+  const base = dash.saved?.archived;
+  const prepAlso = base && !base.includes("prep") ? SPECIALIST_TABS.filter((t) => !base.includes(t) && tabShown(t, null, owner)) : hiddenWith === undefined ? undefined : hiddenWith ?? [];
   /** One card of the fixed list: its title, icon and address come from lib/groupableCards.ts, the rest from this screen's numbers. */
   const card = (id: string, value: ReactNode, extra: { unit?: string; accent?: boolean; title?: string } = {}) => {
     const def = groupableCard(id) as TrackerCard;
@@ -168,7 +174,7 @@ export function useDashboardCards() {
   // Whether this account has a card at all, for the first-load grouping (archived cards still go in their group).
   const canHave = useCallback((id: string) => cardAvailable(id, owner, features), [owner, features]);
 
-  function renderHiddenTrackers(menuOf: (tab: string) => CardMenuItem[], editing: boolean) {
+  function renderHiddenTrackers(menuOf: (tab: string, also: readonly string[]) => CardMenuItem[], editing: boolean) {
     return (
       <>
         {/* A failed archive read says so rather than pass for "none archived". */}
@@ -187,9 +193,12 @@ export function useDashboardCards() {
             <p className="muted">These trackers are archived. Your history stays, but Chat won&rsquo;t log new entries here.{editing && " Use ⋯ to bring one back."}</p>
             {archivedTabs.map((t) => (
               <div key={t.key} className="row">
-                <span className="row-label">{t.label}</span>
+                <span className="row-label">
+                  {t.label}
+                  {t.key === "prep" && !!prepAlso?.length && <span className="faint hidden-tracker-with">With {prepAlso.map((k) => tabLabel(k)).join(", ")}</span>}
+                </span>
                 {editing ? (
-                  <CardMenu title={t.label} items={menuOf(t.key)} disabled={dash.saving} />
+                  <CardMenu title={t.label} items={menuOf(t.key, t.key === "prep" ? prepAlso ?? [] : [])} disabled={dash.saving || (t.key === "prep" && !prepAlso)} />
                 ) : (
                   <Link prefetch={false} href={t.href} className="hidden-tracker-link" aria-label={`Open ${t.label}`}><IconChevron /></Link>
                 )}

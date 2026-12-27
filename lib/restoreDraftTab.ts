@@ -9,10 +9,12 @@ import { tabCards } from "./tabCards";
 /**
  * A hidden tracker brought back. "stay" leaves it where it was (in its group, if any); a section
  * takes its cards out of any group to stand on their own there; a group takes them in, out of
- * whichever group held them.
+ * whichever group held them. `also` comes back with it, moving nothing: the tools hidden with
+ * Preparation, which have no cards of their own.
  */
-export function restoreDraftTab(draft: DashboardDraft, tab: string, to: RestoreTarget, customJournalIds: readonly string[] = []): DashboardDraft {
-  const shown = setDraftArchived(draft, tab, false, customJournalIds);
+export function restoreDraftTab(draft: DashboardDraft, tab: string, to: RestoreTarget, customJournalIds: readonly string[] = [], also: readonly string[] = []): DashboardDraft {
+  const restored = setDraftArchived(draft, tab, false, customJournalIds);
+  const shown = also.length ? { ...restored, archived: restored.archived.filter((t) => !also.includes(t)) } : restored;
   if (to === "stay") return shown;
   if (typeof to === "object") return addTabToDraftGroup(shown, tab, to.group, customJournalIds);
   const cards = tabCards(tab);

@@ -13,6 +13,7 @@ import { useDocumentLoad } from "@/lib/documents/useDocumentLoad";
 import { loadPrepLog } from "@/lib/prep/loadPrepLog";
 import type { PrepEntry } from "@/lib/prep/PrepEntry";
 import { prepModulesOn } from "@/lib/prep/prepModulesOn";
+import { usePrepHiddenWith } from "@/lib/prep/usePrepHiddenWith";
 import { useOpportunityChoices } from "@/lib/interviews/useOpportunityChoices";
 import { tabShown } from "@/lib/tabShown";
 import { useIsOwner } from "@/lib/useIsOwner";
@@ -41,13 +42,15 @@ export function PrepScreen() {
   const owner = useIsOwner();
   const tools = prepModulesOn(archived, owner);
   const ownLog = tabShown("prep", archived, owner);
+  // Restoring Preparation brings back the tools hidden with it; a failed read restores the log alone.
+  const hiddenWith = usePrepHiddenWith(archived, owner);
   const [sheet, setSheet] = useState<{ entry?: PrepEntry } | "activities" | null>(null);
   const [shown, setShown] = useState(PAGE);
   const today = logicalToday();
 
   if (!result) return <PageSkeleton />;
 
-  const header = <ScreenHeader title="Preparation" back="/tabs" right={result.status === "ready" && ownLog ? <><ArchiveButton tab="prep" /><ExportButton tab="prep" /></> : undefined} />;
+  const header = <ScreenHeader title="Preparation" back="/tabs" right={result.status === "ready" && ownLog ? <><ArchiveButton tab="prep" also={tools} /><ExportButton tab="prep" /></> : undefined} />;
   const sections = tools.length > 0 && <PrepToolSections tools={tools} />;
   if (result.status !== "ready") {
     return (
@@ -71,9 +74,11 @@ export function PrepScreen() {
       {tools.length ? !ownLog && (
         <div className="card archived-bar" role="status">
           <span className="muted">Your own preparation log is off.</span>
-          <button type="button" className="btn btn-sm" onClick={() => void setTabArchived("prep", false)}>Turn it on</button>
+          <button type="button" className="btn btn-sm" disabled={hiddenWith === undefined} onClick={async () => {
+            for (const t of ["prep" as const, ...(hiddenWith ?? [])]) if (!(await setTabArchived(t, false))) return;
+          }}>Turn it on</button>
         </div>
-      ) : <ArchivedBar tab="prep" />}
+      ) : hiddenWith !== undefined && <ArchivedBar tab="prep" also={hiddenWith ?? []} />}
       {stale && <LoadFailed message="Couldn’t refresh Preparation; showing what was loaded." onRetry={reload} />}
 
       {ownLog && (

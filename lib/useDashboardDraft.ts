@@ -129,7 +129,8 @@ export function useDashboardDraft({ groups, groupsFresh, reloadGroups, archived,
       change((d) => createDraftGroup(d, { id, ...v }, customJournalIds));
       return id;
     }, [change, customJournalIds]),
-    restoreTab: useCallback((tab: string, to: RestoreTarget) => change((d) => restoreDraftTab(d, tab, to, customJournalIds)), [change, customJournalIds]),
+    /** `also`: trackers that come back with it (lib/restoreDraftTab.ts). */
+    restoreTab: useCallback((tab: string, to: RestoreTarget, also: readonly string[] = []) => change((d) => restoreDraftTab(d, tab, to, customJournalIds, also)), [change, customJournalIds]),
     editGroup: useCallback((id: string, v: GroupValues) => change((d) => editDraftGroup(d, id, v, customJournalIds)), [change, customJournalIds]),
     ungroup: useCallback((id: string) => change((d) => ungroupDraftGroup(d, id, customJournalIds)), [change, customJournalIds]),
     /** The tracker picker: of `among`, show those in `on` and archive the rest, moving nothing. */

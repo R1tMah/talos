@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-27 (after 10B, Weight's chart selection and History navigation, and People's activity counts) from
+it. Last updated 2026-12-27 (after 10C, Weight's Timeline week cards; before that 10B and People's activity counts) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -81,6 +81,16 @@ letters are the ones to use.
   week in Timeline; an empty week goes to the nearest one with weigh-ins and says so. Open:
   the chart dashes the newest point whenever that week has under 7 days, even once it's over
   ("partial" still means two things). Not yet tried on a real phone or with a screen reader.
+- **10C, Weight's Timeline** (no migration): on `prestaging`. Each Timeline week card starts
+  with its dates (the year when it isn't this year), "Avg 182.4 lb" and "N of 7 days" ("so far"
+  on the current week), the same numbers as Averages. Weigh-ins, notes, phase starts and breaks
+  each look different; a note written on a day with a weigh-in sits under that weigh-in, a note
+  on a day without one is its own dated row, and a note whose text repeats the weigh-in's note
+  shows once. Notes past 4 lines get Show more. The newest 4 weeks with weigh-ins are open, older
+  ones show just their header with "3 weigh-ins · 1 note · Show week"; Go to, Averages rows,
+  Latest and the chart's Show in history open the week they land on. Month headings between
+  weeks. Averages still says "partial" for any week under 7 days. Not yet tried on a real phone,
+  on the owner's real notes (staging's owner has none), or with a screen reader.
 - **Journal entries open ready to edit** (no migration): on `prestaging`, tapping an entry
   goes straight to its editor; there's no read-only view and no Edit button first. An entry with
   formatting on gets a Preview button, and tapping the preview goes back to editing.

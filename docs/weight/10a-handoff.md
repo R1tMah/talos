@@ -63,6 +63,10 @@ The recording review's observations, checked against the source:
 | Latest vs averages blur together | **Hypothesis, now addressed**: the labels were "Latest", "This week", "Last week". |
 | Mobile behaviour, empty states | **Not verified by the review.** Checked by 10A on the prestaging server (see the bottom). |
 
+Also found, not changed: "partial" means two things. The Averages view tags every week with
+fewer than 7 weigh-ins (the `weekly_weights` view's flag), while the Timeline marks only the
+current week. A candidate for 10B–10E.
+
 Also found and fixed: in the Entries list, a break that ended on a day with a weigh-in put its
 divider on the wrong side of that weigh-in (`localeCompare` sorts `~` before digits).
 

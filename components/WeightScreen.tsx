@@ -61,7 +61,13 @@ function weekItem(label: string, w: WeekSummary) {
     label,
     value: w.avg?.toFixed(1) ?? "–",
     unit: w.avg != null ? "lb" : undefined,
-    sub: `${w.days} of 7 days · ${weekRange(w.start, w.end)}`,
+    sub: (
+      <>
+        {w.days} of 7 days
+        <br />
+        {weekRange(w.start, w.end)}
+      </>
+    ),
   };
 }
 

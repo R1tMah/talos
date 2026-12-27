@@ -201,7 +201,7 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
       )}
       {renderHidden((tab, also) => hiddenTrackerMenu(tab, shownGroups, to => dash.restoreTab(tab, to, also)), !!draft)}
       {!dash.orderFailed && !draft && !hosted && (
-        <button className="btn btn-sm btn-ghost" disabled={!ready || !dash.saved} onClick={() => dash.edit()}>Edit dashboard</button>
+        <button className="btn" disabled={!ready || !dash.saved} onClick={() => dash.edit()}>Edit dashboard</button>
       )}
       {sheet && "stats" in sheet && (
         <CardStatsSheet

@@ -6966,6 +6966,19 @@ html.staging {
   text-transform: none;
   color: var(--text);
 }
+/* Section and summary titles stay on one line; when the chart's week, phase and average don't
+   fit beside its title, they move to the next line instead of squeezing it. */
+.weight-screen .chart-head > .label:first-child,
+.weight-history > .section-title > .label,
+.weight-screen .strip > div > .label {
+  white-space: nowrap;
+  flex: none;
+}
+.weight-screen .chart-head {
+  flex-wrap: wrap;
+  column-gap: var(--s-3);
+  row-gap: var(--s-1);
+}
 /* The summary's three titles match, a step smaller so the two sections still lead. */
 .weight-screen .strip > div > .label {
   padding-left: var(--s-2);

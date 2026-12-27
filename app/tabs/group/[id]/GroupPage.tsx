@@ -13,7 +13,6 @@ import { PageSkeleton } from "@/components/Skeleton";
 import { EmptyState, Segmented } from "@/components/ui";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { groupableCard } from "@/lib/groupableCards";
-import { groupCardId } from "@/lib/groupCardId";
 import { groupCardShown } from "@/lib/groupCardShown";
 import { groupNavigationCard } from "@/lib/groupNavigationCard";
 import { groupSwitchKind } from "@/lib/groupSwitchKind";
@@ -145,8 +144,7 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
             available={allCards}
             layout={{ order: order ?? [], groups: groups!, customJournalIds }}
             lineNames={lineNames ?? undefined}
-            onSave={(values, { lines, unit }) => actions.edit(group.id, values,
-              unit === undefined ? lines : [...lines, { card: groupCardId(group.id), part: { unit: true }, name: unit }])}
+            onSave={(values, { lines }) => actions.edit(group.id, values, lines)}
             onUngroup={async () => {
               if (!await actions.ungroup(group.id)) return false;
               router.replace("/tabs");

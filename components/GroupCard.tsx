@@ -14,22 +14,20 @@ import type { TrackerGroup } from "@/lib/trackerGroup";
  * A group's Home card: stats from its members (lib/groupCardFace.ts), one its big number, the
  * rest its rows. Home renders it, and so does the group sheet's preview, so they match. Null when
  * every member is archived. `title` and `icon` are props, as on every Home card, because the
- * dashboard's edit mode reads them off the card. `unit` is what the group's unit was renamed to:
- * it stands in for the built-in one, whatever the number, and only while there is a number.
+ * dashboard's edit mode reads them off the card.
  */
-export function GroupCard({ group, data, title: cardTitle, icon, compact, unit }: {
+export function GroupCard({ group, data, title: cardTitle, icon, compact }: {
   group: Pick<TrackerGroup, "id" | "memberIds" | "rows">;
   data: GroupCardData;
   title: string;
   icon: ReactNode;
   compact?: boolean;
-  unit?: string;
 }) {
   const members = group.memberIds.filter((id) => data.titleOf(id) !== undefined);
   if (!members.length) return null;
   const title = (card: string) => data.titleOf(card) ?? card;
   const { head, rows } = groupCardFace(members, group.rows, data);
-  const headUnit = head && (unit || groupHeadUnit(head.row));
+  const headUnit = head && groupHeadUnit(head.row);
   // One selected stat can expand into multiple rows.
 
   const statOccurrences = new Map<string, number>();

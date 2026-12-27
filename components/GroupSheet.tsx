@@ -8,17 +8,12 @@ import { IconPicker } from "@/components/IconPicker";
 import { PickedTrackers } from "@/components/PickedTrackers";
 import { StatsPicker } from "@/components/StatsPicker";
 import { TrackerTree } from "@/components/TrackerTree";
-import { UnitNameField } from "@/components/UnitNameField";
 import type { CardNameChange } from "@/lib/CardNameChange";
 import type { GroupLineNames } from "@/lib/GroupLineNames";
 import { cardStats } from "@/lib/cardStats";
 import { defaultGroupName } from "@/lib/defaultGroupName";
 import { defaultGroupStats } from "@/lib/defaultGroupStats";
-import { groupCardFace } from "@/lib/groupCardFace";
 import { GroupCardDataContext } from "@/lib/GroupCardDataContext";
-import { groupCardId } from "@/lib/groupCardId";
-import { groupHeadUnit } from "@/lib/groupHeadUnit";
-import { countLabel } from "@/lib/countLabel";
 import { GROUP_ICON_OPTIONS } from "@/lib/groupIconOptions";
 import type { GroupIconName } from "@/lib/groupIconNames";
 import { groupStats } from "@/lib/groupStats";
@@ -44,17 +39,13 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
   initial: { group?: { id?: string; name: string; icon: string; rows: GroupValues["rows"] }; members: string[] };
   available: string[];
   layout?: { order: string[]; groups: TrackerGroup[]; customJournalIds?: readonly string[] };
-  /**
-   * `names` (with `lineNames` only): the names changed here, to save with the group. `unit` is the
-   * group's unit, if typed: a new group has no id to key it by until it's made.
-   */
-  onSave: (v: GroupValues, names: { lines: CardNameChange[]; unit?: string }) => Promise<boolean>;
+  /** `names` (with `lineNames` only): the line names changed here, to save with the group. */
+  onSave: (v: GroupValues, names: { lines: CardNameChange[] }) => Promise<boolean>;
   onUngroup?: () => Promise<boolean>;
   onClose: () => void;
   /**
-   * Lets each shown stat's line, each status or stage pill, and the unit after the group's big
-   * number be renamed. A line's name belongs to its card, so it stays if the card leaves the group;
-   * the unit is the group's own. Left out when the names couldn't be read.
+   * Lets each shown stat's line and each status or stage pill be renamed. A line's name belongs to
+   * its card, so it stays if the card leaves the group. Left out when the names couldn't be read.
    */
   lineNames?: GroupLineNames;
 }) {
@@ -72,8 +63,6 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
   const [iconOpen, setIconOpen] = useState(false);
   // Line names changed in this sheet, by `card\nkey` (and `\nof` for a status or stage pill); an empty one puts the built-in label back.
   const [renamed, setRenamed] = useState<Record<string, string>>({});
-  // The group's unit as typed here, or undefined while untouched.
-  const [unit, setUnit] = useState<string | undefined>(undefined);
   const iconButton = useRef<HTMLButtonElement>(null);
   const lastAction = useRef<(() => Promise<boolean>) | null>(null);
   // Opens where a member's line or pill already has a name, so it's plain where renaming lives.
@@ -128,12 +117,6 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
       return { ...r, label: typed || (builtIn ?? r.label) };
     }),
   } : data;
-  const groupId = initial.group?.id;
-  const savedUnit = groupId ? lineNames?.names[groupCardId(groupId)]?.unit ?? "" : "";
-  // What the card says after its big number before it's renamed: only a group whose big number has one.
-  const head = data && lineNames ? groupCardFace(memberIds.filter(onHome), keepMemberRows(rows, memberIds), previewData ?? data).head : null;
-  const builtInUnit = head ? groupHeadUnit(head.row) : undefined;
-  const counted = !!head && countLabel(head.row.label, 1) !== countLabel(head.row.label, 2);
 
   const iconLabel = GROUP_ICON_OPTIONS[icon as GroupIconName]?.label ?? GROUP_ICON_OPTIONS.grid.label;
   const fromOf = (card: string) => sections.flatMap((s) => s.trackers).find((t) => t.id === card)?.from ?? null;
@@ -153,7 +136,7 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
             const [card, key, of] = id.split("\n");
             return { card, part: of === undefined ? key : { row: key, of }, name };
           }) : [];
-          return onSave({ name: shownName.trim(), icon, memberIds, rows: keepMemberRows(rows, memberIds) }, { lines, unit: lineNames ? unit : undefined });
+          return onSave({ name: shownName.trim(), icon, memberIds, rows: keepMemberRows(rows, memberIds) }, { lines });
         });
       }}>
         <div className={css.top}>
@@ -181,8 +164,7 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
               // A picture of the card: it isn't a link while it's only a preview.
               <div className={css.preview} inert aria-hidden="true">
                 <GroupCard group={{ id: initial.group?.id ?? "new", memberIds, rows: keepMemberRows(rows, memberIds) }}
-                  data={previewData ?? data} title={shownName.trim() || "Group"} icon={<GroupIcon name={icon} />} compact
-                  unit={(unit ?? savedUnit) || undefined} />
+                  data={previewData ?? data} title={shownName.trim() || "Group"} icon={<GroupIcon name={icon} />} compact />
               </div>
             )}
             <div className={css.pickedCol}>
@@ -197,8 +179,6 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
         )}
 
         {sections.length > 0 && <TrackerTree sections={sections} picked={new Set(members)} onToggle={toggle} startOpen={!editing && members.length < 2} />}
-
-        {builtInUnit && <UnitNameField value={unit ?? savedUnit} builtIn={{ unit: builtInUnit, counted }} onChange={setUnit} />}
 
         {statOptions.length > 0 && (
           <details className={css.more} open={statsOpen || undefined}>

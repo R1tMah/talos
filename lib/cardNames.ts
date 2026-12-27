@@ -2,13 +2,13 @@ import { CARD_NAMES_KEY } from "./CARD_NAMES_KEY";
 import type { CardConfig } from "./homeCards";
 
 /**
- * What one card is called on Home when renamed: its title, the unit after its big number, its
- * lines' labels by row key, and, for a line that shows one pill per status or stage, each pill's
- * label by row key, then by the status or stage it counts.
+ * What one card is called on Home when renamed: its title, its lines' labels by row key, and, for
+ * a line that shows one pill per status or stage, each pill's label by row key, then by the status
+ * or stage it counts. A `unit` saved before the unit stopped being renamable is dropped here, so it
+ * can't linger on a card with no field left to clear it.
  */
 export interface CardName {
   title?: string;
-  unit?: string;
   rows?: Record<string, string>;
   values?: Record<string, Record<string, string>>;
 }
@@ -33,7 +33,6 @@ export function cardNames(config: CardConfig | null): CardNames {
     if (!isMap(v)) continue;
     const name: CardName = {};
     if (text(v.title)) name.title = text(v.title);
-    if (text(v.unit)) name.unit = text(v.unit);
     const rows = labels(v.rows);
     if (Object.keys(rows).length) name.rows = rows;
     const values = Object.fromEntries(Object.entries(isMap(v.values) ? v.values : {}).map(([k, m]) => [k, labels(m)] as const).filter(([, m]) => Object.keys(m).length));

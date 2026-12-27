@@ -1,8 +1,7 @@
 // @vitest-environment happy-dom
-// Edit group renames lines, pills and the group's unit wherever it opens. From the group's own
-// screen it saves at once: the names go into the same save_dashboard_layout call as the group,
-// on top of the picks as read at that moment, so both save or neither does. A new group's unit
-// can be typed while it's created.
+// Edit group renames lines and pills wherever it opens. From the group's own screen it saves at
+// once: the names go into the same save_dashboard_layout call as the group, on top of the picks as
+// read at that moment, so both save or neither does. It has no Unit field.
 
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -34,7 +33,7 @@ describe("saving Edit group from the group's screen", () => {
     const write = vi.fn(async () => true);
     const got = await saveOneShotGroup({
       order: layout.order, groups: layout.groups, change: rename({ name: "Gym", icon: "grid", memberIds: ["weight", "runs"], rows: {} }),
-      names: [{ card: "weight", part: "thisWeek", name: "Avg" }, { card: `group:${G}`, part: { unit: true }, name: "kg" }],
+      names: [{ card: "weight", part: "thisWeek", name: "Avg" }],
       readHomeCards: async () => saved, write,
     });
     expect(write).toHaveBeenCalledTimes(1);
@@ -42,7 +41,7 @@ describe("saving Edit group from the group's screen", () => {
     expect(args.p_groups).toEqual([{ id: G, name: "Gym", icon: "grid", member_ids: ["weight", "runs"], rows: {} }]);
     expect(args.p_home_cards.weight).toEqual(["thisWeek"]);
     expect(args.p_home_cards.nutrition).toEqual(["protein"]);
-    expect(cardNames(args.p_home_cards)).toEqual({ nutrition: { title: "Food" }, weight: { rows: { thisWeek: "Avg" } }, [`group:${G}`]: { unit: "kg" } });
+    expect(cardNames(args.p_home_cards)).toEqual({ nutrition: { title: "Food" }, weight: { rows: { thisWeek: "Avg" } } });
     expect(got?.homeCards).toEqual(args.p_home_cards);
   });
 
@@ -110,20 +109,14 @@ describe("the group sheet's rename fields", () => {
   const sheet = (props: Partial<Parameters<typeof GroupSheet>[0]>) => act(() => root.render(createElement(GroupCardDataContext.Provider, { value: data },
     createElement(GroupSheet, { titleOf: (c) => data.titleOf(c) ?? c, initial: { members: ["weight", "runs"] }, available: [], onSave: async () => true, onClose: () => {}, ...props }))));
   const field = (label: string) => [...host.querySelectorAll("label")].find((l) => l.textContent === label)?.control as HTMLInputElement | undefined;
-  const type = (input: HTMLInputElement, text: string) => act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
   const submit = () => act(async () => void host.querySelector("form")!.requestSubmit());
 
-  it("lets a new group's unit be typed, and hands it to the save", async () => {
+  it("has no Unit field, and saves a new group with only its line names", async () => {
     const onSave = vi.fn(async () => true);
     sheet({ onSave, lineNames: lineNames() });
-    const unit = field("Unit");
-    expect(unit).toBeDefined();
-    type(unit!, "kg");
+    expect(field("Unit")).toBeUndefined();
     await submit();
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ memberIds: ["weight", "runs"] }), { lines: [], unit: "kg" });
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ memberIds: ["weight", "runs"] }), { lines: [] });
   });
 
   it("offers no rename fields without the names, and says where renaming lives when it can", () => {
@@ -135,10 +128,11 @@ describe("the group sheet's rename fields", () => {
     expect(host.querySelector("details")!.open).toBe(false);
   });
 
-  it("opens the stats when a member's line already has a name, and shows the group's saved unit", () => {
+  it("opens the stats when a member's line already has a name, and ignores a group's saved unit", () => {
     sheet({ initial: { group, members: group.memberIds }, lineNames: lineNames({ runs: { rows: { count: "Runs" } }, [`group:${G}`]: { unit: "kg" } }) });
     expect(host.querySelector("details")!.open).toBe(true);
-    expect(field("Unit")!.value).toBe("kg");
+    expect(field("Unit")).toBeUndefined();
+    expect(host.querySelector("small")!.textContent).toBe("lb latest weight");
   });
 
   it("says a failed save changed nothing, with Retry", async () => {

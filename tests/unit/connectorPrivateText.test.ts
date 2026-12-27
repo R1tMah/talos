@@ -18,6 +18,9 @@ const MARK = {
   label: "MARK-SEASON-LABEL",
   journal: "MARK-JOURNAL-ENTRY",
   letter: "MARK-FUTURE-LETTER",
+  // Private journals: what the columns hold once the mode is on.
+  sealed: "talos-private:v1:sealed:TUFSSy1TRUFMRUQ=",
+  sym: "talos-private:v1:sym:TUFSSy1TWU0=",
 };
 
 /** Columns a tool may select from a table that holds private text. Absent table: never read. */
@@ -35,6 +38,7 @@ const ACT = {
   chat: "33333333-3333-4333-8333-333333333333",
   season: "44444444-4444-4444-8444-444444444444",
   note: "55555555-5555-4555-8555-555555555555",
+  sealed: "66666666-6666-4666-8666-666666666666",
 };
 
 const JOURNAL_KINDS = ["journal", "personal", "custom", "content", "sysdesign", "aiassisted"];
@@ -49,17 +53,22 @@ function tables(): Record<string, Row[]> {
     seasons: [
       { id: "s-fall", name: "Fall 2099", plan: MARK.plan, starts_on: null, ends_on: null, position: 2, deleted_at: null },
       { id: "s-dated", name: "Dated 2099", plan: MARK.plan, starts_on: "2099-09-01", ends_on: "2099-09-30", position: 1, deleted_at: null },
+      { id: "s-private", name: "Private 2099", plan: MARK.sym, starts_on: "2099-08-01", ends_on: "2099-08-30", position: 0, deleted_at: null },
     ],
     season_notes: [
       { season_id: "s-fall", noted_on: "2099-09-03", label: MARK.label, body: MARK.update, position: 1, deleted_at: null },
       { season_id: "s-fall", noted_on: null, label: null, body: MARK.update, position: 2, deleted_at: null },
       { season_id: "s-fall", noted_on: "2099-09-20", label: "Review", body: MARK.update, position: 3, deleted_at: null },
+      { season_id: "s-private", noted_on: "2099-08-20", label: null, body: MARK.sym, position: 4, deleted_at: null },
     ],
     season_journals: [{ season_id: "s-fall", journal_id: "j1", note: MARK.update }],
     journals: [{ id: "j1", name: "Dreams", position: 1, deleted_at: null }],
-    notes: JOURNAL_KINDS.map((kind, i) => ({
-      id: `n${i}`, kind, journal_id: kind === "custom" ? "j1" : null, logical_date: "2099-09-30", body: MARK.journal, deleted_at: null, created_at: "2099-09-30T12:00:00Z",
-    })),
+    notes: [
+      ...JOURNAL_KINDS.map((kind, i) => ({
+        id: `n${i}`, kind, journal_id: kind === "custom" ? "j1" : null, logical_date: "2099-09-30", body: MARK.journal, deleted_at: null, created_at: "2099-09-30T12:00:00Z",
+      })),
+      { id: "n-sealed", kind: "personal", journal_id: null, logical_date: "2099-09-30", title: MARK.sym, body: MARK.sealed, deleted_at: null, created_at: "2099-09-30T12:00:00Z" },
+    ],
     future_letters: [{ id: "l1", body: MARK.letter, deliver_at: "2099-09-01", opened_at: null }],
     future_letter_ids: [{ id: "l1" }],
     applications: [{ id: "a1", company: "Acme", position: "SWE", applied_date: "2099-09-01", status: "Applied", deleted_at: null }],
@@ -68,6 +77,7 @@ function tables(): Record<string, Row[]> {
       journalAction(ACT.journal, "journal", "mcp:add_journal_entry", 10),
       journalAction(ACT.custom, "custom", "mcp:write_journal_entry", 11),
       journalAction(ACT.chat, "personal", "chat", 12),
+      { ...journalAction(ACT.sealed, "personal", "mcp:add_journal_entry", 15), after: { kind: "personal", body: MARK.sealed, logical_date: "2099-09-30" } },
       { id: ACT.season, table_name: "seasons", tool: "chat", row_id: "s-fall", created_at: "2099-09-30T13:00:00Z", before: null, after: { plan: MARK.plan }, undone_at: null },
       { id: ACT.note, table_name: "season_notes", tool: "chat", row_id: "sn", created_at: "2099-09-30T14:00:00Z", before: null, after: { body: MARK.update }, undone_at: null },
     ],

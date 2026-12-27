@@ -267,7 +267,11 @@ describe("EOD: Save EOD with tab entries", () => {
   });
 
   it("with journals too: saves them in one transaction, then the tab entries", async () => {
-    const db = { rpc: async () => ({ data: { status: "saved", saved: [{ table: "notes", row: { kind: "journal", body: "shipped" }, action_id: "a1" }] }, error: null }) } as unknown as Db;
+    const db = {
+      rpc: async (fn: string) => fn === "private_journal_public_key"
+        ? { data: null, error: null }
+        : { data: { status: "saved", saved: [{ table: "notes", row: { kind: "journal", body: "shipped" }, action_id: "a1" }] }, error: null },
+    } as unknown as Db;
     const out = await TOOLS.save_eod.commit({ date: "2026-11-13", notes: [{ kind: "journal", body: "shipped" }], entries: [entry] }, db);
     expect(out).toMatchObject({ status: "saved", label: "Work journal: shipped", actionId: "a1", then: [entry] });
   });

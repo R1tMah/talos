@@ -11,6 +11,8 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { CONNECTOR_TOOLS } from "./registry";
+import { hasPrivateJournals } from "@/lib/privateJournals/hasPrivateJournals";
+import { scrubEnvelopes } from "@/lib/privateJournals/scrubEnvelopes";
 import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
 
 /** Shorter than this and the env var counts as unset: the token is the only thing guarding the data. */
@@ -35,8 +37,9 @@ export function hasToken(req: Request): boolean {
   return timingSafeEqual(digest(sent), digest(secret));
 }
 
-/** What a tool call returns to Claude: the outcome as JSON, both as text and as structured content. */
-function result(outcome: Record<string, unknown>, isError = false): CallToolResult {
+/** What a tool call returns to Claude: the outcome as JSON, both as text and as structured content. Encrypted text never goes. */
+function result(raw: Record<string, unknown>, isError = false): CallToolResult {
+  const outcome = scrubEnvelopes(raw);
   return { content: [{ type: "text", text: JSON.stringify(outcome) }], structuredContent: outcome, isError };
 }
 
@@ -72,7 +75,7 @@ export function mcpServer(db: ConnectorDb, tools: ConnectorTool[], now: () => Da
     try {
       const args = req.params.arguments ?? {};
       const outcome = await tool.run(db, args, { now: now() });
-      await recordSourceText(db, outcome, args.source_text);
+      if (!(tool.writesJournal && await hasPrivateJournals(db))) await recordSourceText(db, outcome, args.source_text);
       return result(outcome);
     } catch (e) {
       // A database failure: code couldn't decide, so the model must not say it was saved.

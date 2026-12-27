@@ -22,14 +22,16 @@ letters are the ones to use.
   `20261225180100`. (?) Whether more 9G waves are planned.
 
 - **Private journals** ("Keep my Seasons and journals private": optional end-to-end
-  encryption of journal entries and Season text, passkeys only, recovery key shown with Copy
-  and Save, unlock once per device; Future letters and turning it off come later). The screens
-  are on `prestaging`: the switch on onboarding's Seasons intro (on by default), Settings >
-  Private journals, and "Locked: unlock to read" on entries. Until the core lands, every device
-  reads as unsupported, so the switch is hidden and the Settings row says "Not on this device".
-  Walk them on 3100 with the dev-only `?fakePrivate=off|locked|unlocked|unsupported|off-cancel`.
-  Building: `private-journals-core` (keys, encryption, migration with new tables only).
-  **Don't promote the screens without the core.**
+  encryption of journal entries, their titles and Season text; passkeys with PRF only; recovery
+  key with Copy and Save, viewable again in Settings; unlock once per device). Screens and core
+  are both on `prestaging`, **with a migration** (`20261226093713_private_journals.sql`: two new
+  key tables and a guard trigger on notes, seasons and season_notes that refuses readable text
+  only for accounts with the mode on). So it can't run on 3100 or any local port: try it on
+  staging after a promote. 3100 still walks the screens with the dev-only
+  `?fakePrivate=off|locked|unlocked|unsupported|off-cancel`. Open questions for the owner
+  (`.builder/progress.md` on branch `private-journals-core`): readable copies the server still
+  keeps after turning it on (Undo history, soft-deleted rows, Chat's message log); Undo right
+  after turning it on refuses the re-saves. Not built yet: Future letters, turning it off.
 
 ## Next (proposed order)
 

@@ -267,8 +267,10 @@ function SeasonCard({ s, current, journalProps, onEdit, onEditSeason }: {
 }) {
   const isLocked = useIsTextLocked();
   const unlockFirst = useUnlockFirst();
-  // Renaming saves the plan with the name, so even the name and dates wait for an unlock.
-  const editSeason = () => void unlockFirst(() => onEditSeason(s));
+  // Renaming saves the plan with the name, so even the name and dates wait for an unlock. This `s`
+  // is still the locked copy after unlocking (its plan is ""), so the editor only opens on the
+  // next tap, once the reload has the real plan: opening it now would save over the plan.
+  const editSeason = () => void unlockFirst(() => !s.planLocked && onEditSeason(s));
   const range = seasonRange(s.startsOn, s.endsOn);
   const updates = s.notes.filter((n) => n.label !== REVIEW_LABEL);
   const reviews = s.notes.filter((n) => n.label === REVIEW_LABEL);
@@ -299,7 +301,7 @@ function SeasonCard({ s, current, journalProps, onEdit, onEditSeason }: {
       </button>
       <SeasonJournalEntries season={s} current={Boolean(current)} {...journalProps} onEditDates={editSeason} />
       <h3 className="label season-part">Plan</h3>
-      {isLocked(s) || isLocked(s.plan) ? (
+      {s.planLocked || isLocked(s) || isLocked(s.plan) ? (
         <div className="season-text"><LockedNotice /></div>
       ) : (
         <button type="button" className="season-text" onClick={() => onEdit({ kind: "plan", season: s, text: s.plan })}>

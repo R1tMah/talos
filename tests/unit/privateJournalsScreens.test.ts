@@ -259,6 +259,16 @@ describe("locked Season text", () => {
     expect(container.textContent).not.toContain("No plan written");
   });
 
+  it("reads the core's planLocked, and doesn't open the editor on the locked copy right after unlocking", async () => {
+    state.seasons = [{ ...season(""), planLocked: true, notes: [] }];
+    const { value, calls } = fake("locked");
+    await mount(value, createElement(LongTermScreen));
+    expect(container.querySelectorAll(".locked-notice")).toHaveLength(1);
+    await tap(container.querySelector('button[aria-label="Edit Spring: name and dates"]')!);
+    expect(calls.unlock).toHaveLength(1);
+    expect(document.querySelector('input[value="Spring"]')).toBeNull();
+  });
+
   it("asks to unlock before writing an update, and opens nothing when it doesn't", async () => {
     state.seasons = [season("My plan")];
     const { value, calls } = fake("locked", { unlock: false });

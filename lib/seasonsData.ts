@@ -7,14 +7,26 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Json } from "./database.types";
 import { announceWrite, useDataChanged } from "./undo";
+import { privateOpener } from "./privateJournals/privateOpener";
+import { sealForDevice } from "./privateJournals/sealForDevice";
+import { unlessLocked } from "./privateJournals/unlessLocked";
 
-export interface SeasonNote { id: string; date: string | null; label: string | null; body: string }
+export interface SeasonNote {
+  id: string;
+  date: string | null;
+  label: string | null;
+  body: string;
+  /** Private, and this device hasn't unlocked: body is empty, never the encrypted text. */
+  locked?: boolean;
+}
 /** A season. The newest (highest position) is the current one; its dates are optional and only shown. */
 export interface Season {
   id: string;
   position: number;
   name: string;
   plan: string;
+  /** Private, and this device hasn't unlocked: plan is empty, never the encrypted text. */
+  planLocked?: boolean;
   /** YYYY-MM-DD, or null when not set. */
   startsOn: string | null;
   endsOn: string | null;
@@ -32,11 +44,14 @@ export async function loadSeasons(): Promise<Season[] | null> {
     db.from("season_notes").select("id, season_id, noted_on, label, body, position").is("deleted_at", null).order("position"),
   ]);
   if (s.error || n.error) return null;
-  return s.data.map(({ starts_on, ends_on, ...x }) => ({
-    ...x,
-    startsOn: starts_on,
-    endsOn: ends_on,
-    notes: n.data.filter((m) => m.season_id === x.id).map((m) => ({ id: m.id, date: m.noted_on, label: m.label, body: m.body })),
+  const open = await privateOpener();
+  return Promise.all(s.data.map(async ({ starts_on, ends_on, plan, ...x }) => {
+    const p = await open(plan);
+    const notes = await Promise.all(n.data.filter((m) => m.season_id === x.id).map(async (m) => {
+      const b = await open(m.body);
+      return { id: m.id, date: m.noted_on, label: m.label, body: b.text ?? "", ...(b.locked ? { locked: true } : {}) };
+    }));
+    return { ...x, plan: p.text ?? "", ...(p.locked ? { planLocked: true } : {}), startsOn: starts_on, endsOn: ends_on, notes };
   }));
 }
 
@@ -68,19 +83,20 @@ function parse(table: string, res: { data: Json | null; error: unknown }): Write
 
 const orNull = (v: string | null) => v as string; // the functions take null; generated arg types don't say so
 
+/** A season's plan and its updates are encrypted on this device first with private journals on; a locked device sends nothing ("failed"). */
 export const seasonsApi = {
   /** Starts a new season, which becomes the current one. */
-  add: async (name: string, plan: string, startsOn: string | null, endsOn: string | null) =>
-    parse("seasons", await createClient().rpc("add_season", { p_name: name, p_plan: plan, p_starts: orNull(startsOn), p_ends: orNull(endsOn) })),
+  add: (name: string, plan: string, startsOn: string | null, endsOn: string | null) => unlessLocked(async () =>
+    parse("seasons", await createClient().rpc("add_season", { p_name: name, p_plan: await sealForDevice(plan), p_starts: orNull(startsOn), p_ends: orNull(endsOn) }))),
   setDates: async (id: string, startsOn: string | null, endsOn: string | null) =>
     parse("seasons", await createClient().rpc("set_season_dates", { p_id: id, p_starts: orNull(startsOn), p_ends: orNull(endsOn) })),
-  update: async (id: string, name: string, plan: string) =>
-    parse("seasons", await createClient().rpc("update_season", { p_id: id, p_name: name, p_plan: plan })),
+  update: (id: string, name: string, plan: string) => unlessLocked(async () =>
+    parse("seasons", await createClient().rpc("update_season", { p_id: id, p_name: name, p_plan: await sealForDevice(plan) }))),
   remove: async (id: string) => parse("seasons", await createClient().rpc("delete_season", { p_id: id })),
   /** `label` is a heading shown beside the date ("Review"); null for a plain update. */
-  addNote: async (seasonId: string, date: string, body: string, label: string | null = null) =>
-    parse("season_notes", await createClient().rpc("add_season_note", { p_season_id: seasonId, p_date: date, p_label: orNull(label), p_body: body })),
-  updateNote: async (n: SeasonNote, body: string) =>
-    parse("season_notes", await createClient().rpc("update_season_note", { p_id: n.id, p_date: orNull(n.date), p_label: orNull(n.label), p_body: body })),
+  addNote: (seasonId: string, date: string, body: string, label: string | null = null) => unlessLocked(async () =>
+    parse("season_notes", await createClient().rpc("add_season_note", { p_season_id: seasonId, p_date: date, p_label: orNull(label), p_body: await sealForDevice(body) }))),
+  updateNote: (n: SeasonNote, body: string) => unlessLocked(async () =>
+    parse("season_notes", await createClient().rpc("update_season_note", { p_id: n.id, p_date: orNull(n.date), p_label: orNull(n.label), p_body: await sealForDevice(body) }))),
   removeNote: async (id: string) => parse("season_notes", await createClient().rpc("delete_season_note", { p_id: id })),
 };

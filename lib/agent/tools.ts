@@ -27,6 +27,7 @@ import { findCustomJournal, matchCustomJournalPrefix, type CustomJournal } from 
 import { mealSpend, type LinkedSpend } from "@/lib/savedSpendLinks";
 import { normalizeCapture } from "@/lib/capture/normalizeCapture";
 import { readCaptureDuplicates } from "@/lib/capture/readCaptureDuplicates";
+import { sealForUser } from "@/lib/privateJournals/sealForUser";
 
 export type Db = SupabaseClient<Database>;
 
@@ -299,10 +300,14 @@ export const saveNewFood = (
 // ---- Notes and reminders writes ----------------------------------------------------------
 // Shared with the Claude connector (lib/connector/notes.ts, reminders.ts). The text is saved as given.
 
-/** A note of one kind (content, journal, personal, talos, or custom with journalId). */
-export const saveNote = (db: Db, a: { kind: unknown; date: unknown; body: unknown; journalId?: string | null }, tool: string) =>
+/**
+ * A note of one kind (content, journal, personal, talos, or custom with journalId). A journal
+ * entry is sealed to the user's public key when they have private journals on (sealForUser).
+ * Throws when it can't tell whether to seal.
+ */
+export const saveNote = async (db: Db, a: { kind: unknown; date: unknown; body: unknown; journalId?: string | null }, tool: string) =>
   rpc(db, "add_note", {
-    p_kind: a.kind, p_date: a.date, p_body: a.body, p_tool: tool,
+    p_kind: a.kind, p_date: a.date, p_body: typeof a.body === "string" ? await sealForUser(db, a.kind, a.body) : a.body, p_tool: tool,
     ...(a.journalId ? { p_journal_id: a.journalId } : {}),
   });
 
@@ -600,8 +605,9 @@ const NOTE_LABEL: Record<string, string> = { journal: "Work journal", personal: 
 const clip = (s: string) => (s.length > 60 ? `${s.slice(0, 60)}…` : s);
 type EodSaved = { status?: string; saved?: { table: string; row: Record<string, unknown>; action_id: string | null }[] };
 
-const eodLabel = (x: NonNullable<EodSaved["saved"]>[number]) => {
-  if (x.table === "notes") return `${NOTE_LABEL[String(x.row.kind)] ?? "Note"}: ${clip(String(x.row.body))}`;
+/** `typed`: each sealed journal body to the words the owner typed, so a card never shows the envelope. */
+const eodLabel = (x: NonNullable<EodSaved["saved"]>[number], typed: ReadonlyMap<string, string>) => {
+  if (x.table === "notes") return `${NOTE_LABEL[String(x.row.kind)] ?? "Note"}: ${clip(typed.get(String(x.row.body)) ?? String(x.row.body))}`;
   if (x.table === "reminders") return `Done: ${clip(String(x.row.body))}`;
   if (x.table === "eod_answers") return `${clip(String(x.row.prompt))}: ${clip(String(x.row.body))}`;
   return `Spent $${num(x.row.amount).toFixed(2)}, ${String(x.row.what)} (${String(x.row.category)})`;
@@ -627,12 +633,19 @@ const saveEod: ToolDef = {
       if (!then.length) return { status: "failed", detail: "Nothing to save: no entries and no reminders ticked." };
       return { status: "saved", label: `End of day: ${then.length} ${then.length === 1 ? "entry" : "entries"}`, actionId: null, then };
     }
+    const typed = new Map<string, string>();
+    const notes = await Promise.all(((r.notes ?? []) as { kind: unknown; body: unknown }[]).map(async (n) => {
+      if (typeof n.body !== "string") return n;
+      const body = await sealForUser(db, n.kind, n.body);
+      typed.set(body, n.body);
+      return { ...n, body };
+    }));
     const out = (await rpc(db, "save_eod", {
-      p_date: r.date, p_notes: r.notes ?? [], p_spending: r.spending ?? [], p_done: r.done ?? [], p_answers: r.answers ?? [], p_tool: "eod",
+      p_date: r.date, p_notes: notes, p_spending: r.spending ?? [], p_done: r.done ?? [], p_answers: r.answers ?? [], p_tool: "eod",
     })) as EodSaved | null;
     if (out?.status === "empty") return { status: "failed", detail: "Nothing to save: no entries and no reminders ticked." };
     if (out?.status !== "saved" || !out.saved?.length) return { status: "failed", detail: "Nothing was saved. Try again." };
-    const cards = out.saved.map((x) => ({ label: eodLabel(x), actionId: x.action_id ?? null }));
+    const cards = out.saved.map((x) => ({ label: eodLabel(x, typed), actionId: x.action_id ?? null }));
     return { status: "saved", label: cards[0].label, actionId: cards[0].actionId, also: cards.slice(1), ...(then.length ? { then } : {}) };
   },
 };

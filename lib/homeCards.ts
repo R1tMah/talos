@@ -4,6 +4,8 @@
 // Archiving still decides whether a tab's rows can show at all. Pure: no React, no Supabase.
 
 import { JOURNAL_ROWS } from "./journalRows";
+import { inheritPrepPicks } from "./prep/inheritPrepPicks";
+import { prepToolRows } from "./prep/prepToolRows";
 
 export interface CardRowDef {
   key: string;
@@ -63,28 +65,13 @@ export const HOME_CARDS = [
     { key: "assessmentsMonth", label: "Assessments taken this month", on: false },
     { key: "canceledMonth", label: "Canceled this month", on: false },
   ] },
+  // Preparation's own rows, then a section's (LeetCode, the mocks: `<tool>.<key>`), each shown
+  // only while that tool is on. A section's rows default to what its old card showed.
   { key: "prep", title: "Preparation", rows: [
     { key: "week", label: "Preparation entries this week", on: false, headline: true },
     { key: "minutesWeek", label: "Time logged this week", on: true },
     { key: "month", label: "Preparation entries this month", on: true },
-  ] },
-  { key: "leetcode", title: "LeetCode", rows: [
-    { key: "week", label: "Problems this week", on: false, headline: true },
-    { key: "days", label: "Days this week", on: true },
-    { key: "redo", label: "Redo queue", on: true },
-  ] },
-  { key: "sysdesign", title: "System Design", rows: [
-    { key: "mocks", label: "Mocks", on: false, headline: true },
-    { key: "last", label: "Last mock", on: true },
-  ] },
-  { key: "aiassisted", title: "AI-Assisted", rows: [
-    { key: "mocks", label: "Mocks", on: false, headline: true },
-    { key: "last", label: "Last mock", on: true },
-  ] },
-  { key: "behavioral", title: "Behavioral", rows: [
-    { key: "score", label: "Last graded score", on: false, headline: true },
-    { key: "mocks", label: "Mocks", on: true },
-    { key: "last", label: "Last mock", on: true },
+    ...prepToolRows,
   ] },
   { key: "personal", title: "Journals", rows: JOURNAL_ROWS },
   { key: "learning", title: "Learning", rows: [
@@ -182,9 +169,11 @@ export function cleanPick(card: string, keys: string[]): string[] {
 /**
  * Picks made on the old Recruiting card carry to the cards that came from it: its Applications
  * by status row to Applications, its OA and recruiter rows to Callbacks. A card the user already
- * customized keeps its own picks, and a card nobody touched stays untouched.
+ * customized keeps its own picks, and a card nobody touched stays untouched. LeetCode's and the
+ * mocks' picks carry to Preparation the same way (lib/prep/inheritPrepPicks.ts).
  */
-export function inheritLegacyPicks(config: CardConfig | null): CardConfig | null {
+export function inheritLegacyPicks(saved: CardConfig | null): CardConfig | null {
+  const config = inheritPrepPicks(saved);
   const old = config?.recruiting;
   if (!config || !old) return config;
   return {

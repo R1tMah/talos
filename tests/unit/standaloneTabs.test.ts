@@ -39,8 +39,8 @@ describe("pages", () => {
     expect(ids.filter((id) => id.startsWith("group:") || id.startsWith("journal:") || id.startsWith("@"))).toEqual([]);
   });
 
-  it("the owner has the 19 trackers the split made (Work and Content are categories in Journals now, and Personal is the one Journals card), plus Resume (Documents inside it), Runs, Preparation, Contacts, Chess, Learning and Long-Term Reminders", () => {
-    expect(GROUPABLE_CARDS).toHaveLength(26);
+  it("the owner has the 19 trackers the split made (Work and Content are categories in Journals now, and Personal is the one Journals card), plus Resume (Documents inside it), Runs, Preparation, Contacts, Chess, Learning and Long-Term Reminders, less LeetCode and the three mocks (sections of Preparation now)", () => {
+    expect(GROUPABLE_CARDS).toHaveLength(22);
   });
 
   // Personal and Journals were two cards, and Home showed both: a saved order or group names a card

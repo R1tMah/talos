@@ -5,9 +5,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
-import { cleanPick, type CardConfig } from "./homeCards";
+import type { CardConfig } from "./homeCards";
 import { lastKnown } from "./lastKnown";
 import { useLastKnownRead } from "./useLastKnownRead";
+import { withCardPicks } from "./withCardPicks";
 
 /**
  * With `cached`, the picks start from the last known ones (lib/lastKnown.ts), for Home to draw at
@@ -32,9 +33,7 @@ export function useHomeCards({ cached = false }: { cached?: boolean } = {}) {
   /** Saves one card's rows; `null` puts it back to its defaults. */
   const save = useCallback(async (card: string, keys: string[] | null) => {
     const before = config ?? {};
-    const next: CardConfig = { ...before };
-    if (keys) next[card] = cleanPick(card, keys);
-    else delete next[card];
+    const next = withCardPicks(before, card, keys);
     store.set(next);
     setSaveFailed(false);
     const { error } = await createClient().from("home_cards").update({ rows: next as never, updated_at: new Date().toISOString() }).eq("id", 1);

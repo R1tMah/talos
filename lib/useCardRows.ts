@@ -109,24 +109,29 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
           { key: "count", label: "Runs this wk", value: runs ? runs.week : "–" },
           { key: "last", label: "Last", value: runs?.last ? `${runs.last.miles} mi, ${fmtDay(runs.last.date)}` : "–" },
         ];
-  const leetcodeRows: KeyedRow<ReactNode>[] = [
-          { key: "week", label: "This wk", value: stats ? stats.leetcode.week : pending, unit: stats ? plural(stats.leetcode.week, "problem", "problems") : undefined },
-          { key: "days", label: "Days this wk", value: stats ? stats.leetcode.days : "–" },
-          { key: "redo", label: "Redo queue", value: stats ? stats.leetcode.redo : "–" },
-        ];
-  const sysdesignRows: KeyedRow<ReactNode>[] = [
-          { key: "mocks", label: "Mocks", value: stats ? stats.notes.sysdesign.n : pending },
-          { key: "last", label: "Last", value: lastDay(stats?.notes.sysdesign.last) },
-        ];
-  const aiassistedRows: KeyedRow<ReactNode>[] = [
-          { key: "mocks", label: "Mocks", value: stats ? stats.notes.aiassisted.n : pending },
-          { key: "last", label: "Last", value: lastDay(stats?.notes.aiassisted.last) },
-        ];
-  const behavioralRows: KeyedRow<ReactNode>[] = [
-          { key: "score", label: "Last score", value: mocks.rows ? (graded ? graded.avg! : "–") : mocks.failed ? "Failed" : "–", unit: graded ? "/10" : undefined },
-          { key: "mocks", label: "Mocks", value: mocks.rows ? mocks.rows.length : "–" },
-          { key: "last", label: "Last", value: mocks.rows?.[0] ? fmtDay(mocks.rows[0].created.slice(0, 10)) : "–" },
-        ];
+  // Preparation's sections, each only while its tool is on (lib/prep/PREP_TOOL_CARDS.ts names the rows).
+  const prepToolRows: KeyedRow<ReactNode>[] = [
+    ...(shown("leetcode") ? [
+      { key: "leetcode.week", label: "LeetCode this wk", value: stats ? stats.leetcode.week : pending, unit: stats ? plural(stats.leetcode.week, "problem", "problems") : undefined },
+      { key: "leetcode.days", label: "LeetCode days this wk", value: stats ? stats.leetcode.days : "–" },
+      { key: "leetcode.redo", label: "LeetCode redo queue", value: stats ? stats.leetcode.redo : "–" },
+    ] : []),
+    ...(shown("sysdesign") ? [
+      { key: "sysdesign.mocks", label: "System design mocks", value: stats ? stats.notes.sysdesign.n : pending },
+      { key: "sysdesign.last", label: "Last system design mock", value: lastDay(stats?.notes.sysdesign.last) },
+      { key: "sysdesign.week", label: "System design mocks this wk", value: stats ? stats.notes.sysdesign.week : "–" },
+    ] : []),
+    ...(shown("aiassisted") ? [
+      { key: "aiassisted.mocks", label: "AI-assisted mocks", value: stats ? stats.notes.aiassisted.n : pending },
+      { key: "aiassisted.last", label: "Last AI-assisted mock", value: lastDay(stats?.notes.aiassisted.last) },
+      { key: "aiassisted.week", label: "AI-assisted mocks this wk", value: stats ? stats.notes.aiassisted.week : "–" },
+    ] : []),
+    ...(shown("behavioral") ? [
+      { key: "behavioral.score", label: "Last behavioral score", value: mocks.rows ? (graded ? graded.avg! : "–") : mocks.failed ? "Failed" : "–", unit: graded ? "/10" : undefined },
+      { key: "behavioral.mocks", label: "Behavioral mocks", value: mocks.rows ? mocks.rows.length : "–" },
+      { key: "behavioral.last", label: "Last behavioral mock", value: mocks.rows?.[0] ? fmtDay(mocks.rows[0].created.slice(0, 10)) : "–" },
+    ] : []),
+  ];
   const journalStatRows = (s: { n: number; week: number; last: string | null } | undefined, name: string): KeyedRow<ReactNode>[] => [
           { key: "count", label: `${name} entries`, value: stats ? (s?.n ?? 0) : pending },
           { key: "week", label: `${name} entries this week`, value: stats ? (s?.week ?? 0) : "–" },
@@ -161,8 +166,8 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
   /** A card's rows as its screen builds them, by card id. */
   const rowsByCard: Record<string, KeyedRow<ReactNode>[]> = {
     weight: weightRows, lifts: liftsRows, nutrition: nutritionRows, meals: mealsRows, foods: foodsRows, runs: runsRows,
-    applications: recruiting.applications, callbacks: recruiting.callbacks, leetcode: leetcodeRows, sysdesign: sysdesignRows, aiassisted: aiassistedRows,
-    behavioral: behavioralRows, prep: recruiting.prep, contacts: [], resume: [], personal: personalRows,
+    applications: recruiting.applications, callbacks: recruiting.callbacks,
+    prep: [...(shown("prep") ? recruiting.prep : []), ...prepToolRows], contacts: [], resume: [], personal: personalRows,
     experiences: experiencesRows, "experiences-done": experiencesDoneRows, chess: chessRows, learning: learningRows, reminders: remindersRows,
     letters: lettersRows, "letters-opened": lettersOpenedRows, portfolio: portfolioRows, "portfolio-timeline": portfolioTimelineRows,
     "portfolio-experience": portfolioExperienceRows,

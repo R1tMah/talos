@@ -192,7 +192,9 @@ describe("the cards' rows", () => {
 
   it("build every row the registry names, and only those", () => {
     for (const card of ["applications", "callbacks", "prep"] as const) {
-      expect(new Set(rows[card].map((r) => r.key)), card).toEqual(new Set(cardDef(card)!.rows.map((r) => r.key)));
+      // Preparation's section rows (`<tool>.<key>`) come from lib/useCardRows.ts, not from here.
+      const own = cardDef(card)!.rows.map((r) => r.key).filter((k) => !k.includes("."));
+      expect(new Set(rows[card].map((r) => r.key)), card).toEqual(new Set(own));
     }
   });
 

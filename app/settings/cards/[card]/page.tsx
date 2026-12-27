@@ -4,7 +4,9 @@ import { useParams } from "next/navigation";
 import { StatCard } from "@/components/StatCard";
 import { StatsPicker } from "@/components/StatsPicker";
 import { ScreenHeader } from "@/components/ui";
-import { shownRows } from "@/lib/homeCards";
+import { useArchivedTabs } from "@/lib/archivedTabs";
+import { inheritLegacyPicks, shownRows } from "@/lib/homeCards";
+import { cardRowsOffered } from "@/lib/prep/cardRowsOffered";
 import { useHomeCards } from "@/lib/homeCardsData";
 import { useIsOwner } from "@/lib/useIsOwner";
 import { visibleHomeCards } from "@/lib/visibleHomeCards";
@@ -15,8 +17,11 @@ import { visibleHomeCards } from "@/lib/visibleHomeCards";
  */
 export default function HomeCardPage() {
   const { card } = useParams<{ card: string }>();
-  const def = visibleHomeCards(useIsOwner()).find((c) => c.key === card);
-  const { config, failed, save } = useHomeCards();
+  const owner = useIsOwner();
+  const def = visibleHomeCards(owner).find((c) => c.key === card);
+  const { config: saved, failed, save } = useHomeCards();
+  const { archived } = useArchivedTabs();
+  const config = inheritLegacyPicks(saved);
 
   if (!def) {
     return (
@@ -27,7 +32,8 @@ export default function HomeCardPage() {
     );
   }
 
-  const on = [...shownRows(def.key, config)];
+  const stats = cardRowsOffered(def.key, archived, owner);
+  const on = [...shownRows(def.key, config)].filter((k) => stats.some((r) => r.key === k));
   const picked = config?.[def.key];
 
   return (
@@ -39,16 +45,16 @@ export default function HomeCardPage() {
         <StatCard
           title={def.title}
           value="–"
-          rows={on.flatMap((k) => def.rows.filter((r) => r.key === k)).map((r) => ({ label: r.label, value: "" }))}
+          rows={on.flatMap((k) => stats.filter((r) => r.key === k)).map((r) => ({ label: r.label, value: "" }))}
         />
       </div>
 
       <span className="label group-title">Rows</span>
       <div className="card pad">
         <StatsPicker
-          options={[{ card: def.key, title: def.title, stats: def.rows }]}
+          options={[{ card: def.key, title: def.title, stats }]}
           value={picked ? picked.map((key) => ({ card: def.key, key })) : null}
-          defaults={def.rows.filter((r) => r.on).map((r) => ({ card: def.key, key: r.key }))}
+          defaults={stats.filter((r) => r.on).map((r) => ({ card: def.key, key: r.key }))}
           onChange={(next) => void save(def.key, next ? next.map((s) => s.key) : null)}
           disabled={!config} />
       </div>

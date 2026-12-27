@@ -23,5 +23,7 @@ export function exampleOf(card: string, reads: ReturnType<typeof useCardRows>, t
       row.label = reads.rowsByCard?.[card]?.find((actual) => actual.key === row.key)?.label ?? row.label;
     }
   }
-  return { value: ex.value, unit: ex.unit, rows };
+  // Preparation's sections show only while their tool is on, and its own rows only while it is.
+  const real = key === "prep" ? new Set(reads.rowsByCard?.prep?.map((r) => r.key)) : null;
+  return { value: ex.value, unit: ex.unit, rows: real ? rows.filter((r) => real.has(r.key)) : rows };
 }

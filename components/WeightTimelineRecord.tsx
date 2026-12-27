@@ -46,7 +46,7 @@ export function WeightTimelineRecord({ record: r, on }: { record: TimelineRecord
   if (r.kind === "note") {
     return (
       <li className="weight-rec weight-rec-note">
-        <div className="weight-rec-main" role="presentation">
+        <div className="weight-rec-main">
           {day}
           <span className="weight-rec-kind">Note</span>
         </div>

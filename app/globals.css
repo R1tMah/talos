@@ -294,12 +294,11 @@ a {
   overflow-wrap: normal;
 }
 
-/* Home's Once in a while and Hidden trackers headers match Weight's section headings (the
-   owner's choice); everything else on Home keeps its own look. */
+/* Home's section headers (Reminders, To apply, Once in a while, Hidden trackers): bold white,
+   Weight's heading size without its pink bar (the owner's choice). Card titles keep their look. */
+.home-screen .reminders-head > .label,
 .home-screen .once-acc > summary > .label,
 .home-screen .hidden-trackers-acc > summary > .label {
-  padding-left: var(--s-2);
-  border-left: 3px solid var(--accent);
   font-size: var(--t-lg);
   font-weight: 700;
   line-height: 1.2;

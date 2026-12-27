@@ -3,15 +3,8 @@
 import { fmtRange } from "@/lib/breaks";
 import { fmtDay, fmtDow } from "@/lib/date";
 import type { Break, WeightEntry } from "@/lib/types";
+import { weekRange } from "@/lib/weekRange";
 import type { LogItem, WeekLine, WeightNote } from "@/lib/weightLog";
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** "Aug 24–30" or "Sep 28–Oct 4". */
-function weekRange(start: string, end: string) {
-  const [, sm] = start.split("-").map(Number);
-  const [, em, ed] = end.split("-").map(Number);
-  return sm === em ? `${fmtDay(start)}–${ed}` : `${fmtDay(start)}–${MONTHS[em - 1]} ${ed}`;
-}
 
 const row: React.CSSProperties = { display: "flex", alignItems: "baseline", gap: 12, width: "100%", textAlign: "left", padding: "8px 0" };
 const text: React.CSSProperties = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" };
@@ -49,16 +42,15 @@ function Aside({ line, on }: { line: Exclude<WeekLine, { kind: "day" }>; on: Han
 }
 
 /**
- * The weight history the way the owner's notes keep it, shown newest first: one block
- * per week with its weigh-ins and average, phases and trips where they happened.
- * `items` arrive oldest first (that's how weeks are numbered); this flips them.
- * Numbers and the owner's own words only.
+ * The weight history the way the owner's notes keep it: one block per week with its
+ * weigh-ins and average, phases and trips where they happened. `items` arrive in display
+ * order (orderWeightLog). Numbers and the owner's own words only.
  */
 export function WeightLog({ items, ...on }: { items: LogItem[] } & Handlers) {
   if (!items.length) return <div className="card"><div className="empty">No weigh-ins yet.</div></div>;
   return (
     <div style={{ display: "grid", gap: "var(--s-3)" }}>
-      {[...items].reverse().map((item) => {
+      {items.map((item) => {
         if (item.kind === "phase") {
           const p = item.phase;
           return (
@@ -89,15 +81,18 @@ export function WeightLog({ items, ...on }: { items: LogItem[] } & Handlers) {
           );
         }
         return (
-          <section key={item.id} className="card pad" aria-label={`Week ${item.number}`}>
+          <section key={item.id} className="card pad" aria-label={`Week of ${weekRange(item.start, item.end)}`}>
+            {/* The date range leads; the number counts logged weeks, as the owner's notes do. */}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-              <span className="label">Week {item.number}</span>
-              <span className="faint num" style={{ fontSize: "var(--t-sm)" }}>
+              <span className="num" style={{ fontWeight: 600, fontSize: "var(--t-sm)" }}>
                 {weekRange(item.start, item.end)}
+              </span>
+              <span className="faint num" style={{ fontSize: "var(--t-2xs)" }} title="Counts only the weeks you weighed in">
+                Week {item.number}
               </span>
             </div>
             <div style={{ marginTop: 4 }}>
-              {[...item.lines].reverse().map((l) =>
+              {item.lines.map((l) =>
                 l.kind === "day" ? (
                   <button key={l.entry.id} type="button" style={row} onClick={() => on.onDay(l.entry)}>
                     <span className="faint num" style={{ flex: "none", width: 64, fontSize: "var(--t-sm)" }}>

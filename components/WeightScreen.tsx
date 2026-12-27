@@ -15,12 +15,17 @@ import { IconPlus } from "@/components/Icons";
 import { WeightChart } from "@/components/WeightChart";
 import { WeightLog } from "@/components/WeightLog";
 import { WeightNotesImport } from "@/components/WeightNotesImport";
-import { breakEnd, fmtRange, overlaps } from "@/lib/breaks";
-import { addDays, fmtDay, fmtDow, logicalToday, weekStart } from "@/lib/date";
+import { fmtRange, overlaps } from "@/lib/breaks";
+import { addDays, fmtDay, fmtDow, logicalToday } from "@/lib/date";
+import { orderWeightLog } from "@/lib/orderWeightLog";
 import type { Break, WeightEntry } from "@/lib/types";
 import { notesApi } from "@/lib/notesData";
+import { weekRange } from "@/lib/weekRange";
 import { useWeightData, weightApi, weightLogOf, type WriteResult } from "@/lib/weightData";
+import { weightDailyItems } from "@/lib/weightDailyItems";
 import type { WeightNote } from "@/lib/weightLog";
+import { weightSummary, type WeekSummary } from "@/lib/weightSummary";
+import { WEIGHT_VIEWS, type WeightOrder, type WeightView } from "@/lib/weightViews";
 
 const FIELDS: Field[] = [
   { name: "lb", label: "Weight (lb)", type: "number", full: true },
@@ -50,6 +55,16 @@ function BreakTag({ b }: { b: Break }) {
   );
 }
 
+/** An average with the dates and the real number of days behind it. */
+function weekItem(label: string, w: WeekSummary) {
+  return {
+    label,
+    value: w.avg?.toFixed(1) ?? "–",
+    unit: w.avg != null ? "lb" : undefined,
+    sub: `${w.days} of 7 days · ${weekRange(w.start, w.end)}`,
+  };
+}
+
 /** A save that hit an existing weight on the same day. */
 interface Conflict {
   existing: WeightEntry;
@@ -60,7 +75,8 @@ interface Conflict {
 export function WeightScreen() {
   const { data, failed, reload } = useWeightData();
   const [sheet, setSheet] = useState<WeightEntry | "new" | null>(null);
-  const [view, setView] = useState<"log" | "weekly" | "daily">("log");
+  const [view, setView] = useState<WeightView>("timeline");
+  const [order, setOrder] = useState<WeightOrder>("newest");
   const [noteSheet, setNoteSheet] = useState<WeightNote | "new" | null>(null);
   const [breakSheet, setBreakSheet] = useState<Break | "new" | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
@@ -71,39 +87,37 @@ export function WeightScreen() {
 
   const entries = useMemo(() => data?.entries ?? [], [data]);
   const weeks = useMemo(() => data?.weeks ?? [], [data]);
-  const thisWeek = weekStart(logicalToday());
-  const weekOf = (w: string) => weeks.find((r) => r.week === w);
-  const cur = weekOf(thisWeek);
-  const prev = weekOf(addDays(thisWeek, -7));
+  const summary = weightSummary(entries, weeks);
   const latest = entries[0];
 
   // Breaks are display-only: none of the numbers above use them.
   const breaks = useMemo(() => data?.breaks ?? [], [data]);
   const breaksIn = (week: string) => breaks.filter((b) => overlaps(b, week, addDays(week, 6)));
 
-  // Daily list, newest first, with a divider at the top of each break's span.
-  const daily = useMemo(() => {
-    const items: { key: string; row: WeightEntry | DividerRow }[] = [
-      ...entries.map((e) => ({ key: `${e.date}T${e.time}`, row: e })),
-      ...breaks.map((b) => ({
-        key: `${breakEnd(b)}T~`,
-        row: {
-          id: `break-${b.id}`,
-          divider: true as const,
-          label: `Break, ${fmtRange(b)}, ${b.label}`,
-          onClick: () => setBreakSheet(b),
-          content: (
-            <>
-              <span className="num">{fmtRange(b)}</span> · {b.label}
-            </>
-          ),
-        },
-      })),
-    ];
-    return items.sort((a, b) => b.key.localeCompare(a.key)).map((i) => i.row);
-  }, [entries, breaks]);
+  // Entries, with a divider where each break begins as you read down.
+  const daily = useMemo(
+    () =>
+      weightDailyItems(entries, breaks, order).map((i): WeightEntry | DividerRow =>
+        i.kind === "entry"
+          ? i.entry
+          : {
+              id: `break-${i.brk.id}`,
+              divider: true as const,
+              label: `Break, ${fmtRange(i.brk)}, ${i.brk.label}`,
+              onClick: () => setBreakSheet(i.brk),
+              content: (
+                <>
+                  <span className="num">{fmtRange(i.brk)}</span> · {i.brk.label}
+                </>
+              ),
+            },
+      ),
+    [entries, breaks, order],
+  );
 
-  const log = useMemo(() => (data ? weightLogOf(data) : []), [data]);
+  const log = useMemo(() => orderWeightLog(data ? weightLogOf(data) : [], order), [data, order]);
+  const weeksInOrder = useMemo(() => (order === "newest" ? weeks : [...weeks].reverse()), [weeks, order]);
+  const viewMeta = WEIGHT_VIEWS.find((v) => v.value === view)!;
 
   /** Writes a weight note; any failure becomes the plain "Failed" message. */
   const runNote = async (write: Promise<{ status: string }>) => {
@@ -165,9 +179,14 @@ export function WeightScreen() {
 
       <SummaryStrip
         items={[
-          { label: "Latest", value: latest ? latest.lb.toFixed(1) : "–", unit: latest ? "lb" : undefined, sub: latest ? fmtDay(latest.date) : "" },
-          { label: "This week", value: cur?.avg.toFixed(1) ?? "–", unit: cur ? "lb" : undefined, sub: `${cur?.days ?? 0} of 7 days` },
-          { label: "Last week", value: prev?.avg.toFixed(1) ?? "–", unit: prev ? "lb" : undefined, sub: `${prev?.days ?? 0} of 7 days` },
+          {
+            label: "Latest weigh-in",
+            value: summary.latest ? summary.latest.lb.toFixed(1) : "–",
+            unit: summary.latest ? "lb" : undefined,
+            sub: summary.latest ? `${fmtDow(summary.latest.date)} ${fmtDay(summary.latest.date)}` : "None yet",
+          },
+          weekItem("This week avg", summary.thisWeek),
+          weekItem("Last week avg", summary.lastWeek),
         ]}
       />
 
@@ -187,11 +206,12 @@ export function WeightScreen() {
 
       <div className="break-bar">
         <span className="legend">
-          <span className="break-swatch" /> Break
+          <span className="phase-swatch" /> Phase
+          <span className="break-swatch" style={{ marginLeft: 6 }} /> Break
         </span>
         <span style={{ display: "inline-flex", gap: "var(--s-2)" }}>
           <button type="button" className="btn btn-sm" onClick={() => setPhasesOpen(true)}>
-            Phases
+            Edit phases
           </button>
           <button type="button" className="btn btn-sm" onClick={() => setBreakSheet("new")}>
             <IconPlus size={14} /> Add break
@@ -207,74 +227,79 @@ export function WeightScreen() {
         />
       )}
 
-      <Segmented
-        options={[
-          { value: "log", label: "Log" },
-          { value: "weekly", label: "Weekly" },
-          { value: "daily", label: "Daily" },
-        ]}
-        value={view}
-        onChange={setView}
-      />
+      <section className="weight-history" aria-label="History">
+        <SectionTitle
+          right={
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setOrder(order === "newest" ? "oldest" : "newest")}
+              aria-label={`Sorted ${order} first. Show ${order === "newest" ? "oldest" : "newest"} first`}
+            >
+              <span className="faint">Sort</span> {order === "newest" ? "Newest first" : "Oldest first"}
+            </button>
+          }
+        >
+          History
+        </SectionTitle>
+        <Segmented options={WEIGHT_VIEWS} value={view} onChange={setView} />
+        <div className="weight-history-about">
+          <p>{viewMeta.about}</p>
+          {view === "timeline" && (
+            <button type="button" className="btn btn-sm" onClick={() => setNoteSheet("new")}>
+              <IconPlus size={14} /> Add note
+            </button>
+          )}
+          {view === "entries" && <span className="legend" style={{ flex: "none" }}>Swipe left to delete</span>}
+        </div>
 
-      {view === "log" ? (
-        <>
-          <SectionTitle
-            right={
-              <button type="button" className="btn btn-sm" onClick={() => setNoteSheet("new")}>
-                <IconPlus size={14} /> Add note
-              </button>
-            }
-          >
-            Oldest first
-          </SectionTitle>
+        {view === "timeline" ? (
           <WeightLog items={log} onDay={(e) => setSheet(e)} onBreak={(b) => setBreakSheet(b)} onNote={(n) => setNoteSheet(n)} onPhase={setPhasesOpen} />
-        </>
-      ) : view === "weekly" ? (
-        <DataTable
-          rows={weeks}
-          columns={[
-            { key: "week", label: "Week of", width: "56px", render: (r) => fmtDay(r.week) },
-            { key: "avg", label: "Avg", width: "52px", align: "right", render: (r) => r.avg.toFixed(1) },
-            { key: "days", label: "Days", width: "32px", align: "right", render: (r) => `${r.days}/7` },
-            {
-              key: "tag", label: "", width: "minmax(0, 1fr)",
-              render: (r) => (
-                <span className="week-tags">
-                  {breaksIn(r.week).map((b) => (
-                    <BreakTag key={b.id} b={b} />
-                  ))}
-                  {r.partial && <Tag tone="tag-outline">partial</Tag>}
-                </span>
-              ),
-            },
-          ]}
-        />
-      ) : (
-        <>
-          <SectionTitle right={<span className="legend">Swipe left to delete</span>}>All entries</SectionTitle>
+        ) : view === "averages" ? (
           <DataTable
-            rows={daily}
-            onAdd={() => setSheet("new")}
-            onRowClick={(r) => setSheet(r)}
-            onDelete={(r) => run(weightApi.remove(r.id))}
+            rows={weeksInOrder}
             columns={[
+              { key: "week", label: "Week", width: "88px", render: (r) => weekRange(r.week, addDays(r.week, 6)) },
+              { key: "avg", label: "Avg", width: "52px", align: "right", render: (r) => r.avg.toFixed(1) },
+              { key: "days", label: "Days", width: "32px", align: "right", render: (r) => `${r.days}/7` },
               {
-                key: "date", label: "Date", width: "1fr",
+                key: "tag", label: "", width: "minmax(0, 1fr)",
                 render: (r) => (
-                  <>
-                    <div className="cell-main">
-                      {fmtDow(r.date)} {fmtDay(r.date)}
-                    </div>
-                    {r.note && <div className="cell-sub">{r.note}</div>}
-                  </>
+                  <span className="week-tags">
+                    {breaksIn(r.week).map((b) => (
+                      <BreakTag key={b.id} b={b} />
+                    ))}
+                    {r.partial && <Tag tone="tag-outline">partial</Tag>}
+                  </span>
                 ),
               },
-              { key: "lb", label: "lb", width: "56px", align: "right", render: (r) => r.lb.toFixed(1) },
             ]}
           />
-        </>
-      )}
+        ) : (
+          <>
+            <DataTable
+              rows={daily}
+              onAdd={() => setSheet("new")}
+              onRowClick={(r) => setSheet(r)}
+              onDelete={(r) => run(weightApi.remove(r.id))}
+              columns={[
+                {
+                  key: "date", label: "Date", width: "1fr",
+                  render: (r) => (
+                    <>
+                      <div className="cell-main">
+                        {fmtDow(r.date)} {fmtDay(r.date)}
+                      </div>
+                      {r.note && <div className="cell-sub">{r.note}</div>}
+                    </>
+                  ),
+                },
+                { key: "lb", label: "lb", width: "56px", align: "right", render: (r) => r.lb.toFixed(1) },
+              ]}
+            />
+          </>
+        )}
+      </section>
 
       <Fab onClick={() => setSheet("new")} label="Add weight" />
 

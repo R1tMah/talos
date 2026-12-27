@@ -1,5 +1,6 @@
 import type { BetaCandidate } from "@/lib/betaCandidatesData";
 import type { Invite } from "@/lib/invites/addInvite";
+import type { ActivityRow } from "./ActivityRow";
 import type { OverviewUser } from "./OverviewUser";
 import type { PersonStage } from "./PersonStage";
 
@@ -13,6 +14,8 @@ export interface Person {
   candidate: BetaCandidate | null;
   invite: Invite | null;
   user: OverviewUser | null;
+  /** The account's live entries per tracker: empty with no account, null when they couldn't be read. */
+  activity: ActivityRow[] | null;
   /** The owner's own account. */
   self: boolean;
   aiOff: boolean;

@@ -147,7 +147,7 @@ export function JournalImportScreen() {
               <thead><tr><th>Date</th><th>Time</th><th>Title</th><th>Journal</th></tr></thead>
               <tbody>
                 {parsed.entries.map((e, i) => (
-                  <tr key={i} className={repeats.has(e) ? styles.repeat : undefined}>
+                  <tr key={i}>
                     <td className="num">{fmtDate(e.date)}</td>
                     <td className="num">{e.created_at ? new Date(e.created_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "—"}</td>
                     <td>{e.title ?? <span className="faint">{e.body.split("\n")[0].slice(0, 60)}</span>}{repeats.has(e) && <span className="faint"> (repeat)</span>}</td>

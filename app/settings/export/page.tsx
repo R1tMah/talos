@@ -167,7 +167,7 @@ export default function ExportAllPage() {
               const on = live.has(e.key);
               return (
                 <Fragment key={e.key}>
-                  <div className="row" style={off ? { opacity: 0.5 } : undefined}>
+                  <div className="row" style={off ? { opacity: 0.6 } : undefined}>
                     <span className="row-label">{e.label}</span>
                     {off && <span className="row-value">Hidden</span>}
                     <button

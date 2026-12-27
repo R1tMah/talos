@@ -374,7 +374,7 @@ export function WeightChart({
           {noteDays
             .filter((d) => d >= d0 && d <= d1)
             .map((d) => (
-              <circle key={d} cx={x(d)} cy={H - PAD.b - 4} r={2} fill="var(--text-3)">
+              <circle key={d} cx={x(d)} cy={H - PAD.b - 4} r={2} fill="var(--mark-3)">
                 <title>Note, {fmtDay(d)}</title>
               </circle>
             ))}

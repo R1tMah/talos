@@ -13,7 +13,8 @@ import { useLastKnownRead } from "./useLastKnownRead";
  */
 export function useDashboardOrder({ cached = false }: { cached?: boolean } = {}) {
   // 2: merged cards (lib/MERGED_CARDS.ts) are read as their new card, so an order cached before that is dropped.
-  const [store] = useState(() => lastKnown<string[]>(cached ? "talos.cache.dashboardOrder" : null, { version: 2 }));
+  // 3: LeetCode and the mocks merged into Preparation.
+  const [store] = useState(() => lastKnown<string[]>(cached ? "talos.cache.dashboardOrder" : null, { version: 3 }));
   const { data: order, failed, fresh, run } = useLastKnownRead(store);
 
   useEffect(() => {

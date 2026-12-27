@@ -26,13 +26,12 @@ export function cardHasOwnData(card: ExampleCard | "custom-journal", r: Reads, j
     case "runs": return fromStats((st) => st.runs.last != null);
     case "applications": return fromRecruiting((st, rc) => rc.active.total > 0 || (st.applications?.total ?? 0) > 0);
     case "callbacks": return fromRecruiting((_, rc) => rc.eventsLogged > 0);
-    case "prep": return fromRecruiting((_, rc) => !rc.prep || rc.prep.month.entries > 0 || rc.prep.week.entries > 0);
-    case "leetcode": return fromStats((st) => st.leetcode.total > 0 || st.leetcode.redo > 0);
-    case "sysdesign": return fromStats((st) => st.notes.sysdesign.n > 0);
-    case "aiassisted": return fromStats((st) => st.notes.aiassisted.n > 0);
+    // Preparation with LeetCode or a mock logged has numbers of its own, whichever sections are on.
+    case "prep": return r.mocks.rows?.length ? true : fromRecruiting((st, rc) =>
+      !rc.prep || rc.prep.month.entries > 0 || rc.prep.week.entries > 0
+      || st.leetcode.total > 0 || st.leetcode.redo > 0 || st.notes.sysdesign.n > 0 || st.notes.aiassisted.n > 0);
     case "personal": return fromStats((st) => [st.notes.personal, st.notes.uncategorized, st.notes.journal, st.notes.content, ...Object.values(st.customNotes)].some((j) => (j?.n ?? 0) > 0));
     case "custom-journal": return fromStats((st) => (st.customNotes[journalId ?? ""]?.n ?? 0) > 0);
-    case "behavioral": return fromRows(r.mocks);
     case "learning": return fromRows(r.learning);
     case "reminders": return fromRows(r.longTerm);
     case "experiences": case "experiences-done": return fromRows(r.recs);

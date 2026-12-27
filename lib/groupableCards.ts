@@ -9,6 +9,8 @@ import type { TabKey } from "./tabs";
  * a card only the owner has. `follows` is the tracker a card without one of its own shows with:
  * Custom journals are cards too, but there is one per journal, so they
  * aren't listed here (lib/customJournalCard.ts). Seasons and Finances aren't cards that group.
+ * LeetCode and the mock trackers aren't cards either: they're sections of Preparation, whose card
+ * shows their rows (lib/MERGED_CARDS.ts).
  */
 export interface TrackerCard {
   id: string;
@@ -33,10 +35,6 @@ export const GROUPABLE_CARDS = [
   { id: "applications", icon: "briefcase", title: "Applications", tab: "applications", href: "/tabs/applications" },
   { id: "callbacks", icon: "briefcase", title: "Callbacks", tab: "callbacks", href: "/tabs/callbacks" },
   { id: "prep", icon: "calendar", title: "Preparation", tab: "prep", href: "/tabs/prep" },
-  { id: "leetcode", icon: "code", title: "LeetCode", tab: "leetcode", href: "/tabs/leetcode" },
-  { id: "sysdesign", icon: "nodes", title: "System Design", tab: "sysdesign", href: "/tabs/sysdesign" },
-  { id: "aiassisted", icon: "sparkles", title: "AI-Assisted", tab: "aiassisted", href: "/tabs/aiassisted" },
-  { id: "behavioral", icon: "star", title: "Behavioral", tab: "behavioral", ownerOnly: true, href: "/tabs/behavioral" },
   { id: "contacts", icon: "list", title: "Contacts", tab: "contacts", href: "/tabs/contacts" },
   { id: "resume", icon: "list", title: "Resume", tab: "resume", href: "/tabs/resume" },
   // Journals, every journal's entries, is one card. It keeps Personal's id and switch so the orders and groups

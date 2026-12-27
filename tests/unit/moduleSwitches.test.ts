@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import { CHAT_TABS, ARCHIVABLE } from "../../lib/tabs";
 import { GROUPABLE_CARDS, groupableCard } from "../../lib/groupableCards";
 import { groupCardShown } from "../../lib/groupCardShown";
+import { prepToolsOn } from "../../lib/prep/prepToolsOn";
+import { SPECIALIST_TABS } from "../../lib/SPECIALIST_TABS";
 import { tabCards } from "../../lib/tabCards";
 import { TAB_SECTIONS } from "../../lib/tabSections";
 import { visibleChatTabs } from "../../lib/visibleChatTabs";
@@ -41,7 +43,8 @@ describe("the three switches", () => {
 
   it("each hides only its own card, and Applications off hides none of them", () => {
     for (const key of MODULES) {
-      expect(groupCardShown(key, new Set([key]), false), key).toBe(false);
+      // Preparation's card also stays while any of its sections' tools is on.
+      expect(groupCardShown(key, new Set([key, ...(key === "prep" ? SPECIALIST_TABS : [])]), false), key).toBe(false);
       expect(groupCardShown(key, new Set(["applications"]), false), key).toBe(true);
       for (const other of MODULES.filter((m) => m !== key)) expect(groupCardShown(other, new Set([key]), false), other).toBe(true);
     }
@@ -72,7 +75,9 @@ describe("an existing account", () => {
     for (const owner of [false, true]) {
       for (const archived of archives) {
         const after = new Set(keepHidden(archived));
-        for (const card of CARDS) expect(groupCardShown(card, after, owner), `${card} with ${archived.join(",")}`).toBe(shownBefore(card, new Set(archived), owner));
+        // Since Preparation became the hub, its card also shows while LeetCode or a mock tracker is on.
+        const expected = (card: string) => shownBefore(card, new Set(archived), owner) || (card === "prep" && prepToolsOn(after, owner).length > 0);
+        for (const card of CARDS) expect(groupCardShown(card, after, owner), `${card} with ${archived.join(",")}`).toBe(expected(card));
       }
     }
   });

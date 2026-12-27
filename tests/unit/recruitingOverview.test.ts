@@ -14,6 +14,7 @@ import { savedNotApplied } from "@/lib/recruiting/overview/savedNotApplied";
 import { upcomingItems } from "@/lib/recruiting/overview/upcomingItems";
 import { upcomingWhen } from "@/lib/recruiting/overview/upcomingWhen";
 import { SEEDS } from "@/lib/SEEDS";
+import { SPECIALIST_TABS } from "@/lib/SPECIALIST_TABS";
 
 const RECRUITING = SEEDS.find((s) => s.name === "Recruiting")!.members as readonly string[];
 const ALL_FEATURES = new Set(["google", "plaid", "portfolio", "custom_tools"] as const);
@@ -30,18 +31,23 @@ describe("overviewEntryPoints", () => {
 
   it("keeps Preparation, Contacts and Resume with Applications archived: each has its own switch", () => {
     expect(overviewEntryPoints(RECRUITING, new Set(["applications"]), true, null)).toEqual(RECRUITING.filter((c) => c !== "applications"));
-    expect(overviewEntryPoints(RECRUITING, new Set(["applications", "prep", "resume"]), true, null)).toEqual(["callbacks", "leetcode", "sysdesign", "aiassisted", "behavioral", "contacts"]);
+    // Preparation's own log hidden, but LeetCode and the mocks on: Preparation stays, holding them.
+    expect(overviewEntryPoints(RECRUITING, new Set(["applications", "prep", "resume"]), true, null)).toEqual(["callbacks", "prep", "contacts"]);
+    expect(overviewEntryPoints(RECRUITING, new Set(["applications", "prep", "resume", ...SPECIALIST_TABS]), true, null)).toEqual(["callbacks", "contacts"]);
   });
 
-  it("never offers Behavioral to anyone but the owner, even unarchived", () => {
-    expect(overviewEntryPoints(RECRUITING, new Set(), false, null)).not.toContain("behavioral");
-    expect(overviewEntryPoints(RECRUITING, new Set(), true, null)).toContain("behavioral");
+  it("never offers LeetCode or a mock tracker as a way in of its own: Preparation holds them", () => {
+    for (const owner of [true, false]) {
+      const entries = overviewEntryPoints(RECRUITING, new Set(), owner, null);
+      for (const t of SPECIALIST_TABS) expect(entries, t).not.toContain(t);
+      expect(entries).toContain("prep");
+    }
   });
 
-  it("shows a specialist tracker only once it's known to be on", () => {
-    expect(overviewEntryPoints(RECRUITING, null, true, null)).toEqual(["applications", "callbacks", "prep", "contacts", "resume"]);
-    expect(overviewEntryPoints(RECRUITING, new Set(["sysdesign"]), false, null)).toEqual(
-      ["applications", "callbacks", "prep", "leetcode", "aiassisted", "contacts", "resume"]);
+  it("offers Preparation for its sections alone only once they're known to be on, Behavioral only to the owner", () => {
+    const onlyBehavioral = new Set(["prep", "leetcode", "sysdesign", "aiassisted"]);
+    expect(overviewEntryPoints(RECRUITING, onlyBehavioral, false, null)).not.toContain("prep");
+    expect(overviewEntryPoints(RECRUITING, onlyBehavioral, true, null)).toContain("prep");
   });
 
   it("puts Applications first in a regrouped group, keeping the rest in the user's order", () => {

@@ -7297,3 +7297,16 @@ button.weight-rec-main {
   background: var(--band-b);
   border: 1px solid var(--border-strong);
 }
+
+/* Tabs that live inside another (LeetCode and the mocks inside Preparation), indented under it. */
+.tracker-nested {
+  margin-left: calc(20px + var(--s-3));
+  border-left: 2px solid var(--border);
+}
+
+.tracker-nested-note {
+  margin: 0;
+  padding: var(--s-2) var(--s-3) 0;
+  color: var(--text-3);
+  font-size: var(--t-xs);
+}

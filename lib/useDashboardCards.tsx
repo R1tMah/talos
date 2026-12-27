@@ -23,6 +23,8 @@ import { cardDef, inheritLegacyPicks, pickRows, rowValue } from "./homeCards";
 import { useHomeCards } from "./homeCardsData";
 import { JOURNAL_ROWS } from "./journalRows";
 import { OWNER_ONLY_TABS } from "./ownerOnlyTabs";
+import { prepToolHead } from "./prep/prepToolHead";
+import { SPECIALIST_TABS } from "./SPECIALIST_TABS";
 import { ARCHIVABLE, type TabKey } from "./tabs";
 import { tabShown } from "./tabShown";
 import { useCardRows } from "./useCardRows";
@@ -73,7 +75,8 @@ export function useDashboardCards() {
   const cardShown = (id: string) => !!viewArchived && groupCardShown(id, viewArchived, owner, features);
   // Talos Improvements lives in Settings, so it isn't listed here even when archived; nor is another
   // owner-only tab for anyone else, who can't unarchive it.
-  const archivableTab = (key: string) => (key !== "talos" && (owner || !OWNER_ONLY_TABS.includes(key as TabKey)) ? ARCHIVABLE.find((t) => t.key === key) : undefined);
+  // LeetCode and the mocks are Preparation's sections, not cards: Settings > Trackers turns them on and off.
+  const archivableTab = (key: string) => (key !== "talos" && !SPECIALIST_TABS.includes(key as TabKey) && (owner || !OWNER_ONLY_TABS.includes(key as TabKey)) ? ARCHIVABLE.find((t) => t.key === key) : undefined);
   const archivedTabs = ARCHIVABLE.filter((t) => viewArchived?.has(t.key) && archivableTab(t.key));
   /** One card of the fixed list: its title, icon and address come from lib/groupableCards.ts, the rest from this screen's numbers. */
   const card = (id: string, value: ReactNode, extra: { unit?: string; accent?: boolean; title?: string } = {}) => {
@@ -94,7 +97,8 @@ export function useDashboardCards() {
   };
   const noteUnit = (count: number | string) => (typeof count === "number" ? plural(count, "entry", "entries") : undefined);
   const allNotes = journals ? journals.n : pending;
-  const mockUnit = (count: number | string) => (typeof count === "number" ? plural(count, "mock", "mocks") : undefined);
+  // Preparation with its own log hidden leads with its first section's number instead.
+  const prepHead = archived && !shown("prep") ? prepToolHead(rowsByCard.prep ?? []) : null;
 
   const occasionalCards = [
     cardShown("learning") && card("learning", learning.rows ? due.length : learning.failed ? "Failed" : "–", {
@@ -131,11 +135,9 @@ export function useDashboardCards() {
     cardShown("runs") && card("runs", runs ? runs.miles : pending, { unit: runs ? "mi this wk" : undefined }),
     cardShown("applications") && card("applications", ap ? ap.total : recruitingPending, { unit: ap ? `${plural(ap.total, "application", "applications")} sent` : undefined }),
     cardShown("callbacks") && card("callbacks", rc ? rc.held.allTime.interviews : recruitingPending, { unit: rc ? `${plural(rc.held.allTime.interviews, "interview", "interviews")} held` : undefined }),
-    cardShown("leetcode") && card("leetcode", stats ? stats.leetcode.week : pending, { unit: stats ? "this wk" : undefined, accent: true }),
-    cardShown("sysdesign") && card("sysdesign", stats ? stats.notes.sysdesign.n : pending, { unit: mockUnit(stats ? stats.notes.sysdesign.n : pending) }),
-    cardShown("aiassisted") && card("aiassisted", stats ? stats.notes.aiassisted.n : pending, { unit: mockUnit(stats ? stats.notes.aiassisted.n : pending) }),
-    cardShown("behavioral") && card("behavioral", mocks.rows ? (graded ? graded.avg! : "–") : mocks.failed ? "Failed" : "–", { unit: graded ? "/10 last" : undefined }),
-    cardShown("prep") && card("prep", rc?.prep ? rc.prep.week.entries : rc ? undefined : recruitingPending, { unit: rc?.prep ? `${plural(rc.prep.week.entries, "entry", "entries")} this wk` : undefined }),
+    cardShown("prep") && (prepHead
+      ? card("prep", prepHead.value, { unit: prepHead.unit })
+      : card("prep", rc?.prep ? rc.prep.week.entries : rc ? undefined : recruitingPending, { unit: rc?.prep ? `${plural(rc.prep.week.entries, "entry", "entries")} this wk` : undefined })),
     ...(["contacts", "resume"] as const).map((id) => cardShown(id) && card(id, undefined)),
     cardShown("personal") && card("personal", allNotes, { unit: noteUnit(allNotes) }),
     ...customJournalCards,

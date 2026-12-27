@@ -14,6 +14,7 @@ import type { DashboardDraftState } from "@/lib/DashboardDraftState";
 import type { GroupCardData } from "@/lib/GroupCardData";
 import { GroupCardDataContext } from "@/lib/GroupCardDataContext";
 import { cardDef, inheritLegacyPicks } from "@/lib/homeCards";
+import { SPECIALIST_TABS } from "@/lib/SPECIALIST_TABS";
 import type { CardMenuItem } from "@/lib/CardMenuItem";
 import { dashboardCardMenu, type DashboardCardAction } from "@/lib/dashboardCardMenu";
 import { simpleCardMenu } from "@/lib/simpleCardMenu";
@@ -131,9 +132,10 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
       archive: () => ({
         key: "archive",
         label: archive && archive.label !== byId.get(id)?.props.title ? `Hide ${archive.label}` : "Hide",
-        hint: "Chat stops logging here. Your history is kept.",
+        hint: archive?.tab === "prep" ? "Its LeetCode and mock sections too. Chat stops logging here. Your history is kept." : "Chat stops logging here. Your history is kept.",
         danger: true,
-        onSelect: () => archive && dash.setArchived(archive.tab, true),
+        // Preparation's card stays while any of its sections' tools is on, so hiding it hides them too.
+        onSelect: () => archive && [archive.tab, ...(archive.tab === "prep" ? SPECIALIST_TABS : [])].forEach((t) => dash.setArchived(t, true)),
       }),
       ungroup: () => ({ key: "ungroup", label: "Ungroup", hint: "Its trackers go back on the dashboard as cards", danger: true, onSelect: () => group && dash.ungroup(group.id) }),
     };

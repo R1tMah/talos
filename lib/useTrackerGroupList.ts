@@ -17,7 +17,8 @@ import { useLastKnownRead } from "./useLastKnownRead";
  */
 export function useTrackerGroupList({ cached = false }: { cached?: boolean } = {}) {
   // Bump the version whenever TrackerGroup changes shape. 2: merged cards (lib/MERGED_CARDS.ts) are read as their new card.
-  const [store] = useState(() => lastKnown<TrackerGroup[]>(cached ? "talos.cache.trackerGroups" : null, { version: 2 }));
+  // 3: LeetCode and the mocks merged into Preparation.
+  const [store] = useState(() => lastKnown<TrackerGroup[]>(cached ? "talos.cache.trackerGroups" : null, { version: 3 }));
   const { data: groups, failed, fresh, run } = useLastKnownRead(store);
 
   const reload = useCallback(() => run(async () => {

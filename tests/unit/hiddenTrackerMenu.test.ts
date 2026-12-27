@@ -3,7 +3,7 @@ import { hiddenTrackerMenu } from "../../lib/hiddenTrackerMenu";
 import type { RestoreTarget } from "../../lib/RestoreTarget";
 
 const group = (id: string, name: string, memberIds: string[]) => ({ id, name, icon: "grid", memberIds, rows: {} });
-const groups = [group("g2", "Gym", ["lifts"]), group("g1", "Body", ["weight"]), group("g3", "Recruiting", ["leetcode", "callbacks"])];
+const groups = [group("g2", "Gym", ["lifts"]), group("g1", "Body", ["weight"]), group("g3", "Recruiting", ["prep", "callbacks"])];
 
 function menu(tab: string, gs = groups) {
   const calls: RestoreTarget[] = [];
@@ -25,7 +25,7 @@ describe("a hidden tracker's ⋯ menu", () => {
   });
 
   it("offers one still in a group its group back, on its own, or another group", () => {
-    const { items, calls } = menu("leetcode");
+    const { items, calls } = menu("callbacks");
     expect(items.map((i) => i.label)).toEqual(["Show in Recruiting", "Move to Dashboard", "Move to Once in a while", "Move to another group…"]);
     expect(items[1].hint).toBe("Out of Recruiting, on its own");
     expect(items[3].items!.map((i) => i.label)).toEqual(["Body", "Gym"]);

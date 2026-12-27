@@ -3,7 +3,10 @@
 import type { ReactNode } from "react";
 import { Sheet } from "./FormSheet";
 import { StatsPicker } from "./StatsPicker";
+import { useArchivedTabs } from "@/lib/archivedTabs";
 import { cardDef } from "@/lib/homeCards";
+import { cardRowsOffered } from "@/lib/prep/cardRowsOffered";
+import { useIsOwner } from "@/lib/useIsOwner";
 import css from "./DashboardEdit.module.css";
 
 /**
@@ -21,14 +24,15 @@ export function CardStatsSheet({ card, title, preview, picked, onChange, onClose
   onClose: () => void;
 }) {
   const def = cardDef(card);
+  const stats = cardRowsOffered(card, useArchivedTabs().archived, useIsOwner());
   if (!def) return null;
   return (
     <Sheet title={`${title}: stats`} onClose={onClose}>
       <div className={css.preview} inert>{preview}</div>
       <StatsPicker
-        options={[{ card, title, stats: def.rows }]}
+        options={[{ card, title, stats }]}
         value={picked ? picked.map(key => ({ card, key })) : null}
-        defaults={def.rows.filter(r => r.on).map(r => ({ card, key: r.key }))}
+        defaults={stats.filter(r => r.on).map(r => ({ card, key: r.key }))}
         onChange={next => onChange(next ? next.map(s => s.key) : null)} />
       <div className="sheet-actions">
         <button type="button" className="btn btn-primary" onClick={onClose}>Back to editing</button>

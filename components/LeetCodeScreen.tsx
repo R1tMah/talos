@@ -93,7 +93,7 @@ function CountLine({ label, counts, order }: { label: string; counts?: Record<st
 }
 
 
-export function LeetCodeScreen({ back = "/tabs" }: { back?: string }) {
+export function LeetCodeScreen({ back = "/tabs/prep" }: { back?: string }) {
   const { data, failed, reload } = useLeetcodeData();
   const [sheet, setSheet] = useState<Attempt | "new" | null>(null);
   const [range, setRange] = useState<"week" | "all">("week");

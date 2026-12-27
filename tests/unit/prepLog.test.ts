@@ -36,11 +36,12 @@ describe("metricPeriod", () => {
 });
 
 describe("prepModulesOn", () => {
-  it("counts only the specialist trackers that are on, and none while unknown", () => {
-    expect(prepModulesOn(new Set())).toEqual(["leetcode", "sysdesign", "aiassisted"]);
-    expect(prepModulesOn(new Set(["leetcode", "aiassisted", "runs"]))).toEqual(["sysdesign"]);
-    expect(prepModulesOn(new Set(["leetcode", "sysdesign", "aiassisted", "behavioral"]))).toEqual([]);
-    expect(prepModulesOn(null)).toEqual([]);
+  it("counts only the specialist trackers that are on, Behavioral for the owner alone, and none while unknown", () => {
+    expect(prepModulesOn(new Set(), false)).toEqual(["leetcode", "sysdesign", "aiassisted"]);
+    expect(prepModulesOn(new Set(), true)).toEqual(["leetcode", "sysdesign", "aiassisted", "behavioral"]);
+    expect(prepModulesOn(new Set(["leetcode", "aiassisted", "runs"]), false)).toEqual(["sysdesign"]);
+    expect(prepModulesOn(new Set(["leetcode", "sysdesign", "aiassisted", "behavioral"]), true)).toEqual([]);
+    expect(prepModulesOn(null, true)).toEqual([]);
   });
 });
 

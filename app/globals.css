@@ -947,6 +947,7 @@ html.kb-open .tabbar {
 
 .stat {
   min-width: 0;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
@@ -966,7 +967,7 @@ html.kb-open .tabbar {
 }
 
 .stat.compact .stat-value {
-  font-size: var(--t-2xl);
+  font-size: clamp(var(--t-xl), 17cqi, var(--t-2xl));
 }
 
 .stat.span-2 {
@@ -977,7 +978,10 @@ html.kb-open .tabbar {
   display: flex;
   align-items: baseline;
   gap: 4px;
-  font-size: var(--t-3xl);
+  min-width: 0;
+  /* One line always: the number shrinks a little on a narrow card, then the unit is cut. */
+  font-size: clamp(var(--t-2xl), 22cqi, var(--t-3xl));
+  white-space: nowrap;
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.03em;
@@ -985,7 +989,10 @@ html.kb-open .tabbar {
 }
 
 .stat-value small {
-  font-size: var(--t-sm);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: clamp(var(--t-2xs), 8.5cqi, var(--t-sm));
   font-weight: 500;
   color: var(--stat-sub);
   letter-spacing: 0;

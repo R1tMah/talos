@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-27 (after Home cards' pills alternating pink and lavender, and Weight's + becoming the Add menu, 10E) from
+it. Last updated 2026-12-27 (after renaming Home cards from edit mode) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -135,7 +135,7 @@ letters are the ones to use.
   season gives its name, dates and figures, never its plan or updates. On `prestaging`, and on
   branch `connector-no-season-text`, which sits directly on prod's `main`, so it can go to prod
   ahead of the staging batch once you say so.
-- **On `prestaging`, waiting for you to promote it** (no migrations): text across the app is white in dark mode and near-black in light (no grey or silver; screen titles lose their grey fade; placeholders lighter than typed text; disabled buttons, past calendar events and answered Chat cards stay slightly dimmed); on Home, the small lines under each card's big number sit in their own soft pill, alternating pink and lavender (dashed on onboarding's example cards); Preparation holds LeetCode, System Design, AI-Assisted and Behavioral as sections, with one Preparation card on Home replacing their cards; restoring Preparation from Hidden trackers brings back the tools hidden with it; a fast scroll no longer
+- **On `prestaging`, waiting for you to promote it** (no migrations): text across the app is white in dark mode and near-black in light (no grey or silver; screen titles lose their grey fade; placeholders lighter than typed text; disabled buttons, past calendar events and answered Chat cards stay slightly dimmed); on Home, the small lines under each card's big number sit in their own soft pill, alternating pink and lavender (dashed on onboarding's example cards); in Home's edit mode a card's sheet renames its title and each line's label, and a group's sheet its lines (display only, kept beside the picks in home_cards, no migration); Preparation holds LeetCode, System Design, AI-Assisted and Behavioral as sections, with one Preparation card on Home replacing their cards; restoring Preparation from Hidden trackers brings back the tools hidden with it; a fast scroll no longer
   flashes the red Delete square behind journal entries and other swipe rows; 9I-05's privacy
   checks (tests only); 9I's inventory, snapshot tool and persona seed (scripts and docs only); 9I-04's fixes (the Recruiting overview's summary is a closed fold, failed loads on Callbacks, an event's page and the bullet bank say what failed with Retry, bigger back arrow and debrief box, List / Pipeline pill spacing); a failed recruiting read fails only Home's recruiting cards, with Retry; group numbers say "1 interview held"; Spending, Subscriptions, Seasons, reminders, Experiences and notepads say what failed, with Retry; tapping a logged food shows a servings stepper
   right in that sheet, with the new calories and protein as you change it and a Save (Bruce's

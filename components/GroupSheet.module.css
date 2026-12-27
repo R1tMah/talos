@@ -16,7 +16,7 @@
   width: var(--tap);
   height: var(--tap);
   border-radius: var(--r-md);
-  border: 1px solid color-mix(in srgb, var(--text-2) 65%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--mark-2) 65%, var(--surface-2));
   background: var(--surface-2);
 }
 .iconButton[aria-expanded="true"] { border-color: var(--accent); }

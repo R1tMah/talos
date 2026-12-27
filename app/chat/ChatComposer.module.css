@@ -10,7 +10,7 @@
   min-height: var(--tap);
   justify-content: center;
   background: var(--surface-2);
-  border: 1px solid var(--text-2);
+  border: 1px solid var(--mark-2);
   border-radius: var(--r-md);
   cursor: text;
 }

@@ -7,6 +7,7 @@ import { groupableCard } from "@/lib/groupableCards";
 import { useHomeTiming } from "@/lib/useHomeTiming";
 import { useSeedGroups } from "@/lib/useSeedGroups";
 import { hiddenTrackerMenu } from "@/lib/hiddenTrackerMenu";
+import { groupCardId } from "@/lib/groupCardId";
 import { groupIdOf } from "@/lib/groupIdOf";
 import type { TrackerGroup } from "@/lib/trackerGroup";
 import type { DashboardDraft } from "@/lib/dashboardDraft";
@@ -240,17 +241,15 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
           initial={sheet}
           available={[...new Set([...(sheet.group?.memberIds ?? []), ...free, ...membersOf(sheet.group?.id)])]}
           layout={{ order: dash.view?.order ?? dash.order ?? [], groups: shownGroups, customJournalIds }}
-          onSave={async values => {
-            if (sheet.group) dash.editGroup(sheet.group.id, values);
-            else dash.createGroup(values);
+          onSave={async (values, { lines, unit }) => {
+            let id = sheet.group?.id;
+            if (id) dash.editGroup(id, values);
+            else id = dash.createGroup(values);
+            lines.forEach(({ card, part, name }) => dash.setCardName(card, part, name));
+            if (unit !== undefined) dash.setCardName(groupCardId(id), { unit: true }, unit);
             return true;
           }}
-          lineNames={draft?.homeCards ? {
-            names,
-            builtIn: builtIn.label,
-            values: builtIn.values,
-            save: changed => changed.forEach(({ card, part, name }) => dash.setCardName(card, part, name)),
-          } : undefined}
+          lineNames={draft?.homeCards ? { names, builtIn: builtIn.label, values: builtIn.values } : undefined}
           onUngroup={sheet.group ? async () => {
             dash.ungroup(sheet.group!.id);
             return true;

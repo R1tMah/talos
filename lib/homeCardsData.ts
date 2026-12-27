@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { CardConfig } from "./homeCards";
+import { homeCardsCache } from "./homeCardsCache";
 import { lastKnown } from "./lastKnown";
 import { useLastKnownRead } from "./useLastKnownRead";
 import { withCardPicks } from "./withCardPicks";
@@ -16,7 +17,7 @@ import { withCardPicks } from "./withCardPicks";
  * that saves leaves `cached` off.
  */
 export function useHomeCards({ cached = false }: { cached?: boolean } = {}) {
-  const [store] = useState(() => lastKnown<CardConfig>(cached ? "talos.cache.homeCards" : null, { version: 1 }));
+  const [store] = useState(() => cached ? homeCardsCache() : lastKnown<CardConfig>(null, { version: 1 }));
   const { data: config, failed: readFailed, fresh, run } = useLastKnownRead(store);
   // The latest save says whether picks failed, once there is one; until then, the read does.
   const [saveFailed, setSaveFailed] = useState<boolean | null>(null);

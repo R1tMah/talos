@@ -118,7 +118,9 @@ export function WeightChart({
 
   const thisWeek = weekStart(logicalToday());
   const ranges = weightChartRanges(all, logicalToday());
-  const pts = weightChartRange(all, ranges.length ? range : "all", logicalToday());
+  // A range no longer offered (the history changed under it) falls back to All.
+  const shown = ranges.some((o) => o.value === range) ? range : "all";
+  const pts = weightChartRange(all, shown, logicalToday());
   const changeRange = (r: WeightChartRange) => {
     const next = weightChartRange(all, r, logicalToday());
     if (selected && !next.some((p) => p.week === selected)) setSelected(null);
@@ -126,10 +128,10 @@ export function WeightChart({
     setOpen(null);
     setRange(r);
   };
-  const picker = ranges.length > 0 && <WeightRangePicker options={ranges} value={range} onChange={changeRange} />;
+  const picker = ranges.length > 0 && <WeightRangePicker options={ranges} value={shown} onChange={changeRange} />;
 
   if (pts.length < 2) {
-    const label = ranges.find((o) => o.value === range)?.label.toLowerCase();
+    const label = ranges.find((o) => o.value === shown)?.label.toLowerCase();
     return (
       <div ref={ref} className="card chart">
         <div className="chart-head">

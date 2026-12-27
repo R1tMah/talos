@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmSheet } from "@/components/ConfirmSheet";
 import { Sheet } from "@/components/FormSheet";
 import { LoadFailed } from "@/components/LoadFailed";
@@ -25,6 +25,8 @@ import { RESUME_DOCUMENTS } from "@/lib/resumeTab";
 import { DuplicateVersionSheet } from "./DuplicateVersionSheet";
 import { EditDocumentSheet } from "./EditDocumentSheet";
 import { UseForJobsSheet } from "./UseForJobsSheet";
+import { softBreaks } from "@/lib/softBreaks";
+import { useFitHeading } from "@/lib/useFitHeading";
 import s from "./library.module.css";
 import { VersionItem, type VersionCommand } from "./VersionItem";
 
@@ -50,6 +52,8 @@ export function DocumentPage({ id }: { id: string }) {
   const [usingFor, setUsingFor] = useState<DocumentVersion | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useFitHeading(heading, "var(--t-xl)", result?.status === "ready" ? result.data.document.name : undefined);
 
   const opportunityIds = result?.status === "ready" ? Object.values(result.data.usedBy).flat().map((l) => l.opportunityId).sort().join(",") : "";
   useEffect(() => {
@@ -123,7 +127,7 @@ export function DocumentPage({ id }: { id: string }) {
       {stale && <LoadFailed message="Couldn’t refresh this document; showing what was loaded." onRetry={reload} />}
 
       <div className={s.titleRow}>
-        <h1 className={s.title}>{doc.name}</h1>
+        <h1 ref={heading} className={s.title}>{softBreaks(doc.name)}</h1>
         <span className="tag">{kindLabel}</span>
         {doc.archived && <span className="tag tag-outline">Archived</span>}
       </div>

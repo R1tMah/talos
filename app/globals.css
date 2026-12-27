@@ -86,7 +86,8 @@
 
   /* Layout */
   --tap: 44px;
-  --tabbar-h: max(60px, 3.6rem);
+  /* Grows with the text size, up to what its capped labels need (.tab-label). */
+  --tabbar-h: clamp(60px, 3.6rem, 76px);
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --kb: 0px;
@@ -294,6 +295,7 @@ a {
   overflow-wrap: normal;
 }
 
+<<<<<<< HEAD
 /* Home's section headers (Reminders, To apply, Once in a while, Hidden trackers): bold white,
    Weight's heading size without its pink bar (the owner's choice). Card titles keep their look. */
 .home-screen .reminders-head > .label,
@@ -305,6 +307,12 @@ a {
   letter-spacing: 0;
   text-transform: none;
   color: var(--text);
+=======
+/* A linked card's title wraps between words; a word wider than the card shrinks (useFitWidth). */
+.stat-title {
+  font-size: var(--t-sm);
+  color: var(--stat-ink);
+>>>>>>> large-text-followups
 }
 
 .stat-head {
@@ -641,6 +649,7 @@ html.kb-open .tabbar {
   gap: 3px;
   color: var(--text-2);
   transition: color var(--dur) var(--ease);
+  container-type: inline-size;
 }
 
 .tab-icon {
@@ -660,13 +669,15 @@ html.kb-open .tabbar {
   border-radius: var(--r-md);
 }
 
+/* One line, never split mid-word: past the size that fits its cell (large text on a phone) the
+   label stops growing. "Finances", the longest, is about 4.3 times its font size wide in bold. */
 .tab-label {
   max-width: 100%;
-  font-size: var(--t-xs);
+  font-size: min(var(--t-xs), 22cqi);
   font-weight: 550;
   line-height: 1;
   text-align: center;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 /* The tab you're on: pink icon in a tinted pill, bold pink label. */
@@ -907,8 +918,10 @@ html.kb-open .tabbar {
   border-radius: var(--r-md);
 }
 
+/* A floor, not a fixed height: an option that wraps to two lines at large text grows instead of
+   spilling over what's below. */
 .seg button {
-  height: 34px;
+  min-height: 34px;
   border-radius: 9px;
   font-size: var(--t-sm);
   font-weight: 500;
@@ -920,6 +933,18 @@ html.kb-open .tabbar {
 .seg button[role="tab"][aria-selected="true"] {
   background: var(--surface-3);
   color: var(--text);
+}
+
+/* Equal options while they fit, as .seg; at large text one that no longer fits wraps to a row
+   of its own instead of pushing the page sideways. */
+.seg-wrap {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.seg-wrap button {
+  flex: 1 1 0;
+  min-width: max-content;
 }
 
 .seg-scroll {
@@ -1156,8 +1181,10 @@ html.kb-open .tabbar {
     grid-column: 1 / -1;
   }
 
+  /* Wraps between words; a number too wide for its cell shrinks instead (StripValue). */
   .strip:not(.strip-grid) .strip-value {
     white-space: normal;
+    overflow-wrap: normal;
   }
 }
 
@@ -2835,7 +2862,7 @@ html.kb-open .composer {
 .days {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 2px;
 }
 
@@ -2851,6 +2878,7 @@ html.kb-open .composer {
   border: 1px solid transparent;
   transition: background var(--dur) var(--ease), border-color var(--dur);
   position: relative;
+  container-type: inline-size;
 }
 
 .day small {
@@ -2858,9 +2886,10 @@ html.kb-open .composer {
   color: var(--text-3);
 }
 
+/* Capped by the day's width, so at large text the week still fits beside its arrows. */
 .day b {
   font-weight: 550;
-  font-size: var(--t-md);
+  font-size: min(var(--t-md), 75cqi);
 }
 
 .day[aria-pressed="true"] {
@@ -7516,6 +7545,21 @@ html:has(.weight-screen) {
   flex-wrap: wrap;
   justify-content: flex-end;
   row-gap: var(--s-2);
+}
+.weight-history-go {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: var(--s-2);
+}
+/* Two summary titles side by side need about 15rem. Below that (large text on a phone) they wrap
+   between words instead of running past their cells. The test is in rem, so it follows the text. */
+.weight-screen .strip {
+  container-type: inline-size;
+}
+@container (max-width: 16rem) {
+  .weight-screen .strip > div > .label {
+    white-space: normal;
+  }
 }
 /* Three equal pills while they fit (as before); a pill that no longer fits its third wraps. */
 .weight-history .seg {

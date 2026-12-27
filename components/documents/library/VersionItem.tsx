@@ -7,6 +7,7 @@ import type { UsedForJob } from "@/lib/documents/usedForJobs";
 import { versionActions } from "@/lib/documents/versionActions";
 import { versionMeta } from "@/lib/documents/versionMeta";
 import { versionTitle } from "@/lib/documents/versionTitle";
+import { softBreaks } from "@/lib/softBreaks";
 import s from "./library.module.css";
 
 export type VersionCommand = "open" | "download" | "make-working" | "use-for-jobs" | "duplicate" | "archive" | "unarchive" | "remove";
@@ -48,8 +49,8 @@ export function VersionItem({ doc, version: v, used, onCommand, onLabel }: {
     <div className={s.item}>
       <div className={s.itemHead}>
         <span className={s.itemTitle}>
-          <span className={s.itemName}>{title}</span>
-          <span className={s.meta}>{versionMeta(v)}</span>
+          <span className={s.itemName}>{softBreaks(title)}</span>
+          <span className={s.meta}>{softBreaks(versionMeta(v))}</span>
         </span>
         {working && <span className="tag tag-accent">Working copy</span>}
         {v.archived && <span className="tag tag-outline">Archived</span>}

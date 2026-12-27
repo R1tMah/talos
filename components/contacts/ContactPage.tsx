@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { ConfirmSheet } from "@/components/ConfirmSheet";
 import { Disclosure } from "@/components/Disclosure";
 import { IconIdCard, IconNote } from "@/components/Icons";
@@ -23,6 +23,7 @@ import { ContactSheet } from "./ContactSheet";
 import { FollowUpSection } from "./FollowUpSection";
 import { InteractionsSection } from "./InteractionsSection";
 import { LinkedJobsSection } from "./LinkedJobsSection";
+import { useFitHeading } from "@/lib/useFitHeading";
 import s from "./contacts.module.css";
 
 /**
@@ -36,6 +37,8 @@ export function ContactPage({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState<"archive" | "remove" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useFitHeading(heading, "var(--t-xl)", result?.status === "ready" ? result.data.contact.name : undefined);
 
   if (!result) return <PageSkeleton />;
   const header = (title?: string) => <ScreenHeader title={title} back="/tabs/contacts" />;
@@ -75,7 +78,7 @@ export function ContactPage({ id }: { id: string }) {
       {stale && <LoadFailed message="Couldn’t refresh this contact; showing what was loaded." onRetry={reload} />}
 
       <div className={s.titleRow}>
-        <h1 className={s.title}>{c.name}</h1>
+        <h1 ref={heading} className={s.title}>{c.name}</h1>
         {kind && <span className="tag">{kind}</span>}
         {c.archived && <span className="tag tag-outline">Archived</span>}
       </div>

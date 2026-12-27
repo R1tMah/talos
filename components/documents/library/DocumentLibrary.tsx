@@ -11,6 +11,7 @@ import type { DocumentLoad } from "@/lib/documents/DocumentLoad";
 import { documentSummary } from "@/lib/documents/documentSummary";
 import { groupLibrary } from "@/lib/documents/groupLibrary";
 import type { LibraryDocument } from "@/lib/documents/LibraryDocument";
+import { softBreaks } from "@/lib/softBreaks";
 import { documentHref } from "@/lib/resumeTab";
 import { LegacyFilesSection } from "./LegacyFilesSection";
 import s from "./library.module.css";
@@ -21,8 +22,8 @@ function DocumentRows({ documents }: { documents: LibraryDocument[] }) {
       {documents.map((d) => (
         <Link key={d.id} href={documentHref(d.id)} className={s.docRow}>
           <span className={s.docText}>
-            <span className={s.docName}>{d.name}</span>
-            <span className={s.meta}>{documentSummary(d)}</span>
+            <span className={s.docName}>{softBreaks(d.name)}</span>
+            <span className={s.meta}>{softBreaks(documentSummary(d))}</span>
           </span>
           <IconChevron size={16} className={s.chev} />
         </Link>

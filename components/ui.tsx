@@ -78,15 +78,17 @@ export function EmptyState({ text, onAdd }: { text: string; onAdd?: () => void }
 }
 
 export function Segmented<T extends string>({
-  options, value, onChange, scrollable,
+  options, value, onChange, scrollable, wrap,
 }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (v: T) => void;
   scrollable?: boolean;
+  /** An option too wide for its share (large text) wraps to its own row. */
+  wrap?: boolean;
 }) {
   return (
-    <div className={scrollable ? "seg seg-scroll" : "seg"} role="group">
+    <div className={scrollable ? "seg seg-scroll" : wrap ? "seg seg-wrap" : "seg"} role="group">
       {options.map((o) => (
         <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
           {o.label}

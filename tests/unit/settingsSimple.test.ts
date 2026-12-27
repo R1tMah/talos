@@ -307,7 +307,8 @@ describe("4. Dark mode default with explicit System choice", () => {
     expect(css).toContain('html[data-text-size="xl"]');
     expect(css).toContain("125%");
     expect(css).toContain("--t-md: 1rem;");
-    expect(css).toMatch(/\.tab-label\s*\{[^}]*font-size:\s*var\(--t-xs\);/);
+    // Grows with the setting; past the tab's width (largeText.test.ts) it stops.
+    expect(css).toMatch(/\.tab-label\s*\{[^}]*font-size:\s*min\(var\(--t-xs\),[^;]*\);/);
   });
 });
 

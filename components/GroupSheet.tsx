@@ -9,8 +9,8 @@ import { PickedTrackers } from "@/components/PickedTrackers";
 import { StatsPicker } from "@/components/StatsPicker";
 import { TrackerTree } from "@/components/TrackerTree";
 import { UnitNameField } from "@/components/UnitNameField";
-import type { CardPart } from "@/lib/CardPart";
-import type { CardNames } from "@/lib/cardNames";
+import type { CardNameChange } from "@/lib/CardNameChange";
+import type { GroupLineNames } from "@/lib/GroupLineNames";
 import { cardStats } from "@/lib/cardStats";
 import { defaultGroupName } from "@/lib/defaultGroupName";
 import { defaultGroupStats } from "@/lib/defaultGroupStats";
@@ -44,22 +44,19 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
   initial: { group?: { id?: string; name: string; icon: string; rows: GroupValues["rows"] }; members: string[] };
   available: string[];
   layout?: { order: string[]; groups: TrackerGroup[]; customJournalIds?: readonly string[] };
-  onSave: (v: GroupValues) => Promise<boolean>;
+  /**
+   * `names` (with `lineNames` only): the names changed here, to save with the group. `unit` is the
+   * group's unit, if typed: a new group has no id to key it by until it's made.
+   */
+  onSave: (v: GroupValues, names: { lines: CardNameChange[]; unit?: string }) => Promise<boolean>;
   onUngroup?: () => Promise<boolean>;
   onClose: () => void;
   /**
-   * Lets each shown stat's line, each status or stage pill, and (for a group that exists) the unit
-   * after its big number be renamed (Home's edit mode). A line's name belongs to its card, so it
-   * stays if the card leaves the group; the unit is the group's own. `save` gets the names changed
-   * here, once the group saves.
+   * Lets each shown stat's line, each status or stage pill, and the unit after the group's big
+   * number be renamed. A line's name belongs to its card, so it stays if the card leaves the group;
+   * the unit is the group's own. Left out when the names couldn't be read.
    */
-  lineNames?: {
-    names: CardNames;
-    builtIn: (card: string, key: string) => string | undefined;
-    /** The pills a status or stage line shows now, each with what it counts and its built-in label. */
-    values: (card: string, key: string) => { of: string; label: string }[];
-    save: (changed: { card: string; part: CardPart; name: string }[]) => void;
-  };
+  lineNames?: GroupLineNames;
 }) {
   const data = useContext(GroupCardDataContext);
   const onHome = (card: string) => !data || data.titleOf(card) !== undefined;
@@ -78,6 +75,9 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
   // The group's unit as typed here, or undefined while untouched.
   const [unit, setUnit] = useState<string | undefined>(undefined);
   const iconButton = useRef<HTMLButtonElement>(null);
+  const lastAction = useRef<(() => Promise<boolean>) | null>(null);
+  // Opens where a member's line or pill already has a name, so it's plain where renaming lives.
+  const [statsOpen] = useState(() => !!lineNames && initial.members.some((m) => lineNames.names[m]?.rows || lineNames.names[m]?.values));
   const iconPanel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -95,6 +95,7 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
 
   async function run(action: () => Promise<boolean>) {
     if (busy) return;
+    lastAction.current = action;
     setBusy(true);
     setError(false);
     if (await action()) onClose();
@@ -129,8 +130,8 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
   } : data;
   const groupId = initial.group?.id;
   const savedUnit = groupId ? lineNames?.names[groupCardId(groupId)]?.unit ?? "" : "";
-  // What the card says after its big number before it's renamed: only a group that has one, and exists, so its name has a key.
-  const head = data && groupId && lineNames ? groupCardFace(memberIds.filter(onHome), keepMemberRows(rows, memberIds), previewData ?? data).head : null;
+  // What the card says after its big number before it's renamed: only a group whose big number has one.
+  const head = data && lineNames ? groupCardFace(memberIds.filter(onHome), keepMemberRows(rows, memberIds), previewData ?? data).head : null;
   const builtInUnit = head ? groupHeadUnit(head.row) : undefined;
   const counted = !!head && countLabel(head.row.label, 1) !== countLabel(head.row.label, 2);
 
@@ -148,17 +149,11 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
       <form className={css.form} onSubmit={(e) => {
         e.preventDefault();
         if (valid) void run(async () => {
-          const saved = await onSave({ name: shownName.trim(), icon, memberIds, rows: keepMemberRows(rows, memberIds) });
-          if (saved && lineNames) {
-            lineNames.save([
-              ...Object.entries(renamed).map(([id, name]) => {
-                const [card, key, of] = id.split("\n");
-                return { card, part: of === undefined ? key : { row: key, of }, name };
-              }),
-              ...(groupId && unit !== undefined ? [{ card: groupCardId(groupId), part: { unit: true as const }, name: unit }] : []),
-            ]);
-          }
-          return saved;
+          const lines = lineNames ? Object.entries(renamed).map(([id, name]) => {
+            const [card, key, of] = id.split("\n");
+            return { card, part: of === undefined ? key : { row: key, of }, name };
+          }) : [];
+          return onSave({ name: shownName.trim(), icon, memberIds, rows: keepMemberRows(rows, memberIds) }, { lines, unit: lineNames ? unit : undefined });
         });
       }}>
         <div className={css.top}>
@@ -206,8 +201,8 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
         {builtInUnit && <UnitNameField value={unit ?? savedUnit} builtIn={{ unit: builtInUnit, counted }} onChange={setUnit} />}
 
         {statOptions.length > 0 && (
-          <details className={css.more}>
-            <summary>Stats on the Home card</summary>
+          <details className={css.more} open={statsOpen || undefined}>
+            <summary>{lineNames ? "Stats on the Home card · rename lines" : "Stats on the Home card"}</summary>
             <StatsPicker options={statOptions}
               value={shownStats.customized ? shownStats.stats : null}
               defaults={defaultGroupStats(members)}
@@ -229,7 +224,12 @@ export function GroupSheet({ titleOf, initial, available, layout, onSave, onUngr
         <p className="faint" style={{ fontSize: "var(--t-xs)", margin: 0 }}>
           Grouping only changes where trackers are shown. Nothing is moved or deleted.
         </p>
-        {error && <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>Couldn’t save. Try again.</p>}
+        {error && (
+          <p role="alert" style={{ color: "var(--danger)", fontSize: "var(--t-sm)", margin: 0 }}>
+            Couldn’t save, so nothing changed.{" "}
+            <button type="button" className="btn" disabled={busy} onClick={() => lastAction.current && void run(lastAction.current)}>Retry</button>
+          </p>
+        )}
 
         <div className={`sheet-actions ${css.actions}`}>
           {onUngroup && (confirmUngroup ? (

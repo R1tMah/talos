@@ -13,6 +13,7 @@ import { PageSkeleton } from "@/components/Skeleton";
 import { EmptyState, Segmented } from "@/components/ui";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { groupableCard } from "@/lib/groupableCards";
+import { groupCardId } from "@/lib/groupCardId";
 import { groupCardShown } from "@/lib/groupCardShown";
 import { groupNavigationCard } from "@/lib/groupNavigationCard";
 import { groupSwitchKind } from "@/lib/groupSwitchKind";
@@ -137,13 +138,15 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
         <main className="screen"><EmptyState text="Every tracker in this group is hidden. Show one from Hidden trackers on Home." /></main>
       )}
       {editing && (
-        <GroupCardDataSource>
+        <GroupCardDataSource>{(lineNames) => (
           <GroupSheet
             titleOf={(id) => titleOf(id) ?? id}
             initial={{ group, members: group.memberIds }}
             available={allCards}
             layout={{ order: order ?? [], groups: groups!, customJournalIds }}
-            onSave={(values) => actions.edit(group.id, values)}
+            lineNames={lineNames ?? undefined}
+            onSave={(values, { lines, unit }) => actions.edit(group.id, values,
+              unit === undefined ? lines : [...lines, { card: groupCardId(group.id), part: { unit: true }, name: unit }])}
             onUngroup={async () => {
               if (!await actions.ungroup(group.id)) return false;
               router.replace("/tabs");
@@ -151,7 +154,7 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
             }}
             onClose={() => setEditing(false)}
           />
-        </GroupCardDataSource>
+        )}</GroupCardDataSource>
       )}
     </>
   );

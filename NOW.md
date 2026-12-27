@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-25 (after 9I's follow-up fixes and the persona accounts on staging) from
+it. Last updated 2026-12-26 (after the one-tap invite links) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -52,6 +52,13 @@ letters are the ones to use.
   doesn't change size; Home shows one Journals card (every entry, opening Journals) where it showed
   Personal and Journals both, kept where Personal sat in saved orders and groups, and its switch in Settings > Trackers is now called
   Journals (Chat's chip and the export stay Personal Journal); a group with more than four trackers switches with one button naming the current tracker, styled like the pills (40px with 15px type, like the Recruiting overview's buttons, which shrank to match) and opening a sheet of them all, in place of the sideways-scrolling pills (groups of 2–4 keep the pills).
+- **One-tap invites** (no migration): on `prestaging`. In Settings > Invites, Invite gives a Share
+  link button (share sheet, or copy on a computer). Each link carries its own code, so the friend
+  can sign up with any email without typing it. The install screen shows the code, because an
+  iPhone Home Screen app starts without it. A beta candidate's page has Invite: it invites,
+  links the account email and marks them Invited in one go. Not yet tried on a real phone.
+  Open: Continue with Google with a different email than the one invited is still refused. The
+  fix is either a hint on signup or a change to the auth hook (owner's call).
 - **Older unmerged branches**: `6d-journal-capture`, `recruiting-adaptive` (superseded by 9H's Career setup layout),
   `weight-export-no-lifts`, `lifts-export-button`, `group-export`, `protein-factor` (suggests
   0.8 g protein per lb; the app says 0.7), `consistent-tracker-menus`, `watch-card-refresh`,

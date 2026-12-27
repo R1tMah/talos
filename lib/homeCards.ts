@@ -15,6 +15,8 @@ export interface CardRowDef {
   headline?: true;
   /** Shown on the card itself but left out of a group's defaults: too long for a shared card. */
   notInGroups?: true;
+  /** Shows one line per thing it counts, each named by it (a status, a stage): its lines can't be renamed. */
+  namedByValue?: true;
 }
 
 export interface CardDef {
@@ -51,10 +53,10 @@ export const HOME_CARDS = [
   { key: "applications", title: "Applications", rows: [
     { key: "total", label: "Applications sent, all time", on: false, headline: true },
     { key: "appliedWeek", label: "Applied this week", on: false },
-    { key: "statuses", label: "Applications by status", on: true, notInGroups: true },
+    { key: "statuses", label: "Applications by status", on: true, notInGroups: true, namedByValue: true },
     { key: "applied30", label: "Applied in the last 30 days", on: false },
     { key: "active", label: "Active opportunities", on: false },
-    { key: "stages", label: "Active opportunities by stage", on: false, notInGroups: true },
+    { key: "stages", label: "Active opportunities by stage", on: false, notInGroups: true, namedByValue: true },
     { key: "offers", label: "Offers now", on: false },
   ] },
   { key: "callbacks", title: "Callbacks", rows: [

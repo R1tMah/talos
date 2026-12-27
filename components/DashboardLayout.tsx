@@ -13,6 +13,7 @@ import type { DashboardDraft } from "@/lib/dashboardDraft";
 import type { DashboardDraftState } from "@/lib/DashboardDraftState";
 import type { GroupCardData } from "@/lib/GroupCardData";
 import { GroupCardDataContext } from "@/lib/GroupCardDataContext";
+import type { CardNames } from "@/lib/cardNames";
 import { cardDef, inheritLegacyPicks } from "@/lib/homeCards";
 import { SPECIALIST_TABS } from "@/lib/SPECIALIST_TABS";
 import type { CardMenuItem } from "@/lib/CardMenuItem";
@@ -41,7 +42,7 @@ type Sheet = { group?: TrackerGroup; members: string[] } | { stats: string };
  * one step further in, behind More options (simpleCardMenu), and a group's ⋯ menu can take one
  * tracker out without the group sheet.
  */
-export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed, reloadGroups, customJournalIds, groupCardData, seed, fresh, ready, titleOf, archiveTabOf, renderHidden, notice, hosted }: {
+export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed, reloadGroups, customJournalIds, groupCardData, seed, fresh, ready, titleOf, builtIn, names, archiveTabOf, renderHidden, notice, hosted }: {
   dash: DashboardDraftState;
   daily: ReactNode[];
   occasional: ReactNode[];
@@ -59,6 +60,10 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
   fresh: boolean;
   ready: boolean;
   titleOf: (card: string) => string;
+  /** What a card and its lines say when they aren't renamed. */
+  builtIn: { title: (card: string) => string; label: (card: string, key: string) => string | undefined };
+  /** What cards and their lines are renamed to (the draft's while editing). */
+  names: CardNames;
   /** The tracker a card's Hide action hides, or null for a card that can't be archived. */
   archiveTabOf: (card: string) => { tab: string; label: string } | null;
   /** Archived trackers; while editing, each can go back to either section. */
@@ -203,7 +208,11 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
           title={titleOf(sheet.stats)}
           preview={byId.get(sheet.stats) ?? null}
           picked={picks?.[sheet.stats]}
+          name={names[sheet.stats]}
+          builtIn={{ title: builtIn.title(sheet.stats), label: key => builtIn.label(sheet.stats, key) }}
           onChange={keys => dash.setCardRows(sheet.stats, keys)}
+          onRename={(row, name) => dash.setCardName(sheet.stats, row, name)}
+          onReset={() => dash.resetCard(sheet.stats)}
           onClose={() => setSheet(null)}
         />
       )}
@@ -218,6 +227,11 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
             else dash.createGroup(values);
             return true;
           }}
+          lineNames={draft?.homeCards ? {
+            names,
+            builtIn: builtIn.label,
+            save: changed => changed.forEach(({ card, key, name }) => dash.setCardName(card, key, name)),
+          } : undefined}
           onUngroup={sheet.group ? async () => {
             dash.ungroup(sheet.group!.id);
             return true;

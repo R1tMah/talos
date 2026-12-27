@@ -4,6 +4,8 @@ import { IconChevron } from "@/components/Icons";
 import Link from "next/link";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { fitTitleScale } from "@/lib/fitTitleScale";
+import { useFitWidth } from "@/lib/useFitWidth";
+import { StripValue } from "./StripValue";
 
 export interface StatRow {
   id?: string;
@@ -37,6 +39,8 @@ export function StatCard({
   example?: boolean | "some";
 }) {
   const labelRef = useRef<HTMLSpanElement>(null);
+  const linkTitleRef = useRef<HTMLElement>(null);
+  useFitWidth(linkTitleRef, "var(--t-sm)", href ? title : null);
 
   useLayoutEffect(() => {
     const el = labelRef.current;
@@ -71,7 +75,7 @@ export function StatCard({
             <span className="stat-icon">{icon}</span>
             <IconChevron />
           </span>
-          <strong style={{ fontSize: "var(--t-sm)", overflowWrap: "anywhere", color: "var(--stat-ink)" }}>{title}</strong>
+          <strong ref={linkTitleRef} className="stat-title">{title}</strong>
           {tag}
         </>
       ) : icon ? (
@@ -124,10 +128,7 @@ export function SummaryStrip({ items, grid }: { items: StripItem[]; grid?: boole
       {items.map((it) => (
         <div key={it.label}>
           <span className="label">{it.label}</span>
-          <span className="strip-value num">
-            {it.value}
-            {it.unit && <small>{it.unit}</small>}
-          </span>
+          <StripValue value={it.value} unit={it.unit} />
           {it.sub != null && <span className="strip-sub num">{it.sub}</span>}
         </div>
       ))}

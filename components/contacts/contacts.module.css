@@ -86,10 +86,12 @@
   gap: var(--s-2);
 }
 
+/* Same rule as screen titles: whole words only, the tags wrap below first, and a word wider
+   than the row shrinks the title (useFitHeading). */
 .title {
   margin: 0;
   font-size: var(--t-xl);
-  overflow-wrap: anywhere;
+  min-width: min-content;
 }
 
 .section {

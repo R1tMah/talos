@@ -118,6 +118,7 @@ export default function FinancesPage() {
             { value: "subscriptions", label: "Subscriptions" },
           ]}
           value={view}
+          wrap
           onChange={(v) => {
             setView(v);
             window.history.replaceState(null, "", v === "accounts" ? window.location.pathname : `?view=${v}`);

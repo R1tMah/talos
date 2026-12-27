@@ -12,6 +12,7 @@ import { fmtFullDay, toISO } from "@/lib/date";
 import { typeWord } from "@/lib/jobAttachments";
 import { fmtBytes } from "@/lib/resume";
 import { CopyLegacyFileSheet } from "./CopyLegacyFileSheet";
+import { softBreaks } from "@/lib/softBreaks";
 import s from "./library.module.css";
 
 /**
@@ -53,7 +54,7 @@ export function LegacyFilesSection({ documents, onCopied }: { documents: Library
         return (
           <div key={`${f.sourceTable}:${f.sourceId}`} className={s.item}>
             <div className={s.itemTitle}>
-              <span className={s.itemName}>{f.fileName}</span>
+              <span className={s.itemName}>{softBreaks(f.fileName)}</span>
               <span className={s.meta}>
                 {job.href ? <Link href={job.href} className={s.link}>{job.title}</Link> : job.title}
                 {" · "}

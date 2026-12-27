@@ -999,6 +999,7 @@ html.kb-open .tabbar {
   display: grid;
   gap: 4px;
   margin-top: auto;
+  container-type: inline-size;
 }
 
 /* Each line gets its own slim pill so the small figures read apart from the big number. */
@@ -1012,8 +1013,10 @@ html.kb-open .tabbar {
   border: 1px solid var(--accent-line);
   border-radius: var(--r-sm);
   background: var(--accent-soft);
-  font-size: var(--t-xs);
+  /* One line always: the text shrinks a little with the card's width, then the label is cut. */
+  font-size: clamp(0.6875rem, 7.5cqi, var(--t-xs));
   line-height: 1.35;
+  white-space: nowrap;
   color: var(--stat-sub);
 }
 
@@ -1025,15 +1028,16 @@ html.kb-open .tabbar {
 
 .stat-row span {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* The label wraps before the value does, so a number never breaks digit by digit on a phone. */
+/* The label gives way before the value, so the number is always whole. */
 .stat-row span:last-child {
   flex-shrink: 0;
-  max-width: 60%;
+  overflow: visible;
   color: var(--stat-row-val);
   text-align: right;
-  overflow-wrap: anywhere;
 }
 
 /* Onboarding's example numbers: muted and dashed so no one takes them for their own. */

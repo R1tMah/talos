@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { Json } from "./database.types";
 import { describeAction, describeRow, mealsUsing, type ActionRow } from "./actionText";
+import { HISTORY_ERASED_TEXT } from "./HISTORY_ERASED_TEXT";
+import { historyErased } from "./historyErased";
 import { cancelRest } from "./workoutClock";
 
 /**
@@ -68,6 +70,10 @@ export async function undo(actionId?: string | null): Promise<UndoResult> {
   if (error || !out) return finish({ status: "failed" });
   if (out.status === "nothing") return finish({ status: "nothing" });
   if (out.status === "conflict") {
+    if (historyErased(out.action)) {
+      showToast({ text: HISTORY_ERASED_TEXT, tone: "error" });
+      return { status: "conflict" };
+    }
     // Bringing a weight back onto a day that has another one would leave two (undo_action refuses it).
     if (out.detail === "day_taken") {
       showToast({ text: "That day already has another weight, so it wasn't brought back.", tone: "error" });

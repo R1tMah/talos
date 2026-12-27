@@ -10,5 +10,7 @@ export interface KeyRecord {
   wrappedRecoveryKey: string;
   /** When the text written before turning it on finished re-saving encrypted; null until then. */
   encryptedAt: string | null;
+  /** When the readable copies the server kept (Undo history, deleted rows, the Chat log) were erased; null until then. */
+  historyForgottenAt: string | null;
   passkeys: { credentialId: string; prfSalt: string; wrappedDataKey: string }[];
 }

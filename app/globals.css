@@ -7310,6 +7310,138 @@ button.weight-rec-main {
   border: 1px solid var(--border-strong);
 }
 
+/* Weight across sizes and inputs (10E, docs/weight/10e-audit.md). Every rule hangs off
+   .weight-screen (Weight's own <main>), .weight-history or .weight-chart-*, so Lifts, the
+   other trackers and the other members of a group render exactly as before. */
+
+/* Keyboard focus never lands under the tab bar, the floating + or the jump note: the browser
+   keeps this much room when it scrolls a focused control into view. */
+html:has(.weight-screen) {
+  scroll-padding-top: calc(var(--safe-t) + 64px);
+  scroll-padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 88px);
+}
+
+/* Desktop: the chart and History get more room. Phones and tablets keep the 560px column; in a
+   group the strip above widens with Weight only, so the two stay aligned. */
+@media (min-width: 1024px) {
+  .screen.weight-screen,
+  .group-strip:has(+ .screen.weight-screen) {
+    max-width: 760px;
+  }
+  .weight-screen .fab {
+    right: max(var(--gutter), calc(50vw - 380px + var(--gutter)));
+  }
+  .weight-history-jump {
+    max-width: calc(760px - 2 * var(--gutter));
+  }
+}
+
+/* Large text: rows that sat on one line wrap instead of pushing the page sideways. */
+.weight-screen > .header h1 {
+  min-width: max-content;
+}
+.weight-screen > .header {
+  flex-wrap: wrap;
+}
+.weight-screen .break-bar {
+  flex-wrap: wrap;
+  row-gap: var(--s-2);
+}
+.weight-screen .break-bar > span:last-child {
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.weight-screen .break-bar .legend {
+  font-size: var(--t-xs);
+}
+.weight-history-tools {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: var(--s-2);
+}
+.weight-history-about {
+  flex-wrap: wrap;
+  row-gap: var(--s-2);
+}
+.weight-history-about p {
+  flex: 1 1 12rem;
+}
+.weight-history-about .btn {
+  margin-left: auto;
+}
+/* Three equal pills while they fit (as before); a pill that no longer fits its third wraps. */
+.weight-history .seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+}
+.weight-history .seg button {
+  flex: 1 1 0;
+  min-width: max-content;
+  padding: 0 var(--s-3);
+}
+/* The Timeline's date column stacks over the weight once the text is too big for both. */
+.weight-week {
+  container-type: inline-size;
+}
+@container (max-width: 13rem) {
+  .weight-rec-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .weight-rec-label {
+    grid-column: 1;
+  }
+  .weight-rec .weight-note {
+    margin-left: 0;
+  }
+}
+
+/* Focus: the Averages and Entries rows sit in a clipping swipe frame, so their ring goes inside. */
+.weight-screen .swipe .tr:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Touch: full 44px targets around small controls, without changing how they look. A later
+   sibling is positioned too, so where two hit areas meet, the one drawn under the finger wins. */
+.weight-screen :is(.chart-phase, .weight-history .seg button, button.weight-rec-main, .weight-phase-head, .weight-note-text, .weight-note-more) {
+  position: relative;
+}
+.weight-screen :is(.chart-phase, .weight-history .seg button, button.weight-rec-main, .weight-phase-head, .weight-note-text, .weight-note-more)::after {
+  content: "";
+  position: absolute;
+}
+.weight-screen .chart-phase::after {
+  inset: -13px -4px;
+}
+.weight-chart-range button::after {
+  inset: -9px -1px;
+}
+.weight-history .seg button::after {
+  inset: -5px -1px;
+}
+.weight-screen button.weight-rec-main::after {
+  inset: -9px 0;
+}
+.weight-screen .weight-phase-head::after {
+  inset: -12px -16px;
+}
+.weight-screen .weight-note-text::after {
+  inset: -4px 0;
+}
+.weight-screen .weight-note-more::after {
+  inset: -9px -8px;
+}
+/* Chrome drops :focus-visible when focus moves to the field's calendar button. */
+.weight-history-date input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+/* Go to: the label around the date field is the 44px target; the field looks as it did. */
+.weight-history-date {
+  min-height: var(--tap);
+  margin-block: -6px;
+}
+
 /* Tabs that live inside another (LeetCode and the mocks inside Preparation), indented under it. */
 .tracker-nested {
   margin-left: calc(20px + var(--s-3));

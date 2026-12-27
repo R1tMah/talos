@@ -8,6 +8,7 @@ import type { WeekRow } from "@/lib/stats";
 import type { Break, Phase } from "@/lib/types";
 import type { PhaseRow } from "@/lib/weightData";
 import { annotationsAt, type ChartAnnotation } from "@/lib/annotationsAt";
+import { chartTextScale } from "@/lib/chartTextScale";
 import { stepWeek } from "@/lib/stepWeek";
 import { weightChartRange, type WeightChartRange } from "@/lib/weightChartRange";
 import { weightChartRanges } from "@/lib/weightChartRanges";
@@ -15,8 +16,6 @@ import { weightChartSegments } from "@/lib/weightChartSegments";
 import { WeightChartDetail } from "./WeightChartDetail";
 import { WeightRangePicker } from "./WeightRangePicker";
 
-const H = 200;
-const PAD = { t: 18, r: 34, b: 26, l: 4 };
 // Label sizes for 10px text: a rough average glyph width (uppercase phase names also get
 // 0.06em letter spacing), so labels can be placed without measuring the DOM.
 const PHASE_CH = 7;
@@ -29,17 +28,18 @@ const GAP = 6;
  * if that doesn't fit either, the phase goes unlabeled here, and the header names the
  * selected week's phase.
  */
-export function placePhaseLabels(bands: { id: string; name: string; x0: number; x1: number }[], right: number) {
+export function placePhaseLabels(bands: { id: string; name: string; x0: number; x1: number }[], right: number, scale = 1) {
+  const ch = PHASE_CH * scale;
   const out: { id: string; name: string; x: number }[] = [];
   let lastEnd = -Infinity;
   for (const b of [...bands].sort((p, q) => p.x0 - q.x0)) {
     const x = b.x0 + GAP;
     if (x < lastEnd + GAP) continue;
     const full = b.name.trim().toUpperCase();
-    const name = [full, full.split(/\s+/)[0]].find((n) => n && x + n.length * PHASE_CH <= Math.min(b.x1, right) - 2);
+    const name = [full, full.split(/\s+/)[0]].find((n) => n && x + n.length * ch <= Math.min(b.x1, right) - 2);
     if (!name) continue;
     out.push({ id: b.id, name, x });
-    lastEnd = x + name.length * PHASE_CH;
+    lastEnd = x + name.length * ch;
   }
   return out;
 }
@@ -49,15 +49,16 @@ export function placePhaseLabels(bands: { id: string; name: string; x0: number; 
  * that touch. The first is drawn rightward from its point, the last leftward, the rest
  * centred; if the first and last would touch, only the last (the newest) is kept.
  */
-export function dateLabelIndexes(xs: number[], width: number) {
+export function dateLabelIndexes(xs: number[], width: number, scale = 1) {
   const n = xs.length;
+  const dw = DATE_W * scale;
   if (n < 2) return n ? [0] : [];
   const span = (i: number): [number, number] =>
-    i === 0 ? [xs[i], xs[i] + DATE_W] : i === n - 1 ? [xs[i] - DATE_W, xs[i]] : [xs[i] - DATE_W / 2, xs[i] + DATE_W / 2];
+    i === 0 ? [xs[i], xs[i] + dw] : i === n - 1 ? [xs[i] - dw, xs[i]] : [xs[i] - dw / 2, xs[i] + dw / 2];
   const clear = (i: number, kept: number[]) => kept.every((k) => span(i)[0] >= span(k)[1] + GAP || span(k)[0] >= span(i)[1] + GAP);
 
   const kept = clear(0, [n - 1]) ? [0, n - 1] : [n - 1];
-  const want = Math.max(2, Math.min(6, Math.floor(width / (DATE_W * 1.75))));
+  const want = Math.max(2, Math.min(6, Math.floor(width / (dw * 1.75))));
   for (let j = 1; j < want - 1; j++) {
     const i = Math.round((j * (n - 1)) / (want - 1));
     if (!kept.includes(i) && clear(i, kept)) kept.push(i);
@@ -91,6 +92,7 @@ export function WeightChart({
   const plot = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(340);
+  const [k, setK] = useState(1);
   const [range, setRange] = useState<WeightChartRange>("all");
   const [selected, setSelected] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
@@ -100,7 +102,10 @@ export function WeightChart({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width));
+    const ro = new ResizeObserver(([e]) => {
+      setW(e.contentRect.width);
+      setK(chartTextScale(parseFloat(getComputedStyle(document.documentElement).fontSize)));
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -150,6 +155,11 @@ export function WeightChart({
     );
   }
 
+  // Labels, and the room kept around the plot for them, grow with the text size; the plot
+  // itself keeps its 156px.
+  const fs = 10 * k;
+  const PAD = { t: 18 * k, r: 34 * k, b: 26 * k, l: 4 };
+  const H = 156 + PAD.t + PAD.b;
   const d0 = pts[0].week;
   const d1 = addDays(pts[pts.length - 1].week, 6);
   const span = daysBetween(d0, d1);
@@ -317,8 +327,8 @@ export function WeightChart({
               className={open?.kind === "phase" && open.id === id ? "weight-chart-phase-open" : undefined}
             />
           ))}
-          {placePhaseLabels(phaseBands, w - PAD.r).map((l) => (
-            <text key={l.id} x={l.x} y={11} fontSize={10} fill="var(--text-3)" letterSpacing="0.06em" className="weight-chart-phase-label">
+          {placePhaseLabels(phaseBands, w - PAD.r, k).map((l) => (
+            <text key={l.id} x={l.x} y={11 * k} fontSize={fs} fill="var(--text-3)" letterSpacing="0.06em" className="weight-chart-phase-label">
               {l.name}
             </text>
           ))}
@@ -335,7 +345,7 @@ export function WeightChart({
           {ticks.map((t) => (
             <g key={t}>
               <line x1={PAD.l} x2={w - PAD.r} y1={y(t)} y2={y(t)} stroke="var(--border)" strokeDasharray="2 4" />
-              <text x={w - PAD.r + 6} y={y(t) + 3.5} fontSize={10} fill="var(--text-3)">
+              <text x={w - PAD.r + 6} y={y(t) + 3.5 * k} fontSize={fs} fill="var(--text-3)">
                 {Number.isInteger(t) ? t : t.toFixed(1)}
               </text>
             </g>
@@ -369,12 +379,12 @@ export function WeightChart({
               </circle>
             ))}
 
-          {dateLabelIndexes(px.map((p) => p.cx), w - PAD.l - PAD.r).map((i) => (
+          {dateLabelIndexes(px.map((p) => p.cx), w - PAD.l - PAD.r, k).map((i) => (
             <text
               key={px[i].week}
               x={px[i].cx}
-              y={H - 8}
-              fontSize={10}
+              y={H - 8 * k}
+              fontSize={fs}
               fill="var(--text-3)"
               textAnchor={i === 0 ? "start" : i === px.length - 1 ? "end" : "middle"}
             >

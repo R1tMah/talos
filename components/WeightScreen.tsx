@@ -193,7 +193,7 @@ export function WeightScreen() {
   }
 
   return (
-    <main className="screen">
+    <main className="screen weight-screen">
       <ScreenHeader
         title="Weight"
         back="/tabs"

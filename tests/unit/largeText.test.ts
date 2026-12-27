@@ -190,3 +190,11 @@ describe("useFitHeading's last resort", () => {
     expect(h.style.overflowWrap).toBe("anywhere");
   });
 });
+
+describe("switch options", () => {
+  it("grow when their words wrap, rather than spill out of a fixed height", () => {
+    const seg = rule(".seg button");
+    expect(seg).toMatch(/min-height:\s*34px/);
+    expect(seg).not.toMatch(/(^|[^-])height:/);
+  });
+});

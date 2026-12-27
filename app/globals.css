@@ -904,8 +904,10 @@ html.kb-open .tabbar {
   border-radius: var(--r-md);
 }
 
+/* A floor, not a fixed height: an option that wraps to two lines at large text grows instead of
+   spilling over what's below. */
 .seg button {
-  height: 34px;
+  min-height: 34px;
   border-radius: 9px;
   font-size: var(--t-sm);
   font-weight: 500;

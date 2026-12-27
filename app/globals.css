@@ -1682,6 +1682,7 @@ select.input {
 }
 
 .switch {
+  flex: none;
   width: 44px;
   height: 26px;
   border-radius: 13px;
@@ -6792,9 +6793,14 @@ html.staging {
 
 .private-switch {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--s-3);
+}
+
+.private-switch > div {
+  flex: 1;
+  min-width: 0;
 }
 
 .private-switch p {

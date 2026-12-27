@@ -66,11 +66,11 @@ export const HOME_CARDS = [
     { key: "canceledMonth", label: "Canceled this month", on: false },
   ] },
   // Preparation's own rows, then a section's (LeetCode, the mocks: `<tool>.<key>`), each shown
-  // only while that tool is on. A section's rows default to what its old card showed.
+  // only while that tool is on. Four rows by default, so a card with every section on stays short.
   { key: "prep", title: "Preparation", rows: [
     { key: "week", label: "Preparation entries this week", on: false, headline: true },
     { key: "minutesWeek", label: "Time logged this week", on: true },
-    { key: "month", label: "Preparation entries this month", on: true },
+    { key: "month", label: "Preparation entries this month", on: false },
     ...prepToolRows,
   ] },
   { key: "personal", title: "Journals", rows: JOURNAL_ROWS },

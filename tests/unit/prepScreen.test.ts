@@ -170,9 +170,12 @@ it("an owner-like account with LeetCode on sees its count and its section; with 
   const sections = practice(page)!;
   expect([...sections.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/tabs/leetcode"]);
   expect(sections.textContent).toContain("LeetCode");
-  // Below the log: entries first, then the sections.
+  // Right under the summary, above the entries, however long they run.
   const order = [...page.querySelectorAll("section")].map((x) => x.getAttribute("aria-label"));
-  expect(order.indexOf("Entries")).toBeLessThan(order.indexOf("Practice"));
+  expect(order.indexOf("Practice")).toBeGreaterThan(-1);
+  expect(order.indexOf("Practice")).toBeLessThan(order.indexOf("Entries"));
+  const summary = page.querySelector('details[aria-label="What you did"]')!;
+  expect(summary.compareDocumentPosition(sections) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   await cleanup!();
 
   seed(["leetcode", "sysdesign", "aiassisted", "behavioral"]);

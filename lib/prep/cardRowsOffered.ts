@@ -11,7 +11,9 @@ import { PREP_TOOL_CARDS } from "./PREP_TOOL_CARDS";
 export function cardRowsOffered(card: string, archived: ReadonlySet<string> | null | undefined, owner: boolean | null): readonly CardRowDef[] {
   const rows = cardDef(card)?.rows ?? [];
   if (card !== "prep") return rows;
+  const mocks = ["sysdesign", "aiassisted", "behavioral"] as const;
   return rows.filter((r) => {
+    if (r.key === "mocks.week") return mocks.some((t) => tabShown(t, archived, owner));
     const tool = PREP_TOOL_CARDS.find((t) => r.key.startsWith(`${t.key}.`));
     return !tool || tabShown(tool.key as TabKey, archived, owner);
   });

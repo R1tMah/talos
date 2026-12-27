@@ -110,6 +110,12 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
           { key: "last", label: "Last", value: runs?.last ? `${runs.last.miles} mi, ${fmtDay(runs.last.date)}` : "–" },
         ];
   // Preparation's sections, each only while its tool is on (lib/prep/PREP_TOOL_CARDS.ts names the rows).
+  // Every kind of mock this week in one line: the notes' counts, and Behavioral's rounds made since Monday.
+  const thisWeek = weekStart(logicalToday());
+  const behavioralWeek = shown("behavioral") ? (mocks.rows ? mocks.rows.filter((m) => logicalToday(new Date(m.created)) >= thisWeek).length : null) : 0;
+  const mocksWeek = stats && behavioralWeek != null
+    ? (shown("sysdesign") ? stats.notes.sysdesign.week : 0) + (shown("aiassisted") ? stats.notes.aiassisted.week : 0) + behavioralWeek
+    : null;
   const prepToolRows: KeyedRow<ReactNode>[] = [
     ...(shown("leetcode") ? [
       { key: "leetcode.week", label: "LeetCode this wk", value: stats ? stats.leetcode.week : pending, unit: stats ? plural(stats.leetcode.week, "problem", "problems") : undefined },
@@ -131,6 +137,9 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
       { key: "behavioral.mocks", label: "Behavioral mocks", value: mocks.rows ? mocks.rows.length : "–" },
       { key: "behavioral.last", label: "Last behavioral mock", value: mocks.rows?.[0] ? fmtDay(mocks.rows[0].created.slice(0, 10)) : "–" },
     ] : []),
+    ...(shown("sysdesign") || shown("aiassisted") || shown("behavioral")
+      ? [{ key: "mocks.week", label: "Mocks this wk", value: mocksWeek ?? (mocks.failed ? "Failed" : "–") }]
+      : []),
   ];
   const journalStatRows = (s: { n: number; week: number; last: string | null } | undefined, name: string): KeyedRow<ReactNode>[] => [
           { key: "count", label: `${name} entries`, value: stats ? (s?.n ?? 0) : pending },

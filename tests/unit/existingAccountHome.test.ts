@@ -113,8 +113,8 @@ describe("an existing account", () => {
 
   it("keeps each card's rows: picks exactly, untouched cards their old defaults", () => {
     expect([...shownRows("applications", config)]).toEqual(["total", "statuses"]);
-    expect(inheritLegacyPicks(config)?.prep).toEqual(expect.arrayContaining(["leetcode.week", "leetcode.redo"]));
-    expect(inheritLegacyPicks(config)?.prep).not.toContain("leetcode.days");
+    // LeetCode is a section of Preparation now: its picks give way to Preparation's four default rows.
+    expect([...shownRows("prep", inheritLegacyPicks(config))]).toEqual(["minutesWeek", "leetcode.week", "leetcode.redo", "mocks.week"]);
     expect([...shownRows("callbacks", config)]).toEqual(["oas", "recruiter"]);
     const rows = ["total", "appliedWeek", "statuses", "applied30", "active", "offers"].map((key) => ({ key, label: key, value: 1 }));
     expect(pickKeyedRows("applications", config, rows).map((r) => r.key)).toEqual(["total", "statuses"]);

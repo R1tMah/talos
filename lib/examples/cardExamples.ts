@@ -108,6 +108,7 @@ export function cardExamples(today: string): { [C in ExampleCard]: CardExample<C
         "behavioral.score": { label: "Last behavioral score", value: 7.5, unit: "/10" },
         "behavioral.mocks": { label: "Behavioral mocks", value: 4 },
         "behavioral.last": { label: "Last behavioral mock", value: ago(3) },
+        "mocks.week": { label: "Mocks this wk", value: 2 },
       },
     },
     personal: journal(12, 3, 1),

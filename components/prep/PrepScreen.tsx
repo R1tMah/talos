@@ -24,13 +24,11 @@ import { PrepToolSections } from "./PrepToolSections";
 import s from "./prep.module.css";
 
 const PAGE = 50;
-// With sections below, the log starts shorter so they're in reach.
-const PAGE_WITH_SECTIONS = 10;
 
 /**
- * Preparation (/tabs/prep), the hub for getting ready: what the user did in their own activities,
- * newest first, then a section for each specialist tool they have on (LeetCode, the mocks), and a
- * summary of what was done over a period they pick, counting every source. With only a tool on
+ * Preparation (/tabs/prep), the hub for getting ready: a summary of what was done over a period
+ * the user picks, counting every source, then a section for each specialist tool they have on
+ * (LeetCode, the mocks), then what they did in their own activities, newest first. With only a tool on
  * (Preparation's own log off), it shows just the sections. Works the same with AI off: nothing
  * here calls a model. On a database without the log it says so in one line.
  */
@@ -44,7 +42,7 @@ export function PrepScreen() {
   const tools = prepModulesOn(archived, owner);
   const ownLog = tabShown("prep", archived, owner);
   const [sheet, setSheet] = useState<{ entry?: PrepEntry } | "activities" | null>(null);
-  const [shown, setShown] = useState<number | null>(null);
+  const [shown, setShown] = useState(PAGE);
   const today = logicalToday();
 
   if (!result) return <PageSkeleton />;
@@ -66,7 +64,6 @@ export function PrepScreen() {
   }
 
   const { types, entries } = result.data;
-  const page = shown ?? (tools.length ? PAGE_WITH_SECTIONS : PAGE);
   return (
     <main className="screen">
       {header}
@@ -90,6 +87,9 @@ export function PrepScreen() {
 
       <PrepPeriodSummary modules={prepModulesOn(archived, owner)} ownLog={ownLog} today={today} />
 
+      {/* Above the entries, which can run long, so the tools are always in reach. */}
+      {sections}
+
       {ownLog && (
         <section className={s.section} aria-label="Entries">
           <SectionTitle>Entries</SectionTitle>
@@ -97,16 +97,14 @@ export function PrepScreen() {
             <p className={s.note}>Nothing logged yet.</p>
           ) : (
             <>
-              <PrepEntryList entries={entries.slice(0, page)} jobs={jobs} onEdit={(entry) => setSheet({ entry })} />
-              {entries.length > page && (
-                <button type="button" className="btn btn-sm" onClick={() => setShown(page + PAGE)}>Show older</button>
+              <PrepEntryList entries={entries.slice(0, shown)} jobs={jobs} onEdit={(entry) => setSheet({ entry })} />
+              {entries.length > shown && (
+                <button type="button" className="btn btn-sm" onClick={() => setShown(shown + PAGE)}>Show older</button>
               )}
             </>
           )}
         </section>
       )}
-
-      {sections}
 
       {sheet === "activities" && <PrepActivitiesSheet types={types} onClose={() => setSheet(null)} />}
       {sheet && sheet !== "activities" && (

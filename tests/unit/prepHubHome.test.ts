@@ -87,35 +87,30 @@ describe("a saved group", () => {
 });
 
 describe("Preparation's own card picks", () => {
-  it("offers every old card's rows, on by default exactly where they showed (big number included)", () => {
+  it("offers every old card's rows, and shows four by default: prep time, LeetCode this week and redo, mocks this week", () => {
     const def = cardDef("prep")!;
-    expect(def.rows.filter((r) => r.on).map((r) => r.key)).toEqual([
-      "minutesWeek", "month",
-      "leetcode.week", "leetcode.days", "leetcode.redo",
-      "sysdesign.mocks", "sysdesign.last",
-      "aiassisted.mocks", "aiassisted.last",
-      "behavioral.score", "behavioral.mocks", "behavioral.last",
-    ]);
+    expect(def.rows.filter((r) => r.on).map((r) => r.key)).toEqual(["minutesWeek", "leetcode.week", "leetcode.redo", "mocks.week"]);
     expect(def.rows.filter((r) => r.headline).map((r) => r.key)).toEqual(["week"]);
+    for (const k of ["month", "leetcode.days", "sysdesign.mocks", "sysdesign.last", "aiassisted.mocks", "behavioral.score", "behavioral.last"]) {
+      expect(def.rows.some((r) => r.key === k), k).toBe(true);
+    }
   });
 
-  it("an untouched account is left untouched: the defaults already match the old cards", () => {
+  it("an untouched account is left untouched: the four defaults apply", () => {
     expect(inheritLegacyPicks({})).toEqual({});
     expect(inheritLegacyPicks({ weight: ["latest"] })).toEqual({ weight: ["latest"] });
   });
 
-  it("LeetCode's picks carry over with its old big number; untouched tools bring their defaults", () => {
-    const prep = inheritLegacyPicks({ leetcode: ["redo"] })!.prep;
-    expect(prep).toEqual([
-      "minutesWeek", "month", "leetcode.week", "leetcode.redo",
-      "sysdesign.mocks", "sysdesign.last", "aiassisted.mocks", "aiassisted.last", "behavioral.score", "behavioral.mocks", "behavioral.last",
-    ]);
+  it("every old card folded in still gives the same four rows: the old cards' picks don't widen it", () => {
+    const owner = { leetcode: ["days", "redo"], sysdesign: ["last"], aiassisted: [], behavioral: ["mocks", "last"] };
+    const out = inheritLegacyPicks(owner);
+    expect(out).toEqual(owner);
+    expect([...shownRows("prep", out)]).toEqual(["minutesWeek", "leetcode.week", "leetcode.redo", "mocks.week"]);
   });
 
-  it("Preparation's own picks stay first, and old tools follow them", () => {
-    expect(inheritLegacyPicks({ prep: ["week"], sysdesign: [] })!.prep).toEqual([
-      "week", "leetcode.week", "leetcode.days", "leetcode.redo", "sysdesign.mocks", "aiassisted.mocks", "aiassisted.last", "behavioral.score", "behavioral.mocks", "behavioral.last",
-    ]);
+  it("a user who picked Preparation's rows keeps them, with the sections' defaults after", () => {
+    expect(inheritLegacyPicks({ prep: ["week", "month"], leetcode: ["days"] })!.prep).toEqual(["week", "month", "leetcode.week", "leetcode.redo", "mocks.week"]);
+    expect(inheritLegacyPicks({ prep: [] })!.prep).toEqual(["leetcode.week", "leetcode.redo", "mocks.week"]);
   });
 
   it("once Preparation is saved, its picks are used exactly, old ones dropped", () => {
@@ -125,10 +120,10 @@ describe("Preparation's own card picks", () => {
     // Every tool row removed on purpose stays removed.
     const none = withCardPicks({}, "prep", ["week"]);
     expect([...shownRows("prep", inheritLegacyPicks(none))]).toEqual(["week"]);
-    // Back to defaults: the old picks go too, and the defaults apply.
+    // Back to defaults: the old picks go too, and the four defaults apply.
     const reset = withCardPicks({ leetcode: ["redo"], prep: ["week"] }, "prep", null);
     expect(reset).toEqual({ [PREP_PICKS_MERGED]: [] });
-    expect(shownRows("prep", inheritLegacyPicks(reset)).has("leetcode.days")).toBe(true);
+    expect([...shownRows("prep", inheritLegacyPicks(reset))]).toEqual(["minutesWeek", "leetcode.week", "leetcode.redo", "mocks.week"]);
   });
 
   it("another card's save leaves the old picks to carry over", () => {
@@ -143,6 +138,8 @@ describe("Preparation's own card picks", () => {
   it("its picker offers only the sections that are on, Behavioral only to the owner", () => {
     const keys = (archived: Set<string> | null, owner: boolean) => cardRowsOffered("prep", archived, owner).map((r) => r.key);
     expect(keys(new Set(["sysdesign", "aiassisted"]), false).filter((k) => k.includes("."))).toEqual(["leetcode.week", "leetcode.days", "leetcode.redo"]);
+    // The combined mocks line needs a mock tracker on.
+    expect(keys(new Set(["leetcode", "aiassisted"]), false)).toContain("mocks.week");
     expect(keys(new Set(), false).some((k) => k.startsWith("behavioral."))).toBe(false);
     expect(keys(new Set(), true).some((k) => k.startsWith("behavioral."))).toBe(true);
     expect(cardRowsOffered("weight", new Set(), false)).toEqual(cardDef("weight")!.rows);

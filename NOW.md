@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-27 (after every part of every Home card becoming renameable, with shorter built-in units) from
+it. Last updated 2026-12-27 (after Hevy import alongside Liftoff) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -54,6 +54,13 @@ letters are the ones to use.
    employment type, stage, linked documents); the document library has no export.
 
 ## Waiting on my review
+
+- **Hevy import, alongside Liftoff** (no migration): on `prestaging`. Lifts' Import sheet is now
+  Import workouts and takes Hevy's `workouts.csv` as well as Liftoff's, naming which app it read;
+  a Hevy CSV pasted into Chat imports the same way (code, never the model). kg converts to lb and
+  km to miles, and the preview says so. Warm-up sets are saved with a "Warm-up" note and left out
+  of each session's best e1RM. Hevy's format comes from a community sample, not a real export:
+  try one from your own Hevy account. Not yet tried in a browser.
 
 - **Recurring reminders, the owner's only** (**migrations** `20261227160000_recurring_reminders.sql`:
   new tables, an hourly pg_cron job, an owner-only restrictive policy, `open_reminders` gains a

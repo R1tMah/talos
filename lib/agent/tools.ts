@@ -13,7 +13,9 @@ import { addDays, daysBetween, fmtDay } from "@/lib/date";
 import type { Change } from "@/lib/types";
 import { fmtDuration, parseDuration } from "@/lib/duration";
 import { DEFAULT_CATEGORY_ROWS, liveCategories, liveCategory, type SpendCategoryRow } from "@/lib/spending";
-import { importSummary, parseLiftoff, sessionKey } from "@/lib/liftoff";
+import { sessionKey } from "@/lib/liftoff";
+import { parseWorkoutCsv } from "@/lib/parseWorkoutCsv";
+import { workoutImportSummary } from "@/lib/workoutImportSummary";
 import { foodEstimateError, foodWarnings, leetcodeWarnings, LIMITS, portionWarnings, runWarnings, weightWarnings } from "@/lib/validate";
 import { moneyTyped } from "@/lib/moneyTyped";
 import type { MissingField } from "./cards";
@@ -2291,10 +2293,10 @@ export function dueFrom(text: string | null, today: string): string | null {
 // "remind me to ...", "reminder: ..." prefixes. Everything after is the owner's text.
 const REMIND_PREFIX = /^\s*(?:remind\s+me\s+(?:to\s+)?|reminder\s*[:\-–—]?\s*|don'?t\s+forget\s+(?:to\s+)?)/i;
 
-// ---- Lifts: a pasted Liftoff export --------------------------------------------------------
+// ---- Lifts: a pasted Liftoff or Hevy export ------------------------------------------------
 
 /**
- * A Liftoff CSV pasted into chat (routed here by its header line, never by the model).
+ * A Liftoff or Hevy CSV pasted into chat (routed here by its header line, never by the model).
  * Code parses and checks every cell; any bad line stops the whole import and is named.
  * Always asks first, saying how many workouts it adds and how many it replaces.
  */
@@ -2303,7 +2305,8 @@ const importLiftoff: ToolDef = {
   display: "Lifts import",
   confirm: { title: "Import these workouts?", action: "Import" },
   async check(_input, ctx) {
-    const { sets, errors } = parseLiftoff(ctx.text);
+    const parsed = parseWorkoutCsv(ctx.text);
+    const { sets, errors } = parsed;
     if (errors.length) {
       const more = errors.length > 5 ? ` (and ${errors.length - 5} more)` : "";
       return { status: "invalid", detail: `Nothing was imported. ${errors.slice(0, 5).join(" ")}${more}` };
@@ -2311,7 +2314,7 @@ const importLiftoff: ToolDef = {
     const starts = [...new Set(sets.map(sessionKey))];
     const { data: existing } = await ctx.db.from("workout_log").select("started").is("deleted_at", null).in("started", starts);
     const replaced = new Set((existing ?? []).map((e) => e.started)).size;
-    const sum = importSummary(sets, replaced, fmtDay);
+    const sum = workoutImportSummary(parsed, replaced, fmtDay);
     const fields: [string, string][] = [["Workouts", String(sum.workouts)], ["Sets", String(sets.length)], ["Dates", sum.dates]];
     if (replaced) fields.push(["Replaces", `${replaced} already imported`]);
     const summary = sum.text;

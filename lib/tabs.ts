@@ -36,7 +36,7 @@ export const CHAT_TABS = [
   { key: "nutrition", label: "Nutrition" },
   // System Design and AI-Assisted Mocks stay out of chat: their entries are long summaries pasted into the tab.
   // Chess is read-only from chess.com (notes go through the connector). Learning: curriculums start from its form for now.
-  // Lifts: chat can't log a set, only import a Liftoff CSV, which needs no chip.
+  // Lifts: chat can't log a set, only import a Liftoff or Hevy CSV, which needs no chip.
   // Preparation, Contacts and Resume have no chat tools.
   ...ARCHIVABLE.filter((t) => t.key !== "weight" && t.key !== "nutrition" && t.key !== "lifts" && t.key !== "sysdesign" && t.key !== "aiassisted" && t.key !== "chess" && t.key !== "learning" && t.key !== "behavioral" && t.key !== "prep" && t.key !== "contacts" && t.key !== "resume").map(({ key, label }) => ({ key, label: key === "personal" ? "Personal Journal" : label })),
   { key: "content", label: "Content" },

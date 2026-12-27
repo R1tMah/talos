@@ -4,7 +4,7 @@ import { useState } from "react";
 import { DataTable } from "@/components/DataTable";
 import { IconChevron } from "@/components/Icons";
 import { LiftChart, type LiftPoint } from "@/components/LiftChart";
-import { LiftoffImport } from "@/components/LiftoffImport";
+import { WorkoutImport } from "@/components/WorkoutImport";
 import { PageSkeleton } from "@/components/Skeleton";
 import { SummaryStrip } from "@/components/StatCard";
 import { ScreenHeader } from "@/components/ui";
@@ -42,7 +42,7 @@ function choices(sets: LiftSet[]): Choice[] {
 }
 
 /**
- * Lifts, from Liftoff exports (Import here, or paste into Chat). Search or pick an exercise to
+ * Lifts, from Liftoff or Hevy exports (Import here, or paste into Chat). Search or pick an exercise to
  * see its estimated 1RM over time (weight × (1 + reps ÷ 30), each session's best set), or most
  * reps for bodyweight work; then every session, week by week.
  */
@@ -59,7 +59,7 @@ export function LiftsScreen() {
     </button>
   );
   const sheet = importing && (
-    <LiftoffImport
+    <WorkoutImport
       onClose={() => setImporting(false)}
       onDone={(m) => {
         setImporting(false);
@@ -92,10 +92,10 @@ export function LiftsScreen() {
         <div className="card pad">
           <p style={{ margin: 0 }}>No lifts yet.</p>
           <p className="faint" style={{ fontSize: "var(--t-sm)", margin: "6px 0 var(--s-3)" }}>
-            In Liftoff, export your workouts as CSV, then import it here (or paste it into Chat). Importing the same workouts again replaces them, so overlapping exports are fine.
+            In Liftoff or Hevy, export your workouts as CSV, then import it here (or paste it into Chat). Importing the same workouts again replaces them, so overlapping exports are fine.
           </p>
           <button type="button" className="btn btn-primary" onClick={() => setImporting(true)}>
-            Import from Liftoff
+            Import workouts
           </button>
         </div>
         {sheet}
@@ -169,7 +169,7 @@ function ExerciseView({ choice, sets }: { choice: Choice; sets: LiftSet[] }) {
       <p className="faint" style={{ fontSize: "var(--t-xs)", margin: 0 }}>
         {bodyweight
           ? "Bodyweight, so no 1RM: the most reps in a set each session."
-          : "Estimated 1RM = weight × (1 + reps ÷ 30), from each session’s best set. Weights as exported from Liftoff."}
+          : "Estimated 1RM = weight × (1 + reps ÷ 30), from each session’s best set, warm-ups left out. Weights as exported (Hevy’s kg converted to lb)."}
       </p>
       <DataTable
         rows={[...pts].reverse().map((p) => ({ ...p, id: `${p.date}-${p.best}-${p.exercise}` }))}

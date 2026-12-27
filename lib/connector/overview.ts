@@ -509,7 +509,7 @@ const liftHistory: ConnectorTool = {
   name: "lift_history",
   title: "Lift history",
   description:
-    "Every session of one lift from the owner's Liftoff imports, oldest day first: date, workout, each set, the best set and its estimated " +
+    "Every session of one lift from the owner's Liftoff and Hevy imports, oldest day first: date, workout, each set, the best set and its estimated " +
     "1RM (weight × (1 + reps / 30), as the Lifts tab computes it; bodyweight lifts show the most reps instead). exercise is the lift's " +
     "name (ignoring case); from and to are optional. 25 sessions per call: when there are more, the result says how many it shows and " +
     "gives next_page_token; call again with the same exercise, from and to and that page_token.",
@@ -561,7 +561,7 @@ const liftHistory: ConnectorTool = {
     if (o.exercise == null) {
       const candidates = list(o.candidates).map(String);
       if (candidates.length) return ask(`No lift is named "${exercise}". Which one?`, candidates);
-      return refused(`No lift named "${exercise}" is in TALOS's Liftoff imports.`, "not_found");
+      return refused(`No lift named "${exercise}" is in TALOS's Liftoff or Hevy imports.`, "not_found");
     }
 
     const bw = o.bodyweight === true;

@@ -10,7 +10,7 @@ import type { TabKey } from "./tabs";
 export const TRACKER_INFO: Record<TabKey, { icon: GroupIconName; description: string }> = {
   weight: { icon: "scale", description: "Daily weigh-ins, weekly averages and a chart." },
   nutrition: { icon: "utensils", description: "Calories and protein each day, with saved meals and foods." },
-  lifts: { icon: "dumbbell", description: "Workouts imported from Liftoff, and each lift's progress." },
+  lifts: { icon: "dumbbell", description: "Workouts imported from Liftoff or Hevy, and each lift's progress." },
   runs: { icon: "run", description: "Distance, time and pace for each run, and weekly mileage." },
   applications: { icon: "briefcase", description: "Jobs you've applied to and their status, plus a to-apply list." },
   callbacks: { icon: "calendar", description: "Recruiter calls, assessments and interviews, and how they went." },

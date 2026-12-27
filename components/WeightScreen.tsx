@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ChangeList } from "@/components/ChangeList";
 import { DataTable, type DividerRow } from "@/components/DataTable";
 import { ExportButton } from "@/components/ExportButton";
@@ -11,18 +11,26 @@ import { PhasesSheet } from "@/components/PhasesSheet";
 import { PageSkeleton } from "@/components/Skeleton";
 import { SummaryStrip } from "@/components/StatCard";
 import { Fab, ScreenHeader, SectionTitle, Segmented, Tag } from "@/components/ui";
-import { IconPlus } from "@/components/Icons";
+import { IconChevron, IconPlus } from "@/components/Icons";
+import { useWeekReveal } from "@/components/useWeekReveal";
 import { WeightChart } from "@/components/WeightChart";
+import { WeightJumpDate } from "@/components/WeightJumpDate";
+import { WeightLatestButton } from "@/components/WeightLatestButton";
 import { WeightLog } from "@/components/WeightLog";
 import { WeightNotesImport } from "@/components/WeightNotesImport";
 import { fmtRange, overlaps } from "@/lib/breaks";
-import { addDays, fmtDay, fmtDow, logicalToday } from "@/lib/date";
+import { addDays, fmtDay, fmtDow, logicalToday, weekStart } from "@/lib/date";
+import { firstEntryOfWeek } from "@/lib/firstEntryOfWeek";
+import { nearestWeek } from "@/lib/nearestWeek";
 import { orderWeightLog } from "@/lib/orderWeightLog";
 import type { Break, WeightEntry } from "@/lib/types";
 import { notesApi } from "@/lib/notesData";
+import { weekAnchor } from "@/lib/weekAnchor";
+import { weekJumpNote } from "@/lib/weekJumpNote";
 import { weekRange } from "@/lib/weekRange";
 import { useWeightData, weightApi, weightLogOf, type WriteResult } from "@/lib/weightData";
 import { weightDailyItems } from "@/lib/weightDailyItems";
+import { weightJumpRange } from "@/lib/weightJumpRange";
 import type { WeightNote } from "@/lib/weightLog";
 import { weightSummary, type WeekSummary } from "@/lib/weightSummary";
 import { WEIGHT_VIEWS, type WeightOrder, type WeightView } from "@/lib/weightViews";
@@ -124,6 +132,27 @@ export function WeightScreen() {
   const log = useMemo(() => orderWeightLog(data ? weightLogOf(data) : [], order), [data, order]);
   const weeksInOrder = useMemo(() => (order === "newest" ? weeks : [...weeks].reverse()), [weeks, order]);
   const viewMeta = WEIGHT_VIEWS.find((v) => v.value === view)!;
+  const entryAnchors = useMemo(() => firstEntryOfWeek(daily.filter((r): r is WeightEntry => !("divider" in r))), [daily]);
+  const jumpRange = useMemo(() => weightJumpRange(entries), [entries]);
+
+  const historyRef = useRef<HTMLElement>(null);
+  const reveal = useWeekReveal();
+  const [jumpNote, setJumpNote] = useState("");
+  const weekKeys = useMemo(() => weeks.map((w) => w.week), [weeks]);
+  /**
+   * Brings a week (its Monday) into view in the current History view and order, leaving the
+   * view, the sort and the chart as they are. A week with no weigh-ins goes to the nearest one
+   * that has some, and says so. The chart's Show in history calls this.
+   */
+  const showWeek = useCallback(
+    (week: string, focus = true) => {
+      const shown = nearestWeek(week, weekKeys);
+      if (!shown) return;
+      setJumpNote(weekJumpNote(week, shown));
+      reveal(shown, focus);
+    },
+    [weekKeys, reveal],
+  );
 
   /** Writes a weight note; any failure becomes the plain "Failed" message. */
   const runNote = async (write: Promise<{ status: string }>) => {
@@ -233,17 +262,20 @@ export function WeightScreen() {
         />
       )}
 
-      <section className="weight-history" aria-label="History">
+      <section className="weight-history" aria-label="History" ref={historyRef}>
         <SectionTitle
           right={
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => setOrder(order === "newest" ? "oldest" : "newest")}
-              aria-label={`Sorted ${order} first. Show ${order === "newest" ? "oldest" : "newest"} first`}
-            >
-              <span className="faint">Sort</span> {order === "newest" ? "Newest first" : "Oldest first"}
-            </button>
+            <span className="weight-history-tools">
+              {jumpRange && <WeightJumpDate min={jumpRange.min} max={jumpRange.max} onPick={(date, focus) => showWeek(weekStart(date), focus)} />}
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setOrder(order === "newest" ? "oldest" : "newest")}
+                aria-label={`Sorted ${order} first. Show ${order === "newest" ? "oldest" : "newest"} first`}
+              >
+                <span className="faint">Sort</span> {order === "newest" ? "Newest first" : "Oldest first"}
+              </button>
+            </span>
           }
         >
           History
@@ -258,14 +290,29 @@ export function WeightScreen() {
           )}
           {view === "entries" && <span className="legend" style={{ flex: "none" }}>Swipe left to delete</span>}
         </div>
+        <p role="status" className="weight-history-jump" hidden={!jumpNote}>
+          {jumpNote}
+        </p>
 
         {view === "timeline" ? (
           <WeightLog items={log} onDay={(e) => setSheet(e)} onBreak={(b) => setBreakSheet(b)} onNote={(n) => setNoteSheet(n)} onPhase={setPhasesOpen} />
         ) : view === "averages" ? (
           <DataTable
             rows={weeksInOrder}
+            // The non-chart way to a week: its Timeline card, in the same order.
+            onRowClick={(r) => {
+              setView("timeline");
+              showWeek(r.week);
+            }}
             columns={[
-              { key: "week", label: "Week", width: "88px", render: (r) => weekRange(r.week, addDays(r.week, 6)) },
+              {
+                key: "week", label: "Week", width: "88px",
+                render: (r) => (
+                  <span id={weekAnchor(r.week)} tabIndex={-1}>
+                    {weekRange(r.week, addDays(r.week, 6))}
+                  </span>
+                ),
+              },
               { key: "avg", label: "Avg", width: "52px", align: "right", render: (r) => r.avg.toFixed(1) },
               { key: "days", label: "Days", width: "32px", align: "right", render: (r) => `${r.days}/7` },
               {
@@ -276,6 +323,15 @@ export function WeightScreen() {
                       <BreakTag key={b.id} b={b} />
                     ))}
                     {r.partial && <Tag tone="tag-outline">partial</Tag>}
+                  </span>
+                ),
+              },
+              {
+                key: "go", label: "", width: "20px", align: "right",
+                render: () => (
+                  <span className="weight-history-go">
+                    <IconChevron size={16} />
+                    <span className="visually-hidden">Show in Timeline</span>
                   </span>
                 ),
               },
@@ -293,7 +349,7 @@ export function WeightScreen() {
                   key: "date", label: "Date", width: "1fr",
                   render: (r) => (
                     <>
-                      <div className="cell-main">
+                      <div className="cell-main" id={entryAnchors.has(r.id) ? weekAnchor(entryAnchors.get(r.id)!) : undefined} tabIndex={entryAnchors.has(r.id) ? -1 : undefined}>
                         {fmtDow(r.date)} {fmtDay(r.date)}
                       </div>
                       {r.note && <div className="cell-sub">{r.note}</div>}
@@ -308,6 +364,7 @@ export function WeightScreen() {
       </section>
 
       <Fab onClick={() => setSheet("new")} label="Add weight" />
+      {weekKeys.length > 0 && <WeightLatestButton week={weekKeys[0]} history={historyRef} view={view} order={order} onShow={() => showWeek(weekKeys[0])} />}
 
       {sheet && (
         <FormSheet

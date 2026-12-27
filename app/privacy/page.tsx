@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Privacy policy · TALOS" };
 
-const UPDATED = "December 11, 2026";
+const UPDATED = "December 27, 2026";
 const CONTACT = "rimahapatra7@gmail.com";
 
 /** Public (no login), so Google's OAuth consent screen can link to it. */
@@ -23,6 +23,25 @@ export default function PrivacyPage() {
         and the resumes and files you attach, letters, spending, your chats with TALOS and the cards they made,
         and your settings. If you connect Google or Plaid, the data described below too. TALOS also keeps an
         Undo log of your changes, so Undo works.
+      </p>
+
+      <h2>What the owner sees about how you use TALOS</h2>
+      <p>
+        To learn whether TALOS is working for people, the owner can see a few facts about your account. They
+        don&rsquo;t include what you wrote:
+      </p>
+      <ul>
+        <li>
+          the steps you took during first-time setup, such as which trackers you turned on and whether you made a
+          Season (for a Season, only how long it was);
+        </li>
+        <li>when you last signed in or saved something;</li>
+        <li>how many entries you have in each tracker, and the date of the latest;</li>
+        <li>how much your chats used Claude (counts only).</li>
+      </ul>
+      <p>
+        This holds for private journals too. The owner can see that you wrote an entry and when, but never its
+        words. No outside analytics or tracking service is used.
       </p>
 
       <h2>Where</h2>

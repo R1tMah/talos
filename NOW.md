@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-27 (after End of day became owner-only) from
+it. Last updated 2026-12-27 (after journal entries opening ready to edit) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -55,6 +55,9 @@ letters are the ones to use.
 
 ## Waiting on my review
 
+- **Journal entries open ready to edit** (no migration): on `prestaging`, tapping an entry
+  goes straight to its editor; there's no read-only view and no Edit button first. An entry with
+  formatting on gets a Preview button, and tapping the preview goes back to editing.
 - **Last cycle's recruiting** (no migration): on `prestaging`, Callbacks and Applications show
   this cycle (July to June) and fold each earlier cycle below; the Callbacks and Recruiting
   summaries offer This cycle and earlier cycles; Active opportunities and Offers now count this

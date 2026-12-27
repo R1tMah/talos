@@ -55,8 +55,9 @@ describe("the three switches", () => {
     const screens = { prep: "components/prep/PrepScreen.tsx", contacts: "components/contacts/ContactsScreen.tsx", resume: "components/resume/ResumePage.tsx" };
     for (const [key, file] of Object.entries(screens)) {
       const src = readFileSync(`${root}${file}`, "utf8");
-      expect(src, key).toContain(`<ArchiveButton tab="${key}" />`);
-      expect(src, key).toContain(`<ArchivedBar tab="${key}" />`);
+      // Preparation's take the tools hidden and restored with it.
+      expect(src, key).toMatch(new RegExp(`<ArchiveButton tab="${key}"( also=\\{\\w+\\})? />`));
+      expect(src, key).toMatch(new RegExp(`<ArchivedBar tab="${key}"( also=\\{[^}]+\\})? />`));
     }
   });
 

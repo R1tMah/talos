@@ -62,7 +62,7 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
   /** The tracker a card's Hide action hides, or null for a card that can't be archived. */
   archiveTabOf: (card: string) => { tab: string; label: string } | null;
   /** Archived trackers; while editing, each can go back to either section. */
-  renderHidden: (menuOf: (tab: string) => CardMenuItem[], editing: boolean) => ReactNode;
+  renderHidden: (menuOf: (tab: string, also: readonly string[]) => CardMenuItem[], editing: boolean) => ReactNode;
   /** A failed stats read, said in words with Retry. */
   notice?: ReactNode;
   hosted?: { start?: (saved: DashboardDraft) => DashboardDraft };
@@ -196,7 +196,7 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
           {folded}
         </details>
       )}
-      {renderHidden(tab => hiddenTrackerMenu(tab, shownGroups, to => dash.restoreTab(tab, to)), !!draft)}
+      {renderHidden((tab, also) => hiddenTrackerMenu(tab, shownGroups, to => dash.restoreTab(tab, to, also)), !!draft)}
       {sheet && "stats" in sheet && (
         <CardStatsSheet
           card={sheet.stats}

@@ -2523,6 +2523,11 @@ html.kb-open .composer {
   overflow-wrap: anywhere;
 }
 
+.hidden-tracker-with {
+  display: block;
+  font-size: var(--t-sm);
+}
+
 .hidden-trackers-acc .row .btn {
   flex-shrink: 0;
 }

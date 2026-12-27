@@ -253,3 +253,12 @@ describe("the picker's pill fields", () => {
     expect(html).toContain('aria-label="What Rejected says on the card"');
   });
 });
+
+describe("cards with no stat picks", () => {
+  it("rename their title and unit, and Recurring Reminders its Next line, never the text that says what they open", () => {
+    const config = withCardName(withCardName({}, "contacts", null, "People"), "recurring", "next", "Up next");
+    expect(cardNames(config)).toEqual({ contacts: { title: "People" }, recurring: { rows: { next: "Up next" } } });
+    expect(withCardName(config, "contacts", "about", "X")).toBe(config);
+    expect(cardNames(withCardName(config, "recurring", { unit: true }, "nudges")).recurring?.unit).toBe("nudges");
+  });
+});

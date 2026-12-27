@@ -15,6 +15,7 @@ import type { GroupCardData } from "@/lib/GroupCardData";
 import { GroupCardDataContext } from "@/lib/GroupCardDataContext";
 import type { CardNames } from "@/lib/cardNames";
 import { cardDef, inheritLegacyPicks } from "@/lib/homeCards";
+import { nameableParts } from "@/lib/nameableParts";
 import { SPECIALIST_TABS } from "@/lib/SPECIALIST_TABS";
 import type { CardMenuItem } from "@/lib/CardMenuItem";
 import { dashboardCardMenu, type DashboardCardAction } from "@/lib/dashboardCardMenu";
@@ -124,7 +125,7 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
       count,
       isGroup: !!group,
       canGroup: groupable(id) && (shownGroups.length > 0 || free.some(other => other !== id)),
-      customizable: !!group || ((!!cardDef(id) || !!customJournalOf(id)) && !!draft?.homeCards),
+      customizable: !!group || (!!nameableParts(id) && !!draft?.homeCards),
       archivable: !!archive,
     });
     const newGroup = () => setSheet({ members: [id] });
@@ -136,7 +137,11 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
           { key: "new", label: "New group…", onSelect: newGroup },
         ] }
         : { key: "addToGroup", label: "Add to a new group…", onSelect: newGroup },
-      customize: () => ({ key: "customize", label: customJournalOf(id) ? "Rename lines and unit" : "Customize displayed statistics", onSelect: () => setSheet(group ? { group, members: group.memberIds } : { stats: id }) }),
+      customize: () => ({
+        key: "customize",
+        ...(cardDef(id) || group ? { label: "Customize displayed statistics" }
+          : { label: "Rename", hint: customJournalOf(id) ? "Its unit and lines. The journal's name is its title." : "What the card and its lines say" }),
+        onSelect: () => setSheet(group ? { group, members: group.memberIds } : { stats: id }) }),
       earlier: () => ({ key: "earlier", label: "Move earlier", onSelect: () => move(index - 1) }),
       later: () => ({ key: "later", label: "Move later", onSelect: () => move(index + 1) }),
       moveToOnce: () => ({ key: "moveToOnce", label: "Move to Once in a while", hint: "Still logs from Chat and by hand", onSelect: () => dash.moveTo(id, "once") }),

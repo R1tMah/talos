@@ -96,7 +96,8 @@ export function WeightLog({
                 </span>
                 {!isOpen && (
                   <span className="weight-week-closed">
-                    <span className="faint">{timelineCountsText(row.counts)} · </span>
+                    <span className="faint">{timelineCountsText(row.counts)}</span>
+                    <span className="faint" aria-hidden>·</span>
                     <span className="weight-week-show">Show week</span>
                   </span>
                 )}

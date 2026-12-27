@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ScreenHeader } from "@/components/ui";
 import { pausedText } from "@/lib/access/pausedText";
+import { privateKeyring } from "@/lib/privateJournals/privateKeyring";
 import { createClient } from "@/utils/supabase/client";
 
 const SIGNED_OUT = ["/login", "/privacy", "/terms"];
@@ -32,6 +33,7 @@ export function AccountPaused() {
   if (!paused || signedOut) return null;
   const signOut = async () => {
     await createClient().auth.signOut();
+    await privateKeyring.forget();
     location.replace("/login");
   };
   return (

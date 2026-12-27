@@ -1,3 +1,5 @@
+import { privateKeyring } from "@/lib/privateJournals/privateKeyring";
+
 const DEVICE_KEYS = new Set(["talos.theme", "talos.textSize"]);
 
 /**
@@ -5,7 +7,7 @@ const DEVICE_KEYS = new Set(["talos.theme", "talos.textSize"]);
  * drafts, the last known tabs and switches, and the rest of the talos.* keys. Device-level
  * preferences (theme, text size) stay, since they belong to the browser. Run on sign-out, on
  * deleting the account, and when another account signs in, so the next person on this device
- * never sees the last one's data.
+ * never sees the last one's data. The private-journal keys go too (signOutHere waits for that).
  */
 export function clearUserStorage(): void {
   try {
@@ -15,4 +17,5 @@ export function clearUserStorage(): void {
     keys.forEach((k) => localStorage.removeItem(k));
     document.documentElement.classList.remove("no-plaid");
   } catch {}
+  void privateKeyring.forget();
 }

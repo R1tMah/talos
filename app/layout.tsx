@@ -16,6 +16,7 @@ import { StagingBanner } from "@/components/StagingBanner";
 import { VersionCheck } from "@/components/VersionCheck";
 import { IS_STAGING } from "@/lib/isStaging";
 import { Ready, StoreProvider } from "@/lib/store";
+import { PrivateJournalsProvider } from "@/components/PrivateJournalsProvider";
 import { featuresScript } from "@/lib/features/featuresScript";
 import { themeScript } from "@/lib/themeScript";
 import "./globals.css";
@@ -54,15 +55,17 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <KeyboardInset />
         <VersionCheck />
         <StoreProvider>
-          <Ready>{children}</Ready>
-          <TabBar />
-          <SwipeNav />
-          <RestWatcher />
-          <UndoToast />
-          <InboxBanner />
-          <OnboardingGate />
-          <ServiceWorker />
-          <AccountPaused />
+          <PrivateJournalsProvider>
+            <Ready>{children}</Ready>
+            <TabBar />
+            <SwipeNav />
+            <RestWatcher />
+            <UndoToast />
+            <InboxBanner />
+            <OnboardingGate />
+            <ServiceWorker />
+            <AccountPaused />
+          </PrivateJournalsProvider>
         </StoreProvider>
       </body>
     </html>

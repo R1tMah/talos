@@ -14,6 +14,8 @@ import { restoreDraftTab } from "./restoreDraftTab";
 import type { RestoreTarget } from "./RestoreTarget";
 import { SEED_MARKER } from "./seedGroups";
 import { setDraftArchived } from "./setDraftArchived";
+import { resetDraftCard } from "./resetDraftCard";
+import { setDraftCardName } from "./setDraftCardName";
 import { setDraftCardRows } from "./setDraftCardRows";
 import type { TrackerGroup } from "./trackerGroup";
 import { ungroupDraftGroup } from "./ungroupDraftGroup";
@@ -136,6 +138,10 @@ export function useDashboardDraft({ groups, groupsFresh, reloadGroups, archived,
     /** The tracker picker: of `among`, show those in `on` and archive the rest, moving nothing. */
     pickTrackers: useCallback((on: readonly string[], among: readonly string[]) => change((d) => pickDraftTrackers(d, on, among)), [change]),
     setCardRows: useCallback((card: string, keys: string[] | null) => change((d) => setDraftCardRows(d, card, keys)), [change]),
+    /** A card's title (`row` null) or one line's label; empty puts the built-in text back. */
+    setCardName: useCallback((card: string, row: string | null, name: string) => change((d) => setDraftCardName(d, card, row, name)), [change]),
+    /** One card's lines and names back to their defaults. */
+    resetCard: useCallback((card: string) => change((d) => resetDraftCard(d, card)), [change]),
     /** Every card back to its default place; groups and archive stay. */
     restoreDefaults: useCallback(() => change((d) => ({ ...d, order: d.order.filter((id) => id === SEED_MARKER) })), [change]),
   };

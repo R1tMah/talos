@@ -10,6 +10,7 @@ import { LoadFailed } from "@/components/LoadFailed";
 import { StatCard } from "@/components/StatCard";
 import { useArchivedTabs } from "./archivedTabs";
 import { cardAvailable } from "./cardAvailable";
+import { cardNames } from "./cardNames";
 import type { CardMenuItem } from "./CardMenuItem";
 import { cardOwnKeys } from "./cardOwnKeys";
 import { customJournalCard } from "./customJournalCard";
@@ -22,6 +23,7 @@ import { groupCardShown } from "./groupCardShown";
 import { cardDef, inheritLegacyPicks, pickRows, rowValue } from "./homeCards";
 import { useHomeCards } from "./homeCardsData";
 import { JOURNAL_ROWS } from "./journalRows";
+import { namedRows } from "./namedRows";
 import { OWNER_ONLY_TABS } from "./ownerOnlyTabs";
 import { prepToolHead } from "./prep/prepToolHead";
 import { usePrepHiddenWith } from "./prep/usePrepHiddenWith";
@@ -58,7 +60,7 @@ export function useDashboardCards() {
   } = reads;
   // Onboarding's examples stand in for an empty card's numbers, for display only (lib/examples).
   const example = useCardExamples(reads);
-  const rowsByCard: typeof ownRows = example ? Object.fromEntries(Object.entries(ownRows).map(([id, rows]) => [id, example(id)?.rows ?? rows])) : ownRows;
+  const builtInRows: typeof ownRows = example ? Object.fromEntries(Object.entries(ownRows).map(([id, rows]) => [id, example(id)?.rows ?? rows])) : ownRows;
   const w = stats?.weight;
   const n = stats?.nutrition;
   const ap = stats?.applications;
@@ -71,6 +73,9 @@ export function useDashboardCards() {
   const viewArchived = useMemo(() => (dash.view ? new Set(dash.view.archived) : archived), [dash.view, archived]);
   const viewHomeCards = dash.view?.homeCards ?? savedCards;
   const cards = useMemo(() => inheritLegacyPicks(viewHomeCards), [viewHomeCards]);
+  // What the owner renamed cards and their lines to, on Home only: groups and their preview read these rows too.
+  const names = useMemo(() => cardNames(viewHomeCards), [viewHomeCards]);
+  const rowsByCard: typeof ownRows = Object.fromEntries(Object.entries(builtInRows).map(([id, rows]) => [id, namedRows(id, rows, names[id])]));
   const viewGroups = dash.view?.groups ?? groups;
   // Whether a card is on Home: the account has it and its tracker isn't archived.
   const cardShown = (id: string) => !!viewArchived && groupCardShown(id, viewArchived, owner, features);
@@ -90,7 +95,7 @@ export function useDashboardCards() {
     const ex = example?.(id);
     return (
       <StatCard key={id}
-        title={extra.title ?? def.title}
+        title={names[id]?.title ?? extra.title ?? def.title}
         icon={<GroupIcon name={def.icon} />}
         href={def.href}
         value={ex ? ex.value : value}
@@ -234,6 +239,12 @@ export function useDashboardCards() {
       seed: { ready: owner !== null && (customJournalRows !== null || journalsFailed), canHave },
       /** This visit's reads of the layout, the stat picks and the stats have answered (or the stats failed). */
       fresh: dash.fresh && cardsFresh && (statsFresh || statsFailed),
+      /** What a card and its lines say before they're renamed: the rename fields' placeholders. */
+      builtIn: {
+        title: (id: string) => groupableCard(id)?.title ?? id,
+        label: (id: string, key: string) => builtInRows[id]?.find((r) => r.key === key)?.label,
+      },
+      names,
       titleOf: (id: string) => cardTitles.get(id) ?? groupableCard(id)?.title ?? customJournals.find((j) => customJournalCard(j.id) === id)?.name ?? id,
       archiveTabOf: (id: string) => {
         const t = archivableTab(groupableCard(id)?.tab ?? "");

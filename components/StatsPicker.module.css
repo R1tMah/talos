@@ -35,6 +35,12 @@
   overflow-wrap: anywhere;
 }
 .name > span { display: grid; }
+.body { flex: 1; min-width: 0; display: grid; gap: var(--s-1); padding-block: var(--s-1); }
+/* A line's name for the card, under what the line is. The row can't be selected (it drags), but its field must be. */
+.field {
+  user-select: text;
+  -webkit-user-select: text;
+}
 .item :global(.btn) { min-width: 44px; min-height: 44px; padding: 0; }
 .more { border: 0; margin: 0; padding: 0; display: grid; }
 .status {

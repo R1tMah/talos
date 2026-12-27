@@ -89,6 +89,7 @@ export function WeightChart({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
+  const detail = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(340);
   const [range, setRange] = useState<WeightChartRange>("all");
   const [selected, setSelected] = useState<string | null>(null);
@@ -375,11 +376,15 @@ export function WeightChart({
               fill="var(--text-3)"
               textAnchor={i === 0 ? "start" : i === px.length - 1 ? "end" : "middle"}
             >
-              {fmtDay(px[i].week)}
+              {/* Past a year, the month and year say more than a day that repeats each year. */}
+              {span > 366 ? `${fmtDay(px[i].week).split(" ")[0]} ’${px[i].week.slice(2, 4)}` : fmtDay(px[i].week)}
             </text>
           ))}
         </svg>
       </div>
+      {/* Takes focus when a phase or break opens from its button, which unmounts, so Escape
+          and Tab carry on from here. */}
+      <div ref={detail} tabIndex={-1} className="weight-chart-detail-wrap">
       <WeightChartDetail
         week={sel}
         current={sel?.week === thisWeek}
@@ -393,7 +398,10 @@ export function WeightChart({
             Tap or click a week to see its details, or drag across the chart. Tap a phase name or a break to see what you recorded.
           </span>
         }
-        onOpen={setOpen}
+        onOpen={(o) => {
+          setOpen(o);
+          requestAnimationFrame(() => detail.current?.focus({ preventScroll: true }));
+        }}
         onClose={() => {
           setOpen(null);
           backToPlot();
@@ -405,6 +413,7 @@ export function WeightChart({
         onShowWeek={onShowWeek}
         onPhase={onPhase}
       />
+      </div>
     </div>
   );
 }

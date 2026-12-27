@@ -6180,6 +6180,9 @@ html.kb-open .letter-pics-note {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
+.weight-chart-detail-wrap:focus {
+  outline: none;
+}
 .weight-chart-phase-open {
   stroke: var(--border-strong);
   stroke-width: 1;

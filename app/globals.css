@@ -6966,6 +6966,17 @@ html.staging {
   text-transform: none;
   color: var(--text);
 }
+/* The summary's three titles match, a step smaller so the two sections still lead. */
+.weight-screen .strip > div > .label {
+  padding-left: var(--s-2);
+  border-left: 3px solid var(--accent);
+  font-size: var(--t-md);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
 .weight-history {
   margin-top: var(--s-3);
   padding-top: var(--s-4);

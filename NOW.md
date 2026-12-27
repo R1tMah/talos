@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-27 (after 10B, Weight's chart selection and History navigation) from
+it. Last updated 2026-12-27 (after 10B, Weight's chart selection and History navigation, and People's activity counts) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -54,6 +54,13 @@ letters are the ones to use.
    employment type, stage, linked documents); the document library has no export.
 
 ## Waiting on my review
+
+- **People: activity counts, and the privacy page says what the owner sees** (**migration**
+  `20261227120000_owner_user_activity.sql`, a new owner-only function, nothing else). Each person's
+  page in People gets an Activity section (live entries and the latest date per tracker, counts
+  only, never text; private journals count too), and their row says "Logs in N trackers". The
+  privacy page gains "What the owner sees about how you use TALOS". On any local port (prod's
+  database) the section says "Activity isn't available yet"; real counts on staging after a promote.
 
 - **10A, Weight's view hierarchy** (no migration): on `prestaging`. Weight's summary reads
   Latest weigh-in, This week avg and Last week avg, each average with its days and dates. Under

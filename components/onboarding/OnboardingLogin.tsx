@@ -6,9 +6,11 @@ import { PageSkeleton } from "@/components/Skeleton";
 import { afterSignIn } from "@/lib/onboarding/afterSignIn";
 import { detectBrowser, type Browser } from "@/lib/onboarding/detectBrowser";
 import { detectDevice, type Device } from "@/lib/onboarding/detectDevice";
+import { inviteCodeFromSearch } from "@/lib/onboarding/inviteCodeFromSearch";
 import { isStandalone } from "@/lib/onboarding/isStandalone";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
 import { safariVersion } from "@/lib/onboarding/safariVersion";
+import { savedInviteCode } from "@/lib/onboarding/savedInviteCode";
 import { showInstallScreen } from "@/lib/onboarding/showInstallScreen";
 import { skipsWelcome } from "@/lib/onboarding/skipsWelcome";
 import { safeNext } from "@/lib/safeNext";
@@ -37,6 +39,7 @@ export function OnboardingLogin() {
   const [googleFirst, setGoogleFirst] = useState(false);
   const [next, setNext] = useState("/");
   const [error, setError] = useState<string | null>(null);
+  const [inviteCode, setInviteCode] = useState<string | null>(null);
   const [guide, setGuide] = useState<{ browser: Browser; safari: number | null }>({ browser: "desktop-other", safari: null });
   const focusAfterWelcome = useRef(false);
   const [dir, setDir] = useState<"next" | "prev">();
@@ -51,10 +54,14 @@ export function OnboardingLogin() {
       .auth.getSession()
       .then(async ({ data }) => {
         if (data.session) {
+          savedInviteCode.clear();
           if (params.has("code")) await onboardingStore.logEvent("signed_up", { method: "google" });
           location.replace(await afterSignIn(to, onboardingStore.getState));
           return;
         }
+        const linkCode = inviteCodeFromSearch(location.search);
+        if (linkCode) savedInviteCode.set(linkCode);
+        setInviteCode(linkCode ?? savedInviteCode.get());
         if (params.has("error") || hash.has("error")) setError("Google sign-in didn't finish. Try again, or use your email.");
         const info = { userAgent: navigator.userAgent, platform: navigator.platform, maxTouchPoints: navigator.maxTouchPoints };
         const device = detectDevice({ ...info, standalone: isStandalone() });
@@ -121,6 +128,7 @@ export function OnboardingLogin() {
         <InstallScreen
           key="install"
           device={view.device}
+          inviteCode={inviteCode}
           {...guide}
           onBack={back}
           onContinue={() => go({ kind: "signup", installDevice: view.device !== "desktop" ? view.device : undefined })}
@@ -132,6 +140,7 @@ export function OnboardingLogin() {
             next={next}
             signIn={view.signIn}
             initialError={error}
+            inviteCode={inviteCode}
             onBack={back}
             onSwitch={() => setView({ ...view, signIn: !view.signIn })}
             onInstall={installDevice ? () => go({ kind: "install", device: installDevice }) : undefined}

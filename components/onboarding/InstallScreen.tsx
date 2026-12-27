@@ -21,10 +21,13 @@ const bold = (text: string) => text.split(/\*\*(.+?)\*\*/).map((part, i) => (i %
 
 /**
  * The welcome screen's next page: why Talos belongs on the Home Screen, and this browser's
- * steps to put it there. `onContinue` goes on to signup in this browser instead.
+ * steps to put it there. `onContinue` goes on to signup in this browser instead. A personal
+ * invite link's code is shown too: a Home Screen app on iPhone opens with none of this
+ * browser's storage, so signing up there with another email means typing it.
  */
-export function InstallScreen({ device, browser, safari, onContinue, onBack }: {
+export function InstallScreen({ device, inviteCode, browser, safari, onContinue, onBack }: {
   device: Exclude<Device, "installed">;
+  inviteCode?: string | null;
   browser: Browser;
   safari: number | null;
   onContinue: () => void;
@@ -95,6 +98,11 @@ export function InstallScreen({ device, browser, safari, onContinue, onBack }: {
               <p>It opens in its own window, from the Dock or taskbar.</p>
               <p>TALOS is built for your phone, so on a computer this is optional.</p>
             </>
+          )}
+          {inviteCode && (
+            <p>
+              Your invite code is <b className="num">{inviteCode}</b>. Keep it: if you sign up with a different email than the one you were invited with, you&rsquo;ll need it.
+            </p>
           )}
         </div>
 

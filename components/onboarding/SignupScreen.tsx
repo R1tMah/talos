@@ -5,6 +5,7 @@ import { TalosAvatar } from "@/components/TalosAvatar";
 import { authErrorText } from "@/lib/onboarding/authErrorText";
 import { afterSignIn } from "@/lib/onboarding/afterSignIn";
 import { onboardingStore } from "@/lib/onboarding/onboardingStore";
+import { savedInviteCode } from "@/lib/onboarding/savedInviteCode";
 import { createClient } from "@/utils/supabase/client";
 import { LoginBack } from "./LoginBack";
 
@@ -17,19 +18,21 @@ const CODE_DIGITS = 8;
  * Signup and sign-in, one screen: an email gets an 8-digit code, or Continue with Google.
  * The code comes first on iPhone, where it fills from Mail above the keyboard; Google comes
  * first elsewhere (`googleFirst`). `next` is where to go once signed in. Sign in and sign up are the
- * same code flow, so `onSwitch` only changes which one the screen says it is.
+ * same code flow, so `onSwitch` only changes which one the screen says it is. `inviteCode`, from a
+ * personal invite link, opens the invite code field already filled in, so any email passes.
  */
-export function SignupScreen({ googleFirst, next, initialError, signIn, onInstall, onSwitch, onBack }: {
+export function SignupScreen({ googleFirst, next, initialError, inviteCode, signIn, onInstall, onSwitch, onBack }: {
   googleFirst: boolean;
   next: string;
   initialError: string | null;
+  inviteCode?: string | null;
   signIn?: boolean;
   onInstall?: () => void;
   onSwitch: () => void;
   onBack?: () => void;
 }) {
   const [email, setEmail] = useState("");
-  const [invite, setInvite] = useState<string | null>(null);
+  const [invite, setInvite] = useState<string | null>(inviteCode ?? null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -86,6 +89,7 @@ export function SignupScreen({ googleFirst, next, initialError, signIn, onInstal
       setError(authErrorText(error));
       return;
     }
+    savedInviteCode.clear();
     await onboardingStore.logEvent("signed_up", { method: "email" });
     location.replace(await afterSignIn(next, onboardingStore.getState));
   };

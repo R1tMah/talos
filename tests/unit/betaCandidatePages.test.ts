@@ -63,6 +63,7 @@ describe("Beta candidates screens", () => {
     for (const s of ["Dec 14", "Dec 15", "bruce@example.com", "Dec 17", "Today", "Yesterday", "~Dec 16", "Joined TALOS", "Love the export", "In app"]) expect(html).toContain(s);
     expect(html).toContain("What did Bruce say?");
     expect(html).not.toContain("Not linked");
+    expect(html).not.toContain(">Invite</button>");
   });
 
   it("an unlinked person reads Not linked and is offered their contact email when it matches an invite", () => {
@@ -70,6 +71,7 @@ describe("Beta candidates screens", () => {
     const html = renderToStaticMarkup(createElement(PersonPage));
     expect(html).toContain("Not linked");
     expect(html).toContain("Link mom@example.com");
+    expect(html).toContain(">Invite</button>");
   });
 
   it("a missing id says so", () => {

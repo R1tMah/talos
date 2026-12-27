@@ -6,6 +6,7 @@ import styles from "@/components/BetaCandidates.module.css";
 import { BetaCandidateSheet } from "@/components/BetaCandidateSheet";
 import { BetaEntryComposer } from "@/components/BetaEntryComposer";
 import { BetaTimeline } from "@/components/BetaTimeline";
+import { InviteCandidateSheet } from "@/components/InviteCandidateSheet";
 import { LoadFailed } from "@/components/LoadFailed";
 import { PageSkeleton } from "@/components/Skeleton";
 import { EmptyState, ScreenHeader, SectionTitle } from "@/components/ui";
@@ -39,6 +40,7 @@ export default function BetaCandidatePage() {
   const candidate = data?.candidates.find((c) => c.id === id) ?? null;
   const { accounts, failed: accountsFailed } = useBetaAccounts(owner === true && !!data, candidate?.accountEmail ? [candidate.accountEmail] : []);
   const [editing, setEditing] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const today = logicalToday();
@@ -119,6 +121,11 @@ export default function BetaCandidatePage() {
           ))}
         </select>
       </label>
+      {candidate.status === "candidate" && (
+        <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => (setNotice(null), setInviting(true))}>
+          Invite
+        </button>
+      )}
 
       <div className="card pad">
         <dl className={`num ${styles.dates}`} style={{ margin: 0 }}>
@@ -162,6 +169,8 @@ export default function BetaCandidatePage() {
 
       <SectionTitle>Timeline</SectionTitle>
       <BetaTimeline days={days} today={today} onError={(text) => setNotice({ text, ok: false })} />
+
+      {inviting && <InviteCandidateSheet candidate={candidate} onClose={() => setInviting(false)} />}
 
       {editing && (
         <BetaCandidateSheet

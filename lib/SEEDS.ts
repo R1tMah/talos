@@ -6,8 +6,7 @@ export const SEEDS: readonly { name: string; icon: string; members: readonly str
   { name: "Weight", icon: "scale", members: ["weight", "lifts"] },
   {
     name: "Recruiting", icon: "briefcase", members: [
-      "applications", "callbacks", "prep", "leetcode", "sysdesign", "aiassisted", "behavioral",
-      "contacts", "resume",
+      "applications", "callbacks", "prep", "contacts", "resume",
     ],
   },
   { name: "Journals", icon: "book", members: ["personal"], customJournals: true },

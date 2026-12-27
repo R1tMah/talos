@@ -1,5 +1,5 @@
 // The software-engineering trackers are optional modules: a non-owner finds LeetCode, System Design
-// and AI-Assisted Mocks together in their own picker section (Behavioral stays the owner's), and
+// and AI-Assisted Mocks together inside Preparation in the picker (Behavioral stays the owner's), and
 // Behavioral Mocks, the one of them that needs a model, offers no new round while AI is off. The
 // defaults that leave them out of onboarding's Career are in onboardingIntent.test.ts.
 import { createElement } from "react";
@@ -17,27 +17,31 @@ const { TabSections } = await import("@/components/TabSections");
 const { BehavioralScreen } = await import("@/components/BehavioralScreen");
 
 const section = (html: string, title: string) => html.split("<details").find((d) => d.includes(`>${title}<`)) ?? "";
+const insidePrep = (html: string) => section(html, "Recruiting").split('aria-label="Inside Preparation"')[1]?.split("</div></div>")[0] ?? "";
 
 describe("the software-engineering section", () => {
   beforeEach(() => {
     state.owner = false;
   });
 
-  it("gives a non-owner LeetCode, System Design and AI-Assisted Mocks together, without Behavioral", () => {
+  it("gives a non-owner LeetCode, System Design and AI-Assisted Mocks together inside Preparation, without Behavioral", () => {
     const html = renderToStaticMarkup(createElement(TabSections, { isOn: () => false, onToggle: () => {} }));
-    const prep = section(html, "Software engineering prep");
-    for (const label of ["LeetCode", "System Design Mocks", "AI-Assisted Mocks"]) expect(prep).toContain(`aria-label="${label} on"`);
+    const inside = insidePrep(html);
+    for (const label of ["LeetCode", "System Design Mocks", "AI-Assisted Mocks"]) expect(inside).toContain(`aria-label="${label} on"`);
+    expect(inside).toContain("Optional, for software-engineering interviews");
+    expect(inside).not.toContain('aria-label="Preparation on"');
     expect(html).not.toContain("Behavioral Mocks");
-    expect(prep).toContain("0 of 3 on");
-    expect(section(html, "Recruiting")).not.toContain("LeetCode");
+    // Every one of them comes after Preparation's own switch.
+    const recruiting = section(html, "Recruiting");
+    expect(recruiting.indexOf('aria-label="Preparation on"')).toBeLessThan(recruiting.indexOf('aria-label="LeetCode on"'));
+    expect(html).not.toContain("Software engineering prep");
   });
 
   it("gives the owner all four, Behavioral included", () => {
     state.owner = true;
     const html = renderToStaticMarkup(createElement(TabSections, { isOn: () => true, onToggle: () => {} }));
-    const prep = section(html, "Software engineering prep");
-    expect(prep).toContain('aria-label="Behavioral Mocks on"');
-    expect(prep).toContain("4 of 4 on");
+    expect(insidePrep(html)).toContain('aria-label="Behavioral Mocks on"');
+    expect(section(html, "Recruiting")).toContain("9 of 9 on");
   });
 });
 

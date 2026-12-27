@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-27 (after journal entries opening ready to edit) from
+it. Last updated 2026-12-27 (after 10C, Weight's Timeline week cards, and Preparation becoming the hub for LeetCode and the mocks) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -55,6 +55,42 @@ letters are the ones to use.
 
 ## Waiting on my review
 
+- **People: activity counts, and the privacy page says what the owner sees** (**migration**
+  `20261227120000_owner_user_activity.sql`, a new owner-only function, nothing else). Each person's
+  page in People gets an Activity section (live entries and the latest date per tracker, counts
+  only, never text; private journals count too), and their row says "Logs in N trackers". The
+  privacy page gains "What the owner sees about how you use TALOS". On any local port (prod's
+  database) the section says "Activity isn't available yet"; real counts on staging after a promote.
+
+- **10A, Weight's view hierarchy** (no migration): on `prestaging`. Weight's summary reads
+  Latest weigh-in, This week avg and Last week avg, each average with its days and dates. Under
+  the chart, a History heading with Timeline / Averages / Entries (was Log / Weekly / Daily), a
+  line saying what each lists, and Sort · Newest first / Oldest first for all three (Log said
+  "Oldest first" while showing newest first, on prod too). Week cards lead with their dates; the
+  chart names the selected week by its dates and says how to explore it; the legend shows Phase
+  and Break; "Phases" is Edit phases. The handoff for 10B–10E (audit, gaps vs hypotheses, file
+  ownership, the week/view/order contract) is `docs/weight/10a-handoff.md`. Not yet tried on a
+  real phone or in the light theme.
+- **10B, Weight's chart and History navigation** (no migration): on `prestaging`. On the chart,
+  hover only previews; a click, tap or arrow key selects a week, and its dates, average, "N of 7
+  days", phases and breaks show under the chart with Show in history and ×. Tapping a phase or a
+  break (or its button there) shows what was recorded: name, dates, targets, Edit phase. A range
+  control (3 months · 6 months · 1 year · All, default All) appears once history is long enough;
+  averages stay whole-week. A month or more with no weigh-ins breaks the line. History gets Go to
+  (a date), a Latest pill once the newest week is scrolled away, and Averages rows that open their
+  week in Timeline; an empty week goes to the nearest one with weigh-ins and says so. Open:
+  the chart dashes the newest point whenever that week has under 7 days, even once it's over
+  ("partial" still means two things). Not yet tried on a real phone or with a screen reader.
+- **10C, Weight's Timeline** (no migration): on `prestaging`. Each Timeline week card starts
+  with its dates (the year when it isn't this year), "Avg 182.4 lb" and "N of 7 days" ("so far"
+  on the current week), the same numbers as Averages. Weigh-ins, notes, phase starts and breaks
+  each look different; a note written on a day with a weigh-in sits under that weigh-in, a note
+  on a day without one is its own dated row, and a note whose text repeats the weigh-in's note
+  shows once. Notes past 4 lines get Show more. The newest 4 weeks with weigh-ins are open, older
+  ones show just their header with "3 weigh-ins · 1 note · Show week"; Go to, Averages rows,
+  Latest and the chart's Show in history open the week they land on. Month headings between
+  weeks. Averages still says "partial" for any week under 7 days. Not yet tried on a real phone,
+  on the owner's real notes (staging's owner has none), or with a screen reader.
 - **Journal entries open ready to edit** (no migration): on `prestaging`, tapping an entry
   goes straight to its editor; there's no read-only view and no Edit button first. An entry with
   formatting on gets a Preview button, and tapping the preview goes back to editing.
@@ -68,7 +104,7 @@ letters are the ones to use.
   season gives its name, dates and figures, never its plan or updates. On `prestaging`, and on
   branch `connector-no-season-text`, which sits directly on prod's `main`, so it can go to prod
   ahead of the staging batch once you say so.
-- **On `prestaging`, waiting for you to promote it** (no migrations): a fast scroll no longer
+- **On `prestaging`, waiting for you to promote it** (no migrations): Preparation holds LeetCode, System Design, AI-Assisted and Behavioral as sections, with one Preparation card on Home replacing their cards (open: restoring Preparation from Hidden trackers doesn't bring back the tools hidden with it); a fast scroll no longer
   flashes the red Delete square behind journal entries and other swipe rows; 9I-05's privacy
   checks (tests only); 9I's inventory, snapshot tool and persona seed (scripts and docs only); 9I-04's fixes (the Recruiting overview's summary is a closed fold, failed loads on Callbacks, an event's page and the bullet bank say what failed with Retry, bigger back arrow and debrief box, List / Pipeline pill spacing); a failed recruiting read fails only Home's recruiting cards, with Retry; group numbers say "1 interview held"; Spending, Subscriptions, Seasons, reminders, Experiences and notepads say what failed, with Retry; tapping a logged food shows a servings stepper
   right in that sheet, with the new calories and protein as you change it and a Save (Bruce's

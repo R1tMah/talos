@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-// 9E-06 across screens: the Callbacks summary and Preparation's "What came back" read the same
-// definitions (loadPeriodMetrics), so for one period they say the same thing. Canceled is never
-// held, and a scheduled event whose time passed unmarked isn't counted on either.
+// 9E-06 across screens: the Callbacks summary counts what came back (loadPeriodMetrics). Canceled
+// is never held, and a scheduled event whose time passed unmarked isn't counted. Preparation's
+// summary picks periods the same way but counts effort only: outcomes stay on Callbacks (owner
+// decision 2026-12-27), so the same period shows none of them there.
 
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -49,7 +50,7 @@ afterEach(async () => {
   cleanup = null;
 });
 
-it("for the same period, both screens give the same outcome lines", async () => {
+it("for the same period, Callbacks gives the outcome lines and Preparation none of them", async () => {
   tables = {
     callbacks: [
       cb("held", "2026-12-10", "Interview"),
@@ -78,7 +79,7 @@ it("for the same period, both screens give the same outcome lines", async () => 
   await settle();
 
   const callbacks = container.querySelector('details[aria-label="Events in a period"]')!;
-  const prep = container.querySelector('details[aria-label="Summary"]')!;
+  const prep = container.querySelector('details[aria-label="What you did"]')!;
   const month = (s: Element) => [...s.querySelectorAll("button")].find((b) => b.textContent === "This month")!;
   await act(async () => month(prep).click());
   await act(async () => month(callbacks).click());
@@ -92,16 +93,17 @@ it("for the same period, both screens give the same outcome lines", async () => 
 
   const lines = (s: Element, sel: string) => [...s.querySelectorAll(sel)].map((e) => e.textContent);
   const fromCallbacks = lines(callbacks, "[aria-live] span");
-  const group = () => [...prep.querySelectorAll("h3")].find((h) => h.textContent === "What came back")!.parentElement!;
-  expect(lines(group(), "li")).toEqual(fromCallbacks);
+  expect([...prep.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["What you did"]);
+  expect(prep.textContent).toContain("is on Callbacks");
   // The OA counts as an assessment; canceled stays apart; the unmarked screen and the November one aren't counted.
   expect(fromCallbacks).toEqual(["Assessments: 1", "Interviews: 1", "Canceled: 1", "Offers now: 1"]);
+  for (const line of fromCallbacks) expect(prep.textContent).not.toContain(line);
   // Both are closed folds whose row carries the period and its lines.
   const row = (s: Element) => s.querySelector(".fold-summary")!.textContent;
   expect((callbacks as HTMLDetailsElement).open).toBe(false);
   expect((prep as HTMLDetailsElement).open).toBe(false);
   expect(row(callbacks)).toBe("This month · Assessments: 1 · Interviews: 1 · Canceled: 1 · Offers now: 1");
-  expect(row(prep)).toBe("This month · Nothing logged · Assessments: 1 · Interviews: 1 · Canceled: 1 · Offers now: 1");
+  expect(row(prep)).toBe("This month · Nothing logged");
 
   // This week (Mon Dec 21 – Sun Dec 27) holds only the unmarked screen: nothing counted on either.
   const week = (s: Element) => [...s.querySelectorAll("button")].find((b) => b.textContent === "This week")!;
@@ -110,7 +112,6 @@ it("for the same period, both screens give the same outcome lines", async () => 
   await settle();
   expect(callbacks.textContent).toContain("Dec 21, 2026 – Dec 27, 2026");
   expect(lines(callbacks, "[aria-live] span")).toEqual(["Nothing logged", "Offers now: 1"]);
-  expect(lines(group(), "li")).toEqual(["Nothing logged", "Offers now: 1"]);
   expect(row(callbacks)).toBe("This week · Nothing logged · Offers now: 1");
-  expect(row(prep)).toBe("This week · Nothing logged · Offers now: 1");
+  expect(row(prep)).toBe("This week · Nothing logged");
 });

@@ -61,6 +61,11 @@ state.data = {
   ],
   invites,
   users,
+  activity: [
+    { user_id: "u1", tracker: "journals", entries: 14, last_at: at("2026-12-22") },
+    { user_id: "u1", tracker: "weight", entries: 3, last_at: at("2026-12-20") },
+    { user_id: "u3", tracker: "seasons", entries: 1, last_at: at("2026-12-04") },
+  ],
   aiOff: [],
   me: "me",
   accounts: betaAccounts(invites, users, inApp),
@@ -84,7 +89,8 @@ describe("People list", () => {
   });
 
   it("each row shows its stage's facts, and an unused invite keeps Share link in its row", () => {
-    expect(html).toContain("Active Dec 22 · No Claude calls · 3 feedback · last Dec 22");
+    expect(html).toContain("Active Dec 22 · No Claude calls · Logs in 2 trackers · 3 feedback · last Dec 22");
+    expect(html).toContain("Joined Dec 3 · No Claude calls · No entries yet");
     expect(html).toContain("Invited Dec 19");
     expect(html).toContain("· AI off");
     expect(html).toContain("Added Dec 20");
@@ -145,6 +151,31 @@ describe("A person's page", () => {
     const html = page("u4");
     expect(html).toContain(">Account<");
     expect(html).not.toContain("Add notes");
+  });
+
+  it("an account's Activity lists its trackers in the app's order, with the rest on one faint line", () => {
+    const html = page("b");
+    expect(html).toContain(">Activity<");
+    expect(html.indexOf(">Weight<")).toBeLessThan(html.indexOf(">Journals<"));
+    expect(html).toContain("3 · last Dec 20");
+    expect(html).toContain("14 · last Dec 22");
+    expect(html).toMatch(/Nothing yet in: Lifts, Nutrition, .*Seasons/);
+    expect(html).not.toContain("Behavioral Mocks");
+    expect(page("u4")).toContain("No entries yet.");
+    expect(page("ann%40example.com")).not.toContain(">Activity<");
+  });
+
+  it("when the counts can't be read, the page says so and the rest renders", () => {
+    const saved = state.data!;
+    state.data = { ...saved, activity: null };
+    try {
+      const html = page("b");
+      expect(html).toContain("Activity isn’t available yet.");
+      for (const s of [">Candidate<", ">Account<", "Revoke tokens"]) expect(html).toContain(s);
+      expect(render(ListPage)).toContain("Active Dec 22 · No Claude calls · 3 feedback");
+    } finally {
+      state.data = saved;
+    }
   });
 
   it("a missing key says so", () => {

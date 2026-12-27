@@ -7,6 +7,7 @@ import { BetaCandidateSheet } from "@/components/BetaCandidateSheet";
 import { InviteCandidateSheet } from "@/components/InviteCandidateSheet";
 import { LoadFailed } from "@/components/LoadFailed";
 import { PersonAccountSection } from "@/components/PersonAccountSection";
+import { PersonActivitySection } from "@/components/PersonActivitySection";
 import { PersonAddNotes } from "@/components/PersonAddNotes";
 import { PersonCandidateSection } from "@/components/PersonCandidateSection";
 import { PersonInviteSection } from "@/components/PersonInviteSection";
@@ -25,7 +26,7 @@ const LIST = "/settings/people";
 
 /**
  * One person in People, with a section for each record they have: their candidate notes and
- * timeline, their invite, their account and its controls. The route's key is a candidate id,
+ * timeline, their invite, how much they use TALOS, their account and its controls. The route's key is a candidate id,
  * else an email (or a user id for an account with none), so someone without a candidate record
  * still has a page; "Add notes" makes them one.
  */
@@ -83,6 +84,7 @@ export default function PersonPage() {
         person.email && <PersonAddNotes onAdd={() => (setNotice(null), setSheet("notes"))} />
       )}
       {person.invite && <PersonInviteSection invite={person.invite} onChanged={reload} onNotice={setNotice} />}
+      {person.user && <PersonActivitySection rows={person.activity} today={today} />}
       {person.user && <PersonAccountSection user={person.user} self={person.self} onChanged={reload} onNotice={setNotice} />}
       {c && <PersonTimelineSection candidate={c} days={days} today={today} onError={(text) => setNotice({ text, ok: false })} />}
 

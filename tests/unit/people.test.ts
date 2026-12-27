@@ -25,7 +25,7 @@ const usr = (user_id: string, email: string | null, extra: Partial<OverviewUser>
   user_id, email, joined_at: at("2026-12-03"), last_active_at: null, disabled_at: null, tokens_revoked_at: null, reason: null, usage: [], ...extra,
 });
 const data = (p: Partial<PeopleData>): PeopleData => ({
-  candidates: [], entries: [], invites: [], users: [], aiOff: [], me: "me", accounts: betaAccounts([], [], []), ...p,
+  candidates: [], entries: [], invites: [], users: [], activity: [], aiOff: [], me: "me", accounts: betaAccounts([], [], []), ...p,
 });
 
 describe("mergePeople", () => {

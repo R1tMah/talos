@@ -23,7 +23,7 @@ const g = (id: string, memberIds: string[], name = "Mine"): TrackerGroup => ({ i
 describe("old card ids in saved orders", () => {
   it("each old card becomes its new cards, in place", () => {
     expect(expandLegacyOrder(["runs", "recruiting", "chess"])).toEqual(["runs", "applications", "callbacks", "prep", "contacts", "resume", "chess"]);
-    expect(expandLegacyOrder(["interviews"])).toEqual(["leetcode", "sysdesign", "aiassisted", "behavioral"]);
+    expect(expandLegacyOrder(["interviews"])).toEqual(["prep"]);
     expect(expandLegacyOrder(["weight", "letters"])).toEqual(["weight", "lifts", "letters", "letters-opened"]);
     expect(expandLegacyOrder(["journals"], ["j1", "j2"])).toEqual(["personal", "journal:j1", "journal:j2"]);
     expect(expandLegacyOrder(["nutrition", "experiences", "portfolio"])).toEqual([
@@ -60,8 +60,7 @@ describe("seeding groups on the first load", () => {
     expect(p.steps.map((s) => s.values.name)).toEqual(["Weight", "Recruiting", "Journals", "Nutrition", "Recommendations", "Future Letters", "Portfolio"]);
     expect(members(p, "Weight")).toEqual(["weight", "lifts"]);
     expect(members(p, "Recruiting")).toEqual([
-      "applications", "callbacks", "prep", "leetcode", "sysdesign", "aiassisted", "behavioral",
-      "contacts", "resume",
+      "applications", "callbacks", "prep", "contacts", "resume",
     ]);
     // Work and Content are categories inside Journals now, not cards.
     expect(members(p, "Journals")).toEqual(["personal", "journal:j1"]);
@@ -122,8 +121,7 @@ describe("seeding groups on the first load", () => {
   it("a beta user gets no owner-only members, and a group left with one card isn't made", () => {
     const p = plan([], { canHave: beta });
     expect(members(p, "Recruiting")).toEqual([
-      "applications", "callbacks", "prep", "leetcode", "sysdesign", "aiassisted",
-      "contacts", "resume",
+      "applications", "callbacks", "prep", "contacts", "resume",
     ]);
     expect(members(p, "Journals")).toBeUndefined();
     expect(p.steps.find((s) => s.values.name === "Portfolio")).toBeUndefined();
@@ -150,8 +148,8 @@ describe("seeding groups on the first load", () => {
     const p = plan(["runs", "recruiting", "group:mine"], { groups: [mine] });
     expect(p.steps[0].id).toBe("mine");
     expect(p.steps[0].values).toMatchObject({ name: "Job hunt", memberIds: ["applications", "callbacks", "prep", "contacts", "resume", "runs"] });
-    // Its cards aren't seeded again into other groups.
-    expect(members(p, "Recruiting")).toEqual(["leetcode", "sysdesign", "aiassisted", "behavioral"]);
+    // Its cards aren't seeded again into other groups: Recruiting has none left, so it isn't made.
+    expect(members(p, "Recruiting")).toBeUndefined();
     expect(p.steps.flatMap((s) => s.values.memberIds).filter((m) => m === "applications")).toHaveLength(1);
   });
 

@@ -2,11 +2,15 @@
 // stats (tracker_groups.rows), untouched cards and untouched groups show the rows they showed
 // before 9H. The only changes are the intended label fixes, which say what a row counts and over
 // when. The registry below is HOME_CARDS as it was before 9H (548d2ba^1:lib/homeCards.ts).
+// LeetCode's and the mocks' cards are now sections of Preparation: their rows live on in
+// lib/prep/PREP_TOOL_CARDS.ts, and Preparation's card carries them (`<tool>.<key>`).
 
 import { describe, expect, it } from "vitest";
+import { cardStats } from "@/lib/cardStats";
 import { defaultGroupStats } from "@/lib/defaultGroupStats";
 import { groupStats } from "@/lib/groupStats";
-import { cardDef, HOME_CARDS, pickKeyedRows, shownRows, type CardConfig } from "@/lib/homeCards";
+import { cardDef, HOME_CARDS, inheritLegacyPicks, pickKeyedRows, shownRows, type CardConfig } from "@/lib/homeCards";
+import { mergeGroupCards } from "@/lib/mergeGroupCards";
 import { initialArrangement } from "@/lib/onboarding/initialArrangement";
 import { recruitingLanding } from "@/lib/recruiting/overview/recruitingLanding";
 import type { DashboardDraft } from "@/lib/dashboardDraft";
@@ -73,7 +77,7 @@ const RELABELED: Record<string, string> = {
   "callbacks.recruiter": "Recruiter screens held, all time",
 };
 
-const now = (card: string, key: string) => cardDef(card)?.rows.find((r) => r.key === key);
+const now = (card: string, key: string) => cardStats(card).find((r) => r.key === key);
 const defaults = (card: string) => cardDef(card)?.rows.filter((r) => r.on).map((r) => r.key) ?? [];
 
 describe("the stat registry", () => {
@@ -102,13 +106,15 @@ describe("an existing account", () => {
   // Customized Applications and LeetCode, untouched Callbacks; a custom-named group with saved
   // stats; an untouched seeded Recruiting group; specialist trackers and Behavioral archived.
   const config: CardConfig = { applications: ["total", "statuses"], leetcode: ["redo"] };
-  const jobHunt = { id: "g-own", name: "Job hunt", icon: "briefcase", memberIds: ["callbacks", "applications", "leetcode"],
+  const saved = { id: "g-own", name: "Job hunt", icon: "briefcase", memberIds: ["callbacks", "applications", "leetcode"],
     rows: { stats: [{ card: "callbacks", key: "interviews" }, { card: "applications", key: "total" }, { card: "leetcode", key: "days" }] } };
+  const [jobHunt] = mergeGroupCards([saved]);
   const archived = ["sysdesign", "aiassisted", "behavioral"];
 
   it("keeps each card's rows: picks exactly, untouched cards their old defaults", () => {
     expect([...shownRows("applications", config)]).toEqual(["total", "statuses"]);
-    expect([...shownRows("leetcode", config)]).toEqual(["redo"]);
+    // LeetCode is a section of Preparation now: its picks give way to Preparation's four default rows.
+    expect([...shownRows("prep", inheritLegacyPicks(config))]).toEqual(["minutesWeek", "leetcode.week", "leetcode.redo", "mocks.week"]);
     expect([...shownRows("callbacks", config)]).toEqual(["oas", "recruiter"]);
     const rows = ["total", "appliedWeek", "statuses", "applied30", "active", "offers"].map((key) => ({ key, label: key, value: 1 }));
     expect(pickKeyedRows("applications", config, rows).map((r) => r.key)).toEqual(["total", "statuses"]);
@@ -116,7 +122,11 @@ describe("an existing account", () => {
   });
 
   it("keeps a group's saved stats in their order, and an untouched recruiting group's old defaults", () => {
-    expect(groupStats(jobHunt.memberIds, jobHunt.rows, defaults)).toEqual({ stats: jobHunt.rows.stats, customized: true });
+    expect(jobHunt.memberIds).toEqual(["callbacks", "applications", "prep"]);
+    expect(groupStats(jobHunt.memberIds, jobHunt.rows, defaults)).toEqual({
+      stats: [{ card: "callbacks", key: "interviews" }, { card: "applications", key: "total" }, { card: "prep", key: "leetcode.days" }],
+      customized: true,
+    });
     expect(groupStats(["applications", "callbacks"], {}, defaults).stats.map((s) => `${s.card}.${s.key}`))
       .toEqual(defaultGroupStats(["applications", "callbacks"]).map((s) => `${s.card}.${s.key}`));
     expect(defaultGroupStats(["applications", "callbacks"]).map((s) => `${s.card}.${s.key}`))

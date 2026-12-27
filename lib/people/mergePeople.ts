@@ -35,6 +35,7 @@ export function mergePeople(data: PeopleData): Person[] {
       candidate,
       invite,
       user,
+      activity: !user ? [] : data.activity && data.activity.filter((a) => a.user_id === user.user_id),
       self: !!user && user.user_id === data.me,
       aiOff: user ? aiOff.has(user.user_id) : invite?.ai_enabled === false,
       stage: deriveStage(candidate, invite, user),

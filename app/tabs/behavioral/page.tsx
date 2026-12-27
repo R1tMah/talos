@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Behavioral · TALOS" };
 
 export default function Page() {
   return (
-    <OwnerOnly tab="behavioral" back="/tabs">
+    <OwnerOnly tab="behavioral" back="/tabs/prep">
       <BehavioralScreen />
     </OwnerOnly>
   );

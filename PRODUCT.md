@@ -93,4 +93,6 @@ or an AI chat. Some don't want AI at all. All are legitimate users.
 - A generic blank-canvas database or workspace builder.
 - A marketplace of systems, for now, just because it's an interesting eventual direction.
 - Features tuned for engagement, AI usage or revenue over usefulness.
+  People's activity counts (entries and latest date per tracker, owner-only) are for seeing
+  whether trackers are useful, never for streaks, nudges, rankings or anything a user is shown.
 - Marketing built on testers' names or feedback.

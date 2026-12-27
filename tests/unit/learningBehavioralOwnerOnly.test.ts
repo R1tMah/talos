@@ -40,6 +40,7 @@ const { TabSections } = await import("@/components/TabSections");
 const { default: BehavioralPage } = await import("@/app/tabs/behavioral/page");
 const { groupCardShown } = await import("@/lib/groupCardShown");
 const { cardAvailable } = await import("@/lib/cardAvailable");
+const { prepToolsOn } = await import("@/lib/prep/prepToolsOn");
 const { OwnerOnly } = await import("@/components/OwnerOnly");
 const { visibleTabSections } = await import("@/lib/visibleTabSections");
 const { visibleHomeCards } = await import("@/lib/visibleHomeCards");
@@ -91,15 +92,18 @@ describe("Learning and Behavioral Mocks, the owner's alone", () => {
     expect(tabShown("runs", new Set(), false)).toBe(true);
   });
 
-  it("Home and a group show no Behavioral or Learning card to anyone else", () => {
-    for (const card of TABS) {
-      for (const owner of [false, null]) {
-        expect(groupCardShown(card, new Set(), owner), `${card} ${owner}`).toBe(false);
-        expect(cardAvailable(card, owner, null), `${card} ${owner}`).toBe(false);
-      }
-      expect(groupCardShown(card, new Set(), true)).toBe(true);
-      expect(groupCardShown(card, new Set([card]), true)).toBe(false);
+  it("Home and a group show no Learning card, and Preparation no Behavioral section, to anyone else", () => {
+    for (const owner of [false, null]) {
+      expect(groupCardShown("learning", new Set(), owner), `learning ${owner}`).toBe(false);
+      expect(cardAvailable("learning", owner, null), `learning ${owner}`).toBe(false);
+      expect(prepToolsOn(new Set(), owner), `${owner}`).not.toContain("behavioral");
     }
+    expect(groupCardShown("learning", new Set(), true)).toBe(true);
+    expect(groupCardShown("learning", new Set(["learning"]), true)).toBe(false);
+    expect(prepToolsOn(new Set(), true)).toContain("behavioral");
+    expect(prepToolsOn(new Set(["behavioral"]), true)).not.toContain("behavioral");
+    // Behavioral is a section of Preparation now, not a card of its own, for the owner too.
+    for (const owner of [true, false]) expect(cardAvailable("behavioral", owner, null)).toBe(false);
   });
 
   it("typing the address shows anyone else a plain notice instead of the screen", () => {

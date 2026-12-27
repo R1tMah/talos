@@ -6142,6 +6142,111 @@ html.kb-open .letter-pics-note {
   cursor: pointer;
 }
 
+/* Weight chart (10B): the range choice over it, the focusable plot, and the selection's
+   detail under it. Weight-only: the shared .chart* rules also serve the Lifts chart. */
+.weight-chart-range {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  margin-bottom: var(--s-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+.weight-chart-range button {
+  position: relative;
+  min-height: 26px;
+  padding: 0 var(--s-2);
+  border-radius: 6px;
+  font-size: var(--t-xs);
+  font-weight: 500;
+  color: var(--text-2);
+}
+/* Small to look at, a fuller target to hit. */
+.weight-chart-range button::after {
+  content: "";
+  position: absolute;
+  inset: -8px -1px;
+}
+.weight-chart-range button[aria-pressed="true"] {
+  background: var(--surface-3);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  font-weight: 650;
+}
+.weight-chart-plot {
+  border-radius: var(--r-sm);
+}
+.weight-chart-plot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.weight-chart-detail-wrap:focus {
+  outline: none;
+}
+.weight-chart-phase-open {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+.weight-chart-detail {
+  display: grid;
+  gap: 4px;
+  min-height: 22px;
+  margin-top: var(--s-2);
+  font-size: var(--t-sm);
+}
+.weight-chart-detail-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 28px;
+}
+.weight-chart-detail-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.weight-chart-close {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px -4px 0;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+}
+.weight-chart-close::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.weight-chart-close:active {
+  background: var(--surface-2);
+}
+.weight-chart-detail-note {
+  margin: 0;
+  color: var(--text-2);
+  white-space: pre-wrap;
+}
+.weight-chart-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: 4px;
+}
+.weight-chart-chip {
+  gap: 6px;
+}
+.weight-chart-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-sm);
+}
+
 /* The maintenance calculator (onboarding's targets step, Settings > Targets). */
 .calc {
   display: flex;
@@ -6814,4 +6919,394 @@ html.staging {
 
 .private-switch p {
   margin: 0;
+}
+
+/* Weight > History: the view switch's current option gets an edge and weight, so it reads as
+   chosen in both themes (the shared pill alone is a near-match for the track). Scoped here
+   until the shared .seg is changed for every screen. */
+.weight-history {
+  display: grid;
+  gap: var(--s-3);
+}
+.weight-history .seg button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  font-weight: 650;
+}
+.weight-history-about {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-top: calc(-1 * var(--s-1));
+}
+.weight-history-about p {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--text-3);
+}
+.weight-history-about .btn {
+  flex: none;
+}
+
+/* History navigation (10B): Go to date beside Sort, the jump's status line, the week a jump
+   landed on, the Averages rows' way into the Timeline, and the floating Latest pill. */
+/* On a phone, Go to and Sort move together to a row of their own rather than splitting up. */
+.weight-history > .section-title {
+  flex-wrap: wrap;
+  row-gap: var(--s-2);
+}
+.weight-history-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-left: auto;
+}
+.weight-history-date {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  font-size: var(--t-sm);
+}
+.weight-history-date input {
+  min-height: 32px;
+  padding: 0 var(--s-2);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem; /* 16px keeps iOS from zooming on focus */
+  font-variant-numeric: tabular-nums;
+  color-scheme: inherit;
+}
+.weight-history-date input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.weight-history-jump {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(var(--safe-t) + var(--s-2));
+  width: max-content;
+  max-width: min(calc(100vw - 2 * var(--gutter)), calc(560px - 2 * var(--gutter)));
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: var(--t-sm);
+  text-align: center;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+  pointer-events: none;
+}
+.weight-history-jump:not(.on) {
+  /* Kept in the tree, empty and unseen, so the next note is announced. */
+  visibility: hidden;
+}
+.weight-history-week,
+.weight-history .tr {
+  /* Room above a shown week for the jump note, which sits at the top of the screen. */
+  scroll-margin-top: calc(var(--safe-t) + 64px);
+  scroll-margin-bottom: calc(var(--tabbar-h) + var(--safe-b) + 96px);
+}
+.weight-history-week:focus {
+  outline: none;
+}
+.weight-history-week:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.weight-history-flash {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .weight-history-flash {
+    animation: weight-history-flash 1.6s var(--ease) forwards;
+  }
+}
+@keyframes weight-history-flash {
+  0%, 60% { box-shadow: inset 0 0 0 2px var(--accent); }
+  100% { box-shadow: inset 0 0 0 2px transparent; }
+}
+.weight-history-go {
+  display: inline-flex;
+  color: var(--text-3);
+}
+/* Centred in the column, level with the floating +, which sits at the column's right edge. */
+.weight-history-latest {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--tabbar-h) + var(--safe-b) + var(--s-4) + 12px);
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-3);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+}
+
+/* Weight > History > Timeline (10C): week cards led by their dates, average and days; records
+   on one grid (date, then weight or kind, then the person's words under the second column), so
+   they line up at any width. Older weeks fold to their header. */
+.weight-timeline {
+  display: grid;
+  gap: var(--s-3);
+  --weight-date-col: 7.25rem;
+}
+.weight-month {
+  margin: var(--s-2) 0 calc(-1 * var(--s-1));
+  font-size: var(--t-xs);
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
+}
+.weight-month:first-child {
+  margin-top: 0;
+}
+.weight-week {
+  padding: var(--s-3) var(--s-4);
+}
+.weight-week-h {
+  margin: 0;
+  font: inherit;
+}
+.weight-week-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  row-gap: 2px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.weight-week-gap .weight-week-head {
+  cursor: default;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--s-3);
+}
+.weight-week-range {
+  font-weight: 650;
+  white-space: nowrap;
+}
+.weight-week-chev {
+  color: var(--text-3);
+  align-self: center;
+  transition: transform 0.15s var(--ease);
+}
+.weight-week-chev.open {
+  transform: rotate(90deg);
+}
+.weight-week-stats {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--s-3);
+  row-gap: 2px;
+  font-size: var(--t-sm);
+}
+.weight-week-gap .weight-week-stats {
+  grid-column: auto;
+}
+.weight-week-stats > span,
+.weight-week-closed > span {
+  white-space: nowrap;
+}
+.weight-week-avg {
+  font-weight: 650;
+  font-size: var(--t-md);
+  color: var(--accent);
+}
+.weight-week-avg .label {
+  margin-right: 2px;
+}
+.weight-week-n {
+  margin-left: auto;
+  font-size: var(--t-2xs);
+}
+.weight-week-closed {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.4em;
+  font-size: var(--t-sm);
+}
+.weight-week-show {
+  color: var(--accent);
+  font-weight: 600;
+}
+.weight-unit {
+  font-size: 0.8em;
+  font-weight: 500;
+  color: var(--text-3);
+}
+.weight-recs {
+  list-style: none;
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+.weight-rec {
+  padding: var(--s-2) 0;
+}
+.weight-rec + .weight-rec {
+  border-top: 1px solid var(--border);
+}
+.weight-rec-main {
+  display: grid;
+  grid-template-columns: var(--weight-date-col) minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--s-2);
+  row-gap: 2px;
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.weight-rec-main {
+  cursor: pointer;
+}
+.weight-rec-date {
+  white-space: nowrap;
+  font-size: var(--t-sm);
+  color: var(--text-3);
+}
+.weight-rec-value {
+  white-space: nowrap;
+  font-weight: 650;
+}
+.weight-rec-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.weight-rec-label {
+  grid-column: 2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--t-sm);
+  color: var(--text-2);
+}
+.weight-rec .weight-note {
+  margin-left: calc(var(--weight-date-col) + var(--s-2));
+  margin-top: 4px;
+}
+.weight-note-text {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--t-sm);
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.weight-note-attached .weight-note-text {
+  padding-left: var(--s-2);
+  border-left: 2px solid var(--border-strong);
+}
+.weight-note-standalone .weight-note-text {
+  color: var(--text);
+  font-style: italic;
+}
+.weight-note-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.weight-note-more {
+  margin-top: 2px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.weight-note-attached .weight-note-more {
+  margin-left: calc(var(--s-2) + 2px);
+}
+.weight-phase {
+  padding: var(--s-3) var(--s-4);
+  border-left: 3px solid var(--accent);
+}
+.weight-phase-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--s-3);
+  row-gap: 2px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.weight-phase-what {
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+.weight-phase .weight-note {
+  margin-top: 6px;
+}
+.weight-timeline :is(button.weight-rec-main, .weight-week-head, .weight-phase-head, .weight-note-text, .weight-note-more):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+/* A phone narrower than the date column plus a weight: the date column shrinks a little. */
+@media (max-width: 360px) {
+  .weight-timeline {
+    --weight-date-col: 6.5rem;
+  }
+}
+
+/* Weight's chart legend: the phase bands' shade, beside the break swatch. */
+.phase-swatch {
+  flex: none;
+  width: 10px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--band-b);
+  border: 1px solid var(--border-strong);
+}
+
+/* Tabs that live inside another (LeetCode and the mocks inside Preparation), indented under it. */
+.tracker-nested {
+  margin-left: calc(20px + var(--s-3));
+  border-left: 2px solid var(--border);
+}
+
+.tracker-nested-note {
+  margin: 0;
+  padding: var(--s-2) var(--s-3) 0;
+  color: var(--text-3);
+  font-size: var(--t-xs);
 }

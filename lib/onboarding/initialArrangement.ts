@@ -5,6 +5,7 @@ import type { DashboardDraft } from "@/lib/dashboardDraft";
 import { groupableCard } from "@/lib/groupableCards";
 import { groupCardShown } from "@/lib/groupCardShown";
 import { SEEDS } from "@/lib/SEEDS";
+import { SPECIALIST_TABS } from "@/lib/SPECIALIST_TABS";
 import type { TrackerGroup } from "@/lib/trackerGroup";
 import { ungroupDraftGroup } from "@/lib/ungroupDraftGroup";
 import { arrangeRecruiting } from "./arrangeRecruiting";
@@ -32,7 +33,9 @@ import { arrangeRecruiting } from "./arrangeRecruiting";
  * (owner-only and feature-off ones are out).
  */
 export function initialArrangement(draft: DashboardDraft, among: readonly string[], canHave: (card: string) => boolean, customJournalIds: readonly string[] = [], career: CareerSetup | null = null): DashboardDraft {
-  const archived = new Set(draft.archived);
+  // A section of Preparation the picker didn't offer (Behavioral, for anyone but the owner) is off:
+  // it mustn't keep Preparation's card on a first dashboard.
+  const archived = new Set([...draft.archived, ...SPECIALIST_TABS.filter((t) => !among.includes(t))]);
   const picks = among.filter((t) => !archived.has(t));
   // Each area of life turns on at most three trackers (INTENT_OPTIONS), so four
   // is one area of life plus one more; two answers (six) are already the "many trackers across

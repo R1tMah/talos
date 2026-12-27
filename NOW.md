@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-27 (after 10C, Weight's Timeline week cards, and Preparation becoming the hub for LeetCode and the mocks) from
+it. Last updated 2026-12-27 (after recurring reminders, 10C, Weight's Timeline week cards, and Preparation becoming the hub for LeetCode and the mocks) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -54,6 +54,16 @@ letters are the ones to use.
    employment type, stage, linked documents); the document library has no export.
 
 ## Waiting on my review
+
+- **Recurring reminders, the owner's only** (**migrations** `20261227160000_recurring_reminders.sql`:
+  new tables, an hourly pg_cron job, an owner-only restrictive policy, `open_reminders` gains a
+  `repeats` column; and `20261227160100_friday_reminder_recurring.sql`, on its own: the Friday
+  work-journal cron job becomes a rule, and `add_scheduled_reminder` is dropped). On `prestaging`.
+  Tabs > Recurring Reminders: add a reminder that repeats every day, on chosen weekdays, monthly
+  on a day (past the month's end means its last day) or yearly; each shows its next day. On each
+  day it falls on, an ordinary reminder tagged Repeats lands on the Reminders banner, one at a time
+  (no new copy while the last is open). Undo works on rules. Needs staging after a promote: the
+  migrations mean it can't run on 3100. Follow-up: creating them from Chat or the connector.
 
 - **People: activity counts, and the privacy page says what the owner sees** (**migration**
   `20261227120000_owner_user_activity.sql`, a new owner-only function, nothing else). Each person's

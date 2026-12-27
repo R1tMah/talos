@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { breakEnd, fmtRange } from "@/lib/breaks";
-import { addDays, daysBetween, fmtDay, todayISO } from "@/lib/date";
+import { addDays, daysBetween, fmtDay, logicalToday, todayISO, weekStart } from "@/lib/date";
+import { weekRange } from "@/lib/weekRange";
 import type { WeekRow } from "@/lib/stats";
 import type { Break, Phase } from "@/lib/types";
 
@@ -149,7 +150,7 @@ export function WeightChart({
         <span className="label">Weekly average</span>
         <span className="num" style={{ fontSize: "var(--t-sm)" }}>
           <span className="faint">
-            Week of {fmtDay(a.week)}
+            {a.week === weekStart(logicalToday()) ? "This week" : weekRange(a.week, addDays(a.week, 6))}
             {activePhase && (
               <>
                 {" · "}
@@ -244,12 +245,18 @@ export function WeightChart({
         ))}
       </svg>
       <div className="chart-break" aria-live="polite">
-        {brk && (
+        {brk ? (
           <>
             <span className="break-swatch" />
             <span className="chart-break-label">{brk.label}</span>
             <span className="faint num">{fmtRange(brk)}</span>
           </>
+        ) : (
+          sel === null && (
+            <span className="faint">
+              Tap or drag across the chart to see a week{activePhase && onPhase ? "; tap its phase to edit it" : ""}.
+            </span>
+          )
         )}
       </div>
     </div>

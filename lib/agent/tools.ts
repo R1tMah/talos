@@ -28,6 +28,9 @@ import { mealSpend, type LinkedSpend } from "@/lib/savedSpendLinks";
 import { normalizeCapture } from "@/lib/capture/normalizeCapture";
 import { readCaptureDuplicates } from "@/lib/capture/readCaptureDuplicates";
 import { sealForUser } from "@/lib/privateJournals/sealForUser";
+import { isEnvelope } from "@/lib/privateJournals/isEnvelope";
+import { PRIVATE_KINDS } from "@/lib/privateJournals/PRIVATE_KINDS";
+import { PRIVATE_ENTRY } from "@/lib/privateJournals/PRIVATE_ENTRY";
 
 export type Db = SupabaseClient<Database>;
 
@@ -78,6 +81,11 @@ export interface Ctx {
   features?: ReadonlySet<Feature>;
   /** User-created custom journals (public.journals), for prefix routing and add_note. */
   customJournals?: CustomJournal[];
+  /**
+   * Told each journal entry's words a reading would save, so /api/chat can keep them out of
+   * Chat history for an account with private journals on.
+   */
+  onJournalText?: (body: string) => void;
 }
 
 export interface SavedSpendRow {
@@ -605,9 +613,9 @@ const NOTE_LABEL: Record<string, string> = { journal: "Work journal", personal: 
 const clip = (s: string) => (s.length > 60 ? `${s.slice(0, 60)}…` : s);
 type EodSaved = { status?: string; saved?: { table: string; row: Record<string, unknown>; action_id: string | null }[] };
 
-/** `typed`: each sealed journal body to the words the owner typed, so a card never shows the envelope. */
-const eodLabel = (x: NonNullable<EodSaved["saved"]>[number], typed: ReadonlyMap<string, string>) => {
-  if (x.table === "notes") return `${NOTE_LABEL[String(x.row.kind)] ?? "Note"}: ${clip(typed.get(String(x.row.body)) ?? String(x.row.body))}`;
+/** A sealed journal entry is labelled PRIVATE_ENTRY: the card is kept in Chat history. */
+const eodLabel = (x: NonNullable<EodSaved["saved"]>[number]) => {
+  if (x.table === "notes") return `${NOTE_LABEL[String(x.row.kind)] ?? "Note"}: ${isEnvelope(x.row.body) ? PRIVATE_ENTRY : clip(String(x.row.body))}`;
   if (x.table === "reminders") return `Done: ${clip(String(x.row.body))}`;
   if (x.table === "eod_answers") return `${clip(String(x.row.prompt))}: ${clip(String(x.row.body))}`;
   return `Spent $${num(x.row.amount).toFixed(2)}, ${String(x.row.what)} (${String(x.row.category)})`;
@@ -633,19 +641,14 @@ const saveEod: ToolDef = {
       if (!then.length) return { status: "failed", detail: "Nothing to save: no entries and no reminders ticked." };
       return { status: "saved", label: `End of day: ${then.length} ${then.length === 1 ? "entry" : "entries"}`, actionId: null, then };
     }
-    const typed = new Map<string, string>();
-    const notes = await Promise.all(((r.notes ?? []) as { kind: unknown; body: unknown }[]).map(async (n) => {
-      if (typeof n.body !== "string") return n;
-      const body = await sealForUser(db, n.kind, n.body);
-      typed.set(body, n.body);
-      return { ...n, body };
-    }));
+    const notes = await Promise.all(((r.notes ?? []) as { kind: unknown; body: unknown }[]).map(async (n) =>
+      typeof n.body === "string" ? { ...n, body: await sealForUser(db, n.kind, n.body) } : n));
     const out = (await rpc(db, "save_eod", {
       p_date: r.date, p_notes: notes, p_spending: r.spending ?? [], p_done: r.done ?? [], p_answers: r.answers ?? [], p_tool: "eod",
     })) as EodSaved | null;
     if (out?.status === "empty") return { status: "failed", detail: "Nothing to save: no entries and no reminders ticked." };
     if (out?.status !== "saved" || !out.saved?.length) return { status: "failed", detail: "Nothing was saved. Try again." };
-    const cards = out.saved.map((x) => ({ label: eodLabel(x, typed), actionId: x.action_id ?? null }));
+    const cards = out.saved.map((x) => ({ label: eodLabel(x), actionId: x.action_id ?? null }));
     return { status: "saved", label: cards[0].label, actionId: cards[0].actionId, also: cards.slice(1), ...(then.length ? { then } : {}) };
   },
 };
@@ -1443,6 +1446,7 @@ const addNote: ToolDef = {
       const m = matchCustomJournalPrefix(ctx.text, [custom]);
       const body = span ?? (m ? m.body : ctx.text);
       if (!body.trim()) return { status: "invalid", detail: "The note is empty." };
+      ctx.onJournalText?.(body);
       return {
         status: "ready",
         resolved: { kind: "custom", journal_id: custom.id, journal_name: custom.name, date: ctx.today, body },
@@ -1458,6 +1462,7 @@ const addNote: ToolDef = {
     const m = ctx.text.match(NOTE_PREFIX);
     const body = span ?? (m ? ctx.text.slice(m[0].length) : ctx.text);
     if (!body.trim()) return { status: "invalid", detail: "The note is empty." };
+    if (PRIVATE_KINDS.includes(kind)) ctx.onJournalText?.(body);
     return {
       status: "ready",
       resolved: { kind, date: ctx.today, body },
@@ -1467,7 +1472,9 @@ const addNote: ToolDef = {
   },
   async commit(r, db) {
     const journalId = typeof r.journal_id === "string" ? r.journal_id : null;
-    const out = await saveNote(db, { kind: r.kind, date: r.date, body: r.body, journalId }, "add_note");
+    // Sealed here rather than in saveNote, so the label knows not to show the words.
+    const sealed = typeof r.body === "string" ? await sealForUser(db, r.kind, r.body) : r.body;
+    const out = await saveNote(db, { kind: r.kind, date: r.date, body: sealed, journalId }, "add_note");
     if (out?.status !== "saved") return { status: "failed" };
     const body = String(r.body);
     const prefix = r.kind === "custom" && typeof r.journal_name === "string"
@@ -1475,7 +1482,7 @@ const addNote: ToolDef = {
       : ({ journal: "Work journal", personal: "Personal journal", talos: "Talos improvement" }[String(r.kind)] ?? "Content idea");
     return {
       status: "saved",
-      label: `${prefix}: ${body.length > 60 ? `${body.slice(0, 60)}…` : body}`,
+      label: `${prefix}: ${isEnvelope(sealed) ? PRIVATE_ENTRY : body.length > 60 ? `${body.slice(0, 60)}…` : body}`,
       actionId: out.action_id ?? null,
     };
   },

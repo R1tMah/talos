@@ -86,12 +86,15 @@ export async function loadCtx(db: Db, text: string): Promise<{ ctx: Ctx; thresho
   };
 }
 
-/** Proposals for one message. `option` marks a "pick one" reading, used to track corrections. */
-export function proposer(db: Db, messageId: string | null): Propose {
+/**
+ * Proposals for one message. `option` marks a "pick one" reading, used to track corrections.
+ * `prepare` changes what's stored (Chat and end of day seal journal text with sealProposal).
+ */
+export function proposer(db: Db, messageId: string | null, prepare?: (tool: string, resolved: Resolved) => Promise<Resolved>): Propose {
   return async (tool: string, resolved: Resolved, option = false) => {
     const { data, error } = await db
       .from("pending_proposals")
-      .insert({ tool, args: { ...resolved, _option: option }, message_id: messageId })
+      .insert({ tool, args: { ...(prepare ? await prepare(tool, resolved) : resolved), _option: option }, message_id: messageId })
       .select("id")
       .single();
     if (error) throw error;

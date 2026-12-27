@@ -7,6 +7,10 @@ import { isLiftoffCsv } from "@/lib/liftoff";
 import type { Json } from "@/lib/database.types";
 import { logCaught } from "@/lib/errors/logCaught";
 import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
+import { hasPrivateJournals } from "@/lib/privateJournals/hasPrivateJournals";
+import { redactJournalText } from "@/lib/privateJournals/redactJournalText";
+import { PRIVATE_ENTRY } from "@/lib/privateJournals/PRIVATE_ENTRY";
+import { sealProposal } from "@/lib/privateJournals/sealProposal";
 
 const PER_MINUTE = 20; // a front-end bug can't loop and burn credits
 const MAX_LENGTH = 2000;
@@ -46,7 +50,11 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
     .gte("created_at", new Date(Date.now() - 60_000).toISOString());
   if ((recent.count ?? 0) >= PER_MINUTE) return failed(429);
 
-  const logged = await db.from("message_log").insert({ client_msg_id: clientMsgId, text, tab: tab ?? null }).select("id").single();
+  // Private journals on: whether this is a journal entry is known only after the run, so the
+  // log holds a placeholder until then and keeps the words of everything but the entry.
+  const privateOn = await hasPrivateJournals(db);
+  const journalText: string[] = [];
+  const logged = await db.from("message_log").insert({ client_msg_id: clientMsgId, text: privateOn ? PRIVATE_ENTRY : text, tab: tab ?? null }).select("id").single();
   if (logged.error) {
     // Lost a race with an identical send.
     const again = await db.from("message_log").select("response").eq("client_msg_id", clientMsgId).maybeSingle();
@@ -60,7 +68,7 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
   let status = 200;
   let meta: { route: string; tool_calls: Json; model: string | null } = { route: "model", tool_calls: [], model: MODEL };
   try {
-    const result = await run({ ...loaded.ctx, tab }, loaded.threshold, proposer(db, logged.data.id));
+    const result = await run({ ...loaded.ctx, tab, onJournalText: (b) => journalText.push(b) }, loaded.threshold, proposer(db, logged.data.id, (t, r) => sealProposal(db, t, r)));
     response = { cards: result.cards };
     meta = { route: result.route, tool_calls: result.calls as unknown as Json, model: result.route === "model" ? MODEL : null };
   } catch (e) {
@@ -73,7 +81,10 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
     }
   }
 
-  await db.from("message_log").update({ ...meta, response: response as unknown as Json }).eq("id", logged.data.id);
+  const kept = privateOn
+    ? { ...redactJournalText({ ...meta, response: response as unknown as Json }, journalText), text: redactJournalText(text, journalText) }
+    : { ...meta, response: response as unknown as Json };
+  await db.from("message_log").update(kept).eq("id", logged.data.id);
   return NextResponse.json(response, { status });
 }
 

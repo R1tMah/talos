@@ -4,10 +4,15 @@ import { draftFromAnswers, draftFromOneShot, extract, needsModel, readTabAnswers
 import { estimateCard } from "@/lib/agent/estimateCard";
 import { loadCtx, userDb, proposer } from "@/lib/agent/server";
 import { logicalDateIn } from "@/lib/date";
-import { isEodTarget, isToolTarget, targetLabel, targetTab, type EodAnswer, type EodReminder, type EodTarget } from "@/lib/eod";
+import { isEodTarget, isSkip, isToolTarget, targetLabel, targetTab, type EodAnswer, type EodReminder, type EodTarget } from "@/lib/eod";
 import type { Json } from "@/lib/database.types";
 import { logCaught } from "@/lib/errors/logCaught";
 import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
+import { hasPrivateJournals } from "@/lib/privateJournals/hasPrivateJournals";
+import { redactJournalText } from "@/lib/privateJournals/redactJournalText";
+import { PRIVATE_ENTRY } from "@/lib/privateJournals/PRIVATE_ENTRY";
+import { PRIVATE_KINDS } from "@/lib/privateJournals/PRIVATE_KINDS";
+import { sealProposal } from "@/lib/privateJournals/sealProposal";
 
 const PER_MINUTE = 20; // shared with /api/chat: both count message_log rows
 const MAX_LENGTH = 4000;
@@ -53,7 +58,14 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
     .gte("created_at", new Date(Date.now() - 60_000).toISOString());
   if ((recent.count ?? 0) >= PER_MINUTE) return failed(429);
 
-  const logged = await db.from("message_log").insert({ client_msg_id: clientMsgId, text: logText, route: "eod" }).select("id").single();
+  // Private journals on: a journal answer is kept as PRIVATE_ENTRY. A one-shot's journal part is
+  // known only once the model splits it, so the log holds a placeholder until then, and keeps it
+  // if the split never comes.
+  const privateOn = await hasPrivateJournals(db);
+  const journalText = answers?.filter((a) => PRIVATE_KINDS.includes(a.target) && !isSkip(a.text)).map((a) => a.text) ?? [];
+  let wasSplit = false;
+  const keptText = () => (oneShot && !wasSplit ? `EOD: ${PRIVATE_ENTRY}` : redactJournalText(logText, journalText));
+  const logged = await db.from("message_log").insert({ client_msg_id: clientMsgId, text: privateOn ? keptText() : logText, route: "eod" }).select("id").single();
   if (logged.error) return failed();
 
   const [settings, questions] = await Promise.all([
@@ -80,16 +92,21 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
   let status = 200;
   try {
     const kept = answers?.filter((a) => !archived.has(targetTab(a.target))) ?? null;
+    const split = oneShot ? await extract(db, oneShot) : null;
     const draft = oneShot
-      ? draftFromOneShot(oneShot, await extract(db, oneShot), allowed)
+      ? draftFromOneShot(oneShot, split, allowed)
       : draftFromAnswers(kept!, needsModel(kept!) ? await extract(db, spendingText(kept!)) : null, prompts);
+    if (split) {
+      journalText.push(...draft.notes.filter((n) => PRIVATE_KINDS.includes(n.kind)).map((n) => n.body));
+      wasSplit = true;
+    }
     // Answers for other tabs (weight, runs, LeetCode…) are read with that tab's chat tools.
     const base = !oneShot && kept!.some((a) => isToolTarget(a.target)) ? await loadCtx(db, "") : null;
     const tab = base
       ? await readTabAnswers(kept!, async (text) => ({ ...base.ctx, text }))
       : { entries: [], estimates: [], unclear: [] as string[] };
     draft.unclear.push(...tab.unclear);
-    const propose = proposer(db, logged.data.id);
+    const propose = proposer(db, logged.data.id, (t, r) => sealProposal(db, t, r));
     const estimateCards: ChatCard[] = [];
     for (const resolved of tab.estimates) {
       estimateCards.push(estimateCard(resolved, await propose("log_food_estimate", resolved)));
@@ -127,6 +144,9 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
   }
 
   const response: ChatResponse = { cards };
-  await db.from("message_log").update({ response: response as unknown as Json }).eq("id", logged.data.id);
+  await db.from("message_log").update(privateOn
+    // An unsplit one-shot is kept out whole: its card quotes it.
+    ? { response: redactJournalText(response, oneShot && !wasSplit ? [...journalText, oneShot] : journalText) as unknown as Json, text: keptText() }
+    : { response: response as unknown as Json }).eq("id", logged.data.id);
   return NextResponse.json(response, { status });
 }

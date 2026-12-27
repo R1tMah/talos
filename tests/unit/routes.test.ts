@@ -61,8 +61,9 @@ function store(tables: Record<string, Row[]>) {
     };
     return b;
   };
-  const rpc = async (fn: string, args: Row) => {
+  const rpc = async (fn: string, args: Row = {}) => {
     rpcs.push({ fn, args });
+    if (fn === "private_journal_public_key") return { data: null, error: null };
     return { data: { status: "saved", row: { logical_date: args.p_date, weight_lb: args.p_weight_lb, description: args.p_description, calories: args.p_calories, protein_g: args.p_protein_g }, action_id: `act-${rpcs.length}` }, error: null };
   };
   return { db: { from, rpc }, tables, rpcs };

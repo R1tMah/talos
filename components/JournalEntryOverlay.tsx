@@ -22,7 +22,7 @@ export function JournalEntryOverlay({ entry, kind, journalId, owner, journals, o
   journals: CustomJournal[] | null;
   onClose: () => void;
 }) {
-  const [editing, setEditing] = useState(!entry);
+  const [preview, setPreview] = useState(false);
   const [title, setTitle] = useState(entry?.title ?? "");
   const [body, setBody] = useState(entry?.body ?? "");
   const [formatted, setFormatted] = useState(entry?.body_format === "markdown");
@@ -36,7 +36,7 @@ export function JournalEntryOverlay({ entry, kind, journalId, owner, journals, o
     setDate(recovered.date);
     setFormatted(recovered.formatted);
     setDestination(recovered.destination);
-    setEditing(true);
+    setPreview(false);
   });
   const [created, setCreated] = useState<CustomJournal[]>([]);
   const known = useMemo(() => [...(journals ?? []), ...created.filter((c) => !journals?.some((j) => j.id === c.id))], [journals, created]);
@@ -58,10 +58,11 @@ export function JournalEntryOverlay({ entry, kind, journalId, owner, journals, o
   const closeRequested = useRef(false);
   const saved = useRef({ id: entry?.id ?? null, title: entry?.title ?? "", body: entry?.body ?? "", date, destination, formatted });
 
+  // An existing entry takes focus on the heading, so a phone's keyboard waits for a tap on the text.
   useEffect(() => {
-    if (editing) bodyInput.current?.focus();
+    if (!entry && !preview) bodyInput.current?.focus();
     else heading.current?.focus();
-  }, [editing]);
+  }, [entry, preview]);
 
   async function save() {
     const previous = saved.current;
@@ -81,10 +82,6 @@ export function JournalEntryOverlay({ entry, kind, journalId, owner, journals, o
   }
 
   async function done() {
-    if (!editing) {
-      onClose();
-      return;
-    }
     if (closeRequested.current) return;
     dictation.cancel();
     closeRequested.current = true;
@@ -109,10 +106,12 @@ export function JournalEntryOverlay({ entry, kind, journalId, owner, journals, o
     }
   }
 
+  const doneBlocked = dictation.listening || Boolean(transcript) || !date;
+
   return (
-    <div className={`editor ${styles.overlay}`} role="dialog" aria-modal aria-label={editing ? "Write journal entry" : "Read journal entry"}
+    <div className={`editor ${styles.overlay}`} role="dialog" aria-modal aria-label="Journal entry"
       onKeyDown={(event) => {
-        if (event.key === "Escape" && !editing) onClose();
+        if (event.key === "Escape" && !doneBlocked) done();
         if (event.key !== "Tab") return;
         const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled)")];
         if (event.shiftKey && (document.activeElement === controls[0] || document.activeElement === heading.current)) {
@@ -126,17 +125,11 @@ export function JournalEntryOverlay({ entry, kind, journalId, owner, journals, o
       <div className={`editor-bar ${styles.bar}`}>
         <h1 ref={heading} tabIndex={-1}>{date ? `${fmtDow(date)} ${fmtDay(date)}` : "Journal entry"}</h1>
         <button type="button" className="btn btn-ghost btn-sm" disabled={!body} onClick={copy}>Copy</button>
-        {editing ? (
-          <button type="button" className="btn btn-primary btn-sm" onClick={done} disabled={closing || dictation.listening || Boolean(transcript) || !date}>Done</button>
-        ) : (
-          <>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>Edit</button>
-            <button type="button" className="btn btn-primary btn-sm" onClick={done}>Back</button>
-          </>
-        )}
+        {formatted && <button type="button" className="btn btn-ghost btn-sm" disabled={closing} onClick={() => setPreview(!preview)}>{preview ? "Edit" : "Preview"}</button>}
+        <button type="button" className="btn btn-primary btn-sm" onClick={done} disabled={closing || doneBlocked}>Done</button>
       </div>
       {(feedback || draft.status) && <p className={styles.feedback} role="status">{feedback || draft.status}</p>}
-      {editing ? (
+      {!preview ? (
         <>
           <div className={styles.options}>
             <CategoryChips label="Category" categories={categories} selected={destination} journals={known} disabled={closing}
@@ -152,6 +145,7 @@ export function JournalEntryOverlay({ entry, kind, journalId, owner, journals, o
             }} /></label>
             <label><input type="checkbox" checked={formatted} disabled={closing} onChange={(event) => {
               setFormatted(event.target.checked);
+              if (!event.target.checked) setPreview(false);
               draft.write({ title, body, date, destination, formatted: event.target.checked });
             }} /> Enable formatting</label>
             {formatted && <p>Use # for headings, - or 1. for lists, **bold** and *italics*.</p>}
@@ -193,13 +187,13 @@ export function JournalEntryOverlay({ entry, kind, journalId, owner, journals, o
             }} spellCheck autoCapitalize="sentences" disabled={closing} />
         </>
       ) : (
-        <article className={styles.reader}>
+        <article className={styles.reader} onClick={() => setPreview(false)}>
           {title && <h2>{title}</h2>}
-          {formatted ? <JournalFormattedBody body={body} /> : <div>{body}</div>}
+          <JournalFormattedBody body={body} />
         </article>
       )}
-      {entry ? <div className={styles.photos}><JournalPhotos entryId={entry.id} editing={editing && !closing} /></div>
-        : editing && <p className={styles.options}>Save the entry to add photos.</p>}
+      {entry ? <div className={styles.photos}><JournalPhotos entryId={entry.id} editing={!closing} /></div>
+        : <p className={styles.options}>Save the entry to add photos.</p>}
     </div>
   );
 }

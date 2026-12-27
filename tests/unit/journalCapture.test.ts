@@ -78,7 +78,6 @@ it("keeps the editor usable after microphone permission denial", async () => {
 it("preserves edits after a failed connection and recovers on remount", async () => {
   state.update.mockResolvedValue({ status: "failed" });
   let ui = await mount(true);
-  await act(async () => ui.button("Edit")!.click());
   await act(async () => ui.host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
   await act(async () => ui.button("Done")!.click());
   expect(state.update).toHaveBeenCalledWith(entry.id, entry.body, "", entry.logical_date, "personal", null, "markdown");

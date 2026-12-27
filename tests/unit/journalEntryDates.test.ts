@@ -43,18 +43,18 @@ const pick = (value: string) => act(async () => {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 });
 
-it("reading shows the date as a heading; Edit makes it a date input that stops at today", async () => {
+it("an existing entry opens ready to edit, with a date input that stops at today", async () => {
   await render(entry);
-  expect(dateInput()).toBeNull();
   expect(host.querySelector("h1")?.textContent).toMatch(/Dec 20/);
-  await act(async () => button("Edit").click());
+  expect(host.querySelector("textarea")?.value).toBe("Cold out.");
+  expect(button("Edit")).toBeUndefined();
+  expect(button("Preview")).toBeUndefined();
   expect(dateInput()?.value).toBe("2026-12-20");
   expect(dateInput()?.max).toBe("2026-12-23");
 });
 
 it("a date-only change on an existing entry is saved with its body and title", async () => {
   await render(entry);
-  await act(async () => button("Edit").click());
   await pick("2026-12-18");
   await act(async () => button("Done").click());
   expect(api.updateJournalEntry).toHaveBeenCalledExactlyOnceWith("e1", "Cold out.", "Walk", "2026-12-18", "personal", null, null);
@@ -62,7 +62,6 @@ it("a date-only change on an existing entry is saved with its body and title", a
 
 it("Done with nothing changed writes nothing", async () => {
   await render(entry);
-  await act(async () => button("Edit").click());
   await act(async () => button("Done").click());
   expect(api.updateJournalEntry).not.toHaveBeenCalled();
   expect(api.captureJournalEntry).not.toHaveBeenCalled();
@@ -70,11 +69,19 @@ it("Done with nothing changed writes nothing", async () => {
 
 it("a future date isn't taken", async () => {
   await render(entry);
-  await act(async () => button("Edit").click());
   await pick("2026-12-24");
   expect(dateInput()?.value).toBe("2026-12-20");
   await act(async () => button("Done").click());
   expect(api.updateJournalEntry).not.toHaveBeenCalled();
+});
+
+it("a formatted entry previews its formatting, and a tap on the preview goes back to editing", async () => {
+  await render({ ...entry, body: "**Cold** out.", body_format: "markdown" } as JournalEntry);
+  await act(async () => button("Preview").click());
+  expect(host.querySelector("textarea")).toBeNull();
+  expect(host.querySelector("article strong")?.textContent).toBe("Cold");
+  await act(async () => host.querySelector<HTMLElement>("article")!.click());
+  expect(host.querySelector("textarea")?.value).toBe("**Cold** out.");
 });
 
 it("a new entry can be backdated", async () => {

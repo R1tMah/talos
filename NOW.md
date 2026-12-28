@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-27 (after the Unit rename field was removed) from
+it. Last updated 2026-12-27 (after the large-text follow-ups) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -140,10 +140,14 @@ letters are the ones to use.
   row shrinks), group names too. Every swipe row shows its full keyboard focus ring; swipe to
   delete is unchanged. The small lines under summary numbers are 12px (were 11px). 10D + 10E
   checked together on Weight: History's row wraps cleanly at 200% text, the + menu works by keyboard
-  and returns focus, and both fit the wide desktop column. Still found at 375px with 200% text:
-  Nutrition, Finances and Lifts scroll sideways a little (an icon button, the Subscriptions switch,
-  6px on Lifts), the bottom tab bar's labels break mid-word, and contact and document page titles
-  weren't covered.
+  and returns focus, and both fit the wide desktop column. Follow-up, also on `prestaging`: at 375px
+  with 200% text (iOS or browser zoom; the app's own Text size tops out at 125%, where none of this
+  showed) nothing scrolls sideways on 44 screens checked. Nutrition's week picker fits, Finances'
+  switch puts Subscriptions on its own row, summary numbers shrink to fit their box, the tab bar's
+  labels stay whole and the bar stops at 76px, Home card titles and contact and document titles wrap
+  between words, and long file names wrap after underscores. At 100% the screens are pixel-identical
+  except file names, which now wrap after an underscore instead of mid-word. Left: an email address
+  in Settings > Account still breaks mid-address at 200%; Lifts' chart header wraps "Estimated 1RM".
 - **Journal entries open ready to edit** (no migration): on `prestaging`, tapping an entry
   goes straight to its editor; there's no read-only view and no Edit button first. An entry with
   formatting on gets a Preview button, and tapping the preview goes back to editing.

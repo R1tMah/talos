@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScreenHeader } from "@/components/ui";
+import { UnlockToExport } from "@/components/UnlockToExport";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { todayISO } from "@/lib/date";
 import { assembleExport, loadSection, planExport, type Job, type JobResult } from "@/lib/exportAll";
@@ -10,6 +11,7 @@ import { EXPORTS } from "@/lib/exports";
 import type { ExportDef } from "@/lib/exports/ExportDef";
 import { useFeatures } from "@/lib/features/useFeatures";
 import { useJournals } from "@/lib/journalsData";
+import { PrivateLockedError } from "@/lib/privateJournals/PrivateLockedError";
 import { shownExports } from "@/lib/shownExports";
 import { useDataChanged } from "@/lib/undo";
 import { useIsOwner } from "@/lib/useIsOwner";
@@ -44,6 +46,8 @@ export default function ExportAllPage() {
   // Failed sections the owner chose to leave out ("Copy without them"); any other failure blocks Copy.
   const [skip, setSkip] = useState<Set<string>>(new Set());
   const [copy, setCopy] = useState<"" | "Copied" | "Failed">("");
+  // Sections that failed only because this device hasn't unlocked private journals.
+  const [locked, setLocked] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     try {
@@ -81,7 +85,11 @@ export default function ExportAllPage() {
     const gen = generation.current;
     const land = (v: JobResult) => gen === generation.current && setResults((r) => ({ ...r, [job.id]: v }));
     setResults((r) => ({ ...r, [job.id]: "loading" }));
-    loadSection(job.entry, job.options).then(land, () => land("failed"));
+    setLocked((l) => (l.has(job.id) ? new Set([...l].filter((id) => id !== job.id)) : l));
+    loadSection(job.entry, job.options).then(land, (e: unknown) => {
+      if (gen === generation.current && e instanceof PrivateLockedError) setLocked((l) => new Set(l).add(job.id));
+      land("failed");
+    });
   }, []);
 
   useEffect(() => {
@@ -94,6 +102,7 @@ export default function ExportAllPage() {
       generation.current++;
       setResults({});
       setSkip(new Set());
+      setLocked(new Set());
     }, []),
   );
 
@@ -105,6 +114,8 @@ export default function ExportAllPage() {
   const date = todayISO();
   const doc = assembleExport(jobs, results, date, skip);
   const ready = doc.status === "ready" && doc.sections > 0 ? doc : null;
+  const failedLocked = doc.status === "failed" ? doc.failed.filter((j) => locked.has(j.id)) : [];
+  const failedOther = doc.status === "failed" ? doc.failed.filter((j) => !locked.has(j.id)) : [];
 
   const copyAll = async () => {
     if (!ready) return;
@@ -200,6 +211,8 @@ export default function ExportAllPage() {
         </Fragment>
       ))}
 
+      {failedLocked.length > 0 && <UnlockToExport onUnlocked={() => retry(failedLocked)} />}
+
       <div className="card list">
         {owner === false && copyRow}
         <button type="button" className="row" onClick={download} disabled={!ready}>
@@ -214,10 +227,15 @@ export default function ExportAllPage() {
           `Loading ${doc.done + 1} of ${doc.total}…`
         ) : doc.status === "failed" ? (
           <span style={{ color: "var(--danger)" }}>
-            Couldn&rsquo;t load {doc.failed.map((j) => j.label).join(", ")}.{" "}
-            <button type="button" className="btn btn-sm" onClick={() => retry(doc.failed)}>
-              Retry
-            </button>{" "}
+            {failedLocked.length > 0 && <>Locked: {failedLocked.map((j) => j.label).join(", ")}. Unlock above to include them.{" "}</>}
+            {failedOther.length > 0 && (
+              <>
+                Couldn&rsquo;t load {failedOther.map((j) => j.label).join(", ")}.{" "}
+                <button type="button" className="btn btn-sm" onClick={() => retry(failedOther)}>
+                  Retry
+                </button>{" "}
+              </>
+            )}
             {doc.failed.length < jobs.length && (
               <button type="button" className="btn btn-sm" onClick={() => setSkip(new Set(doc.failed.map((j) => j.id)))}>
                 Copy without them

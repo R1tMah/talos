@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-28 (after 11C Chat confirmation lifecycle) from
+it. Last updated 2026-12-28 (after 11D Chat mobile layout) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -57,6 +57,16 @@ letters are the ones to use.
    employment type, stage, linked documents); the document library has no export.
 
 ## Waiting on my review
+
+- **11D Chat mobile layout** (no migration): on `prestaging`. The EOD button no longer floats over
+  the conversation: it sits in a solid strip at the top, and messages scroll under the strip (the
+  strip also backs the iPhone status bar, for everyone). The "Question waiting" pill no longer
+  covers the latest receipt's Undo. Chat stays on the newest message when the message box grows
+  (long message, saved spendings), the keyboard opens or a reply lands, unless you've scrolled up.
+  Tracker chips grow with large text instead of clipping; with the keyboard up the "Tracker for
+  your next message" line hides (still read to screen readers). Chips, their owner-only gate and
+  EOD's gate are unchanged. Checked in Chromium at 320–1280 px, both themes, 100–200% text; not
+  on a real iPhone (keyboard and installed-app safe areas were simulated).
 
 - **11C Chat confirmation lifecycle** (no migration): on `prestaging`. After a Chat question is
   answered (Fill in a missing role, Yes, save on an unusual weigh-in, Confirm an estimate, Which

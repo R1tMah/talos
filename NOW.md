@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-27 (after the large-text follow-ups) from
+it. Last updated 2026-12-27 (after 11A journal routing) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -45,7 +45,10 @@ letters are the ones to use.
 ## Next (proposed order)
 
 1. Decide the remaining privacy gaps in PRODUCT.md: journal text in unprefixed Chat messages
-   and one-shot `EOD:` messages. 9I-05 confirmed these are the only two paths, and that
+   and one-shot `EOD:` messages. After 11A the model can't file to a journal, but unprefixed text
+   still reaches it; 11A's options (confirm before filing career notes from unprefixed text; no
+   model for unprefixed text for private-journal accounts or as an opt-in switch; a code check
+   before sending) are in the 11A branch's `.builder/progress.md`. 9I-05 confirmed these are the only two paths, and that
    unprefixed Chat can file journal-like text verbatim as a callback debrief or LeetCode note,
    which the connector later returns to Claude (`docs/recruiting/9i-privacy.md`).
 2. Finish 9I on what's already live: walk the flows on staging with the personas, fix what they find.
@@ -54,6 +57,16 @@ letters are the ones to use.
    employment type, stage, linked documents); the document library has no export.
 
 ## Waiting on my review
+
+- **11A Journal routing & privacy** (no migration): on `prestaging`. A bare `journal: …` in Chat
+  no longer saves to the Work Journal: it shows "Which journal should this go in?" (Uncategorized,
+  Personal, custom journals, and Work for the owner only) with Save and Cancel; nothing is written
+  before Save, and Cancel puts the words back in the message box. `personal:`, `diary:`, a custom
+  journal's name and (owner) `work journal:` still save straight away. Decided by code, no model,
+  AI off included. Saved journal entries read "Saved to Personal journal, Dec 27" and Chat history
+  keeps "Journal entry", never the words, for every account. The Chat model can no longer file
+  anything to a journal and never sees custom journal names. Not yet checked in a browser as the
+  owner. Receipt contract for 11B/11C: `lib/agent/JournalReceipt.ts`.
 
 - **Hevy import, alongside Liftoff** (no migration): on `prestaging`. Lifts' Import sheet is now
   Import workouts and takes Hevy's `workouts.csv` as well as Liftoff's, naming which app it read;

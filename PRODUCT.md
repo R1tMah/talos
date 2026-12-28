@@ -72,8 +72,8 @@ or an AI chat. Some don't want AI at all. All are legitimate users.
 | Claude connector `period_overview` with a season | A season, by name or id, only sets the dates: Claude gets its name, dates and the figures, never its plan, updates or reviews (`lib/connector/overview.ts`). | Fixed on `prestaging` (2026-12-25), ready to ship to prod on its own. Not on staging or prod yet. |
 | Every other connector tool, custom tools included | None returns Season, journal or Future letter text. `tests/unit/connectorPrivateText.test.ts` fails if a code tool does. Custom tools are SQL the owner enables, so the test can't see them: the two live ones (`fix_food_entry`, `beta_candidate_feedback`) read none of it. | Yes, but check each custom tool by hand before enabling it |
 | Claude connector journal writes | The text passes through Claude because the user typed it there. Saved byte for byte. | By the user's choice |
-| Chat with a journal chip or `journal:` prefix | Saved as typed, no model. | Yes |
-| Chat, journal text with no chip or prefix | Sent to Claude to classify; the prompt lists journal entries as a target (`lib/agent/run.ts`). | **No** |
+| Chat with a journal chip or `journal:` prefix | Saved as typed, no model. A bare `journal:` asks which journal and never means Work; the receipt names the journal, not the words (11A, on `prestaging`). | Yes |
+| Chat, journal text with no chip or prefix | Sent to Claude to classify. Since 11A (on `prestaging`) journals are no longer a target, so it can't be filed to one, but the text still reaches the model and can still be filed as a career note. | **No** |
 | End of day, question by question | Journal answers saved as typed, no model (`lib/agent/eod.ts`). | Yes |
 | End of day, one-shot `EOD: …` message | Sent to Claude to split, journal parts included. | **No** |
 | Chat context | Sends custom journal *names*, not entries. No Season data. | Yes |

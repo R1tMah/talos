@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-28 (after 11D Chat mobile layout) from
+it. Last updated 2026-12-28 (after 11D Chat mobile layout, and the group ⋯ menu alignment) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -67,6 +67,10 @@ letters are the ones to use.
   your next message" line hides (still read to screen readers). Chips, their owner-only gate and
   EOD's gate are unchanged. Checked in Chromium at 320–1280 px, both themes, 100–200% text; not
   on a real iPhone (keyboard and installed-app safe areas were simulated).
+
+- **Group ⋯ menu alignment** (no migration): on `prestaging`. In a group's ⋯ menu, Edit group,
+  Import, Hide and Export are now one row shape with every label starting at the same edge;
+  Edit group and Import gained icons like Hide and Export.
 
 - **11C Chat confirmation lifecycle** (no migration): on `prestaging`. After a Chat question is
   answered (Fill in a missing role, Yes, save on an unusual weigh-in, Confirm an estimate, Which

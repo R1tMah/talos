@@ -7,7 +7,7 @@ import { GroupIcon } from "@/components/GroupIcon";
 import { GroupCardDataSource } from "@/components/GroupCardDataSource";
 import { GroupSheet } from "@/components/GroupSheet";
 import { GroupSwitchPicker } from "@/components/GroupSwitchPicker";
-import { IconBack } from "@/components/Icons";
+import { IconBack, IconPencil } from "@/components/Icons";
 import { RecruitingOverview } from "@/components/recruiting/RecruitingOverview";
 import { PageSkeleton } from "@/components/Skeleton";
 import { EmptyState, Segmented } from "@/components/ui";
@@ -106,7 +106,7 @@ export function GroupPage({ id, initial }: { id: string; initial: string | null 
           <div ref={setMenu} id={menuId} popover="auto" className="group-actions-menu" data-no-swipe="">
             <button type="button" className="btn" popoverTarget={menuId} popoverTargetAction="hide"
               onClick={() => setEditing(true)} disabled={!order}>
-              Edit group
+              <IconPencil /> Edit group
             </button>
           </div>
         </div>

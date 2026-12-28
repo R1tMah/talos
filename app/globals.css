@@ -1946,12 +1946,8 @@ select.input {
   color: var(--text-3);
 }
 
-/* The EOD button: top right of Chat, from the hour set in Settings > End of day. Kept inside the chat column on wide screens. */
+/* The EOD button: top right of Chat (in .chat-top), from the hour set in Settings > End of day. */
 .eod-fab {
-  position: fixed;
-  z-index: 20;
-  top: calc(var(--safe-t) + var(--s-2));
-  right: max(var(--gutter), calc((100vw - 560px) / 2 + var(--gutter)));
   border-radius: var(--r-pill);
   padding: 0 var(--s-4);
   font-weight: 600;
@@ -2167,13 +2163,12 @@ select.input {
   overflow-wrap: anywhere;
 }
 
-/* An open question scrolled out of view: a pill just above the composer brings it back (11C). */
+/* An open question scrolled out of view: a pill at the top of the composer brings it back (11C).
+   In the composer's flow, not floating above it, so --composer-h counts it and the transcript
+   leaves room: floating, it covered the latest receipt's Undo. */
 .question-pill {
-  position: absolute;
-  bottom: calc(100% + var(--s-2));
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: min(528px, calc(100% - 2 * var(--gutter)));
+  margin: 0 auto var(--s-2);
+  max-width: min(528px, 100%);
   min-height: 44px;
   display: flex;
   align-items: center;
@@ -2319,8 +2314,46 @@ select.input {
   gap: var(--s-3);
 }
 
+/* Chat's top strip: behind the status bar (translucent in the installed app), and as tall as a
+   tap target when it holds EOD, whose button stays inside the chat column on wide screens. The
+   transcript scrolls under the strip's backing, never under a bare floating button. */
+.chat-top {
+  position: fixed;
+  z-index: 20;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--safe-t);
+  background: var(--bar-bg);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.chat-top.has-eod {
+  height: calc(var(--safe-t) + var(--tap));
+  padding: var(--safe-t) max(var(--gutter), calc((100vw - 560px) / 2 + var(--gutter))) 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
 .chat.chat-under-fab {
-  padding-top: calc(var(--safe-t) + var(--s-2) + var(--tap));
+  padding-top: calc(var(--safe-t) + var(--tap) + var(--s-2));
+}
+
+/* Focus moved by Tab, or onto a card after it saves, scrolls to between the strip and the
+   message box instead of under either. */
+html:has(.chat) {
+  scroll-padding-top: calc(var(--safe-t) + var(--s-2));
+  scroll-padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + var(--composer-h, 72px) + var(--s-2));
+}
+
+html:has(.chat-under-fab) {
+  scroll-padding-top: calc(var(--safe-t) + var(--tap) + var(--s-2));
+}
+
+html.kb-open:has(.chat) {
+  scroll-padding-bottom: calc(var(--kb) + var(--composer-h, 72px) + var(--s-2));
 }
 
 html.kb-open .chat {
@@ -2396,7 +2429,7 @@ html.kb-open .composer {
 
 .tab-chip {
   flex: none;
-  height: 30px;
+  min-height: 30px; /* not height: at large text sizes the label grew past a fixed 30px and was cut off */
   padding: 0 12px;
   border-radius: var(--r-pill);
   border: 1px solid var(--border);

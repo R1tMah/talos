@@ -28,6 +28,7 @@ import { lifecycleOf } from "@/lib/chat/lifecycleOf";
 import { openQuestion } from "@/lib/chat/openQuestion";
 import { postJson } from "@/lib/chat/postJson";
 import { runSave } from "@/lib/chat/runSave";
+import { useStickToBottom } from "@/lib/chat/useStickToBottom";
 import { PendingQuestionPill } from "@/components/PendingQuestionPill";
 import { useDictation } from "@/lib/useDictation";
 import { useArchivedTabs } from "@/lib/archivedTabs";
@@ -143,6 +144,8 @@ export default function ChatPage() {
   useEffect(() => {
     window.scrollTo({ top: msgs.length > 0 ? document.documentElement.scrollHeight : 0 });
   }, [msgs.length]);
+  const chatRef = useRef<HTMLElement>(null);
+  useStickToBottom([chatRef, composerRef]);
 
   // Auto-grow the input and publish the composer height for list padding.
   useLayoutEffect(() => {
@@ -441,21 +444,24 @@ export default function ChatPage() {
   const eodShown = eodButtonShown({ owner, eodTime, interviewing: !!eod, aiOff });
   return (
     <>
-      {eodShown && (
-        <button
-          type="button"
-          className="btn btn-sm btn-primary eod-fab"
-          disabled={busy}
-          onClick={() => {
-            said("EOD");
-            startEod();
-          }}
-        >
-          EOD
-        </button>
-      )}
-      {/* The EOD button is fixed at the top right: the transcript starts below it, so it never covers your first message. */}
-      <main className={`chat${eodShown ? " chat-under-fab" : ""}`}>
+      {/* A solid strip behind the status bar, holding EOD when it's shown: the transcript scrolls
+          under the strip, so no message, receipt or Undo ever sits beneath the button. */}
+      <div className={`chat-top${eodShown ? " has-eod" : ""}`}>
+        {eodShown && (
+          <button
+            type="button"
+            className="btn btn-sm btn-primary eod-fab"
+            disabled={busy}
+            onClick={() => {
+              said("EOD");
+              startEod();
+            }}
+          >
+            EOD
+          </button>
+        )}
+      </div>
+      <main ref={chatRef} className={`chat${eodShown ? " chat-under-fab" : ""}`}>
         {msgs.length === 0 && !busy && (
           emptyReady && empty ? (
             <ChatEmptyState heading={empty.heading} subtext={empty.subtext} pills={emptyData.ready ? empty.pills : []} onPick={prefill} />

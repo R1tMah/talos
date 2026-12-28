@@ -5,14 +5,16 @@ import { todayISO } from "@/lib/date";
 import { copyText, ExportError, toCsv, type TabExport } from "@/lib/exportTab";
 import { EXPORTS, type ExportKey } from "@/lib/exports";
 import type { ExportDef } from "@/lib/exports/ExportDef";
+import { PrivateLockedError } from "@/lib/privateJournals/PrivateLockedError";
 import { Sheet } from "./FormSheet";
+import { UnlockToExport } from "./UnlockToExport";
 import { IconShare } from "./Icons";
 import { useInGroup } from "@/lib/useInGroup";
 
 type Loaded = Awaited<ReturnType<ExportDef["load"]>>;
 
-/** What a failed read says in the sheet: an ExportError's own words, or nothing to add. */
-const failure = (e: unknown) => (e instanceof ExportError ? e.message : "");
+/** What a failed read says in the sheet: an ExportError's or a lock's own words, or nothing to add. */
+const failure = (e: unknown) => (e instanceof ExportError || e instanceof PrivateLockedError ? e.message : "");
 
 /**
  * Header button that exports just this tab, everything about it from its definition in
@@ -33,6 +35,7 @@ export function ExportButton({ tab, def, variant = "icon" }: {
   const [fetched, setFetched] = useState<Loaded | "loading" | "failed" | null>(null);
   const [progress, setProgress] = useState("");
   const [failedWith, setFailedWith] = useState("");
+  const [locked, setLocked] = useState(false);
   // Bumped by Retry to read again.
   const [attempt, setAttempt] = useState(0);
   const [include, setInclude] = useState(false);
@@ -81,9 +84,10 @@ export function ExportButton({ tab, def, variant = "icon" }: {
     setFetched("loading");
     setProgress("");
     setFailedWith("");
+    setLocked(false);
     resolved.load({ progress: (text) => current && setProgress(text) }).then(
       (t) => current && setFetched(t),
-      (e: unknown) => current && (setFailedWith(failure(e)), setFetched("failed")),
+      (e: unknown) => current && (setFailedWith(failure(e)), setLocked(e instanceof PrivateLockedError), setFetched("failed")),
     );
     return () => {
       current = false;
@@ -152,6 +156,10 @@ export function ExportButton({ tab, def, variant = "icon" }: {
               </div>
             </div>
           )}
+          {locked && !optOn && fetched === "failed" ? (
+            <UnlockToExport onUnlocked={() => setAttempt((n) => n + 1)} />
+          ) : (
+          <>
           <div className="card list">
             <button type="button" className="row" onClick={copyMarkdown} disabled={waiting}>
               <span className="row-label">Copy as markdown</span>
@@ -182,6 +190,8 @@ export function ExportButton({ tab, def, variant = "icon" }: {
             {include && extra === "failed" && <span style={{ color: "var(--danger)" }}> · Couldn&rsquo;t load {addon?.label}</span>}
             {added && ` · plus ${added.rows.length} ${addon?.label} ${added.rows.length === 1 ? "row" : "rows"}`}
           </p>
+          </>
+          )}
         </Sheet>
       )}
     </>

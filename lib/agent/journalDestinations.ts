@@ -16,7 +16,7 @@ export function journalDestinations(opts: { owner?: boolean; archived?: Readonly
   for (const j of opts.customJournals ?? []) {
     const n = (seen.get(normalizeJournalName(j.name)) ?? 0) + 1;
     seen.set(normalizeJournalName(j.name), n);
-    const label = n > 1 ? `${j.name} (${n})` : j.name;
+    const label = n > 1 ? `${j.name.trim()} (${n})` : j.name;
     out.push({ key: j.id, label, receiptLabel: label, kind: "custom", journalId: j.id });
   }
   return out;

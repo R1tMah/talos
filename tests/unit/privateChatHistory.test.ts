@@ -209,3 +209,33 @@ describe("Chat history with private journals off", () => {
     expect(followups).toEqual(expect.arrayContaining([expect.stringMatching(/^Work journal, \w{3} \d+$/), expect.stringMatching(/^Personal journal, \w{3} \d+$/)]));
   });
 });
+
+describe("Which journal? Save, through /api/chat", () => {
+  const TEXT = "journal: synthetic first line\nsecond line\n\n  third";
+  beforeEach(() => {
+    state.extract.mockReset();
+  });
+
+  it("asks without a proposal, then saves the exact bytes once however often Save is resent", async () => {
+    const s = store(null);
+    state.db = s.db;
+    const asked = await cards(await chat(post({ text: TEXT, clientMsgId: "m1" })));
+    expect(asked[0]).toMatchObject({ kind: "journal_pick" });
+    expect(s.tables.pending_proposals).toEqual([]);
+    expect(s.rpcs.filter((r) => r.fn === "add_note")).toEqual([]);
+    const save = { text: TEXT, clientMsgId: "m1:journal:0", journal: "uncategorized", journalDate: (asked[0].receipt as Row).date };
+    const first = await cards(await chat(post(save)));
+    const again = await cards(await chat(post(save)));
+    expect(again).toEqual(first);
+    const writes = s.rpcs.filter((r) => r.fn === "add_note");
+    expect(writes).toHaveLength(1);
+    expect(writes[0].args).toMatchObject({ p_kind: "uncategorized", p_body: "synthetic first line\nsecond line\n\n  third" });
+    expect(first[0]).toMatchObject({ kind: "saved", label: "Uncategorized, Dec 26" });
+  });
+
+  it("refuses a destination that isn't a string", async () => {
+    state.db = store(null).db;
+    const res = await chat(post({ text: TEXT, clientMsgId: "m2", journal: 7 }));
+    expect(res.status).toBe(400);
+  });
+});

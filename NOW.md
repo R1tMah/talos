@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-27 (after 11A journal routing) from
+it. Last updated 2026-12-27 (after 11B compact Chat receipts; 11C building next) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -57,6 +57,16 @@ letters are the ones to use.
    employment type, stage, linked documents); the document library has no export.
 
 ## Waiting on my review
+
+- **11B Compact Chat receipts** (no migration): on `prestaging`. A save in Chat or Quick log
+  now reads as a record: a check, "Weight saved" / "Application saved" / "Food saved", the value,
+  the day, Undo, and View entry (only where that record can be opened). No avatar, TALOS name or
+  "Saved:" on code-built cards; TALOS shows only on a model's reading (estimates, "Where does this
+  go?", the EOD split). Confirmed estimates carry an Estimate tag and "~" values. Answered
+  questions collapse to their title instead of repeating "Saved"/"Confirmed". A part that wasn't
+  written is now an error line, never a check. Receipts follow Undo and the toast's Redo. The
+  evening EOD button no longer sits over the first message. Not yet checked in a browser. Contract
+  for 11C: `docs/chat/receipt-contract.md`. Next: 11C (confirmation lifecycle) builds on it.
 
 - **11A Journal routing & privacy** (no migration): on `prestaging`. A bare `journal: …` in Chat
   no longer saves to the Work Journal: it shows "Which journal should this go in?" (Uncategorized,

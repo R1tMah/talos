@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-27 (after the Unit rename field was removed) from
+it. Last updated 2026-12-27 (after 10F, Weight's regression and usability check) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -144,6 +144,22 @@ letters are the ones to use.
   Nutrition, Finances and Lifts scroll sideways a little (an icon button, the Subscriptions switch,
   6px on Lifts), the bottom tab bar's labels break mid-word, and contact and document page titles
   weren't covered.
+- **10A–10E and the shared accessibility fixes are on prod**: `main` and `staging` reached
+  `c041f2f8` on 2026-12-27, so "on `prestaging`" in the five entries above is out of date. (?)
+  Which session shipped it, and whether the other entries here that predate it went with it.
+- **10F, Weight's regression and usability check** (no migration, no app change): on
+  `prestaging`. Prod before Phase 10 compared with Phase 10, both on staging's database with two
+  synthetic accounts (`9i-weight-empty`, `9i-weight-history`: 707 weigh-ins over two years, made
+  by `demo-seed --staging --persona weight-empty|weight-history`). No regressions: every
+  weigh-in, note (byte for byte), phase, break, weekly average and the export are identical.
+  Add, edit, delete and Undo, Import, Chat, no-AI and account isolation all work. A
+  test over the same fixture now guards history. Friction seen in the walkthrough, not changed:
+  an empty account's big button is Import, not a first weigh-in, and its help says "Add" for an
+  unlabelled +; tapping the chart's phase name opens the editor; Averages and Entries show no
+  year; at 200% text on a phone the page still drifts ~50px sideways (summary title,
+  year-crossing week ranges). Write-up with suggestions: `docs/weight/10f-validation.md`. Not
+  verified: a real phone, the PWA, iOS date picker, screen readers, chart drag, swipe to delete,
+  live MCP `log_weight`.
 - **Journal entries open ready to edit** (no migration): on `prestaging`, tapping an entry
   goes straight to its editor; there's no read-only view and no Edit button first. An entry with
   formatting on gets a Preview button, and tapping the preview goes back to editing.

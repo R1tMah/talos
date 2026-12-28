@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-28 (after the group ⋯ menu alignment) from
+it. Last updated 2026-12-28 (after the group ⋯ menu alignment, and clearer locked exports) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -58,9 +58,17 @@ letters are the ones to use.
 
 ## Waiting on my review
 
+- **Locked exports say so** (no migration): on `prestaging`. Exporting journals or Seasons on
+  a device that hasn't unlocked private journals now shows "This device is locked… Nothing was
+  copied or downloaded" with an Unlock to export button that re-reads the export (on a
+  tracker's Export sheet and in Settings > Export, where it lists which sections are locked and
+  still offers Copy without them). Before, it said only "Failed" or "Couldn't load". Needs
+  private journals on, so it only shows on staging after a promote.
+
 - **Group ⋯ menu alignment** (no migration): on `prestaging`. In a group's ⋯ menu, Edit group,
   Import, Hide and Export are now one row shape with every label starting at the same edge;
   Edit group and Import gained icons like Hide and Export.
+
 - **11C Chat confirmation lifecycle** (no migration): on `prestaging`. After a Chat question is
   answered (Fill in a missing role, Yes, save on an unusual weigh-in, Confirm an estimate, Which
   journal?), the question card turns into the receipt in place: no stale "Missing Role" beside it.

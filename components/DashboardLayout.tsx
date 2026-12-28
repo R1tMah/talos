@@ -26,6 +26,7 @@ import { DashboardEditBar } from "./DashboardEditBar";
 import { DashboardEditGrid } from "./DashboardEditGrid";
 import { GroupSheet } from "./GroupSheet";
 import { IconChevron } from "./Icons";
+import { InfoTip } from "./InfoTip";
 
 type CardProps = { title: string; icon: ReactNode; compact?: boolean };
 
@@ -202,10 +203,12 @@ export function DashboardLayout({ dash, daily, occasional, groups, groupsFailed,
       {folded && (
         <details key={draft ? "editing" : "browsing"} open={!!draft} className="card archived-acc once-acc">
           <summary>
-            <span className="label">Once in a while ({once.length})</span>
+            <span className="acc-title">
+              <span className="label">Once in a while ({once.length})</span>
+              <InfoTip label="About Once in a while">These trackers stay active in Chat, manual entry and connected integrations.</InfoTip>
+            </span>
             <IconChevron />
           </summary>
-          <p>These trackers stay active in Chat, manual entry and connected integrations.</p>
           {folded}
         </details>
       )}

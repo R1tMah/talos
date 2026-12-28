@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-27 (after 11B compact Chat receipts; 11C building next) from
+it. Last updated 2026-12-28 (after 11C Chat confirmation lifecycle) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -57,6 +57,16 @@ letters are the ones to use.
    employment type, stage, linked documents); the document library has no export.
 
 ## Waiting on my review
+
+- **11C Chat confirmation lifecycle** (no migration): on `prestaging`. After a Chat question is
+  answered (Fill in a missing role, Yes, save on an unusual weigh-in, Confirm an estimate, Which
+  journal?), the question card turns into the receipt in place: no stale "Missing Role" beside it.
+  The button reads "Saving…" while it saves; a double tap or a retry can't save twice (the server
+  replays the first result by proposal id, kept on the proposal; journal picks keep their message
+  id). Lost connection: the card stays open with "Try again: it won't save twice." A refused fill
+  value stays open with the reason. An open question scrolled off screen shows a "Question
+  waiting" pill above the composer. Estimates and unusual weigh-ins still need the tap. Not yet
+  checked in a live browser (static renders only).
 
 - **11B Compact Chat receipts** (no migration): on `prestaging`. A save in Chat or Quick log
   now reads as a record: a check, "Weight saved" / "Application saved" / "Food saved", the value,

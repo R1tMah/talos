@@ -338,7 +338,7 @@ export default function ChatPage() {
   const openUnsure = () => {
     for (let j = msgs.length - 1; j >= 0 && msgs[j].role === "app"; j--) {
       const m = msgs[j];
-      if (m.role === "app" && m.card.kind === "unsure" && !m.card.resolved) return m;
+      if (m.role === "app" && m.card.kind === "unsure" && !m.card.resolved && !m.card.saving) return m;
     }
     return null;
   };

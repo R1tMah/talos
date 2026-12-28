@@ -16,6 +16,7 @@ vi.mock("next/link", async () => {
 import { ResultCard, type CardHandlers } from "@/components/ResultCard";
 import type { ChatCard } from "@/lib/agent/cards";
 import { beginSave } from "@/lib/chat/beginSave";
+import { historyCards } from "@/lib/chat/historyCards";
 import { lifecycleOf } from "@/lib/chat/lifecycleOf";
 import { openQuestion } from "@/lib/chat/openQuestion";
 import { settleSave, UNREACHABLE } from "@/lib/chat/settleSave";
@@ -202,6 +203,17 @@ describe("the cards while saving and after a failed try", () => {
     expect(w).toContain(">Yes, save<");
     expect(w).toContain(">Edit<");
     expect(html(estimate)).toContain(">Confirm<");
+  });
+});
+
+describe("historyCards: Chat history shows the same one final state", () => {
+  it("collapses a question once a tap on it led somewhere, and leaves an unanswered one as asked", () => {
+    const answered = historyCards([missingRole], [applicationSaved]);
+    expect(answered.map(lifecycleOf)).toEqual(["answered", "saved"]);
+    expect(renderToStaticMarkup(createElement(ResultCard, { card: answered[0] }))).not.toContain("Missing");
+    expect(historyCards([missingRole], [])).toEqual([missingRole]);
+    // A journal pick's Save is its own message, so another tap's follow-up doesn't close it.
+    expect(historyCards([journalPick, unusualWeight], [applicationSaved]).map(lifecycleOf)).toEqual(["pending", "answered", "saved"]);
   });
 });
 

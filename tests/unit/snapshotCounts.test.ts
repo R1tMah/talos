@@ -123,4 +123,9 @@ describe("compareSnapshots", () => {
       "interview_events", "interview_event_changes", "prep_activity_types", "prep_entries", "contacts", "contact_opportunities",
       "contact_interactions"]) expect(names).toContain(t);
   });
+
+  it("covers Weight's records", () => {
+    const names = snapshotTables.map((t: { name: string }) => t.name);
+    for (const t of ["weights", "notes", "phases", "breaks"]) expect(names).toContain(t);
+  });
 });

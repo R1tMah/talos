@@ -65,7 +65,8 @@ letters are the ones to use.
   (long message, saved spendings), the keyboard opens or a reply lands, unless you've scrolled up.
   Tracker chips grow with large text instead of clipping; with the keyboard up the "Tracker for
   your next message" line hides (still read to screen readers). Chips, their owner-only gate and
-  EOD's gate are unchanged. Checked in Chromium at 320–1280 px, both themes, 100–200% text; not
+  EOD's gate are unchanged. Question waiting now also appears when the question is hidden
+  behind the top strip or the message box (it shows only once the question is off screen). Checked in Chromium at 320–1280 px, both themes, 100–200% text; not
   on a real iPhone (keyboard and installed-app safe areas were simulated).
 
 - **Locked exports say so** (no migration): on `prestaging`. Exporting journals or Seasons on

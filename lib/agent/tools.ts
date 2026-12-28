@@ -35,6 +35,7 @@ import { PRIVATE_KINDS } from "@/lib/privateJournals/PRIVATE_KINDS";
 import { PRIVATE_ENTRY } from "@/lib/privateJournals/PRIVATE_ENTRY";
 import { EOD_UNAVAILABLE } from "@/lib/EOD_UNAVAILABLE";
 import type { JournalReceipt } from "./JournalReceipt";
+import type { SavedView } from "./SavedView";
 import { journalReceiptLabel } from "./journalReceiptLabel";
 import { JOURNAL_HINT } from "./JOURNAL_HINT";
 
@@ -118,6 +119,9 @@ export type Check =
   | { status: "ambiguous"; options: { resolved: Resolved; fields: [string, string][] }[]; title?: string }
   | { status: "invalid"; detail: string };
 
+/** A further write's card. `notSaved`: a line saying part of it wasn't written, never shown as saved. */
+export type AlsoSaved = { label: string; actionId: string | null; view?: SavedView; notSaved?: true };
+
 export type Commit =
   | {
       status: "saved";
@@ -126,7 +130,7 @@ export type Commit =
       /** A follow-up the owner can take, shown as its own card (e.g. add the missing application). */
       offer?: { tool: string; resolved: Resolved; title: string; missing: MissingField[] };
       /** Further writes made by the same commit, each shown as its own saved card with its own Undo. */
-      also?: { label: string; actionId: string | null }[];
+      also?: AlsoSaved[];
       /** A Google Calendar event this commit created: Undo deletes it there (it isn't in the actions log). */
       googleEvent?: { calendarId: string; eventId: string };
       /**
@@ -136,6 +140,8 @@ export type Commit =
       then?: { tool: string; resolved: Resolved }[];
       /** A journal entry's receipt: destination and date, never the words. */
       journal?: JournalReceipt;
+      /** How the saved card reads (lib/agent/SavedView.ts). */
+      view?: SavedView;
     }
   | { status: "confirm"; title: string; changes: Change[]; tool: string; resolved: Resolved }
   /** Nothing written yet: a value is still needed (asked on a card, then committed again). */
@@ -344,6 +350,22 @@ export const saveApplicationReminder = (db: Db, a: { company: unknown; position:
 const num = (v: unknown) => Number(v);
 const g = (v: unknown) => (Number.isInteger(num(v)) ? String(num(v)) : num(v).toFixed(1));
 
+// Saved cards' views (lib/agent/SavedView.ts), from the stored rows.
+const weightView = (row: Record<string, unknown>): SavedView => ({
+  title: "Weight saved", value: `${num(row.weight_lb).toFixed(1)} lb`, detail: fmtDay(String(row.logical_date)), date: String(row.logical_date),
+});
+const spendView = (row: Record<string, unknown>): SavedView => ({
+  title: "Spending saved", value: `$${num(row.amount).toFixed(2)} · ${String(row.what)}`, detail: String(row.category),
+});
+const foodView = (row: Record<string, unknown>, date: unknown, macros: string): SavedView => ({
+  title: "Food saved", value: String(row.description), detail: `${macros} · ${fmtDay(String(row.logical_date ?? date))}`, date: String(row.logical_date ?? date),
+});
+const itemMacros = (row: Record<string, unknown>) => `${g(row.amount)} ${row.unit} · ${row.calories} cal · ${g(row.protein_g)} g protein`;
+const applicationView = (row: Record<string, unknown>): SavedView => ({
+  title: "Application saved", value: `${row.company} — ${row.position}`, detail: `${row.status} · ${fmtDay(String(row.applied_date))}`,
+  ...(row.id != null ? { recordId: String(row.id) } : {}),
+});
+
 // ---- Shared weight writes ----------------------------------------------------------
 // Chat and the MCP connector both write weights through these. `tool` is what the
 // actions log records as the writer ("log_weight" for chat, "mcp:log_weight" for the connector).
@@ -409,7 +431,7 @@ const logWeight: ToolDef = {
       };
     }
     const row = out.row!;
-    return { status: "saved", label: `Weight ${num(row.weight_lb).toFixed(1)} lb, ${fmtDay(String(row.logical_date))}`, actionId: out.action_id ?? null };
+    return { status: "saved", label: `Weight ${num(row.weight_lb).toFixed(1)} lb, ${fmtDay(String(row.logical_date))}`, actionId: out.action_id ?? null, view: weightView(row) };
   },
 };
 
@@ -486,6 +508,10 @@ const logRun: ToolDef = {
       status: "saved",
       label: `Run ${g(miles)} mi in ${fmtDuration(secs)} (${fmtDuration(secs / miles)}/mi)${cal}, ${fmtDay(String(row.logical_date))}`,
       actionId: out.action_id ?? null,
+      view: {
+        title: "Run saved", value: `${g(miles)} mi in ${fmtDuration(secs)}`,
+        detail: `${fmtDuration(secs / miles)}/mi${cal} · ${fmtDay(String(row.logical_date))}`, date: String(row.logical_date),
+      },
     };
   },
 };
@@ -535,7 +561,7 @@ const logSpending: ToolDef = {
   async commit(r, db) {
     const out = await saveSpending(db, { date: r.date, amount: r.amount, what: r.what, category: r.category }, "log_spending");
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
-    return { status: "saved", label: `Spent $${num(out.row.amount).toFixed(2)}, ${String(out.row.what)} (${String(out.row.category)})`, actionId: out.action_id ?? null };
+    return { status: "saved", label: `Spent $${num(out.row.amount).toFixed(2)}, ${String(out.row.what)} (${String(out.row.category)})`, actionId: out.action_id ?? null, view: spendView(out.row) };
   },
 };
 
@@ -613,7 +639,11 @@ const logSavedSpend: ToolDef = {
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     // Linked to a meal: the food entry came with it, and the card's Undo (its action) takes both back.
     const food = out.food ? `, plus ${itemLabel(out.food)}` : "";
-    return { status: "saved", label: `Spent $${num(out.row.amount).toFixed(2)}, ${String(out.row.what)} (${String(out.row.category)})${food}`, actionId: out.action_id ?? null };
+    const view = spendView(out.row);
+    return {
+      status: "saved", label: `Spent $${num(out.row.amount).toFixed(2)}, ${String(out.row.what)} (${String(out.row.category)})${food}`, actionId: out.action_id ?? null,
+      view: out.food ? { ...view, detail: `${view.detail} · plus ${String(out.food.description)}` } : view,
+    };
   },
 };
 
@@ -796,7 +826,7 @@ const updateWeight: ToolDef = {
   async commit(r, db) {
     const out = await replaceWeight(db, { id: r.id, date: r.date, weight_lb: r.weight_lb, note: r.note }, "log_weight");
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
-    return { status: "saved", label: `Weight ${num(out.row.weight_lb).toFixed(1)} lb, ${fmtDay(String(out.row.logical_date))}`, actionId: out.action_id ?? null };
+    return { status: "saved", label: `Weight ${num(out.row.weight_lb).toFixed(1)} lb, ${fmtDay(String(out.row.logical_date))}`, actionId: out.action_id ?? null, view: weightView(out.row) };
   },
 };
 
@@ -1042,19 +1072,22 @@ const logSavedMeal: ToolDef = {
       label: `${row.description} × ${g(row.amount)} ${row.unit}: ${row.calories} cal, ${g(row.protein_g)} g protein`,
       actionId: out.action_id ?? null,
       also: [],
+      view: foodView(row, r.date, itemMacros(row)),
     };
     // The spending it logged. A linked saved spending is part of the same card: the meal's Undo
     // takes both back. A priced meal's spending keeps its own card and Undo, as before.
     const spent = out.spending;
     const spentText = spent ? `spent $${num(spent.amount).toFixed(2)}, ${String(spent.what)} (${String(spent.category)})` : "";
-    if (spent && out.spend_source === "link") saved.label += `; ${spentText}`;
-    else if (spent) saved.also!.push({ label: spentText.charAt(0).toUpperCase() + spentText.slice(1), actionId: out.spending_action_id ?? null });
-    else if (out.spend_missing) saved.also!.push({ label: `No spending logged: ${String(out.spend_missing.name)} has no saved amount.`, actionId: null });
+    if (spent && out.spend_source === "link") {
+      saved.label += `; ${spentText}`;
+      saved.view = { ...saved.view!, detail: `${saved.view!.detail} · $${num(spent.amount).toFixed(2)} spent` };
+    } else if (spent) saved.also!.push({ label: spentText.charAt(0).toUpperCase() + spentText.slice(1), actionId: out.spending_action_id ?? null, view: spendView(spent) });
+    else if (out.spend_missing) saved.also!.push({ label: `No spending logged: ${String(out.spend_missing.name)} has no saved amount.`, actionId: null, notSaved: true });
     // Foods eaten with it: each its own entry, with its own Undo.
     for (const x of (r.extras ?? []) as { food_id: string; servings: number }[]) {
       const e = await saveFoodItem(db, { date: r.date, foodId: x.food_id, servings: x.servings }, "log_saved_meal");
-      if (e?.status === "saved" && e.row) saved.also!.push({ label: itemLabel(e.row), actionId: e.action_id ?? null });
-      else saved.also!.push({ label: "Failed: one of the extra foods wasn't logged.", actionId: null });
+      if (e?.status === "saved" && e.row) saved.also!.push({ label: itemLabel(e.row), actionId: e.action_id ?? null, view: foodView(e.row, r.date, itemMacros(e.row)) });
+      else saved.also!.push({ label: "Failed: one of the extra foods wasn't logged.", actionId: null, notSaved: true });
     }
     // Picked from "did you mean": remember the owner's wording as an alias.
     if (typeof r.alias === "string" && r.alias) {
@@ -1155,7 +1188,7 @@ const logFood: ToolDef = {
     if (r.mode === "item") {
       const out = await saveFoodItem(db, { date: r.date, foodId: r.food_id, servings: r.servings }, "log_food");
       if (out?.status !== "saved" || !out.row) return { status: "failed" };
-      const saved: Commit = { status: "saved", label: itemLabel(out.row), actionId: out.action_id ?? null };
+      const saved: Commit = { status: "saved", label: itemLabel(out.row), actionId: out.action_id ?? null, view: foodView(out.row, r.date, itemMacros(out.row)) };
       if (typeof r.alias === "string" && r.alias) {
         const { data: food } = await db.from("foods").select("*").eq("id", String(r.food_id)).is("deleted_at", null).single();
         if (food && ![food.name, ...food.aliases].map(norm).includes(norm(r.alias))) {
@@ -1173,7 +1206,10 @@ const logFood: ToolDef = {
     );
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     const row = out.row;
-    return { status: "saved", label: `${row.description}: ${row.calories} cal, ${g(row.protein_g)} g protein`, actionId: out.action_id ?? null };
+    return {
+      status: "saved", label: `${row.description}: ${row.calories} cal, ${g(row.protein_g)} g protein`, actionId: out.action_id ?? null,
+      view: foodView(row, r.date, `${row.calories} cal · ${g(row.protein_g)} g protein`),
+    };
   },
 };
 
@@ -1268,9 +1304,10 @@ const logFoodEstimate: ToolDef = {
         saved.also = [{
           label: `Spent $${num(s.row.amount).toFixed(2)}, ${String(s.row.what)} (${String(s.row.category)})`,
           actionId: s.action_id ?? null,
+          view: spendView(s.row),
         }];
       } else {
-        saved.also = [{ label: `Spending $${r.price.toFixed(2)} wasn't saved.`, actionId: null }];
+        saved.also = [{ label: `Spending $${r.price.toFixed(2)} wasn't saved.`, actionId: null, notSaved: true }];
       }
       return saved;
     };
@@ -1288,6 +1325,7 @@ const logFoodEstimate: ToolDef = {
         status: "saved",
         label: `${String(row.description)}: ${num(row.calories)} cal, ${g(row.protein_g)} g protein`,
         actionId: out.action_id ?? null,
+        view: foodView(row, r.date, `${num(row.calories)} cal · ${g(row.protein_g)} g protein`),
       }, row);
     }
 
@@ -1316,6 +1354,10 @@ const logFoodEstimate: ToolDef = {
       status: "saved",
       label: `${String(row.description)} (est.): ${cal} cal (${Math.round(cl)}–${Math.round(ch)}), ${g(prot)} g protein (${g(pl)}–${g(ph)})`,
       actionId: out.action_id ?? null,
+      view: {
+        ...foodView(row, r.date, `~${cal} cal (${Math.round(cl)}–${Math.round(ch)}) · ~${g(prot)} g protein (${g(pl)}–${g(ph)})`),
+        estimate: true,
+      },
     }, row);
   },
 };
@@ -1421,7 +1463,10 @@ const logLeetcode: ToolDef = {
     if (out?.status !== "saved" || !out.row) return { status: "failed", detail: out?.status === "ambiguous" ? "That name matches more than one problem." : undefined };
     const row = out.row;
     const bits = [row.difficulty, row.minutes != null ? `${g(row.minutes)} min` : null, row.result].filter(Boolean);
-    const saved: Commit = { status: "saved", label: `LeetCode: ${row.title}${bits.length ? ` (${bits.join(", ")})` : ""}`, actionId: out.action_id ?? null };
+    const saved: Commit = {
+      status: "saved", label: `LeetCode: ${row.title}${bits.length ? ` (${bits.join(", ")})` : ""}`, actionId: out.action_id ?? null,
+      view: { title: "LeetCode saved", value: String(row.title), ...(bits.length ? { detail: bits.join(" · ") } : {}) },
+    };
     // Picked from "Did you mean": remember the owner's wording for that problem.
     if (typeof r.alias === "string" && r.alias && row.catalog_id) {
       const added = await rpc(db, "lc_add_alias", { p_title: row.title, p_alias: r.alias });
@@ -2031,7 +2076,7 @@ const addApplication: ToolDef = {
       const done = await applyReminder(db, { id: r.reminder_id, date: r.applied_date }, "add_application");
       if (done?.status === "saved" && done.row) {
         const row = done.row;
-        return { status: "saved", label: `Application: ${row.company}, ${row.position} (${row.status}, ${fmtDay(String(row.applied_date))})`, actionId: done.action_id ?? null };
+        return { status: "saved", label: `Application: ${row.company}, ${row.position} (${row.status}, ${fmtDay(String(row.applied_date))})`, actionId: done.action_id ?? null, view: applicationView(row) };
       }
       // The reminder was closed meanwhile: fall through and record it normally.
     }
@@ -2040,7 +2085,7 @@ const addApplication: ToolDef = {
     }, "add_application");
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     const row = out.row;
-    return { status: "saved", label: `Application: ${row.company}, ${row.position} (${row.status}, ${fmtDay(String(row.applied_date))})`, actionId: out.action_id ?? null };
+    return { status: "saved", label: `Application: ${row.company}, ${row.position} (${row.status}, ${fmtDay(String(row.applied_date))})`, actionId: out.action_id ?? null, view: applicationView(row) };
   },
 };
 
@@ -2172,7 +2217,10 @@ const applyApplicationUpdate: ToolDef = {
       id: r.id, company: r.company, position: r.position, applied_date: r.applied_date, status: r.status, resume_name: r.resume_name,
     }, "update_application");
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
-    return { status: "saved", label: `${out.row.company} application: ${out.row.status}`, actionId: out.action_id ?? null };
+    return {
+      status: "saved", label: `${out.row.company} application: ${out.row.status}`, actionId: out.action_id ?? null,
+      view: { ...applicationView(out.row), title: "Application updated", detail: `Status: ${out.row.status}` },
+    };
   },
 };
 
@@ -2226,6 +2274,7 @@ const logCallback: ToolDef = {
       status: "saved",
       label: `${row.company} ${row.kind}${row.score ? ` ${row.score}` : ""}, ${fmtDay(String(row.logical_date))}`,
       actionId: out.action_id ?? null,
+      view: { title: "Callback saved", value: `${row.company} ${row.kind}`, detail: [row.score, fmtDay(String(row.logical_date))].filter(Boolean).join(" · ") },
     };
     // No application for this company: offer to add one. Nothing is created automatically.
     if ((out as { has_application?: boolean }).has_application === false) {
@@ -2388,7 +2437,10 @@ const addReminder: ToolDef = {
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     const body = String(out.row.body);
     const short = body.length > 60 ? `${body.slice(0, 60)}…` : body;
-    return { status: "saved", label: `Reminder: ${short}${out.row.due_date ? `, due ${fmtDay(String(out.row.due_date))}` : ""}`, actionId: out.action_id ?? null };
+    return {
+      status: "saved", label: `Reminder: ${short}${out.row.due_date ? `, due ${fmtDay(String(out.row.due_date))}` : ""}`, actionId: out.action_id ?? null,
+      view: { title: "Reminder saved", value: body, ...(out.row.due_date ? { detail: `Due ${fmtDay(String(out.row.due_date))}` } : {}) },
+    };
   },
 };
 

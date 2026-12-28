@@ -249,7 +249,11 @@ describe("confirming persists midpoint, ranges, is_estimate = true, and optional
       },
     ]);
     expect(cards).toEqual([
-      { kind: "saved", label: "turkey sandwich (est.): 480 cal (420–540), 28 g protein (24–32)", actionId: "act-1" },
+      {
+        kind: "saved", label: "turkey sandwich (est.): 480 cal (420–540), 28 g protein (24–32)", actionId: "act-1", tab: "nutrition",
+        // An estimate reads as one: marked, and its ranges kept.
+        view: { title: "Food saved", value: "turkey sandwich", detail: "~480 cal (420–540) · ~28 g protein (24–32) · Oct 11", date: TODAY, estimate: true },
+      },
       { kind: "left", date: TODAY, cal: 1480, calTarget: 2200, protein: 98, proteinTarget: 160 },
     ]);
   });
@@ -288,8 +292,11 @@ describe("confirming persists midpoint, ranges, is_estimate = true, and optional
       },
     ]);
     expect(cards).toEqual([
-      { kind: "saved", label: "chipotle chicken bowl (est.): 700 cal (600–800), 46 g protein (40–52)", actionId: "act-1" },
-      { kind: "saved", label: "Spent $14.50, chipotle chicken bowl (Food & drink)", actionId: "act-2" },
+      {
+        kind: "saved", label: "chipotle chicken bowl (est.): 700 cal (600–800), 46 g protein (40–52)", actionId: "act-1", tab: "nutrition",
+        view: { title: "Food saved", value: "chipotle chicken bowl", detail: "~700 cal (600–800) · ~46 g protein (40–52) · Oct 11", date: TODAY, estimate: true },
+      },
+      { kind: "saved", label: "Spent $14.50, chipotle chicken bowl (Food & drink)", actionId: "act-2", view: { title: "Spending saved", value: "$14.50 · chipotle chicken bowl", detail: "Food & drink" } },
     ]);
   });
   it("persists overridden exact calories & protein via log_food (and still links spending)", async () => {
@@ -326,8 +333,12 @@ describe("confirming persists midpoint, ranges, is_estimate = true, and optional
       },
     ]);
     expect(cards).toEqual([
-      { kind: "saved", label: "chipotle chicken bowl: 745 cal, 49.3 g protein", actionId: "act-1" },
-      { kind: "saved", label: "Spent $14.50, chipotle chicken bowl (Food & drink)", actionId: "act-2" },
+      {
+        kind: "saved", label: "chipotle chicken bowl: 745 cal, 49.3 g protein", actionId: "act-1", tab: "nutrition",
+        // Typed over the estimate: exact, so not marked as one.
+        view: { title: "Food saved", value: "chipotle chicken bowl", detail: "745 cal · 49.3 g protein · Oct 11", date: TODAY },
+      },
+      { kind: "saved", label: "Spent $14.50, chipotle chicken bowl (Food & drink)", actionId: "act-2", view: { title: "Spending saved", value: "$14.50 · chipotle chicken bowl", detail: "Food & drink" } },
     ]);
   });
 

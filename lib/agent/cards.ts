@@ -8,6 +8,7 @@ import type { EodEntry, EodNote, EodQa, EodReminder, EodSpend } from "@/lib/eod"
 import type { Change } from "@/lib/types";
 import type { ChatTab } from "@/lib/tabs";
 import type { JournalReceipt } from "./JournalReceipt";
+import type { SavedView } from "./SavedView";
 
 export interface CardOption {
   tool: string; // display name, e.g. "Saved meal"
@@ -26,7 +27,12 @@ export interface MissingField {
 
 export type ChatCard =
   // `journal`: a journal entry's receipt; the card then reads "Saved to <label>".
-  | { kind: "saved"; label: string; actionId: string | null; googleEvent?: { calendarId: string; eventId: string }; undone?: boolean; journal?: JournalReceipt }
+  // `view`: how it reads (lib/agent/SavedView.ts); `tab`: the tracker it went to. Both optional:
+  // older Chat history has neither, and shows `label`.
+  | {
+      kind: "saved"; label: string; actionId: string | null; googleEvent?: { calendarId: string; eventId: string }; undone?: boolean; journal?: JournalReceipt;
+      view?: SavedView; tab?: string;
+    }
   // "Which journal?": the message named no journal this account has. Nothing is written, and the
   // server keeps no copy of the words: Save sends the message again with the destination picked.
   | { kind: "journal_pick"; receipt: JournalReceipt; options: { key: string; label: string }[]; attempt?: number; resolved?: "saved" | "cancelled" }

@@ -59,22 +59,3 @@ export function findCustomJournal(journals: readonly CustomJournal[], name: unkn
   if (!want) return null;
   return journals.find((j) => j.name.toLowerCase() === want) ?? null;
 }
-
-const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/**
- * Matches a leading "<journal name>: ..." (or -, –, —) prefix against the user's custom
- * journals, longest name first. Returns the journal and the verbatim text after the separator.
- */
-export function matchCustomJournalPrefix(
-  text: string,
-  journals: readonly CustomJournal[],
-): { journal: CustomJournal; body: string } | null {
-  const sorted = [...journals].sort((a, b) => b.name.length - a.name.length);
-  for (const journal of sorted) {
-    const re = new RegExp(`^\\s*${escapeRegex(journal.name)}\\s*[:\\-–—][ \\t]*`, "i");
-    const m = text.match(re);
-    if (m) return { journal, body: text.slice(m[0].length) };
-  }
-  return null;
-}

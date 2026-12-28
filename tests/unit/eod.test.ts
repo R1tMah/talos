@@ -274,6 +274,6 @@ describe("EOD: Save EOD with tab entries", () => {
         : { data: { status: "saved", saved: [{ table: "notes", row: { kind: "journal", body: "shipped" }, action_id: "a1" }] }, error: null },
     } as unknown as Db;
     const out = await TOOLS.save_eod.commit({ date: "2026-11-13", notes: [{ kind: "journal", body: "shipped" }], entries: [entry] }, db);
-    expect(out).toMatchObject({ status: "saved", label: "Work journal: shipped", actionId: "a1", then: [entry] });
+    expect(out).toMatchObject({ status: "saved", label: "Work journal, Nov 13", actionId: "a1", then: [entry] });
   });
 });

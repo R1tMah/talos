@@ -8,7 +8,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { catalogChatOptions } from "@/lib/foodCatalog/catalogChatOptions";
 import { fmtDay } from "@/lib/date";
-import { matchCustomJournalPrefix } from "@/lib/journals";
 import { CHAT_TABS, type TabKey } from "@/lib/tabs";
 import { archivedMessage, loadArchived, tabOf } from "./archive";
 import { learnedTab, loadPastPicks, suggest } from "./learned";
@@ -29,6 +28,9 @@ import { matchStatusQuery } from "./matchStatusQuery";
 import { readTodayStatus } from "./readTodayStatus";
 import { readWeekStatus } from "./readWeekStatus";
 import { MODEL } from "./MODEL";
+import { JOURNAL_HINT } from "./JOURNAL_HINT";
+import { journalRoute } from "./journalRoute";
+import { journalCards } from "./journalCards";
 import { chainEventStarts, LONG_TERM_NAMED, MODEL_TOOLS, TOOLS, verbatim, type Check, type Ctx, type Resolved } from "./tools";
 
 export { MODEL };
@@ -64,10 +66,8 @@ const NAMED: Record<string, RegExp> = {
 };
 const BARE_LEETCODE = /^\s*(?:leet\s?code|lc)(?:\s+problem)?\s*[.!]?\s*$/i;
 
-// "personal journal" is listed before "journal" so it wins.
-const NOTE_PREFIX = /^\s*(content ideas?|content|work journal|personal journal|personal|diary|add to talos|talos improvements?|talos idea|talos|journal)\s*[:\-–—]/i;
-const noteKind = (label: string) =>
-  /^(personal|diary)/i.test(label) ? "personal" : /talos/i.test(label) ? "talos" : /journal/i.test(label) ? "journal" : "content";
+// Journal labels are settled earlier, by journalRoute.
+const NOTE_PREFIX = /^\s*(content ideas?|content|add to talos|talos improvements?|talos idea|talos)\s*[:\-–—]/i;
 
 export function preRoute(ctx: Ctx): Call[] | null {
   const t = ctx.text.trim();
@@ -86,11 +86,9 @@ export function preRoute(ctx: Ctx): Call[] | null {
   // Just "leetcode" / "leetcode problem": ask for the problem's name.
   if (BARE_LEETCODE.test(t)) return [{ name: "log_leetcode", input: { title: null, confidence: 1 } }];
 
-  // "content idea: ..." / "journal: ..." / "<custom journal>: ..."
+  // "content idea: ..." / "talos: ..."
   const n = t.match(NOTE_PREFIX);
-  if (n) return [{ name: "add_note", input: { kind: noteKind(n[1]), text: null, confidence: 1 } }];
-  const cj = matchCustomJournalPrefix(ctx.text, ctx.customJournals ?? []);
-  if (cj) return [{ name: "add_note", input: { kind: cj.journal.name, text: null, confidence: 1 } }];
+  if (n) return [{ name: "add_note", input: { kind: /talos/i.test(n[1]) ? "talos" : "content", text: null, confidence: 1 } }];
 
   return null;
 }
@@ -171,7 +169,9 @@ export function settleApplications(calls: Call[], text: string): Call[] {
 
 // ---- Model -----------------------------------------------------------------------------
 
-const SYSTEM = `You file short messages from the owner of a personal tracking app. Each message is something they did or want saved: a weigh-in, food, a run, a LeetCode problem, a job application, a reminder, a subscription started or cancelled, money spent, a content idea, a work journal entry, a personal journal entry or an idea for improving this app (Talos).
+const SYSTEM = `You file short messages from the owner of a personal tracking app. Each message is something they did or want saved: a weigh-in, food, a run, a LeetCode problem, a job application, a reminder, a subscription started or cancelled, money spent, a content idea or an idea for improving this app (Talos).
+
+Journal or diary writing (how the day went, feelings, reflections) is never yours to file, and no tool takes it: call no_match with no candidates.
 
 Job applications go by the owner's verb: "apply to X" (want to, need to, remind me to, apply later) is plan_application, the list of postings to apply to; "applied to X" is add_application, an application already sent. Neither is add_reminder.
 
@@ -211,9 +211,6 @@ export async function callModel(ctx: Ctx, only?: readonly string[]): Promise<Cal
         .map((s) => `- ${s.name} (${s.amount == null ? "amount varies" : `$${s.amount.toFixed(2)}`}, ${s.category})${s.aliases.length ? `; aliases: ${s.aliases.join(", ")}` : ""}${s.meal ? `; logs both with saved meal ${s.meal.name}` : ""}`)
         .join("\n")
     : "(none)";
-  const customJournals = ctx.customJournals?.length
-    ? `\nCustom journals: ${ctx.customJournals.map((j) => j.name).join(", ")}`
-    : "";
   try {
     const res = await callClaude(ctx.db, 20_000, (c) => c.messages.create({
       model: MODEL,
@@ -233,7 +230,7 @@ export async function callModel(ctx: Ctx, only?: readonly string[]): Promise<Cal
       messages: [
         {
           role: "user",
-          content: `<context>\nToday: ${ctx.today} (${fmtDay(ctx.today)})${ctx.clock ? `\nNow: ${ctx.clock}` : ""}\nSaved meals:\n${meals}\nFoods:\n${foods}\nSaved spendings:\n${spends}${customJournals}${
+          content: `<context>\nToday: ${ctx.today} (${fmtDay(ctx.today)})${ctx.clock ? `\nNow: ${ctx.clock}` : ""}\nSaved meals:\n${meals}\nFoods:\n${foods}\nSaved spendings:\n${spends}${
             ctx.tab ? `\nTab: the owner filed this message under ${CHAT_TABS.find((t) => t.key === ctx.tab)!.label}.` : ""
           }\n</context>\n\n<message>\n${ctx.text}\n</message>`,
         },
@@ -438,7 +435,7 @@ export async function decide(rawCalls: Call[], ctx: Ctx, threshold: number, prop
   if (!all.length) {
     const options: CardOption[] = [];
     for (const a of alts.sort((x, y) => y.confidence - x.confidence)) if (options.length < 3) options.push(...(await optionsFrom(a.name, a.check, propose)));
-    cards.push(options.length ? { kind: "unsure", options: options.slice(0, 3) } : { kind: "failed", detail: "Couldn't tell where this goes." });
+    cards.push(options.length ? { kind: "unsure", options: options.slice(0, 3) } : { kind: "failed", detail: `Couldn't tell where this goes. ${JOURNAL_HINT}` });
   }
   // Put what the owner chose for a message like this before first. A tab chip already settled it.
   if (ctx.tab || !cards.some((c) => c.kind === "unsure" && !c.title)) return cards;
@@ -512,7 +509,7 @@ async function commitCards(name: string, resolved: Resolved, ctx: Pick<Ctx, "db"
   if (out.status === "confirm") return [{ kind: "confirm", title: out.title, changes: out.changes, proposalId: await propose(out.tool, out.resolved) }];
   if (out.status === "missing") return [{ kind: "missing", title: out.title, missing: out.missing, proposalId: await propose(out.tool, out.resolved) }];
   if (out.status === "failed") return [{ kind: "failed", detail: out.detail }];
-  const cards: ChatCard[] = [{ kind: "saved", label: out.label, actionId: out.actionId, ...(out.googleEvent ? { googleEvent: out.googleEvent } : {}) }];
+  const cards: ChatCard[] = [{ kind: "saved", label: out.label, actionId: out.actionId, ...(out.googleEvent ? { googleEvent: out.googleEvent } : {}), ...(out.journal ? { journal: out.journal } : {}) }];
   for (const extra of out.also ?? []) cards.push({ kind: "saved", label: extra.label, actionId: extra.actionId });
   const offerTab = out.offer ? tabOf(out.offer.tool, out.offer.resolved) : null;
   if (out.offer && !(offerTab && archived.has(offerTab))) {
@@ -530,10 +527,14 @@ export async function run(ctx: Ctx, threshold: number, propose: Propose): Promis
     const calls: Call[] = [{ name: "import_liftoff", input: { confidence: 1 } }];
     return { route: "rule", calls, cards: await decide(calls, ctx, threshold, propose) };
   }
+  if (ctx.tab && ctx.archived?.has(ctx.tab)) return { route: "rule", calls: [], cards: [{ kind: "failed", detail: archivedMessage(ctx.tab as TabKey, ctx.owner) }] };
+  // A journal entry, by chip, label or the "Which journal?" answer: settled by code, and never
+  // sent to a model, whatever other chip is picked.
+  const journal = journalRoute(ctx);
+  if (journal) return { route: "rule", calls: [], cards: await journalCards(journal, ctx, propose) };
   if (ctx.tab) {
-    if (ctx.archived?.has(ctx.tab)) return { route: "rule", calls: [], cards: [{ kind: "failed", detail: archivedMessage(ctx.tab as TabKey, ctx.owner) }] };
-    // Content / Work Journal / Personal Journal chip: the whole message is the note, saved as typed. No model.
-    if (ctx.tab === "content" || ctx.tab === "journal" || ctx.tab === "personal" || ctx.tab === "talos") {
+    // Content / Talos chip: the whole message is the note, saved as typed. No model.
+    if (ctx.tab === "content" || ctx.tab === "talos") {
       const calls: Call[] = [{ name: "add_note", input: { kind: ctx.tab, text: null, confidence: 1 } }];
       return { route: "rule", calls, cards: await decide(calls, ctx, threshold, propose) };
     }

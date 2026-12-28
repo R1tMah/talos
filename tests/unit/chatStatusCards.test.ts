@@ -175,7 +175,7 @@ describe("matchStatusQuery", () => {
   it("journal tab chip saves 'today' as a note instead of returning a status card", async () => {
     const f = fakeDb();
     const p = proposals();
-    const res = await run(ctxFor("today", f.db, { tab: "journal" }), 0.85, p.propose);
+    const res = await run(ctxFor("today", f.db, { tab: "journal", owner: true }), 0.85, p.propose);
     expect(res.route).toBe("rule");
     expect(res.cards[0]).toMatchObject({ kind: "saved" });
     expect(f.writes().map((w) => w.fn)).toEqual(["add_note"]);

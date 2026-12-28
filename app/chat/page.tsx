@@ -300,6 +300,23 @@ export default function ChatPage() {
     if (cards.some((c) => c.kind === "saved")) dataChanged();
   };
 
+  /**
+   * "Which journal?" answered: the message goes again with the destination. The id is fixed per
+   * try, so a double tap or a resend saves once; after a failure the next try is a new one.
+   */
+  const saveJournal = async (msgId: string, prompt: string, card: Extract<ChatCard, { kind: "journal_pick" }>, key: string) => {
+    if (busy) return;
+    const attempt = card.attempt ?? 0;
+    chatStore.wait(1);
+    const res = await post<ChatResponse>("/api/chat", { text: prompt, clientMsgId: `${msgId}:journal:${attempt}`, journal: key, journalDate: card.receipt.date });
+    chatStore.wait(-1);
+    const cards = res?.cards?.length ? res.cards : [{ kind: "failed" } as ChatCard];
+    const saved = cards.some((c) => c.kind === "saved");
+    setCard(msgId, (c) => (c.kind !== "journal_pick" ? c : saved ? { ...c, resolved: "saved" } : { ...c, attempt: attempt + 1, receipt: { ...c.receipt, status: "failed" } }));
+    speak(cards.map(reply));
+    if (saved) dataChanged();
+  };
+
   // An unanswered "Where does this go?" in the latest reply, if any.
   const openUnsure = () => {
     for (let j = msgs.length - 1; j >= 0 && msgs[j].role === "app"; j--) {
@@ -361,7 +378,16 @@ export default function ChatPage() {
         if (m.card.kind !== "eod") return;
         confirm(m.id, m.card.proposalId, (c) => ({ ...c, resolved: "saved" }) as ChatCard, { done: ids.join(",") });
       },
-      cancel: () => setCard(m.id, (c) => ({ ...c, resolved: "cancelled" }) as ChatCard),
+      cancel: () => {
+        setCard(m.id, (c) => (c.kind === "journal_pick" ? { ...c, resolved: "cancelled", receipt: { ...c.receipt, status: "cancelled" } } : ({ ...c, resolved: "cancelled" }) as ChatCard));
+        // Nothing was saved: the words go back in the message box, unless something's being typed there.
+        const p = m.card.kind === "journal_pick" ? promptFor(m.id) : null;
+        if (p && !text.trim()) prefill(p.text);
+      },
+      pickJournal: m.card.kind === "journal_pick" && promptFor(m.id)
+        ? (key) => m.card.kind === "journal_pick" && saveJournal(m.id, promptFor(m.id)!.text, m.card, key)
+        : undefined,
+      busy,
       pickTab: (tab) => {
         const p = promptFor(m.id);
         if (m.card.kind !== "unsure" || !p || busy) return;

@@ -10,6 +10,7 @@ import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 import { hasPrivateJournals } from "@/lib/privateJournals/hasPrivateJournals";
 import { redactJournalText } from "@/lib/privateJournals/redactJournalText";
 import { PRIVATE_ENTRY } from "@/lib/privateJournals/PRIVATE_ENTRY";
+import { JOURNAL_ENTRY } from "@/lib/privateJournals/JOURNAL_ENTRY";
 import { sealProposal } from "@/lib/privateJournals/sealProposal";
 
 const PER_MINUTE = 20; // a front-end bug can't loop and burn credits
@@ -24,7 +25,7 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
   const db = await userDb();
   if (!db) return failed(401);
 
-  let body: { text?: unknown; clientMsgId?: unknown; tab?: unknown; fixes?: unknown };
+  let body: { text?: unknown; clientMsgId?: unknown; tab?: unknown; fixes?: unknown; journal?: unknown; journalDate?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -36,6 +37,12 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
   // Optional tab chip; anything that isn't a known tab is rejected rather than ignored.
   if (body.tab != null && !isChatTab(body.tab)) return failed(400);
   const tab = body.tab as ChatTab | undefined;
+  // The "Which journal?" card's Save: the same message, with the destination picked. Checked
+  // against the account's journals in journalRoute, so only its shape is checked here.
+  if (body.journal != null && (typeof body.journal !== "string" || !body.journal || body.journal.length > 64)) return failed(400);
+  if (body.journalDate != null && (typeof body.journalDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.journalDate))) return failed(400);
+  const journal = body.journal as string | undefined;
+  const journalDate = body.journalDate as string | undefined;
   // Answering "Where does this go?" with a tab: the earlier message (by its clientMsgId)
   // went there. Remembered so a message like it suggests that tab first next time.
   if (tab && typeof body.fixes === "string" && body.fixes && body.fixes !== clientMsgId) {
@@ -50,8 +57,8 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
     .gte("created_at", new Date(Date.now() - 60_000).toISOString());
   if ((recent.count ?? 0) >= PER_MINUTE) return failed(429);
 
-  // Private journals on: whether this is a journal entry is known only after the run, so the
-  // log holds a placeholder until then and keeps the words of everything but the entry.
+  // Whether this is a journal entry is known only after the run. With private journals on, the log
+  // holds a placeholder until then; either way it then keeps the words of everything but the entry.
   const privateOn = await hasPrivateJournals(db);
   const journalText: string[] = [];
   const logged = await db.from("message_log").insert({ client_msg_id: clientMsgId, text: privateOn ? PRIVATE_ENTRY : text, tab: tab ?? null }).select("id").single();
@@ -68,7 +75,7 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
   let status = 200;
   let meta: { route: string; tool_calls: Json; model: string | null } = { route: "model", tool_calls: [], model: MODEL };
   try {
-    const result = await run({ ...loaded.ctx, tab, onJournalText: (b) => journalText.push(b) }, loaded.threshold, proposer(db, logged.data.id, (t, r) => sealProposal(db, t, r)));
+    const result = await run({ ...loaded.ctx, tab, journal, journalDate, onJournalText: (b) => journalText.push(b) }, loaded.threshold, proposer(db, logged.data.id, (t, r) => sealProposal(db, t, r)));
     response = { cards: result.cards };
     meta = { route: result.route, tool_calls: result.calls as unknown as Json, model: result.route === "model" ? MODEL : null };
   } catch (e) {
@@ -81,9 +88,12 @@ export async function POST(req: Request): Promise<NextResponse<ChatResponse>> {
     }
   }
 
-  const kept = privateOn
-    ? { ...redactJournalText({ ...meta, response: response as unknown as Json }, journalText), text: redactJournalText(text, journalText) }
-    : { ...meta, response: response as unknown as Json };
+  // Chat history keeps no journal entry's words, for any account: the entry itself is the copy.
+  const placeholder = privateOn ? PRIVATE_ENTRY : JOURNAL_ENTRY;
+  const kept = {
+    ...redactJournalText({ ...meta, response: response as unknown as Json }, journalText, placeholder),
+    text: redactJournalText(text, journalText, placeholder),
+  };
   await db.from("message_log").update(kept).eq("id", logged.data.id);
   return NextResponse.json(response, { status });
 }

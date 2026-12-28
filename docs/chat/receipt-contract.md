@@ -106,3 +106,40 @@ Chat history has no View entry or Undo: it's read-only.
 - Tools still without a view (subscriptions, saved meals and foods, Liftoff import, portfolio,
   calendar, recommendations, long-term reminders, content and Talos notes, EOD entries) read
   "Saved" + label. They're candidates for 11C.
+
+## The save lifecycle (11C)
+
+Built on the states above; nothing here changes what gets written. Code:
+`lib/chat/lifecycleOf.ts` (the state of any card), `beginSave.ts` / `settleSave.ts` (pure
+transitions), `runSave.ts` (sends the request), `openQuestion.ts` (the composer's pill).
+
+| Lifecycle | Card | Looks like |
+|---|---|---|
+| `pending` | a question, no `saving`, no `error` | the open card |
+| `saving` | `saving` set: the request to replay | the tapped button reads "Saving…", every button off, `aria-busy` |
+| `retry` | `error` set | the open card, the reason in red (`role="alert"`) |
+| `saved` / `undone` | a `saved` card | the receipt, which **replaces** the question in place |
+| `answered` | `resolved` by an answer | collapsed title (only after a final failure, or older history) |
+| `cancelled` | `resolved` cancelled / edit / skipped | collapsed, "Cancelled. Nothing was saved." etc. |
+| `failed` | a `failed` card | the red line; `retry: false` on a tap's failure, so no Retry |
+
+- **The server's id is the source of truth.** A question card's answer goes out under its
+  proposal id (`/api/confirm`) or, for "Which journal?", the clientMsgId
+  `<card id>:journal:<attempt>` (`/api/chat`). Both are idempotent: `/api/confirm` keeps the
+  result cards on the claimed proposal (`args._result`) and gives them back (`replayed`) when
+  the same id comes again, or `status: "working"` while the first is still committing;
+  `/api/chat` returns a clientMsgId's stored response. So a response lost to the network is
+  re-sent (about 30 s of tries) and replays, never writes twice. Only a failure the server
+  answered spends a journal attempt.
+- **A second tap sends nothing**: `beginSave` refuses a card already saving or closed.
+- **One final state.** Anything written (or a follow-up question) replaces the question, in
+  place, with the server's cards (ids `<card id>:<n>`, so Chat can focus the receipt). A
+  refused fill value (`retryable`) keeps it open with the reason. A final failure (used,
+  expired, refused) collapses it with the failure right under it. No answer at all: open
+  again, "Couldn't reach TALOS, so this isn't confirmed. Try again: it won't save twice."
+- **Reload mid-save**: `saving` is kept with the transcript; Chat sends the same request on
+  load.
+- **Reachable**: an open question scrolled out of view shows "Question waiting" above the
+  composer; tapping it scrolls to the card and focuses its first button. When a save settles,
+  focus moves to what replaced the card and a polite live region says the result.
+- Transcripts from before 11C have no `saving`/`error`: they keep the 11B collapsed title.

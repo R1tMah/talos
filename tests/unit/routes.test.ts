@@ -95,11 +95,29 @@ describe("15. /api/confirm", () => {
     expect(s.rpcs.map((r) => r.fn)).toEqual(["save_weight"]);
   });
 
-  it("#116 confirming the same proposal twice commits only once", async () => {
-    await confirm(post({ proposalId: "p-weight" }));
+  it("#116 confirming the same proposal twice commits only once, and the second gets the first result back", async () => {
+    const first = await (await confirm(post({ proposalId: "p-weight" }))).json();
     const second = await (await confirm(post({ proposalId: "p-weight" }))).json();
-    expect(second.cards[0].kind).toBe("failed");
+    // A response lost to the network, then the same tap sent again (11C): the same receipt, no second write.
+    expect(second).toEqual({ ...first, replayed: true });
+    expect(second.cards[0]).toMatchObject({ kind: "saved", actionId: first.cards[0].actionId });
     expect(s.rpcs).toHaveLength(1);
+    expect(s.tables.message_followups).toHaveLength(1);
+  });
+
+  it("a proposal claimed by a request still committing answers working, not failed", async () => {
+    const row = s.tables.pending_proposals.find((p) => p.id === "p-weight")!;
+    row.used_at = new Date().toISOString();
+    expect(await (await confirm(post({ proposalId: "p-weight" }))).json()).toEqual({ cards: [], status: "working" });
+    // Long past, it stopped partway: say so, and still write nothing.
+    row.used_at = new Date(Date.now() - 10 * 60_000).toISOString();
+    expect((await (await confirm(post({ proposalId: "p-weight" }))).json()).cards[0]).toMatchObject({ kind: "failed" });
+    expect(s.rpcs).toEqual([]);
+  });
+
+  it("the stored result is not passed to the tool when a proposal is committed", async () => {
+    await confirm(post({ proposalId: "p-food", values: { calories: 650, protein_g: 50 } }));
+    expect(JSON.stringify(s.rpcs)).not.toContain("_result");
   });
 
   it("#117 an expired proposal returns an error and writes nothing", async () => {
@@ -123,8 +141,14 @@ describe("15. /api/confirm", () => {
   it("a bad fill value writes nothing and leaves the card usable", async () => {
     const res = await (await confirm(post({ proposalId: "p-food", values: { calories: "lots" } }))).json();
     expect(res.cards[0].kind).toBe("failed");
+    expect(res.retryable).toBe(true);
     expect(s.rpcs).toEqual([]);
     expect(s.tables.pending_proposals.find((p) => p.id === "p-food")!.used_at).toBeNull();
+    // Fixed and sent again: it saves, once.
+    const again = await (await confirm(post({ proposalId: "p-food", values: { calories: 650, protein_g: 50 } }))).json();
+    expect(again.cards[0].kind).toBe("saved");
+    expect(again.replayed).toBeUndefined();
+    expect(s.rpcs.map((r) => r.fn)).toEqual(["log_food", "targets_for"]);
   });
 
   it("picking from the picker marks the message as corrected (for threshold tuning)", async () => {

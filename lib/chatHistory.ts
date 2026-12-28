@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import type { ChatCard } from "./agent/cards";
+import { historyCards } from "./chat/historyCards";
 import { toHM } from "./date";
 import { isChatTab, type ChatTab } from "./tabs";
 
@@ -62,7 +63,7 @@ export function useChatDay(day: string) {
           time: toHM(new Date(m.created_at)),
           text: m.text,
           tab: isChatTab(m.tab) ? m.tab : undefined,
-          cards: [...(reply.length ? reply : [{ kind: "failed" } as ChatCard]), ...followups],
+          cards: historyCards(reply.length ? reply : [{ kind: "failed" } as ChatCard], followups),
         };
       }),
     );

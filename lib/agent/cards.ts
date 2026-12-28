@@ -25,6 +25,17 @@ export interface MissingField {
   optional?: boolean; // asked, but may be left blank
 }
 
+/**
+ * Where a question card's answer stands on the client (11C, lib/chat/settleSave.ts). Kept with the
+ * transcript, so a reload mid-save resumes the same request. `saving` is that request: a proposal
+ * (sent again, it replays the first result) or a journal pick. `error` is why the last try didn't
+ * save, shown on the still-open card.
+ */
+export interface SaveState {
+  saving?: { proposalId: string; values?: Record<string, unknown> } | { journal: string };
+  error?: string;
+}
+
 export type ChatCard =
   // `journal`: a journal entry's receipt; the card then reads "Saved to <label>".
   // `view`: how it reads (lib/agent/SavedView.ts); `tab`: the tracker it went to. Both optional:
@@ -35,12 +46,12 @@ export type ChatCard =
     }
   // "Which journal?": the message named no journal this account has. Nothing is written, and the
   // server keeps no copy of the words: Save sends the message again with the destination picked.
-  | { kind: "journal_pick"; receipt: JournalReceipt; options: { key: string; label: string }[]; attempt?: number; resolved?: "saved" | "cancelled" }
+  | { kind: "journal_pick"; receipt: JournalReceipt; options: { key: string; label: string }[]; attempt?: number; resolved?: "saved" | "cancelled" } & SaveState
   // `suggested`: the tab the owner chose for a message like this before (lib/agent/learned.ts).
-  | { kind: "unsure"; options: CardOption[]; title?: string; suggested?: string; resolved?: "picked" }
+  | { kind: "unsure"; options: CardOption[]; title?: string; suggested?: string; resolved?: "picked" } & SaveState
   // Also used for "ask first" confirmations (a calendar event): then `title` and `action` replace the warning wording.
-  | { kind: "warning"; detail: string; proposalId: string; text: string; title?: string; action?: string; resolved?: "saved" | "edit" }
-  | { kind: "confirm"; title: string; changes: Change[]; proposalId: string; resolved?: "confirmed" | "cancelled" }
+  | { kind: "warning"; detail: string; proposalId: string; text: string; title?: string; action?: string; resolved?: "saved" | "edit" } & SaveState
+  | { kind: "confirm"; title: string; changes: Change[]; proposalId: string; resolved?: "confirmed" | "cancelled" } & SaveState
   | {
       kind: "estimate";
       name: string;
@@ -52,10 +63,11 @@ export type ChatCard =
       price?: number | null;
       proposalId: string;
       resolved?: "confirmed" | "cancelled" | "filled";
-    }
-  | { kind: "missing"; title: string; missing: MissingField[]; proposalId: string; resolved?: "filled" | "cancelled" }
+    } & SaveState
+  | { kind: "missing"; title: string; missing: MissingField[]; proposalId: string; resolved?: "filled" | "cancelled" } & SaveState
   // `message`: shown as is, in place of "Failed" (the spending cap's "limit reached").
-  | { kind: "failed"; detail?: string; message?: string }
+  // `retry: false`: the failure of a tap on a question; Retry would resend the original message.
+  | { kind: "failed"; detail?: string; message?: string; retry?: false }
   // End of day: what will be saved, waiting on Save EOD (lib/eod.ts, /api/eod).
   // `reminders`: open ones due today or overdue, to tick off on the card.
   | {
@@ -63,7 +75,7 @@ export type ChatCard =
       /** Other tabs' entries (a weigh-in, a run), saved through each tab's tool after the rest. */
       entries?: EodEntry[];
       proposalId: string; resolved?: "saved" | "cancelled";
-    }
+    } & SaveState
   // An EOD interview question. Asked by the chat page itself, never by the server.
   | { kind: "ask"; text: string; step: number; of: number; resolved?: "answered" | "skipped" | "cancelled" }
   // AI off (Quick log): the rules couldn't settle the message, so nothing was saved. Points to the
@@ -103,6 +115,14 @@ export interface ConfirmRequest {
   values?: Record<string, number | string>;
 }
 
+/**
+ * `replayed`: the proposal was already committed, and these are that commit's cards.
+ * `status: "working"`: it's being committed right now (ask again). `retryable`: nothing was
+ * written and the proposal is open again (a fill value was refused).
+ */
 export interface ConfirmResponse {
   cards: ChatCard[];
+  replayed?: true;
+  status?: "working";
+  retryable?: true;
 }

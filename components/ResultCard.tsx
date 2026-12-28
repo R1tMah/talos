@@ -4,9 +4,13 @@ import { targetLabel } from "@/lib/eod";
 import { CHAT_TABS, type ChatTab } from "@/lib/tabs";
 import { fmtDay, fmtNum, logicalToday } from "@/lib/date";
 import { ChangeList } from "./ChangeList";
-import { IconAlert, IconCheck, IconQuestion, IconX } from "./Icons";
+import { IconAlert, IconQuestion, IconX } from "./Icons";
+import { closedNote } from "@/lib/chat/closedNote";
+import { receiptHref } from "@/lib/chat/receiptHref";
+import { receiptOf } from "@/lib/chat/receiptOf";
 import { JournalPickCard } from "./JournalPickCard";
 import { OptionChip } from "./OptionChip";
+import { ReceiptCard } from "./ReceiptCard";
 import { StatusCard } from "./StatusCard";
 
 export interface CardHandlers {
@@ -35,6 +39,8 @@ export interface CardHandlers {
   busy?: boolean;
   /** Quick log's redirect: the + sheet, opened on `tab`'s form when given. */
   openPlus?: (tab?: ChatTab) => void;
+  /** Trackers this user can open, for a receipt's View entry (visibleChatTabs). */
+  openable?: ReadonlySet<string>;
 }
 
 /** "1,450 cal left", "320 cal over": what's left of a target, never a negative number. */
@@ -53,28 +59,21 @@ const Done = ({ children }: { children: string }) => (
 
 /** Every response in chat is one of these, built by code. No model prose. Without `on`, it's read-only (Chat history). */
 export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) {
+  const view = receiptOf(card);
+  // An answered question collapses to its title. What it led to is the receipt (or failure)
+  // under it, so it doesn't say "Saved" a second time; only a close that wrote nothing says so.
+  if ((view.state === "needs_input" || view.state === "confirmation") && !view.open && card.kind !== "quick_log") {
+    const note = closedNote(card);
+    return (
+      <div className="rc resolved rc-closed">
+        <span className="rc-closed-title">{view.title}</span>
+        {note && <Done>{note}</Done>}
+      </div>
+    );
+  }
   switch (card.kind) {
     case "saved":
-      return (
-        <div className="rc">
-          <div className="rc-line">
-            <span className="rc-icon">
-              <IconCheck />
-            </span>
-            <span className={`rc-text num${card.undone ? " rc-strike" : ""}`}>{card.journal ? "Saved to" : "Saved:"} {card.label}</span>
-            {card.undone ? (
-              <Done>Undone</Done>
-            ) : (
-              (card.actionId || card.googleEvent) &&
-              on && (
-                <button type="button" className="btn btn-sm" onClick={on.undo}>
-                  Undo
-                </button>
-              )
-            )}
-          </div>
-        </div>
-      );
+      return <ReceiptCard view={view} href={on?.openable ? receiptHref(view, on.openable) : null} onUndo={on?.undo} />;
 
     case "unsure":
       return <UnsureCard card={card} on={on} />;
@@ -85,23 +84,21 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
     // An EOD question, asked by the chat page one at a time.
     case "ask":
       return (
-        <div className={`rc${card.resolved ? " resolved" : ""}`}>
+        <div className="rc">
           <span className="label">
             End of day · {card.step} of {card.of}
           </span>
           <span className="rc-text">{card.text}</span>
-          {card.resolved
-            ? card.resolved !== "answered" && <Done>{card.resolved === "skipped" ? "Skipped" : "Stopped"}</Done>
-            : on?.eodSkip && (
-                <div className="rc-actions">
-                  <button type="button" className="btn btn-sm" onClick={on.eodSkip}>
-                    Skip
-                  </button>
-                  <button type="button" className="btn btn-sm" onClick={on.eodStop}>
-                    Stop
-                  </button>
-                </div>
-              )}
+          {on?.eodSkip && (
+            <div className="rc-actions">
+              <button type="button" className="btn btn-sm" onClick={on.eodSkip}>
+                Skip
+              </button>
+              <button type="button" className="btn btn-sm" onClick={on.eodStop}>
+                Stop
+              </button>
+            </div>
+          )}
         </div>
       );
 
@@ -111,48 +108,40 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
 
     case "warning":
       return (
-        <div className={`rc${card.resolved ? " resolved" : ""}`}>
+        <div className="rc">
           <div className="rc-line">
             {/* A confirmation (title given) asks; a warning flags something that looks off. */}
             <span className={`rc-icon${card.title ? "" : " warn"}`}>{card.title ? <IconQuestion /> : <IconAlert />}</span>
             <span className="rc-title">{card.title ?? <>That doesn&rsquo;t look right, are you sure?</>}</span>
           </div>
           <span className="rc-detail num">{card.detail}</span>
-          {card.resolved ? (
-            <Done>{card.resolved === "saved" ? "Saved" : "Editing"}</Done>
-          ) : (
-            on && (
-              <div className="rc-actions">
-                <button type="button" className="btn btn-primary" onClick={on.save}>
-                  {card.action ?? "Yes, save"}
-                </button>
-                <button type="button" className="btn" onClick={on.edit}>
-                  Edit
-                </button>
-              </div>
-            )
+          {on && (
+            <div className="rc-actions">
+              <button type="button" className="btn btn-primary" onClick={on.save}>
+                {card.action ?? "Yes, save"}
+              </button>
+              <button type="button" className="btn" onClick={on.edit}>
+                Edit
+              </button>
+            </div>
           )}
         </div>
       );
 
     case "confirm":
       return (
-        <div className={`rc${card.resolved ? " resolved" : ""}`}>
+        <div className="rc">
           <span className="label">{card.title}</span>
           <ChangeList changes={card.changes} />
-          {card.resolved ? (
-            <Done>{card.resolved === "confirmed" ? "Confirmed" : "Cancelled"}</Done>
-          ) : (
-            on && (
-              <div className="rc-actions">
-                <button type="button" className="btn btn-primary" onClick={on.confirm}>
-                  Confirm
-                </button>
-                <button type="button" className="btn" onClick={on.cancel}>
-                  Cancel
-                </button>
-              </div>
-            )
+          {on && (
+            <div className="rc-actions">
+              <button type="button" className="btn btn-primary" onClick={on.confirm}>
+                Confirm
+              </button>
+              <button type="button" className="btn" onClick={on.cancel}>
+                Cancel
+              </button>
+            </div>
           )}
         </div>
       );
@@ -162,7 +151,7 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
       const midProtein = Math.round(((card.proteinLow + card.proteinHigh) / 2) * 10) / 10;
       const past = card.date !== logicalToday();
       return (
-        <div className={`rc${card.resolved ? " resolved" : ""}`}>
+        <div className="rc">
           <div className="rc-line">
             <span className="tag tag-outline">Estimate</span>
             <span className="rc-title">{card.name}</span>
@@ -175,22 +164,18 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
           <span className="rc-detail num">
             Confirming logs the midpoint ({fmtNum(midCal)} cal, {grams(midProtein)} g protein).
           </span>
-          {card.resolved ? (
-            <Done>{card.resolved === "cancelled" ? "Cancelled" : card.resolved === "filled" ? "Overridden" : "Confirmed"}</Done>
-          ) : (
-            on && (
-              <div className="rc-actions">
-                <button type="button" className="btn btn-primary" onClick={on.confirm}>
-                  Confirm
-                </button>
-                <button type="button" className="btn" onClick={on.fill}>
-                  Edit
-                </button>
-                <button type="button" className="btn" onClick={on.cancel}>
-                  Cancel
-                </button>
-              </div>
-            )
+          {on && (
+            <div className="rc-actions">
+              <button type="button" className="btn btn-primary" onClick={on.confirm}>
+                Confirm
+              </button>
+              <button type="button" className="btn" onClick={on.fill}>
+                Edit
+              </button>
+              <button type="button" className="btn" onClick={on.cancel}>
+                Cancel
+              </button>
+            </div>
           )}
         </div>
       );
@@ -198,7 +183,7 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
 
     case "missing":
       return (
-        <div className={`rc${card.resolved ? " resolved" : ""}`}>
+        <div className="rc">
           <div className="rc-line">
             <span className="rc-icon warn">
               <IconAlert />
@@ -213,19 +198,15 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
               </span>
             ))}
           </div>
-          {card.resolved ? (
-            <Done>{card.resolved === "filled" ? "Filled in" : "Cancelled"}</Done>
-          ) : (
-            on && (
-              <div className="rc-actions">
-                <button type="button" className="btn btn-primary" onClick={on.fill}>
-                  Fill in
-                </button>
-                <button type="button" className="btn" onClick={on.cancel}>
-                  Cancel
-                </button>
-              </div>
-            )
+          {on && (
+            <div className="rc-actions">
+              <button type="button" className="btn btn-primary" onClick={on.fill}>
+                Fill in
+              </button>
+              <button type="button" className="btn" onClick={on.cancel}>
+                Cancel
+              </button>
+            </div>
           )}
         </div>
       );
@@ -234,7 +215,7 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
       // "Today" while it is; the date once it isn't (Chat history, or food logged to another day).
       const when = card.date === logicalToday() ? "Today" : fmtDay(card.date);
       return (
-        <div className="rc">
+        <div className="rc rc-data">
           <div className="rc-line">
             <span className="rc-text num">
               {when}: {leftText(card.calTarget - card.cal, "cal")}, {leftText(card.proteinTarget - card.protein, "g protein")}
@@ -285,9 +266,9 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
               </button>
             )}
             {on && (
-              <button type="button" className="icon-btn" aria-label="Dismiss" onClick={on.dismiss}>
-                <IconX size={18} />
-              </button>
+                <button type="button" className="icon-btn" aria-label="Dismiss" onClick={on.dismiss}>
+                  <IconX size={18} />
+                </button>
             )}
           </div>
         </div>
@@ -306,55 +287,51 @@ function UnsureCard({ card, on }: { card: Extract<ChatCard, { kind: "unsure" }>;
   const suggested = card.suggested ? on?.tabs.find((t) => t.key === card.suggested) : undefined;
   const optionHit = suggested && card.options.findIndex((o) => o.tab === suggested.key);
   return (
-    <div className={`rc${card.resolved ? " resolved" : ""}`}>
+    <div className="rc">
       <div className="rc-line">
         <span className="rc-icon warn">
           <IconQuestion />
         </span>
         <span className="rc-title">{card.title ?? "Where does this go?"}</span>
       </div>
-      {card.resolved ? (
-        <Done>Picked</Done>
-      ) : (
-        on && (
-          <>
-            {suggested && <span className="rc-detail">You put something like this in {suggested.label} last time.</span>}
-            <div className="rc-chips">
-              {suggested && optionHit === -1 && (
-                <button type="button" className="chip chip-suggested" onClick={() => on.pickTab(suggested.key)}>
-                  <span className="chip-tool">
-                    {suggested.label}
-                    <span className="chip-note">{LAST_TIME}</span>
-                  </span>
-                </button>
-              )}
-              {card.options.map((o, i) => (
-                <OptionChip
-                  key={o.proposalId}
-                  tool={o.tool}
-                  fields={o.fields}
-                  note={suggested && i === optionHit ? LAST_TIME : undefined}
-                  onClick={() => on.choose(i)}
-                />
-              ))}
-            </div>
-            {/* A narrower question (which saved meal?) is answered from its own options. */}
-            {!card.title &&
-              (picking ? (
-                <div className="rc-tabs" role="group" aria-label="Put it in a tab">
-                  {on.tabs.map((t) => (
-                    <button key={t.key} type="button" className="tab-chip" onClick={() => on.pickTab(t.key)}>
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <button type="button" className="btn btn-sm rc-more" onClick={() => setPicking(true)}>
-                  Something else…
-                </button>
-              ))}
-          </>
-        )
+      {on && (
+        <>
+          {suggested && <span className="rc-detail">You put something like this in {suggested.label} last time.</span>}
+          <div className="rc-chips">
+            {suggested && optionHit === -1 && (
+              <button type="button" className="chip chip-suggested" onClick={() => on.pickTab(suggested.key)}>
+                <span className="chip-tool">
+                  {suggested.label}
+                  <span className="chip-note">{LAST_TIME}</span>
+                </span>
+              </button>
+            )}
+            {card.options.map((o, i) => (
+              <OptionChip
+                key={o.proposalId}
+                tool={o.tool}
+                fields={o.fields}
+                note={suggested && i === optionHit ? LAST_TIME : undefined}
+                onClick={() => on.choose(i)}
+              />
+            ))}
+          </div>
+          {/* A narrower question (which saved meal?) is answered from its own options. */}
+          {!card.title &&
+            (picking ? (
+              <div className="rc-tabs" role="group" aria-label="Put it in a tab">
+                {on.tabs.map((t) => (
+                  <button key={t.key} type="button" className="tab-chip" onClick={() => on.pickTab(t.key)}>
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <button type="button" className="btn btn-sm rc-more" onClick={() => setPicking(true)}>
+                Something else…
+              </button>
+            ))}
+        </>
       )}
     </div>
   );
@@ -382,7 +359,7 @@ function EodCard({ card, on }: { card: Extract<ChatCard, { kind: "eod" }>; on?: 
   const entries = card.entries ?? [];
   const nothing = !card.notes.length && !card.spending.length && !answers.length && !entries.length && done.size === 0;
   return (
-    <div className={`rc${card.resolved ? " resolved" : ""}`}>
+    <div className="rc">
       <span className="label">End of day · {fmtDay(card.date)}</span>
       {(card.notes.length > 0 || card.spending.length > 0 || answers.length > 0 || entries.length > 0) && (
         <div className="eod-lines">
@@ -425,7 +402,7 @@ function EodCard({ card, on }: { card: Extract<ChatCard, { kind: "eod" }>; on?: 
               <input
                 type="checkbox"
                 checked={done.has(r.id)}
-                disabled={!!card.resolved || !on}
+                disabled={!on}
                 onChange={() => toggle(r.id)}
               />
               <span className="eod-val">
@@ -441,19 +418,15 @@ function EodCard({ card, on }: { card: Extract<ChatCard, { kind: "eod" }>; on?: 
           {u}
         </span>
       ))}
-      {card.resolved ? (
-        <Done>{card.resolved === "saved" ? "Saved" : "Cancelled"}</Done>
-      ) : (
-        on && (
-          <div className="rc-actions">
-            <button type="button" className="btn btn-primary" disabled={nothing} onClick={() => on.saveEod([...done])}>
-              Save EOD
-            </button>
-            <button type="button" className="btn" onClick={on.cancel}>
-              Cancel
-            </button>
-          </div>
-        )
+      {on && (
+        <div className="rc-actions">
+          <button type="button" className="btn btn-primary" disabled={nothing} onClick={() => on.saveEod([...done])}>
+            Save EOD
+          </button>
+          <button type="button" className="btn" onClick={on.cancel}>
+            Cancel
+          </button>
+        </div>
       )}
     </div>
   );

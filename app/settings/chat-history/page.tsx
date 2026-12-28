@@ -8,6 +8,8 @@ import { ResultCard } from "@/components/ResultCard";
 import { PageSkeleton } from "@/components/Skeleton";
 import { TalosAvatar } from "@/components/TalosAvatar";
 import { EmptyState, ScreenHeader } from "@/components/ui";
+import { receiptOf } from "@/lib/chat/receiptOf";
+import { replyGroups } from "@/lib/chat/replyGroups";
 import { useChatDay, useChatDays } from "@/lib/chatHistory";
 import { fmtDay, fmtDow, logicalToday } from "@/lib/date";
 import { CHAT_TABS } from "@/lib/tabs";
@@ -77,14 +79,27 @@ function Day({ day }: { day: string }) {
                 <span>{m.text}</span>
                 <span className="msg-time num">{m.time}</span>
               </div>
-              {m.cards.map((c, i) => (
-                <div key={i} className={`talos-row${i === 0 ? " first" : ""}`}>
-                  <span className="holo-slot">{i === 0 && <TalosAvatar />}</span>
-                  <div className="msg-app">
-                    <ResultCard card={c} />
+              {/* Grouped as in Chat: receipts together, TALOS's avatar only on a model's reading. */}
+              {replyGroups(m.cards.map((card, i) => ({ card, i })), (x) => x.card).map((g) =>
+                g.type === "receipts" ? (
+                  <div key={g.items[0].i} className="receipt-list">
+                    {g.items.map((x) => (
+                      <ResultCard key={x.i} card={x.card} />
+                    ))}
                   </div>
-                </div>
-              ))}
+                ) : receiptOf(g.item.card).source === "model" ? (
+                  <div key={g.item.i} className={`talos-row${g.talos ? " first" : ""}`}>
+                    <span className="holo-slot">{g.talos && <TalosAvatar />}</span>
+                    <div className="msg-app">
+                      <ResultCard card={g.item.card} />
+                    </div>
+                  </div>
+                ) : (
+                  <div key={g.item.i} className="msg-app">
+                    <ResultCard card={g.item.card} />
+                  </div>
+                ),
+              )}
             </div>
           ))}
         </div>

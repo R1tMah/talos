@@ -378,15 +378,15 @@ describe("estimate confirmation card UI (ResultCard)", () => {
     expect(html).toContain(">Cancel<");
   });
 
-  it("renders Confirmed, Overridden, or Cancelled status without buttons once resolved", () => {
-    const confirmed = renderToStaticMarkup(createElement(ResultCard, { card: { ...card, resolved: "confirmed" }, on: handlers }));
-    expect(confirmed).toContain("Confirmed");
-    expect(confirmed).not.toContain(">Confirm<");
-    const overridden = renderToStaticMarkup(createElement(ResultCard, { card: { ...card, resolved: "filled" }, on: handlers }));
-    expect(overridden).toContain("Overridden");
-    expect(overridden).not.toContain(">Edit<");
+  it("collapses to its name once resolved: no buttons, no second \"saved\" (the receipt under it says that), and a cancel says nothing was saved", () => {
+    for (const resolved of ["confirmed", "filled"] as const) {
+      const html = renderToStaticMarkup(createElement(ResultCard, { card: { ...card, resolved }, on: handlers }));
+      expect(html).toContain("rc-closed");
+      expect(html).toContain(card.name);
+      expect(html).not.toMatch(/>Confirm<|>Edit<|Confirmed|Overridden|Saved/);
+    }
     const cancelled = renderToStaticMarkup(createElement(ResultCard, { card: { ...card, resolved: "cancelled" }, on: handlers }));
-    expect(cancelled).toContain("Cancelled");
+    expect(cancelled).toContain("Cancelled. Nothing was saved.");
     expect(cancelled).not.toContain(">Cancel<");
   });
 });

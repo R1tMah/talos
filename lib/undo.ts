@@ -30,6 +30,7 @@ export interface ToastMsg {
 
 const TOAST = "talos:toast";
 const CHANGED = "talos:data-changed";
+const REVERTED = "talos:action-reverted";
 
 export function showToast(t: ToastMsg) {
   window.dispatchEvent(new CustomEvent<ToastMsg>(TOAST, { detail: t }));
@@ -50,6 +51,16 @@ export function useDataChanged(reload: () => void) {
     window.addEventListener(CHANGED, reload);
     return () => window.removeEventListener(CHANGED, reload);
   }, [reload]);
+}
+
+/**
+ * After any Undo or Redo, wherever it was tapped (Chat's card, a toast, another screen): which
+ * original action it was, and whether that is now undone. Chat keeps its receipts in step.
+ */
+export function onActionReverted(cb: (e: { actionId: string; undone: boolean }) => void) {
+  const h = (e: Event) => cb((e as CustomEvent<{ actionId: string; undone: boolean }>).detail);
+  window.addEventListener(REVERTED, h);
+  return () => window.removeEventListener(REVERTED, h);
 }
 
 export type UndoResult =
@@ -99,6 +110,8 @@ export async function undo(actionId?: string | null): Promise<UndoResult> {
   const what = describeAction(out.action);
   // Undoing a set also stops the rest countdown it started.
   if (out.action.table_name === "sets" && out.kind !== "redo") cancelRest();
+  // `action` is the original either way (undo_action describes a redo by what it reverts).
+  window.dispatchEvent(new CustomEvent(REVERTED, { detail: { actionId: out.action.id, undone: out.kind !== "redo" } }));
   return finish({ status: "done", text: out.kind === "redo" ? `Redid: ${what}` : `Undid: ${what}`, redoId: out.redo_id ?? null });
 }
 

@@ -2049,6 +2049,118 @@ select.input {
   color: var(--text-3);
 }
 
+/* ---- Chat receipts (components/ReceiptCard.tsx) ----
+   A saved write reads as a record, not a reply: small check and title, the value, then the
+   date with View entry and Undo. Several in one reply share one box, divided. Long values
+   wrap; the actions drop under the detail when they don't fit. */
+.receipt-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  animation: rc-in 180ms var(--ease);
+}
+
+.receipt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--s-2) var(--s-3);
+}
+
+.receipt + .receipt {
+  border-top: 1px solid var(--border);
+}
+
+.receipt-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.receipt-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.receipt.undone .receipt-icon {
+  color: var(--text-3);
+  background: var(--surface-3);
+}
+
+.receipt-title {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.receipt-value {
+  font-size: var(--t-md);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.receipt-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--s-3);
+  row-gap: 2px;
+}
+
+.receipt-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--t-sm);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.receipt-actions {
+  display: flex;
+  gap: var(--s-1);
+  margin-left: auto;
+}
+
+.receipt-actions .btn {
+  color: var(--accent);
+}
+
+.receipt-done {
+  margin-left: auto;
+  font-size: var(--t-sm);
+  color: var(--text-3);
+}
+
+/* Read-only data from the database (what's left today, the week): a quiet panel, no icon. */
+.rc.rc-data {
+  background: var(--surface-2);
+  border-color: transparent;
+}
+
+/* A question once answered: just its title, and what happened only when nothing was saved. */
+.rc.rc-closed {
+  gap: 2px;
+  padding: var(--s-2) var(--s-3);
+  background: transparent;
+}
+
+.rc-closed-title {
+  font-size: var(--t-sm);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
 .changes {
   display: grid;
   gap: var(--s-2);
@@ -2150,6 +2262,10 @@ select.input {
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
+}
+
+.chat.chat-under-fab {
+  padding-top: calc(var(--safe-t) + var(--s-2) + var(--tap));
 }
 
 html.kb-open .chat {

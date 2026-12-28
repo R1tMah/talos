@@ -20,7 +20,9 @@ import { ResultCard, type CardHandlers } from "@/components/ResultCard";
 import { TalosAvatar } from "@/components/TalosAvatar";
 import type { ChatCard, ChatResponse, ConfirmResponse } from "@/lib/agent/cards";
 import { logicalToday, uid } from "@/lib/date";
-import { dataChanged, showToast, undo, undoCalendarEvent } from "@/lib/undo";
+import { dataChanged, onActionReverted, showToast, undo, undoCalendarEvent } from "@/lib/undo";
+import { receiptOf } from "@/lib/chat/receiptOf";
+import { replyGroups } from "@/lib/chat/replyGroups";
 import { useDictation } from "@/lib/useDictation";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { CHAT_TABS, tabFromReply, type ChatTab } from "@/lib/tabs";
@@ -169,14 +171,23 @@ export default function ChatPage() {
   const append = (...m: Msg[]) => setMsgs((xs) => [...xs, ...m]);
   const reply = (card: ChatCard): Msg => ({ id: uid(), role: "app", card, ts: Date.now() });
 
-  // Talos "speaks" (one flash) on the first card of each new reply.
+  // Talos "speaks" (one flash) on the card that carries his avatar, when a reply has one.
   const [speaking, setSpeaking] = useState<string | null>(null);
   const speak = (replies: Msg[], after?: string) => {
     if (after) chatStore.resolve(after, replies);
     else append(...replies);
-    setSpeaking(replies[0]?.id ?? null);
+    setSpeaking(replies.find((r) => r.role === "app" && receiptOf(r.card).source === "model")?.id ?? null);
     setTimeout(() => setSpeaking(null), 900);
   };
+
+  // An Undo or Redo from anywhere (the toast's Redo included) keeps the receipts saying what's true.
+  useEffect(
+    () =>
+      onActionReverted(({ actionId, undone }) =>
+        setMsgs((xs) => xs.map((m) => (m.role === "app" && m.card.kind === "saved" && m.card.actionId === actionId ? { ...m, card: { ...m.card, undone } } : m))),
+      ),
+    [setMsgs],
+  );
   const setCard = (id: string, fn: (c: ChatCard) => ChatCard) =>
     setMsgs((xs) => xs.map((m) => (m.id === id && m.role === "app" ? { ...m, card: fn(m.card) } : m)));
 
@@ -336,8 +347,17 @@ export default function ChatPage() {
     return null;
   };
 
+  // Whether another card of the same reply saved something: then Retry would send it all again.
+  const replySaved = (id: string) => {
+    const i = msgs.findIndex((x) => x.id === id);
+    const saved = (j: number) => msgs[j]?.role === "app" && (msgs[j] as Extract<Msg, { role: "app" }>).card.kind === "saved";
+    for (let j = i - 1; j >= 0 && msgs[j].role === "app"; j--) if (saved(j)) return true;
+    for (let j = i + 1; j < msgs.length && msgs[j].role === "app"; j++) if (saved(j)) return true;
+    return false;
+  };
+
   const handlers = (m: Extract<Msg, { role: "app" }>): CardHandlers => {
-    const p = m.card.kind === "failed" ? promptFor(m.id) : null;
+    const p = m.card.kind === "failed" && !replySaved(m.id) ? promptFor(m.id) : null;
     return {
       retry: p
         ? () => {
@@ -398,15 +418,26 @@ export default function ChatPage() {
       fill: () => setFillFor(m.id),
       dismiss: () => setMsgs((xs) => xs.filter((x) => x.id !== m.id)),
       openPlus,
+      openable: enabledTrackers,
     };
   };
+
+  // Each of your messages, then the reply's cards together.
+  const runs: (Extract<Msg, { role: "user" }> | Extract<Msg, { role: "app" }>[])[] = [];
+  for (const m of msgs) {
+    const last = runs[runs.length - 1];
+    if (m.role === "user") runs.push(m);
+    else if (Array.isArray(last)) last.push(m);
+    else runs.push([m]);
+  }
 
   const fillMsg = msgs.find((m) => m.id === fillFor);
   const fillCard = fillMsg?.role === "app" && (fillMsg.card.kind === "missing" || fillMsg.card.kind === "estimate") ? fillMsg.card : null;
 
+  const eodShown = eodButtonShown({ owner, eodTime, interviewing: !!eod, aiOff });
   return (
     <>
-      {eodButtonShown({ owner, eodTime, interviewing: !!eod, aiOff }) && (
+      {eodShown && (
         <button
           type="button"
           className="btn btn-sm btn-primary eod-fab"
@@ -419,7 +450,8 @@ export default function ChatPage() {
           EOD
         </button>
       )}
-      <main className="chat">
+      {/* The EOD button is fixed at the top right: the transcript starts below it, so it never covers your first message. */}
+      <main className={`chat${eodShown ? " chat-under-fab" : ""}`}>
         {msgs.length === 0 && !busy && (
           emptyReady && empty ? (
             <ChatEmptyState heading={empty.heading} subtext={empty.subtext} pills={emptyData.ready ? empty.pills : []} onPick={prefill} />
@@ -429,25 +461,36 @@ export default function ChatPage() {
             </div>
           )
         )}
-        {msgs.map((m, i) => {
-          if (m.role === "user") {
+        {runs.map((run) => {
+          if (!Array.isArray(run)) {
             return (
-              <div key={m.id} className="msg-user">
-                {m.tab && <span className="msg-tab">{tabName(m.tab)}</span>}
-                <span>{m.text}</span>
+              <div key={run.id} className="msg-user">
+                {run.tab && <span className="msg-tab">{tabName(run.tab)}</span>}
+                <span>{run.text}</span>
               </div>
             );
           }
-          // One avatar per reply: on its first card, a spacer beside the rest.
-          const first = msgs[i - 1]?.role !== "app";
-          return (
-            <div key={m.id} className={`talos-row${first ? " first" : ""}`}>
-              <span className="holo-slot">{first && <TalosAvatar state={speaking === m.id ? "speaking" : "idle"} />}</span>
-              <div className="msg-app">
-                {first && <span className="talos-name">TALOS</span>}
-                <ResultCard card={m.card} on={handlers(m)} />
+          // Saved receipts as one tight list; TALOS's avatar and name only on a model's reading.
+          return replyGroups(run, (m) => m.card).map((g) =>
+            g.type === "receipts" ? (
+              <div key={g.items[0].id} className="receipt-list">
+                {g.items.map((m) => (
+                  <ResultCard key={m.id} card={m.card} on={handlers(m)} />
+                ))}
               </div>
-            </div>
+            ) : receiptOf(g.item.card).source === "model" ? (
+              <div key={g.item.id} className={`talos-row${g.talos ? " first" : ""}`}>
+                <span className="holo-slot">{g.talos && <TalosAvatar state={speaking === g.item.id ? "speaking" : "idle"} />}</span>
+                <div className="msg-app">
+                  {g.talos && <span className="talos-name">TALOS</span>}
+                  <ResultCard card={g.item.card} on={handlers(g.item)} />
+                </div>
+              </div>
+            ) : (
+              <div key={g.item.id} className="msg-app">
+                <ResultCard card={g.item.card} on={handlers(g.item)} />
+              </div>
+            ),
           );
         })}
         {busy && (

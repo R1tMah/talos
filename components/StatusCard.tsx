@@ -24,7 +24,7 @@ export function StatusCard({ card }: { card: Extract<ChatCard, { kind: "today_st
     const title = card.date === logicalToday() ? `Today · ${fmtDay(card.date)}` : fmtDay(card.date);
     const targetText = card.targets ? `${fmtNum(Math.round(card.targets.calories))} cal · ${d1(card.targets.protein)} g protein` : null;
     return (
-      <div className="rc">
+      <div className="rc rc-data">
         <span className="label">{title}</span>
         <div className="status-rows">
           {card.nutrition !== undefined && (
@@ -69,7 +69,7 @@ export function StatusCard({ card }: { card: Extract<ChatCard, { kind: "today_st
   if (card.recruiting?.callbacks) recruitingParts.push(plural(card.recruiting.callbacks, "callback"));
 
   return (
-    <div className="rc">
+    <div className="rc rc-data">
       <span className="label">
         Week · {fmtDay(card.from)} – {fmtDay(card.to)}
       </span>

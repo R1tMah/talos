@@ -82,7 +82,8 @@ describe("receiptOf: every card kind maps to one state", () => {
 
   it("a journal receipt names the journal and the day, never the words", () => {
     const v = receiptOf(journal);
-    expect(v).toMatchObject({ title: "Journal entry saved", value: "Personal journal", detail: "Dec 27", journalKey: "personal" });
+    expect(v).toMatchObject({ title: "Journal entry saved", value: "Personal journal", date: "2026-12-27", journalKey: "personal" });
+    expect(v.detail).toBeUndefined();
     expect(JSON.stringify(v)).not.toMatch(/body|text/i);
   });
 
@@ -140,6 +141,14 @@ describe("rendering", () => {
     expect(html).toContain(">View entry<");
     expect(html).toContain(">Undo<");
     expect(html).not.toMatch(/TALOS|Saved:|holo/);
+  });
+
+  it("the day sits once, in the heading's corner; the detail line drops it, older views included", () => {
+    expect(receiptOf(weight).detail).toBeUndefined();
+    expect(receiptOf(estimate).detail).toBe("~380 cal (320–440) · ~18 g protein (14–22)");
+    const html = renderToStaticMarkup(createElement(ResultCard, { card: estimate }));
+    expect(html).toMatch(/class="receipt-head".*class="receipt-date num">Dec 27</s);
+    expect(html.match(/Dec 27/g)).toHaveLength(1);
   });
 
   it("an estimate is marked as one; an exact entry isn't", () => {
@@ -205,7 +214,7 @@ describe("tools set their receipts from the stored row", () => {
     );
     expect(card).toMatchObject({
       kind: "saved", actionId: "act-app", tab: "applications",
-      view: { title: "Application saved", value: "Acme Rockets — Platform Engineer", detail: "Applied · Dec 27", recordId: "job-7" },
+      view: { title: "Application saved", value: "Acme Rockets — Platform Engineer", detail: "Applied", date: "2026-12-27", recordId: "job-7" },
     });
   });
 

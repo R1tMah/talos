@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReceiptView } from "@/lib/chat/ReceiptView";
+import { fmtDay } from "@/lib/date";
 import { IconCheck } from "./Icons";
 
 /**
@@ -18,6 +19,7 @@ export function ReceiptCard({ view, href, onUndo, anchorId }: { view: ReceiptVie
         </span>
         <span className="receipt-title">{view.title}</span>
         {view.estimate && <span className="tag tag-outline">Estimate</span>}
+        {view.date && <span className={`receipt-date num${undone ? " rc-strike" : ""}`}>{fmtDay(view.date)}</span>}
       </div>
       {view.value && <span className={`receipt-value num${undone ? " rc-strike" : ""}`}>{view.value}</span>}
       {(view.detail || undone || href || undo) && (

@@ -362,7 +362,7 @@ const foodView = (row: Record<string, unknown>, date: unknown, macros: string): 
 });
 const itemMacros = (row: Record<string, unknown>) => `${g(row.amount)} ${row.unit} · ${row.calories} cal · ${g(row.protein_g)} g protein`;
 const applicationView = (row: Record<string, unknown>): SavedView => ({
-  title: "Application saved", value: `${row.company} — ${row.position}`, detail: `${row.status} · ${fmtDay(String(row.applied_date))}`,
+  title: "Application saved", value: `${row.company} — ${row.position}`, detail: String(row.status), date: String(row.applied_date),
   ...(row.id != null ? { recordId: String(row.id) } : {}),
 });
 
@@ -2219,7 +2219,7 @@ const applyApplicationUpdate: ToolDef = {
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     return {
       status: "saved", label: `${out.row.company} application: ${out.row.status}`, actionId: out.action_id ?? null,
-      view: { ...applicationView(out.row), title: "Application updated", detail: `Status: ${out.row.status}` },
+      view: { title: "Application updated", value: `${out.row.company} — ${out.row.position}`, detail: `Status: ${out.row.status}`, ...(out.row.id != null ? { recordId: String(out.row.id) } : {}) },
     };
   },
 };

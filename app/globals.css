@@ -2108,6 +2108,13 @@ select.input {
   color: var(--text-3);
 }
 
+.receipt-date {
+  margin-left: auto;
+  flex: none;
+  font-size: var(--t-sm);
+  color: var(--text-2);
+}
+
 .receipt-value {
   font-size: var(--t-md);
   color: var(--text);

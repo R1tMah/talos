@@ -18,12 +18,16 @@ export function receiptOf(card: ChatCard): ReceiptView {
         value: v?.value ?? j?.destination?.label ?? card.label,
         canUndo: !card.undone && !!(card.actionId || card.googleEvent),
       };
-      const detail = v?.detail ?? (j ? fmtDay(j.date) : undefined);
+      const date = v?.date ?? j?.date;
+      if (date) view.date = date;
+      // The day sits in the corner, so the detail drops it (views saved before that still carry it).
+      const day = date ? fmtDay(date) : undefined;
+      let detail = v?.detail;
+      if (day && detail === day) detail = undefined;
+      else if (day && detail?.endsWith(` · ${day}`)) detail = detail.slice(0, -` · ${day}`.length);
       if (detail) view.detail = detail;
       if (v?.estimate) view.estimate = true;
       if (card.tab) view.tab = card.tab;
-      const date = v?.date ?? j?.date;
-      if (date) view.date = date;
       if (v?.recordId) view.recordId = v.recordId;
       if (j?.destination) view.journalKey = j.destination.key;
       return view;

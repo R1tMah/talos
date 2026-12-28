@@ -1,8 +1,9 @@
 // Private journals: Chat doesn't keep journal words. For an account with the mode on, a Chat
-// "journal:" message, a custom-journal-prefix message, end-of-day journal answers (interview and
-// one-shot) and a journal reading waiting on a tap leave only PRIVATE_ENTRY in message_log, its
-// cards, follow-ups and proposals, while the rest of a mixed message stays as typed. With the mode
-// off, everything is kept as before.
+// "journal:" message and its "Which journal?" Save, a custom-journal-prefix message, end-of-day
+// journal answers (interview and one-shot) and a journal reading waiting on a tap leave only
+// PRIVATE_ENTRY in message_log, its cards, follow-ups and proposals, while the rest of a mixed
+// message stays as typed. With the mode off, Chat's journal messages keep JOURNAL_ENTRY instead of
+// the words (11A-05); end of day, the owner's alone, still keeps them as typed.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { b64 } from "@/lib/privateJournals/b64";
@@ -111,7 +112,10 @@ const ONE_SHOT = { work_journal: "shipped the parser", personal_journal: null, c
 
 /** Every Chat path that can carry journal words, start to finish. */
 async function sendAll() {
-  await chat(post({ text: "journal: shipped the parser", clientMsgId: "c-journal" }));
+  // A bare "journal:" asks which journal; Save sends the message again with the one picked.
+  const asked = await cards(await chat(post({ text: "journal: shipped the parser", clientMsgId: "c-journal" })));
+  expect(asked[0]).toMatchObject({ kind: "journal_pick", receipt: { status: "needs_category" } });
+  await chat(post({ text: "journal: shipped the parser", clientMsgId: "c-journal:journal:0", journal: "personal", journalDate: (asked[0].receipt as Row).date }));
   await chat(post({ text: "Dreams: flying over the lake again", clientMsgId: "c-custom" }));
   await chat(post({ text: "called mom, felt calm", clientMsgId: "c-chip", tab: "personal" }));
   const interview = await cards(await eod(post({
@@ -152,21 +156,23 @@ describe("Chat history with private journals on", () => {
     await sendAll();
     const log = Object.fromEntries(s.tables.message_log.map((m) => [m.client_msg_id, m]));
     expect(log["c-journal"].text).toBe("journal: Private journal entry");
+    expect(log["c-journal:journal:0"].text).toBe("journal: Private journal entry");
     expect(log["c-custom"].text).toBe("Dreams: Private journal entry");
     expect(log["c-chip"].text).toBe("Private journal entry");
-    expect(log["c-journal"].response).toEqual({ cards: [{ kind: "saved", label: "Work journal: Private journal entry", actionId: expect.any(String) }] });
-    expect(log["c-custom"].response).toMatchObject({ cards: [{ label: "Dreams: Private journal entry" }] });
+    expect(log["c-journal"].response).toMatchObject({ cards: [{ kind: "journal_pick" }] });
+    expect(log["c-journal:journal:0"].response).toMatchObject({ cards: [{ kind: "saved", label: "Personal journal, Dec 26", actionId: expect.any(String) }] });
+    expect(log["c-custom"].response).toMatchObject({ cards: [{ label: "Dreams, Dec 26" }] });
     expect(log["e-interview"].text).toBe("EOD\nWork journal: Private journal entry\nPersonal journal: Private journal entry\nContent idea: a video about routers");
     expect(log["e-oneshot"].text).toBe("EOD: Private journal entry, a video about lighthouse keepers, $12 lunch");
     const followups = s.tables.message_followups.flatMap((f) => (f.cards as Row[]).map((c) => c.label));
-    expect(followups).toEqual(expect.arrayContaining(["Work journal: Private journal entry", "Personal journal: Private journal entry", "Content idea: a video about routers"]));
+    expect(followups).toEqual(expect.arrayContaining([expect.stringMatching(/^Work journal, \w{3} \d+$/), expect.stringMatching(/^Personal journal, \w{3} \d+$/), "Content idea: a video about routers"]));
   });
 
   it("a journal reading waiting on a tap (as Chat stores it) is sealed, and its card says the placeholder once tapped", async () => {
     const id = await proposer(s.db as never, "m-tap", (t, r) => sealProposal(s.db as never, t, r))("add_note", { kind: "personal", date: "2026-12-26", body: "called mom, felt calm" }, true);
     expect(JSON.stringify(s.tables.pending_proposals)).not.toMatch(WORDS);
     const out = await cards(await confirm(post({ proposalId: id })));
-    expect(out).toEqual([{ kind: "saved", label: "Personal journal: Private journal entry", actionId: expect.any(String) }]);
+    expect(out).toMatchObject([{ kind: "saved", label: "Personal journal, Dec 26", actionId: expect.any(String) }]);
     expect(String(savedBodies(s)[0])).toMatch(/^talos-private:v1:sealed:/);
   });
 
@@ -186,18 +192,50 @@ describe("Chat history with private journals off", () => {
     state.extract.mockReset();
   });
 
-  it("keeps every message, card and proposal as typed", async () => {
+  it("keeps Chat's journal words out of history too, and the rest as typed", async () => {
     await sendAll();
     const log = Object.fromEntries(s.tables.message_log.map((m) => [m.client_msg_id, m]));
-    expect(log["c-journal"].text).toBe("journal: shipped the parser");
-    expect(log["c-custom"].text).toBe("Dreams: flying over the lake again");
-    expect(log["c-chip"].text).toBe("called mom, felt calm");
-    expect(log["c-journal"].response).toMatchObject({ cards: [{ label: "Work journal: shipped the parser" }] });
+    expect(log["c-journal"].text).toBe("journal: Journal entry");
+    expect(log["c-journal:journal:0"].text).toBe("journal: Journal entry");
+    expect(log["c-custom"].text).toBe("Dreams: Journal entry");
+    expect(log["c-chip"].text).toBe("Journal entry");
+    expect(log["c-journal:journal:0"].response).toMatchObject({ cards: [{ label: "Personal journal, Dec 26" }] });
+    expect(JSON.stringify([log["c-journal"], log["c-journal:journal:0"], log["c-custom"], log["c-chip"]])).not.toMatch(WORDS);
     expect(log["e-interview"].text).toBe("EOD\nWork journal: shipped the parser\nPersonal journal: called mom, felt calm\nContent idea: a video about routers");
     expect(log["e-oneshot"].text).toBe("EOD: shipped the parser, a video about lighthouse keepers, $12 lunch");
     expect(JSON.stringify(s.tables.pending_proposals)).toContain("shipped the parser");
     expect(savedBodies(s)).toEqual(expect.arrayContaining(["shipped the parser", "flying over the lake again", "called mom, felt calm"]));
     const followups = s.tables.message_followups.flatMap((f) => (f.cards as Row[]).map((c) => c.label));
-    expect(followups).toEqual(expect.arrayContaining(["Work journal: shipped the parser", "Personal journal: called mom, felt calm"]));
+    expect(followups).toEqual(expect.arrayContaining([expect.stringMatching(/^Work journal, \w{3} \d+$/), expect.stringMatching(/^Personal journal, \w{3} \d+$/)]));
+  });
+});
+
+describe("Which journal? Save, through /api/chat", () => {
+  const TEXT = "journal: synthetic first line\nsecond line\n\n  third";
+  beforeEach(() => {
+    state.extract.mockReset();
+  });
+
+  it("asks without a proposal, then saves the exact bytes once however often Save is resent", async () => {
+    const s = store(null);
+    state.db = s.db;
+    const asked = await cards(await chat(post({ text: TEXT, clientMsgId: "m1" })));
+    expect(asked[0]).toMatchObject({ kind: "journal_pick" });
+    expect(s.tables.pending_proposals).toEqual([]);
+    expect(s.rpcs.filter((r) => r.fn === "add_note")).toEqual([]);
+    const save = { text: TEXT, clientMsgId: "m1:journal:0", journal: "uncategorized", journalDate: (asked[0].receipt as Row).date };
+    const first = await cards(await chat(post(save)));
+    const again = await cards(await chat(post(save)));
+    expect(again).toEqual(first);
+    const writes = s.rpcs.filter((r) => r.fn === "add_note");
+    expect(writes).toHaveLength(1);
+    expect(writes[0].args).toMatchObject({ p_kind: "uncategorized", p_body: "synthetic first line\nsecond line\n\n  third" });
+    expect(first[0]).toMatchObject({ kind: "saved", label: "Uncategorized, Dec 26" });
+  });
+
+  it("refuses a destination that isn't a string", async () => {
+    state.db = store(null).db;
+    const res = await chat(post({ text: TEXT, clientMsgId: "m2", journal: 7 }));
+    expect(res.status).toBe(400);
   });
 });

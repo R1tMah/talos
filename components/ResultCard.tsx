@@ -5,6 +5,7 @@ import { CHAT_TABS, type ChatTab } from "@/lib/tabs";
 import { fmtDay, fmtNum, logicalToday } from "@/lib/date";
 import { ChangeList } from "./ChangeList";
 import { IconAlert, IconCheck, IconQuestion, IconX } from "./Icons";
+import { JournalPickCard } from "./JournalPickCard";
 import { OptionChip } from "./OptionChip";
 import { StatusCard } from "./StatusCard";
 
@@ -28,6 +29,10 @@ export interface CardHandlers {
   /** Save EOD, with the ids of the reminders ticked on the card. */
   saveEod: (doneReminderIds: string[]) => void;
   dismiss: () => void;
+  /** "Which journal?" answered: the message is sent again with that destination. Absent when it can't be. */
+  pickJournal?: (key: string) => void;
+  /** A request is in flight: the journal card's buttons wait. */
+  busy?: boolean;
   /** Quick log's redirect: the + sheet, opened on `tab`'s form when given. */
   openPlus?: (tab?: ChatTab) => void;
 }
@@ -56,7 +61,7 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
             <span className="rc-icon">
               <IconCheck />
             </span>
-            <span className={`rc-text num${card.undone ? " rc-strike" : ""}`}>Saved: {card.label}</span>
+            <span className={`rc-text num${card.undone ? " rc-strike" : ""}`}>{card.journal ? "Saved to" : "Saved:"} {card.label}</span>
             {card.undone ? (
               <Done>Undone</Done>
             ) : (
@@ -73,6 +78,9 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
 
     case "unsure":
       return <UnsureCard card={card} on={on} />;
+
+    case "journal_pick":
+      return <JournalPickCard card={card} onSave={on?.pickJournal} onCancel={on?.cancel} busy={on?.busy} />;
 
     // An EOD question, asked by the chat page one at a time.
     case "ask":

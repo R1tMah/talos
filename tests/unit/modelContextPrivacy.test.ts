@@ -82,7 +82,7 @@ const privateTables = () => ({
 beforeEach(() => model.reset());
 
 describe("the prompts recruiting paths build carry no journal or Season text", () => {
-  it("chat: the context loadCtx gives callModel holds custom journal names, never entries or Seasons", async () => {
+  it("chat: the context loadCtx gives callModel holds no journal names (11A), entries or Seasons", async () => {
     const { db } = fakeDb({
       tables: {
         ...privateTables(),
@@ -97,7 +97,7 @@ describe("the prompts recruiting paths build carry no journal or Season text", (
     await callModel(loaded!.ctx);
     const sent = JSON.stringify(model.requests);
     expect(model.requests).toHaveLength(1);
-    expect(sent).toContain("Dreams");
+    expect(sent).not.toContain("Dreams");
     expect(sent).toContain("Applied to Acme");
     expect(sent).not.toContain(MARK);
   });

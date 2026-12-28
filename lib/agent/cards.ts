@@ -7,6 +7,7 @@
 import type { EodEntry, EodNote, EodQa, EodReminder, EodSpend } from "@/lib/eod";
 import type { Change } from "@/lib/types";
 import type { ChatTab } from "@/lib/tabs";
+import type { JournalReceipt } from "./JournalReceipt";
 
 export interface CardOption {
   tool: string; // display name, e.g. "Saved meal"
@@ -24,7 +25,11 @@ export interface MissingField {
 }
 
 export type ChatCard =
-  | { kind: "saved"; label: string; actionId: string | null; googleEvent?: { calendarId: string; eventId: string }; undone?: boolean }
+  // `journal`: a journal entry's receipt; the card then reads "Saved to <label>".
+  | { kind: "saved"; label: string; actionId: string | null; googleEvent?: { calendarId: string; eventId: string }; undone?: boolean; journal?: JournalReceipt }
+  // "Which journal?": the message named no journal this account has. Nothing is written, and the
+  // server keeps no copy of the words: Save sends the message again with the destination picked.
+  | { kind: "journal_pick"; receipt: JournalReceipt; options: { key: string; label: string }[]; attempt?: number; resolved?: "saved" | "cancelled" }
   // `suggested`: the tab the owner chose for a message like this before (lib/agent/learned.ts).
   | { kind: "unsure"; options: CardOption[]; title?: string; suggested?: string; resolved?: "picked" }
   // Also used for "ask first" confirmations (a calendar event): then `title` and `action` replace the warning wording.

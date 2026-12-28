@@ -427,7 +427,7 @@ describe("10. Notes", () => {
   });
 
   it("#88 a journal entry saves verbatim", async () => {
-    const r = await send("journal: shipped the undo feature, lowkey proud");
+    const r = await send("work journal: shipped the undo feature, lowkey proud", { ctx: { owner: true } });
     expect(r.writes()[0].args).toMatchObject({ p_kind: "journal", p_body: "shipped the undo feature, lowkey proud" });
   });
 

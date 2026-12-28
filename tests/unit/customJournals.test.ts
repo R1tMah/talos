@@ -66,7 +66,8 @@ import { writeJournalEntryTool } from "@/lib/connector/customJournals";
 import { addJournalEntryTool } from "@/lib/connector/journal";
 import { toolsFor } from "@/lib/connector/toolsFor";
 import { undoLastTool } from "@/lib/connector/undo";
-import { matchCustomJournalPrefix, RESERVED_JOURNAL_NAMES, validateJournalName, type CustomJournal } from "@/lib/journals";
+import { RESERVED_JOURNAL_NAMES, validateJournalName, type CustomJournal } from "@/lib/journals";
+import { journalLabel } from "@/lib/agent/journalLabel";
 import { journalsApi } from "@/lib/journalsData";
 import { OWNER_ID } from "@/lib/ownerId";
 import { ARCHIVABLE, CHAT_TABS, ONCE_IN_A_WHILE } from "@/lib/tabs";
@@ -159,9 +160,8 @@ describe("chat prefix routing, no-AI mode, and model add_note", () => {
   beforeEach(() => model.reset());
 
   it("matches longest custom journal prefix first and preserves verbatim body", () => {
-    const m = matchCustomJournalPrefix("Book notes:   chapter 4\n  great quote  ", CUSTOMS);
-    expect(m).toEqual({ journal: CUSTOMS[2], body: "chapter 4\n  great quote  " });
-    expect(matchCustomJournalPrefix("Book: chapter 1", CUSTOMS)?.journal.id).toBe(CUSTOMS[1].id);
+    expect(journalLabel("Book notes:   chapter 4\n  great quote  ", CUSTOMS)).toEqual({ custom: "Book notes", body: "chapter 4\n  great quote  " });
+    expect(journalLabel("Book: chapter 1", CUSTOMS)?.custom).toBe("Book");
   });
 
   it("logs custom journal prefix messages with no model call", async () => {
@@ -181,7 +181,7 @@ describe("chat prefix routing, no-AI mode, and model add_note", () => {
         p_body: "slept well\n  coffee outside  ",
       },
     });
-    expect(res.cards[0]).toMatchObject({ kind: "saved", label: "Gratitude: slept well\n  coffee outside  " });
+    expect(res.cards[0]).toMatchObject({ kind: "saved", label: "Gratitude, Oct 11", journal: { destination: { key: CUSTOMS[0].id, label: "Gratitude" } } });
   });
 
   it("logs custom journal prefix messages in no-AI mode (Quick log) with no model call", async () => {
@@ -195,7 +195,7 @@ describe("chat prefix routing, no-AI mode, and model add_note", () => {
     );
     expect(res.route).toBe("rule");
     expect(model.requests).toHaveLength(0);
-    expect(res.cards[0]).toMatchObject({ kind: "saved", label: "Book notes: Designing Data-Intensive Applications" });
+    expect(res.cards[0]).toMatchObject({ kind: "saved", label: "Book notes, Oct 11" });
     expect(f.writes()[0]).toMatchObject({
       fn: "add_note",
       args: { p_kind: "custom", p_journal_id: CUSTOMS[2].id, p_body: "Designing Data-Intensive Applications" },
@@ -223,23 +223,10 @@ describe("chat prefix routing, no-AI mode, and model add_note", () => {
     expect(res.cards[0]).toMatchObject({ kind: "failed", detail: "The note is empty." });
   });
 
-  it("keeps built-in prefixes and preRoute unchanged", () => {
-    const f = fakeDb();
-    expect(preRoute(ctxFor("personal: called mom", f.db, { customJournals: CUSTOMS }))?.[0]).toMatchObject({
-      name: "add_note",
-      input: { kind: "personal" },
-    });
-    expect(preRoute(ctxFor("work journal: fixed bug", f.db, { customJournals: CUSTOMS }))?.[0]).toMatchObject({
-      name: "add_note",
-      input: { kind: "journal" },
-    });
-  });
-
-  it("injects custom journal names into add_note schema and handles model calls naming a custom journal", async () => {
-    const tools = withOwnerLists(MODEL_TOOLS, { customJournals: CUSTOMS });
+  it("a model call naming a custom journal saves nothing, and the model never sees journal names", async () => {
+    const tools = withOwnerLists(MODEL_TOOLS, {});
     const addNoteTool = tools.find((t) => t.name === "add_note")!;
-    const kindProp = (addNoteTool.input_schema.properties as Record<string, { enum: string[] }>).kind;
-    expect(kindProp.enum).toEqual(["content", "journal", "personal", "talos", "Gratitude", "Book", "Book notes"]);
+    expect((addNoteTool.input_schema.properties as Record<string, { enum: string[] }>).kind.enum).toEqual(["content", "talos"]);
 
     model.toolCalls({ name: "add_note", input: { kind: "gratitude", text: "grateful for quiet mornings", confidence: 0.95 } });
     const f = fakeDb();
@@ -250,12 +237,9 @@ describe("chat prefix routing, no-AI mode, and model add_note", () => {
     );
     expect(model.requests).toHaveLength(1);
     const userContent = String((model.requests[0].messages as { content: string }[])[0].content);
-    expect(userContent).toContain("Custom journals: Gratitude, Book, Book notes");
-    expect(f.writes()[0]).toMatchObject({
-      fn: "add_note",
-      args: { p_kind: "custom", p_journal_id: CUSTOMS[0].id, p_body: "grateful for quiet mornings" },
-    });
-    expect(res.cards[0]).toMatchObject({ kind: "saved", label: "Gratitude: grateful for quiet mornings" });
+    expect(userContent).not.toContain("Gratitude");
+    expect(f.writes()).toEqual([]);
+    expect(res.cards[0]).toMatchObject({ kind: "failed" });
   });
 });
 

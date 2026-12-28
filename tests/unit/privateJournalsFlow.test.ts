@@ -171,7 +171,7 @@ describe("private journals: on", () => {
     expect(JSON.stringify(connector)).not.toContain(ENV);
     await TOOLS.add_note.commit({ kind: "journal", date: "2026-12-26", body: "shipped the parser" }, db());
     const eod = await TOOLS.save_eod.commit({ date: "2026-12-26", notes: [{ kind: "personal", body: "long walk" }, { kind: "content", body: "video idea" }] }, db());
-    expect(eod).toMatchObject({ status: "saved", label: "Personal journal: Private journal entry" });
+    expect(eod).toMatchObject({ status: "saved", label: "Personal journal, Dec 26" });
     expect(JSON.stringify(eod)).not.toContain(ENV);
     const stored = state.db.tables.notes;
     expect(stored.filter((n) => n.kind !== "content").every((n) => String(n.body).startsWith(`${ENV}sealed:`))).toBe(true);

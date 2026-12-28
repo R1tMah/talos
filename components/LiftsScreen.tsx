@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { DataTable } from "@/components/DataTable";
-import { IconChevron } from "@/components/Icons";
+import { IconChevron, IconDownload } from "@/components/Icons";
 import { LiftChart, type LiftPoint } from "@/components/LiftChart";
 import { WorkoutImport } from "@/components/WorkoutImport";
 import { PageSkeleton } from "@/components/Skeleton";
@@ -11,6 +11,7 @@ import { ScreenHeader } from "@/components/ui";
 import { fmtDay, fmtDow, weekStart } from "@/lib/date";
 import { BIG_THREE, exerciseNames, PPL, repsFor, sessions, sessionsFor, setText, shortDuration, splitOf, SPLITS, type LiftSet, type SessionPoint } from "@/lib/liftoff";
 import { useWorkoutLog } from "@/lib/liftoffData";
+import { useInGroup } from "@/lib/useInGroup";
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
@@ -50,12 +51,13 @@ export function LiftsScreen() {
   const { sets, failed, reload } = useWorkoutLog();
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
+  const inGroup = useInGroup();
   const [importing, setImporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const importButton = (
     <button type="button" className="btn btn-sm" onClick={() => setImporting(true)}>
-      Import
+      {inGroup && <IconDownload />}Import
     </button>
   );
   const sheet = importing && (

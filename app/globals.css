@@ -6735,12 +6735,28 @@ html.staging {
   display: contents;
 }
 
+/* Edit group and whatever the member's header brings (Import, Hide, Export) arrive as
+   different button kinds, some btn-sm, some without an icon; here they're all one row shape,
+   with every label starting at the same x. */
 .group-actions-menu button {
   width: 100%;
   min-height: var(--tap);
+  padding: 0 var(--s-3);
+  gap: var(--s-3);
   justify-content: flex-start;
+  font-size: var(--t-md);
+  font-weight: 550;
+  border-radius: var(--r-sm);
   background: transparent;
   border-color: transparent;
+}
+.group-actions-menu button > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.group-actions-menu button:not(:has(> svg)) {
+  padding-left: calc(var(--s-3) * 2 + 20px);
 }
 
 .group-actions-menu button:is(:hover, :focus-visible) {

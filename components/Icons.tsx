@@ -414,3 +414,9 @@ export const IconDownload = (p: P) => (
     <path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" />
   </Base>
 );
+
+export const IconPencil = (p: P) => (
+  <Base {...p}>
+    <path d="M15.5 5.5l3 3M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z" />
+  </Base>
+);

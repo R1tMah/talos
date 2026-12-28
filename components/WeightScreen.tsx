@@ -11,7 +11,8 @@ import { PhasesSheet } from "@/components/PhasesSheet";
 import { PageSkeleton } from "@/components/Skeleton";
 import { SummaryStrip } from "@/components/StatCard";
 import { ScreenHeader, SectionTitle, Segmented, Tag } from "@/components/ui";
-import { IconChevron } from "@/components/Icons";
+import { IconChevron, IconDownload } from "@/components/Icons";
+import { useInGroup } from "@/lib/useInGroup";
 import { useWeekReveal } from "@/components/useWeekReveal";
 import { validateWeightNote } from "@/lib/validateWeightNote";
 import { WeightAddMenu } from "@/components/WeightAddMenu";
@@ -95,6 +96,7 @@ interface Conflict {
 
 export function WeightScreen() {
   const { data, failed, reload } = useWeightData();
+  const inGroup = useInGroup();
   const [sheet, setSheet] = useState<WeightEntry | "new" | null>(null);
   const [view, setView] = useState<WeightView>("timeline");
   const [order, setOrder] = useState<WeightOrder>("newest");
@@ -209,7 +211,7 @@ export function WeightScreen() {
         right={
           <>
             <button type="button" className="btn btn-sm" onClick={() => setImporting(true)}>
-              Import
+              {inGroup && <IconDownload />}Import
             </button>
             <ArchiveButton tab="weight" />
             <ExportButton tab="weight" />

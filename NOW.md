@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-28 (after 11D Chat mobile layout, the group ⋯ menu alignment, and clearer locked exports) from
+it. Last updated 2026-12-28 (after 11D Chat mobile layout, the group ⋯ menu alignment, clearer locked exports, and pink Home card numbers) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -74,6 +74,9 @@ letters are the ones to use.
   tracker's Export sheet and in Settings > Export, where it lists which sections are locked and
   still offers Copy without them). Before, it said only "Failed" or "Couldn't load". Needs
   private journals on, so it only shows on staging after a promote.
+
+- **Pink Home card numbers** (no migration): on `prestaging`. In dark mode, each Home card's big
+  number and its unit are pink, and the cards get To apply's pink border. Light mode is unchanged.
 
 - **Group ⋯ menu alignment** (no migration): on `prestaging`. In a group's ⋯ menu, Edit group,
   Import, Hide and Export are now one row shape with every label starting at the same edge;

@@ -76,8 +76,8 @@ describe("resetPersonaAccount", () => {
 });
 
 describe("PERSONAS", () => {
-  it("are the six 9I accounts, each with its own 9i- email and a real timezone", () => {
-    expect(PERSONAS.map((p: { name: string }) => p.name)).toEqual(["fresh", "nontech", "swe", "dupes", "noai", "other"]);
+  it("are the six 9I accounts and 10F's two Weight ones, each with its own 9i- email and a real timezone", () => {
+    expect(PERSONAS.map((p: { name: string }) => p.name)).toEqual(["fresh", "nontech", "swe", "dupes", "noai", "other", "weight-empty", "weight-history"]);
     for (const p of PERSONAS) {
       expect(personaEmail(p.name)).toBe(`9i-${p.name}@talos.app`);
       expect(() => new Intl.DateTimeFormat("en-US", { timeZone: p.timezone })).not.toThrow();

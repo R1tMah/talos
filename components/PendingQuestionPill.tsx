@@ -17,8 +17,10 @@ export function PendingQuestionPill({ id, title }: { id: string; title: string }
         const el = document.querySelector(`[data-msg-id="${CSS.escape(id)}"]`);
         if (!el) return setHidden(true);
         const r = el.getBoundingClientRect();
-        const composer = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--composer-h")) || 72;
-        setHidden(r.bottom > 0 && r.top < window.innerHeight - composer);
+        // Out of view includes behind Chat's top strip, or behind the composer (which sits above the tab bar).
+        const top = document.querySelector(".chat-top")?.getBoundingClientRect().bottom ?? 0;
+        const bottom = document.querySelector(".composer")?.getBoundingClientRect().top ?? window.innerHeight;
+        setHidden(r.bottom > top && r.top < bottom);
       });
     };
     check();

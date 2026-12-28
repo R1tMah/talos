@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { act, createElement, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PendingQuestionPill } from "@/components/PendingQuestionPill";
 import { useStickToBottom } from "@/lib/chat/useStickToBottom";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -131,6 +132,43 @@ describe("useStickToBottom", () => {
     observed!();
     window.dispatchEvent(new Event("resize"));
     expect(scrollTo).not.toHaveBeenCalled();
+    act(() => root.unmount());
+  });
+});
+
+describe("Question waiting", () => {
+  // A 800px screen: the top strip ends at 44, the composer starts at 560 (the tab bar is below it).
+  function at(cardTop: number, cardBottom: number) {
+    document.body.innerHTML = '<div class="chat-top"></div><div data-msg-id="q"></div><div class="composer"><div id="slot"></div></div>';
+    const rect = (top: number, bottom: number) => () => ({ top, bottom, left: 0, right: 0, width: 0, height: bottom - top, x: 0, y: top, toJSON() {} }) as DOMRect;
+    document.querySelector(".chat-top")!.getBoundingClientRect = rect(0, 44);
+    document.querySelector('[data-msg-id="q"]')!.getBoundingClientRect = rect(cardTop, cardBottom);
+    document.querySelector(".composer")!.getBoundingClientRect = rect(560, 740);
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
+    const root = createRoot(document.getElementById("slot")!);
+    act(() => root.render(createElement(PendingQuestionPill, { id: "q", title: "Where does this go?" })));
+    return root;
+  }
+  const shown = async () => {
+    await act(() => new Promise((r) => setTimeout(r, 40)));
+    return !!document.querySelector(".question-pill");
+  };
+
+  it("stays away while the question is on screen", async () => {
+    const root = at(200, 320);
+    expect(await shown()).toBe(false);
+    act(() => root.unmount());
+  });
+
+  it("shows once the question is behind the top strip", async () => {
+    const root = at(-60, 30);
+    expect(await shown()).toBe(true);
+    act(() => root.unmount());
+  });
+
+  it("shows when the question is behind the composer, above the tab bar", async () => {
+    const root = at(600, 700);
+    expect(await shown()).toBe(true);
     act(() => root.unmount());
   });
 });

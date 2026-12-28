@@ -11,6 +11,7 @@ import { receiptOf } from "@/lib/chat/receiptOf";
 import { JournalPickCard } from "./JournalPickCard";
 import { OptionChip } from "./OptionChip";
 import { ReceiptCard } from "./ReceiptCard";
+import { SaveError } from "./SaveError";
 import { StatusCard } from "./StatusCard";
 
 export interface CardHandlers {
@@ -35,8 +36,6 @@ export interface CardHandlers {
   dismiss: () => void;
   /** "Which journal?" answered: the message is sent again with that destination. Absent when it can't be. */
   pickJournal?: (key: string) => void;
-  /** A request is in flight: the journal card's buttons wait. */
-  busy?: boolean;
   /** Quick log's redirect: the + sheet, opened on `tab`'s form when given. */
   openPlus?: (tab?: ChatTab) => void;
   /** Trackers this user can open, for a receipt's View entry (visibleChatTabs). */
@@ -57,9 +56,15 @@ const Done = ({ children }: { children: string }) => (
   </span>
 );
 
-/** Every response in chat is one of these, built by code. No model prose. Without `on`, it's read-only (Chat history). */
-export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) {
+/**
+ * Every response in chat is one of these, built by code. No model prose. Without `on`, it's
+ * read-only (Chat history). `id`: the message's, on a receipt, so Chat can find and focus it.
+ */
+export function ResultCard({ card, on, id }: { card: ChatCard; on?: CardHandlers; id?: string }) {
   const view = receiptOf(card);
+  // While an answer saves, the card waits: its buttons off, the one tapped saying so (11C).
+  const saving = "saving" in card && !!card.saving;
+  const error = "error" in card ? card.error : undefined;
   // An answered question collapses to its title. What it led to is the receipt (or failure)
   // under it, so it doesn't say "Saved" a second time; only a close that wrote nothing says so.
   if ((view.state === "needs_input" || view.state === "confirmation") && !view.open && card.kind !== "quick_log") {
@@ -73,13 +78,13 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
   }
   switch (card.kind) {
     case "saved":
-      return <ReceiptCard view={view} href={on?.openable ? receiptHref(view, on.openable) : null} onUndo={on?.undo} />;
+      return <ReceiptCard view={view} href={on?.openable ? receiptHref(view, on.openable) : null} onUndo={on?.undo} anchorId={id} />;
 
     case "unsure":
-      return <UnsureCard card={card} on={on} />;
+      return <UnsureCard card={card} on={on} saving={saving} error={error} />;
 
     case "journal_pick":
-      return <JournalPickCard card={card} onSave={on?.pickJournal} onCancel={on?.cancel} busy={on?.busy} />;
+      return <JournalPickCard card={card} onSave={on?.pickJournal} onCancel={on?.cancel} saving={saving} error={error} />;
 
     // An EOD question, asked by the chat page one at a time.
     case "ask":
@@ -104,23 +109,24 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
 
     // Everything the EOD answers will save, nothing written until Save EOD.
     case "eod":
-      return <EodCard card={card} on={on} />;
+      return <EodCard card={card} on={on} saving={saving} error={error} />;
 
     case "warning":
       return (
-        <div className="rc">
+        <div className="rc" aria-busy={saving || undefined}>
           <div className="rc-line">
             {/* A confirmation (title given) asks; a warning flags something that looks off. */}
             <span className={`rc-icon${card.title ? "" : " warn"}`}>{card.title ? <IconQuestion /> : <IconAlert />}</span>
             <span className="rc-title">{card.title ?? <>That doesn&rsquo;t look right, are you sure?</>}</span>
           </div>
           <span className="rc-detail num">{card.detail}</span>
+          <SaveError text={error} />
           {on && (
             <div className="rc-actions">
-              <button type="button" className="btn btn-primary" onClick={on.save}>
-                {card.action ?? "Yes, save"}
+              <button type="button" className="btn btn-primary" disabled={saving} onClick={on.save}>
+                {saving ? "Saving…" : (card.action ?? "Yes, save")}
               </button>
-              <button type="button" className="btn" onClick={on.edit}>
+              <button type="button" className="btn" disabled={saving} onClick={on.edit}>
                 Edit
               </button>
             </div>
@@ -130,15 +136,16 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
 
     case "confirm":
       return (
-        <div className="rc">
+        <div className="rc" aria-busy={saving || undefined}>
           <span className="label">{card.title}</span>
           <ChangeList changes={card.changes} />
+          <SaveError text={error} />
           {on && (
             <div className="rc-actions">
-              <button type="button" className="btn btn-primary" onClick={on.confirm}>
-                Confirm
+              <button type="button" className="btn btn-primary" disabled={saving} onClick={on.confirm}>
+                {saving ? "Saving…" : "Confirm"}
               </button>
-              <button type="button" className="btn" onClick={on.cancel}>
+              <button type="button" className="btn" disabled={saving} onClick={on.cancel}>
                 Cancel
               </button>
             </div>
@@ -151,7 +158,7 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
       const midProtein = Math.round(((card.proteinLow + card.proteinHigh) / 2) * 10) / 10;
       const past = card.date !== logicalToday();
       return (
-        <div className="rc">
+        <div className="rc" aria-busy={saving || undefined}>
           <div className="rc-line">
             <span className="tag tag-outline">Estimate</span>
             <span className="rc-title">{card.name}</span>
@@ -164,15 +171,16 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
           <span className="rc-detail num">
             Confirming logs the midpoint ({fmtNum(midCal)} cal, {grams(midProtein)} g protein).
           </span>
+          <SaveError text={error} />
           {on && (
             <div className="rc-actions">
-              <button type="button" className="btn btn-primary" onClick={on.confirm}>
-                Confirm
+              <button type="button" className="btn btn-primary" disabled={saving} onClick={on.confirm}>
+                {saving ? "Saving…" : "Confirm"}
               </button>
-              <button type="button" className="btn" onClick={on.fill}>
+              <button type="button" className="btn" disabled={saving} onClick={on.fill}>
                 Edit
               </button>
-              <button type="button" className="btn" onClick={on.cancel}>
+              <button type="button" className="btn" disabled={saving} onClick={on.cancel}>
                 Cancel
               </button>
             </div>
@@ -183,7 +191,7 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
 
     case "missing":
       return (
-        <div className="rc">
+        <div className="rc" aria-busy={saving || undefined}>
           <div className="rc-line">
             <span className="rc-icon warn">
               <IconAlert />
@@ -198,12 +206,13 @@ export function ResultCard({ card, on }: { card: ChatCard; on?: CardHandlers }) 
               </span>
             ))}
           </div>
+          <SaveError text={error} />
           {on && (
             <div className="rc-actions">
-              <button type="button" className="btn btn-primary" onClick={on.fill}>
-                Fill in
+              <button type="button" className="btn btn-primary" disabled={saving} onClick={on.fill}>
+                {saving ? "Saving…" : "Fill in"}
               </button>
-              <button type="button" className="btn" onClick={on.cancel}>
+              <button type="button" className="btn" disabled={saving} onClick={on.cancel}>
                 Cancel
               </button>
             </div>
@@ -282,24 +291,26 @@ const LAST_TIME = "Last time";
  * "Where does this go?": the model's best readings, then any tab. When the owner filed a
  * message like this before, that tab comes first and says so.
  */
-function UnsureCard({ card, on }: { card: Extract<ChatCard, { kind: "unsure" }>; on?: CardHandlers }) {
+function UnsureCard({ card, on, saving, error }: { card: Extract<ChatCard, { kind: "unsure" }>; on?: CardHandlers; saving: boolean; error?: string }) {
   const [picking, setPicking] = useState(false);
   const suggested = card.suggested ? on?.tabs.find((t) => t.key === card.suggested) : undefined;
   const optionHit = suggested && card.options.findIndex((o) => o.tab === suggested.key);
   return (
-    <div className="rc">
+    <div className="rc" aria-busy={saving || undefined}>
       <div className="rc-line">
         <span className="rc-icon warn">
           <IconQuestion />
         </span>
         <span className="rc-title">{card.title ?? "Where does this go?"}</span>
       </div>
+      <SaveError text={error} />
+      {saving && <span className="rc-detail">Saving…</span>}
       {on && (
         <>
           {suggested && <span className="rc-detail">You put something like this in {suggested.label} last time.</span>}
           <div className="rc-chips">
             {suggested && optionHit === -1 && (
-              <button type="button" className="chip chip-suggested" onClick={() => on.pickTab(suggested.key)}>
+              <button type="button" className="chip chip-suggested" disabled={saving} onClick={() => on.pickTab(suggested.key)}>
                 <span className="chip-tool">
                   {suggested.label}
                   <span className="chip-note">{LAST_TIME}</span>
@@ -312,6 +323,7 @@ function UnsureCard({ card, on }: { card: Extract<ChatCard, { kind: "unsure" }>;
                 tool={o.tool}
                 fields={o.fields}
                 note={suggested && i === optionHit ? LAST_TIME : undefined}
+                disabled={saving}
                 onClick={() => on.choose(i)}
               />
             ))}
@@ -321,13 +333,13 @@ function UnsureCard({ card, on }: { card: Extract<ChatCard, { kind: "unsure" }>;
             (picking ? (
               <div className="rc-tabs" role="group" aria-label="Put it in a tab">
                 {on.tabs.map((t) => (
-                  <button key={t.key} type="button" className="tab-chip" onClick={() => on.pickTab(t.key)}>
+                  <button key={t.key} type="button" className="tab-chip" disabled={saving} onClick={() => on.pickTab(t.key)}>
                     {t.label}
                   </button>
                 ))}
               </div>
             ) : (
-              <button type="button" className="btn btn-sm rc-more" onClick={() => setPicking(true)}>
+              <button type="button" className="btn btn-sm rc-more" disabled={saving} onClick={() => setPicking(true)}>
                 Something else…
               </button>
             ))}
@@ -345,7 +357,7 @@ const dueText = (due: string | null) => (!due ? "" : due === logicalToday() ? "D
  * to tick off. Nothing is written until Save EOD, which saves the entries and marks the
  * ticked reminders done together.
  */
-function EodCard({ card, on }: { card: Extract<ChatCard, { kind: "eod" }>; on?: CardHandlers }) {
+function EodCard({ card, on, saving, error }: { card: Extract<ChatCard, { kind: "eod" }>; on?: CardHandlers; saving: boolean; error?: string }) {
   const [done, setDone] = useState<ReadonlySet<string>>(new Set());
   const reminders = card.reminders ?? [];
   const toggle = (id: string) =>
@@ -359,7 +371,7 @@ function EodCard({ card, on }: { card: Extract<ChatCard, { kind: "eod" }>; on?: 
   const entries = card.entries ?? [];
   const nothing = !card.notes.length && !card.spending.length && !answers.length && !entries.length && done.size === 0;
   return (
-    <div className="rc">
+    <div className="rc" aria-busy={saving || undefined}>
       <span className="label">End of day · {fmtDay(card.date)}</span>
       {(card.notes.length > 0 || card.spending.length > 0 || answers.length > 0 || entries.length > 0) && (
         <div className="eod-lines">
@@ -402,7 +414,7 @@ function EodCard({ card, on }: { card: Extract<ChatCard, { kind: "eod" }>; on?: 
               <input
                 type="checkbox"
                 checked={done.has(r.id)}
-                disabled={!on}
+                disabled={!on || saving}
                 onChange={() => toggle(r.id)}
               />
               <span className="eod-val">
@@ -418,12 +430,13 @@ function EodCard({ card, on }: { card: Extract<ChatCard, { kind: "eod" }>; on?: 
           {u}
         </span>
       ))}
+      <SaveError text={error} />
       {on && (
         <div className="rc-actions">
-          <button type="button" className="btn btn-primary" disabled={nothing} onClick={() => on.saveEod([...done])}>
-            Save EOD
+          <button type="button" className="btn btn-primary" disabled={nothing || saving} onClick={() => on.saveEod([...done])}>
+            {saving ? "Saving…" : "Save EOD"}
           </button>
-          <button type="button" className="btn" onClick={on.cancel}>
+          <button type="button" className="btn" disabled={saving} onClick={on.cancel}>
             Cancel
           </button>
         </div>

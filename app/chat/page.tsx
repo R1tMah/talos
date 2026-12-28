@@ -18,11 +18,17 @@ import { visibleChatTabs } from "@/lib/visibleChatTabs";
 import { useRouter } from "next/navigation";
 import { ResultCard, type CardHandlers } from "@/components/ResultCard";
 import { TalosAvatar } from "@/components/TalosAvatar";
-import type { ChatCard, ChatResponse, ConfirmResponse } from "@/lib/agent/cards";
+import type { ChatCard, ChatResponse, SaveState } from "@/lib/agent/cards";
 import { logicalToday, uid } from "@/lib/date";
 import { dataChanged, onActionReverted, showToast, undo, undoCalendarEvent } from "@/lib/undo";
 import { receiptOf } from "@/lib/chat/receiptOf";
 import { replyGroups } from "@/lib/chat/replyGroups";
+import { beginSave } from "@/lib/chat/beginSave";
+import { lifecycleOf } from "@/lib/chat/lifecycleOf";
+import { openQuestion } from "@/lib/chat/openQuestion";
+import { postJson } from "@/lib/chat/postJson";
+import { runSave } from "@/lib/chat/runSave";
+import { PendingQuestionPill } from "@/components/PendingQuestionPill";
 import { useDictation } from "@/lib/useDictation";
 import { useArchivedTabs } from "@/lib/archivedTabs";
 import { CHAT_TABS, tabFromReply, type ChatTab } from "@/lib/tabs";
@@ -38,16 +44,6 @@ import { useTopChips } from "@/lib/chipRankData";
 import { chatStore, useChat, type Msg } from "@/lib/chatStore";
 
 const tabName = (k: ChatTab) => CHAT_TABS.find((t) => t.key === k)!.label;
-
-async function post<T>(url: string, body: unknown): Promise<T | null> {
-  try {
-    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    // A 429 from the spending cap or a 403 with AI off carries a card saying so; the per-minute 429 a bare "failed".
-    return res.ok || res.status === 429 || res.status === 403 ? ((await res.json()) as T) : null;
-  } catch {
-    return null;
-  }
-}
 
 export default function ChatPage() {
   // Kept outside this page, so a reply that lands while you're on another tab isn't lost.
@@ -232,7 +228,7 @@ export default function ChatPage() {
   /** Sends answers (or a one-shot message) to /api/eod; the card lands under `after`. */
   const postEod = async (payload: { answers: EodAnswer[] } | { text: string }, after?: Msg) => {
     chatStore.wait(1);
-    const res = await post<ChatResponse>("/api/eod", { ...payload, clientMsgId: after?.id ?? uid() });
+    const res = await postJson<ChatResponse>("/api/eod", { ...payload, clientMsgId: after?.id ?? uid() });
     chatStore.wait(-1);
     const cards = res?.cards?.length ? res.cards : [{ kind: "failed" } as ChatCard];
     speak(cards.map(reply), after?.id);
@@ -294,39 +290,49 @@ export default function ChatPage() {
     const user: Msg = { id: uid(), role: "user", text: t, tab, ts: Date.now(), pending: true };
     append(user);
     chatStore.wait(1);
-    const res = await post<ChatResponse>("/api/chat", { text: answer ? answer.text : t, clientMsgId: user.id, tab, fixes: answer?.fixes });
+    const res = await postJson<ChatResponse>("/api/chat", { text: answer ? answer.text : t, clientMsgId: user.id, tab, fixes: answer?.fixes });
     chatStore.wait(-1);
     const cards = res?.cards?.length ? res.cards : [{ kind: "failed" } as ChatCard];
     speak(cards.map(reply), user.id);
     if (cards.some((c) => c.kind === "saved")) dataChanged();
   };
 
-  /** Sends a proposal to /api/confirm and adds the resulting card under the original. */
-  const confirm = async (msgId: string, proposalId: string, mark: (c: ChatCard) => ChatCard, values?: Record<string, unknown>) => {
-    const res = await post<ConfirmResponse>("/api/confirm", { proposalId, values });
-    const cards = res?.cards?.length ? res.cards : [{ kind: "failed" } as ChatCard];
-    // A bad value on a fill card leaves it open to try again.
-    if (!(values && cards[0].kind === "failed")) setCard(msgId, mark);
-    speak(cards.map(reply));
-    if (cards.some((c) => c.kind === "saved")) dataChanged();
-  };
+  // Said aloud for screen readers when a save settles: the card that held focus is replaced.
+  const [announce, setAnnounce] = useState("");
 
   /**
-   * "Which journal?" answered: the message goes again with the destination. The id is fixed per
-   * try, so a double tap or a resend saves once; after a failure the next try is a new one.
+   * A question answered: its card shows Saving… until the server answers, then becomes what the
+   * server said (settleSave). A second tap while it saves sends nothing (beginSave).
    */
-  const saveJournal = async (msgId: string, prompt: string, card: Extract<ChatCard, { kind: "journal_pick" }>, key: string) => {
-    if (busy) return;
-    const attempt = card.attempt ?? 0;
-    chatStore.wait(1);
-    const res = await post<ChatResponse>("/api/chat", { text: prompt, clientMsgId: `${msgId}:journal:${attempt}`, journal: key, journalDate: card.receipt.date });
-    chatStore.wait(-1);
-    const cards = res?.cards?.length ? res.cards : [{ kind: "failed" } as ChatCard];
-    const saved = cards.some((c) => c.kind === "saved");
-    setCard(msgId, (c) => (c.kind !== "journal_pick" ? c : saved ? { ...c, resolved: "saved" } : { ...c, attempt: attempt + 1, receipt: { ...c.receipt, status: "failed" } }));
-    speak(cards.map(reply));
-    if (saved) dataChanged();
+  const save = async (msgId: string, request: NonNullable<SaveState["saving"]>) => {
+    let started = false;
+    setMsgs((xs) => {
+      const next = beginSave(xs, msgId, request);
+      started = !!next;
+      return next ?? xs;
+    });
+    if (started) settled(msgId, await runSave(msgId));
   };
+
+  /** After a save settles: data refresh, focus on what replaced the card, and the announcement. */
+  const settled = (msgId: string, cards: ChatCard[] | null) => {
+    if (cards?.some((c) => c.kind === "saved")) dataChanged();
+    const first = cards?.find((c) => c.kind !== "left");
+    setAnnounce(!cards ? "Couldn't reach TALOS. Not confirmed." : first ? receiptOf(first).title : "");
+    requestAnimationFrame(() => {
+      // Focus was on the card's button. Leave it if it's still somewhere; else the question, or what replaced it.
+      const active = document.activeElement;
+      if (active && active !== document.body && active.isConnected) return;
+      const find = (id: string) => document.querySelector<HTMLElement>(`[data-msg-id="${CSS.escape(id)}"]`);
+      (find(msgId) ?? find(`${msgId}:0`))?.focus();
+    });
+  };
+
+  // A reload or closed app mid-save: the card still says Saving…, so send the same request again.
+  // A proposal replays its first result and a journal pick fetches its reply: neither writes twice.
+  useEffect(() => {
+    for (const m of chatStore.msgs()) if (m.role === "app" && lifecycleOf(m.card) === "saving") runSave(m.id).then((cards) => cards && settled(m.id, cards));
+  }, [day]);
 
   // An unanswered "Where does this go?" in the latest reply, if any.
   const openUnsure = () => {
@@ -357,7 +363,7 @@ export default function ChatPage() {
   };
 
   const handlers = (m: Extract<Msg, { role: "app" }>): CardHandlers => {
-    const p = m.card.kind === "failed" && !replySaved(m.id) ? promptFor(m.id) : null;
+    const p = m.card.kind === "failed" && m.card.retry !== false && !replySaved(m.id) ? promptFor(m.id) : null;
     return {
       retry: p
         ? () => {
@@ -374,40 +380,37 @@ export default function ChatPage() {
       },
       choose: (i) => {
         if (m.card.kind !== "unsure") return;
-        confirm(m.id, m.card.options[i].proposalId, (c) => ({ ...c, resolved: "picked" }) as ChatCard);
+        save(m.id, { proposalId: m.card.options[i].proposalId });
       },
       save: () => {
         if (m.card.kind !== "warning") return;
-        confirm(m.id, m.card.proposalId, (c) => ({ ...c, resolved: "saved" }) as ChatCard);
+        save(m.id, { proposalId: m.card.proposalId });
       },
       edit: () => {
-        if (m.card.kind !== "warning") return;
+        if (m.card.kind !== "warning" || m.card.saving) return;
         setText(m.card.text);
         setCard(m.id, (c) => ({ ...c, resolved: "edit" }) as ChatCard);
         taRef.current?.focus();
       },
       confirm: () => {
-        if (m.card.kind === "eod") return confirm(m.id, m.card.proposalId, (c) => ({ ...c, resolved: "saved" }) as ChatCard);
-        if (m.card.kind !== "confirm" && m.card.kind !== "estimate") return;
-        confirm(m.id, m.card.proposalId, (c) => ({ ...c, resolved: "confirmed" }) as ChatCard);
+        if (m.card.kind !== "eod" && m.card.kind !== "confirm" && m.card.kind !== "estimate") return;
+        save(m.id, { proposalId: m.card.proposalId });
       },
       // Only the EOD question being asked right now can be skipped or stopped.
       eodSkip: eod && m.id === eod.askId ? () => answerEod(null) : undefined,
       eodStop: eod && m.id === eod.askId ? stopEod : undefined,
       saveEod: (ids) => {
         if (m.card.kind !== "eod") return;
-        confirm(m.id, m.card.proposalId, (c) => ({ ...c, resolved: "saved" }) as ChatCard, { done: ids.join(",") });
+        save(m.id, { proposalId: m.card.proposalId, values: { done: ids.join(",") } });
       },
       cancel: () => {
+        if ("saving" in m.card && m.card.saving) return;
         setCard(m.id, (c) => (c.kind === "journal_pick" ? { ...c, resolved: "cancelled", receipt: { ...c.receipt, status: "cancelled" } } : ({ ...c, resolved: "cancelled" }) as ChatCard));
         // Nothing was saved: the words go back in the message box, unless something's being typed there.
         const p = m.card.kind === "journal_pick" ? promptFor(m.id) : null;
         if (p && !text.trim()) prefill(p.text);
       },
-      pickJournal: m.card.kind === "journal_pick" && promptFor(m.id)
-        ? (key) => m.card.kind === "journal_pick" && saveJournal(m.id, promptFor(m.id)!.text, m.card, key)
-        : undefined,
-      busy,
+      pickJournal: m.card.kind === "journal_pick" && promptFor(m.id) ? (key) => save(m.id, { journal: key }) : undefined,
       pickTab: (tab) => {
         const p = promptFor(m.id);
         if (m.card.kind !== "unsure" || !p || busy) return;
@@ -415,7 +418,7 @@ export default function ChatPage() {
         submit(p.text, tab, { text: p.text, fixes: p.id });
       },
       tabs: chips,
-      fill: () => setFillFor(m.id),
+      fill: () => !("saving" in m.card && m.card.saving) && setFillFor(m.id),
       dismiss: () => setMsgs((xs) => xs.filter((x) => x.id !== m.id)),
       openPlus,
       openable: enabledTrackers,
@@ -434,6 +437,7 @@ export default function ChatPage() {
   const fillMsg = msgs.find((m) => m.id === fillFor);
   const fillCard = fillMsg?.role === "app" && (fillMsg.card.kind === "missing" || fillMsg.card.kind === "estimate") ? fillMsg.card : null;
 
+  const question = openQuestion(msgs, eod?.askId);
   const eodShown = eodButtonShown({ owner, eodTime, interviewing: !!eod, aiOff });
   return (
     <>
@@ -475,11 +479,11 @@ export default function ChatPage() {
             g.type === "receipts" ? (
               <div key={g.items[0].id} className="receipt-list">
                 {g.items.map((m) => (
-                  <ResultCard key={m.id} card={m.card} on={handlers(m)} />
+                  <ResultCard key={m.id} id={m.id} card={m.card} on={handlers(m)} />
                 ))}
               </div>
             ) : receiptOf(g.item.card).source === "model" ? (
-              <div key={g.item.id} className={`talos-row${g.talos ? " first" : ""}`}>
+              <div key={g.item.id} className={`talos-row${g.talos ? " first" : ""}`} data-msg-id={g.item.id} tabIndex={-1}>
                 <span className="holo-slot">{g.talos && <TalosAvatar state={speaking === g.item.id ? "speaking" : "idle"} />}</span>
                 <div className="msg-app">
                   {g.talos && <span className="talos-name">TALOS</span>}
@@ -487,7 +491,7 @@ export default function ChatPage() {
                 </div>
               </div>
             ) : (
-              <div key={g.item.id} className="msg-app">
+              <div key={g.item.id} className="msg-app" data-msg-id={g.item.id} tabIndex={-1}>
                 <ResultCard card={g.item.card} on={handlers(g.item)} />
               </div>
             ),
@@ -511,6 +515,10 @@ export default function ChatPage() {
       </main>
 
       <div className="composer" ref={composerRef}>
+        {question && <PendingQuestionPill key={question.id} id={question.id} title={question.title} />}
+        <span className="visually-hidden" role="status" aria-live="polite">
+          {announce}
+        </span>
         {/* Spending picked: saved spendings as one-tap logs for today (Finances > Spending has the full list). */}
         {chosen === "spending" && !eod && !archived?.has("spending") && <SavedSpendChips />}
         {composerChips.length > 0 && (
@@ -646,7 +654,7 @@ export default function ChatPage() {
           onSubmit={(v) => {
             const id = fillFor;
             setFillFor(null);
-            confirm(id, fillCard.proposalId, (c) => ({ ...c, resolved: "filled" }) as ChatCard, v);
+            save(id, { proposalId: fillCard.proposalId, values: v });
           }}
         />
       )}

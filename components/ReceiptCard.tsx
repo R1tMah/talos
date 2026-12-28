@@ -7,11 +7,11 @@ import { IconCheck } from "./Icons";
  * Built from the confirmed server receipt only. No avatar, no "TALOS", no prose. Read-only
  * (Chat history) without `onUndo`.
  */
-export function ReceiptCard({ view, href, onUndo }: { view: ReceiptView; href?: string | null; onUndo?: () => void }) {
+export function ReceiptCard({ view, href, onUndo, anchorId }: { view: ReceiptView; href?: string | null; onUndo?: () => void; anchorId?: string }) {
   const undone = view.state === "undone";
   const undo = view.canUndo && onUndo;
   return (
-    <div className={`receipt${undone ? " undone" : ""}`}>
+    <div className={`receipt${undone ? " undone" : ""}`} data-msg-id={anchorId} tabIndex={anchorId ? -1 : undefined}>
       <div className="receipt-head">
         <span className="receipt-icon" aria-hidden>
           <IconCheck size={14} />

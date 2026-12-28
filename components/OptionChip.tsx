@@ -1,14 +1,15 @@
 export function OptionChip({
-  tool, fields, onClick, note,
+  tool, fields, onClick, note, disabled,
 }: {
   tool: string;
   fields: [string, string][];
   onClick: () => void;
+  disabled?: boolean;
   /** A short tag beside the name, e.g. "Last time". */
   note?: string;
 }) {
   return (
-    <button type="button" className={`chip${note ? " chip-suggested" : ""}`} onClick={onClick}>
+    <button type="button" className={`chip${note ? " chip-suggested" : ""}`} disabled={disabled} onClick={onClick}>
       <span className="chip-tool">
         {tool}
         {note && <span className="chip-note">{note}</span>}

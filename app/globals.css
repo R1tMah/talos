@@ -2148,6 +2148,50 @@ select.input {
   border-color: transparent;
 }
 
+/* Why the last answer didn't save, on the still-open question (11C). */
+.rc-error {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+/* An open question scrolled out of view: a pill just above the composer brings it back (11C). */
+.question-pill {
+  position: absolute;
+  bottom: calc(100% + var(--s-2));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(528px, calc(100% - 2 * var(--gutter)));
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-4);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-sm);
+  cursor: pointer;
+  animation: rc-in 180ms var(--ease);
+}
+
+.question-pill-label {
+  flex: none;
+  font-weight: 600;
+  color: var(--warn);
+}
+
+.question-pill-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* A question once answered: just its title, and what happened only when nothing was saved. */
 .rc.rc-closed {
   gap: 2px;

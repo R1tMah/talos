@@ -53,6 +53,8 @@ function set(next: Partial<ChatState>) {
 }
 
 export const chatStore = {
+  /** The transcript as it is now, for code outside React (lib/chat/runSave.ts). */
+  msgs: () => state.msgs,
   /** Shows a logical day: a different day loads its saved transcript; the same day keeps what's in memory. */
   open(day: string) {
     if (state.day === day) return;

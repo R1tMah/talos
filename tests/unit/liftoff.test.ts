@@ -239,7 +239,7 @@ describe("pasted into chat", () => {
     const f = fakeDb({ rpc: { import_liftoff: () => ({ status: "saved", sessions: 2, replaced: 1, sets: 6 }) } });
     const { sets } = parseLiftoff(CSV);
     const cards = await commitCard("import_liftoff", { sets: sets as never }, { db: f.db, archived: new Set() }, proposals().propose);
-    expect(cards).toEqual([{ kind: "saved", label: "Lifts: 2 workouts, 6 sets (1 replaced)", actionId: null }]);
+    expect(cards).toEqual([{ kind: "saved", label: "Lifts: 2 workouts, 6 sets (1 replaced)", actionId: null, tab: "lifts" }]);
     expect(f.writes()).toHaveLength(1);
     expect((f.writes()[0].args.p_sets as unknown[]).length).toBe(6);
   });

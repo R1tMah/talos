@@ -218,6 +218,7 @@ describe("chat: log_saved_spend linked to a meal", () => {
     expect(out).toEqual({
       status: "saved", actionId: "food-act",
       label: "Spent $14.50, Chipotle (Food & drink), plus Chipotle bowl × 1 bowl: 900 cal, 50 g protein",
+      view: { title: "Spending saved", value: "$14.50 · Chipotle", detail: "Food & drink · plus Chipotle bowl" },
     });
   });
 });

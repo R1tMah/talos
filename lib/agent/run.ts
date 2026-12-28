@@ -509,8 +509,16 @@ async function commitCards(name: string, resolved: Resolved, ctx: Pick<Ctx, "db"
   if (out.status === "confirm") return [{ kind: "confirm", title: out.title, changes: out.changes, proposalId: await propose(out.tool, out.resolved) }];
   if (out.status === "missing") return [{ kind: "missing", title: out.title, missing: out.missing, proposalId: await propose(out.tool, out.resolved) }];
   if (out.status === "failed") return [{ kind: "failed", detail: out.detail }];
-  const cards: ChatCard[] = [{ kind: "saved", label: out.label, actionId: out.actionId, ...(out.googleEvent ? { googleEvent: out.googleEvent } : {}), ...(out.journal ? { journal: out.journal } : {}) }];
-  for (const extra of out.also ?? []) cards.push({ kind: "saved", label: extra.label, actionId: extra.actionId });
+  const cards: ChatCard[] = [{
+    kind: "saved", label: out.label, actionId: out.actionId,
+    ...(out.googleEvent ? { googleEvent: out.googleEvent } : {}), ...(out.journal ? { journal: out.journal } : {}),
+    ...(out.view ? { view: out.view } : {}), ...(tab ? { tab } : {}),
+  }];
+  for (const extra of out.also ?? []) {
+    cards.push(extra.notSaved
+      ? { kind: "failed", message: extra.label }
+      : { kind: "saved", label: extra.label, actionId: extra.actionId, ...(extra.view ? { view: extra.view } : {}) });
+  }
   const offerTab = out.offer ? tabOf(out.offer.tool, out.offer.resolved) : null;
   if (out.offer && !(offerTab && archived.has(offerTab))) {
     cards.push({ kind: "missing", title: out.offer.title, missing: out.offer.missing, proposalId: await propose(out.offer.tool, out.offer.resolved) });

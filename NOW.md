@@ -69,7 +69,7 @@ letters are the ones to use.
   checked in a live browser (static renders only).
 
 - **11B Compact Chat receipts** (no migration): on `prestaging`. A save in Chat or Quick log
-  now reads as a record: a check, "Weight saved" / "Application saved" / "Food saved", the value,
+  now reads as a record: a check, "Weight saved" (in the same pink as View entry and Undo) / "Application saved" / "Food saved", the value,
   the day, Undo, and View entry (only where that record can be opened). No avatar, TALOS name or
   "Saved:" on code-built cards; TALOS shows only on a model's reading (estimates, "Where does this
   go?", the EOD split). Confirmed estimates carry an Estimate tag and "~" values. Answered

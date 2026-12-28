@@ -2100,8 +2100,12 @@ select.input {
 .receipt-title {
   font-size: var(--t-sm);
   font-weight: 600;
-  color: var(--text-2);
+  color: var(--accent);
   overflow-wrap: anywhere;
+}
+
+.receipt.undone .receipt-title {
+  color: var(--text-3);
 }
 
 .receipt-value {

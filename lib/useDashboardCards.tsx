@@ -6,6 +6,7 @@ import { CardMenu } from "@/components/CardMenu";
 import { GroupCard } from "@/components/GroupCard";
 import { GroupIcon } from "@/components/GroupIcon";
 import { IconChevron } from "@/components/Icons";
+import { InfoTip } from "@/components/InfoTip";
 import { LoadFailed } from "@/components/LoadFailed";
 import { StatCard } from "@/components/StatCard";
 import { useArchivedTabs } from "./archivedTabs";
@@ -192,10 +193,13 @@ export function useDashboardCards() {
         {archivedTabs.length > 0 && (
           <details key={editing ? "editing" : "browsing"} open={editing} className="card archived-acc hidden-trackers-acc">
             <summary>
-              <span className="label">Hidden trackers ({archivedTabs.length})</span>
+              <span className="acc-title">
+                <span className="label">Hidden trackers ({archivedTabs.length})</span>
+                <InfoTip label="About Hidden trackers">These trackers are archived. Your history stays, but Chat won&rsquo;t log new entries here.</InfoTip>
+              </span>
               <IconChevron />
             </summary>
-            <p className="muted">These trackers are archived. Your history stays, but Chat won&rsquo;t log new entries here.{editing && " Use ⋯ to bring one back."}</p>
+            {editing && <p className="muted">Use ⋯ to bring one back.</p>}
             {archivedTabs.map((t) => (
               <div key={t.key} className="row">
                 <span className="row-label">

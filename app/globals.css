@@ -2788,11 +2788,11 @@ html.kb-open .composer {
   display: none;
 }
 
-.archived-acc > summary svg {
+.archived-acc > summary > svg {
   transition: transform var(--dur) var(--ease);
 }
 
-.archived-acc[open] > summary svg {
+.archived-acc[open] > summary > svg {
   transform: rotate(90deg);
 }
 

@@ -19,7 +19,8 @@
 // including ones the owner added from a bank transaction ("Add to spending"): the owner chose
 // to count those, so the totals match the Spending tab and the weekly email. No bank data is read.
 
-import { rpc, saveSpending } from "@/lib/agent/tools";
+import { saveSpending } from "@/lib/agent/tools";
+import { rpc } from "@/lib/agent/tools/rpc";
 import { addDays, fmtDay } from "@/lib/date";
 import { loadOwnerList } from "@/lib/loadOwnerList";
 import { loadSpendingWindow } from "@/lib/loadSpendingWindow";

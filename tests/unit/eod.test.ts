@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { draftFromAnswers, draftFromOneShot, fromCheck, needsModel, spendingText, toolsFor, type Extraction } from "@/lib/agent/eod";
-import { TOOLS, type Db } from "@/lib/agent/tools";
+import { TOOLS } from "@/lib/agent/tools";
+import type { Db } from "@/lib/agent/tools/Db";
 import { DEFAULT_EOD_FROM_HOUR, DEFAULT_PROMPT, EOD_FROM_HOURS, EOD_TARGETS, eodCommand, isCancel, isEodFromHour, isEodTime, isSkip, isToolTarget, type EodTarget } from "@/lib/eod";
 
 const none: Extraction = { work_journal: null, personal_journal: null, content_idea: null, talos_idea: null, spending: [] };

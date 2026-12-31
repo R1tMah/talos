@@ -2,7 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { DEFAULT_EXPERIENCE_ROWS } from "@/lib/experiences";
 import { liveNames } from "@/lib/ownerLists";
 import { DEFAULT_CATEGORY_ROWS } from "@/lib/spending";
-import type { Ctx } from "./tools";
+import type { Ctx } from "./tools/Ctx";
 
 /** The tool list with the category enums set to the user's live lists. Journals are never a model target. */
 export function withOwnerLists(tools: Anthropic.Tool[], ctx: Pick<Ctx, "spendCategories" | "experienceCategories">): Anthropic.Tool[] {

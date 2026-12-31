@@ -7,7 +7,8 @@ vi.mock("@anthropic-ai/sdk", async () => (await import("../helpers/model")).sdkM
 
 import type { ChatCard } from "@/lib/agent/cards";
 import { commitCard, preRoute, run } from "@/lib/agent/run";
-import { MODEL_TOOLS, TOOLS, type Ctx } from "@/lib/agent/tools";
+import { MODEL_TOOLS, TOOLS } from "@/lib/agent/tools";
+import type { Ctx } from "@/lib/agent/tools/Ctx";
 import { addDays, logicalDateIn } from "@/lib/date";
 import { ctxFor, fakeDb, MEALS, proposals, TODAY } from "../helpers/fakeDb";
 import { model } from "../helpers/model";

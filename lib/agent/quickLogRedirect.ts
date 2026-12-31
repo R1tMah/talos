@@ -1,5 +1,5 @@
 import type { ChatCard } from "./cards";
-import type { Ctx } from "./tools";
+import type { Ctx } from "./tools/Ctx";
 import type { ChatTab } from "@/lib/tabs";
 
 /**

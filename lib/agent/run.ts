@@ -31,7 +31,11 @@ import { MODEL } from "./MODEL";
 import { JOURNAL_HINT } from "./JOURNAL_HINT";
 import { journalRoute } from "./journalRoute";
 import { journalCards } from "./journalCards";
-import { chainEventStarts, LONG_TERM_NAMED, MODEL_TOOLS, TOOLS, verbatim, type Check, type Ctx, type Resolved } from "./tools";
+import { chainEventStarts, LONG_TERM_NAMED, MODEL_TOOLS, TOOLS } from "./tools";
+import { verbatim } from "./tools/verbatim";
+import type { Check } from "./tools/Check";
+import type { Ctx } from "./tools/Ctx";
+import type { Resolved } from "./tools/Resolved";
 
 export { MODEL };
 const MARGIN = 0.15; // the top reading must lead the runner-up by this much to auto-save

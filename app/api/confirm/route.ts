@@ -3,7 +3,8 @@ import type { ChatCard, ConfirmResponse } from "@/lib/agent/cards";
 import { tabOf } from "@/lib/agent/archive";
 import { commitCard } from "@/lib/agent/run";
 import { userDb, proposer } from "@/lib/agent/server";
-import { TOOLS, type Resolved } from "@/lib/agent/tools";
+import { TOOLS } from "@/lib/agent/tools";
+import type { Resolved } from "@/lib/agent/tools/Resolved";
 import type { Json } from "@/lib/database.types";
 
 const failed = (detail?: string, status = 200, extra: Partial<ConfirmResponse> = {}): NextResponse<ConfirmResponse> =>

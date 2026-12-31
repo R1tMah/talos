@@ -6,13 +6,11 @@
 // write (through the same database functions the tabs use), and the card text.
 
 import type Anthropic from "@anthropic-ai/sdk";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/database.types";
-import type { Feature } from "@/lib/features/Feature";
 import { addDays, daysBetween, fmtDay } from "@/lib/date";
 import type { Change } from "@/lib/types";
 import { fmtDuration, parseDuration } from "@/lib/duration";
-import { DEFAULT_CATEGORY_ROWS, liveCategories, liveCategory, type SpendCategoryRow } from "@/lib/spending";
+import { DEFAULT_CATEGORY_ROWS, liveCategories, liveCategory } from "@/lib/spending";
 import { sessionKey } from "@/lib/liftoff";
 import { parseWorkoutCsv } from "@/lib/parseWorkoutCsv";
 import { workoutImportSummary } from "@/lib/workoutImportSummary";
@@ -24,9 +22,8 @@ import { matchTitle } from "./lcMatch";
 import { CADENCES, cadenceIn, priceLabel, type Cadence } from "@/lib/subscriptions";
 import { DEFAULT_EXPERIENCE_ROWS } from "@/lib/experiences";
 import { appliedStatus, DEFAULT_STATUS_ROWS, statusOf } from "@/lib/applicationStatuses";
-import { liveMatch, liveNames, type ListRow } from "@/lib/ownerLists";
-import type { CustomJournal } from "@/lib/journals";
-import { mealSpend, type LinkedSpend } from "@/lib/savedSpendLinks";
+import { liveMatch, liveNames } from "@/lib/ownerLists";
+import { mealSpend } from "@/lib/savedSpendLinks";
 import { normalizeCapture } from "@/lib/capture/normalizeCapture";
 import { readCaptureDuplicates } from "@/lib/capture/readCaptureDuplicates";
 import { sealForUser } from "@/lib/privateJournals/sealForUser";
@@ -34,158 +31,30 @@ import { isEnvelope } from "@/lib/privateJournals/isEnvelope";
 import { PRIVATE_KINDS } from "@/lib/privateJournals/PRIVATE_KINDS";
 import { PRIVATE_ENTRY } from "@/lib/privateJournals/PRIVATE_ENTRY";
 import { EOD_UNAVAILABLE } from "@/lib/EOD_UNAVAILABLE";
-import type { JournalReceipt } from "./JournalReceipt";
 import type { SavedView } from "./SavedView";
 import { journalReceiptLabel } from "./journalReceiptLabel";
 import { JOURNAL_HINT } from "./JOURNAL_HINT";
-
-export type Db = SupabaseClient<Database>;
-
-export interface SavedMeal {
-  id: string;
-  name: string;
-  aliases: string[];
-  unit: string;
-  /** Dollars per portion. When set, logging the meal also logs spending (unless linked). */
-  price?: number | null;
-  /** The saved spending linked to it: logging the meal logs it too, in place of the price. */
-  spend?: LinkedSpend | null;
-  /** Ingredient tags: servings of a library food per portion. Empty when untagged. */
-  items: { foodId: string; servings: number }[];
-}
-
-/** A food in the owner's library. */
-export interface LibFood {
-  id: string;
-  name: string;
-  aliases: string[];
-  unit: string;
-}
-
-export interface Ctx {
-  db: Db;
-  text: string; // the owner's message, exactly as sent
-  today: string; // logical date in the owner's timezone
-  /** The owner's wall clock ("HH:MM") when the message came in; used to read "at 3" as the next 3. */
-  clock?: string;
-  meals: SavedMeal[];
-  foods: LibFood[];
-  /** Archived tab keys (settings.archived_tabs). Chat refuses to write to these. */
-  archived?: ReadonlySet<string>;
-  /** Whether this is the owner (is_owner()), for what an archived owner-only tab's refusal says. */
-  owner?: boolean;
-  /** The tab chip the owner picked for this message, if any: only its tools apply. */
-  tab?: import("@/lib/tabs").ChatTab;
-  /** Saved spendings (Finances > Spending), for log_saved_spend. */
-  savedSpends?: SavedSpendRow[];
-  /** The owner's spending categories (removed ones too), for log_spending. The starting list when unset. */
-  spendCategories?: SpendCategoryRow[];
-  /** The owner's application statuses (removed ones too). The starting list when unset. */
-  statuses?: ListRow[];
-  /** The owner's Recommendations categories (removed ones too). The starting list when unset. */
-  experienceCategories?: ListRow[];
-  /** The switches that are on (user_features). Tools in TOOL_FEATURE are offered only while theirs is; none when unset. */
-  features?: ReadonlySet<Feature>;
-  /** User-created custom journals (public.journals), for prefix routing and add_note. */
-  customJournals?: CustomJournal[];
-  /**
-   * Told each journal entry's words a reading would save, so /api/chat can keep them out of
-   * Chat history for an account with private journals on.
-   */
-  onJournalText?: (body: string) => void;
-  /** The answer to Chat's "Which journal?" card: a destination key (lib/agent/journalDestinations.ts). */
-  journal?: string;
-  /** The day that card was asked on, so an entry picked after the 4am change keeps its day. */
-  journalDate?: string;
-}
-
-export interface SavedSpendRow {
-  id: string;
-  name: string;
-  aliases: string[];
-  amount: number | null; // null: asked each time
-  category: string;
-  /** The live saved meal it's linked to: logging it logs the meal too. */
-  meal?: { id: string; name: string } | null;
-}
-
-/** Arguments after code checks: everything a commit needs. Stored in pending_proposals. */
-export type Resolved = { [key: string]: Json };
-type Input = Record<string, unknown>;
-
-export type Check =
-  | { status: "ready"; resolved: Resolved; fields: [string, string][]; warnings: string[] }
-  | { status: "missing"; resolved: Resolved; title: string; missing: MissingField[] }
-  | { status: "ambiguous"; options: { resolved: Resolved; fields: [string, string][] }[]; title?: string }
-  | { status: "invalid"; detail: string };
-
-/** A further write's card. `notSaved`: a line saying part of it wasn't written, never shown as saved. */
-export type AlsoSaved = { label: string; actionId: string | null; view?: SavedView; notSaved?: true };
-
-export type Commit =
-  | {
-      status: "saved";
-      label: string;
-      actionId: string | null;
-      /** A follow-up the owner can take, shown as its own card (e.g. add the missing application). */
-      offer?: { tool: string; resolved: Resolved; title: string; missing: MissingField[] };
-      /** Further writes made by the same commit, each shown as its own saved card with its own Undo. */
-      also?: AlsoSaved[];
-      /** A Google Calendar event this commit created: Undo deletes it there (it isn't in the actions log). */
-      googleEvent?: { calendarId: string; eventId: string };
-      /**
-       * Writes to make after this one, each through the normal commit path (its own Undo,
-       * confirm card or failure). Save EOD uses it for tab entries (a run, a weigh-in).
-       */
-      then?: { tool: string; resolved: Resolved }[];
-      /** A journal entry's receipt: destination and date, never the words. */
-      journal?: JournalReceipt;
-      /** How the saved card reads (lib/agent/SavedView.ts). */
-      view?: SavedView;
-    }
-  | { status: "confirm"; title: string; changes: Change[]; tool: string; resolved: Resolved }
-  /** Nothing written yet: a value is still needed (asked on a card, then committed again). */
-  | { status: "missing"; title: string; missing: MissingField[]; tool: string; resolved: Resolved }
-  | { status: "failed"; detail?: string };
-
-export interface ToolDef {
-  name: string;
-  display: string; // shown on option chips
-  /** Omitted for internal tools that only exist as proposals (e.g. update_weight). */
-  definition?: Anthropic.Tool;
-  check?(input: Input, ctx: Ctx): Promise<Check>;
-  commit(r: Resolved, db: Db): Promise<Commit>;
-  /** Merges values from a missing-fields card. Returns a message when they're not usable. */
-  fill?(r: Resolved, values: Input): Resolved | string;
-  /**
-   * For tools that always ask before saving (not because anything looks wrong): the card's
-   * question and button, in place of the warning wording. Its `warnings` are then the summary.
-   */
-  confirm?: { title: string; action: string };
-}
+import type { Check } from "./tools/Check";
+import type { Commit } from "./tools/Commit";
+import type { Ctx } from "./tools/Ctx";
+import type { Db } from "./tools/Db";
+import type { Resolved } from "./tools/Resolved";
+import type { RpcOut } from "./tools/RpcOut";
+import type { ToolDef } from "./tools/ToolDef";
+import { confidence } from "./tools/confidence";
+import { dateFor } from "./tools/dateFor";
+import { daysAgo } from "./tools/daysAgo";
+import type { LibFood } from "./tools/food/LibFood";
+import type { SavedMeal } from "./tools/food/SavedMeal";
+import { g } from "./tools/g";
+import { norm } from "./tools/norm";
+import { num } from "./tools/num";
+import { rpc } from "./tools/rpc";
+import type { SavedSpendRow } from "./tools/spending/SavedSpendRow";
+import { typed } from "./tools/typed";
+import { verbatim } from "./tools/verbatim";
 
 // ---- Helpers ---------------------------------------------------------------------
-
-const daysAgo = { type: ["integer", "null"], description: "Only when the owner names another day: yesterday = 1, two days ago = 2. Otherwise null." };
-const confidence = { type: "number", description: "0 to 1: how sure you are this message belongs to this tool with these fields." };
-
-function dateFor(input: Input, today: string) {
-  const n = input.days_ago;
-  return typeof n === "number" && Number.isInteger(n) && n > 0 && n <= 60 ? addDays(today, -n) : today;
-}
-
-/** The owner's own words for `s`, or null if they don't appear in the message. */
-export function verbatim(s: unknown, text: string): string | null {
-  if (typeof s !== "string" || !s.trim()) return null;
-  const i = text.toLowerCase().indexOf(s.toLowerCase());
-  return i >= 0 ? text.slice(i, i + s.length) : null;
-}
-
-/** True when `n` is literally one of the numbers the owner typed. */
-export function typed(n: unknown, text: string): n is number {
-  if (typeof n !== "number" || !Number.isFinite(n)) return false;
-  return (text.match(/\d+(?:\.\d+)?/g) ?? []).some((t) => Number(t) === n);
-}
 
 // A grams number with no macro named is protein, the macro the owner tracks: "40g", "40 grams",
 // "320 calories 40gs snack". Counted when nothing names it otherwise, when it's written "gs", or
@@ -220,28 +89,8 @@ export function parseMinutes(t: string | null): number | null {
   return secs == null ? null : Math.round((secs / 60) * 100) / 100;
 }
 
-export type RpcOut = {
-  status?: string; row?: Record<string, unknown>; action_id?: string | null; existing?: Record<string, unknown>;
-  /** log_saved_meal on a priced or linked meal: the spending row it also logged. */
-  spending?: Record<string, unknown> | null; spending_action_id?: string | null;
-  /** log_saved_meal: the linked saved spending, when it has no amount and none was given (so no spending was logged). */
-  spend_missing?: Record<string, unknown> | null;
-  /** log_saved_meal: where its spending came from, the linked saved spending or the meal's price. */
-  spend_source?: "link" | "price" | null;
-  /** log_saved_spend linked to a meal: the food entry it also logged (action_id is then that entry's, which undoes both). */
-  food?: Record<string, unknown> | null; food_action_id?: string | null;
-};
-
 /** The owner typed an amount ("$14", "spent", "paid"): chat's log_spending covers the money. */
 const TYPED_SPEND = /\b(?:spent|spend|paid|bought)\b|\$\s?\d/i;
-
-/** A write function's result, or null when the call failed. */
-export async function rpc(db: Db, fn: string, args: Record<string, unknown>): Promise<RpcOut | null> {
-  // Function names and args come from code, never the model; the generated types can't
-  // express a dynamic name, so the call is typed loosely here.
-  const { data, error } = await (db.rpc as unknown as (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>)(fn, args);
-  return error ? null : (data as RpcOut);
-}
 
 // ---- Food and spending writes ------------------------------------------------------------
 // The database calls chat's food and spending tools make, shared with the Claude connector
@@ -346,9 +195,6 @@ export const saveReminder = (db: Db, a: { body: unknown; due: unknown; date: unk
 /** A "To apply" entry. { status: "conflict" } when the same company and position is already open. */
 export const saveApplicationReminder = (db: Db, a: { company: unknown; position: unknown; date: unknown }, tool: string) =>
   rpc(db, "add_application_reminder", { p_company: a.company, p_position: a.position, p_date: a.date, p_tool: tool });
-
-const num = (v: unknown) => Number(v);
-const g = (v: unknown) => (Number.isInteger(num(v)) ? String(num(v)) : num(v).toFixed(1));
 
 // Saved cards' views (lib/agent/SavedView.ts), from the stored rows.
 const weightView = (row: Record<string, unknown>): SavedView => ({
@@ -829,8 +675,6 @@ const updateWeight: ToolDef = {
     return { status: "saved", label: `Weight ${num(out.row.weight_lb).toFixed(1)} lb, ${fmtDay(String(out.row.logical_date))}`, actionId: out.action_id ?? null, view: weightView(out.row) };
   },
 };
-
-const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 
 // ---- Food library lookups ------------------------------------------------------------
 

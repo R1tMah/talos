@@ -1,4 +1,4 @@
-import type { Resolved } from "@/lib/agent/tools";
+import type { Resolved } from "@/lib/agent/tools/Resolved";
 import { fmtDay } from "@/lib/date";
 import { servingTotals } from "@/lib/labelScan/servingTotals";
 import { LIMITS } from "@/lib/validate";

@@ -5,7 +5,7 @@
 
 import { isChatTab, type ChatTab } from "@/lib/tabs";
 import type { CardOption, ChatCard } from "./cards";
-import type { Db } from "./tools";
+import type { Db } from "./tools/Db";
 
 export interface PastPick {
   text: string;

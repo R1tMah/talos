@@ -7,7 +7,9 @@ import { clockIn, logicalDateIn } from "@/lib/date";
 import { loadOwnerList } from "@/lib/loadOwnerList";
 import { createClient } from "@/utils/supabase/server";
 import type { Propose } from "./run";
-import type { Ctx, Db, Resolved } from "./tools";
+import type { Ctx } from "./tools/Ctx";
+import type { Db } from "./tools/Db";
+import type { Resolved } from "./tools/Resolved";
 import type { Feature } from "@/lib/features/Feature";
 
 /**

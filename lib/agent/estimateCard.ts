@@ -1,5 +1,5 @@
 import type { ChatCard } from "./cards";
-import type { Resolved } from "./tools";
+import type { Resolved } from "./tools/Resolved";
 
 /** Builds the mandatory confirmation card for a proposed food estimate. */
 export function estimateCard(resolved: Resolved, proposalId: string): ChatCard {

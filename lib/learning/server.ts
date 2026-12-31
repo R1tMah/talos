@@ -1,7 +1,7 @@
 // Learning, server side: the owner's date, call caps and keeping module
 // dates on the cadence. Everything runs as the logged-in owner (RLS applies).
 
-import type { Db } from "@/lib/agent/tools";
+import type { Db } from "@/lib/agent/tools/Db";
 import { logicalDateIn } from "@/lib/date";
 import { ARCHITECT_MODEL } from "./architect";
 import { scheduleModules } from "./schedule";

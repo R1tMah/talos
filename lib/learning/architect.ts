@@ -3,7 +3,7 @@
 // screens only ever render what was written here. Server-side only.
 
 import Anthropic from "@anthropic-ai/sdk";
-import type { Db } from "@/lib/agent/tools";
+import type { Db } from "@/lib/agent/tools/Db";
 import { callClaude } from "@/lib/claude/callClaude";
 import { OverCapError } from "@/lib/claude/OverCapError";
 import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";

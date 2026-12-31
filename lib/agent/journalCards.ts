@@ -1,7 +1,7 @@
 import type { ChatCard } from "./cards";
 import type { JournalRoute } from "./journalRoute";
 import { commitCard, type Propose } from "./run";
-import type { Ctx } from "./tools";
+import type { Ctx } from "./tools/Ctx";
 
 /**
  * A routed journal entry's cards. A save goes through the same commit as every Chat write (archived

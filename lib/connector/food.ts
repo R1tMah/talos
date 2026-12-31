@@ -8,9 +8,10 @@
 // outcome; the model only relays it.
 
 import { fmtDay, fmtNum, logicalDateIn } from "@/lib/date";
-import {
-  bareProteinG, exactMatches, rpc, saveFoodItem, saveSavedMeal, saveSpending, saveTypedFood, typed, type RpcOut,
-} from "@/lib/agent/tools";
+import { bareProteinG, exactMatches, saveFoodItem, saveSavedMeal, saveSpending, saveTypedFood } from "@/lib/agent/tools";
+import { rpc } from "@/lib/agent/tools/rpc";
+import { typed } from "@/lib/agent/tools/typed";
+import type { RpcOut } from "@/lib/agent/tools/RpcOut";
 import { loadOwnerList } from "@/lib/loadOwnerList";
 import { DEFAULT_SPEND_CATEGORIES } from "@/lib/spending";
 import { foodEstimateError, foodWarnings, LIMITS, portionWarnings } from "@/lib/validate";

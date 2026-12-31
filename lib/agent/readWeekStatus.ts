@@ -1,7 +1,7 @@
 import { addDays } from "@/lib/date";
 import { loadArchived } from "./archive";
 import type { ChatCard } from "./cards";
-import type { Ctx } from "./tools";
+import type { Ctx } from "./tools/Ctx";
 
 type J = Record<string, unknown>;
 

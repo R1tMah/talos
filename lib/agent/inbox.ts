@@ -14,7 +14,7 @@ import { callClaude } from "@/lib/claude/callClaude";
 import { OverCapError } from "@/lib/claude/OverCapError";
 import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 import { MODEL } from "./MODEL";
-import type { Db } from "./tools";
+import type { Db } from "./tools/Db";
 
 export interface Classified {
   kind: EmailKind | "irrelevant";

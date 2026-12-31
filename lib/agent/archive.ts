@@ -2,7 +2,7 @@
 // once; a tool that isn't listed writes to nothing that can be archived.
 import { OWNER_ONLY_TABS } from "@/lib/ownerOnlyTabs";
 import { tabLabel, type TabKey } from "@/lib/tabs";
-import type { Db } from "./tools";
+import type { Db } from "./tools/Db";
 
 const TOOL_TAB: Record<string, TabKey> = {
   log_weight: "weight",

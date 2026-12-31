@@ -1,4 +1,4 @@
-import type { Db } from "../agent/tools";
+import type { Db } from "../agent/tools/Db";
 import { OWNER_ID } from "../ownerId";
 import { clip } from "../push/clip";
 import { sendPush } from "../push/sendPush";

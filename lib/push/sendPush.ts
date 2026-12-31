@@ -1,5 +1,5 @@
 import webpush from "web-push";
-import type { Db } from "../agent/tools";
+import type { Db } from "../agent/tools/Db";
 import type { PushPayload } from "./types";
 import { vapid } from "./vapid";
 

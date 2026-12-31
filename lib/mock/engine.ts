@@ -10,7 +10,7 @@
 // Which model plays each role is the owner's choice in Settings (mock_settings).
 
 import Anthropic from "@anthropic-ai/sdk";
-import type { Db } from "@/lib/agent/tools";
+import type { Db } from "@/lib/agent/tools/Db";
 import { callClaude } from "@/lib/claude/callClaude";
 import { OverCapError } from "@/lib/claude/OverCapError";
 import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";

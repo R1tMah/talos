@@ -12,10 +12,7 @@ import { appliedStatus, statusOf } from "@/lib/applicationStatuses";
 import { fmtDay } from "@/lib/date";
 import { loadOwnerList } from "@/lib/loadOwnerList";
 import { liveNames, type ListRow } from "@/lib/ownerLists";
-import {
-  applyReminder, companyApps, roleMatches, saveApplication, saveCallback,
-  writeApplicationUpdate, type AppRow,
-} from "@/lib/agent/tools";
+import { applyReminder, companyApps, roleMatches, saveApplication, saveCallback, writeApplicationUpdate, type AppRow } from "@/lib/agent/tools";
 import { ask, CONFIRM_TOKEN_PROP, confirmGate, dateConflict, dayArg, dayLabel, idArg, isOutcome, likePattern, noChange, sameName, NO_SOURCE, ownerDay, ownWords, refused, sourceText, str } from "./args";
 import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
 import { normalizeCapture } from "@/lib/capture/normalizeCapture";

@@ -9,7 +9,8 @@
 // (lib/leetcodeData.ts). Every write logs an actions row on leetcode_log, so undo_last works.
 
 import { fmtDay } from "@/lib/date";
-import { parseMinutes, rpc, saveLeetcode } from "@/lib/agent/tools";
+import { parseMinutes, saveLeetcode } from "@/lib/agent/tools";
+import { rpc } from "@/lib/agent/tools/rpc";
 import { matchTitle } from "@/lib/agent/lcMatch";
 import { leetcodeWarnings } from "@/lib/validate";
 import { ask, CONFIRM_TOKEN_PROP, confirmGate, dateConflict, dayArg, dayLabel, idArg, isOutcome, likePattern, noChange, NO_SOURCE, ownerDay, ownWords, refused, sameName, sourceText, str } from "./args";

@@ -3,7 +3,11 @@
 
 import { describe, expect, it } from "vitest";
 import { decide, linkedTwins } from "@/lib/agent/run";
-import { TOOLS, type Ctx, type Db, type SavedMeal, type SavedSpendRow } from "@/lib/agent/tools";
+import { TOOLS } from "@/lib/agent/tools";
+import type { Ctx } from "@/lib/agent/tools/Ctx";
+import type { Db } from "@/lib/agent/tools/Db";
+import type { SavedMeal } from "@/lib/agent/tools/food/SavedMeal";
+import type { SavedSpendRow } from "@/lib/agent/tools/spending/SavedSpendRow";
 import { linkToSend, priceToOffer, linkOptions, matchesSaved, mealSpend, NO_MEAL, pickByName, savedFromEntry } from "@/lib/savedSpendLinks";
 
 const bowlSpend = { id: "chip", name: "Chipotle", amount: 14.5, category: "Food & drink" };

@@ -1,7 +1,7 @@
 // Behavioral mocks, server side: the owner's model picks and the daily caps. Runs as the
 // signed-in owner (RLS applies).
 
-import type { Db } from "@/lib/agent/tools";
+import type { Db } from "@/lib/agent/tools/Db";
 import { DEFAULT_MODELS, isMockModel, type MockModel } from "./score";
 
 /** Mocks the Architect may write per rolling 24 hours (one call each), and answers the Grader may grade. */

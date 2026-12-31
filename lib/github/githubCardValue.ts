@@ -3,8 +3,8 @@ import type { GithubProblem } from "./GithubProblem";
 
 const PROBLEM: Record<GithubProblem, string> = {
   no_token: "No token",
-  rejected: "Token rejected",
-  rate_limited: "Rate limited",
+  rejected: "Bad token",
+  rate_limited: "Try later",
   failed: "Failed",
 };
 

@@ -102,7 +102,7 @@ describe("the Home card", () => {
     expect((await card())?.value).toBe("0");
   });
 
-  it.each([["no_token", "No token"], ["rejected", "Token rejected"], ["rate_limited", "Rate limited"], ["failed", "Failed"]])("%s says so, never 0", async (error, text) => {
+  it.each([["no_token", "No token"], ["rejected", "Bad token"], ["rate_limited", "Try later"], ["failed", "Failed"]])("%s says so, never 0", async (error, text) => {
     answer = () => Response.json({ error }, { status: 502 });
     const c = await card();
     expect([c?.value, c?.unit]).toEqual([text, undefined]);

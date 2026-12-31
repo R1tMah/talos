@@ -7,7 +7,7 @@
 
 import type Anthropic from "@anthropic-ai/sdk";
 import type { Database, Json } from "@/lib/database.types";
-import { addDays, daysBetween, fmtDay } from "@/lib/date";
+import { addDays, fmtDay } from "@/lib/date";
 import type { Change } from "@/lib/types";
 import { parseDuration } from "@/lib/duration";
 import { leetcodeWarnings } from "@/lib/validate";
@@ -32,6 +32,7 @@ import type { Db } from "./tools/Db";
 import type { Resolved } from "./tools/Resolved";
 import type { RpcOut } from "./tools/RpcOut";
 import type { ToolDef } from "./tools/ToolDef";
+import { addEvent } from "./tools/calendar/addEvent";
 import { confidence } from "./tools/confidence";
 import { dateFor } from "./tools/dateFor";
 import { daysAgo } from "./tools/daysAgo";
@@ -52,7 +53,6 @@ import { num } from "./tools/num";
 import { MONTH_NAMES } from "./tools/reminders/MONTH_NAMES";
 import { addLongTermReminder } from "./tools/reminders/addLongTermReminder";
 import { addReminder } from "./tools/reminders/addReminder";
-import { dueFrom } from "./tools/reminders/dueFrom";
 import { rpc } from "./tools/rpc";
 import { addSubscription } from "./tools/spending/addSubscription";
 import { cancelSubscription } from "./tools/spending/cancelSubscription";
@@ -676,264 +676,6 @@ const logCallback: ToolDef = {
       saved.offer = { tool: "add_application", resolved: draft, title: `No application for ${row.company} yet. Add one?`, missing: missingAppFields(draft) };
     }
     return saved;
-  },
-};
-
-// ---- Google Calendar -------------------------------------------------------------------
-
-/**
- * A clock time from the owner's words: "3pm", "3:30 pm", "15:00", "noon", "midnight".
- * A bare hour ("at 3") takes `meridiem` if given (from the other end of "3-4pm"), else null:
- * code doesn't guess between 3 AM and 3 PM.
- */
-export function clockFrom(text: string | null, meridiem?: "am" | "pm" | null): string | null {
-  const t = (text ?? "").trim().toLowerCase();
-  if (!t) return null;
-  if (/\bnoon\b/.test(t)) return "12:00";
-  if (/\bmidnight\b/.test(t)) return "00:00";
-  const m = t.match(/\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?|a|p)?\b/);
-  if (!m) return null;
-  let h = Number(m[1]);
-  const min = Number(m[2] ?? 0);
-  const mer = m[3] ? (m[3].startsWith("a") ? "am" : "pm") : meridiem ?? null;
-  if (min > 59) return null;
-  if (mer) {
-    if (h < 1 || h > 12) return null;
-    h = (h % 12) + (mer === "pm" ? 12 : 0);
-  } else if (!(h === 0 || (h >= 13 && h <= 23))) {
-    return null; // "3" or "9:30" with no am/pm: ask rather than guess. "15:00" and "0:30" are clear.
-  }
-  return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
-}
-
-/** A clock time as written: exact minutes when unambiguous ("3pm", "15:00", "noon"), or a bare 1–12 hour. */
-type Parsed = { fixed: true; mins: number } | { fixed: false; h: number; m: number };
-
-function parseClock(text: string | null): Parsed | null {
-  const exact = clockFrom(text);
-  if (exact) return { fixed: true, mins: Number(exact.slice(0, 2)) * 60 + Number(exact.slice(3)) };
-  const m = (text ?? "").trim().match(/\b(\d{1,2})(?::(\d{2}))?\b/);
-  if (!m) return null;
-  const h = Number(m[1]);
-  const min = Number(m[2] ?? 0);
-  return h >= 1 && h <= 12 && min <= 59 ? { fixed: false, h, m: min } : null;
-}
-
-const options = (p: Parsed) => (p.fixed ? [p.mins] : [(p.h % 12) * 60 + p.m, (p.h % 12) * 60 + p.m + 720]);
-const after = (from: number, to: number) => (to - from + 1440) % 1440; // minutes forward, across midnight
-const hhmmOf = (mins: number) => `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
-
-/**
- * Start and end times ("HH:MM") from the owner's words, inferring am/pm when it isn't
- * written, because the event is always confirmed before it's saved. In order:
- *   1. written am/pm, 24-hour times, noon/midnight;
- *   2. the other end of a range: the start is whichever reading ends soonest before the
- *      end ("7-9pm" = 7 PM, "11-1pm" = 11 AM), the end whichever comes soonest after the start;
- *   3. the model's am/pm hint, when the message made it clear ("dinner at 7"). In a range it
- *      decides the end, and the start is whichever reading ends soonest before it ("11:30 to 3",
- *      pm = 11:30 AM–3 PM). A bare 12 under a hint is always noon;
- *   4. today: the next time that clock reading comes round (from 90 minutes ago, so an event
- *      that just started still counts): "1:15" said at 12:54 = 1:15 PM;
- *   5. otherwise waking hours: 7–11 = AM, 12–6 = PM.
- * A written time that isn't a time at all comes back in `bad`.
- */
-export function resolveTimes(
-  startText: string | null,
-  endText: string | null,
-  opts: { hint?: "am" | "pm" | null; today?: boolean; clock?: string } = {},
-): { start: string | null; end: string | null; bad: ("start" | "end")[] } {
-  const s = parseClock(startText);
-  const e = parseClock(endText);
-  const bad: ("start" | "end")[] = [];
-  if (startText?.trim() && !s) bad.push("start");
-  if (endText?.trim() && !e) bad.push("end");
-
-  const hinted = (p: Parsed) => (p.fixed ? p.mins : p.h === 12 ? options(p)[1] : options(p)[opts.hint === "am" ? 0 : 1]);
-  const alone = (p: Parsed): number => {
-    if (p.fixed) return p.mins;
-    const [am, pm] = options(p);
-    if (opts.hint) return hinted(p);
-    if (opts.today && opts.clock && /^\d{2}:\d{2}$/.test(opts.clock)) {
-      const from = Number(opts.clock.slice(0, 2)) * 60 + Number(opts.clock.slice(3)) - 90;
-      return [am, pm].find((c) => c >= from) ?? pm;
-    }
-    return p.h >= 7 && p.h <= 11 ? am : pm;
-  };
-  const soonestAfter = (from: number, p: Parsed) =>
-    options(p).filter((c) => c !== from).sort((x, y) => after(from, x) - after(from, y))[0];
-  const soonestBefore = (to: number, p: Parsed) =>
-    options(p).filter((c) => c !== to).sort((x, y) => after(x, to) - after(y, to))[0];
-
-  let start: number | null = null;
-  let end: number | null = null;
-  if (s && e) {
-    if (!s.fixed && (e.fixed || opts.hint)) {
-      end = hinted(e);
-      start = soonestBefore(end, s);
-    } else {
-      start = alone(s);
-      end = e.fixed ? e.mins : soonestAfter(start, e);
-    }
-  } else if (s) start = alone(s);
-  else if (e) end = alone(e);
-  return { start: start == null ? null : hhmmOf(start), end: end == null ? null : hhmmOf(end), bad };
-}
-const fmtClock12 = (hhmm: string) => {
-  const h = Number(hhmm.slice(0, 2));
-  return `${h % 12 || 12}:${hhmm.slice(3)} ${h < 12 ? "AM" : "PM"}`;
-};
-
-/**
- * In a message that lists several events, one that only says when it ends ("eat until
- * 2:15" after "run 1:15 to 1:45") starts when the event before it on the same day ended.
- * Done in code because the model doesn't always copy that time across.
- */
-export function chainEventStarts<T extends { name: string; input: Record<string, unknown> }>(calls: T[]): T[] {
-  const text = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
-  // Only the event just before counts: if it has no end, there's nothing to chain from (the start is asked).
-  let prev: { end: string | null; day: string | null } | null = null;
-  return calls.map((c) => {
-    if (c.name !== "add_event") return c;
-    const day = text(c.input.date_text);
-    const start = text(c.input.start_text);
-    const end = text(c.input.end_text);
-    const out = !start && end && prev?.end && prev.day === day ? { ...c, input: { ...c.input, start_text: prev.end } } : c;
-    prev = { end, day };
-    return out;
-  });
-}
-
-// The owner's own words for "this repeats every week". Checked in code so the model can't add a repeat on its own.
-const REPEAT_WORDS = /\b(weekly|recurring|repeat(s|ing)?|every\s+week|each\s+week|every\s+(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(day)?s?|(mon|tues|wednes|thurs|fri|satur|sun)days)\b/i;
-
-const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-/** "Every Saturday", "Every Saturday until Dec 12". */
-const repeatsLabel = (date: string, until: string | null) =>
-  `Every ${WEEKDAY_NAMES[new Date(`${date}T12:00:00`).getDay()]}${until ? ` until ${fmtDay(until)}` : ""}`;
-
-const addEvent: ToolDef = {
-  name: "add_event",
-  display: "Calendar event",
-  confirm: { title: "Add to Google Calendar?", action: "Add" },
-  definition: {
-    name: "add_event",
-    description:
-      "Something to put on the owner's Google Calendar at a date (and usually a time): 'dentist friday 3pm', " +
-      "'dinner with Sam tomorrow 7-9pm at Tatte', 'flight to SF Nov 3', or one that repeats every week ('weekly recurring event saturday 5pm: mock interview'). " +
-      "Not for reminders without a calendar slot ('remind me to…' is add_reminder).",
-    // Not strict: strict tools share a 16-nullable-field budget. Code re-checks every argument.
-    strict: false,
-    input_schema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["title", "date_text", "start_text", "end_text", "am_pm", "weekly", "until_text", "location", "confidence"],
-      properties: {
-        title: { type: "string", description: "What the event is, copied exactly from the message, without the date, time, place or how often it repeats." },
-        date_text: { type: ["string", "null"], description: "The day exactly as written ('friday', 'tomorrow', 'Nov 3', '11/3'). Null if none." },
-        start_text: {
-          type: ["string", "null"],
-          description:
-            "The start time exactly as written ('3pm', '7', '1:15', 'noon'), am/pm or not. When the message lists events in order and this one only says " +
-            "when it ends ('eat until 2:15' after 'run 1:15 to 1:45'), copy the time the event before it ends ('1:45'). 'During that same period' or " +
-            "'at the same time' copies that event's start. Null only if no time applies (an all-day event).",
-        },
-        end_text: {
-          type: ["string", "null"],
-          description: "The end time exactly as written ('9pm' in '7-9pm', '2:15' in 'until 2:15', '3:30' in 'get home around 3:30'). For 'that same period', copy that event's end. Null if not said.",
-        },
-        am_pm: {
-          type: ["string", "null"],
-          enum: ["am", "pm", null],
-          description: "Only when the times have no am/pm written but the message makes it clear: 'dinner at 7' or 'tonight at 9' = pm, 'breakfast at 8' or 'this morning' = am. Null otherwise; code works out the rest.",
-        },
-        weekly: {
-          type: "boolean",
-          description: "True only when the owner says this event repeats every week ('weekly', 'recurring', 'every week', 'every Saturday'). False for a one-time event.",
-        },
-        until_text: { type: ["string", "null"], description: "For a weekly event, when it stops, exactly as written ('Dec 12' in 'until Dec 12'). Null if not said." },
-        location: { type: ["string", "null"], description: "Where, copied exactly ('at Tatte' = 'Tatte'). Null if not said." },
-        confidence,
-      },
-    },
-  },
-  async check(input, ctx) {
-    const title = verbatim(input.title, ctx.text) ?? (typeof input.title === "string" ? input.title.trim() : "");
-    if (!title) return { status: "invalid", detail: "The event needs a name." };
-    const dateText = verbatim(input.date_text, ctx.text);
-    // No day said = today. A day that was said but can't be read is asked, not assumed.
-    const date = dateText ? dueFrom(dateText, ctx.today) : ctx.today;
-    const startText = verbatim(input.start_text, ctx.text);
-    const endText = verbatim(input.end_text, ctx.text);
-    const hint = input.am_pm === "am" || input.am_pm === "pm" ? input.am_pm : null;
-    const { start, end, bad } = resolveTimes(startText, endText, { hint, today: date === ctx.today, clock: ctx.clock });
-    const location = verbatim(input.location, ctx.text);
-    // All day only when no time at all was said; an end with no start asks for the start.
-    const allDay = !startText && !endText;
-    // Weekly only when the model says so and the owner's words do too, so a one-off never repeats by mistake.
-    const weekly = input.weekly === true && REPEAT_WORDS.test(ctx.text);
-    const untilText = weekly ? verbatim(input.until_text, ctx.text) : null;
-    const until = untilText ? dueFrom(untilText, ctx.today) : null;
-    if (untilText && !until) return { status: "invalid", detail: `Couldn't read when it stops ("${untilText}"). Say a date, like "until Dec 12".` };
-    if (until && date && until < date) return { status: "invalid", detail: `It would stop (${fmtDay(until)}) before it starts (${fmtDay(date)}).` };
-    const count = until && date ? Math.floor(daysBetween(date, until) / 7) + 1 : null;
-    const resolved: Resolved = { title, date, start, end: bad.includes("end") ? null : end, allDay, location, weekly, until, count };
-    const missing: MissingField[] = [];
-    if (!date) missing.push({ name: "date", label: dateText ? `Date ("${dateText}")` : "Date", type: "date" });
-    if (!allDay && !start) missing.push({ name: "start", label: startText ? `Start time ("${startText}")` : "Start time", type: "time" });
-    if (missing.length) return { status: "missing", resolved, title: `Calendar: ${title}`, missing };
-
-    const when = resolved.allDay ? "all day" : end ? `${fmtClock12(start!)}–${fmtClock12(end)}` : fmtClock12(start!);
-    const fields: [string, string][] = [["Event", title], ["Date", fmtDay(date!)], ["Time", when]];
-    if (weekly) fields.splice(1, 1, ["Repeats", repeatsLabel(date!, until)], ["Starts", fmtDay(date!)]);
-    if (location) fields.push(["Where", location]);
-    const on = weekly ? `${repeatsLabel(date!, until).replace(/^Every/, "every")}, starting ${fmtDay(date!)}` : fmtDay(date!);
-    // Always asked first: it writes to Google, outside the app, and chat Undo can't reach it.
-    return {
-      status: "ready", resolved, fields,
-      warnings: [`“${title}”, ${on}, ${when}${location ? `, at ${location}` : ""}`],
-    };
-  },
-  fill(r, values) {
-    const out = { ...r };
-    if (!out.date) {
-      const v = String(values.date ?? "").trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return "Pick a date.";
-      out.date = v;
-    }
-    if (!out.allDay && !out.start) {
-      const v = String(values.start ?? "").trim();
-      if (!/^\d{2}:\d{2}$/.test(v)) return "Pick a start time.";
-      out.start = v;
-    }
-    return out;
-  },
-  async commit(r, db) {
-    const { createAdminClient } = await import("@/utils/supabase/admin");
-    const { createEvent } = await import("@/lib/google/calendar");
-    const { refreshWatch } = await import("@/lib/watch/refresh");
-    const admin = createAdminClient();
-    if (!admin) return { status: "failed", detail: "SUPABASE_SECRET_KEY is not set on the server." };
-    // The Google switch was checked before commit (TOOL_FEATURE in run.ts).
-    const userId = (await db.auth.getClaims()).data?.claims?.sub;
-    if (!userId) return { status: "failed", detail: "Not signed in." };
-    const { data: settings } = await db.from("settings").select("timezone").eq("id", 1).single();
-    let created: { id: string };
-    try {
-      created = await createEvent({ admin, userId }, settings?.timezone ?? "America/New_York", {
-        calendarId: "primary", title: String(r.title), allDay: Boolean(r.allDay), date: String(r.date),
-        start: (r.start as string | null) ?? null, end: (r.end as string | null) ?? null, location: (r.location as string | null) ?? null,
-        weekly: r.weekly ? { count: (r.count as number | null) ?? null } : null,
-      });
-    } catch (e) {
-      return { status: "failed", detail: e instanceof Error ? e.message : "Google Calendar didn't take it." };
-    }
-    // Show it on Watch right away.
-    const { data: cals } = await admin.from("watch_sources").select("id").eq("kind", "calendar").eq("user_id", userId);
-    if (cals?.length) await refreshWatch(admin, { ids: cals.map((c) => c.id), force: true, userId }).catch(() => {});
-    const when = r.allDay ? "all day" : fmtClock12(String(r.start));
-    // Not in the actions log (it lives in Google): the card's Undo deletes it there instead.
-    const day = r.weekly ? repeatsLabel(String(r.date), (r.until as string | null) ?? null) : fmtDay(String(r.date));
-    return { status: "saved", label: `Calendar: ${r.title}, ${day}, ${when}`, actionId: null, googleEvent: { calendarId: "primary", eventId: created.id } };
   },
 };
 

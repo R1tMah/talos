@@ -57,7 +57,7 @@ describe("Google Calendar 2-hour cadence + immediate Talos refresh", () => {
   it("forces calendar Watch refresh on every Talos calendar mutation", () => {
     expect(readFileSync("app/api/google/events/route.ts", "utf8")).toContain("refreshWatch(admin, { ids: [source.id], force: true, userId: s.userId })");
     expect(readFileSync("app/api/google/events/undo/route.ts", "utf8")).toContain("refreshWatch(admin, { ids: cals.map((c) => c.id), force: true, userId: s.userId })");
-    expect(readFileSync("lib/agent/tools.ts", "utf8")).toContain("refreshWatch(admin, { ids: cals.map((c) => c.id), force: true, userId })");
+    expect(readFileSync("lib/agent/tools/calendar/addEvent.ts", "utf8")).toContain("refreshWatch(admin, { ids: cals.map((c) => c.id), force: true, userId })");
   });
 
   it("migration reschedules watch-calendar to every 2 hours and updates calendar every_minutes to 120", () => {

@@ -184,8 +184,8 @@ letters are the ones to use.
   Latest and the chart's Show in history open the week they land on. Month headings between
   weeks. Averages still says "partial" for any week under 7 days. Not yet tried on a real phone,
   on the owner's real notes (staging's owner has none), or with a screen reader.
-- **Pink text everywhere** (no migration): on `prestaging`. In dark mode every screen's readable
-  text and Home's card icons are the accent pink instead of white; light mode unchanged.
+- **Pink tab titles and Home card icons** (no migration): on `prestaging`. In dark mode the title at
+  the top of each screen and the icons on Home's cards are pink; other text stays white.
 - **Home's section headers are bold white** (no migration): on `prestaging`. Reminders, To apply,
   Once in a while and Hidden trackers at Weight's heading size, no pink bar; card titles unchanged.
   Once in a while's and Hidden trackers' descriptions now sit in an ⓘ beside the title that opens a

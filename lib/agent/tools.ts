@@ -26,8 +26,6 @@ import { PRIVATE_ENTRY } from "@/lib/privateJournals/PRIVATE_ENTRY";
 import { EOD_UNAVAILABLE } from "@/lib/EOD_UNAVAILABLE";
 import type { SavedView } from "./SavedView";
 import { journalReceiptLabel } from "./journalReceiptLabel";
-import { JOURNAL_HINT } from "./JOURNAL_HINT";
-import type { Check } from "./tools/Check";
 import type { Commit } from "./tools/Commit";
 import type { Ctx } from "./tools/Ctx";
 import type { Db } from "./tools/Db";
@@ -49,7 +47,12 @@ import { importLiftoff } from "./tools/health/importLiftoff";
 import { logRun } from "./tools/health/logRun";
 import { logWeight } from "./tools/health/logWeight";
 import { updateWeight } from "./tools/health/updateWeight";
+import { addNote } from "./tools/notes/addNote";
 import { num } from "./tools/num";
+import { MONTH_NAMES } from "./tools/reminders/MONTH_NAMES";
+import { addLongTermReminder } from "./tools/reminders/addLongTermReminder";
+import { addReminder } from "./tools/reminders/addReminder";
+import { dueFrom } from "./tools/reminders/dueFrom";
 import { rpc } from "./tools/rpc";
 import { addSubscription } from "./tools/spending/addSubscription";
 import { cancelSubscription } from "./tools/spending/cancelSubscription";
@@ -68,23 +71,6 @@ export function parseMinutes(t: string | null): number | null {
 
 // ---- Notes and reminders writes ----------------------------------------------------------
 // Shared with the Claude connector (lib/connector/notes.ts, reminders.ts). The text is saved as given.
-
-/**
- * A note of one kind (content, journal, personal, talos, or custom with journalId). A journal
- * entry is sealed to the user's public key when they have private journals on (sealForUser).
- * Throws when it can't tell whether to seal.
- */
-export const saveNote = async (db: Db, a: { kind: unknown; date: unknown; body: unknown; journalId?: string | null }, tool: string) =>
-  rpc(db, "add_note", {
-    p_kind: a.kind, p_date: a.date, p_body: typeof a.body === "string" ? await sealForUser(db, a.kind, a.body) : a.body, p_tool: tool,
-    ...(a.journalId ? { p_journal_id: a.journalId } : {}),
-  });
-
-/** A general reminder. `surface` is its "show from" day (a long-term reminder); left out, it's an ordinary one. */
-export const saveReminder = (db: Db, a: { body: unknown; due: unknown; date: unknown; surface?: unknown }, tool: string) =>
-  rpc(db, "add_reminder", {
-    p_body: a.body, p_due: a.due, p_date: a.date, ...(a.surface !== undefined ? { p_surface: a.surface } : {}), p_tool: tool,
-  });
 
 /** A "To apply" entry. { status: "conflict" } when the same company and position is already open. */
 export const saveApplicationReminder = (db: Db, a: { company: unknown; position: unknown; date: unknown }, tool: string) =>
@@ -262,80 +248,6 @@ const logLeetcode: ToolDef = {
       if (added?.status === "saved") saved.also = [{ label: `"${r.alias}" will match ${row.title} next time`, actionId: null }];
     }
     return saved;
-  },
-};
-
-// "content idea: ...", "talos: ..." labels. Everything after is saved byte for byte. The separator
-// is required, so a message that only starts with the word keeps it.
-const NOTE_PREFIX = /^\s*(?:content ideas?|content|add to talos|talos improvements?|talos idea|talos)\s*[:\-–—]\s*/i;
-
-/** What a journal entry's receipt calls its journal. */
-const JOURNAL_NAMES: Record<string, string> = { journal: "Work journal", personal: "Personal journal", uncategorized: "Uncategorized" };
-
-const addNote: ToolDef = {
-  name: "add_note",
-  display: "Note",
-  definition: {
-    name: "add_note",
-    description:
-      "A content idea or an idea for this app (Talos), e.g. 'content idea: day in the life', 'add to talos: a watch tab'. " +
-      "Never a journal or diary entry: those aren't yours to file. " +
-      "Copy the note's words exactly; don't rewrite, shorten or fix them.",
-    strict: true,
-    input_schema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["kind", "text", "confidence"],
-      properties: {
-        kind: { type: "string", enum: ["content", "talos"], description: "content = an idea for content to make; talos = an idea, fix or feature for this app (Talos)." },
-        text: { type: ["string", "null"], description: "The note's words copied exactly from the message, without a 'content idea:' label. Null if the whole message is the note." },
-        confidence,
-      },
-    },
-  },
-  // Content and Talos ideas only. Journal entries are routed by code before any model call
-  // (lib/agent/journalRoute.ts) and committed straight from there, so a model's reading that
-  // names a journal is refused here.
-  async check(input, ctx): Promise<Check> {
-    if (input.kind !== "content" && input.kind !== "talos") return { status: "invalid", detail: JOURNAL_HINT };
-    const kind = input.kind;
-    // The owner's own words: the model's span if it appears verbatim in the message
-    // (needed when the note shares a message with other items), else the whole
-    // message minus a leading label.
-    const span = verbatim(input.text, ctx.text);
-    const m = ctx.text.match(NOTE_PREFIX);
-    const body = span ?? (m ? ctx.text.slice(m[0].length) : ctx.text);
-    if (!body.trim()) return { status: "invalid", detail: "The note is empty." };
-    return {
-      status: "ready",
-      resolved: { kind, date: ctx.today, body },
-      fields: [["Kind", kind === "talos" ? "Talos improvement" : "Content idea"], ["Text", body]],
-      warnings: [],
-    };
-  },
-  async commit(r, db) {
-    const journalId = typeof r.journal_id === "string" ? r.journal_id : null;
-    // saveNote seals a journal entry for an account with private journals on.
-    const out = await saveNote(db, { kind: r.kind, date: r.date, body: r.body, journalId }, "add_note");
-    if (out?.status !== "saved") return { status: "failed" };
-    const kind = String(r.kind);
-    if (PRIVATE_KINDS.includes(kind)) {
-      // Names where it went and the day, never the words, for every account.
-      const label = kind === "custom" && typeof r.journal_name === "string" ? r.journal_name : JOURNAL_NAMES[kind] ?? "Journal";
-      const date = String(out.row?.logical_date ?? r.date);
-      const actionId = out.action_id ?? null;
-      return {
-        status: "saved",
-        label: journalReceiptLabel(label, date),
-        actionId,
-        journal: {
-          status: "saved", destination: { key: kind === "custom" ? journalId ?? "custom" : kind, label }, date, actionId,
-          noteId: out.row?.id != null ? String(out.row.id) : null,
-        },
-      };
-    }
-    const body = String(r.body);
-    return { status: "saved", label: `${kind === "talos" ? "Talos improvement" : "Content idea"}: ${body.length > 60 ? `${body.slice(0, 60)}…` : body}`, actionId: out.action_id ?? null };
   },
 };
 
@@ -764,193 +676,6 @@ const logCallback: ToolDef = {
       saved.offer = { tool: "add_application", resolved: draft, title: `No application for ${row.company} yet. Add one?`, missing: missingAppFields(draft) };
     }
     return saved;
-  },
-};
-
-// ---- General reminders -----------------------------------------------------------------
-
-const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-const MONTH_NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-
-/** "YYYY-MM-DD" when that day exists (no Feb 30), else null. */
-function realDate(y: number, mo: number, d: number): string | null {
-  const dt = new Date(y, mo - 1, d);
-  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
-  return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-}
-
-/** `n` calendar months on, clamped to the month's last day (Jan 31 + 1 month = Feb 28). */
-function addMonths(s: string, n: number): string {
-  const [y, mo, d] = s.split("-").map(Number);
-  const first = new Date(y, mo - 1 + n, 1);
-  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  return realDate(first.getFullYear(), first.getMonth() + 1, Math.min(d, last))!;
-}
-
-/**
- * A due date from the owner's own words, worked out by code (the model never computes
- * dates): "today", "tomorrow", "in 3 days", "friday" (the next one), "11/1", "Nov 1".
- * Anything else is null, never a guess.
- */
-export function dueFrom(text: string | null, today: string): string | null {
-  const t = (text ?? "").trim().toLowerCase();
-  if (!t) return null;
-  if (/\btoday\b|\btonight\b/.test(t)) return today;
-  if (/\btomorrow\b/.test(t)) return addDays(today, 1);
-  let m = t.match(/\bin\s+(\d+)\s+days?\b/);
-  if (m) return addDays(today, Number(m[1]));
-  m = t.match(/\bin\s+(\d+)\s+weeks?\b/);
-  if (m) return addDays(today, 7 * Number(m[1]));
-  // Far-off dates, for long-term reminders: "in 6 months", "in 2 years", "2027-03-01",
-  // "3/1/2027", "Mar 1, 2027", "March 2027" (the 1st). A day that doesn't exist is null.
-  m = t.match(/\bin\s+(\d+)\s+(months?|years?)\b/);
-  if (m) return addMonths(today, Number(m[1]) * (m[2].startsWith("y") ? 12 : 1));
-  m = t.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
-  if (m) return realDate(Number(m[1]), Number(m[2]), Number(m[3]));
-  m = t.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})\b/);
-  if (m) return realDate(Number(m[3].length === 2 ? `20${m[3]}` : m[3]), Number(m[1]), Number(m[2]));
-  m = t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/);
-  if (m) return realDate(Number(m[3]), MONTH_NAMES.indexOf(m[1]) + 1, Number(m[2]));
-  m = t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+(\d{4})\b/);
-  if (m) return realDate(Number(m[2]), MONTH_NAMES.indexOf(m[1]) + 1, 1);
-  const wd = WEEKDAYS.findIndex((d) => new RegExp(`\\b${d.slice(0, 3)}(${d.slice(3)})?\\b`).test(t));
-  if (wd >= 0) {
-    const now = new Date(`${today}T12:00:00`).getDay();
-    return addDays(today, ((wd - now + 7) % 7) || 7);
-  }
-  const year = Number(today.slice(0, 4));
-  const iso = (mo: number, d: number) => {
-    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
-    const date = `${year}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-    // A date already past this year means next year's.
-    return date < today ? `${year + 1}${date.slice(4)}` : date;
-  };
-  m = t.match(/\b(\d{1,2})\/(\d{1,2})\b/);
-  if (m) return iso(Number(m[1]), Number(m[2]));
-  m = t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})\b/);
-  if (m) return iso(MONTH_NAMES.indexOf(m[1]) + 1, Number(m[2]));
-  return null;
-}
-
-// "remind me to ...", "reminder: ..." prefixes. Everything after is the owner's text.
-const REMIND_PREFIX = /^\s*(?:remind\s+me\s+(?:to\s+)?|reminder\s*[:\-–—]?\s*|don'?t\s+forget\s+(?:to\s+)?)/i;
-
-// ---- Lifts: a pasted Liftoff or Hevy export ------------------------------------------------
-
-const addReminder: ToolDef = {
-  name: "add_reminder",
-  display: "Reminder",
-  definition: {
-    name: "add_reminder",
-    description:
-      "Something the owner wants to be reminded of, e.g. 'remind me to call the landlord', 'renew passport by Nov 1'. " +
-      "Never for job applications: 'apply to X' is plan_application and 'applied to X' is add_application. Not for logging something already done. " +
-      "Not for a 'long term reminder' (add_long_term_reminder).",
-    // Not strict: strict tools share a 16-nullable-field budget. Code re-checks every argument.
-    strict: false,
-    input_schema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["text", "due_text", "confidence"],
-      properties: {
-        text: { type: "string", description: "What to remember, copied exactly from the message, without 'remind me to' and without the due date." },
-        due_text: { type: ["string", "null"], description: "The due date exactly as the owner wrote it ('tomorrow', 'friday', 'Nov 1'). Null if none." },
-        confidence,
-      },
-    },
-  },
-  async check(input, ctx) {
-    // The owner's own words: the model's span if it appears verbatim, else the message
-    // minus a leading "remind me to".
-    const m = ctx.text.match(REMIND_PREFIX);
-    const body = verbatim(input.text, ctx.text) ?? (m ? ctx.text.slice(m[0].length) : ctx.text);
-    if (!body.trim()) return { status: "invalid", detail: "The reminder is empty." };
-    const dueText = verbatim(input.due_text, ctx.text);
-    const due = dueFrom(dueText, ctx.today);
-    const fields: [string, string][] = [["Reminder", body]];
-    if (due) fields.push(["Due", fmtDay(due)]);
-    else if (dueText) fields.push(["Due", `"${dueText}" (not read as a date)`]);
-    return { status: "ready", resolved: { body, due, date: ctx.today }, fields, warnings: [] };
-  },
-  async commit(r, db) {
-    const out = await saveReminder(db, { body: r.body, due: r.due, date: r.date }, "add_reminder");
-    if (out?.status !== "saved" || !out.row) return { status: "failed" };
-    const body = String(out.row.body);
-    const short = body.length > 60 ? `${body.slice(0, 60)}…` : body;
-    return {
-      status: "saved", label: `Reminder: ${short}${out.row.due_date ? `, due ${fmtDay(String(out.row.due_date))}` : ""}`, actionId: out.action_id ?? null,
-      view: { title: "Reminder saved", value: body, ...(out.row.due_date ? { detail: `Due ${fmtDay(String(out.row.due_date))}` } : {}) },
-    };
-  },
-};
-
-// "add a long term reminder to ...", "long-term reminder: ...". Everything after is the owner's text.
-export const LONG_TERM_PREFIX = /^\s*(?:(?:please\s+)?(?:add|set|make|create)\s+)?(?:an?\s+)?long[\s-]?term\s+reminders?\s*(?:to\s+|for\s+|[:\-–—]\s*)?/i;
-/** The phrase that names the tool outright, anywhere in the message. */
-export const LONG_TERM_NAMED = /\blong[\s-]?term\s+reminders?\b/i;
-
-/** "Mar 3", or "Mar 3, 2028" when it's not this year: long-term dates can be years out. */
-const fmtFar = (d: string, today: string) => (d.slice(0, 4) === today.slice(0, 4) ? fmtDay(d) : `${fmtDay(d)}, ${d.slice(0, 4)}`);
-
-const addLongTermReminder: ToolDef = {
-  name: "add_long_term_reminder",
-  display: "Long-term reminder",
-  definition: {
-    name: "add_long_term_reminder",
-    description:
-      "A long-term reminder: something to remember months out, kept on its own tab until the day the owner wants it shown. " +
-      "Always when the message says 'long term reminder' ('add a long term reminder to renew my passport, show it Feb 1, due Mar 15'). " +
-      "show_text is when it should start showing up ('show it Feb 1', 'surface in 6 months', 'starting March 2027'); due_text is the deadline ('due', 'by').",
-    // Not strict: strict tools share a 16-nullable-field budget. Code re-checks every argument.
-    strict: false,
-    input_schema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["text", "show_text", "due_text", "confidence"],
-      properties: {
-        text: { type: "string", description: "What to remember, copied exactly from the message, without 'add a long term reminder to' and without the dates." },
-        show_text: { type: ["string", "null"], description: "When it should start showing, exactly as the owner wrote it ('Feb 1', 'in 6 months'). Null if not said." },
-        due_text: { type: ["string", "null"], description: "The due date exactly as the owner wrote it. Null if none." },
-        confidence,
-      },
-    },
-  },
-  async check(input, ctx) {
-    // The owner's own words: the model's span if it appears verbatim, else the message
-    // minus a leading "add a long term reminder to".
-    const m = ctx.text.match(LONG_TERM_PREFIX);
-    const body = verbatim(input.text, ctx.text) ?? (m ? ctx.text.slice(m[0].length) : ctx.text);
-    if (!body.trim()) return { status: "invalid", detail: "The reminder is empty." };
-    const showText = verbatim(input.show_text, ctx.text);
-    const dueText = verbatim(input.due_text, ctx.text);
-    const surface = dueFrom(showText, ctx.today);
-    const due = dueFrom(dueText, ctx.today);
-    if (dueText && !due) return { status: "invalid", detail: `Couldn't read the due date ("${dueText}"). Say a date, like "Mar 15, 2027".` };
-    if (surface && due && surface > due) return { status: "invalid", detail: `It would show up (${fmtFar(surface, ctx.today)}) after it's due (${fmtFar(due, ctx.today)}).` };
-    const resolved: Resolved = { body, surface, due, date: ctx.today };
-    if (!surface) {
-      return {
-        status: "missing", resolved,
-        title: `Long-term reminder: ${body.length > 40 ? `${body.slice(0, 40)}…` : body}`,
-        missing: [{ name: "surface", label: showText ? `Show on TALOS from ("${showText}")` : "Show on TALOS from", type: "date" }],
-      };
-    }
-    const fields: [string, string][] = [["Reminder", body], ["Shows on TALOS", fmtFar(surface, ctx.today)]];
-    if (due) fields.push(["Due", fmtFar(due, ctx.today)]);
-    return { status: "ready", resolved, fields, warnings: [] };
-  },
-  fill(r, values) {
-    const v = String(values.surface ?? "").trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return "Pick the day it should show up on TALOS.";
-    if (r.due && v > String(r.due)) return "It should show up on or before the due date.";
-    return { ...r, surface: v };
-  },
-  async commit(r, db) {
-    const out = await saveReminder(db, { body: r.body, due: r.due, date: r.date, surface: r.surface }, "add_long_term_reminder");
-    if (out?.status !== "saved" || !out.row) return { status: "failed" };
-    const body = String(out.row.body);
-    const short = body.length > 60 ? `${body.slice(0, 60)}…` : body;
-    return { status: "saved", label: `Long-term reminder: ${short}, shows ${fmtFar(String(r.surface), String(r.date))}`, actionId: out.action_id ?? null };
   },
 };
 

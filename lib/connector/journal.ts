@@ -3,7 +3,7 @@
 // Write only: no connector tool reads journals back, and the receipt doesn't repeat the text.
 // undo_last takes back an entry this tool wrote, by its action_id, and no other journal entry.
 
-import { saveNote } from "@/lib/agent/tools";
+import { saveNote } from "@/lib/agent/tools/notes/saveNote";
 import { fmtDay } from "@/lib/date";
 import { NO_SOURCE, refused, sourceText } from "./args";
 import type { ConnectorTool } from "./types";

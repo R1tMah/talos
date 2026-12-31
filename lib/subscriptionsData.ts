@@ -8,6 +8,7 @@ import { createClient } from "@/utils/supabase/client";
 import type { Json } from "./database.types";
 import type { Cadence, Subscription } from "./subscriptions";
 import { announceWrite, useDataChanged } from "./undo";
+import { orNull } from "@/lib/orNull";
 
 export type WriteResult = { status: "saved" } | { status: "not_found" } | { status: "failed" };
 
@@ -52,8 +53,6 @@ function parse(res: { data: Json | null; error: unknown }): WriteResult {
   announceWrite("subscriptions", out as { row?: Json; action_id?: string | null });
   return out.status === "saved" || out.status === "not_found" ? { status: out.status } : { status: "failed" };
 }
-
-const orNull = (v: string | null) => v as string; // the functions take null; generated arg types don't say so
 
 export const subscriptionsApi = {
   add: async (s: SubscriptionInput) =>

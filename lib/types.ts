@@ -188,9 +188,6 @@ export type Card =
   | { kind: "query"; title: string; value?: string; unit?: string; table?: { cols: string[]; rows: string[][] } }
   | { kind: "failed" };
 
-/** What the interpreter returns: a card, or a write to perform immediately. */
-export type Interpretation = Card | { kind: "save"; pending: Pending };
-
 export type ChatMsg =
   | { id: ID; role: "user"; text: string; image?: string; ts: number }
   | { id: ID; role: "app"; card: Card; ts: number };

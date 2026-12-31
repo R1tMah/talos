@@ -82,9 +82,6 @@ export function fmtClock(totalSec: number) {
   return h > 0 ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
 }
 
-export const newestFirst = (a: { date: string; time: string }, b: { date: string; time: string }) =>
-  (b.date + b.time).localeCompare(a.date + a.time);
-
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
 export const fmtNum = (n: number, digits = 0) =>

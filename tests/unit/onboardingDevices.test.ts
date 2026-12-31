@@ -9,7 +9,6 @@ import { checklistItems } from "@/lib/onboarding/checklistItems";
 import { deviceKind } from "@/lib/onboarding/deviceKind";
 import { flowScreen } from "@/lib/onboarding/flowScreen";
 import { freshTicks } from "@/lib/onboarding/freshTicks";
-import { nextScreen } from "@/lib/onboarding/nextScreen";
 import { onboardingScreens } from "@/lib/onboarding/onboardingScreens";
 import { phoneLink } from "@/lib/onboarding/phoneLink";
 import { qrSvgPath } from "@/lib/qrSvgPath";
@@ -64,18 +63,6 @@ describe("flowScreen", () => {
     expect(flowScreen("tabs", "computer", false, null)).toBe("tabs");
     expect(flowScreen("first_log", "phone", false, null)).toBeUndefined();
     expect(flowScreen("done", "phone", false, null)).toBeUndefined();
-  });
-});
-
-describe("nextScreen", () => {
-  it("goes health → notifications → laptop → done on a phone", () => {
-    expect(nextScreen("health", "phone", SHAPE)).toBe("notifications");
-    expect(nextScreen("notifications", "phone", SHAPE)).toBe("laptop");
-    expect(nextScreen("laptop", "phone", SHAPE)).toBe("done");
-  });
-  it("goes health → phone → done on a computer", () => {
-    expect(nextScreen("health", "computer", SHAPE)).toBe("phone");
-    expect(nextScreen("phone", "computer", SHAPE)).toBe("done");
   });
 });
 

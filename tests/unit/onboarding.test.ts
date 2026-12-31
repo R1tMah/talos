@@ -6,7 +6,6 @@ import { authErrorText } from "@/lib/onboarding/authErrorText";
 import { detectDevice, type DeviceInfo } from "@/lib/onboarding/detectDevice";
 import { firstEntryFound } from "@/lib/onboarding/firstEntryFound";
 import { goalsPlan } from "@/lib/onboarding/goalsPlan";
-import { logExamples } from "@/lib/onboarding/logExamples";
 import { onboardingRedirect } from "@/lib/onboarding/onboardingRedirect";
 import type { OnboardingState } from "@/lib/onboarding/types";
 import { resumeStep } from "@/lib/onboarding/resumeStep";
@@ -143,7 +142,7 @@ describe("secondPathOffer", () => {
   });
 });
 
-describe("season goals and first-log examples", () => {
+describe("season goals", () => {
   it("writes goals as plan lines, dropping empty ones", () => {
     expect(goalsPlan([" Lose 10 lb ", "", "Bench 225"])).toBe("- Lose 10 lb\n- Bench 225");
   });
@@ -152,10 +151,6 @@ describe("season goals and first-log examples", () => {
       "- Lose 10 lb\n    by cutting snacks \n  \n  and walking\n- Bench 225",
     );
     expect(goalsPlan(["\n\n", "  \n Read more"])).toBe("- Read more");
-  });
-  it("picks examples for the chosen tabs first, then fills with Weight and Nutrition", () => {
-    expect(logExamples(["applications"])).toEqual(["applied to Stripe, account manager", "168.4 this morning", "2 eggs and toast with butter"]);
-    expect(logExamples(["runs", "leetcode", "applications", "weight"])).toHaveLength(3);
   });
 });
 

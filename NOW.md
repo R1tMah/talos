@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-31 (after GitHub as an owner-only tab, the owner-only GitHub commits screen, pink text everywhere, the repo cleanup and the Chat tools split; the upright ⓘ fix, Home's ⓘ section descriptions, 11D Chat mobile layout, the group ⋯ menu alignment, clearer locked exports, and pink Home card numbers) from
+it. Last updated 2026-12-31 (after End of season; GitHub as an owner-only tab, the owner-only GitHub commits screen, pink text everywhere, the repo cleanup and the Chat tools split; the upright ⓘ fix, Home's ⓘ section descriptions, 11D Chat mobile layout, the group ⋯ menu alignment, clearer locked exports, and pink Home card numbers) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -57,6 +57,18 @@ letters are the ones to use.
    employment type, stage, linked documents); the document library has no export.
 
 ## Waiting on my review
+
+- **End of season** (**two migrations**: `20261231130000_season_endings.sql`, a new table and an
+  email switch column, no risky category; and `20261231130100_season_end_email_tick.sql` on its
+  own, risky category 3: a new pg_cron job that emails every user). When the current season's end
+  date passes it stays current with "Ended <date>" on Seasons and Home and a "Look back at <name>"
+  link; the next app open shows a one-time recap (name and dates, the plan and updates verbatim,
+  tracker counts and start → end values, no AI or scores) with Write a review, Start the next
+  season (prefilled), Extend it and Not now. Moving the end date re-arms the recap and email.
+  Email: name, dates and a link only, 9 AM local the day after the end date, within 7 days of it,
+  skipped once the recap is seen, one nudge 7 days later; switch on Settings > Weekly email.
+  Owner-only Settings > Simulate end of season walks the recap and previews or test-sends the email
+  without writing; it works on 3100. Everything else needs staging after a promote.
 
 - **GitHub tab** (owner only, **with a migration**, `20261231120000_github_tab.sql`: widens the
   archivable-tabs list, and `set_tab_archived` and the owner-only trigger now include `github`;

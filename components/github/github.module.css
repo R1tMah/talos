@@ -1,0 +1,70 @@
+.note {
+  margin: 0;
+  font-size: var(--t-sm);
+}
+
+.loading {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.wrap {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.commit {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding-block: var(--s-3);
+}
+
+.meta {
+  font-size: var(--t-xs);
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+
+.days {
+  padding: var(--s-4);
+  display: grid;
+  gap: var(--s-2);
+}
+
+.readout {
+  font-size: var(--t-sm);
+}
+
+.plot {
+  height: 96px;
+  display: flex;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+/* The whole column is the target, not just a short bar. */
+.day {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 1px;
+}
+
+.day[data-picked] {
+  background: var(--surface-3);
+}
+
+.bar {
+  flex: 1;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--t-xs);
+  color: var(--text-3);
+}

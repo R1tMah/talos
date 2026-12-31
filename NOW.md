@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-31 (after the repo cleanup; the upright ⓘ fix, Home's ⓘ section descriptions, 11D Chat mobile layout, the group ⋯ menu alignment, clearer locked exports, and pink Home card numbers) from
+it. Last updated 2026-12-31 (after pink text everywhere, the repo cleanup; the upright ⓘ fix, Home's ⓘ section descriptions, 11D Chat mobile layout, the group ⋯ menu alignment, clearer locked exports, and pink Home card numbers) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -173,6 +173,8 @@ letters are the ones to use.
   Latest and the chart's Show in history open the week they land on. Month headings between
   weeks. Averages still says "partial" for any week under 7 days. Not yet tried on a real phone,
   on the owner's real notes (staging's owner has none), or with a screen reader.
+- **Pink text everywhere** (no migration): on `prestaging`. In dark mode every screen's readable
+  text and Home's card icons are the accent pink instead of white; light mode unchanged.
 - **Home's section headers are bold white** (no migration): on `prestaging`. Reminders, To apply,
   Once in a while and Hidden trackers at Weight's heading size, no pink bar; card titles unchanged.
   Once in a while's and Hidden trackers' descriptions now sit in an ⓘ beside the title that opens a

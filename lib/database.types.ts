@@ -2413,6 +2413,45 @@ export type Database = {
         }
         Relationships: []
       }
+      season_endings: {
+        Row: {
+          created_at: string
+          deleted_at: string | null
+          emailed_at: string | null
+          ends_on: string
+          id: string
+          last_error: string | null
+          nudged_at: string | null
+          recap_seen_at: string | null
+          season_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          deleted_at?: string | null
+          emailed_at?: string | null
+          ends_on: string
+          id?: string
+          last_error?: string | null
+          nudged_at?: string | null
+          recap_seen_at?: string | null
+          season_id: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          deleted_at?: string | null
+          emailed_at?: string | null
+          ends_on?: string
+          id?: string
+          last_error?: string | null
+          nudged_at?: string | null
+          recap_seen_at?: string | null
+          season_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       season_journals: {
         Row: {
           created_at: string
@@ -3302,6 +3341,7 @@ export type Database = {
           id: number
           last_error: string | null
           last_sent_on: string | null
+          season_end_email: boolean
           sections: string[]
           send_day: number
           send_hour: number
@@ -3314,6 +3354,7 @@ export type Database = {
           id?: number
           last_error?: string | null
           last_sent_on?: string | null
+          season_end_email?: boolean
           sections?: string[]
           send_day?: number
           send_hour?: number
@@ -3326,6 +3367,7 @@ export type Database = {
           id?: number
           last_error?: string | null
           last_sent_on?: string | null
+          season_end_email?: boolean
           sections?: string[]
           send_day?: number
           send_hour?: number
@@ -4610,6 +4652,23 @@ export type Database = {
         Args: { p_done: boolean; p_id: string; p_tool?: string }
         Returns: Json
       }
+      mark_season_recap_seen: {
+        Args: { p_ends_on: string; p_season_id: string }
+        Returns: Json
+      }
+      season_end_email_due: {
+        Args: { p_now?: string }
+        Returns: {
+          ends_on: string
+          kind: string
+          season_id: string
+          season_name: string
+          starts_on: string | null
+          today: string
+          user_id: string
+        }[]
+      }
+      season_end_email_tick: { Args: never; Returns: number }
       set_season_dates: {
         Args: {
           p_ends: string

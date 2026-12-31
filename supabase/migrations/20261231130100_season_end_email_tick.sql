@@ -19,7 +19,7 @@
 -- A timezone Postgres doesn't know is skipped rather than failing the whole read.
 
 create function public.season_end_email_due(p_now timestamptz default now())
-returns table (user_id uuid, season_id uuid, season_name text, starts_on date, ends_on date, kind text)
+returns table (user_id uuid, season_id uuid, season_name text, starts_on date, ends_on date, kind text, today date)
 language sql
 stable
 security definer
@@ -54,7 +54,7 @@ as $$
     where c.local_now is not null
   )
   select t.user_id, t.id, t.name, t.starts_on, t.ends_on,
-         case when e.emailed_at is null then 'first' else 'nudge' end
+         case when e.emailed_at is null then 'first' else 'nudge' end, t.today
   from timed t
   left join public.season_endings e
     on e.user_id = t.user_id and e.season_id = t.id and e.ends_on = t.ends_on and e.deleted_at is null

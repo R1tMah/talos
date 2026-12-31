@@ -47,6 +47,8 @@ export const updateSession = async (request: NextRequest) => {
   if (request.nextUrl.pathname === "/api/version") return supabaseResponse;
   // Same for the Sunday email's tick.
   if (request.nextUrl.pathname === "/api/email/weekly") return supabaseResponse;
+  // And the end-of-season email's (the route checks the secret, or the owner's session).
+  if (request.nextUrl.pathname === "/api/email/season-end") return supabaseResponse;
   // And the future letters delivery tick.
   if (request.nextUrl.pathname === "/api/letters/deliver") return supabaseResponse;
   // And the inbox scan (application emails).

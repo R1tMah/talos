@@ -6,7 +6,9 @@
 // the owner has said yes to the numbers, and only numbers they typed. Changing a saved item
 // stays in TALOS (chat or the Nutrition tab).
 
-import { exactMatches, saveNewFood, saveNewMeal } from "@/lib/agent/tools";
+import { exactMatches } from "@/lib/agent/tools/food/exactMatches";
+import { saveNewFood } from "@/lib/agent/tools/food/saveNewFood";
+import { saveNewMeal } from "@/lib/agent/tools/food/saveNewMeal";
 import { fmtNum } from "@/lib/date";
 import { foodWarnings } from "@/lib/validate";
 import { CONFIRM_TOKEN_PROP, confirmGate } from "./args";

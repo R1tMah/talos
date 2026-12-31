@@ -8,7 +8,12 @@
 // outcome; the model only relays it.
 
 import { fmtDay, fmtNum, logicalDateIn } from "@/lib/date";
-import { bareProteinG, exactMatches, saveFoodItem, saveSavedMeal, saveSpending, saveTypedFood } from "@/lib/agent/tools";
+import { bareProteinG } from "@/lib/agent/tools/food/bareProteinG";
+import { exactMatches } from "@/lib/agent/tools/food/exactMatches";
+import { saveFoodItem } from "@/lib/agent/tools/food/saveFoodItem";
+import { saveSavedMeal } from "@/lib/agent/tools/food/saveSavedMeal";
+import { saveSpending } from "@/lib/agent/tools/spending/saveSpending";
+import { saveTypedFood } from "@/lib/agent/tools/food/saveTypedFood";
 import { rpc } from "@/lib/agent/tools/rpc";
 import { typed } from "@/lib/agent/tools/typed";
 import type { RpcOut } from "@/lib/agent/tools/RpcOut";

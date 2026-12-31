@@ -1,4 +1,4 @@
-import type { Db } from "../agent/tools";
+import type { Db } from "../agent/tools/Db";
 import type { ChessGame } from "../chess";
 import { logicalDateIn } from "../date";
 import { jobHref } from "../jobHref";

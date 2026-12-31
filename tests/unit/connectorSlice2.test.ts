@@ -9,7 +9,8 @@
 // undo logged as its own action). There is no hard delete: one would throw.
 
 import { describe, expect, it } from "vitest";
-import { TOOLS, type Db } from "@/lib/agent/tools";
+import { TOOLS } from "@/lib/agent/tools";
+import type { Db } from "@/lib/agent/tools/Db";
 import { writtenActionIds } from "@/lib/connector/mcp";
 import { CONNECTOR_TOOLS } from "@/lib/connector/registry";
 import { fmtSetFor, latestDay, matchReminders } from "@/lib/connector/reminders";

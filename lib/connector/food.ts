@@ -1,16 +1,22 @@
 // The Claude connector's food tools (spec: tmp/builders/connector-spec.md, 5.2 and 5.3).
 //
 // log_food writes through the same database functions TALOS chat uses (log_saved_meal,
-// log_food_item, log_food, log_spending, all through lib/agent/tools.ts), plus
+// log_food_item, log_food, log_spending, all through lib/agent/tools/), plus
 // log_food_estimate for a confirmed photo estimate. Each logs an actions row, whose id
 // is the receipt's action_id, so Undo works the same whichever side logged the entry.
 // today_totals reads a day's totals from the daily_totals view. Code decides every
 // outcome; the model only relays it.
 
 import { fmtDay, fmtNum, logicalDateIn } from "@/lib/date";
-import {
-  bareProteinG, exactMatches, rpc, saveFoodItem, saveSavedMeal, saveSpending, saveTypedFood, typed, type RpcOut,
-} from "@/lib/agent/tools";
+import { bareProteinG } from "@/lib/agent/tools/food/bareProteinG";
+import { exactMatches } from "@/lib/agent/tools/food/exactMatches";
+import { saveFoodItem } from "@/lib/agent/tools/food/saveFoodItem";
+import { saveSavedMeal } from "@/lib/agent/tools/food/saveSavedMeal";
+import { saveSpending } from "@/lib/agent/tools/spending/saveSpending";
+import { saveTypedFood } from "@/lib/agent/tools/food/saveTypedFood";
+import { rpc } from "@/lib/agent/tools/rpc";
+import { typed } from "@/lib/agent/tools/typed";
+import type { RpcOut } from "@/lib/agent/tools/RpcOut";
 import { loadOwnerList } from "@/lib/loadOwnerList";
 import { DEFAULT_SPEND_CATEGORIES } from "@/lib/spending";
 import { foodEstimateError, foodWarnings, LIMITS, portionWarnings } from "@/lib/validate";

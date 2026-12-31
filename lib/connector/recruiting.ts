@@ -3,7 +3,7 @@
 //
 // Each writes through the same database functions TALOS chat's add_application,
 // update_application and log_callback use (save_application, apply_application_reminder,
-// update_application, log_callback, through the shared functions in lib/agent/tools.ts),
+// update_application, log_callback, through the shared functions in lib/agent/tools/recruiting),
 // logged as mcp:<tool>. Every write logs an actions row, whose id is the receipt's action_id,
 // so undo_last works on it. Companies and applications are matched by exact name, ignoring
 // case, as chat matches them; several matches are a needs_input whose options carry ids.
@@ -12,10 +12,13 @@ import { appliedStatus, statusOf } from "@/lib/applicationStatuses";
 import { fmtDay } from "@/lib/date";
 import { loadOwnerList } from "@/lib/loadOwnerList";
 import { liveNames, type ListRow } from "@/lib/ownerLists";
-import {
-  applyReminder, companyApps, roleMatches, saveApplication, saveCallback,
-  writeApplicationUpdate, type AppRow,
-} from "@/lib/agent/tools";
+import { applyReminder } from "@/lib/agent/tools/recruiting/applyReminder";
+import { companyApps } from "@/lib/agent/tools/recruiting/companyApps";
+import { roleMatches } from "@/lib/agent/tools/recruiting/roleMatches";
+import { saveApplication } from "@/lib/agent/tools/recruiting/saveApplication";
+import { saveCallback } from "@/lib/agent/tools/recruiting/saveCallback";
+import { writeApplicationUpdate } from "@/lib/agent/tools/recruiting/writeApplicationUpdate";
+import type { AppRow } from "@/lib/agent/tools/recruiting/AppRow";
 import { ask, CONFIRM_TOKEN_PROP, confirmGate, dateConflict, dayArg, dayLabel, idArg, isOutcome, likePattern, noChange, sameName, NO_SOURCE, ownerDay, ownWords, refused, sourceText, str } from "./args";
 import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
 import { normalizeCapture } from "@/lib/capture/normalizeCapture";

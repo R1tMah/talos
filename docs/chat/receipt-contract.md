@@ -97,7 +97,7 @@ Chat history has no View entry or Undo: it's read-only.
 - Build new card presentation on `receiptOf()`; add a case there for any new card kind
   (TypeScript makes the switch exhaustive).
 - To give a tool a proper receipt, set `view` on its saved commit from the stored row
-  (`weightView`, `applicationView`… in `lib/agent/tools.ts`). Don't parse `label`: it's kept
+  (`weightView`, `applicationView`… in `lib/agent/tools/`). Don't parse `label`: it's kept
   as is for older history and the tests that pin it.
 - A part of a write that didn't happen goes in `also` with `notSaved: true`. It becomes an
   error card.

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@anthropic-ai/sdk", async () => (await import("../helpers/model")).sdkMock);
 
 import { run } from "@/lib/agent/run";
-import { monthLabelFrom } from "@/lib/agent/tools";
+import { monthLabelFrom } from "@/lib/agent/tools/portfolio/monthLabelFrom";
 import { PortfolioValidationError, updateContent } from "@/lib/portfolio/client";
 import { clean, setHidden } from "@/lib/portfolio/ops";
 import { findOne } from "@/lib/portfolio/types";

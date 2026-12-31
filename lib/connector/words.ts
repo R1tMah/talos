@@ -1,5 +1,5 @@
 // Reading the owner's words for the connector's slice 2 tools. Chat's helpers (verbatim, typed
-// in lib/agent/tools.ts) stay as they are; these differ in two ways a real message can reach:
+// in lib/agent/tools/) stay as they are; these differ in two ways a real message can reach:
 // offsets are found in the owner's own string (lower-casing "İ" makes it longer, which shifted
 // chat's slice), and a number is read whole, with its thousands commas ("1,200" is 1200, and
 // 200 isn't in it).

@@ -1,4 +1,4 @@
-import type { Db } from "../agent/tools";
+import type { Db } from "../agent/tools/Db";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { alertOwner } from "./alertOwner";
 import { clipError } from "./clipError";

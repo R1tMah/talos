@@ -15,7 +15,13 @@ import { callClaude } from "@/lib/claude/callClaude";
 import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 import { callModel, MODEL, settleApplications } from "./run";
 import { TAB_TOOLS } from "./scope";
-import { TOOLS, typed, verbatim, type Check, type Ctx, type Db, type Resolved } from "./tools";
+import { TOOLS } from "./tools";
+import { typed } from "./tools/typed";
+import { verbatim } from "./tools/verbatim";
+import type { Check } from "./tools/Check";
+import type { Ctx } from "./tools/Ctx";
+import type { Db } from "./tools/Db";
+import type { Resolved } from "./tools/Resolved";
 
 /** What the model hands back. Every field is checked before it reaches the card. */
 export interface Extraction {

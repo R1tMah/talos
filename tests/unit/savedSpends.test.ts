@@ -3,7 +3,9 @@
 
 import { describe, expect, it } from "vitest";
 import { TAB_TOOLS } from "@/lib/agent/scope";
-import { TOOLS, type Ctx, type SavedSpendRow } from "@/lib/agent/tools";
+import { TOOLS } from "@/lib/agent/tools";
+import type { Ctx } from "@/lib/agent/tools/Ctx";
+import type { SavedSpendRow } from "@/lib/agent/tools/spending/SavedSpendRow";
 
 const spends: SavedSpendRow[] = [
   { id: "latte", name: "Iced latte", aliases: ["latte", "coffee"], amount: 6.25, category: "Food & drink" },

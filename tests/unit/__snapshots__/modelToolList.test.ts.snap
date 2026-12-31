@@ -1,0 +1,1799 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the model's tool list is unchanged 1`] = `
+"[
+  {
+    "name": "log_weight",
+    "description": "The owner's body weight in pounds from a weigh-in, e.g. 'weighed in at 169', '168.4 this morning'. Not for lifting weights or sets ('bench 155'), and not for food.",
+    "strict": true,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "weight_lb",
+        "days_ago",
+        "note",
+        "confidence"
+      ],
+      "properties": {
+        "weight_lb": {
+          "type": "number",
+          "description": "The number the owner wrote, unchanged."
+        },
+        "days_ago": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Only when the owner names another day: yesterday = 1, two days ago = 2. Otherwise null."
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Remark the owner added about this weigh-in, copied exactly from the message. Null if none."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "log_saved_meal",
+    "description": "One of the owner's saved meals, named in the message (see the saved meals list). Use only when the owner names a saved meal or one of its aliases; a generic word like 'breakfast' or 'lunch' alone is not a saved meal. Changes to it go here too: ingredients left out ('without guac', 'one less chicken') in without, and foods from the food list eaten with it ('with a side tortilla') in extra. Not for foods that aren't in either list.",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "meal",
+        "portions",
+        "without",
+        "extra",
+        "days_ago",
+        "confidence"
+      ],
+      "properties": {
+        "meal": {
+          "type": "string",
+          "description": "The saved meal name or alias as the owner wrote it."
+        },
+        "portions": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "How many portions the owner said (e.g. '6 oz' of a per-oz meal is 6, 'half' is 0.5). Null if not said."
+        },
+        "without": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "food",
+              "servings"
+            ],
+            "properties": {
+              "food": {
+                "type": "string",
+                "description": "The food as the owner wrote it, e.g. 'guac'."
+              },
+              "servings": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "How many servings of it to leave out ('one less chicken' = 1). Null = all of it."
+              }
+            }
+          },
+          "description": "Ingredients of this meal the owner left out. Empty if none."
+        },
+        "extra": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "food",
+              "servings"
+            ],
+            "properties": {
+              "food": {
+                "type": "string",
+                "description": "The food as the owner wrote it, e.g. 'guac'."
+              },
+              "servings": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "How many. Null = 1."
+              }
+            }
+          },
+          "description": "Foods from the food list eaten along with this meal. Empty if none."
+        },
+        "days_ago": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Only when the owner names another day: yesterday = 1, two days ago = 2. Otherwise null."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "log_food",
+    "description": "Something the owner ate that is not one of their saved meals. If it's in the owner's food list, set food to it and servings to how many, and leave the numbers null: code looks them up. Otherwise it's a one-off, e.g. 'chicken bowl 650 cal 50p' or '320 calories 40gs snack' (a bare grams number is protein): copy calories and protein only if the owner typed the numbers; never estimate them.",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "description",
+        "food",
+        "servings",
+        "calories",
+        "protein_g",
+        "carbs_g",
+        "fat_g",
+        "days_ago",
+        "confidence"
+      ],
+      "properties": {
+        "description": {
+          "type": "string",
+          "description": "Short name of the food, in the owner's words."
+        },
+        "food": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The food-list name or alias it matches, as the owner wrote it. Null if it isn't in the food list."
+        },
+        "servings": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "How many servings of the food-list food ('two tortillas' = 2, 'half' = 0.5). Null if not said."
+        },
+        "calories": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Calories the owner typed. Null if they didn't type a number."
+        },
+        "protein_g": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Grams of protein the owner typed. A grams number with no macro named ('40g', '40gs') is protein. Null if they didn't type a number."
+        },
+        "carbs_g": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Grams of carbs the owner typed. Null if not typed."
+        },
+        "fat_g": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Grams of fat the owner typed. Null if not typed."
+        },
+        "days_ago": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Only when the owner names another day: yesterday = 1, two days ago = 2. Otherwise null."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "log_food_estimate",
+    "description": "Estimate calories and protein as ranges for food or drink the owner ate ONLY when: (1) it does not match any saved meal or library food in the context, and (2) the owner did not type calorie or protein numbers (if they typed numbers, use log_food instead). Copy name in the owner's own words. Set price only if they explicitly typed a dollar amount with $ (e.g. '$14.50'), otherwise null.",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "calories_low",
+        "calories_high",
+        "protein_low",
+        "protein_high",
+        "price",
+        "days_ago",
+        "confidence"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Short name of the food, copied in the owner's own words."
+        },
+        "calories_low": {
+          "type": "number",
+          "description": "Low end of the estimated calorie range."
+        },
+        "calories_high": {
+          "type": "number",
+          "description": "High end of the estimated calorie range."
+        },
+        "protein_low": {
+          "type": "number",
+          "description": "Low end of the estimated protein range in grams."
+        },
+        "protein_high": {
+          "type": "number",
+          "description": "High end of the estimated protein range in grams."
+        },
+        "price": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Dollars the owner explicitly typed with a $ for this food (e.g. 14.5 for '$14.50'). Null if no $ amount was typed."
+        },
+        "days_ago": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Only when the owner names another day: yesterday = 1, two days ago = 2. Otherwise null."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "log_leetcode",
+    "description": "A LeetCode problem the owner attempted, e.g. 'Koko eating bananas 10 minutes', 'did coin change, failed'. Leave fields null when the owner didn't say them.",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "time_text",
+        "hints",
+        "result",
+        "redo",
+        "notes",
+        "difficulty",
+        "topic",
+        "days_ago",
+        "confidence"
+      ],
+      "properties": {
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Problem name as the owner wrote it. Null if they didn't name one."
+        },
+        "time_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The time exactly as written, e.g. '10:00', '25 minutes'. Null if none."
+        },
+        "hints": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "none",
+                "small",
+                "multiple"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "'no hints' = none; one or two small hints = small; a few or more = multiple."
+        },
+        "result": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "solved",
+                "optimal",
+                "suboptimal",
+                "failed"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Only from the owner's words: solved/completed/done/got it = solved; optimal only if they say optimal; unoptimal/not optimal = suboptimal; failed/gave up/looked at the answer = failed."
+        },
+        "redo": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "True only if the owner says to redo it or put it in the redo queue."
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Any remark beyond the facts above, copied exactly from the message. Null if none."
+        },
+        "difficulty": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "easy",
+                "medium",
+                "hard"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Only used if the problem isn't in the catalog."
+        },
+        "topic": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Only used if the problem isn't in the catalog."
+        },
+        "days_ago": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Only when the owner names another day: yesterday = 1, two days ago = 2. Otherwise null."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "add_note",
+    "description": "A content idea or an idea for this app (Talos), e.g. 'content idea: day in the life', 'add to talos: a watch tab'. Never a journal or diary entry: those aren't yours to file. Copy the note's words exactly; don't rewrite, shorten or fix them.",
+    "strict": true,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "text",
+        "confidence"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "content",
+            "talos"
+          ],
+          "description": "content = an idea for content to make; talos = an idea, fix or feature for this app (Talos)."
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The note's words copied exactly from the message, without a 'content idea:' label. Null if the whole message is the note."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "save_meal",
+    "description": "Create a saved meal, or change one, e.g. 'save chicken breast as 47 cal 9g protein per oz', 'flatbread pizza is 320 cal now', 'add alias cb to chicken breast', 'save my usual bowl: rice, chicken, beans'. A saved meal is one portion with fixed macros, optionally made of foods from the food list. Not for logging what the owner ate.",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "aliases",
+        "unit",
+        "calories",
+        "protein_g",
+        "items",
+        "confidence"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The meal's name as the owner wrote it."
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Other names the owner gave for it. Empty if none."
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What one portion is, e.g. 'oz', 'scoop', 'serving'. Null if not said."
+        },
+        "calories": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Calories per portion the owner typed. Null if not typed."
+        },
+        "protein_g": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Protein grams per portion the owner typed. Null if not typed."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "food",
+              "servings"
+            ],
+            "properties": {
+              "food": {
+                "type": "string",
+                "description": "The food as the owner wrote it, e.g. 'guac'."
+              },
+              "servings": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Servings of it per portion ('double chicken' = 2). Null = 1."
+              }
+            }
+          },
+          "description": "The meal's ingredients from the food list, only if the owner lists them. Empty if not."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "save_food",
+    "description": "Add a single food to the owner's food list (one serving with fixed macros), or change one, e.g. 'save egg as 70 cal 6g protein', 'side tortilla is 300 cal now', 'add alias guac to Chipotle Guacamole'. Not for logging what the owner ate, and not for meals made of several foods (that's save_meal).",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "aliases",
+        "serving_amount",
+        "serving_unit",
+        "calories",
+        "protein_g",
+        "confidence"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The food's name as the owner wrote it."
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Other names the owner gave for it. Empty if none."
+        },
+        "serving_amount": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Size of one serving if the owner typed it, e.g. 100 for '100 g'. Null if not said."
+        },
+        "serving_unit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Unit of one serving, e.g. 'g', 'oz', 'tortilla'. Null if not said."
+        },
+        "calories": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Calories per serving the owner typed. Null if not typed."
+        },
+        "protein_g": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Protein grams per serving the owner typed. Null if not typed."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "add_application",
+    "description": "A job application already sent, in the past tense: 'applied to City Hospital for the night nurse role today', 'just applied at Ramp'. Fill only what the owner said; code asks for the rest. 'Apply to X' (not yet applied) is plan_application. Not for status changes on an existing application, and not for OAs or interviews.",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "company",
+        "position",
+        "applied_days_ago",
+        "status",
+        "confidence"
+      ],
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "position": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Role as the owner wrote it. Null if not said."
+        },
+        "applied_days_ago": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "0 if the owner said today, 1 for yesterday, and so on. Null if they didn't say when."
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Only if the owner said one. Null otherwise."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "plan_application",
+    "description": "A job the owner wants to apply to but hasn't yet: 'apply to Ramp for the analyst role', 'need to apply to Lincoln High for the teaching job', 'remind me to apply to Figma', 'saw a posting for a pharmacist at Walgreens, apply later'. Not add_reminder. Not for applications already sent ('applied to', that's add_application).",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "company",
+        "position",
+        "confidence"
+      ],
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "position": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Role as the owner wrote it. Null if not said."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "update_application",
+    "description": "A change to an existing application, usually its status, e.g. 'Roblox rejected', 'Stripe moved to OA stage'. Not for new applications, and not for logging an OA or interview itself.",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "company",
+        "which",
+        "status",
+        "position",
+        "confidence"
+      ],
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "which": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Which of the company's applications, when the owner names its role or team, e.g. 'Google ML rejected' -> 'ML'. Null if not said."
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "New status, in the owner's word (e.g. 'rejected'). Null if unchanged."
+        },
+        "position": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "New position, only if the owner is changing it. Null otherwise."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "log_callback",
+    "description": "An OA, interview or recruiter call with a company, e.g. 'TikTok OA 508/600', 'Stripe onsite went okay'. Any reflection on how it went is the debrief: copy it exactly, never rewrite, shorten or soften it. Not for application status changes ('Roblox rejected').",
+    "strict": true,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "company",
+        "kind",
+        "score",
+        "outcome",
+        "debrief",
+        "days_ago",
+        "confidence"
+      ],
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "OA",
+            "Interview",
+            "Recruiter"
+          ],
+          "description": "OA = online assessment (CodeSignal, HackerRank). Recruiter = recruiter call."
+        },
+        "score": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Score exactly as written, e.g. '508/600'. Null if none."
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Only if the owner states one (e.g. 'rejected', 'moved on'). Null otherwise."
+        },
+        "debrief": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The owner's own words about how it went, copied exactly. Null if none."
+        },
+        "days_ago": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Only when the owner names another day: yesterday = 1, two days ago = 2. Otherwise null."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "log_run",
+    "description": "A run the owner did, with distance and time, e.g. 'ran 3.1 miles in 27:30', '5k in 26 min', 'did 4 mi, 36:10'. Copy the distance and time exactly as written; code converts units. Not for lifting or walking steps.",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "distance",
+        "unit",
+        "time_text",
+        "note",
+        "days_ago",
+        "confidence"
+      ],
+      "properties": {
+        "distance": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "The distance number the owner typed ('5k' = 5). Null if not said."
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "mi",
+                "km"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "mi for miles, km for km or 'k'. Null if not said."
+        },
+        "time_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The time exactly as written, e.g. '27:30', '26 min', '1:02:05'. Null if not said."
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Any remark about the run, copied exactly. Null if none."
+        },
+        "days_ago": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Only when the owner names another day: yesterday = 1, two days ago = 2. Otherwise null."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "add_reminder",
+    "description": "Something the owner wants to be reminded of, e.g. 'remind me to call the landlord', 'renew passport by Nov 1'. Never for job applications: 'apply to X' is plan_application and 'applied to X' is add_application. Not for logging something already done. Not for a 'long term reminder' (add_long_term_reminder).",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "due_text",
+        "confidence"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "What to remember, copied exactly from the message, without 'remind me to' and without the due date."
+        },
+        "due_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The due date exactly as the owner wrote it ('tomorrow', 'friday', 'Nov 1'). Null if none."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "add_long_term_reminder",
+    "description": "A long-term reminder: something to remember months out, kept on its own tab until the day the owner wants it shown. Always when the message says 'long term reminder' ('add a long term reminder to renew my passport, show it Feb 1, due Mar 15'). show_text is when it should start showing up ('show it Feb 1', 'surface in 6 months', 'starting March 2027'); due_text is the deadline ('due', 'by').",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "show_text",
+        "due_text",
+        "confidence"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "What to remember, copied exactly from the message, without 'add a long term reminder to' and without the dates."
+        },
+        "show_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "When it should start showing, exactly as the owner wrote it ('Feb 1', 'in 6 months'). Null if not said."
+        },
+        "due_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The due date exactly as the owner wrote it. Null if none."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "add_event",
+    "description": "Something to put on the owner's Google Calendar at a date (and usually a time): 'dentist friday 3pm', 'dinner with Sam tomorrow 7-9pm at Tatte', 'flight to SF Nov 3', or one that repeats every week ('weekly recurring event saturday 5pm: mock interview'). Not for reminders without a calendar slot ('remind me to…' is add_reminder).",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "date_text",
+        "start_text",
+        "end_text",
+        "am_pm",
+        "weekly",
+        "until_text",
+        "location",
+        "confidence"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "What the event is, copied exactly from the message, without the date, time, place or how often it repeats."
+        },
+        "date_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The day exactly as written ('friday', 'tomorrow', 'Nov 3', '11/3'). Null if none."
+        },
+        "start_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The start time exactly as written ('3pm', '7', '1:15', 'noon'), am/pm or not. When the message lists events in order and this one only says when it ends ('eat until 2:15' after 'run 1:15 to 1:45'), copy the time the event before it ends ('1:45'). 'During that same period' or 'at the same time' copies that event's start. Null only if no time applies (an all-day event)."
+        },
+        "end_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The end time exactly as written ('9pm' in '7-9pm', '2:15' in 'until 2:15', '3:30' in 'get home around 3:30'). For 'that same period', copy that event's end. Null if not said."
+        },
+        "am_pm": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "am",
+            "pm",
+            null
+          ],
+          "description": "Only when the times have no am/pm written but the message makes it clear: 'dinner at 7' or 'tonight at 9' = pm, 'breakfast at 8' or 'this morning' = am. Null otherwise; code works out the rest."
+        },
+        "weekly": {
+          "type": "boolean",
+          "description": "True only when the owner says this event repeats every week ('weekly', 'recurring', 'every week', 'every Saturday'). False for a one-time event."
+        },
+        "until_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "For a weekly event, when it stops, exactly as written ('Dec 12' in 'until Dec 12'). Null if not said."
+        },
+        "location": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Where, copied exactly ('at Tatte' = 'Tatte'). Null if not said."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "portfolio_add_project",
+    "description": "Add a project to the owner's public portfolio website, e.g. 'add Talos to my portfolio: personal tracking PWA, Next.js, Supabase, Full-Stack'. Copy every phrase exactly from the message; never write or improve text.",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "bullets",
+        "skills",
+        "tags",
+        "date_range",
+        "repo_url",
+        "confidence"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Project name, copied exactly."
+        },
+        "bullets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Descriptions copied exactly from the message; the first is the one-line summary. Empty if none."
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Technologies the owner named, copied exactly."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "Full-Stack",
+              "ML",
+              "Data Science",
+              "CV",
+              "NLP"
+            ]
+          },
+          "description": "Only if the owner named one of these."
+        },
+        "date_range": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Dates exactly as written ('Oct 2026 – Nov 2026'). Null if none."
+        },
+        "repo_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A repo link exactly as written. Null if none."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "portfolio_set_timeline_month",
+    "description": "Set one month on the owner's public portfolio timeline, e.g. 'portfolio timeline Oct 2026: SWE Intern at Flexcar'. One call per month (a Jun–Aug internship is three calls). Copy every entry exactly.",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "month_text",
+        "employer",
+        "courses",
+        "certs",
+        "projects",
+        "confidence"
+      ],
+      "properties": {
+        "month_text": {
+          "type": "string",
+          "description": "The month exactly as written ('Oct 2026', 'february')."
+        },
+        "employer": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Jobs or roles that month, copied exactly."
+        },
+        "courses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Classes that month, copied exactly."
+        },
+        "certs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Certifications that month, copied exactly."
+        },
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Project names that month, copied exactly."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "portfolio_add_card",
+    "description": "Add an experience or certification card to the owner's public portfolio, e.g. 'add a portfolio card: SWE Intern @ Flexcar, built the fleet dashboard, React, Go'. Copy every phrase exactly. Logos are added in the Portfolio tab.",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "section",
+        "title",
+        "bullets",
+        "skills",
+        "confidence"
+      ],
+      "properties": {
+        "section": {
+          "type": "string",
+          "enum": [
+            "experience",
+            "certification"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "description": "Card title copied exactly, usually 'Role @ Company'."
+        },
+        "bullets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What the owner said they did, copied exactly."
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Technologies named, copied exactly."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "portfolio_set_hidden",
+    "description": "Hide an item from the owner's public portfolio (kept in the data) or show it again, e.g. 'hide the blackjack project from my portfolio'.",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "match",
+        "hidden",
+        "confidence"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "enum": [
+            "projects",
+            "timeline",
+            "cards"
+          ]
+        },
+        "match": {
+          "type": "string",
+          "description": "The item's title (or month like 'Feb 2026') as the owner wrote it."
+        },
+        "hidden": {
+          "type": "boolean",
+          "description": "true to hide, false to show again."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "add_subscription",
+    "description": "A recurring subscription the owner started paying for, e.g. 'bought Spotify premium, $11.99 a month', 'subscribed to ChatGPT Plus', 'got YouTube Premium 13.99/mo'. Not a one-off purchase, and not food.",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "amount",
+        "cadence",
+        "days_ago",
+        "confidence"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The subscription's name, copied exactly as the owner wrote it ('Spotify premium')."
+        },
+        "amount": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "The price the owner typed, unchanged. Null if not said."
+        },
+        "cadence": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "monthly",
+                "yearly",
+                "weekly"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How often it bills, only if the owner said ('a month', 'yearly', '/wk'). Null if not said."
+        },
+        "days_ago": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Only when the owner names another day: yesterday = 1, two days ago = 2. Otherwise null."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "cancel_subscription",
+    "description": "The owner cancelled or stopped a subscription, e.g. 'cancelled Netflix', 'unsubscribed from Hulu', 'stopped paying for ChatGPT'.",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "days_ago",
+        "confidence"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The subscription's name, copied exactly as the owner wrote it."
+        },
+        "days_ago": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Only when the owner names another day: yesterday = 1, two days ago = 2. Otherwise null."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "log_spending",
+    "description": "Money the owner spent, with the amount: 'spent $12 on lunch', 'uber home 18.40', 'chipotle bowl $14.50', 'paid 40 for the textbook'. One call per purchase. If it's food or drink they ate, also call log_food for the food itself. Not a subscription (add_subscription).",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "amount",
+        "what",
+        "category",
+        "days_ago",
+        "confidence"
+      ],
+      "properties": {
+        "amount": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "The amount the owner typed, unchanged (14.5 for '$14.50'). Null if not said."
+        },
+        "what": {
+          "type": "string",
+          "description": "What they bought or paid for, copied exactly as written ('chipotle bowl', 'uber home'), without the amount."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Food & drink",
+            "Groceries",
+            "Transport",
+            "Shopping",
+            "Entertainment",
+            "School",
+            "Health",
+            "Other"
+          ],
+          "description": "The closest of the owner's categories for what was bought. 'Other' if none fits."
+        },
+        "days_ago": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Only when the owner names another day: yesterday = 1, two days ago = 2. Otherwise null."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "log_saved_spend",
+    "description": "One of the owner's saved spendings (see the saved spendings list), named in the message: 'chipotle', 'got my usual latte', '2 day passes'. Use only when the owner names a saved spending or one of its other names; any other purchase is log_spending. amount only when the owner typed a price for this purchase ('latte, 6.25 today').",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "count",
+        "amount",
+        "days_ago",
+        "confidence"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The saved spending's name or other name, as the owner wrote it."
+        },
+        "count": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "How many, if said ('2 lattes' = 2). Null if not said."
+        },
+        "amount": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "A price the owner typed for this purchase, unchanged. Null if not said."
+        },
+        "days_ago": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Only when the owner names another day: yesterday = 1, two days ago = 2. Otherwise null."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "add_experience",
+    "description": "Something recommended to the owner to read, watch, listen to, eat at, try or do: 'add Atomic Habits to books recommended by Sarah', 'Dave says I should try bouldering', 'Mom recommended the Roth IRA', 'add Kendrick's new album'. Also something they already did that isn't on their list ('I did a bouldering class, Dave recommended it'): set completed. Finishing something already on the list is complete_experience. Not a reminder, journal entry or spending.",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "category",
+        "recommended_by",
+        "completed",
+        "confidence"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "The thing itself, copied as the owner wrote it ('Atomic Habits', 'Japan trip')."
+        },
+        "category": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "Books",
+            "Podcasts",
+            "Movies & TV",
+            "Music",
+            "Restaurants & Dining",
+            "Travel Experiences",
+            "Physical Hobbies",
+            "Wellness Routines",
+            "Career Strategies",
+            "Financial Vehicles",
+            null
+          ],
+          "description": "The closest of the owner's categories. Null if none fits."
+        },
+        "recommended_by": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Who or what recommended it, copied as written ('Sarah', 'Twitter'). Null if not said."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "True only if the owner says they already did it."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "complete_experience",
+    "description": "The owner finished or did something from their recommendations list: 'I finished Atomic Habits', 'checked off the Japan trip', 'watched Severance', 'went to Joe's Pizza finally'. Code matches it to the list.",
+    "strict": false,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "confidence"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "What they finished, copied as the owner wrote it ('Atomic Habits', 'the Japan trip')."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+        }
+      }
+    }
+  },
+  {
+    "name": "no_match",
+    "description": "Use when no tool clearly fits, or you'd be guessing. List up to 3 plausible readings, most likely first, each with the arguments that tool would take as a JSON string.",
+    "strict": true,
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidates"
+      ],
+      "properties": {
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "args_json",
+              "confidence"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string",
+                "enum": [
+                  "log_weight",
+                  "log_saved_meal",
+                  "log_food",
+                  "log_food_estimate",
+                  "log_leetcode",
+                  "add_note",
+                  "save_meal",
+                  "save_food",
+                  "add_application",
+                  "plan_application",
+                  "update_application",
+                  "log_callback",
+                  "log_run",
+                  "add_reminder",
+                  "add_long_term_reminder",
+                  "add_event",
+                  "portfolio_add_project",
+                  "portfolio_set_timeline_month",
+                  "portfolio_add_card",
+                  "portfolio_set_hidden",
+                  "add_subscription",
+                  "cancel_subscription",
+                  "log_spending",
+                  "log_saved_spend",
+                  "add_experience",
+                  "complete_experience"
+                ]
+              },
+              "args_json": {
+                "type": "string",
+                "description": "That tool's arguments as a JSON object."
+              },
+              "confidence": {
+                "type": "number",
+                "description": "0 to 1: how sure you are this message belongs to this tool with these fields."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+]"
+`;
+
+exports[`the registry holds the same tools, in order, with the same cards and hooks 1`] = `
+"[
+  {
+    "key": "add_reminder",
+    "name": "add_reminder",
+    "display": "Reminder",
+    "offered": true,
+    "check": true,
+    "fill": false
+  },
+  {
+    "key": "add_long_term_reminder",
+    "name": "add_long_term_reminder",
+    "display": "Long-term reminder",
+    "offered": true,
+    "check": true,
+    "fill": true
+  },
+  {
+    "key": "import_liftoff",
+    "name": "import_liftoff",
+    "display": "Lifts import",
+    "confirm": {
+      "title": "Import these workouts?",
+      "action": "Import"
+    },
+    "offered": false,
+    "check": true,
+    "fill": false
+  },
+  {
+    "key": "add_event",
+    "name": "add_event",
+    "display": "Calendar event",
+    "confirm": {
+      "title": "Add to Google Calendar?",
+      "action": "Add"
+    },
+    "offered": true,
+    "check": true,
+    "fill": true
+  },
+  {
+    "key": "portfolio_add_project",
+    "name": "portfolio_add_project",
+    "display": "Portfolio project",
+    "offered": true,
+    "check": true,
+    "fill": false
+  },
+  {
+    "key": "portfolio_set_timeline_month",
+    "name": "portfolio_set_timeline_month",
+    "display": "Portfolio timeline",
+    "offered": true,
+    "check": true,
+    "fill": false
+  },
+  {
+    "key": "portfolio_add_card",
+    "name": "portfolio_add_card",
+    "display": "Portfolio card",
+    "offered": true,
+    "check": true,
+    "fill": false
+  },
+  {
+    "key": "portfolio_set_hidden",
+    "name": "portfolio_set_hidden",
+    "display": "Portfolio hide/show",
+    "offered": true,
+    "check": true,
+    "fill": false
+  },
+  {
+    "key": "log_weight",
+    "name": "log_weight",
+    "display": "Weight",
+    "offered": true,
+    "check": true,
+    "fill": false
+  },
+  {
+    "key": "update_weight",
+    "name": "update_weight",
+    "display": "Weight",
+    "offered": false,
+    "check": false,
+    "fill": false
+  },
+  {
+    "key": "log_run",
+    "name": "log_run",
+    "display": "Run",
+    "offered": true,
+    "check": true,
+    "fill": true
+  },
+  {
+    "key": "log_saved_meal",
+    "name": "log_saved_meal",
+    "display": "Saved meal",
+    "offered": true,
+    "check": true,
+    "fill": true
+  },
+  {
+    "key": "log_food",
+    "name": "log_food",
+    "display": "Food",
+    "offered": true,
+    "check": true,
+    "fill": true
+  },
+  {
+    "key": "log_food_estimate",
+    "name": "log_food_estimate",
+    "display": "Food estimate",
+    "offered": true,
+    "check": true,
+    "fill": true
+  },
+  {
+    "key": "log_leetcode",
+    "name": "log_leetcode",
+    "display": "LeetCode",
+    "offered": true,
+    "check": true,
+    "fill": true
+  },
+  {
+    "key": "add_note",
+    "name": "add_note",
+    "display": "Note",
+    "offered": true,
+    "check": true,
+    "fill": false
+  },
+  {
+    "key": "save_meal",
+    "name": "save_meal",
+    "display": "Save meal",
+    "offered": true,
+    "check": true,
+    "fill": true
+  },
+  {
+    "key": "update_meal",
+    "name": "update_meal",
+    "display": "Save meal",
+    "offered": false,
+    "check": false,
+    "fill": false
+  },
+  {
+    "key": "save_food",
+    "name": "save_food",
+    "display": "Save food",
+    "offered": true,
+    "check": true,
+    "fill": true
+  },
+  {
+    "key": "apply_food_update",
+    "name": "apply_food_update",
+    "display": "Save food",
+    "offered": false,
+    "check": false,
+    "fill": false
+  },
+  {
+    "key": "add_application",
+    "name": "add_application",
+    "display": "Application",
+    "offered": true,
+    "check": true,
+    "fill": true
+  },
+  {
+    "key": "plan_application",
+    "name": "plan_application",
+    "display": "To apply",
+    "offered": true,
+    "check": true,
+    "fill": true
+  },
+  {
+    "key": "update_application",
+    "name": "update_application",
+    "display": "Application update",
+    "offered": true,
+    "check": true,
+    "fill": false
+  },
+  {
+    "key": "apply_application_update",
+    "name": "apply_application_update",
+    "display": "Application update",
+    "offered": false,
+    "check": false,
+    "fill": false
+  },
+  {
+    "key": "log_callback",
+    "name": "log_callback",
+    "display": "Callback",
+    "offered": true,
+    "check": true,
+    "fill": false
+  },
+  {
+    "key": "add_subscription",
+    "name": "add_subscription",
+    "display": "Subscription",
+    "offered": true,
+    "check": true,
+    "fill": true
+  },
+  {
+    "key": "cancel_subscription",
+    "name": "cancel_subscription",
+    "display": "Cancel subscription",
+    "offered": true,
+    "check": true,
+    "fill": false
+  },
+  {
+    "key": "log_spending",
+    "name": "log_spending",
+    "display": "Spending",
+    "offered": true,
+    "check": true,
+    "fill": true
+  },
+  {
+    "key": "log_saved_spend",
+    "name": "log_saved_spend",
+    "display": "Saved spending",
+    "offered": true,
+    "check": true,
+    "fill": true
+  },
+  {
+    "key": "save_eod",
+    "name": "save_eod",
+    "display": "End of day",
+    "offered": false,
+    "check": false,
+    "fill": true
+  },
+  {
+    "key": "add_experience",
+    "name": "add_experience",
+    "display": "Recommendation",
+    "offered": true,
+    "check": true,
+    "fill": true
+  },
+  {
+    "key": "complete_experience",
+    "name": "complete_experience",
+    "display": "Experience",
+    "offered": true,
+    "check": true,
+    "fill": true
+  }
+]"
+`;

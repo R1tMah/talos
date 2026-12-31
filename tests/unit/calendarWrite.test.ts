@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@anthropic-ai/sdk", async () => (await import("../helpers/model")).sdkMock);
 
 import { run } from "@/lib/agent/run";
-import { chainEventStarts, clockFrom, resolveTimes } from "@/lib/agent/tools";
+import { chainEventStarts } from "@/lib/agent/tools/calendar/chainEventStarts";
+import { clockFrom } from "@/lib/agent/tools/calendar/clockFrom";
+import { resolveTimes } from "@/lib/agent/tools/calendar/resolveTimes";
 import { createEvent, deleteEvent, deleteFollowing, NeedsWriteAccess, rulesUntil, seriesIdOf, updateEvent } from "@/lib/google/calendar";
 import { eventBody, weeklyRule } from "@/lib/watch/calendarDays";
 import { ctxFor, fakeDb, proposals } from "../helpers/fakeDb";

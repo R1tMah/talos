@@ -3,7 +3,7 @@
 // 2026-12-24), and the receipt never repeats the text. toolsFor() injects the user's live
 // journal names into the schema on every request, since the model has to pick one.
 
-import { saveNote } from "@/lib/agent/tools";
+import { saveNote } from "@/lib/agent/tools/notes/saveNote";
 import { fmtDay } from "@/lib/date";
 import { findCustomJournal, type CustomJournal } from "@/lib/journals";
 import { NO_SOURCE, refused, sourceText } from "./args";

@@ -2,11 +2,13 @@
 //
 // list_saved_foods reads the owner's saved meals and library foods, with the ids log_food's
 // saved_id takes. save_saved_food adds a new one through the same database functions chat's
-// save_meal and save_food use (saveNewMeal, saveNewFood in lib/agent/tools.ts), only once
+// save_meal and save_food use (saveNewMeal, saveNewFood in lib/agent/tools/food), only once
 // the owner has said yes to the numbers, and only numbers they typed. Changing a saved item
 // stays in TALOS (chat or the Nutrition tab).
 
-import { exactMatches, saveNewFood, saveNewMeal } from "@/lib/agent/tools";
+import { exactMatches } from "@/lib/agent/tools/food/exactMatches";
+import { saveNewFood } from "@/lib/agent/tools/food/saveNewFood";
+import { saveNewMeal } from "@/lib/agent/tools/food/saveNewMeal";
 import { fmtNum } from "@/lib/date";
 import { foodWarnings } from "@/lib/validate";
 import { CONFIRM_TOKEN_PROP, confirmGate } from "./args";

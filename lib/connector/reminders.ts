@@ -5,14 +5,16 @@
 // stored as surface_date, as Long-Term Reminders store it, so until then it sits on that tab.
 // An apply-to reminder is an `application_reminders` row: the "To apply" list
 // (open_application_reminders). The writes go through chat's functions (saveReminder,
-// saveApplicationReminder in lib/agent/tools.ts) and the complete_reminder database function
+// saveApplicationReminder in lib/agent/tools/) and the complete_reminder database function
 // the Tabs page uses, each logging an actions row, so undo_last reverses them.
 //
 // Dates: Claude turns the owner's "Friday" into a calendar date. That can't be checked against
 // their words, so code checks it is a real date from today (the 4am logical day) to two years
 // out, and the receipt says the day back ("Set for Fri Dec 4") so a wrong one is easy to spot.
 
-import { rpc, saveApplicationReminder, saveReminder } from "@/lib/agent/tools";
+import { saveApplicationReminder } from "@/lib/agent/tools/recruiting/saveApplicationReminder";
+import { saveReminder } from "@/lib/agent/tools/reminders/saveReminder";
+import { rpc } from "@/lib/agent/tools/rpc";
 import { fmtDay, fmtDow } from "@/lib/date";
 import { realDate } from "./food";
 import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";

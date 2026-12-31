@@ -14,7 +14,7 @@
 // actions row makes it undoable.
 
 import { addDays, fmtDay, logicalDateIn } from "@/lib/date";
-import { rpc } from "@/lib/agent/tools";
+import { rpc } from "@/lib/agent/tools/rpc";
 import { dayIn } from "@/lib/watch/calendarDays";
 import type { CalendarSnap } from "@/lib/watch/types";
 import { ask, idArg, likePattern, NO_SOURCE, NONE, ownerDay, ownWords, refused, sameName, sourceText, str } from "./args";

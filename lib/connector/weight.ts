@@ -6,7 +6,9 @@
 // replaces the first without asking, logged as an edit so Undo brings the old value back; a past
 // day that already has a weight asks first, showing the one saved there.
 
-import { replaceWeight, saveWeight, typed } from "@/lib/agent/tools";
+import { replaceWeight } from "@/lib/agent/tools/health/replaceWeight";
+import { saveWeight } from "@/lib/agent/tools/health/saveWeight";
+import { typed } from "@/lib/agent/tools/typed";
 import { fmtDay, logicalDateIn } from "@/lib/date";
 import { toLb } from "@/lib/toLb";
 import { LIMITS } from "@/lib/validate";

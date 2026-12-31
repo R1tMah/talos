@@ -1,4 +1,4 @@
-import type { Db } from "@/lib/agent/tools";
+import type { Db } from "@/lib/agent/tools/Db";
 
 export type AccessAction = "revoke" | "disable" | "enable";
 

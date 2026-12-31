@@ -3,7 +3,7 @@ import type { JournalDestination } from "./JournalDestination";
 import { journalDestinations } from "./journalDestinations";
 import { journalLabel } from "./journalLabel";
 import { normalizeJournalName } from "./normalizeJournalName";
-import type { Ctx } from "./tools";
+import type { Ctx } from "./tools/Ctx";
 
 export type JournalRoute =
   | { kind: "save"; destination: JournalDestination; body: string; date: string }

@@ -2,7 +2,7 @@ import { loadOwnerList } from "@/lib/loadOwnerList";
 import { DEFAULT_SPEND_CATEGORIES } from "@/lib/spending";
 import { loadArchived } from "./archive";
 import type { ChatCard } from "./cards";
-import type { Ctx } from "./tools";
+import type { Ctx } from "./tools/Ctx";
 
 const failed = (): ChatCard => ({ kind: "failed", detail: "Couldn't read today's totals." });
 

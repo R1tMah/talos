@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Db } from "@/lib/agent/tools";
+import type { Db } from "@/lib/agent/tools/Db";
 import { clipError } from "@/lib/errors/clipError";
 import { describeError } from "@/lib/errors/describeError";
 import { errorFingerprint } from "@/lib/errors/errorFingerprint";

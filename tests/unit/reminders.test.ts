@@ -6,7 +6,7 @@ vi.mock("@anthropic-ai/sdk", async () => (await import("../helpers/model")).sdkM
 
 import { visibleHomeCards } from "@/lib/visibleHomeCards";
 import { run } from "@/lib/agent/run";
-import { dueFrom } from "@/lib/agent/tools";
+import { dueFrom } from "@/lib/agent/tools/reminders/dueFrom";
 import { ctxFor, fakeDb, proposals } from "../helpers/fakeDb";
 import { model } from "../helpers/model";
 

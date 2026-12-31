@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { sessionUser } from "@/lib/agent/server";
-import type { Db } from "@/lib/agent/tools";
+import type { Db } from "@/lib/agent/tools/Db";
 
 /** For an owner-only route: the owner's session client and id, or the response to send instead (401 signed out, 403 anyone else). */
 export async function ownerDb(): Promise<{ db: Db; userId: string } | NextResponse> {

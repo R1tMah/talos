@@ -2,7 +2,10 @@
 // table reads with the filters it uses, and rpc calls that are recorded and
 // answered by per-test handlers (or a generic "saved" reply).
 
-import type { Ctx, Db, LibFood, SavedMeal } from "@/lib/agent/tools";
+import type { Ctx } from "@/lib/agent/tools/Ctx";
+import type { Db } from "@/lib/agent/tools/Db";
+import type { LibFood } from "@/lib/agent/tools/food/LibFood";
+import type { SavedMeal } from "@/lib/agent/tools/food/SavedMeal";
 import type { Budget } from "@/lib/claude/Budget";
 import { ownerListRows } from "./ownerListRows";
 

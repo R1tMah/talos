@@ -2,14 +2,16 @@
 // log_leetcode, and the redo queue (list_redo_queue, add_to_redo_queue, clear_redo_item).
 //
 // log_leetcode writes through log_leetcode, the database function chat's log_leetcode
-// uses (saveLeetcode in lib/agent/tools.ts), after the same catalog matching chat does
+// uses (saveLeetcode in lib/agent/tools/leetcode), after the same catalog matching chat does
 // (lc_lookup, then lib/agent/lcMatch.ts). The redo queue is the redo_queue view: a problem
 // is queued while its latest attempt has redo set. Adding and clearing flip that flag on the
 // latest attempt with set_leetcode_redo, as the LeetCode tab's Clear button does
 // (lib/leetcodeData.ts). Every write logs an actions row on leetcode_log, so undo_last works.
 
 import { fmtDay } from "@/lib/date";
-import { parseMinutes, rpc, saveLeetcode } from "@/lib/agent/tools";
+import { parseMinutes } from "@/lib/agent/tools/leetcode/parseMinutes";
+import { saveLeetcode } from "@/lib/agent/tools/leetcode/saveLeetcode";
+import { rpc } from "@/lib/agent/tools/rpc";
 import { matchTitle } from "@/lib/agent/lcMatch";
 import { leetcodeWarnings } from "@/lib/validate";
 import { ask, CONFIRM_TOKEN_PROP, confirmGate, dateConflict, dayArg, dayLabel, idArg, isOutcome, likePattern, noChange, NO_SOURCE, ownerDay, ownWords, refused, sameName, sourceText, str } from "./args";

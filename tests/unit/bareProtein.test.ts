@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@anthropic-ai/sdk", async () => (await import("../helpers/model")).sdkMock);
 
 import { run } from "@/lib/agent/run";
-import { bareProteinG } from "@/lib/agent/tools";
+import { bareProteinG } from "@/lib/agent/tools/food/bareProteinG";
 import { ctxFor, fakeDb, proposals } from "../helpers/fakeDb";
 import { model } from "../helpers/model";
 

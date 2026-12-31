@@ -4,7 +4,7 @@
 // the bank side of Finances (Plaid accounts, transactions, balances, Vanguard).
 //
 // log_spending writes through saveSpending, the function chat's log_spending uses
-// (lib/agent/tools.ts), for today's logical day or a day the owner named within the last 7
+// (lib/agent/tools/spending), for today's logical day or a day the owner named within the last 7
 // (logDay in args.ts). The amount and what was bought come from the owner's message: written as
 // money ("$12", "12 bucks") and in their words, they log straight away; a bare number or a label
 // that isn't their words asks one question first (amountIn, wordsIn). With no category given,
@@ -19,7 +19,8 @@
 // including ones the owner added from a bank transaction ("Add to spending"): the owner chose
 // to count those, so the totals match the Spending tab and the weekly email. No bank data is read.
 
-import { rpc, saveSpending } from "@/lib/agent/tools";
+import { saveSpending } from "@/lib/agent/tools/spending/saveSpending";
+import { rpc } from "@/lib/agent/tools/rpc";
 import { addDays, fmtDay } from "@/lib/date";
 import { loadOwnerList } from "@/lib/loadOwnerList";
 import { loadSpendingWindow } from "@/lib/loadSpendingWindow";

@@ -3,7 +3,7 @@
 // Improvements kind (notes.kind = 'talos'), through the same function (saveNote). The text
 // is the owner's, byte for byte. Only this kind here: journal entries go through add_journal_entry and write_journal_entry, and no connector tool reads journals.
 
-import { saveNote } from "@/lib/agent/tools";
+import { saveNote } from "@/lib/agent/tools/notes/saveNote";
 import { fmtDay } from "@/lib/date";
 import { addJournalEntryTool } from "./journal";
 import type { ConnectorTool, ToolOutcome } from "./types";

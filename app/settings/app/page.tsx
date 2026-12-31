@@ -18,6 +18,7 @@ export default function TalosAppSettingsPage() {
         {FLAGS.onboarding && <SettingsRow label="Setup checklist" href="/settings/setup" />}
         <SettingsRow label="Dashboard cards" href="/settings/cards" />
         {owner && <SettingsRow label="Talos Improvements" href="/settings/talos" />}
+        {owner && <SettingsRow label="GitHub commits" href="/settings/github" />}
         {shownUnlessOff(features, "custom_tools") && <SettingsRow label="Custom tools" href="/settings/custom-tools" />}
         {owner && <SettingsRow label="Errors" href="/settings/errors" />}
         {owner && <SettingsRow label="People" href="/settings/people" />}

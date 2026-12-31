@@ -1,7 +1,7 @@
 // The Claude connector's food tools (spec: tmp/builders/connector-spec.md, 5.2 and 5.3).
 //
 // log_food writes through the same database functions TALOS chat uses (log_saved_meal,
-// log_food_item, log_food, log_spending, all through lib/agent/tools.ts), plus
+// log_food_item, log_food, log_spending, all through lib/agent/tools/), plus
 // log_food_estimate for a confirmed photo estimate. Each logs an actions row, whose id
 // is the receipt's action_id, so Undo works the same whichever side logged the entry.
 // today_totals reads a day's totals from the daily_totals view. Code decides every

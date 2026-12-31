@@ -2,7 +2,7 @@
 // log_leetcode, and the redo queue (list_redo_queue, add_to_redo_queue, clear_redo_item).
 //
 // log_leetcode writes through log_leetcode, the database function chat's log_leetcode
-// uses (saveLeetcode in lib/agent/tools.ts), after the same catalog matching chat does
+// uses (saveLeetcode in lib/agent/tools/leetcode), after the same catalog matching chat does
 // (lc_lookup, then lib/agent/lcMatch.ts). The redo queue is the redo_queue view: a problem
 // is queued while its latest attempt has redo set. Adding and clearing flip that flag on the
 // latest attempt with set_leetcode_redo, as the LeetCode tab's Clear button does

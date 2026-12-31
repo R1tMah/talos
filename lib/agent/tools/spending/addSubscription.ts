@@ -11,7 +11,7 @@ import { rpc } from "../rpc";
 import { typed } from "../typed";
 import { verbatim } from "../verbatim";
 
-// These read and write public.subscriptions alone, through its own functions; nothing
+// This and cancel_subscription use public.subscriptions alone, through its own functions; nothing
 // else in Finances (transactions, balances, holdings) is read or written from chat.
 
 const CADENCE_OPTIONS = ["Monthly", "Yearly", "Weekly"];

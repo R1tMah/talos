@@ -1,4 +1,3 @@
-import { g } from "../g";
 import { CALORIES } from "./CALORIES";
 
 // A grams number with no macro named is protein, the macro the owner tracks: "40g", "40 grams",

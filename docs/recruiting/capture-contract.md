@@ -257,7 +257,7 @@ No contract rule changed; the link path and setup got their own surfaces.
 ## 13. Touched in wave 2 (9G-04: Chat, MCP, inbox)
 
 - Shared: `lib/capture/readCaptureDuplicates.ts` (load + find in one step, null on a failed read).
-- Chat (`lib/agent/tools.ts`): `add_application` and `plan_application` check employer and role
+- Chat (`lib/agent/tools/recruiting/`): `add_application` and `plan_application` check employer and role
   with `normalizeCapture` (at check, fill and commit), flag duplicates with the finder, and ask for
   a role instead of defaulting to "SWE"; neutral examples. AI off: the Quick log card for
   Applications says Chat can't read job details and the rest of Recruiting works.

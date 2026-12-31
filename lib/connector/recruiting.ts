@@ -3,7 +3,7 @@
 //
 // Each writes through the same database functions TALOS chat's add_application,
 // update_application and log_callback use (save_application, apply_application_reminder,
-// update_application, log_callback, through the shared functions in lib/agent/tools.ts),
+// update_application, log_callback, through the shared functions in lib/agent/tools/recruiting),
 // logged as mcp:<tool>. Every write logs an actions row, whose id is the receipt's action_id,
 // so undo_last works on it. Companies and applications are matched by exact name, ignoring
 // case, as chat matches them; several matches are a needs_input whose options carry ids.

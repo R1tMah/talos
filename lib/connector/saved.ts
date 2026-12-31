@@ -2,7 +2,7 @@
 //
 // list_saved_foods reads the owner's saved meals and library foods, with the ids log_food's
 // saved_id takes. save_saved_food adds a new one through the same database functions chat's
-// save_meal and save_food use (saveNewMeal, saveNewFood in lib/agent/tools.ts), only once
+// save_meal and save_food use (saveNewMeal, saveNewFood in lib/agent/tools/food), only once
 // the owner has said yes to the numbers, and only numbers they typed. Changing a saved item
 // stays in TALOS (chat or the Nutrition tab).
 

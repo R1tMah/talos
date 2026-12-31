@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-31 (after pink text everywhere, the repo cleanup and the Chat tools split; the upright ⓘ fix, Home's ⓘ section descriptions, 11D Chat mobile layout, the group ⋯ menu alignment, clearer locked exports, and pink Home card numbers) from
+it. Last updated 2026-12-31 (after the owner-only GitHub commits screen, pink text everywhere, the repo cleanup and the Chat tools split; the upright ⓘ fix, Home's ⓘ section descriptions, 11D Chat mobile layout, the group ⋯ menu alignment, clearer locked exports, and pink Home card numbers) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -57,6 +57,14 @@ letters are the ones to use.
    employment type, stage, linked documents); the document library has no export.
 
 ## Waiting on my review
+
+- **GitHub commits** (owner only, no migration): on `prestaging`. Settings > Talos > GitHub commits
+  (`/settings/github`) shows commits in the past year, this month and this week, the last 30 days
+  as bars, counts by repository and a recent-commits list with Load more, read live from GitHub
+  with the server's `GITHUB_TOKEN` (nothing stored). Counts are default-branch commits only, so
+  TALOS work shows after a ship. Anyone else gets "isn't part of the beta" and the API refuses
+  them. (?) Whether `GITHUB_TOKEN` is set in Vercel: the owner adds it before it works deployed.
+  The token finds no private repositories today.
 
 - **Repo cleanup** (no migration): on `prestaging`. Dead code and empty root files removed,
   `GEMINI.md` now points to CLAUDE.md, `noUnusedLocals`/`noUnusedParameters` on, copied

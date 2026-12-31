@@ -15,19 +15,19 @@
   --surface-3: #2a2350;
   --border: #2e2754;
   --border-strong: #3e3570;
-  /* Readable text is white at every level: hierarchy comes from size and weight, never from
-     greying text out (the owner found grey text hard to read). Accents are soft pink. */
-  --text: #ffffff;
-  --text-2: #f3f1f8;
-  --text-3: #e8e5f0;
+  /* Readable text is the accent pink at every level, in dark mode only: hierarchy comes from
+     size and weight, never from greying text out (the owner found grey text hard to read). */
+  --text: var(--accent);
+  --text-2: var(--accent);
+  --text-3: var(--accent);
   /* The old muted greys, kept for non-text marks (dots, carets, meters, borders, knobs) so
      whitening the text tokens doesn't brighten decoration. Never use these for text. */
   --mark-2: #b4aec9;
   --mark-3: #a49ebb;
-  --stat-ink: #f6f7fa;
-  --stat-sub: #f3f1f8;
-  --stat-row-val: #f6f7fa;
   --accent: #f4a6c8;
+  --stat-ink: var(--accent);
+  --stat-sub: var(--accent);
+  --stat-row-val: var(--accent);
   --accent-ink: #2b0f1f;
   --accent-soft: rgba(244, 166, 200, 0.13);
   --accent-line: rgba(244, 166, 200, 0.42);

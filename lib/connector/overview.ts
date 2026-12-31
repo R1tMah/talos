@@ -15,7 +15,7 @@ import { addDays, daysBetween, fmtDay } from "@/lib/date";
 import { setText } from "@/lib/liftoff";
 import { seasonSpan } from "@/lib/seasons";
 import { ownerToday, realDate } from "./food";
-import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
+import type { ConnectorTool, ToolOutcome } from "./types";
 
 // ---- Small helpers -----------------------------------------------------------------------
 

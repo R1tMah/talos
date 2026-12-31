@@ -10,7 +10,7 @@ import { fmtDay, fmtNum, logicalToday, toISO, weekStart } from "./date";
 import { useExperiences } from "./experiencesData";
 import { useLongTermReminders } from "./generalReminders";
 import { useRecurringReminders } from "./recurring/useRecurringReminders";
-import { cardDef, type KeyedRow } from "./homeCards";
+import type { KeyedRow } from "./homeCards";
 import { useHomeStats } from "./homeStats";
 import { useJournals } from "./journalsData";
 import { dueToday, useCurriculums } from "./learning/data";

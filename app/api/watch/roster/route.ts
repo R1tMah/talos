@@ -8,7 +8,6 @@ const SLUG = /^[a-z0-9.-]{1,24}$/;
 export async function GET(req: Request) {
   const session = await watchSession();
   if (session instanceof NextResponse) return session;
-  const { db } = session;
   const q = new URL(req.url).searchParams;
   const [sport, league, team] = ["sport", "league", "team"].map((k) => (q.get(k) ?? "").toLowerCase());
   if (![sport, league, team].every((v) => SLUG.test(v))) return NextResponse.json({ error: "bad team" }, { status: 400 });

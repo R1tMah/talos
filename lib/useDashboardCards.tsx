@@ -57,7 +57,7 @@ export function useDashboardCards() {
   const reads = useCardRows({ owner, shown, chessKey });
   const {
     rowsByCard: ownRows, stats, failed: statsFailed, statsFresh, reloadStats, recruitingFailed, pending, recruitingPending, liftoff, longTerm, recurring, letters, lettersRead, learning, due,
-    recs, recPending, recDone, chess, chessToday, mocks, graded, customJournals, customJournalRows, journalsFailed, journals,
+    recs, recPending, recDone, chess, chessToday, customJournals, customJournalRows, journalsFailed, journals,
   } = reads;
   // Onboarding's examples stand in for an empty card's numbers, for display only (lib/examples).
   const example = useCardExamples(reads);

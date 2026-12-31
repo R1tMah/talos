@@ -9,7 +9,6 @@
 // chess.com gives it, so a URL passed in is matched by its game id and the note is saved
 // under chess.com's own spelling of it.
 
-import { chessUsername } from "@/lib/chessUsername";
 import { exportGameOf, fmtControl, howLabel, type ExportGame } from "@/lib/chessExport";
 import { archive, monthPath } from "@/lib/chessFetch";
 import { NO_SOURCE, noChange, ownerDay, refused, sourceText, str } from "./args";

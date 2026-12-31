@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { OnboardingTextSize } from "@/components/onboarding/OnboardingTextSize";
 import { clearUserStorage } from "@/lib/account/clearUserStorage";
 import { settingsTextSize } from "@/lib/settingsTextSize";

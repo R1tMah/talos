@@ -7,6 +7,7 @@ import { useChess } from "./chessData";
 import { customJournalCard } from "./customJournalCard";
 import { journalsTotal } from "./journalsTotal";
 import { fmtDay, fmtNum, logicalToday, toISO, weekStart } from "./date";
+import { useGithubCard } from "./github/useGithubCard";
 import { useExperiences } from "./experiencesData";
 import { useLongTermReminders } from "./generalReminders";
 import { useRecurringReminders } from "./recurring/useRecurringReminders";
@@ -65,6 +66,8 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
   const chessDay = dayBounds();
   const chessToday = chess.data ? fmtRecord(dayRecord(chess.data.games, chessDay.start, chessDay.end)) : null;
   const rapidChange = chess.data ? daySummary(chess.data.games, chessDay.start, chessDay.end).rapid.change : null;
+  // The owner's commits, live from GitHub.
+  const github = useGithubCard(owner === true && shown("github"));
   const nextLesson = learning.rows?.filter((r) => r.status === "active" && r.next?.date).sort((a, b) => a.next!.date!.localeCompare(b.next!.date!))[0];
   // Behavioral mocks are the owner's, so only the owner's Home reads them.
   const mocks = useMockHistory(owner === true && shown("behavioral"));
@@ -174,6 +177,11 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
           { key: "blitz", label: "Blitz", value: chess.data?.stats.blitz.rating ?? "–" },
           { key: "rapidChange", label: "Rapid today", value: rapidChange != null ? fmtChange(rapidChange) : "–" },
         ];
+  const githubRows: KeyedRow<ReactNode>[] = [
+          { key: "week", label: "This wk", value: github.week, unit: github.figures ? pluralWord(github.figures.week, "commit", "commits") : undefined },
+          { key: "today", label: "Today", value: github.figures ? fmtNum(github.figures.today) : "–" },
+          { key: "month", label: "This month", value: github.figures ? fmtNum(github.figures.month) : "–" },
+        ];
   const portfolioRows = about("Projects on your site");
   const portfolioTimelineRows = about("Your timeline");
   const portfolioExperienceRows = about("Experience cards");
@@ -183,7 +191,7 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
     weight: weightRows, lifts: liftsRows, nutrition: nutritionRows, meals: mealsRows, foods: foodsRows, runs: runsRows,
     applications: recruiting.applications, callbacks: recruiting.callbacks,
     prep: [...(shown("prep") ? recruiting.prep : []), ...prepToolRows], contacts: [], resume: [], personal: personalRows,
-    experiences: experiencesRows, "experiences-done": experiencesDoneRows, chess: chessRows, learning: learningRows, reminders: remindersRows, recurring: recurringRows,
+    experiences: experiencesRows, "experiences-done": experiencesDoneRows, chess: chessRows, github: githubRows, learning: learningRows, reminders: remindersRows, recurring: recurringRows,
     letters: lettersRows, "letters-opened": lettersOpenedRows, portfolio: portfolioRows, "portfolio-timeline": portfolioTimelineRows,
     "portfolio-experience": portfolioExperienceRows,
   };
@@ -194,6 +202,6 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
 
   return {
     rowsByCard, stats, failed, statsFresh, reloadStats, recruitingFailed, pending, recruitingPending, liftoff, longTerm, recurring, letters, lettersRead, learning, due,
-    recs, recPending, recDone, chess, chessToday, mocks, graded, customJournals, customJournalRows, journalsFailed, journals,
+    recs, recPending, recDone, chess, chessToday, github, mocks, graded, customJournals, customJournalRows, journalsFailed, journals,
   };
 }

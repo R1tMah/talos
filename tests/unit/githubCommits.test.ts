@@ -18,7 +18,7 @@ vi.mock("@/lib/agent/server", () => ({
   sessionUser: async () => (state.signedIn ? { db: { rpc: async () => ({ data: state.owner, error: null }) }, userId: "u" } : null),
 }));
 
-const { default: Page } = await import("@/app/settings/github/page");
+const { default: Page } = await import("@/app/tabs/github/page");
 const { default: TalosAppPage } = await import("@/app/settings/app/page");
 const { GET: countsRoute } = await import("@/app/api/github/route");
 const { GET: commitsRoute } = await import("@/app/api/github/commits/route");
@@ -159,15 +159,26 @@ describe("the owner's alone", () => {
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("secret-token");
   });
 
-  it("only the owner gets the row in Settings and the screen", () => {
-    const as = (owner: boolean | null, el: Parameters<typeof renderToStaticMarkup>[0]) => {
+  it("only the owner gets the screen", () => {
+    const as = (owner: boolean | null) => {
       state.owner = owner;
-      return renderToStaticMarkup(el);
+      return renderToStaticMarkup(createElement(Page));
     };
-    expect(as(true, createElement(TalosAppPage))).toContain("/settings/github");
-    expect(as(false, createElement(TalosAppPage))).not.toContain("/settings/github");
-    expect(as(null, createElement(TalosAppPage))).not.toContain("/settings/github");
-    expect(as(false, createElement(Page))).toContain("isn’t part of the beta");
-    expect(as(true, createElement(Page))).toContain("Recent commits");
+    expect(as(false)).toContain("GitHub isn&#x27;t part of the beta yet.");
+    for (const owner of [false, null]) expect(as(owner)).not.toContain("Recent commits");
+    expect(as(true)).toContain("Recent commits");
+  });
+
+  it("its old Settings address goes to the tab, and Settings > Talos no longer lists it", async () => {
+    state.owner = true;
+    expect(renderToStaticMarkup(createElement(TalosAppPage))).not.toContain("/github");
+    const { default: OldPage } = await import("@/app/settings/github/page");
+    let to = "";
+    try {
+      OldPage();
+    } catch (e) {
+      to = String((e as { digest?: string }).digest);
+    }
+    expect(to).toContain("/tabs/github");
   });
 });

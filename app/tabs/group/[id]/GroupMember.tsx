@@ -6,6 +6,7 @@ import { BehavioralScreen } from "@/components/BehavioralScreen";
 import { CallbacksScreen } from "@/components/CallbacksScreen";
 import { ContactsScreen } from "@/components/contacts/ContactsScreen";
 import { ExperiencesScreen } from "@/components/ExperiencesScreen";
+import { GithubCommitsScreen } from "@/components/github/GithubCommitsScreen";
 import { JournalScreen } from "@/components/JournalScreen";
 import { LeetCodeScreen } from "@/components/LeetCodeScreen";
 import { LettersScreen } from "@/components/LettersScreen";
@@ -48,6 +49,7 @@ export function GroupMember({ card }: { card: string }) {
     case "experiences": return <ExperiencesScreen view="recs" />;
     case "experiences-done": return <ExperiencesScreen view="done" />;
     case "chess": return <ChessPage />;
+    case "github": return <OwnerOnly tab="github" back="/tabs"><GithubCommitsScreen /></OwnerOnly>;
     case "learning": return <OwnerOnly tab="learning" back="/tabs"><LearningPage /></OwnerOnly>;
     case "reminders": return <LongTermRemindersScreen />;
     case "recurring": return <RecurringRemindersScreen />;

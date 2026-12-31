@@ -37,6 +37,8 @@ export function cardHasOwnData(card: ExampleCard | "custom-journal", r: Reads, j
     case "experiences": case "experiences-done": return fromRows(r.recs);
     // Chess reads chess.com for an account the user named: there's no empty account to stand in for.
     case "chess": return r.chess.failed || r.chess.data ? true : null;
+    // GitHub reads the owner's own account, so a 0 there is real.
+    case "github": return r.github.figures || r.github.problem ? true : null;
     case "letters": return r.letters ? r.letters.sealed > 0 || r.letters.opened > 0 : letters;
     case "letters-opened": return r.letters ? r.letters.opened > 0 || r.letters.sealed > 0 : letters;
   }

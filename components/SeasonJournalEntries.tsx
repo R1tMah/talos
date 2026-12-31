@@ -18,8 +18,7 @@ import { IconChevron } from "./Icons";
 import { JournalEntryOverlay } from "./JournalEntryOverlay";
 import { LockedNotice } from "./LockedNotice";
 import styles from "./SeasonJournalEntries.module.css";
-
-const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+import { fmtDate } from "@/lib/fmtDate";
 
 const MISSING = {
   start: "This season has no start date. Add one",

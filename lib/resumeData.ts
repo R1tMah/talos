@@ -13,6 +13,7 @@ import { pageAll } from "./pageAll";
 import { sessionUserId } from "./sessionUserId";
 import type { ZipSource } from "./resumeZip";
 import { dataChanged, showToast, undo, useDataChanged } from "./undo";
+import { plural } from "@/lib/plural";
 
 type ResumeRow = Database["public"]["Tables"]["application_resumes"]["Row"];
 
@@ -230,7 +231,6 @@ export function purgeOutcome(
 /** "2 removed resumes and 1 stray upload no resume uses", for the confirm step. */
 export function purgeWhat(p: Pick<PurgeStatus, "removed" | "leftover" | "orphans">): string {
   const parts: string[] = [];
-  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   if (p.removed) parts.push(plural(p.removed, "removed resume", "removed resumes"));
   if (p.leftover) parts.push(plural(p.leftover, "file left from an earlier purge", "files left from an earlier purge"));
   if (p.orphans) parts.push(plural(p.orphans, "stray upload no resume uses", "stray uploads no resume uses"));

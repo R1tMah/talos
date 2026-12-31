@@ -14,7 +14,7 @@ import { Fab, SectionTitle, Segmented } from "@/components/ui";
 import { fmtDay, logicalToday } from "@/lib/date";
 import { fmtMoney } from "@/lib/finances";
 import {
-  categoryFor, monthLabel, monthOf, monthSummary, rollingSummary, shiftMonth, shownCategory, windowProblem, type Spend,
+  categoryFor, monthOf, monthSummary, rollingSummary, shiftMonth, shownCategory, windowProblem, type Spend,
   type SpendCategoryRow,
 } from "@/lib/spending";
 import { ownerListField } from "@/components/ownerListField";
@@ -25,6 +25,7 @@ import { saveSpendingWindow } from "@/lib/saveSpendingWindow";
 import { SavedSpends, type SavedDraft } from "@/components/SavedSpends";
 import { savedFromEntry } from "@/lib/savedSpendLinks";
 import { spendingApi, useSpending, type SpendInput, type WriteResult } from "@/lib/spendingData";
+import { monthLabel } from "@/lib/monthLabel";
 
 /** The spending form, shared with Finances > Accounts' "add to spending" button. */
 export const spendFields = (categories: SpendCategoryRow[]): Field[] => [

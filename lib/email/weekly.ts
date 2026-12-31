@@ -12,6 +12,8 @@ import { addDays, clockIn, fmtDay, fromISO, logicalDateIn } from "@/lib/date";
 import { spend, type Cadence } from "@/lib/subscriptions";
 import { dayIn } from "@/lib/watch/calendarDays";
 import type { CalendarSnap } from "@/lib/watch/types";
+import { money } from "@/lib/money";
+import { cents } from "@/lib/cents";
 
 type Admin = SupabaseClient<Database>;
 
@@ -40,7 +42,6 @@ export const isItem = (v: unknown): v is Item => ITEMS.some((i) => i.key === v);
 export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 /** Hours it can go out: 4 AM on (before 4 is still the previous day by the app's 4 AM rule). */
 export const HOURS = Array.from({ length: 20 }, (_, i) => i + 4);
-export const hourLabel = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 
 /** How far ahead "Long-term reminders coming up" looks. */
 export const LONG_TERM_AHEAD = 30;
@@ -82,7 +83,6 @@ function must<T>(r: { data: T | null; error: { message: string } | null }, what:
 }
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-const cents = (n: number) => Math.round(n * 100) / 100;
 
 /** Reads what the picked items need. Archived tabs are left out, as elsewhere. */
 export async function gather(db: Admin, items: Item[], tz: string, now = new Date()): Promise<WeeklyData> {
@@ -196,7 +196,6 @@ export async function gather(db: Admin, items: Item[], tz: string, now = new Dat
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const n0 = (n: number) => Math.round(n).toLocaleString("en-US");
 const n1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
-const usd = (n: number) => `$${n.toFixed(2)}`;
 
 interface Block { title: string; lines: string[] } // lines are plain text
 interface Part { heading: string; groups: Block[] }
@@ -282,12 +281,12 @@ function parts(d: WeeklyData, hideEmpty: boolean): Part[] {
     const groups: Block[] = [];
     if (d.spending) {
       const s = d.spending;
-      if (s.count) groups.push({ title: `Spent this week: ${usd(s.total)} across ${s.count}`, lines: s.byCategory.map((c) => `${c.category}: ${usd(c.amount)}`) });
+      if (s.count) groups.push({ title: `Spent this week: ${money(s.total)} across ${s.count}`, lines: s.byCategory.map((c) => `${c.category}: ${money(c.amount)}`) });
       else groups.push({ title: "", lines: empty("Spending: nothing logged this week.") });
     }
     if (d.subscriptions) {
       const s = d.subscriptions;
-      groups.push({ title: "", lines: s.active ? [`Subscriptions: ${usd(s.monthly)} a month across ${s.active}`] : empty("Subscriptions: none active") });
+      groups.push({ title: "", lines: s.active ? [`Subscriptions: ${money(s.monthly)} a month across ${s.active}`] : empty("Subscriptions: none active") });
     }
     push("Money", groups);
   }

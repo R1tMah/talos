@@ -20,9 +20,9 @@ import { logicalToday } from "@/lib/date";
 import { dateOrNull, seasonProblem, seasonRange } from "@/lib/seasons";
 import { dataChanged, showToast } from "@/lib/undo";
 import { seasonsApi, useSeasons, type Season, type SeasonNote } from "@/lib/seasonsData";
+import { fmtDate } from "@/lib/fmtDate";
 
 /** "Dec 16, 2023": seasons span years, so the year is always shown. */
-const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 /** The heading a closing review is saved under, beside its date. */
 const REVIEW_LABEL = "Review";

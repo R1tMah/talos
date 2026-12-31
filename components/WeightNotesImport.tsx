@@ -10,8 +10,8 @@ import { importWeighIns } from "@/lib/importWeighIns";
 import { parseWeightNotes } from "@/lib/parseWeightNotes";
 import type { WeightEntry } from "@/lib/types";
 import { Sheet } from "./FormSheet";
+import { pluralThousands } from "@/lib/pluralThousands";
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 const withYear = (iso: string) => `${fmtDay(iso)}, ${iso.slice(0, 4)}`;
 
 export function WeightNotesImport({ existing, onClose }: { existing: WeightEntry[]; onClose: () => void }) {
@@ -59,9 +59,9 @@ export function WeightNotesImport({ existing, onClose }: { existing: WeightEntry
         <div style={{ fontSize: "var(--t-sm)", marginTop: "var(--s-2)", display: "grid", gap: "var(--s-2)" }}>
           {parsed.entries.length ? (
             <p className="num" style={{ margin: 0 }}>
-              Found {plural(parsed.entries.length, "weigh-in")}, {withYear(plan.first!)} to {withYear(plan.last!)}.{" "}
-              {plan.fresh.length ? `${plural(plan.fresh.length, "is", "are")} new.` : "None are new."}
-              {plan.same.length ? ` ${plural(plan.same.length, "day")} already ${plan.same.length === 1 ? "has" : "have"} the same weight.` : ""}
+              Found {pluralThousands(parsed.entries.length, "weigh-in")}, {withYear(plan.first!)} to {withYear(plan.last!)}.{" "}
+              {plan.fresh.length ? `${pluralThousands(plan.fresh.length, "is", "are")} new.` : "None are new."}
+              {plan.same.length ? ` ${pluralThousands(plan.same.length, "day")} already ${plan.same.length === 1 ? "has" : "have"} the same weight.` : ""}
             </p>
           ) : (
             <p role="alert" style={{ margin: 0, color: "var(--danger)" }}>
@@ -86,7 +86,7 @@ export function WeightNotesImport({ existing, onClose }: { existing: WeightEntry
 
           {plan.future > 0 && (
             <p role="alert" style={{ margin: 0, color: "var(--danger)" }}>
-              {plural(plan.future, "weigh-in")} would land in the future. Check the year above.
+              {pluralThousands(plan.future, "weigh-in")} would land in the future. Check the year above.
             </p>
           )}
 
@@ -95,7 +95,7 @@ export function WeightNotesImport({ existing, onClose }: { existing: WeightEntry
               <label style={{ display: "flex", gap: "var(--s-2)", alignItems: "flex-start" }}>
                 <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
                 <span>
-                  {plural(plan.differ.length, "day")} already {plan.differ.length === 1 ? "has" : "have"} a different weight. Use the note’s{" "}
+                  {pluralThousands(plan.differ.length, "day")} already {plan.differ.length === 1 ? "has" : "have"} a different weight. Use the note’s{" "}
                   {plan.differ.length === 1 ? "number" : "numbers"} instead
                 </span>
               </label>
@@ -112,7 +112,7 @@ export function WeightNotesImport({ existing, onClose }: { existing: WeightEntry
 
           {parsed.skipped.length > 0 && (
             <details className="import-columns">
-              <summary>{plural(parsed.skipped.length, "line")} left out</summary>
+              <summary>{pluralThousands(parsed.skipped.length, "line")} left out</summary>
               <ul className="faint" style={{ margin: "4px 0 0", paddingLeft: 18 }}>
                 {parsed.skipped.slice(0, 50).map((s) => (
                   <li key={s.line}>
@@ -146,7 +146,7 @@ export function WeightNotesImport({ existing, onClose }: { existing: WeightEntry
             onClose();
           }}
         >
-          {busy ? "Importing…" : writes ? `Import ${plural(writes, "weigh-in")}` : "Import"}
+          {busy ? "Importing…" : writes ? `Import ${pluralThousands(writes, "weigh-in")}` : "Import"}
         </button>
       </div>
     </Sheet>

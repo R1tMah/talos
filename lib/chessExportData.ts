@@ -9,10 +9,7 @@ import { CHESS_EXPORT_FROM } from "./chessExportFrom";
 import { logicalToday } from "./date";
 import { ExportError, type TabExport } from "./exportTab";
 import { monthsSince } from "./monthsSince";
-
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-/** "2024/03" -> "March 2024". */
-export const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
+import { monthLabel } from "@/lib/monthLabel";
 
 async function getJson<T>(url: string): Promise<T | null> {
   try {

@@ -2,6 +2,8 @@
 // browser access, so they can be unit tested. The database enforces the same rules
 // (20261208150000_job_attachments.sql); these give a clear message before an upload.
 
+import { plural } from "@/lib/plural";
+
 /** The bucket's limit, as the migration sets it (file_size_limit 10485760). */
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
@@ -141,7 +143,6 @@ export const opensInBrowser = (type: string | null | undefined) =>
 /** "2 removed attachments and 1 stray upload no attachment uses", for the purge confirm step. */
 export function attachmentPurgeWhat(p: { removed: number; leftover: number; orphans: number }): string {
   const parts: string[] = [];
-  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   if (p.removed) parts.push(plural(p.removed, "removed attachment", "removed attachments"));
   if (p.leftover) parts.push(plural(p.leftover, "file left from an earlier purge", "files left from an earlier purge"));
   if (p.orphans) parts.push(plural(p.orphans, "stray upload no attachment uses", "stray uploads no attachment uses"));

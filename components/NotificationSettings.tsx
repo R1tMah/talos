@@ -6,7 +6,7 @@
 // last onboarding step sets it, so it has its own switch below the others.
 
 import { useCallback, useEffect, useState } from "react";
-import { hourLabel } from "@/lib/onboarding/hourLabel";
+import { hourLabel } from "@/lib/hourLabel";
 import type { DeviceState } from "@/lib/push/deviceState";
 import { homeScreenSteps } from "@/lib/push/homeScreenSteps";
 import { pushApi } from "@/lib/pushApi";

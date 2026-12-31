@@ -1,6 +1,6 @@
 import type { Meal } from "@/lib/nutritionData";
 import { mealsUsingFood } from "./mealsUsingFood";
-import { money } from "./money";
+import { money } from "@/lib/money";
 import type { LibraryItem } from "./recentLibraryItems";
 
 /**

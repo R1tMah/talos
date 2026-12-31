@@ -21,11 +21,10 @@ import type { TabKey } from "./tabs";
 import { useLettersSummary } from "./useLettersSummary";
 import { useOwnerList } from "./useOwnerList";
 import { recruitingCardRows } from "./recruitingCardRows";
+import { pluralWord } from "@/lib/pluralWord";
 
 /** What a card that only opens a screen says instead of a number. */
 const about = (text: string): KeyedRow<ReactNode>[] => [{ key: "about", label: text, value: "" }];
-
-const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 /**
  * Every Home card's rows, live, by card id (custom journals included), and the reads behind them.
@@ -74,7 +73,7 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
 
   const lastDay = (d: string | null | undefined) => (d ? fmtDay(d) : "–");
   const learningRows: KeyedRow<ReactNode>[] = [
-          { key: "today", label: "Today", value: learning.rows ? due.length : learning.failed ? "Failed" : "–", unit: learning.rows ? plural(due.length, "lesson", "lessons") : undefined },
+          { key: "today", label: "Today", value: learning.rows ? due.length : learning.failed ? "Failed" : "–", unit: learning.rows ? pluralWord(due.length, "lesson", "lessons") : undefined },
           { key: "next", label: "Next", value: nextLesson ? nextLesson.next!.title : "–" },
           { key: "active", label: "Active", value: learning.rows ? learning.rows.filter((r) => r.status === "active").length : "–" },
         ];
@@ -101,7 +100,7 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
           { key: "lastWeek", label: "Last wk", value: w?.lastWeek?.avg.toFixed(1) ?? "–" },
         ];
   const liftsRows: KeyedRow<ReactNode>[] = [
-          { key: "week", label: "This wk", value: liftoff.data ? liftoff.data.week : liftoff.failed ? "Failed" : "–", unit: liftoff.data ? plural(liftoff.data.week, "workout", "workouts") : undefined },
+          { key: "week", label: "This wk", value: liftoff.data ? liftoff.data.week : liftoff.failed ? "Failed" : "–", unit: liftoff.data ? pluralWord(liftoff.data.week, "workout", "workouts") : undefined },
           { key: "last", label: "Last", value: liftoff.data?.last ? fmtDay(liftoff.data.last.date) : "–" },
         ];
   const nutritionRows: KeyedRow<ReactNode>[] = [
@@ -125,7 +124,7 @@ export function useCardRows({ owner, shown, chessKey }: { owner: boolean | null;
     : null;
   const prepToolRows: KeyedRow<ReactNode>[] = [
     ...(shown("leetcode") ? [
-      { key: "leetcode.week", label: "LeetCode this wk", value: stats ? stats.leetcode.week : pending, unit: stats ? plural(stats.leetcode.week, "problem", "problems") : undefined },
+      { key: "leetcode.week", label: "LeetCode this wk", value: stats ? stats.leetcode.week : pending, unit: stats ? pluralWord(stats.leetcode.week, "problem", "problems") : undefined },
       { key: "leetcode.days", label: "LeetCode days this wk", value: stats ? stats.leetcode.days : "–" },
       { key: "leetcode.redo", label: "LeetCode redo queue", value: stats ? stats.leetcode.redo : "–" },
     ] : []),

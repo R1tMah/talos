@@ -24,7 +24,7 @@ import { addDays, fmtDay } from "@/lib/date";
 import { loadOwnerList } from "@/lib/loadOwnerList";
 import { loadSpendingWindow } from "@/lib/loadSpendingWindow";
 import {
-  liveCategories, liveCategory, monthLabel, monthOf, monthSummary, rollingStart, rollingSummary, shownCategory, type Spend,
+  liveCategories, liveCategory, monthOf, monthSummary, rollingStart, rollingSummary, shownCategory, type Spend,
   type SpendCategory, type SpendCategoryRow,
 } from "@/lib/spending";
 import { ask, CONFIRM_TOKEN_PROP, confirmGate, dateConflict, dayLabel, idArg, isOutcome, likePattern, logDay, noChange, ownerDay, pastDayLead, realDate, writtenDays } from "./args";
@@ -34,12 +34,13 @@ import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
 import { fmtSetFor } from "./reminders";
 import { ownerToday } from "./weight";
 import { wordsIn } from "./wordsIn";
+import { money } from "@/lib/money";
+import { monthLabel } from "@/lib/monthLabel";
 
 export const LOG_SPENDING_TOOL = "mcp:log_spending";
 export const UPDATE_SPENDING_TOOL = "mcp:update_spending";
 
 const refused = (reason: string, code: string): ToolOutcome => ({ status: "refused", reason, code });
-const money = (n: number) => `$${n.toFixed(2)}`;
 
 /** The owner's categories, or a thrown error when they can't be read. */
 async function categoriesOf(db: ConnectorDb): Promise<SpendCategoryRow[]> {

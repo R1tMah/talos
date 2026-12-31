@@ -18,6 +18,7 @@ import { moneyTyped } from "@/lib/moneyTyped";
 export { moneyTyped };
 import { CONFIRM_TOKEN_PROP, confirmGate, dateConflict, isOutcome, logDay, pastDayLead } from "./args";
 import type { ConnectorDb, ConnectorTool, Receipt, ToolOutcome } from "./types";
+import { money } from "@/lib/money";
 
 /** What the actions log records as the writer, so connector writes can be told apart from chat's. */
 export const LOG_FOOD_TOOL = "mcp:log_food";
@@ -30,7 +31,6 @@ const ask = (question: string, options?: string[]): ToolOutcome => (options ? { 
 /** One decimal at most: 40 -> "40", 40.25 -> "40.3". */
 const g = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const cal = (n: number) => fmtNum(Math.round(n));
-const money = (n: number) => `$${n.toFixed(2)}`;
 
 // Kept re-exported above from lib/moneyTyped for connector callers.
 

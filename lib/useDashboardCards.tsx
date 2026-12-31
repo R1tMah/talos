@@ -36,8 +36,7 @@ import { useCardExamples } from "./examples/useCardExamples";
 import { useDashboardDraft } from "./useDashboardDraft";
 import { useIsOwner } from "./useIsOwner";
 import { useTrackerGroupList } from "./useTrackerGroupList";
-
-const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+import { pluralWord } from "@/lib/pluralWord";
 
 /**
  * Home's dashboard: every card, built from live numbers, the edit draft behind them, and the
@@ -107,20 +106,20 @@ export function useDashboardCards() {
       />
     );
   };
-  const noteUnit = (count: number | string) => (typeof count === "number" ? plural(count, "entry", "entries") : undefined);
+  const noteUnit = (count: number | string) => (typeof count === "number" ? pluralWord(count, "entry", "entries") : undefined);
   const allNotes = journals ? journals.n : pending;
   // Preparation with its own log hidden leads with its first section's number instead.
   const prepHead = archived && !shown("prep") ? prepToolHead(rowsByCard.prep ?? []) : null;
 
   const occasionalCards = [
     cardShown("learning") && card("learning", learning.rows ? due.length : learning.failed ? "Failed" : "–", {
-      unit: learning.rows ? plural(due.length, "lesson today", "lessons today") : undefined,
+      unit: learning.rows ? pluralWord(due.length, "lesson today", "lessons today") : undefined,
     }),
     cardShown("reminders") && card("reminders", longTerm.rows ? longTerm.rows.length : longTerm.failed ? "Failed" : "–", {
-      unit: longTerm.rows ? plural(longTerm.rows.length, "reminder", "reminders") : undefined,
+      unit: longTerm.rows ? pluralWord(longTerm.rows.length, "reminder", "reminders") : undefined,
     }),
     cardShown("recurring") && card("recurring", recurring.rows ? recurring.rows.length : recurring.failed ? "Failed" : "–", {
-      unit: recurring.rows ? plural(recurring.rows.length, "reminder", "reminders") : undefined,
+      unit: recurring.rows ? pluralWord(recurring.rows.length, "reminder", "reminders") : undefined,
     }),
     card("letters", letters ? letters.sealed : lettersRead === "failed" ? "Failed" : "–", { unit: letters ? "sealed" : undefined }),
     card("letters-opened", letters ? letters.opened : lettersRead === "failed" ? "Failed" : "–", { unit: letters ? "opened" : undefined }),
@@ -145,14 +144,14 @@ export function useDashboardCards() {
     cardShown("weight") && card("weight", w ? (w.latest?.toFixed(1) ?? "–") : pending, { unit: w?.latest != null ? "lb" : undefined, accent: true }),
     cardShown("lifts") && card("lifts", liftoff.data ? liftoff.data.week : liftoff.failed ? "Failed" : "–", { unit: liftoff.data ? "this wk" : undefined }),
     cardShown("nutrition") && card("nutrition", n ? fmtNum(n.cal) : pending, { unit: n ? "kcal" : undefined }),
-    cardShown("meals") && card("meals", n ? n.meals : pending, { unit: n ? plural(n.meals, "meal", "meals") : undefined }),
-    cardShown("foods") && card("foods", n ? n.foods : pending, { unit: n ? plural(n.foods, "food", "foods") : undefined }),
+    cardShown("meals") && card("meals", n ? n.meals : pending, { unit: n ? pluralWord(n.meals, "meal", "meals") : undefined }),
+    cardShown("foods") && card("foods", n ? n.foods : pending, { unit: n ? pluralWord(n.foods, "food", "foods") : undefined }),
     cardShown("runs") && card("runs", runs ? runs.miles : pending, { unit: runs ? "mi this wk" : undefined }),
     cardShown("applications") && card("applications", ap ? ap.total : recruitingPending, { unit: ap ? "applied" : undefined }),
-    cardShown("callbacks") && card("callbacks", rc ? rc.held.allTime.interviews : recruitingPending, { unit: rc ? `${plural(rc.held.allTime.interviews, "interview", "interviews")} held` : undefined }),
+    cardShown("callbacks") && card("callbacks", rc ? rc.held.allTime.interviews : recruitingPending, { unit: rc ? `${pluralWord(rc.held.allTime.interviews, "interview", "interviews")} held` : undefined }),
     cardShown("prep") && (prepHead
       ? card("prep", prepHead.value, { unit: prepHead.unit })
-      : card("prep", rc?.prep ? rc.prep.week.entries : rc ? undefined : recruitingPending, { unit: rc?.prep ? `${plural(rc.prep.week.entries, "entry", "entries")} this wk` : undefined })),
+      : card("prep", rc?.prep ? rc.prep.week.entries : rc ? undefined : recruitingPending, { unit: rc?.prep ? `${pluralWord(rc.prep.week.entries, "entry", "entries")} this wk` : undefined })),
     ...(["contacts", "resume"] as const).map((id) => cardShown(id) && card(id, undefined)),
     cardShown("personal") && card("personal", allNotes, { unit: noteUnit(allNotes) }),
     ...customJournalCards,

@@ -6,6 +6,7 @@
 import { outcomeOf, type ApiGame } from "./chess";
 import { fmtNum, logicalToday, toHM } from "./date";
 import type { TabExport } from "./exportTab";
+import { pluralThousands } from "@/lib/pluralThousands";
 
 export type ExportResult = "win" | "loss" | "draw" | "aborted";
 
@@ -136,10 +137,8 @@ function tally(games: ExportGame[]) {
   return t;
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${fmtNum(n)} ${n === 1 ? one : many}`;
-
 function record(t: ReturnType<typeof tally>) {
-  const parts = [plural(t.win, "win"), plural(t.loss, "loss", "losses"), plural(t.draw, "draw")];
+  const parts = [pluralThousands(t.win, "win"), pluralThousands(t.loss, "loss", "losses"), pluralThousands(t.draw, "draw")];
   if (t.aborted) parts.push(`${fmtNum(t.aborted)} aborted`);
   return parts.join(", ");
 }
@@ -158,11 +157,11 @@ export function chessHeader(games: ExportGame[], ratings: RatingLine[]): string 
   const first = logicalToday(new Date(Math.min(...days) * 1000));
   const last = logicalToday(new Date(Math.max(...days) * 1000));
   const all = tally(games);
-  lines.push(`${plural(all.games, "game")}, ${first} to ${last}: ${record(all)}`);
+  lines.push(`${pluralThousands(all.games, "game")}, ${first} to ${last}: ${record(all)}`);
   const byClass = new Map<string, ExportGame[]>();
   for (const g of games) byClass.set(classLabel(g), [...(byClass.get(classLabel(g)) ?? []), g]);
   const classes = [...byClass].sort((a, b) => b[1].length - a[1].length);
-  lines.push(...classes.map(([label, gs]) => `- ${label}: ${plural(gs.length, "game")}, ${record(tally(gs))}`));
+  lines.push(...classes.map(([label, gs]) => `- ${label}: ${pluralThousands(gs.length, "game")}, ${record(tally(gs))}`));
   return lines.join("\n");
 }
 

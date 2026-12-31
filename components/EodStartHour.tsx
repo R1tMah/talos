@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { DEFAULT_EOD_FROM_HOUR, EOD_FROM_HOURS, isEodFromHour } from "@/lib/eod";
-import { hourLabel } from "@/lib/email/weekly";
+import { hourLabel } from "@/lib/hourLabel";
 import { settingsApi } from "@/lib/settingsData";
 import { useEodFromHour } from "@/lib/useEodFromHour";
 import { LoadFailed } from "./LoadFailed";

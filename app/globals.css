@@ -1059,6 +1059,9 @@ html.kb-open .tabbar {
   border-color: var(--home-stat-line);
 }
 
+.home-screen .stat-title,
+.home-screen .stat > .label,
+.home-screen .stat-head > .label,
 .home-screen .stat-icon,
 .home-screen .stat-value,
 .home-screen .stat-value small {

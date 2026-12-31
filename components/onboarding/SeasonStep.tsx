@@ -37,6 +37,7 @@ export function SeasonStep({
   intents = [],
   submitLabel = "Continue",
   adds = false,
+  rewrite,
 }: {
   onDone: () => void;
   onCancel?: () => void;
@@ -45,6 +46,8 @@ export function SeasonStep({
   intents?: string[];
   submitLabel?: string;
   adds?: boolean;
+  /** With `adds`: a season's id whose name and plan fill the form, to rewrite as the next season (from the end-of-season recap). Its dates aren't copied: the new one starts today. */
+  rewrite?: string;
 }) {
   const { store, loadSeasons, seasons } = useOnboardingActions();
   const [own, setOwn] = useState((): SeasonDraft => ({ ...emptySeasonDraft(logicalToday()), ...(adds && { existing: null }) }));
@@ -78,6 +81,12 @@ export function SeasonStep({
   // Only the first time: once looked, the draft (and what it says is saved) is the truth.
   useEffect(() => {
     if (d.existing === undefined) look();
+    else if (adds && rewrite) {
+      void loadSeasons().then((rows) => {
+        const s = rows?.find((x) => x.id === rewrite);
+        if (s) setDraft((x) => ({ ...draftFromSeason(s, x), existing: null, starts: logicalToday(), ends: "" }));
+      });
+    }
   }, []);
 
   const submit = async () => {

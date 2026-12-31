@@ -22,6 +22,7 @@ export default function TalosAppSettingsPage() {
         {owner && <SettingsRow label="Errors" href="/settings/errors" />}
         {owner && <SettingsRow label="People" href="/settings/people" />}
         {FLAGS.onboarding && owner && <SettingsRow label="Preview onboarding" href="/onboarding/preview" />}
+        {owner && <SettingsRow label="Simulate end of season" href="/settings/season-end" />}
       </div>
     </main>
   );

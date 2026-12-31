@@ -21,11 +21,11 @@ import { dateOrNull, seasonProblem, seasonRange } from "@/lib/seasons";
 import { dataChanged, showToast } from "@/lib/undo";
 import { seasonsApi, useSeasons, type Season, type SeasonNote } from "@/lib/seasonsData";
 import { fmtDate } from "@/lib/fmtDate";
+import { REVIEW_LABEL } from "@/lib/seasonReviewLabel";
+import { endedLabel } from "@/lib/seasonEnd/endedLabel";
+import { seasonEnded } from "@/lib/seasonEnd/seasonEnded";
+import Link from "next/link";
 
-/** "Dec 16, 2023": seasons span years, so the year is always shown. */
-
-/** The heading a closing review is saved under, beside its date. */
-const REVIEW_LABEL = "Review";
 
 type Editing =
   | { kind: "plan"; season: Season; text: string }
@@ -165,6 +165,9 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
       ) : (
         <>
           <SeasonCard s={current} current journalProps={{ picks, picksFailed, reloadPicks, savePick, owner, journals }} onEdit={setEditing} onEditSeason={(s) => openSheet({ kind: "edit", season: s })} />
+          {seasonEnded(current.endsOn, logicalToday()) && (
+            <Link prefetch={false} className="season-lookback" href="/tabs/long-term/recap?from=seasons">Look back at {current.name}</Link>
+          )}
           <button type="button" className="btn btn-block season-start" onClick={startNewSeason}>
             <IconPlus size={14} /> Start a new season
           </button>
@@ -180,6 +183,7 @@ export function LongTermScreen({ title = "Seasons", switcher, back = "/tabs" }: 
                   <IconChevron />
                 </summary>
                 <SeasonCard s={s} journalProps={{ picks, picksFailed, reloadPicks, savePick, owner, journals }} onEdit={setEditing} onEditSeason={(x) => openSheet({ kind: "edit", season: x })} />
+                <Link prefetch={false} className="season-lookback season-lookback-past" href={`/tabs/long-term/recap?from=seasons&season=${s.id}`}>Look back at {s.name}</Link>
               </details>
             );
           })}
@@ -290,7 +294,7 @@ function SeasonCard({ s, current, journalProps, onEdit, onEditSeason }: {
     <section className={current ? "card season season-current" : "season"}>
       {current && (
         <div className="season-head">
-          <span className="label">Now</span>
+          <span className="label">{s.endsOn && seasonEnded(s.endsOn, logicalToday()) ? `Now · ${endedLabel(s.endsOn, logicalToday())}` : "Now"}</span>
           <button type="button" className="season-name season-name-btn" onClick={editSeason} aria-label={`Edit ${s.name}: name and dates`}>
             {s.name}
           </button>

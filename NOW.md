@@ -2,7 +2,7 @@
 
 What's happening this week. Read it at the start of a task. The coordinator updates it in the
 same push as each merge into `prestaging`, and after each promote or ship; builders don't edit
-it. Last updated 2026-12-31 (after the repo cleanup; the upright ⓘ fix, Home's ⓘ section descriptions, 11D Chat mobile layout, the group ⋯ menu alignment, clearer locked exports, and pink Home card numbers) from
+it. Last updated 2026-12-31 (after the repo cleanup and the Chat tools split; the upright ⓘ fix, Home's ⓘ section descriptions, 11D Chat mobile layout, the group ⋯ menu alignment, clearer locked exports, and pink Home card numbers) from
 branches, commits and `npm run builder -- status`. "(?)" marks what that couldn't settle. Tasks and briefs live in the
 [development hub](https://talos-development-hub.niftysundae32.chatgpt.site/), whose phase
 letters are the ones to use.
@@ -63,8 +63,11 @@ letters are the ones to use.
   formatters shared. One visible change: a weight note or phase description that is only spaces
   now saves as none. Owner's call: nothing sets the one-time arrival animation on the TALOS tabs
   page any more (its only writer lost its caller in b5c374e2), so either delete
-  `useArrival`/`takeArrival` or have finishing onboarding set it again. In progress alongside:
-  splitting `lib/agent/tools.ts` into files (builder `agent-tools-split`).
+  `useArrival`/`takeArrival` or have finishing onboarding set it again.
+- **Chat tools split** (no migration, nothing on screen): on `prestaging`. `lib/agent/tools.ts`
+  now only assembles the tool list; each tool and shared helper lives in `lib/agent/tools/`. A
+  snapshot test pins what the model is sent, byte-identical before and after. Not yet smoke-tested
+  in Chat against the live model.
 - **11D Chat mobile layout** (no migration): on `prestaging`. The EOD button no longer floats over
   the conversation: it sits in a solid strip at the top, and messages scroll under the strip (the
   strip also backs the iPhone status bar, for everyone). The "Question waiting" pill no longer

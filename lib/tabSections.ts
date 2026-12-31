@@ -23,6 +23,6 @@ export const TAB_SECTIONS: {
     nestedNote: "Inside Preparation. Optional, for software-engineering interviews: turn on only the ones you use.",
   },
   { title: "Journals", keys: ["personal"] },
-  { title: "Life", keys: ["chess", "learning", "experiences"] },
+  { title: "Life", keys: ["chess", "learning", "experiences", "github"] },
   { title: "TALOS", keys: ["talos"] },
 ];

@@ -96,6 +96,11 @@ export const HOME_CARDS = [
     { key: "blitz", label: "Blitz rating", on: true },
     { key: "rapidChange", label: "Rapid rating change today", on: true },
   ] },
+  { key: "github", title: "GitHub", rows: [
+    { key: "week", label: "Commits this week", on: false, headline: true },
+    { key: "today", label: "Commits today", on: true },
+    { key: "month", label: "Commits this month", on: true },
+  ] },
   { key: "longterm", title: "Seasons", rows: [{ key: "current", label: "Current season", on: true }] },
   { key: "reminders", title: "Long-Term Reminders", rows: [
     { key: "count", label: "Reminders", on: false, headline: true },

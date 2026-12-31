@@ -3,6 +3,7 @@
 import { LoadFailed } from "@/components/LoadFailed";
 import { Skel } from "@/components/Skeleton";
 import { SummaryStrip } from "@/components/StatCard";
+import { ArchiveButton, ArchivedBar } from "@/components/TabArchive";
 import { ScreenHeader, SectionTitle, Tag } from "@/components/ui";
 import { fmtFullDay, fmtNum, todayISO } from "@/lib/date";
 import { commitFigures } from "@/lib/github/commitFigures";
@@ -22,14 +23,18 @@ export function GithubCommitsScreen() {
   return (
     <main className="screen">
       <ScreenHeader
-        title="GitHub commits"
-        back="/settings/app"
+        title="GitHub"
+        back="/tabs"
         right={
-          <button type="button" className="btn btn-sm" disabled={loading} onClick={reload}>
-            {loading ? "Loading…" : "Refresh"}
-          </button>
+          <>
+            <button type="button" className="btn btn-sm" disabled={loading} onClick={reload}>
+              {loading ? "Loading…" : "Refresh"}
+            </button>
+            <ArchiveButton tab="github" />
+          </>
         }
       />
+      <ArchivedBar tab="github" />
       {countsProblem && <LoadFailed message={githubProblemText(countsProblem, "your commit counts")} onRetry={loading ? undefined : reload} />}
       {counts && figures ? (
         <>

@@ -25,5 +25,6 @@ export const TRACKER_INFO: Record<TabKey, { icon: GroupIconName; description: st
   chess: { icon: "chess", description: "Your chess.com games and ratings, with notes on games." },
   learning: { icon: "cap", description: "Curriculums for a topic, studied one lesson at a time." },
   experiences: { icon: "star", description: "Things people recommend, and the ones you've done." },
+  github: { icon: "code", description: "Your commits, read live from GitHub." },
   talos: { icon: "list", description: "Your list of changes to make to Talos." },
 };

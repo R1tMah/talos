@@ -56,7 +56,7 @@ export function useDashboardCards() {
   const reads = useCardRows({ owner, shown, chessKey });
   const {
     rowsByCard: ownRows, stats, failed: statsFailed, statsFresh, reloadStats, recruitingFailed, pending, recruitingPending, liftoff, longTerm, recurring, letters, lettersRead, learning, due,
-    recs, recPending, recDone, chess, chessToday, customJournals, customJournalRows, journalsFailed, journals,
+    recs, recPending, recDone, chess, chessToday, github, customJournals, customJournalRows, journalsFailed, journals,
   } = reads;
   // Onboarding's examples stand in for an empty card's numbers, for display only (lib/examples).
   const example = useCardExamples(reads);
@@ -158,6 +158,7 @@ export function useDashboardCards() {
     cardShown("experiences") && card("experiences", recs.rows ? recPending : recs.failed ? "Failed" : "–", { unit: recs.rows ? "to try" : undefined }),
     cardShown("experiences-done") && card("experiences-done", recDone ?? (recs.failed ? "Failed" : "–"), { unit: recDone != null ? "done" : undefined }),
     cardShown("chess") && chessKey && card("chess", chessToday ?? (chess.failed ? "Failed" : "–"), { unit: chessToday != null ? "today" : undefined }),
+    cardShown("github") && card("github", github.week, { unit: github.figures ? `${pluralWord(github.figures.week, "commit", "commits")} this wk` : undefined }),
   ];
 
   const cardTitles = new Map<string, string>();

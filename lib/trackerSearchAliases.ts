@@ -24,6 +24,7 @@ export const TRACKER_SEARCH_ALIASES: Readonly<Record<string, readonly string[]>>
   experiences: ["experiences", "ideas"],
   "experiences-done": ["recommendations", "memories"],
   chess: ["games", "rating"],
+  github: ["commits", "code", "repositories"],
   learning: ["study", "courses"],
   reminders: ["remind"],
   letters: ["future", "time capsule"],

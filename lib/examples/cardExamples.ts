@@ -145,6 +145,15 @@ export function cardExamples(today: string): { [C in ExampleCard]: CardExample<C
         rapidChange: { label: "Rapid today", value: "+12" },
       },
     },
+    github: {
+      value: 14,
+      unit: "commits this wk",
+      rows: {
+        week: { label: "This wk", value: 14, unit: "commits" },
+        today: { label: "Today", value: 3 },
+        month: { label: "This month", value: 41 },
+      },
+    },
     reminders: {
       value: 4,
       unit: "reminders",

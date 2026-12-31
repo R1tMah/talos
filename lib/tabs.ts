@@ -21,6 +21,7 @@ export const ARCHIVABLE = [
   { key: "learning", label: "Learning", href: "/tabs/learning" },
   { key: "behavioral", label: "Behavioral Mocks", href: "/tabs/behavioral" },
   { key: "experiences", label: "Recommendations", href: "/tabs/experiences" },
+  { key: "github", label: "GitHub", href: "/tabs/github" },
 ] as const;
 
 export type TabKey = (typeof ARCHIVABLE)[number]["key"];
@@ -37,8 +38,8 @@ export const CHAT_TABS = [
   // System Design and AI-Assisted Mocks stay out of chat: their entries are long summaries pasted into the tab.
   // Chess is read-only from chess.com (notes go through the connector). Learning: curriculums start from its form for now.
   // Lifts: chat can't log a set, only import a Liftoff or Hevy CSV, which needs no chip.
-  // Preparation, Contacts and Resume have no chat tools.
-  ...ARCHIVABLE.filter((t) => t.key !== "weight" && t.key !== "nutrition" && t.key !== "lifts" && t.key !== "sysdesign" && t.key !== "aiassisted" && t.key !== "chess" && t.key !== "learning" && t.key !== "behavioral" && t.key !== "prep" && t.key !== "contacts" && t.key !== "resume").map(({ key, label }) => ({ key, label: key === "personal" ? "Personal Journal" : label })),
+  // Preparation, Contacts and Resume have no chat tools. GitHub is read-only.
+  ...ARCHIVABLE.filter((t) => t.key !== "weight" && t.key !== "nutrition" && t.key !== "lifts" && t.key !== "sysdesign" && t.key !== "aiassisted" && t.key !== "chess" && t.key !== "learning" && t.key !== "behavioral" && t.key !== "prep" && t.key !== "contacts" && t.key !== "resume" && t.key !== "github").map(({ key, label }) => ({ key, label: key === "personal" ? "Personal Journal" : label })),
   { key: "content", label: "Content" },
   { key: "journal", label: "Work Journal" },
   { key: "subscriptions", label: "Subscriptions" },

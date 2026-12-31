@@ -43,6 +43,7 @@ export const GROUPABLE_CARDS = [
   { id: "experiences", icon: "star", title: "Recommendations", tab: "experiences", href: "/tabs/experiences" },
   { id: "experiences-done", icon: "star", title: "Experiences", tab: "experiences", href: "/tabs/experiences/done" },
   { id: "chess", icon: "chess", title: "Chess", tab: "chess", href: "/tabs/chess" },
+  { id: "github", icon: "code", title: "GitHub", tab: "github", href: "/tabs/github" },
   { id: "learning", icon: "cap", title: "Learning", tab: "learning", once: true, href: "/tabs/learning" },
   { id: "reminders", icon: "bell", title: "Long-Term Reminders", ownerOnly: true, once: true, href: "/tabs/reminders" },
   { id: "recurring", icon: "bell", title: "Recurring Reminders", ownerOnly: true, once: true, href: "/tabs/recurring-reminders" },

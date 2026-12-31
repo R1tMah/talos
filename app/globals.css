@@ -34,8 +34,6 @@
   /* Home's cards: the big number, its unit and the border in pink, in dark mode only. */
   --home-stat-ink: var(--accent);
   --home-stat-line: var(--accent-line);
-  /* Each screen's title: pink in dark mode only, like Home's card numbers. */
-  --title-ink: var(--accent);
   /* The TALOS wordmark's hologram shimmer: pink, lavender, cyan. */
   --holo-1: #f4a6c8;
   --holo-2: #c9b6ff;
@@ -126,7 +124,6 @@
     --accent-soft: rgba(194, 71, 127, 0.1);
     --accent-line: rgba(194, 71, 127, 0.38);
     --home-stat-ink: var(--stat-ink);
-    --title-ink: var(--text);
     --home-stat-line: var(--border);
     --holo-1: #c2477f;
     --holo-2: #7b4fd6;
@@ -173,7 +170,6 @@
   --accent-soft: rgba(194, 71, 127, 0.1);
   --accent-line: rgba(194, 71, 127, 0.38);
   --home-stat-ink: var(--stat-ink);
-  --title-ink: var(--text);
   --home-stat-line: var(--border);
   --holo-1: #c2477f;
   --holo-2: #7b4fd6;
@@ -442,7 +438,6 @@ html[data-swipe="prev"] :is(.screen, .chat) {
    line (large text), the actions wrap below; a word wider than the whole row shrinks the title
    (useFitHeading) instead of breaking. */
 .header h1 {
-  color: var(--title-ink);
   font-size: var(--t-2xl);
   font-weight: 650;
   letter-spacing: -0.02em;
@@ -6876,7 +6871,7 @@ html.staging {
 
 .group-strip-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 /* Same as .header h1: whole words only, the menu button wraps below first. */
-.group-strip-title { color: var(--title-ink); flex: 1; margin: 0; font-size: var(--t-md); min-width: min-content; }
+.group-strip-title { flex: 1; margin: 0; font-size: var(--t-md); min-width: min-content; }
 
 /* While editing the dashboard, a hidden tracker goes back to either section. */
 

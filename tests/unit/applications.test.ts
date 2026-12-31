@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { narrowApps } from "@/lib/agent/tools";
+import { narrowApps } from "@/lib/agent/tools/recruiting/narrowApps";
 
 // Real shape of the owner's list: several applications at one company.
 const google = [

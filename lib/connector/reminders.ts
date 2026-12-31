@@ -12,7 +12,7 @@
 // their words, so code checks it is a real date from today (the 4am logical day) to two years
 // out, and the receipt says the day back ("Set for Fri Dec 4") so a wrong one is easy to spot.
 
-import { saveApplicationReminder } from "@/lib/agent/tools";
+import { saveApplicationReminder } from "@/lib/agent/tools/recruiting/saveApplicationReminder";
 import { saveReminder } from "@/lib/agent/tools/reminders/saveReminder";
 import { rpc } from "@/lib/agent/tools/rpc";
 import { fmtDay, fmtDow } from "@/lib/date";

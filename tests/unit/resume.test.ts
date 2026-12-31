@@ -268,8 +268,8 @@ describe("Privacy and security (X)", () => {
 
   it("#X64 no chat tool reads or writes them", () => {
     for (const f of filesUnder("lib/agent")) expect(read(f), f).not.toMatch(SECRET);
-    // The one applications read in chat names its columns, so it never loads a job description.
-    expect(read("lib/agent/tools.ts")).not.toMatch(/from\("applications"\)\.select\("\*"\)/);
+    // Every applications read in chat names its columns, so it never loads a job description.
+    for (const f of filesUnder("lib/agent")) expect(read(f), f).not.toMatch(/from\("applications"\)\.select\("\*"\)/);
   });
 
   it("#X62 resume code logs nothing (no job description or resume text in error logs)", () => {

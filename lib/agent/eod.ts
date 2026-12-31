@@ -12,7 +12,6 @@ import { DEFAULT_CATEGORY_ROWS, liveCategories } from "@/lib/spending";
 import { isSkip, isToolTarget, targetLabel, type EodAnswer, type EodDraft, type EodEntry, type EodNoteKind, type EodSpend, type EodTarget, type EodToolTarget } from "@/lib/eod";
 import type { ChatTab } from "@/lib/tabs";
 import { callClaude } from "@/lib/claude/callClaude";
-import { OverCapError } from "@/lib/claude/OverCapError";
 import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 import { callModel, MODEL, settleApplications } from "./run";
 import { TAB_TOOLS } from "./scope";

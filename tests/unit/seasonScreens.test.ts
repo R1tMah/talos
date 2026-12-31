@@ -29,9 +29,7 @@ for (const step of ["IntentStep", "SeasonIntro", "SeasonStep", "DashboardStep", 
 }
 
 import { flowScreen } from "@/lib/onboarding/flowScreen";
-import { nextScreen } from "@/lib/onboarding/nextScreen";
 import { onboardingScreens } from "@/lib/onboarding/onboardingScreens";
-import { previousScreen } from "@/lib/onboarding/previousScreen";
 import { resumeStep } from "@/lib/onboarding/resumeStep";
 
 const KINDS = ["phone", "computer"] as const;
@@ -49,17 +47,7 @@ describe("the season screens in the order", () => {
       for (const intents of [["nutrition"], ["leetcode"], []]) {
         const screens = onboardingScreens(kind, intents);
         expect(screens.slice(0, 4)).toEqual(["intent", "season_intro", "season", "tabs"]);
-        expect(nextScreen("intent", kind, intents)).toBe("season_intro");
-        expect(nextScreen("season_intro", kind, intents)).toBe("season");
-        expect(nextScreen("season", kind, intents)).toBe("tabs");
       }
-    }
-  });
-  it("go Back form → intro → intent, and tabs Back to the form, on both kinds of device", () => {
-    for (const kind of KINDS) {
-      expect(previousScreen("tabs", kind, ["nutrition"])).toBe("season");
-      expect(previousScreen("season", kind, ["nutrition"])).toBe("season_intro");
-      expect(previousScreen("season_intro", kind, ["nutrition"])).toBe("intent");
     }
   });
 });

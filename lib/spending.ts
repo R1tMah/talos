@@ -2,6 +2,7 @@
 // Separate from the bank (lib/finances.ts). Pure: the Supabase side is lib/spendingData.ts.
 
 import { keyedName, liveMatch, liveNames, startingRows, type ListRow } from "./ownerLists";
+import { cents } from "@/lib/cents";
 
 /**
  * The starting categories, by key (spend_categories.key). The owner can rename or remove
@@ -83,13 +84,8 @@ export function windowProblem(since: unknown, days: unknown): string | null {
   return null;
 }
 
-const cents = (n: number) => Math.round(n * 100) / 100;
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
 /** "2026-10" for a date. */
 export const monthOf = (date: string) => date.slice(0, 7);
-/** "October 2026". */
-export const monthLabel = (month: string) => `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 /** The month before or after ("2026-01" back one is "2025-12"). */
 export function shiftMonth(month: string, by: number) {
   const m = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 + by;

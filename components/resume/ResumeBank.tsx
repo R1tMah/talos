@@ -23,7 +23,7 @@ import {
   type TemplateText,
 } from "@/lib/resumeBank";
 import { baseTags } from "@/lib/resumeBaseTags";
-import { bankApi, useResumeBank, type BankWrite, type BulletSearch, type EntryFields, type SkillLineRow, type TemplateRow } from "@/lib/resumeBankData";
+import { bankApi, useResumeBank, type BankWrite, type BulletSearch, type SkillLineRow, type TemplateRow } from "@/lib/resumeBankData";
 import { SKILLS_OPEN, texToText } from "@/lib/resumeTex";
 import { addSectionTitle } from "@/lib/addSectionTitle";
 import { showToast } from "@/lib/undo";

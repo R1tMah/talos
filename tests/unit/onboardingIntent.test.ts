@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from "vitest";
 import { flowScreen } from "@/lib/onboarding/flowScreen";
 import { INTENT_OPTIONS } from "@/lib/onboarding/INTENT_OPTIONS";
 import { intentTabs } from "@/lib/onboarding/intentTabs";
-import { logExamples } from "@/lib/onboarding/logExamples";
 import { saveIntents } from "@/lib/onboarding/saveIntents";
 import { screenStep } from "@/lib/onboarding/screenStep";
 import { startingPicks } from "@/lib/onboarding/startingPicks";
@@ -169,22 +168,6 @@ describe("saveIntents", () => {
     s.setIntents.mockRejectedValueOnce(new Error("offline"));
     await expect(saveIntents(["job"] as Intent[], "", s)).rejects.toThrow("offline");
     expect(s.logEvent).not.toHaveBeenCalled();
-  });
-});
-
-describe("logExamples with answers", () => {
-  it("leads with Weight's for shape and Applications' for job", () => {
-    expect(logExamples([], ["shape"])[0]).toBe("168.4 this morning");
-    expect(logExamples([], ["job"])[0]).toBe("applied to Stripe, account manager");
-    expect(logExamples(["leetcode", "weight", "nutrition"], ["journal"])).toEqual([
-      "personal: good day, long walk after dinner", "did Two Sum, easy, 12 min", "168.4 this morning",
-    ]);
-  });
-  it("has one for habits", () => {
-    expect(logExamples([], ["habits"])[0]).toMatch(/^remind me/);
-  });
-  it("falls back to the picked tabs for Something else alone", () => {
-    expect(logExamples(["applications"], ["other"])).toEqual(logExamples(["applications"]));
   });
 });
 

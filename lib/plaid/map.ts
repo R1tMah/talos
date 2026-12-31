@@ -1,3 +1,4 @@
+import { cents } from "@/lib/cents";
 // Plaid responses -> rows in the Finances tables. Pure, so it's tested without Plaid.
 
 /** The parts of a Plaid transaction Finances keeps. */
@@ -31,8 +32,6 @@ export interface PlaidSecurity {
   name?: string | null;
   ticker_symbol?: string | null;
 }
-
-const cents = (n: number) => Math.round(n * 100) / 100;
 
 /** "FOOD_AND_DRINK" -> "Food and drink". */
 export function categoryLabel(primary: string | null | undefined) {

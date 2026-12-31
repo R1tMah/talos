@@ -18,7 +18,6 @@ import { withOwnerLists } from "./withOwnerLists";
 import { TOOL_FEATURE } from "./toolFeature";
 import { callerFeatureOn } from "@/lib/features/callerFeatureOn";
 import { callClaude } from "@/lib/claude/callClaude";
-import { OverCapError } from "@/lib/claude/OverCapError";
 import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 import { AiOffError } from "@/lib/claude/AiOffError";
 import { quickLogRedirect } from "./quickLogRedirect";

@@ -15,8 +15,8 @@ import { PageSkeleton } from "./Skeleton";
 import { journalCategoryHref } from "@/lib/journalCategoryHref";
 import { ScreenHeader } from "./ui";
 import styles from "./JournalImportScreen.module.css";
+import { fmtDate } from "@/lib/fmtDate";
 
-const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 const keyOf = (c: Pick<SeasonJournalSource, "kind" | "journalId">) => `${c.kind}:${c.journalId ?? ""}`;
 const hrefOf = (c: SeasonJournalSource) => journalCategoryHref(c.kind === "custom" && c.journalId ? c.journalId : c.kind);
 

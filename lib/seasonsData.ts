@@ -10,6 +10,7 @@ import { announceWrite, useDataChanged } from "./undo";
 import { privateOpener } from "./privateJournals/privateOpener";
 import { sealForDevice } from "./privateJournals/sealForDevice";
 import { unlessLocked } from "./privateJournals/unlessLocked";
+import { orNull } from "@/lib/orNull";
 
 export interface SeasonNote {
   id: string;
@@ -80,8 +81,6 @@ function parse(table: string, res: { data: Json | null; error: unknown }): Write
   if (out.status === "saved") return { status: "saved", id: out.row?.id };
   return out.status === "not_found" || out.status === "invalid" ? { status: out.status } : { status: "failed" };
 }
-
-const orNull = (v: string | null) => v as string; // the functions take null; generated arg types don't say so
 
 /** A season's plan and its updates are encrypted on this device first with private journals on; a locked device sends nothing ("failed"). */
 export const seasonsApi = {

@@ -7,9 +7,10 @@ import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { useIsOwner } from "@/lib/useIsOwner";
 import { fmtDay } from "@/lib/date";
-import { DAYS, GROUPS, HOURS, ITEMS, hourLabel, isItem, type Item } from "@/lib/email/weekly";
+import { DAYS, GROUPS, HOURS, ITEMS, isItem, type Item } from "@/lib/email/weekly";
 import { Sheet } from "./FormSheet";
 import { LoadFailed } from "./LoadFailed";
+import { hourLabel } from "@/lib/hourLabel";
 
 interface Cfg {
   enabled: boolean;

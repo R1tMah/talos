@@ -5,11 +5,9 @@ import { generalRemindersApi } from "@/lib/generalReminders";
 import type { JobTarget } from "@/lib/resumeData";
 import { dataChanged, revertAll, showToast } from "@/lib/undo";
 import type { NextAction } from "./useNextAction";
+import { orNull } from "@/lib/orNull";
 
 type Result = { status: "saved" } | { status: "failed" };
-
-// The functions accept null for "no due date"; generated arg types don't say so.
-const orNull = (v: string | null) => v as string;
 
 /** A job's next action: an ordinary reminder (public.reminders), linked from the job's reminder_id. */
 export const nextActionApi = {

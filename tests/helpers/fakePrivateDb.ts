@@ -188,7 +188,7 @@ export function fakePrivateDb(userId = "u1", opts: { timezone?: string; owner?: 
       eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), q),
       in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), q),
       is: (c: string, v: null) => (filters.push((r) => (r[c] ?? null) === v), q),
-      not: (c: string, op: "is", v: null) => (filters.push((r) => (r[c] ?? null) !== v), q),
+      not: (c: string, _op: "is", v: null) => (filters.push((r) => (r[c] ?? null) !== v), q),
       gt: (c: string, v: string) => (filters.push((r) => String(r[c]) > v), q),
       gte: (c: string, v: string) => (filters.push((r) => String(r[c]) >= v), q),
       lte: (c: string, v: string) => (filters.push((r) => String(r[c]) <= v), q),

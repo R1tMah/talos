@@ -32,7 +32,7 @@ const query = (table: string) => {
   b.is = () => b;
   b.eq = (k: string, v: unknown) => (filters.push((r) => (r as Record<string, unknown>)[k] === v), b);
   b.contains = (k: "before" | "after", v: { archived_tabs: string[] }) => (filters.push((r) => v.archived_tabs.every((t) => has(r[k], t))), b);
-  b.not = (k: "before" | "after", op: string, v: string) => {
+  b.not = (k: "before" | "after", _op: string, v: string) => {
     const want = (JSON.parse(v) as { archived_tabs: string[] }).archived_tabs;
     filters.push((r) => !want.every((t) => has(r[k], t)));
     return b;

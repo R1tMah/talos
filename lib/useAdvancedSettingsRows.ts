@@ -3,7 +3,7 @@
 import { useContext, useEffect, useState } from "react";
 import { useAiOff } from "@/lib/ai/useAiOff";
 import { useArchivedTabs } from "@/lib/archivedTabs";
-import { DAYS, hourLabel } from "@/lib/email/weekly";
+import { DAYS } from "@/lib/email/weekly";
 import { PrivateJournalsContext } from "@/lib/privateJournals/PrivateJournalsContext";
 import { privateJournalsRowValue } from "@/lib/privateJournals/privateJournalsRowValue";
 import { FLAGS } from "@/lib/flags";
@@ -13,6 +13,7 @@ import { settingsTheme, type ThemeChoice } from "@/lib/settingsTheme";
 import { visibleTabSections } from "@/lib/visibleTabSections";
 import { canHaveWatch } from "@/lib/watch/canHaveWatch";
 import { createClient } from "@/utils/supabase/client";
+import { hourLabel } from "@/lib/hourLabel";
 
 /** The weekly email's row value ("Sun · 1 PM", "Off" or "Failed"); null while loading. */
 function useWeeklyEmailOn(enabled: boolean) {

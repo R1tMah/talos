@@ -2,8 +2,9 @@
 
 import { describe, expect, it } from "vitest";
 import { TOOLS } from "@/lib/agent/tools";
-import { monthLabel, monthSummary, shiftMonth, spendCategoryFor, type Spend } from "@/lib/spending";
+import { monthSummary, shiftMonth, spendCategoryFor, type Spend } from "@/lib/spending";
 import { ctxFor, fakeDb } from "../helpers/fakeDb";
+import { monthLabel } from "@/lib/monthLabel";
 
 const spend = (date: string, amount: number, category: Spend["category"], what = "x"): Spend =>
   ({ id: `${date}-${amount}-${what}`, date, time: "12:00", amount, what, category, note: null });

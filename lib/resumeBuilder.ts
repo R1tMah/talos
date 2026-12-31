@@ -6,6 +6,7 @@
 
 import { entrySection, isEntryKind, latexToPlain, plainToLatex, resolveSection, sectionName, toPlainText, type BulletFormat, type EntryKind, type Selection, type SelectionEntry } from "./resumeTex/index";
 import type { BankBulletRow, BankEntryRow, BaseSelection } from "./resumeBank";
+import { plural } from "@/lib/plural";
 
 /** The bank rows the builder reads (lib/resumeBankData's Bank, minus templates). */
 export interface BuilderBank {
@@ -204,7 +205,6 @@ export function counts(selection: Selection, sectionOrder: string[]): Counts {
   return { bullets, words };
 }
 
-const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 /** "14 bullets · 410 words" */
 export const countText = (c: Counts) => `${plural(c.bullets, "bullet")} · ${plural(c.words, "word")}`;
 

@@ -10,7 +10,6 @@ import { fetchWeather, searchPlaces } from "@/lib/watch/adapters";
 export async function GET(req: Request) {
   const session = await watchSession();
   if (session instanceof NextResponse) return session;
-  const { db } = session;
   const url = new URL(req.url);
   try {
     const lat = Number(url.searchParams.get("lat")), lon = Number(url.searchParams.get("lon"));

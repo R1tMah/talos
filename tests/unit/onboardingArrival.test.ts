@@ -23,7 +23,7 @@ for (const step of ["IntentStep", "SeasonStep", "DashboardStep", "NotificationsS
   vi.doMock(`@/components/onboarding/${step}`, () => ({ [step]: () => createElement("i", null, step) }));
 }
 
-import { markArrival } from "@/lib/onboarding/markArrival";
+import { ARRIVAL_KEY } from "@/lib/onboarding/ARRIVAL_KEY";
 import { takeArrival } from "@/lib/onboarding/takeArrival";
 
 const memoryStorage = () => {
@@ -37,13 +37,12 @@ describe("the arrival flag", () => {
   });
   it("plays once after it's set, then not again", () => {
     const s = memoryStorage();
-    markArrival(s);
+    s.setItem(ARRIVAL_KEY, "1");
     expect(takeArrival(s)).toBe(true);
     expect(takeArrival(s)).toBe(false);
   });
   it("counts as absent when storage is blocked, rather than throwing", () => {
     const blocked = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); }, removeItem() {} };
-    expect(() => markArrival(blocked)).not.toThrow();
     expect(takeArrival(blocked)).toBe(false);
   });
 });

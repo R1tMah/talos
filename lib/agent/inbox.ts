@@ -11,7 +11,6 @@ import { isEmailKind, type EmailKind } from "@/lib/inbox";
 import type { MailMessage } from "@/lib/google/gmail";
 import { wellFormed } from "@/lib/wellFormed";
 import { callClaude } from "@/lib/claude/callClaude";
-import { OverCapError } from "@/lib/claude/OverCapError";
 import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 import { MODEL } from "./MODEL";
 import type { Db } from "./tools";

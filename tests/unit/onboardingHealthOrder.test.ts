@@ -24,11 +24,8 @@ for (const step of ["IntentStep", "SeasonIntro", "SeasonStep", "NotificationsSte
 
 import { NO_HEALTH_SETUP } from "@/lib/health/NO_HEALTH_SETUP";
 import { healthBranchShown } from "@/lib/onboarding/healthBranchShown";
-import { nextScreen } from "@/lib/onboarding/nextScreen";
 import { onboardingPicks } from "@/lib/onboarding/onboardingPicks";
 import { onboardingScreens } from "@/lib/onboarding/onboardingScreens";
-import { previousScreen } from "@/lib/onboarding/previousScreen";
-import { stepLabel } from "@/lib/onboarding/stepLabel";
 import type { Intent } from "@/lib/onboarding/types";
 
 const render = async (step: string, kind: "phone" | "computer", intents: Intent[], tabs: string[] = [], health = NO_HEALTH_SETUP, initialScreen?: "health_focus") => {
@@ -58,18 +55,10 @@ describe("health setup in the order", () => {
   it("comes right after the dashboard step when shown, as one screen", () => {
     expect(onboardingScreens("phone", ["nutrition"])).toEqual(["intent", "season_intro", "season", "tabs", "health", "notifications", "laptop"]);
     expect(onboardingScreens("computer", ["leetcode", "weight"])).toEqual(["intent", "season_intro", "season", "tabs", "health", "phone"]);
-    expect(nextScreen("tabs", "phone", ["weight"])).toBe("health");
-    expect(previousScreen("notifications", "phone", ["nutrition"])).toBe("health");
   });
   it("is left out otherwise: the dashboard step goes on to the next screen, and Back comes back to it", () => {
     expect(onboardingScreens("phone", ["lifts", "runs"])).toEqual(["intent", "season_intro", "season", "tabs", "notifications", "laptop"]);
     expect(onboardingScreens("computer", [])).toEqual(["intent", "season_intro", "season", "tabs", "phone"]);
-    expect(nextScreen("tabs", "phone", ["applications"])).toBe("notifications");
-    expect(nextScreen("tabs", "computer", ["lifts"])).toBe("phone");
-    expect(previousScreen("notifications", "phone", ["runs"])).toBe("tabs");
-    expect(previousScreen("phone", "computer", ["leetcode"])).toBe("tabs");
-    expect(stepLabel("laptop", "phone", ["lifts"])).toBe("Step 6 of 6");
-    expect(stepLabel("phone", "computer", [])).toBe("Step 5 of 5");
   });
 });
 

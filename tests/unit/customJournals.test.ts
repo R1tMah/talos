@@ -59,7 +59,7 @@ vi.mock("@/utils/supabase/client", () => ({
 
 import { describeAction } from "@/lib/actionText";
 import { tabOf } from "@/lib/agent/archive";
-import { preRoute, run } from "@/lib/agent/run";
+import { run } from "@/lib/agent/run";
 import { withOwnerLists } from "@/lib/agent/withOwnerLists";
 import { MODEL_TOOLS } from "@/lib/agent/tools";
 import { writeJournalEntryTool } from "@/lib/connector/customJournals";

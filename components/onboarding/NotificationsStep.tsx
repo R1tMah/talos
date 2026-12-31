@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { hourLabel } from "@/lib/onboarding/hourLabel";
+import { hourLabel } from "@/lib/hourLabel";
 import { notificationsView } from "@/lib/onboarding/notificationsView";
 import { useOnboardingActions } from "@/lib/onboarding/useOnboardingActions";
 import { unblockSteps } from "@/lib/onboarding/unblockSteps";

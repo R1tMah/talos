@@ -8,6 +8,7 @@ import { toHM, logicalToday } from "./date";
 import type { WeekRow } from "./stats";
 import type { Break, Phase, WeightEntry } from "./types";
 import { buildWeightLog, type LogItem, type PhaseText, type WeightNote } from "./weightLog";
+import { orNull } from "@/lib/orNull";
 
 type Tables = Database["public"]["Tables"];
 type WeightRow = Tables["weights"]["Row"];
@@ -144,9 +145,6 @@ function parse(table: string, res: { data: Json | null; error: unknown }): Write
   if (out.status === "saved" || out.status === "not_found") return { status: out.status };
   return { status: "failed" };
 }
-
-// The functions accept null (clear a note, ongoing break); generated arg types don't say so.
-const orNull = (v: string | null | undefined) => (v ?? null) as string;
 
 /** Writes go through the database functions so each one also logs an actions row. */
 export const weightApi = {

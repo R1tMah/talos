@@ -5,6 +5,7 @@ import { createClient } from "@/utils/supabase/client";
 import type { Database, Json } from "./database.types";
 import { toHM } from "./date";
 import { announceWrite, useDataChanged } from "./undo";
+import { orNull } from "@/lib/orNull";
 
 export { fmtDuration, parseDuration } from "./duration";
 
@@ -77,9 +78,6 @@ export interface RunInput {
   seconds: number;
   note: string | null;
 }
-
-// Generated arg types mark optional text args as `string`; null is what we mean by "none".
-const orNull = (v: string | null) => (v || null) as string;
 
 /** Writes go through the database functions, which compute the calorie estimate and log an actions row. */
 export const runsApi = {

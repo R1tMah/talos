@@ -34,10 +34,9 @@ for (const step of ["IntentStep", "SeasonIntro", "SeasonStep", "DashboardStep", 
 }
 
 import { memoryOnboardingStore } from "@/lib/onboarding/memoryOnboardingStore";
-import { nextScreen } from "@/lib/onboarding/nextScreen";
 import { onboardingPicks } from "@/lib/onboarding/onboardingPicks";
 import { OnboardingActionsContext } from "@/lib/onboarding/OnboardingActionsContext";
-import { onboardingScreens } from "@/lib/onboarding/onboardingScreens";
+import { onboardingScreens, type OnboardingScreen } from "@/lib/onboarding/onboardingScreens";
 import { previewOnboardingActions } from "@/lib/onboarding/previewOnboardingActions";
 import { previewStartState } from "@/lib/onboarding/previewStartState";
 import { realOnboardingActions } from "@/lib/onboarding/realOnboardingActions";
@@ -159,7 +158,8 @@ describe("a full preview run writes nothing", () => {
           await store.saveNudge(21);
         }
         await actions.setTimezone("America/Chicago");
-        const next = nextScreen(screen, kind, onboardingPicks(await store.getState(), null));
+        const order = onboardingScreens(kind, onboardingPicks(await store.getState(), null));
+        const next = (order[order.indexOf(screen) + 1] as OnboardingScreen | undefined) ?? "done";
         await store.setStep(next === "done" ? "done" : screenStep(next));
         if (next === "done") break;
         screen = next;

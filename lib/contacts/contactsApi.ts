@@ -12,6 +12,7 @@ import { generalRemindersApi } from "../generalReminders";
 import { announceWrite, dataChanged } from "../undo";
 import type { ContactFollowUp, ContactKind, InteractionKind } from "./Contact";
 import { parseContactWrite, type ContactWrite } from "./parseContactWrite";
+import { orNull } from "@/lib/orNull";
 
 type Db = SupabaseClient<Database>;
 
@@ -34,9 +35,6 @@ export interface InteractionFields {
   /** Any application or to-apply id of the job it was about, or null. */
   recordId?: string | null;
 }
-
-// The functions accept null for optional values; generated arg types say so only for some.
-const orNull = (v: string | null | undefined) => (v ?? null) as string;
 
 function settle(res: { data: Json | null; error: { code?: string } | null }, table: string, toast?: { table: string; row: Json | null }): ContactWrite {
   const w = parseContactWrite(res);

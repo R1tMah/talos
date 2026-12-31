@@ -6,6 +6,7 @@ import type { Json } from "./database.types";
 import { toHM } from "./date";
 import type { Spend, SpendCategory } from "./spending";
 import { announceWrite, useDataChanged } from "./undo";
+import { orNull } from "@/lib/orNull";
 
 export type WriteResult =
   | { status: "saved" } | { status: "not_found" } | { status: "conflict" } | { status: "failed" }
@@ -49,9 +50,6 @@ export interface SpendInput {
   category: SpendCategory;
   note: string | null;
 }
-
-// Generated arg types mark optional text args as `string`; null is what we mean by "none".
-const orNull = (v: string | null) => (v || null) as string;
 
 /** Writes go through the database functions, which log an actions row (so Undo works). */
 export const spendingApi = {

@@ -6,6 +6,7 @@ import type { Json } from "./database.types";
 import { lastKnown } from "./lastKnown";
 import { announceWrite, dataChanged, useDataChanged } from "./undo";
 import { useLastKnownRead } from "./useLastKnownRead";
+import { orNull } from "@/lib/orNull";
 
 /** A general reminder: the owner's own words and an optional due date. */
 export interface GeneralReminder {
@@ -82,9 +83,6 @@ function parse(res: { data: Json | null; error: unknown }): GeneralReminderResul
   if (out.status === "saved") dataChanged();
   return out.status === "saved" || out.status === "not_found" ? { status: out.status } : { status: "failed" };
 }
-
-// The functions accept null for "no due date" / "not long-term"; generated arg types don't say so.
-const orNull = (v: string | null) => v as string;
 
 /** Writes go through the database functions, which also log an actions row (Undo). */
 export const generalRemindersApi = {

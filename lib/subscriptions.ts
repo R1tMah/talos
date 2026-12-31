@@ -1,3 +1,4 @@
+import { cents } from "@/lib/cents";
 // Subscriptions (Finances > Subscriptions): types and the arithmetic the screen and
 // the chat tools share. Pure; reads and writes are in lib/subscriptionsData.ts.
 
@@ -16,8 +17,6 @@ export interface Subscription {
 
 const PER_MONTH: Record<Cadence, number> = { weekly: 52 / 12, monthly: 1, yearly: 1 / 12 };
 const SHORT: Record<Cadence, string> = { weekly: "/wk", monthly: "/mo", yearly: "/yr" };
-
-const cents = (n: number) => Math.round(n * 100) / 100;
 
 /** What one subscription costs per month, whatever its billing period. */
 export const perMonth = (s: Pick<Subscription, "amount" | "cadence">) => s.amount * PER_MONTH[s.cadence];

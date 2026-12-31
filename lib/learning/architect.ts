@@ -5,7 +5,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Db } from "@/lib/agent/tools";
 import { callClaude } from "@/lib/claude/callClaude";
-import { OverCapError } from "@/lib/claude/OverCapError";
 import { isClaudeRefused } from "@/lib/claude/isClaudeRefused";
 import type { ModuleDraft } from "./types";
 

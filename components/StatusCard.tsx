@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { ChatCard } from "@/lib/agent/cards";
 import { fmtDay, fmtNum, logicalToday } from "@/lib/date";
+import { money } from "@/lib/money";
+import { plural } from "@/lib/plural";
 
 const d1 = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const money = (n: number) => `$${n.toFixed(2)}`;
 
 function StatusRow({ label, href, value, sub }: { label: string; href: string; value: string; sub?: string }) {
   return (

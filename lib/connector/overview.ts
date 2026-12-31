@@ -15,7 +15,9 @@ import { addDays, daysBetween, fmtDay } from "@/lib/date";
 import { setText } from "@/lib/liftoff";
 import { seasonSpan } from "@/lib/seasons";
 import { ownerToday, realDate } from "./food";
-import type { ConnectorDb, ConnectorTool, ToolOutcome } from "./types";
+import type { ConnectorTool, ToolOutcome } from "./types";
+import { money } from "@/lib/money";
+import { plural } from "@/lib/plural";
 
 // ---- Small helpers -----------------------------------------------------------------------
 
@@ -31,9 +33,7 @@ const list = (v: unknown): J[] => (Array.isArray(v) ? (v as J[]) : []);
 /** One decimal at most: 180 -> "180", 180.25 -> "180.3". */
 const d1 = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const cal = (n: number) => Math.round(n).toLocaleString("en-US");
-const money = (n: number) => `$${n.toFixed(2)}`;
 const signed = (n: number, f: (x: number) => string = d1) => `${n > 0 ? "+" : n < 0 ? "-" : "±"}${f(Math.abs(n))}`;
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** The longest range a read takes: ten years. */
 const MAX_DAYS = 3653;

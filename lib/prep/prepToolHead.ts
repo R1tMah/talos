@@ -1,14 +1,13 @@
 import type { ReactNode } from "react";
 import type { KeyedRow } from "../homeCards";
 import { PREP_TOOL_CARDS } from "./PREP_TOOL_CARDS";
-
-const plural = (n: unknown, one: string, many: string) => (n === 1 ? one : many);
+import { pluralWord } from "@/lib/pluralWord";
 
 /** What follows each section's big number, short enough for a phone's half-width card. */
 const UNITS: Record<string, (v: unknown) => string> = {
   "leetcode.week": () => "solved this wk",
-  "sysdesign.mocks": (v) => `sys design ${plural(v, "mock", "mocks")}`,
-  "aiassisted.mocks": (v) => `AI-assisted ${plural(v, "mock", "mocks")}`,
+  "sysdesign.mocks": (v) => `sys design ${pluralWord(v, "mock", "mocks")}`,
+  "aiassisted.mocks": (v) => `AI-assisted ${pluralWord(v, "mock", "mocks")}`,
   "behavioral.score": () => "/10 behavioral",
 };
 

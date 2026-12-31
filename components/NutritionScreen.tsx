@@ -36,7 +36,7 @@ import { entryDetails } from "@/lib/nutrition/entryDetails";
 import { foodUsage } from "@/lib/nutrition/foodUsage";
 import { initialDate } from "@/lib/nutrition/initialDate";
 import { parseWeekParam } from "@/lib/nutrition/parseWeekParam";
-import { money } from "@/lib/nutrition/money";
+import { money } from "@/lib/money";
 import { nutritionHref, type LibraryShow, type NutritionTab } from "@/lib/nutrition/nutritionHref";
 import { nutritionTabOf } from "@/lib/nutrition/nutritionTabOf";
 import { parseLibraryShow } from "@/lib/nutrition/parseLibraryShow";

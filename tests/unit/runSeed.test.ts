@@ -12,7 +12,7 @@ function fakeDb(saved: { order: string[]; taken: Set<string> }) {
   return {
     calls,
     db: {
-      rpc: async (fn: string, args: { p_id: string; p_member_ids: string[]; p_card_ids: string[] }) => {
+      rpc: async (_fn: string, args: { p_id: string; p_member_ids: string[]; p_card_ids: string[] }) => {
         calls.push(args.p_id);
         if (args.p_member_ids.some((m) => saved.taken.has(m))) return { error: { message: "a card is already in another group" } };
         args.p_member_ids.forEach((m) => saved.taken.add(m));

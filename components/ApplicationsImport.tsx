@@ -22,6 +22,7 @@ import { dataChanged } from "@/lib/undo";
 import { useOwnerList } from "@/lib/useOwnerList";
 import { Sheet } from "./FormSheet";
 import { Segmented } from "./ui";
+import { pluralThousands } from "@/lib/pluralThousands";
 
 const FIELDS: { field: ImportField; label: string; required: boolean }[] = [
   { field: "company", label: "Company", required: true },
@@ -33,8 +34,6 @@ const FIELDS: { field: ImportField; label: string; required: boolean }[] = [
 
 // Thousands of rows would make the sheet slow to draw; the counts always cover every row.
 const SHOWN = 300;
-
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
 export function ApplicationsImport({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState("");
@@ -234,7 +233,7 @@ export function ApplicationsImport({ onClose }: { onClose: () => void }) {
           {preview.existing > 0 && (
             <div style={{ marginTop: "var(--s-3)" }}>
               <p style={{ fontSize: "var(--t-sm)", margin: "0 0 var(--s-2)" }}>
-                {plural(preview.existing, "row matches an application you already have", "rows match applications you already have")} (same company and position).
+                {pluralThousands(preview.existing, "row matches an application you already have", "rows match applications you already have")} (same company and position).
               </p>
               <Segmented
                 options={[
@@ -257,7 +256,7 @@ export function ApplicationsImport({ onClose }: { onClose: () => void }) {
 
       <div className="sheet-actions">
         <button type="button" className="btn btn-primary" disabled={!canImport} onClick={submit}>
-          {busy ? "Importing…" : toImport ? `Import ${plural(toImport, "application", "applications")}` : "Import"}
+          {busy ? "Importing…" : toImport ? `Import ${pluralThousands(toImport, "application", "applications")}` : "Import"}
         </button>
       </div>
     </Sheet>

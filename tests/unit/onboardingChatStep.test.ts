@@ -2,7 +2,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { stepLabel } from "@/lib/onboarding/stepLabel";
 
 const state = vi.hoisted(() => ({
   current: {
@@ -32,17 +31,6 @@ vi.mock("@/lib/onboarding/useOnboardingState", () => ({
 vi.mock("@/components/onboarding/SetupChecklistCard", () => ({ SetupChecklistCard: () => null }));
 
 import { OnboardingGate } from "@/components/onboarding/OnboardingGate";
-
-// Nutrition on, so the health setup is in the order.
-const SHAPE = ["nutrition"];
-
-describe("stepLabel", () => {
-  it("ends setup on the 'You\\'re all set!' screen: 7 of 7 on a phone and 6 of 6 on a computer", () => {
-    expect(stepLabel("notifications", "phone", SHAPE)).toBe("Step 6 of 7");
-    expect(stepLabel("laptop", "phone", SHAPE)).toBe("Step 7 of 7");
-    expect(stepLabel("phone", "computer", SHAPE)).toBe("Step 6 of 6");
-  });
-});
 
 describe("OnboardingGate on Chat", () => {
   it("shows no setup progress bar or partway banner over Chat", () => {

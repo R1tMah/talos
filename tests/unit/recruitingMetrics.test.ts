@@ -176,7 +176,7 @@ describe("preparation", () => {
 });
 
 it("has no combined number: no rate, ratio, score or total of effort and outcomes", () => {
-  const keys = JSON.stringify(counts, (k, v) => v).match(/"[a-zA-Z0-9]+":/g)!.map((k) => k.slice(1, -2));
+  const keys = JSON.stringify(counts).match(/"[a-zA-Z0-9]+":/g)!.map((k) => k.slice(1, -2));
   for (const k of keys) expect(k).not.toMatch(/rate|ratio|score|success|conversion|streak/i);
 });
 

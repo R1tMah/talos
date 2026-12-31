@@ -6,6 +6,7 @@ import type { Json } from "./database.types";
 import { toHM } from "./date";
 import { type BalanceReading, type Connection, type Holding, type Transaction } from "./finances";
 import { announceWrite, useDataChanged } from "./undo";
+import { orNull } from "@/lib/orNull";
 
 export interface FinancesData {
   transactions: Transaction[]; // newest first
@@ -86,9 +87,6 @@ export interface HoldingInput {
   shares: number;
   value: number;
 }
-
-// Generated arg types mark optional text args as `string`; null is what we mean by "none".
-const orNull = (v: string | null) => (v || null) as string;
 
 /** Writes go through the database functions, which validate and log an actions row (so Undo works). */
 export const financesApi = {

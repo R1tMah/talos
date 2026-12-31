@@ -37,7 +37,7 @@ export function GithubCommitsScreen() {
             items={[
               { label: "This week", value: fmtNum(figures.week), sub: "Since Monday" },
               { label: "This month", value: fmtNum(figures.month), sub: "Since the 1st" },
-              { label: "Last year", value: fmtNum(counts.year), sub: `Since ${fmtFullDay(counts.since)}` },
+              { label: "Past year", value: fmtNum(counts.year), sub: `Since ${fmtFullDay(counts.since)}` },
             ]}
           />
           <p className={`muted ${styles.note}`}>
@@ -47,7 +47,7 @@ export function GithubCommitsScreen() {
           <SectionTitle>Last 30 days</SectionTitle>
           <CommitDays days={figures.last30} />
 
-          <SectionTitle>By repository, last year</SectionTitle>
+          <SectionTitle>By repository, past year</SectionTitle>
           {counts.repos.length ? (
             <section className="card list">
               {counts.repos.map((r) => (
@@ -60,7 +60,7 @@ export function GithubCommitsScreen() {
               ))}
             </section>
           ) : (
-            <p className="muted">No commits in the last year.</p>
+            <p className="muted">No commits in the past year.</p>
           )}
           {counts.hidden > 0 && (
             <p className={`muted ${styles.note}`}>
@@ -83,7 +83,7 @@ export function GithubCommitsScreen() {
         list.commits.length ? (
           <>
             <p className={`muted ${styles.note}`}>
-              {fmtNum(list.total)} found by GitHub&rsquo;s search across all years, so more than the last year&rsquo;s count.
+              {fmtNum(list.total)} found by GitHub&rsquo;s search across all years, so it&rsquo;s a different count from the past year above.
             </p>
             <section className="card list">
               {list.commits.map((c) => <CommitRow key={c.sha} commit={c} />)}

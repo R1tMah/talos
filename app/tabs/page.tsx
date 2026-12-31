@@ -15,12 +15,14 @@ import { useArrival } from "@/lib/onboarding/useArrival";
 import { seasonBannerShown } from "@/lib/onboarding/seasonBannerShown";
 import { useOnboardingState } from "@/lib/onboarding/useOnboardingState";
 import { useSeasonSummary } from "@/lib/useSeasonSummary";
+import { useRecapAutoOpen } from "@/lib/seasonEnd/useRecapAutoOpen";
 
 export default function TabsPage() {
   const aiOff = useAiOff() === true;
   const arrived = useArrival();
   const { archived, shown, cards, layout } = useDashboardCards();
   const seasonsRead = useSeasonSummary();
+  useRecapAutoOpen();
   const seasons = seasonsRead === "failed" ? null : seasonsRead;
   const { state: onboarding, refresh: refreshOnboarding } = useOnboardingState();
   useEffect(() => {

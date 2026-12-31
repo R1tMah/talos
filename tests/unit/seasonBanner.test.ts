@@ -112,7 +112,7 @@ describe("SeasonBanner and SeasonStep UI", () => {
     expect(header).not.toContain("<h1");
     const src = readFileSync(new URL("../../app/tabs/long-term/new/page.tsx", import.meta.url), "utf8");
     expect(src).toContain("<ScreenHeader back={back} />");
-    expect(src).toContain('use(searchParams).from === "seasons" ? "/tabs/long-term" : "/tabs"');
+    expect(src).toContain('params.from === "seasons" ? "/tabs/long-term" : "/tabs"');
     expect(src).not.toContain("Create your season");
   });
 

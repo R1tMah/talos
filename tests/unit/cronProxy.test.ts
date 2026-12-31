@@ -10,7 +10,7 @@ it("skips session work only for authenticated scheduler posts to known routes", 
   vi.stubEnv("WATCH_CRON_SECRET", "test-only");
   const call = (path: string, auth = "Bearer test-only", method = "POST") =>
     proxy(new NextRequest("https://example.org/api/" + path, { method, headers: { authorization: auth } }));
-  for (const path of ["watch/refresh", "email/weekly", "push/tick", "letters/deliver", "inbox/scan", "plaid/sync"]) {
+  for (const path of ["watch/refresh", "email/weekly", "email/season-end", "push/tick", "letters/deliver", "inbox/scan", "plaid/sync"]) {
     await call(path);
   }
   expect(updateSession).not.toHaveBeenCalled();

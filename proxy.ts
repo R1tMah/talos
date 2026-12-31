@@ -3,7 +3,7 @@ import { fromCron } from "@/lib/cronAuth";
 import { updateSession } from "@/utils/supabase/middleware";
 
 const cronPaths = new Set([
-  "/api/watch/refresh", "/api/email/weekly", "/api/push/tick",
+  "/api/watch/refresh", "/api/email/weekly", "/api/email/season-end", "/api/push/tick",
   "/api/letters/deliver", "/api/inbox/scan", "/api/plaid/sync",
 ]);
 

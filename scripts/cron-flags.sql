@@ -9,7 +9,7 @@ begin
     select jobid from cron.job
     where active is distinct from enabled and jobname in (
       'finance-snapshot', 'friday-work-journal', 'future-letters',
-      'inbox-scan', 'plaid-daily-sync', 'push-tick', 'recurring-reminders',
+      'inbox-scan', 'plaid-daily-sync', 'push-tick', 'recurring-reminders', 'season-end-email',
       'watch-calendar', 'watch-refresh', 'weekly-email'
     )
   loop

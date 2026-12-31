@@ -9,12 +9,9 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { Database, Json } from "@/lib/database.types";
 import { addDays, daysBetween, fmtDay } from "@/lib/date";
 import type { Change } from "@/lib/types";
-import { fmtDuration, parseDuration } from "@/lib/duration";
+import { parseDuration } from "@/lib/duration";
 import { DEFAULT_CATEGORY_ROWS, liveCategories, liveCategory } from "@/lib/spending";
-import { sessionKey } from "@/lib/liftoff";
-import { parseWorkoutCsv } from "@/lib/parseWorkoutCsv";
-import { workoutImportSummary } from "@/lib/workoutImportSummary";
-import { foodEstimateError, foodWarnings, leetcodeWarnings, LIMITS, portionWarnings, runWarnings, weightWarnings } from "@/lib/validate";
+import { foodEstimateError, foodWarnings, leetcodeWarnings, LIMITS, portionWarnings } from "@/lib/validate";
 import { moneyTyped } from "@/lib/moneyTyped";
 import type { MissingField } from "./cards";
 import { closest, nameScore } from "./fuzzy";
@@ -47,6 +44,10 @@ import { daysAgo } from "./tools/daysAgo";
 import type { LibFood } from "./tools/food/LibFood";
 import type { SavedMeal } from "./tools/food/SavedMeal";
 import { g } from "./tools/g";
+import { importLiftoff } from "./tools/health/importLiftoff";
+import { logRun } from "./tools/health/logRun";
+import { logWeight } from "./tools/health/logWeight";
+import { updateWeight } from "./tools/health/updateWeight";
 import { norm } from "./tools/norm";
 import { num } from "./tools/num";
 import { rpc } from "./tools/rpc";
@@ -197,9 +198,7 @@ export const saveApplicationReminder = (db: Db, a: { company: unknown; position:
   rpc(db, "add_application_reminder", { p_company: a.company, p_position: a.position, p_date: a.date, p_tool: tool });
 
 // Saved cards' views (lib/agent/SavedView.ts), from the stored rows.
-const weightView = (row: Record<string, unknown>): SavedView => ({
-  title: "Weight saved", value: `${num(row.weight_lb).toFixed(1)} lb`, detail: fmtDay(String(row.logical_date)), date: String(row.logical_date),
-});
+
 const spendView = (row: Record<string, unknown>): SavedView => ({
   title: "Spending saved", value: `$${num(row.amount).toFixed(2)} · ${String(row.what)}`, detail: String(row.category),
 });
@@ -211,156 +210,6 @@ const applicationView = (row: Record<string, unknown>): SavedView => ({
   title: "Application saved", value: `${row.company} — ${row.position}`, detail: String(row.status), date: String(row.applied_date),
   ...(row.id != null ? { recordId: String(row.id) } : {}),
 });
-
-// ---- Shared weight writes ----------------------------------------------------------
-// Chat and the MCP connector both write weights through these. `tool` is what the
-// actions log records as the writer ("log_weight" for chat, "mcp:log_weight" for the connector).
-
-export type WeightWrite = { status?: string; row?: Record<string, unknown>; action_id?: string | null; existing?: Record<string, unknown> };
-
-/** save_weight: inserts the day's weight, or returns { status: "conflict", existing } when the day has one. Null on a database error. */
-export async function saveWeight(db: Db, w: { date: Json; weight_lb: Json; note: Json }, tool: string): Promise<WeightWrite | null> {
-  return rpc(db, "save_weight", { p_date: w.date, p_weight_lb: w.weight_lb, p_note: w.note, p_tool: tool });
-}
-
-/** update_weight: replaces an existing weight row's fields, logged as an edit (Undo restores the old value). Null on a database error. */
-export async function replaceWeight(db: Db, w: { id: Json; date: Json; weight_lb: Json; note: Json }, tool: string): Promise<WeightWrite | null> {
-  return rpc(db, "update_weight", { p_id: w.id, p_date: w.date, p_weight_lb: w.weight_lb, p_note: w.note, p_tool: tool });
-}
-
-// ---- Tools -----------------------------------------------------------------------
-
-const logWeight: ToolDef = {
-  name: "log_weight",
-  display: "Weight",
-  definition: {
-    name: "log_weight",
-    description:
-      "The owner's body weight in pounds from a weigh-in, e.g. 'weighed in at 169', '168.4 this morning'. " +
-      "Not for lifting weights or sets ('bench 155'), and not for food.",
-    strict: true,
-    input_schema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["weight_lb", "days_ago", "note", "confidence"],
-      properties: {
-        weight_lb: { type: "number", description: "The number the owner wrote, unchanged." },
-        days_ago: daysAgo,
-        note: { type: ["string", "null"], description: "Remark the owner added about this weigh-in, copied exactly from the message. Null if none." },
-        confidence,
-      },
-    },
-  },
-  async check(input, ctx) {
-    if (!typed(input.weight_lb, ctx.text)) return { status: "invalid", detail: "No weight found in the message." };
-    const lb = input.weight_lb as number;
-    const date = dateFor(input, ctx.today);
-    const note = verbatim(input.note, ctx.text);
-    const prev = await ctx.db.from("weights").select("weight_lb").is("deleted_at", null).lt("logical_date", date)
-      .order("logical_date", { ascending: false }).limit(1);
-    const previous = prev.data?.[0] ? Number(prev.data[0].weight_lb) : null;
-    const fields: [string, string][] = [["Weight", `${lb} lb`], ["Date", fmtDay(date)]];
-    if (note) fields.push(["Note", note]);
-    return { status: "ready", resolved: { date, weight_lb: lb, note }, fields, warnings: weightWarnings(lb, previous) };
-  },
-  async commit(r, db) {
-    const out = await saveWeight(db, { date: r.date, weight_lb: r.weight_lb, note: r.note }, "log_weight");
-    if (!out) return { status: "failed" };
-    if (out.status === "conflict" && out.existing) {
-      const e = out.existing;
-      return {
-        status: "confirm",
-        title: `Update ${fmtDay(String(r.date))} weight?`,
-        changes: [{ field: "Weight", from: `${g(e.weight_lb)} lb`, to: `${g(r.weight_lb)} lb` }],
-        tool: "update_weight",
-        resolved: { id: String(e.id), date: r.date, weight_lb: r.weight_lb, note: r.note ?? (e.note as string | null) ?? null },
-      };
-    }
-    const row = out.row!;
-    return { status: "saved", label: `Weight ${num(row.weight_lb).toFixed(1)} lb, ${fmtDay(String(row.logical_date))}`, actionId: out.action_id ?? null, view: weightView(row) };
-  },
-};
-
-const KM_PER_MI = 1.609344;
-
-const logRun: ToolDef = {
-  name: "log_run",
-  display: "Run",
-  definition: {
-    name: "log_run",
-    description:
-      "A run the owner did, with distance and time, e.g. 'ran 3.1 miles in 27:30', '5k in 26 min', 'did 4 mi, 36:10'. " +
-      "Copy the distance and time exactly as written; code converts units. Not for lifting or walking steps.",
-    // Not strict: strict tools share a 16-nullable-field budget. Code re-checks every argument.
-    strict: false,
-    input_schema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["distance", "unit", "time_text", "note", "days_ago", "confidence"],
-      properties: {
-        distance: { type: ["number", "null"], description: "The distance number the owner typed ('5k' = 5). Null if not said." },
-        unit: { anyOf: [{ type: "string", enum: ["mi", "km"] }, { type: "null" }], description: "mi for miles, km for km or 'k'. Null if not said." },
-        time_text: { type: ["string", "null"], description: "The time exactly as written, e.g. '27:30', '26 min', '1:02:05'. Null if not said." },
-        note: { type: ["string", "null"], description: "Any remark about the run, copied exactly. Null if none." },
-        days_ago: daysAgo,
-        confidence,
-      },
-    },
-  },
-  async check(input, ctx) {
-    const date = dateFor(input, ctx.today);
-    const typedDistance = typed(input.distance, ctx.text) && (input.distance as number) > 0 ? (input.distance as number) : null;
-    const km = input.unit === "km";
-    const miles = typedDistance == null ? null : Math.round((km ? typedDistance / KM_PER_MI : typedDistance) * 100) / 100;
-    const timeText = verbatim(input.time_text, ctx.text);
-    const seconds = timeText ? parseDuration(timeText) : null;
-    const note = verbatim(input.note, ctx.text);
-    const resolved: Resolved = { date, miles, seconds, note };
-    const missing: MissingField[] = [];
-    if (miles == null) missing.push({ name: "miles", label: "Distance (mi)" });
-    if (!seconds) missing.push({ name: "time", label: "Time (e.g. 27:30)", type: "text" });
-    if (missing.length) return { status: "missing", resolved, title: "Log run", missing };
-    const fields: [string, string][] = [
-      ["Distance", km ? `${typedDistance} km (${miles} mi)` : `${miles} mi`],
-      ["Time", fmtDuration(seconds!)],
-      ["Pace", `${fmtDuration(seconds! / miles!)}/mi`],
-      ["Date", fmtDay(date)],
-    ];
-    if (note) fields.push(["Note", note]);
-    return { status: "ready", resolved, fields, warnings: runWarnings(miles!, seconds!) };
-  },
-  fill(r, values) {
-    const out = { ...r };
-    if (out.miles == null) {
-      const v = Number(values.miles);
-      if (!Number.isFinite(v) || v <= 0) return "Distance must be more than 0.";
-      out.miles = v;
-    }
-    if (!out.seconds) {
-      const s = parseDuration(String(values.time ?? ""));
-      if (!s) return "Time must look like 27:30, 1:02:05 or 27 min.";
-      out.seconds = s;
-    }
-    return out;
-  },
-  async commit(r, db) {
-    const out = await rpc(db, "log_run", { p_date: r.date, p_distance_mi: r.miles, p_duration_sec: r.seconds, p_note: r.note, p_tool: "log_run" });
-    if (out?.status !== "saved" || !out.row) return { status: "failed" };
-    const row = out.row;
-    const miles = num(row.distance_mi);
-    const secs = num(row.duration_sec);
-    const cal = row.calories_est == null ? "" : `, ~${row.calories_est} cal est.`;
-    return {
-      status: "saved",
-      label: `Run ${g(miles)} mi in ${fmtDuration(secs)} (${fmtDuration(secs / miles)}/mi)${cal}, ${fmtDay(String(row.logical_date))}`,
-      actionId: out.action_id ?? null,
-      view: {
-        title: "Run saved", value: `${g(miles)} mi in ${fmtDuration(secs)}`,
-        detail: `${fmtDuration(secs / miles)}/mi${cal} · ${fmtDay(String(row.logical_date))}`, date: String(row.logical_date),
-      },
-    };
-  },
-};
 
 // ---- Spending (logged from chat; chat never reads the bank side of Finances) -----------
 
@@ -662,17 +511,6 @@ const cancelSubscription: ToolDef = {
     const out = await rpc(db, "set_subscription_cancelled", { p_id: r.id, p_date: r.date, p_tool: "cancel_subscription" });
     if (out?.status !== "saved" || !out.row) return { status: "failed" };
     return { status: "saved", label: `Cancelled ${String(out.row.name)}, ${fmtDay(String(out.row.cancelled_on))}`, actionId: out.action_id ?? null };
-  },
-};
-
-/** Only reachable from a confirm card ("Update today's weight?"). */
-const updateWeight: ToolDef = {
-  name: "update_weight",
-  display: "Weight",
-  async commit(r, db) {
-    const out = await replaceWeight(db, { id: r.id, date: r.date, weight_lb: r.weight_lb, note: r.note }, "log_weight");
-    if (out?.status !== "saved" || !out.row) return { status: "failed" };
-    return { status: "saved", label: `Weight ${num(out.row.weight_lb).toFixed(1)} lb, ${fmtDay(String(out.row.logical_date))}`, actionId: out.action_id ?? null, view: weightView(out.row) };
   },
 };
 
@@ -2198,48 +2036,6 @@ export function dueFrom(text: string | null, today: string): string | null {
 const REMIND_PREFIX = /^\s*(?:remind\s+me\s+(?:to\s+)?|reminder\s*[:\-–—]?\s*|don'?t\s+forget\s+(?:to\s+)?)/i;
 
 // ---- Lifts: a pasted Liftoff or Hevy export ------------------------------------------------
-
-/**
- * A Liftoff or Hevy CSV pasted into chat (routed here by its header line, never by the model).
- * Code parses and checks every cell; any bad line stops the whole import and is named.
- * Always asks first, saying how many workouts it adds and how many it replaces.
- */
-const importLiftoff: ToolDef = {
-  name: "import_liftoff",
-  display: "Lifts import",
-  confirm: { title: "Import these workouts?", action: "Import" },
-  async check(_input, ctx) {
-    const parsed = parseWorkoutCsv(ctx.text);
-    const { sets, errors } = parsed;
-    if (errors.length) {
-      const more = errors.length > 5 ? ` (and ${errors.length - 5} more)` : "";
-      return { status: "invalid", detail: `Nothing was imported. ${errors.slice(0, 5).join(" ")}${more}` };
-    }
-    const starts = [...new Set(sets.map(sessionKey))];
-    const { data: existing } = await ctx.db.from("workout_log").select("started").is("deleted_at", null).in("started", starts);
-    const replaced = new Set((existing ?? []).map((e) => e.started)).size;
-    const sum = workoutImportSummary(parsed, replaced, fmtDay);
-    const fields: [string, string][] = [["Workouts", String(sum.workouts)], ["Sets", String(sets.length)], ["Dates", sum.dates]];
-    if (replaced) fields.push(["Replaces", `${replaced} already imported`]);
-    const summary = sum.text;
-    return { status: "ready", resolved: { sets: sets as unknown as Json }, fields, warnings: [summary] };
-  },
-  async commit(r, db) {
-    // Called directly (not through rpc()) so a database error comes back with its message.
-    const { data, error } = await (db.rpc as unknown as (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>)(
-      "import_liftoff", { p_sets: r.sets, p_tool: "import_liftoff" },
-    );
-    if (error) return { status: "failed", detail: `Nothing was imported: ${error.message}` };
-    const out = data as (RpcOut & { sessions?: number; replaced?: number; sets?: number; detail?: string }) | null;
-    if (out?.status !== "saved") return { status: "failed", detail: out?.detail };
-    const n = Number(out.sessions ?? 0);
-    return {
-      status: "saved",
-      label: `Lifts: ${n} ${n === 1 ? "workout" : "workouts"}, ${out.sets} sets${out.replaced ? ` (${out.replaced} replaced)` : ""}`,
-      actionId: null,
-    };
-  },
-};
 
 const addReminder: ToolDef = {
   name: "add_reminder",
